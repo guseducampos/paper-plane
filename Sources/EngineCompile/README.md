@@ -1,0 +1,79 @@
+# EngineCompile
+
+The stage that lowers the typed tree to bytecode. It decides where every value lives and has no SwiftSyntax dependency. See the [architecture overview](../../Docs/Architecture.md).
+
+## What it builds
+
+`compile(_:map:)` turns a `ResolvedProgram` into a `Compilation`: a `Program` from `EngineBytecode`, or diagnostics.
+
+## How it works
+
+```mermaid
+flowchart TD
+    resolved["ResolvedProgram"] --> module["ModuleCompiler<br/>indexes functions, pools constants"]
+    module --> emitter["FunctionEmitter<br/>one per function"]
+    layout["LayoutTable<br/>slots per type"] --> emitter
+    emitter --> statements["EmitStatements"]
+    emitter --> expressions["EmitExpressions"]
+    emitter --> places["EmitPlaces"]
+    statements --> code["FunctionCode"]
+    expressions --> code
+    places --> code
+    code --> program["Program"]
+```
+
+### Layout
+
+Every type flattens to a count of raw and reference slots:
+
+| Type | Raw | Reference |
+|---|---|---|
+| `Int`, `Double`, `Bool` | 1 | 0 |
+| `String`, arrays, closures | 0 | 1 |
+| `T?` | 1 + T | T |
+| Struct | sum of fields | sum of fields |
+| Enum | 1 + largest payload | largest payload |
+
+### Registers and calls
+
+Registers are allocated like a stack: a scope or statement takes slots and gives them back, clearing reference slots as it does. An invariant follows from that: reference slots above the current top are nil.
+
+A call places its arguments at the top of the caller's frame, and that window becomes the start of the callee's frame, so arguments are never copied again. Results come back at the start of the window, or just after `self` for a mutating call.
+
+```mermaid
+flowchart LR
+    self["self<br/>methods only"] --> parameters["parameters"]
+    parameters --> captures["captures"]
+    captures --> selfClosure["own closure<br/>recursive local functions"]
+    selfClosure --> locals["locals and temporaries"]
+```
+
+A mutating call moves `self` into the window and moves it back afterwards, which is Swift's copy-in copy-out. Moving instead of copying keeps an array's reference count at one, so appending inside a mutating method does not copy the array.
+
+### Places
+
+Assignment targets are described by a `Place`, because a write has two phases. Indexes are evaluated first, then the right-hand side, then the access happens. `withAccess` handles writing through locals, fields, array elements, unwrapped optionals, boxes and globals. `withRead` is the read-only version.
+
+A mutating access to a box or global that can run user code sets an access flag, so a conflicting read traps as compiled Swift does.
+
+### Evaluation order
+
+Order follows Swift, and the conformance suite checks it:
+
+- Explicit arguments run first, then default arguments, then `let` field defaults.
+- Array bases load after their indexes.
+- Closure callees and non-mutating method bases load before their arguments.
+- A value read in place is copied first if a later operand could mutate it.
+
+## Limits
+
+A function may use at most 65,535 registers in each bank. A single value may use at most 16,384 slots. Emission stops after about one million expressions, because field defaults expand inline and can grow exponentially.
+
+## Files
+
+- `Compiler.swift`: `compile`, `ModuleCompiler`, constant pools, budgets.
+- `Layout.swift`: `Layout`, `Slots`, `LayoutTable`.
+- `FunctionEmitter.swift`: frames, register allocation, jumps.
+- `EmitStatements.swift`: control flow, loops, `switch`, patterns.
+- `EmitExpressions.swift`: expressions and calls.
+- `EmitPlaces.swift`: places, assignment, mutating calls, builtins.

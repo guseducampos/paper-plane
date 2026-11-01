@@ -1,0 +1,47 @@
+# ConformanceTests
+
+The definition of correct. Every program in `Conformance/` is run by the engine and compared with `swiftc`. See the [architecture overview](../../Docs/Architecture.md).
+
+## What it builds
+
+A Swift Testing target, run with `swift test --filter ConformanceTests`. A failure names the program that failed.
+
+## How it works
+
+```mermaid
+flowchart TD
+    program["Program in Conformance/"] --> cache{"Cached swiftc result?"}
+    cache -->|"no"| swiftc["Compile and run with swiftc"]
+    swiftc --> store["Store in .build/conformance-cache"]
+    store --> compare["Compare"]
+    cache -->|"yes"| compare
+    program --> engine["Run with Engine"]
+    engine --> compare
+    compare --> verdict["Pass or named failure"]
+```
+
+| Directory | Requirement |
+|---|---|
+| `Accepted/<area>/` | `swiftc` exits 0, the engine completes, and stdout is byte-identical |
+| `Trapping/` | Both trap, with identical stdout before the trap |
+| `Rejected/` | The engine refuses it with the expected code and line, and prints nothing |
+
+`Rejected/expectations.json` lists one entry per program with `file`, `code`, `line` and `swiftcAccepts`. It must match the files on disk exactly. `swiftcAccepts` is checked too, so the suite separates valid Swift outside the engine's scope from invalid Swift, and neither can go stale.
+
+## Adding a check
+
+To compare any behavior with `swiftc`, add a file and run the suite. Do not run `swiftc` by hand.
+
+- Accepted or trapping: add a `.swift` file. It must compile as a single file with `-swift-version 6`.
+- Rejected: add a `.swift` file and an entry in `expectations.json`.
+
+## Details
+
+- **Cache:** keyed by a SHA-256 of the source, flavor and `swiftc --version`, so a warm run takes seconds.
+- **Trap output:** a trapping binary loses buffered stdout, so trapping programs are compiled with unbuffered stdout. The program files stay clean.
+- **Rejection verdict:** judged with `-emit-sil`, because `-typecheck` misses missing-return errors.
+- **Concurrency:** at most `min(cores, 8)` `swiftc` processes run at once.
+
+## Files
+
+- `ConformanceTests.swift`: the harness. Programs live in `Conformance/` at the repo root.

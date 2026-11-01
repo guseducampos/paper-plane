@@ -98,6 +98,7 @@ Generated code is brand-neutral and uses semantic values such as `.font(.title2)
 
 ## Conventions
 
+- `Docs/Architecture.md` is the overview, and each target has a `README.md` with a diagram. Update them in the same commit when a target's responsibilities, limits or files change. A new target gets a README, excluded from the target in `Package.swift`.
 - Commit each meaningful piece of work as it lands, so the history stays easy to follow.
 - After each meaningful piece of work, run a code review in a sub-agent and act on what it finds. Reviewers record suspected divergences as conformance programs and report what `swift test` shows.
 - Do not write comments in code. Make intent clear through naming, small functions and structure. Leave existing comments alone unless a change makes them wrong.

@@ -23,6 +23,8 @@ let vendoredTargets: [Target] = usesVendoredFrameworks
     ? syntaxModules.map { .binaryTarget(name: $0, path: "\(vendoredFrameworks)/\($0).xcframework") }
     : []
 
+let documentation = ["README.md"]
+
 let package = Package(
     name: "DynamicUI",
     platforms: [.macOS(.v14)],
@@ -34,20 +36,21 @@ let package = Package(
         ? []
         : [.package(url: "https://github.com/swiftlang/swift-syntax.git", exact: Version(stringLiteral: swiftSyntaxVersion))],
     targets: vendoredTargets + [
-        .target(name: "EngineDiagnostics"),
-        .target(name: "EngineBytecode"),
-        .target(name: "EngineIR", dependencies: ["EngineDiagnostics"]),
-        .target(name: "EngineParse", dependencies: ["EngineDiagnostics"] + syntaxDependencies),
-        .target(name: "EngineResolve", dependencies: ["EngineDiagnostics", "EngineIR", "EngineParse"] + syntaxDependencies),
-        .target(name: "EngineCompile", dependencies: ["EngineDiagnostics", "EngineIR", "EngineBytecode"]),
-        .target(name: "EngineVM", dependencies: ["EngineBytecode"]),
+        .target(name: "EngineDiagnostics", exclude: documentation),
+        .target(name: "EngineBytecode", exclude: documentation),
+        .target(name: "EngineIR", dependencies: ["EngineDiagnostics"], exclude: documentation),
+        .target(name: "EngineParse", dependencies: ["EngineDiagnostics"] + syntaxDependencies, exclude: documentation),
+        .target(name: "EngineResolve", dependencies: ["EngineDiagnostics", "EngineIR", "EngineParse"] + syntaxDependencies, exclude: documentation),
+        .target(name: "EngineCompile", dependencies: ["EngineDiagnostics", "EngineIR", "EngineBytecode"], exclude: documentation),
+        .target(name: "EngineVM", dependencies: ["EngineBytecode"], exclude: documentation),
         .target(
             name: "Engine",
-            dependencies: ["EngineDiagnostics", "EngineParse", "EngineResolve", "EngineCompile", "EngineVM"]
+            dependencies: ["EngineDiagnostics", "EngineParse", "EngineResolve", "EngineCompile", "EngineVM"],
+            exclude: documentation
         ),
-        .executableTarget(name: "dui", dependencies: ["Engine"]),
-        .testTarget(name: "EngineTests", dependencies: ["Engine", "EngineBytecode", "EngineVM"]),
-        .testTarget(name: "ConformanceTests", dependencies: ["Engine"]),
+        .executableTarget(name: "dui", dependencies: ["Engine"], exclude: documentation),
+        .testTarget(name: "EngineTests", dependencies: ["Engine", "EngineBytecode", "EngineVM"], exclude: documentation),
+        .testTarget(name: "ConformanceTests", dependencies: ["Engine"], exclude: documentation),
     ],
     swiftLanguageModes: [.v6]
 )

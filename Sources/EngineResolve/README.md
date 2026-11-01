@@ -1,0 +1,74 @@
+# EngineResolve
+
+The stage that decides what a program means. It settles every name, type and overload, and refuses anything it cannot match exactly. See the [architecture overview](../../Docs/Architecture.md).
+
+## What it builds
+
+`resolve(_:)` takes a `ParsedSource` and returns a `Resolution`: a `ResolvedProgram` from `EngineIR`, or diagnostics. A program is only returned when there are no diagnostics.
+
+## How it works
+
+```mermaid
+flowchart TD
+    tree["Syntax tree"] --> names["Declare struct and enum names"]
+    names --> shapes["Resolve fields and enum payloads"]
+    shapes --> layouts["Reject types that contain themselves"]
+    layouts --> signatures["Declare function signatures"]
+    signatures --> defaults["Resolve field defaults"]
+    defaults --> top["Resolve top-level statements"]
+    top --> bodies["Resolve function bodies"]
+    bodies --> flow["InitializationFlow on each init"]
+    flow --> result["ResolvedProgram or diagnostics"]
+```
+
+Declarations come first so that code can refer to types and functions declared later in the file. Function bodies come last, because they may read top-level variables whose types are only known after the top level is resolved.
+
+### Types
+
+`TypeSolver` is a small unifier. Expressions are checked in both directions: an expected type flows down into literals, implicit members and closures, and inferred types flow back up through type variables. Literals get their own variable kinds, so `1 + 2.5` becomes `Double`. Literals still undecided at the end of a statement fall back to `Int` or `Double`.
+
+Some checks must wait until types are final, such as whether `+` applies. These are queued as `DeferredCheck` values and run at the end of the statement.
+
+### Overloads
+
+When several functions match by label, each is tried speculatively. A trial records its bindings on a trail, then rolls them back and removes any diagnostics it produced. Viable candidates are scored, preferring default literal types and fewer optional promotions. A tie is an `ambiguous` diagnostic. A budget bounds the total number of trials.
+
+### Operators
+
+`OperatorFolding.swift` folds SwiftSyntax's flat operator sequences with precedence climbing. We avoid `SwiftOperators` because it cost about 3 ms of the 10 ms budget.
+
+### Errors
+
+Failures throw `ResolveAbort` and stop only the current statement, so an agent sees every error in one pass. A variable whose declaration failed gets a poisoned type, which silences follow-on errors.
+
+### Initializers
+
+`InitializationFlow` is a separate pass over the typed tree. It follows every path through an `init`, using a fixed point for loops, and proves that all fields are assigned before `self` is used, that a `let` is assigned once, and that `self.init` runs exactly once.
+
+```mermaid
+flowchart LR
+    entry["Entry state<br/>unassigned fields"] --> walk["Walk statements"]
+    walk --> branch["Branches merge by union"]
+    walk --> loop["Loops repeat until stable"]
+    walk --> jump["break and continue<br/>carry their state to the target"]
+    branch --> exit["Every return and the end<br/>must have nothing unassigned"]
+    loop --> exit
+    jump --> exit
+```
+
+## Limits
+
+Expression depth 128, type depth 32, and 1024 elements in an operator sequence.
+
+## Files
+
+- `Resolver.swift`: entry point, scopes, capture tracking, deferred checks.
+- `TypeSolver.swift`: type variables and unification.
+- `ResolveDeclarations.swift`: types, signatures, initializers, function bodies.
+- `ResolveStatements.swift`: statements, assignment and mutability, exit analysis.
+- `ResolveExpressions.swift`: literals, members, operators, optional chains.
+- `ResolveCalls.swift`: calls, overloads, builtins, closures.
+- `ResolvePatterns.swift`: `switch` patterns.
+- `ResolveTypes.swift`: type syntax to `TypeRef`.
+- `OperatorFolding.swift`: operator precedence.
+- `InitializationFlow.swift`: definite initialization.

@@ -1,0 +1,44 @@
+# EngineBytecode
+
+The contract between the compiler and the VM. It defines what a compiled program looks like and depends on nothing. See the [architecture overview](../../Docs/Architecture.md).
+
+## What it builds
+
+- `Opcode` and `Instruction`: the instruction set.
+- `FunctionCode`: one compiled function.
+- `Program`: everything needed to run, with no reference to source or syntax.
+- `CaptureLayout`: which registers a closure copies when it is created.
+- `ValueDescriptor`: how to print a value, used by `print` and string interpolation.
+- `TrapReason`: every way a running program can stop abnormally.
+
+## How it works
+
+```mermaid
+flowchart TD
+    program["Program"] --> functions["functions: FunctionCode"]
+    program --> constants["rawConstants and strings"]
+    program --> descriptors["descriptors: ValueDescriptor"]
+    program --> captures["captureLayouts: CaptureLayout"]
+    program --> globals["global slot and variable counts"]
+    functions --> code["code: Instruction"]
+    functions --> positions["positions: one UTF-8 offset per instruction"]
+    functions --> frame["frame size and capture slots"]
+```
+
+An `Instruction` is 8 bytes: a 16-bit opcode and three 16-bit operands, `a`, `b` and `c`. Jumps and constant indices use `wide`, a 32-bit value stored across `b` and `c`. Instructions needing a fourth operand are followed by an `extended` word.
+
+Opcodes are typed: `addInt` and `addDouble` are different instructions. The compiler already knows every type, so the VM never inspects a value to decide what to do.
+
+Operands index one of two register banks, chosen by the opcode:
+
+| Bank | Holds |
+|---|---|
+| Raw | `Int`, `Double` bits, `Bool`, optional and enum tags |
+| Reference | Strings, arrays, closures, boxes for captured variables |
+
+`Instruction` is `@frozen` with `@inlinable` accessors, so the VM's dispatch loop has no call overhead across modules.
+
+## Files
+
+- `Instruction.swift`: `Opcode`, `Instruction`, `TrapReason`.
+- `Program.swift`: `FunctionCode`, `CaptureLayout`, `ValueDescriptor`, `Program`.

@@ -1,0 +1,38 @@
+# dui
+
+A command-line tool for working on the engine without a host app. See the [architecture overview](../../Docs/Architecture.md).
+
+## What it builds
+
+The `dui` executable:
+
+| Command | What it does |
+|---|---|
+| `dui run <file.swift>` | Compiles and runs a program, printing its output |
+| `dui check <file.swift>` | Compiles only, printing diagnostics |
+| `dui bench <file.swift>` | Reports median compile time over 50 runs and median run time over 5 |
+
+Benchmark numbers only mean something from a release build: run `swift build -c release`, then `.build/release/dui bench <file.swift>`.
+
+## How it works
+
+```mermaid
+flowchart LR
+    file["file.swift"] --> tool["dui"]
+    tool --> engine["Engine"]
+    engine --> stdout["Program output on stdout"]
+    engine --> stderr["Diagnostics and traps on stderr"]
+    engine --> exit["Exit code"]
+```
+
+Diagnostics print as `file:line:column: code: item`, followed by an alternative in parentheses if one exists.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Success |
+| 1 | Rejected or trapped |
+| 2 | Bad usage or unreadable file |
+
+## Files
+
+- `main.swift`: all of the above.

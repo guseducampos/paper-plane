@@ -1,0 +1,70 @@
+# EngineVM
+
+The stage that runs programs. It executes bytecode, owns the program's memory, and enforces resource limits. It knows nothing about source or syntax. See the [architecture overview](../../Docs/Architecture.md).
+
+## What it builds
+
+- `Machine`: created from a `Program`. `run(stepQuantum:)` executes until the program stops or pauses.
+- `MachineStatus`: `completed`, `paused` or `trapped`.
+- `ResourceLimits`: steps, call depth and memory.
+- `HeapStatistics`: live objects and bytes, used by leak tests.
+
+## How it works
+
+```mermaid
+stateDiagram-v2
+    [*] --> Running: run
+    Running --> Paused: step quantum used
+    Paused --> Running: run
+    Running --> Completed: entry function returns
+    Running --> Trapped: trap or limit
+    Completed --> [*]
+    Trapped --> [*]
+```
+
+`run` is one loop over a `switch` on the opcode, using raw pointers for the program counter and both register banks. Frames live on the heap, not the Swift stack, so a recursive program cannot overflow the host, and pausing is just returning from `run`. The saved state is enough to continue from the same instruction, which is what `await` will build on.
+
+Steps are counted on calls and backward jumps, not on every instruction, so the check costs almost nothing in straight-line code.
+
+### Memory
+
+```mermaid
+flowchart LR
+    machine["Machine"] --> raw["Raw stack<br/>numbers"]
+    machine --> refs["Reference stack<br/>object pointers"]
+    machine --> frames["Call frames"]
+    machine --> globals["Globals"]
+    refs --> string["String object"]
+    refs --> array["Array object<br/>raw and reference buffers"]
+    refs --> storage["Storage object<br/>closure or box"]
+    array --> string
+    storage --> array
+```
+
+`Heap` allocates objects by hand and counts references itself. The counts are non-atomic, which is safe because a `Machine` runs on one thread and much cheaper than ARC. There are no Swift classes or existentials in hot paths.
+
+- **Copy on write:** arrays copy when mutated with a reference count above one, as Swift's do.
+- **Destruction:** releasing uses a worklist, so a long chain of closures cannot overflow the stack.
+- **Teardown:** `releaseAllValues` frees everything, and leak tests assert that nothing remains.
+- **Reference cycles:** these leak, as they do in compiled Swift.
+
+### Exclusive access
+
+A box or global under a mutating call carries an access flag. Touching it during that call traps, matching Swift's "simultaneous accesses" failure. Without this, a closure could read a value that was moved out for the call.
+
+### Traps
+
+Arithmetic overflow, division by zero, bad indexes, nil unwraps and invalid conversions all return `.trapped` with the source offset of the failing instruction. They never crash the host.
+
+## Limits
+
+| Limit | Default | Covers |
+|---|---|---|
+| Steps | 2 billion | Calls and backward jumps |
+| Call depth | 100,000 | Nested calls |
+| Memory | 1 GiB | Heap, both stacks and unread printed output |
+
+## Files
+
+- `Machine.swift`: the dispatch loop, stacks, frames, limits, value printing.
+- `Heap.swift`: object layouts, allocation, reference counting.
