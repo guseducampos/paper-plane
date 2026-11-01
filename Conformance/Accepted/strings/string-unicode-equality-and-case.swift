@@ -1,0 +1,15 @@
+let composed = "caf\u{E9}"
+let decomposed = "cafe\u{301}"
+print(composed == decomposed)
+print(composed != decomposed)
+print(composed.count, decomposed.count)
+print(composed.uppercased() == decomposed.uppercased())
+print("Å" == "A\u{30A}")
+print("a" == "A")
+print("é" == "e")
+print(composed + "s" == decomposed + "s")
+print("😀" + "😀" == "😀😀")
+print(("😀" + "😀").count)
+print("e\u{301}\u{301}".count)
+print("ab\u{301}c".count)
+print("🇧🇷🇯🇵".count)

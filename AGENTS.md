@@ -15,6 +15,8 @@ An interpreter, written in Swift, that runs agent-generated Swift and SwiftUI so
 - SwiftSyntax is the only dependency, pinned to 604.0.0. Run `Scripts/build-swiftsyntax-frameworks.sh` once to build it into the gitignored `Vendor/SwiftSyntax`. `Package.swift` uses those frameworks when they exist and falls back to the pinned source package when they do not.
 - Rerun that script after every compiler update, because the frameworks ship compiled `.swiftmodule` files built by one exact compiler. `Vendor/SwiftSyntax/COMPILER` records which one.
 - Do not build these frameworks with library evolution. It makes parsing 14x slower, which breaks the 10 ms target.
+- Test with `swift test`. Run a program with `swift run dui run <file.swift>`, and check one with `swift run dui check <file.swift>`.
+- Benchmark with `swift build -c release`, then `.build/release/dui bench <file.swift>`.
 
 ## Architecture
 
@@ -88,6 +90,8 @@ Generated code is brand-neutral and uses semantic values such as `.font(.title2)
 - SwiftPM's prebuilt SwiftSyntax applies only to macro targets, so it does not help engine targets. Do not link the toolchain's `lib/swift/host` libraries, because they are absent on machines without Xcode.
 - The framework script relies on `swift build --build-system native`, which SwiftPM has deprecated. Expect to port it when that option is removed.
 - Debug-build timings are not benchmark data.
+- A trapping Swift program loses buffered `print` output when stdout is not a terminal. The conformance harness turns buffering off, so compare trap output through it and not through shell redirection.
+- SwiftSyntax computes node positions by recursing down first children, and postfix chains do not count toward the parser's nesting limit. Keep the depth check in `EngineParse`, or a long chain overflows the host stack.
 
 ## Conventions
 

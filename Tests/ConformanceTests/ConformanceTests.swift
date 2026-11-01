@@ -1,0 +1,488 @@
+import CryptoKit
+import Engine
+import Foundation
+import Testing
+
+struct ConformanceProgram: Sendable, CustomTestStringConvertible {
+    let relativePath: String
+    let url: URL
+
+    var testDescription: String { relativePath }
+
+    func source() throws -> String {
+        try String(contentsOf: url, encoding: .utf8)
+    }
+}
+
+struct RejectedExpectation: Decodable, Sendable, CustomTestStringConvertible {
+    let file: String
+    let code: String
+    let line: Int
+    let swiftcAccepts: Bool
+
+    var testDescription: String { file }
+
+    var url: URL {
+        ConformanceLayout.rejectedDirectory.appending(path: file)
+    }
+}
+
+enum ConformanceLayout {
+    static let areas = [
+        "literals", "arithmetic", "control-flow", "functions", "closures", "structs",
+        "enums", "arrays", "optionals", "strings", "value-semantics",
+    ]
+
+    static let repositoryRoot: URL = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+
+    static let conformanceRoot = repositoryRoot.appending(path: "Conformance")
+    static let acceptedDirectory = conformanceRoot.appending(path: "Accepted")
+    static let trappingDirectory = conformanceRoot.appending(path: "Trapping")
+    static let rejectedDirectory = conformanceRoot.appending(path: "Rejected")
+    static let expectationsFile = rejectedDirectory.appending(path: "expectations.json")
+
+    static let acceptedPrograms = programs(under: acceptedDirectory)
+    static let trappingPrograms = programs(under: trappingDirectory)
+    static let rejectedExpectations: [RejectedExpectation] = (try? loadRejectedExpectations()) ?? []
+
+    static func loadRejectedExpectations() throws -> [RejectedExpectation] {
+        let data = try Data(contentsOf: expectationsFile)
+        return try JSONDecoder().decode([RejectedExpectation].self, from: data)
+    }
+
+    static func programs(under directory: URL) -> [ConformanceProgram] {
+        let resolvedRoot = conformanceRoot.resolvingSymlinksInPath()
+        let options: FileManager.DirectoryEnumerationOptions = [.skipsHiddenFiles]
+        guard let enumerator = FileManager.default.enumerator(
+            at: directory.resolvingSymlinksInPath(),
+            includingPropertiesForKeys: nil,
+            options: options
+        ) else {
+            return []
+        }
+        var found: [ConformanceProgram] = []
+        while let next = enumerator.nextObject() {
+            guard let url = next as? URL, url.pathExtension == "swift" else { continue }
+            let resolved = url.resolvingSymlinksInPath()
+            let relativePath = String(resolved.path.dropFirst(resolvedRoot.path.count + 1))
+            found.append(ConformanceProgram(relativePath: relativePath, url: resolved))
+        }
+        return found.sorted { $0.relativePath < $1.relativePath }
+    }
+}
+
+actor AsyncSemaphore {
+    private var available: Int
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    init(limit: Int) {
+        available = limit
+    }
+
+    func acquire() async {
+        if available > 0 {
+            available -= 1
+            return
+        }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    func release() {
+        if waiters.isEmpty {
+            available += 1
+        } else {
+            waiters.removeFirst().resume()
+        }
+    }
+
+    nonisolated func withPermit<Result: Sendable>(
+        _ body: @Sendable () async throws -> Result
+    ) async throws -> Result {
+        await acquire()
+        do {
+            let result = try await body()
+            await release()
+            return result
+        } catch {
+            await release()
+            throw error
+        }
+    }
+}
+
+enum ProgramExit: Sendable, Equatable, CustomStringConvertible {
+    case exited(Int32)
+    case signaled(Int32)
+    case timedOut
+
+    var failedAtRuntime: Bool {
+        switch self {
+        case .exited(let status): status != 0
+        case .signaled: true
+        case .timedOut: false
+        }
+    }
+
+    var description: String {
+        switch self {
+        case .exited(let status): "exit status \(status)"
+        case .signaled(let signal): "signal \(signal)"
+        case .timedOut: "timeout"
+        }
+    }
+}
+
+struct ProcessOutput: Sendable {
+    let stdout: Data
+    let stderr: Data
+    let exit: ProgramExit
+
+    var stderrText: String { String(decoding: stderr, as: UTF8.self) }
+}
+
+enum ProcessRunner {
+    static func run(
+        executable: URL,
+        arguments: [String],
+        workingDirectory: URL? = nil,
+        timeout: TimeInterval
+    ) async throws -> ProcessOutput {
+        try await withCheckedThrowingContinuation { continuation in
+            Thread.detachNewThread {
+                do {
+                    let output = try runBlocking(
+                        executable: executable,
+                        arguments: arguments,
+                        workingDirectory: workingDirectory,
+                        timeout: timeout
+                    )
+                    continuation.resume(returning: output)
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    static func runBlocking(
+        executable: URL,
+        arguments: [String],
+        workingDirectory: URL? = nil,
+        timeout: TimeInterval
+    ) throws -> ProcessOutput {
+        let fileManager = FileManager.default
+        let captureDirectory = fileManager.temporaryDirectory.appending(path: "conformance-process-\(UUID().uuidString)")
+        try fileManager.createDirectory(at: captureDirectory, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: captureDirectory) }
+        let stdoutURL = captureDirectory.appending(path: "stdout")
+        let stderrURL = captureDirectory.appending(path: "stderr")
+        fileManager.createFile(atPath: stdoutURL.path, contents: nil)
+        fileManager.createFile(atPath: stderrURL.path, contents: nil)
+        let stdoutHandle = try FileHandle(forWritingTo: stdoutURL)
+        let stderrHandle = try FileHandle(forWritingTo: stderrURL)
+        defer {
+            try? stdoutHandle.close()
+            try? stderrHandle.close()
+        }
+
+        let process = Process()
+        process.executableURL = executable
+        process.arguments = arguments
+        process.currentDirectoryURL = workingDirectory
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = stdoutHandle
+        process.standardError = stderrHandle
+        try process.run()
+
+        let deadline = Date().addingTimeInterval(timeout)
+        var timedOut = false
+        while process.isRunning {
+            if Date() > deadline {
+                timedOut = true
+                process.terminate()
+                break
+            }
+            Thread.sleep(forTimeInterval: 0.005)
+        }
+        process.waitUntilExit()
+
+        let exit: ProgramExit
+        if timedOut {
+            exit = .timedOut
+        } else if process.terminationReason == .uncaughtSignal {
+            exit = .signaled(process.terminationStatus)
+        } else {
+            exit = .exited(process.terminationStatus)
+        }
+        return ProcessOutput(
+            stdout: try Data(contentsOf: stdoutURL),
+            stderr: try Data(contentsOf: stderrURL),
+            exit: exit
+        )
+    }
+}
+
+struct NativeCompilationFailure: Error, CustomStringConvertible {
+    let diagnostics: String
+
+    var description: String { "swiftc failed to build the program:\n\(diagnostics)" }
+}
+
+enum NativeCompiler {
+    static let trappingPrelude = "@preconcurrency import Darwin\nsetvbuf(stdout, nil, _IONBF, 0)\n"
+
+    static let cacheRoot = ConformanceLayout.repositoryRoot
+        .appending(path: ".build")
+        .appending(path: "conformance-cache")
+
+    static let swiftcExecutable = URL(fileURLWithPath: "/usr/bin/xcrun")
+
+    static let compilerVersion: String = {
+        let output = try? ProcessRunner.runBlocking(
+            executable: swiftcExecutable,
+            arguments: ["swiftc", "--version"],
+            timeout: 60
+        )
+        return output.map { String(decoding: $0.stdout, as: UTF8.self) + $0.stderrText } ?? "unknown-compiler"
+    }()
+
+    static let semaphore = AsyncSemaphore(
+        limit: max(2, min(ProcessInfo.processInfo.activeProcessorCount, 8))
+    )
+
+    static func compiledProgram(source: String, trapping: Bool) async throws -> URL {
+        let flavor = trapping ? "trapping" : "plain"
+        let compiledSource = trapping ? trappingPrelude + source : source
+        let directory = cacheDirectory(flavor: flavor, source: compiledSource)
+        let binary = directory.appending(path: "program")
+        if FileManager.default.fileExists(atPath: binary.path) {
+            return binary
+        }
+        try await semaphore.withPermit {
+            try await build(source: compiledSource, into: directory, emittingSIL: false)
+        }
+        return binary
+    }
+
+    static func swiftcAccepts(source: String) async throws -> Bool {
+        let directory = cacheDirectory(flavor: "verdict", source: source)
+        let verdict = directory.appending(path: "verdict")
+        if let cached = try? String(contentsOf: verdict, encoding: .utf8) {
+            return cached == "accepted"
+        }
+        try await semaphore.withPermit {
+            try await build(source: source, into: directory, emittingSIL: true)
+        }
+        return try String(contentsOf: verdict, encoding: .utf8) == "accepted"
+    }
+
+    private static func cacheDirectory(flavor: String, source: String) -> URL {
+        let digest = SHA256.hash(data: Data("\(compilerVersion)\n\(flavor)\n\(source)".utf8))
+        let key = digest.map { String(format: "%02x", $0) }.joined()
+        return cacheRoot.appending(path: key)
+    }
+
+    private static func build(source: String, into directory: URL, emittingSIL: Bool) async throws {
+        let fileManager = FileManager.default
+        try fileManager.createDirectory(at: cacheRoot, withIntermediateDirectories: true)
+        let staging = cacheRoot.appending(path: ".staging-\(UUID().uuidString)")
+        try fileManager.createDirectory(at: staging, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: staging) }
+
+        try source.write(to: staging.appending(path: "main.swift"), atomically: true, encoding: .utf8)
+        let outputName = emittingSIL ? "program.sil" : "program"
+        var arguments = ["swiftc", "-swift-version", "6"]
+        if emittingSIL {
+            arguments.append("-emit-sil")
+        }
+        arguments += ["main.swift", "-o", outputName]
+        let output = try await ProcessRunner.run(
+            executable: swiftcExecutable,
+            arguments: arguments,
+            workingDirectory: staging,
+            timeout: 300
+        )
+        let succeeded = output.exit == .exited(0)
+        if emittingSIL {
+            try (succeeded ? "accepted" : "rejected").write(
+                to: staging.appending(path: "verdict"),
+                atomically: true,
+                encoding: .utf8
+            )
+        } else if !succeeded {
+            throw NativeCompilationFailure(diagnostics: output.stderrText)
+        }
+        publish(staging: staging, as: directory)
+    }
+
+    private static func publish(staging: URL, as directory: URL) {
+        let fileManager = FileManager.default
+        if fileManager.fileExists(atPath: directory.path) {
+            return
+        }
+        try? fileManager.moveItem(at: staging, to: directory)
+    }
+}
+
+extension RunOutcome {
+    var trap: RuntimeTrap? {
+        if case .trapped(let trap) = self { return trap }
+        return nil
+    }
+
+    var diagnostics: [Diagnostic]? {
+        if case .rejected(let diagnostics) = self { return diagnostics }
+        return nil
+    }
+
+    var isCompleted: Bool {
+        if case .completed = self { return true }
+        return false
+    }
+
+    var summary: String {
+        switch self {
+        case .completed:
+            return "completed"
+        case .trapped(let trap):
+            return "trapped at line \(trap.line): \(trap.reason)"
+        case .rejected(let diagnostics):
+            return "rejected: " + diagnostics.map(\.summary).joined(separator: "; ")
+        }
+    }
+}
+
+extension Diagnostic {
+    var summary: String {
+        let alternativeText = alternative.map { " (alternative: \($0))" } ?? ""
+        return "\(code.rawValue) at \(line):\(column) on '\(item)'\(alternativeText)"
+    }
+}
+
+enum OutputComparison {
+    static func difference(native: Data, engine: Data) -> String {
+        let nativeLines = lines(of: native)
+        let engineLines = lines(of: engine)
+        let endMarker = "<end of output>"
+        for index in 0..<max(nativeLines.count, engineLines.count) {
+            let nativeLine = index < nativeLines.count ? nativeLines[index] : endMarker
+            let engineLine = index < engineLines.count ? engineLines[index] : endMarker
+            if nativeLine != engineLine {
+                return "first difference at output line \(index + 1): swiftc printed \(nativeLine.debugDescription), engine printed \(engineLine.debugDescription)"
+            }
+        }
+        return "outputs differ only in bytes that do not change line splitting"
+    }
+
+    private static func lines(of data: Data) -> [String] {
+        String(decoding: data, as: UTF8.self)
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map(String.init)
+    }
+}
+
+@Suite("Conformance catalog")
+struct ConformanceCatalogTests {
+    @Test("every area has accepted programs")
+    func everyAreaHasAcceptedPrograms() {
+        for area in ConformanceLayout.areas {
+            let prefix = "Accepted/\(area)/"
+            let count = ConformanceLayout.acceptedPrograms.filter { $0.relativePath.hasPrefix(prefix) }.count
+            #expect(count > 0, "no accepted programs under \(prefix)")
+        }
+    }
+
+    @Test("accepted programs live only in known areas")
+    func acceptedProgramsLiveInKnownAreas() {
+        for program in ConformanceLayout.acceptedPrograms {
+            let area = program.relativePath.split(separator: "/").dropFirst().first.map(String.init)
+            #expect(area.map(ConformanceLayout.areas.contains) == true, "\(program.relativePath) is outside the known areas")
+        }
+    }
+
+    @Test("trapping programs exist")
+    func trappingProgramsExist() {
+        #expect(!ConformanceLayout.trappingPrograms.isEmpty)
+    }
+
+    @Test("rejected expectations parse and use allowed codes")
+    func rejectedExpectationsParse() throws {
+        let expectations = try ConformanceLayout.loadRejectedExpectations()
+        #expect(!expectations.isEmpty)
+        for expectation in expectations {
+            #expect(DiagnosticCode(rawValue: expectation.code) != nil, "\(expectation.file) uses unknown code \(expectation.code)")
+            #expect(expectation.line >= 1, "\(expectation.file) has line \(expectation.line)")
+        }
+    }
+
+    @Test("rejected expectations and rejected programs match one to one")
+    func rejectedExpectationsMatchPrograms() throws {
+        let expectations = try ConformanceLayout.loadRejectedExpectations()
+        let listed = expectations.map(\.file)
+        #expect(Set(listed).count == listed.count, "expectations.json lists a file twice")
+        let onDisk = ConformanceLayout.programs(under: ConformanceLayout.rejectedDirectory).map(\.relativePath)
+            .map { String($0.dropFirst("Rejected/".count)) }
+        #expect(Set(listed) == Set(onDisk), "expectations.json and Conformance/Rejected disagree")
+    }
+}
+
+@Test("Accepted program matches swiftc", arguments: ConformanceLayout.acceptedPrograms)
+func acceptedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
+    let source = try program.source()
+    let binary = try await NativeCompiler.compiledProgram(source: source, trapping: false)
+    let native = try await ProcessRunner.run(executable: binary, arguments: [], timeout: 60)
+    #expect(native.exit == .exited(0), "swiftc build ended with \(native.exit)")
+
+    let engine = runProgram(source: source)
+    #expect(engine.outcome.isCompleted, "engine outcome was \(engine.outcome.summary)")
+    let outputsMatch = Data(engine.output.utf8) == native.stdout
+    #expect(
+        outputsMatch,
+        "\(OutputComparison.difference(native: native.stdout, engine: Data(engine.output.utf8)))"
+    )
+}
+
+@Test("Trapping program traps like swiftc", arguments: ConformanceLayout.trappingPrograms)
+func trappingProgramTrapsLikeSwiftc(program: ConformanceProgram) async throws {
+    let source = try program.source()
+    let binary = try await NativeCompiler.compiledProgram(source: source, trapping: true)
+    let native = try await ProcessRunner.run(executable: binary, arguments: [], timeout: 60)
+    #expect(native.exit.failedAtRuntime, "swiftc build ended with \(native.exit) instead of trapping")
+    #expect(!native.stdout.isEmpty, "the program must print before it traps")
+
+    let engine = runProgram(source: source)
+    #expect(engine.outcome.trap != nil, "engine outcome was \(engine.outcome.summary)")
+    let outputsMatch = Data(engine.output.utf8) == native.stdout
+    #expect(
+        outputsMatch,
+        "\(OutputComparison.difference(native: native.stdout, engine: Data(engine.output.utf8)))"
+    )
+}
+
+@Test("Rejected program is refused with the expected diagnostic", arguments: ConformanceLayout.rejectedExpectations)
+func rejectedProgramIsRefused(expectation: RejectedExpectation) async throws {
+    let code = try #require(DiagnosticCode(rawValue: expectation.code), "unknown code \(expectation.code)")
+    let source = try String(contentsOf: expectation.url, encoding: .utf8)
+
+    let swiftcAccepts = try await NativeCompiler.swiftcAccepts(source: source)
+    #expect(
+        swiftcAccepts == expectation.swiftcAccepts,
+        "swiftc \(swiftcAccepts ? "accepts" : "rejects") the program but expectations.json says swiftcAccepts is \(expectation.swiftcAccepts)"
+    )
+
+    let engine = runProgram(source: source)
+    guard let diagnostics = engine.outcome.diagnostics else {
+        Issue.record("engine outcome was \(engine.outcome.summary) instead of rejected")
+        return
+    }
+    let reported = diagnostics.map(\.summary).joined(separator: "; ")
+    let hasExpectedDiagnostic = diagnostics.contains { $0.code == code && $0.line == expectation.line }
+    #expect(
+        hasExpectedDiagnostic,
+        "expected \(code.rawValue) at line \(expectation.line), engine reported: \(reported)"
+    )
+    #expect(engine.output.isEmpty, "a rejected program must not run, but it printed \(engine.output.debugDescription)")
+}

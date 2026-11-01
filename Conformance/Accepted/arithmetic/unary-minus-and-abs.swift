@@ -1,0 +1,20 @@
+let x = 5
+let y = -3
+print(-x)
+print(-(-x))
+print(-x * -y)
+print(-y)
+print(0 - x)
+print(abs(x), abs(y), abs(-x))
+print(abs(0))
+print(abs(-2.5), abs(2.5))
+print(-2.5)
+print(-(2.5))
+print(abs(-0.0))
+print(-x + y)
+print(-(x + y))
+print(-x % 3)
+print(-(x % 3))
+let negativeDouble = -0.5
+print(-negativeDouble)
+print(abs(-9223372036854775807))

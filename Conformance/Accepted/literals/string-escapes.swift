@@ -1,0 +1,12 @@
+print("tab\there")
+print("line one\nline two")
+print("quote: \"hi\"")
+print("backslash: \\")
+print("unicode scalar: \u{48}\u{49}")
+print("nul-free: a\u{0041}b")
+print("")
+print("end")
+let message = "a\tb\\c\"d\"\n(e)"
+print(message)
+print(message.count)
+print("\\n is not a newline")

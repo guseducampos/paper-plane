@@ -1,0 +1,98 @@
+import EngineIR
+
+struct Layout: Equatable {
+    var raw: Int
+    var ref: Int
+
+    static let empty = Layout(raw: 0, ref: 0)
+    static let rawSlot = Layout(raw: 1, ref: 0)
+    static let refSlot = Layout(raw: 0, ref: 1)
+
+    var total: Int {
+        raw + ref
+    }
+
+    static func + (lhs: Layout, rhs: Layout) -> Layout {
+        Layout(raw: lhs.raw + rhs.raw, ref: lhs.ref + rhs.ref)
+    }
+}
+
+struct Slots: Equatable {
+    var raw: Int
+    var ref: Int
+
+    func advanced(by layout: Layout) -> Slots {
+        Slots(raw: raw + layout.raw, ref: ref + layout.ref)
+    }
+}
+
+final class LayoutTable {
+    private let program: ResolvedProgram
+    private var structs: [StructDecl: (size: Layout, offsets: [Layout])] = [:]
+    private var enums: [EnumDecl: (size: Layout, offsets: [[Layout]])] = [:]
+
+    init(program: ResolvedProgram) {
+        self.program = program
+    }
+
+    func layout(of type: TypeRef) -> Layout {
+        switch program.resolved(type) {
+        case .int, .double, .bool:
+            .rawSlot
+        case .string, .array, .function:
+            .refSlot
+        case .void, .variable:
+            .empty
+        case .optional(let wrapped):
+            Layout.rawSlot + layout(of: wrapped)
+        case .structure(let declaration):
+            structLayout(declaration).size
+        case .enumeration(let declaration):
+            enumLayout(declaration).size
+        }
+    }
+
+    func fieldOffset(_ declaration: StructDecl, _ index: Int) -> Layout {
+        structLayout(declaration).offsets[index]
+    }
+
+    func payloadOffset(_ declaration: EnumDecl, caseIndex: Int, field: Int) -> Layout {
+        enumLayout(declaration).offsets[caseIndex][field]
+    }
+
+    private func structLayout(_ declaration: StructDecl) -> (size: Layout, offsets: [Layout]) {
+        if let cached = structs[declaration] { return cached }
+        var offset = Layout.empty
+        var offsets: [Layout] = []
+        offsets.reserveCapacity(declaration.fields.count)
+        for field in declaration.fields {
+            offsets.append(offset)
+            offset = offset + layout(of: field.type)
+        }
+        let result = (offset, offsets)
+        structs[declaration] = result
+        return result
+    }
+
+    private func enumLayout(_ declaration: EnumDecl) -> (size: Layout, offsets: [[Layout]]) {
+        if let cached = enums[declaration] { return cached }
+        var largest = Layout.empty
+        var offsets: [[Layout]] = []
+        offsets.reserveCapacity(declaration.cases.count)
+        for enumCase in declaration.cases {
+            var offset = Layout.rawSlot
+            var caseOffsets: [Layout] = []
+            caseOffsets.reserveCapacity(enumCase.payload.count)
+            for field in enumCase.payload {
+                caseOffsets.append(offset)
+                offset = offset + layout(of: field.type)
+            }
+            offsets.append(caseOffsets)
+            largest = Layout(raw: max(largest.raw, offset.raw), ref: max(largest.ref, offset.ref))
+        }
+        let size = Layout(raw: max(largest.raw, 1), ref: largest.ref)
+        let result = (size, offsets)
+        enums[declaration] = result
+        return result
+    }
+}

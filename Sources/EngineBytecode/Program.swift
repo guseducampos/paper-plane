@@ -1,0 +1,93 @@
+public struct FunctionCode: Sendable {
+    public var name: String
+    public var code: [Instruction]
+    public var positions: [Int32]
+    public var rawSlots: Int
+    public var refSlots: Int
+    public var captureRawStart: Int
+    public var captureRefStart: Int
+
+    public init(
+        name: String,
+        code: [Instruction],
+        positions: [Int32],
+        rawSlots: Int,
+        refSlots: Int,
+        captureRawStart: Int,
+        captureRefStart: Int
+    ) {
+        self.name = name
+        self.code = code
+        self.positions = positions
+        self.rawSlots = rawSlots
+        self.refSlots = refSlots
+        self.captureRawStart = captureRawStart
+        self.captureRefStart = captureRefStart
+    }
+}
+
+public struct CaptureLayout: Sendable {
+    public var rawSources: [UInt16]
+    public var refSources: [UInt16]
+
+    public init(rawSources: [UInt16], refSources: [UInt16]) {
+        self.rawSources = rawSources
+        self.refSources = refSources
+    }
+}
+
+public indirect enum ValueDescriptor: Sendable, Equatable {
+    case int
+    case double
+    case bool
+    case string
+    case array(ValueDescriptor)
+    case optional(ValueDescriptor)
+
+    public var rawStride: Int {
+        switch self {
+        case .int, .double, .bool: 1
+        case .string, .array: 0
+        case .optional(let wrapped): 1 + wrapped.rawStride
+        }
+    }
+
+    public var refStride: Int {
+        switch self {
+        case .int, .double, .bool: 0
+        case .string, .array: 1
+        case .optional(let wrapped): wrapped.refStride
+        }
+    }
+}
+
+public struct Program: Sendable {
+    public var functions: [FunctionCode]
+    public var rawConstants: [Int]
+    public var strings: [String]
+    public var descriptors: [ValueDescriptor]
+    public var captureLayouts: [CaptureLayout]
+    public var entry: Int
+    public var globalRawSlots: Int
+    public var globalRefSlots: Int
+
+    public init(
+        functions: [FunctionCode],
+        rawConstants: [Int],
+        strings: [String],
+        descriptors: [ValueDescriptor],
+        captureLayouts: [CaptureLayout],
+        entry: Int,
+        globalRawSlots: Int,
+        globalRefSlots: Int
+    ) {
+        self.functions = functions
+        self.rawConstants = rawConstants
+        self.strings = strings
+        self.descriptors = descriptors
+        self.captureLayouts = captureLayouts
+        self.entry = entry
+        self.globalRawSlots = globalRawSlots
+        self.globalRefSlots = globalRefSlots
+    }
+}

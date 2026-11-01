@@ -1,0 +1,26 @@
+let half = 4611686018427387904
+let almostFull = half + 4611686018427387903
+print(almostFull)
+print(half * 1)
+print(3037000499 * 3037000499)
+print(-3037000499 * 3037000499)
+print(9223372036854775807 - 9223372036854775806)
+print(-9223372036854775807 - 1)
+print(9223372036854775807 / 2)
+print(9223372036854775807 % 1000)
+print(-9223372036854775807 % 1000)
+print(9223372036854775807 > 9223372036854775806)
+print(-9223372036854775808 < -9223372036854775807)
+print(1000000007 * 1000000007)
+print(999999999999 * 9000000)
+func factorial(_ n: Int) -> Int {
+    var result = 1
+    var i = 2
+    while i <= n {
+        result *= i
+        i += 1
+    }
+    return result
+}
+print(factorial(20))
+print(factorial(19))

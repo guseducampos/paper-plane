@@ -1,0 +1,303 @@
+import EngineBytecode
+import EngineIR
+
+indirect enum Place {
+    case registers(Slots)
+    case box(Int)
+    case global(Variable)
+    case member(Place, base: Layout, offset: Layout)
+    case element(Place, index: Int)
+}
+
+extension FunctionEmitter {
+    func preparePlace(_ expression: Expr) -> Place {
+        switch expression.kind {
+        case .variable(let variable):
+            if variable.isGlobal { return .global(variable) }
+            switch locals[ObjectIdentifier(variable)] {
+            case .boxed(let box): return .box(box)
+            case .slots(let slots): return .registers(slots)
+            case nil: return .registers(Slots(raw: 0, ref: 0))
+            }
+        case .field(let base, let index):
+            guard case .structure(let structure) = resolved(base.type) else { return preparePlace(base) }
+            return .member(
+                preparePlace(base),
+                base: layout(of: base),
+                offset: module.layouts.fieldOffset(structure, index)
+            )
+        case .subscriptGet(let base, let index):
+            let place = preparePlace(base)
+            let position = allocate(.rawSlot)
+            emit(index, into: position)
+            return .element(place, index: position.raw)
+        default:
+            return .registers(operand(expression))
+        }
+    }
+
+    func withAccess(_ place: Place, layout: Layout, _ body: (Slots) -> Void) {
+        switch place {
+        case .registers(let slots):
+            body(slots)
+        case .member(let base, let baseLayout, let offset):
+            withAccess(base, layout: baseLayout) { body($0.advanced(by: offset)) }
+        case .box(let box):
+            let temporary = allocate(layout)
+            for offset in 0..<layout.raw {
+                emitOp(.boxLoadRaw, temporary.raw + offset, box, offset)
+            }
+            for offset in 0..<layout.ref {
+                emitOp(.boxTakeRef, temporary.ref + offset, box, offset)
+            }
+            body(temporary)
+            storeBox(box, from: temporary, layout: layout)
+        case .global(let variable):
+            let temporary = allocate(layout)
+            emitVariableRead(variable, into: temporary, layout: layout)
+            let global = module.globalSlots(for: variable)
+            for offset in 0..<layout.ref {
+                emitWide(.globalTakeRef, temporary.ref + offset, global.ref + offset)
+            }
+            body(temporary)
+            storeGlobal(variable, from: temporary, layout: layout)
+        case .element(let base, let index):
+            withAccess(base, layout: .refSlot) { array in
+                let element = allocate(layout)
+                emitArrayRead(array: array.ref, index: index, into: element, layout: layout, taking: true)
+                body(element)
+                emitArrayWrite(array: array.ref, index: index, from: element, layout: layout)
+            }
+        }
+    }
+
+    func emitAssignment(_ target: Expr, _ value: Expr) {
+        let size = layout(of: target)
+        let place = preparePlace(target)
+        if case .registers(let slots) = place, size.total <= 1, writesDestinationLast(value) {
+            emit(value, into: slots)
+            return
+        }
+        let source = allocate(size)
+        emit(value, into: source)
+        currentPosition = target.position
+        if case .element(let base, let index) = place {
+            withAccess(base, layout: .refSlot) { array in
+                emitArrayWrite(array: array.ref, index: index, from: source, layout: size)
+            }
+            return
+        }
+        withAccess(place, layout: size) { slots in
+            moveSlots(from: source, to: slots, layout: size, consuming: true)
+        }
+    }
+
+    func emitCompoundAssignment(_ name: ArithmeticOperator, _ target: Expr, _ value: Expr) {
+        let size = layout(of: target)
+        let type = resolved(target.type)
+        let place = preparePlace(target)
+        let source = allocate(size)
+        emit(value, into: source)
+        currentPosition = target.position
+        withAccess(place, layout: size) { slots in
+            if type == .string {
+                let joined = allocate(Layout(raw: 0, ref: 2))
+                emitOp(.takeRef, joined.ref, slots.ref)
+                emitOp(.takeRef, joined.ref + 1, source.ref)
+                emitOp(.concat, slots.ref, joined.ref, 2)
+            } else {
+                emitOp(arithmeticOpcode(name, isDouble: type == .double), slots.raw, slots.raw, source.raw)
+            }
+        }
+    }
+
+    func emitMutatingCall(_ function: FunctionDecl, _ target: Expr, _ arguments: [Expr], into result: Slots) {
+        let selfLayout = layout(of: target)
+        let place = preparePlace(target)
+        let values = arguments.map { argument -> (slots: Slots, layout: Layout) in
+            let size = layout(of: argument)
+            let slots = allocate(size)
+            emit(argument, into: slots)
+            return (slots, size)
+        }
+        let resultLayout = module.layouts.layout(of: function.result)
+        let position = currentPosition
+        withAccess(place, layout: selfLayout) { slots in
+            let window = allocate(selfLayout)
+            moveSlots(from: slots, to: window, layout: selfLayout, consuming: true)
+            for value in values {
+                moveSlots(from: value.slots, to: allocate(value.layout), layout: value.layout, consuming: true)
+            }
+            currentPosition = position
+            emitOp(.call, module.index(of: function), window.raw, window.ref)
+            rawTop = window.raw
+            refTop = window.ref
+            let selfBack = allocate(selfLayout)
+            let returned = allocate(resultLayout)
+            moveSlots(from: selfBack, to: slots, layout: selfLayout, consuming: true)
+            moveSlots(from: returned, to: result, layout: resultLayout, consuming: true)
+            rawTop = window.raw
+            refTop = window.ref
+        }
+    }
+
+    func emitBuiltin(_ builtin: Builtin, _ arguments: [Expr], type: TypeRef, into target: Slots) {
+        switch builtin {
+        case .print:
+            emitPrint(arguments)
+        case .numericConversion:
+            emitNumericConversion(arguments[0], to: resolved(type), into: target)
+        case .stringConversion:
+            emitStringForm(of: arguments[0], into: target.ref)
+        case .absolute:
+            let source = operand(arguments[0])
+            emitOp(resolved(type) == .double ? .absDouble : .absInt, target.raw, source.raw)
+        case .minimum, .maximum:
+            emitMinMax(builtin, arguments, type: type, into: target)
+        case .arrayCount:
+            emitOp(.arrayCount, target.raw, operand(arguments[0]).ref)
+        case .arrayIsEmpty:
+            let count = allocate(.rawSlot).raw
+            let zero = allocate(.rawSlot).raw
+            emitOp(.arrayCount, count, operand(arguments[0]).ref)
+            emitWide(.loadInt, zero, 0)
+            emitOp(.eqInt, target.raw, count, zero)
+        case .arrayAppend:
+            emitAppend(arguments[0], arguments[1])
+        case .arrayRemoveLast:
+            let place = preparePlace(arguments[0])
+            withAccess(place, layout: .refSlot) { array in
+                emitOp(.arrayRemoveLast, array.ref, target.raw, target.ref)
+            }
+        case .arrayFirst, .arrayLast:
+            emitEndElement(arguments[0], isFirst: builtinIsFirst(builtin), type: type, into: target)
+        case .arrayContains:
+            emitContains(arguments[0], arguments[1], into: target.raw)
+        case .stringCount:
+            emitOp(.stringCount, target.raw, operand(arguments[0]).ref)
+        case .stringIsEmpty:
+            emitOp(.stringIsEmpty, target.raw, operand(arguments[0]).ref)
+        case .stringUppercased:
+            emitOp(.stringUppercased, target.ref, operand(arguments[0]).ref)
+        case .stringLowercased:
+            emitOp(.stringLowercased, target.ref, operand(arguments[0]).ref)
+        case .stringHasPrefix, .stringHasSuffix:
+            let text = stableOperand(arguments[0], before: [arguments[1]])
+            let affix = operand(arguments[1])
+            emitOp(builtinIsPrefix(builtin) ? .stringHasPrefix : .stringHasSuffix, target.raw, text.ref, affix.ref)
+        }
+    }
+
+    private func builtinIsFirst(_ builtin: Builtin) -> Bool {
+        if case .arrayFirst = builtin { return true }
+        return false
+    }
+
+    private func builtinIsPrefix(_ builtin: Builtin) -> Bool {
+        if case .stringHasPrefix = builtin { return true }
+        return false
+    }
+
+    private func emitPrint(_ arguments: [Expr]) {
+        let partCount = max(arguments.count * 2 - 1, 0)
+        let base = allocate(Layout(raw: 0, ref: partCount)).ref
+        for (index, argument) in arguments.enumerated() {
+            if index > 0 {
+                emitWide(.loadString, base + index * 2 - 1, module.string(" "))
+            }
+            emitStringForm(of: argument, into: base + index * 2)
+        }
+        let line = allocate(.refSlot)
+        emitOp(.concat, line.ref, base, partCount)
+        emitOp(.emit, line.ref)
+    }
+
+    private func emitNumericConversion(_ value: Expr, to target: TypeRef, into slots: Slots) {
+        let source = resolved(value.type)
+        let input = operand(value)
+        switch (source, target) {
+        case (.int, .double): emitOp(.intToDouble, slots.raw, input.raw)
+        case (.double, .int): emitOp(.doubleToInt, slots.raw, input.raw)
+        default: emitOp(.moveRaw, slots.raw, input.raw)
+        }
+    }
+
+    private func emitMinMax(_ builtin: Builtin, _ arguments: [Expr], type: TypeRef, into target: Slots) {
+        let first = stableOperand(arguments[0], before: [arguments[1]])
+        let second = operand(arguments[1])
+        let isMinimum: Bool
+        if case .minimum = builtin { isMinimum = true } else { isMinimum = false }
+        let opcode: Opcode
+        if resolved(type) == .double {
+            opcode = isMinimum ? .minDouble : .maxDouble
+        } else {
+            opcode = isMinimum ? .minInt : .maxInt
+        }
+        emitOp(opcode, target.raw, first.raw, second.raw)
+    }
+
+    private func emitAppend(_ array: Expr, _ value: Expr) {
+        let size = layout(of: value)
+        let place = preparePlace(array)
+        let slots = allocate(size)
+        emit(value, into: slots)
+        withAccess(place, layout: .refSlot) { target in
+            emitOp(.arrayAppend, target.ref, slots.raw, slots.ref)
+        }
+    }
+
+    private func emitEndElement(_ array: Expr, isFirst: Bool, type: TypeRef, into target: Slots) {
+        guard case .optional(let element) = resolved(type) else { return }
+        let source = operand(array)
+        let count = allocate(.rawSlot).raw
+        let index = allocate(.rawSlot).raw
+        emitOp(.arrayCount, count, source.ref)
+        emitWide(.loadInt, index, 0)
+        emitOp(.ltInt, target.raw, index, count)
+        let isEmpty = emitJump(.jumpIfFalse, target.raw)
+        if !isFirst {
+            append(Instruction(.addIntImmediate, a: register(index), b: register(count), c: UInt16(bitPattern: -1)))
+        }
+        emitArrayRead(
+            array: source.ref,
+            index: index,
+            into: target.advanced(by: .rawSlot),
+            layout: module.layouts.layout(of: element),
+            taking: false
+        )
+        patch(isEmpty)
+    }
+
+    private func emitContains(_ array: Expr, _ value: Expr, into target: Int) {
+        let source = stableOperand(array, before: [value])
+        let needle = operand(value)
+        switch resolved(value.type) {
+        case .string: emitOp(.arrayContainsString, target, source.ref, needle.ref)
+        case .double: emitOp(.arrayContainsDouble, target, source.ref, needle.raw)
+        case .optional: emitContainsLoop(array: source.ref, needle: needle, type: value.type, into: target)
+        default: emitOp(.arrayContainsRaw, target, source.ref, needle.raw)
+        }
+    }
+
+    private func emitContainsLoop(array: Int, needle: Slots, type: TypeRef, into target: Int) {
+        let size = module.layouts.layout(of: type)
+        let index = allocate(.rawSlot).raw
+        let count = allocate(.rawSlot).raw
+        let matched = allocate(.rawSlot).raw
+        let element = allocate(size)
+        emitWide(.loadInt, index, 0)
+        emitWide(.loadInt, target, 0)
+        emitOp(.arrayCount, count, array)
+        let start = code.count
+        emitOp(.ltInt, matched, index, count)
+        let exhausted = emitJump(.jumpIfFalse, matched)
+        emitArrayRead(array: array, index: index, into: element, layout: size, taking: false)
+        emitEquality(type: type, left: element, right: needle, into: matched)
+        let found = emitJump(.jumpIfTrue, matched)
+        append(Instruction(.addIntImmediate, a: register(index), b: register(index), c: 1))
+        emitJumpBack(.jump, to: start)
+        patch(found)
+        emitWide(.loadInt, target, 1)
+        patch(exhausted)
+    }
+}

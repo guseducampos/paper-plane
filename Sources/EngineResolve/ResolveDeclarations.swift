@@ -1,0 +1,502 @@
+import EngineDiagnostics
+import EngineIR
+import SwiftSyntax
+
+extension Resolver {
+    func collectDeclarations(_ tree: SourceFileSyntax) {
+        let declarations = tree.statements.compactMap { item -> DeclSyntax? in
+            if case .decl(let declaration) = item.item { return declaration }
+            return nil
+        }
+        declareNominalNames(declarations)
+        resolveNominalShapes(declarations)
+        rejectInfiniteLayouts(declarations)
+        declareFunctionSignatures(declarations)
+        resolveFieldDefaults()
+    }
+
+    private func declareNominalNames(_ declarations: [DeclSyntax]) {
+        for declaration in declarations {
+            if let node = declaration.as(StructDeclSyntax.self) {
+                let name = node.name.text
+                rejectUnsupportedModifiers(node.modifiers, allowing: [])
+                rejectNominalFeatures(node.genericParameterClause, node.inheritanceClause, node.attributes, position(of: node))
+                let structure = StructDecl(name: name)
+                structs[name] = structure
+                members[ObjectIdentifier(structure)] = NominalMembers()
+            } else if let node = declaration.as(EnumDeclSyntax.self) {
+                let name = node.name.text
+                rejectUnsupportedModifiers(node.modifiers, allowing: [])
+                rejectNominalFeatures(node.genericParameterClause, node.inheritanceClause, node.attributes, position(of: node))
+                let enumeration = EnumDecl(name: name)
+                enums[name] = enumeration
+                members[ObjectIdentifier(enumeration)] = NominalMembers()
+            }
+        }
+    }
+
+    private func rejectNominalFeatures(
+        _ generics: GenericParameterClauseSyntax?,
+        _ inheritance: InheritanceClauseSyntax?,
+        _ attributes: AttributeListSyntax,
+        _ position: Int32
+    ) {
+        if generics != nil {
+            report(.unsupportedSyntax, at: position, item: "generic type declaration")
+        }
+        if let inheritance {
+            report(.unsupportedSyntax, at: position, item: "conformance \(text(of: inheritance))")
+        }
+        if !attributes.isEmpty {
+            report(.unsupportedSyntax, at: position, item: "attribute \(text(of: attributes))")
+        }
+    }
+
+    private func resolveNominalShapes(_ declarations: [DeclSyntax]) {
+        for declaration in declarations {
+            if let node = declaration.as(StructDeclSyntax.self), let structure = structs[node.name.text] {
+                for member in node.memberBlock.members {
+                    resolveStoredProperty(member.decl, in: structure)
+                }
+            } else if let node = declaration.as(EnumDeclSyntax.self), let enumeration = enums[node.name.text] {
+                for member in node.memberBlock.members {
+                    resolveEnumCases(member.decl, in: enumeration)
+                }
+            }
+        }
+    }
+
+    private func resolveStoredProperty(_ declaration: DeclSyntax, in structure: StructDecl) {
+        guard let node = declaration.as(VariableDeclSyntax.self) else { return }
+        rejectUnsupportedModifiers(node.modifiers, allowing: [])
+        for binding in node.bindings where binding.accessorBlock == nil {
+            guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self) else {
+                report(.unsupportedSyntax, at: position(of: binding), item: "pattern in property declaration")
+                continue
+            }
+            let isMutable = node.bindingSpecifier.tokenKind == .keyword(.var)
+            let name = identifier.identifier.text
+            do {
+                let annotated = try binding.typeAnnotation.map { try resolveType($0.type) }
+                let initializer = binding.initializer?.value
+                guard annotated != nil || initializer != nil else {
+                    throw failure(.ambiguous, at: position(of: binding), item: "property '\(name)' needs a type annotation")
+                }
+                let hasImplicitNil = initializer == nil && isMutable && annotated.map(isOptionalType) == true
+                let field = StructField(
+                    name: name,
+                    isMutable: isMutable,
+                    type: annotated ?? solver.fresh(),
+                    hasDefault: initializer != nil || hasImplicitNil
+                )
+                structure.fields.append(field)
+                if let initializer {
+                    pendingFieldDefaults.append(PendingFieldDefault(field: field, value: initializer))
+                } else if hasImplicitNil {
+                    field.defaultValue = Expr(.nilLiteral, type: field.type, position: position(of: binding))
+                }
+            } catch {
+                structure.fields.append(StructField(name: name, isMutable: isMutable, type: solver.freshPoison(), hasDefault: true))
+            }
+        }
+    }
+
+    private func isOptionalType(_ type: TypeRef) -> Bool {
+        if case .optional = type { return true }
+        return false
+    }
+
+    private func resolveFieldDefaults() {
+        for pending in pendingFieldDefaults {
+            let start = solver.variableCount
+            do {
+                let value = try expression(pending.value, expected: pending.field.type)
+                pending.field.defaultValue = try coerce(value, to: pending.field.type, syntax: pending.value)
+            } catch {
+                deferredChecks.removeAll()
+            }
+            finishStatement(typeVariablesFrom: start)
+        }
+        pendingFieldDefaults = []
+    }
+
+    private func resolveEnumCases(_ declaration: DeclSyntax, in enumeration: EnumDecl) {
+        guard let node = declaration.as(EnumCaseDeclSyntax.self) else { return }
+        for element in node.elements {
+            if element.rawValue != nil {
+                report(.unsupportedSyntax, at: position(of: element), item: "enum raw value")
+            }
+            var payload: [EnumPayloadField] = []
+            for parameter in element.parameterClause?.parameters ?? [] {
+                do {
+                    let label = parameter.firstName.flatMap { $0.tokenKind == .wildcard ? nil : $0.text }
+                    payload.append(EnumPayloadField(label: label, type: try resolveType(parameter.type)))
+                    if parameter.defaultValue != nil {
+                        report(.unsupportedSyntax, at: position(of: parameter), item: "default value in enum case")
+                    }
+                } catch {
+                    payload.append(EnumPayloadField(label: nil, type: solver.freshPoison()))
+                }
+            }
+            enumeration.cases.append(EnumCaseDecl(name: element.name.text, index: enumeration.cases.count, payload: payload))
+        }
+    }
+
+    private func rejectInfiniteLayouts(_ declarations: [DeclSyntax]) {
+        for declaration in declarations {
+            var type: TypeRef?
+            var name = ""
+            if let node = declaration.as(StructDeclSyntax.self), let structure = structs[node.name.text] {
+                type = .structure(structure)
+                name = structure.name
+            } else if let node = declaration.as(EnumDeclSyntax.self), let enumeration = enums[node.name.text] {
+                type = .enumeration(enumeration)
+                name = enumeration.name
+            }
+            guard let type else { continue }
+            var visited: Set<TypeRef> = []
+            if storedTypes(of: type).contains(where: { containsByValue(type, in: $0, visited: &visited) }) {
+                report(.unsupportedType, at: position(of: declaration), item: "'\(name)' contains itself by value")
+                poisonRecursiveStorage(of: type)
+            }
+        }
+    }
+
+    private func storedTypes(of type: TypeRef) -> [TypeRef] {
+        switch type {
+        case .structure(let structure):
+            structure.fields.map(\.type)
+        case .enumeration(let enumeration):
+            enumeration.cases.flatMap { $0.payload.map(\.type) }
+        default:
+            []
+        }
+    }
+
+    private func containsByValue(_ target: TypeRef, in candidate: TypeRef, visited: inout Set<TypeRef>) -> Bool {
+        var type = solver.shallow(candidate)
+        while case .optional(let wrapped) = type {
+            type = solver.shallow(wrapped)
+        }
+        if type == target { return true }
+        guard visited.insert(type).inserted else { return false }
+        return storedTypes(of: type).contains { containsByValue(target, in: $0, visited: &visited) }
+    }
+
+    private func poisonRecursiveStorage(of type: TypeRef) {
+        switch type {
+        case .structure(let structure):
+            structure.fields = []
+        case .enumeration(let enumeration):
+            enumeration.cases.forEach { $0.payload = [] }
+        default:
+            break
+        }
+    }
+
+    private func declareFunctionSignatures(_ declarations: [DeclSyntax]) {
+        for declaration in declarations {
+            if let node = declaration.as(FunctionDeclSyntax.self) {
+                declareFunction(node, owner: nil)
+            } else if let node = declaration.as(StructDeclSyntax.self), let structure = structs[node.name.text] {
+                declareMembers(node.memberBlock, owner: .structure(structure))
+                addMemberwiseInitializer(for: structure)
+            } else if let node = declaration.as(EnumDeclSyntax.self), let enumeration = enums[node.name.text] {
+                declareMembers(node.memberBlock, owner: .enumeration(enumeration))
+            }
+        }
+    }
+
+    private func declareMembers(_ block: MemberBlockSyntax, owner: TypeRef) {
+        for member in block.members {
+            switch member.decl.as(DeclSyntaxEnum.self) {
+            case .functionDecl(let node):
+                declareFunction(node, owner: owner)
+            case .initializerDecl(let node):
+                declareInitializer(node, owner: owner)
+            case .variableDecl(let node):
+                for binding in node.bindings {
+                    if let accessors = binding.accessorBlock {
+                        declareComputedProperty(binding, accessors: accessors, owner: owner)
+                    }
+                }
+            case .enumCaseDecl:
+                break
+            default:
+                report(.unsupportedSyntax, at: position(of: member), item: "member declaration \(member.decl.kind)")
+            }
+        }
+    }
+
+    private func rejectUnsupportedModifiers(_ modifiers: DeclModifierListSyntax, allowing allowed: Set<String>) {
+        let accessLevels: Set<String> = ["private", "fileprivate", "internal", "public"]
+        for modifier in modifiers {
+            let name = modifier.name.text
+            if !allowed.contains(name) && !accessLevels.contains(name) {
+                report(.unsupportedSyntax, at: position(of: modifier), item: "modifier '\(name)'")
+            }
+        }
+    }
+
+    private func isMutating(_ modifiers: DeclModifierListSyntax) -> Bool {
+        modifiers.contains { $0.name.text == "mutating" }
+    }
+
+    private func declareFunction(_ node: FunctionDeclSyntax, owner: TypeRef?) {
+        let at = position(of: node)
+        let function = FunctionDecl(name: node.name.text, position: at)
+        function.parent = nil
+        rejectUnsupportedModifiers(node.modifiers, allowing: owner == nil ? [] : ["mutating"])
+        rejectFunctionFeatures(node, at: at)
+        allFunctions.append(function)
+
+        let functionScope = Scope(parent: mainScope)
+        do {
+            try fillSignature(of: function, node.signature.parameterClause, node.signature.returnClause, scope: functionScope)
+        } catch {
+            function.result = solver.freshPoison()
+        }
+
+        if let owner {
+            prepareSelf(of: function, owner: owner, isMutable: isMutating(node.modifiers), scope: functionScope)
+            membersTable(of: owner)?.methods[function.name, default: []].append(function)
+        } else {
+            globalFunctions[function.name, default: []].append(function)
+        }
+
+        guard let body = node.body else {
+            report(.unsupportedSyntax, at: at, item: "function without a body")
+            return
+        }
+        deferredBodies.append(DeferredBody { [unowned self] in
+            resolveBody(of: function, statementsOf: body.statements, scope: functionScope)
+        })
+    }
+
+    private func rejectFunctionFeatures(_ node: FunctionDeclSyntax, at position: Int32) {
+        if node.genericParameterClause != nil || node.genericWhereClause != nil {
+            report(.unsupportedSyntax, at: position, item: "generic function")
+        }
+        if let effects = node.signature.effectSpecifiers, effects.asyncSpecifier != nil || effects.throwsClause != nil {
+            report(.unsupportedSyntax, at: position, item: "effect specifier \(text(of: effects))")
+        }
+        if !node.attributes.isEmpty {
+            report(.unsupportedSyntax, at: position, item: "attribute \(text(of: node.attributes))")
+        }
+    }
+
+    private func prepareSelf(of function: FunctionDecl, owner: TypeRef, isMutable: Bool, scope functionScope: Scope) {
+        let selfVariable = Variable(name: "self", isMutable: isMutable, type: owner, owner: function)
+        function.selfVariable = selfVariable
+        function.isMutating = isMutable
+        functionScope.variables["self"] = selfVariable
+        functionScope.selfVariable = selfVariable
+    }
+
+    func fillSignature(
+        of function: FunctionDecl,
+        _ clause: FunctionParameterClauseSyntax,
+        _ returnClause: ReturnClauseSyntax?,
+        scope functionScope: Scope
+    ) throws {
+        for parameter in clause.parameters {
+            if parameter.ellipsis != nil {
+                throw failure(.unsupportedSyntax, at: position(of: parameter), item: "variadic parameter")
+            }
+            let type = try resolveType(parameter.type)
+            let firstName = parameter.firstName.text
+            let internalName = parameter.secondName?.text ?? firstName
+            let label: String? = parameter.firstName.tokenKind == .wildcard ? nil : firstName
+            let variable = Variable(name: internalName, isMutable: false, type: type, owner: function)
+            var defaultValue: Expr?
+            if let value = parameter.defaultValue?.value {
+                let start = solver.variableCount
+                defaultValue = try coerce(try expression(value, expected: type), to: type, syntax: value)
+                finishStatement(typeVariablesFrom: start)
+            }
+            function.parameters.append(Parameter(label: label, variable: variable, defaultValue: defaultValue))
+            functionScope.variables[internalName] = variable
+        }
+        if let returnClause {
+            function.result = try resolveType(returnClause.type)
+        }
+    }
+
+    private func declareInitializer(_ node: InitializerDeclSyntax, owner: TypeRef) {
+        let at = position(of: node)
+        guard case .structure(let structure) = owner else {
+            report(.unsupportedSyntax, at: at, item: "enum initializer")
+            return
+        }
+        if node.optionalMark != nil {
+            report(.unsupportedSyntax, at: at, item: "failable initializer")
+        }
+        rejectUnsupportedModifiers(node.modifiers, allowing: [])
+        let function = FunctionDecl(name: "init", position: at)
+        let functionScope = Scope(parent: mainScope)
+        do {
+            try fillSignature(of: function, node.signature.parameterClause, nil, scope: functionScope)
+        } catch {}
+        function.result = owner
+        prepareSelf(of: function, owner: owner, isMutable: true, scope: functionScope)
+        function.isMutating = false
+        allFunctions.append(function)
+        let table = members[ObjectIdentifier(structure)]
+        table?.initializers.append(function)
+        table?.hasExplicitInitializer = true
+
+        guard let body = node.body else { return }
+        deferredBodies.append(DeferredBody { [unowned self] in
+            initializerSelf = function.selfVariable
+            pendingInitializerFields = Set(structure.fields.filter { !$0.hasDefault }.map(\.name))
+            resolveBody(of: function, statementsOf: body.statements, scope: functionScope)
+            initializerSelf = nil
+            pendingInitializerFields = []
+            if !function.delegatesInitialization {
+                checkAllFieldsAssigned(structure, in: function)
+            }
+        })
+    }
+
+    private func checkAllFieldsAssigned(_ structure: StructDecl, in function: FunctionDecl) {
+        let assigned = assignedFieldNames(in: function.body)
+        for field in structure.fields where !field.hasDefault && !assigned.contains(field.name) {
+            report(.unsupportedSyntax, at: function.position, item: "initializer must assign '\(field.name)' on every path")
+        }
+    }
+
+    private func assignedFieldNames(in statements: [Stmt]) -> Set<String> {
+        var assigned: Set<String> = []
+        for statement in statements {
+            switch statement {
+            case .assign(let target, _, _):
+                if case .field(let base, let index) = target.kind,
+                   case .variable(let variable) = base.kind,
+                   variable.name == "self",
+                   case .structure(let structure) = solver.shallow(variable.type) {
+                    assigned.insert(structure.fields[index].name)
+                }
+            case .ifElse(_, let then, let otherwise):
+                assigned.formUnion(assignedFieldNames(in: then).intersection(assignedFieldNames(in: otherwise)))
+            case .block(let body):
+                assigned.formUnion(assignedFieldNames(in: body))
+            default:
+                break
+            }
+        }
+        return assigned
+    }
+
+    private func addMemberwiseInitializer(for structure: StructDecl) {
+        guard let table = members[ObjectIdentifier(structure)], !table.hasExplicitInitializer else { return }
+        let function = FunctionDecl(name: "init", position: 0)
+        for field in structure.fields where field.isMutable || !field.hasDefault {
+            let variable = Variable(name: field.name, isMutable: false, type: field.type, owner: function)
+            let defaultValue = field.hasDefault ? Expr(.fieldDefault(field), type: field.type, position: 0) : nil
+            function.parameters.append(Parameter(label: field.name, variable: variable, defaultValue: defaultValue))
+        }
+        function.result = .structure(structure)
+        table.initializers.append(function)
+    }
+
+    private func declareComputedProperty(
+        _ binding: PatternBindingSyntax,
+        accessors: AccessorBlockSyntax,
+        owner: TypeRef
+    ) {
+        let at = position(of: binding)
+        guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self), let annotation = binding.typeAnnotation?.type else {
+            report(.unsupportedSyntax, at: at, item: "computed property without a type annotation")
+            return
+        }
+        let function = FunctionDecl(name: identifier.identifier.text, position: at)
+        let functionScope = Scope(parent: mainScope)
+        do {
+            function.result = try resolveType(annotation)
+        } catch {
+            function.result = solver.freshPoison()
+        }
+        prepareSelf(of: function, owner: owner, isMutable: false, scope: functionScope)
+        allFunctions.append(function)
+        membersTable(of: owner)?.computed[function.name] = function
+
+        let statements: CodeBlockItemListSyntax
+        switch accessors.accessors {
+        case .getter(let items):
+            statements = items
+        case .accessors(let list):
+            guard list.count == 1, let getter = list.first, getter.accessorSpecifier.tokenKind == .keyword(.get),
+                  let body = getter.body else {
+                report(.unsupportedSyntax, at: at, item: "computed property setter or observer")
+                return
+            }
+            statements = body.statements
+        }
+        deferredBodies.append(DeferredBody { [unowned self] in
+            resolveBody(of: function, statementsOf: statements, scope: functionScope)
+        })
+    }
+
+    func resolveBody(of function: FunctionDecl, statementsOf syntax: CodeBlockItemListSyntax, scope functionScope: Scope) {
+        let outerScope = scope
+        let outerFunction = currentFunction
+        let outerJumps = jumps
+        scope = Scope(parent: functionScope)
+        currentFunction = function
+        jumps = []
+        defer {
+            scope = outerScope
+            currentFunction = outerFunction
+            jumps = outerJumps
+        }
+        let isInitializer = function.name == "init" && function.selfVariable != nil
+        function.body = functionBody(
+            syntax,
+            result: isInitializer ? .void : function.result,
+            position: function.position,
+            implicitReturn: !isInitializer
+        )
+    }
+
+    func functionBody(
+        _ syntax: CodeBlockItemListSyntax,
+        result: TypeRef,
+        position at: Int32,
+        implicitReturn: Bool
+    ) -> [Stmt] {
+        if implicitReturn, syntax.count == 1, let item = syntax.first, case .expr(let value) = item.item, !isAssignment(value) {
+            let start = solver.variableCount
+            defer { finishStatement(typeVariablesFrom: start) }
+            do {
+                if solver.shallow(result) == .void {
+                    return [.expression(try expression(value))]
+                }
+                let converted = try coerce(try expression(value, expected: result), to: result, syntax: value)
+                return [.returnValue(converted, position: position(of: value))]
+            } catch {
+                return []
+            }
+        }
+        let body = statements(syntax, isTopLevel: false)
+        if solver.shallow(result) != .void, !solver.isPoisoned(result), !solver.isUnresolved(result), !alwaysExits(body) {
+            report(.missingReturn, at: endPosition(of: syntax, fallback: at), item: "missing return in function")
+        }
+        return body
+    }
+
+    private func endPosition(of syntax: CodeBlockItemListSyntax, fallback: Int32) -> Int32 {
+        guard let parent = syntax.parent else { return fallback }
+        var node = Syntax(parent)
+        while node.as(CodeBlockSyntax.self) == nil, node.as(AccessorDeclSyntax.self) == nil, let next = node.parent {
+            if node.as(ClosureExprSyntax.self) != nil { break }
+            node = next
+        }
+        if let block = node.as(CodeBlockSyntax.self) {
+            return position(of: block.rightBrace)
+        }
+        if let closure = node.as(ClosureExprSyntax.self) {
+            return position(of: closure.rightBrace)
+        }
+        return fallback
+    }
+}

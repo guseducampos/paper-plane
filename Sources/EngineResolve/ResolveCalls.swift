@@ -1,0 +1,573 @@
+import EngineDiagnostics
+import EngineIR
+import SwiftSyntax
+
+struct CallArgument {
+    let label: String?
+    let value: ExprSyntax
+    let position: Int32
+    var isTrailingClosure = false
+}
+
+struct CallArguments {
+    let items: [CallArgument]
+}
+
+extension Resolver {
+    private func arguments(of node: FunctionCallExprSyntax) throws -> CallArguments {
+        if let extra = node.additionalTrailingClosures.first {
+            throw failure(.unsupportedSyntax, at: position(of: extra), item: "multiple trailing closures")
+        }
+        var items = node.arguments.map {
+            CallArgument(label: $0.label?.text, value: $0.expression, position: position(of: $0))
+        }
+        if let trailing = node.trailingClosure {
+            items.append(CallArgument(label: nil, value: ExprSyntax(trailing), position: position(of: trailing), isTrailingClosure: true))
+        }
+        return CallArguments(items: items)
+    }
+
+    func call(_ node: FunctionCallExprSyntax, expected: TypeRef?) throws -> Expr {
+        let at = position(of: node.calledExpression)
+        let callArguments = try arguments(of: node)
+        switch node.calledExpression.as(ExprSyntaxEnum.self) {
+        case .declReferenceExpr(let callee):
+            return try namedCall(callee.baseName.text, callArguments, expected: expected, at: at)
+        case .memberAccessExpr(let member):
+            return try memberCall(member, callArguments, expected: expected)
+        case .arrayExpr(let type):
+            return try emptyArrayCall(type, callArguments, at: at)
+        default:
+            let callee = try expression(node.calledExpression)
+            return try closureCall(callee, callArguments, at: at)
+        }
+    }
+
+    private func emptyArrayCall(_ type: ArrayExprSyntax, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        guard type.elements.count == 1, let element = type.elements.first?.expression.as(DeclReferenceExprSyntax.self),
+              callArguments.items.isEmpty else {
+            throw failure(.unsupportedSyntax, at: at, item: "array construction \(text(of: type))")
+        }
+        let elementType = try resolveType(TypeSyntax(IdentifierTypeSyntax(name: element.baseName)))
+        return Expr(.arrayLiteral([]), type: .array(elementType), position: at)
+    }
+
+    private func namedCall(_ name: String, _ callArguments: CallArguments, expected: TypeRef?, at: Int32) throws -> Expr {
+        switch lookup(name) {
+        case .variable(let variable):
+            recordUse(of: variable)
+            if let function = variable.localFunction {
+                let values = try applied(function, callArguments, at: at)
+                return Expr(.localCall(variable, function, values), type: function.result, position: at)
+            }
+            let callee = Expr(.variable(variable), type: variable.type, position: at)
+            return try closureCall(callee, callArguments, at: at)
+        case .selfMember(let selfVariable, let type):
+            recordUse(of: selfVariable)
+            let base = Expr(.variable(selfVariable), type: type, position: at)
+            if let table = membersTable(of: type), let methods = table.methods[name] {
+                return try method(methods, name: name, base: base, callArguments, at: at)
+            }
+            return try closureCall(try valueMember(name, base: base, at: at), callArguments, at: at)
+        case nil:
+            break
+        }
+        if let overloads = globalFunctions[name] {
+            let function = try selectOverload(overloads, callArguments, name: name, at: at)
+            return Expr(.call(function, try applied(function, callArguments, at: at)), type: function.result, position: at)
+        }
+        if let structure = structs[name] {
+            return try structInitializer(structure, callArguments, at: at)
+        }
+        if enums[name] != nil {
+            throw failure(.unsupportedSyntax, at: at, item: "enum initializer \(name)(...)")
+        }
+        return try builtinFunction(name, callArguments, at: at)
+    }
+
+    private func builtinFunction(_ name: String, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        switch name {
+        case "print":
+            return try printCall(callArguments, at: at)
+        case "abs":
+            let value = try singleArgument(callArguments, name: name, at: at)
+            deferredChecks.append(.numericArgument(value.type, item: name, position: at))
+            return Expr(.builtin(.absolute, [value]), type: value.type, position: at)
+        case "min", "max":
+            guard callArguments.items.count == 2, callArguments.items.allSatisfy({ $0.label == nil }) else {
+                throw failure(.wrongArguments, at: at, item: "\(name) takes two arguments")
+            }
+            let first = try expression(callArguments.items[0].value)
+            let second = try expression(callArguments.items[1].value, expected: first.type)
+            guard solver.unify(first.type, second.type) else {
+                throw failure(.typeMismatch, at: at, item: "\(name) arguments must have the same type")
+            }
+            deferredChecks.append(.numericArgument(first.type, item: name, position: at))
+            return Expr(.builtin(name == "min" ? .minimum : .maximum, [first, second]), type: first.type, position: at)
+        case "Int", "Double":
+            return try numericConversion(name == "Int" ? .int : .double, callArguments, at: at)
+        case "String":
+            return try stringConversion(callArguments, at: at)
+        default:
+            if knownUnsupportedFunctions.contains(name) {
+                throw failure(.unsupportedMember, at: at, item: "function \(name)")
+            }
+            if knownUnsupportedTypes.contains(name) {
+                throw failure(.unsupportedType, at: at, item: "type \(name)")
+            }
+            throw failure(.unknownName, at: at, item: name)
+        }
+    }
+
+    private func singleArgument(_ callArguments: CallArguments, name: String, at: Int32) throws -> Expr {
+        guard callArguments.items.count == 1, let argument = callArguments.items.first, argument.label == nil else {
+            throw failure(.wrongArguments, at: at, item: "\(name) takes one unlabeled argument")
+        }
+        return try expression(argument.value)
+    }
+
+    private func printCall(_ callArguments: CallArguments, at: Int32) throws -> Expr {
+        var values: [Expr] = []
+        for argument in callArguments.items {
+            if let label = argument.label {
+                throw failure(.unsupportedMember, at: argument.position, item: "print argument \(label):")
+            }
+            let value = try expression(argument.value)
+            deferredChecks.append(.describable(value.type, position: argument.position))
+            values.append(value)
+        }
+        return Expr(.builtin(.print, values), type: .void, position: at)
+    }
+
+    private func numericConversion(_ target: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        let value = try singleArgument(callArguments, name: solver.describe(target), at: at)
+        if isDirectLiteral(value), solver.unify(value.type, target) {
+            return value
+        }
+        deferredChecks.append(.numericArgument(value.type, item: solver.describe(target), position: at))
+        return Expr(.builtin(.numericConversion, [value]), type: target, position: at)
+    }
+
+    private func isDirectLiteral(_ value: Expr) -> Bool {
+        switch value.kind {
+        case .integerLiteral, .floatLiteral: true
+        default: false
+        }
+    }
+
+    private func stringConversion(_ callArguments: CallArguments, at: Int32) throws -> Expr {
+        let value = try singleArgument(callArguments, name: "String", at: at)
+        deferredChecks.append(.describable(value.type, position: at))
+        return Expr(.builtin(.stringConversion, [value]), type: .string, position: at)
+    }
+
+    func structInitializerCall(_ structure: StructDecl, _ node: FunctionCallExprSyntax, at: Int32) throws -> Expr {
+        try structInitializer(structure, try arguments(of: node), at: at)
+    }
+
+    private func structInitializer(_ structure: StructDecl, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        guard let table = members[ObjectIdentifier(structure)] else {
+            throw failure(.unknownName, at: at, item: structure.name)
+        }
+        let function = try selectOverload(table.initializers, callArguments, name: "\(structure.name).init", at: at)
+        let values = try applied(function, callArguments, at: at)
+        if table.hasExplicitInitializer {
+            return Expr(.call(function, values), type: .structure(structure), position: at)
+        }
+        var fieldValues: [Expr] = []
+        var nextParameter = 0
+        for field in structure.fields {
+            if field.isMutable || !field.hasDefault {
+                fieldValues.append(values[nextParameter])
+                nextParameter += 1
+            } else {
+                fieldValues.append(Expr(.fieldDefault(field), type: field.type, position: at))
+            }
+        }
+        return Expr(.structInit(structure, fieldValues), type: .structure(structure), position: at)
+    }
+
+    private func memberCall(_ node: MemberAccessExprSyntax, _ callArguments: CallArguments, expected: TypeRef?) throws -> Expr {
+        let name = node.declName.baseName.text
+        let at = position(of: node.declName)
+        guard let baseSyntax = node.base else {
+            return try implicitMember(name, arguments: callArguments, expected: expected, at: at)
+        }
+        if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, lookup(typeName) == nil {
+            if let enumeration = enums[typeName] {
+                return try enumConstruction(enumeration, name, arguments: callArguments, at: at)
+            }
+            if structs[typeName] != nil || ["Int", "Double", "String", "Bool", "Array"].contains(typeName) {
+                throw failure(.unsupportedMember, at: at, item: "static member \(typeName).\(name)")
+            }
+        }
+        let base = try expression(baseSyntax)
+        switch solver.shallow(base.type) {
+        case .structure, .enumeration:
+            if let table = membersTable(of: base.type), let methods = table.methods[name] {
+                return try method(methods, name: name, base: base, callArguments, at: at)
+            }
+            return try closureCall(try valueMember(name, base: base, at: at), callArguments, at: at)
+        case .array(let element):
+            return try arrayMethod(name, base: base, element: element, callArguments, at: at)
+        case .string:
+            return try stringMethod(name, base: base, callArguments, at: at)
+        case .variable where solver.isPoisoned(base.type):
+            throw ResolveAbort()
+        case .variable:
+            throw failure(.ambiguous, at: at, item: "cannot infer the type of the base of .\(name)")
+        case .optional:
+            throw failure(.typeMismatch, at: at, item: "optional value must be unwrapped to call \(name)")
+        default:
+            throw failure(.unsupportedMember, at: at, item: "\(solver.describe(base.type)).\(name)")
+        }
+    }
+
+    private func method(_ overloads: [FunctionDecl], name: String, base: Expr, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        let function = try selectOverload(overloads, callArguments, name: name, at: at)
+        let values = try applied(function, callArguments, at: at)
+        if function.isMutating {
+            try requireMutable(base, at: at, item: "\(name) on an immutable value")
+            return Expr(.mutatingCall(function, target: base, values), type: function.result, position: at)
+        }
+        return Expr(.call(function, [base] + values), type: function.result, position: at)
+    }
+
+    private func arrayMethod(_ name: String, base: Expr, element: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        switch name {
+        case "append":
+            guard callArguments.items.count == 1, let argument = callArguments.items.first, argument.label == nil else {
+                throw failure(.wrongArguments, at: at, item: "append takes one unlabeled argument")
+            }
+            try requireMutable(base, at: at, item: "append on an immutable array")
+            let value = try coerce(try expression(argument.value, expected: element), to: element, syntax: argument.value)
+            return Expr(.builtin(.arrayAppend, [base, value]), type: .void, position: at)
+        case "removeLast":
+            guard callArguments.items.isEmpty else {
+                throw failure(.wrongArguments, at: at, item: "removeLast takes no arguments")
+            }
+            try requireMutable(base, at: at, item: "removeLast on an immutable array")
+            return Expr(.builtin(.arrayRemoveLast, [base]), type: element, position: at)
+        case "contains":
+            guard callArguments.items.count == 1, let argument = callArguments.items.first, argument.label == nil else {
+                throw failure(.unsupportedMember, at: at, item: "Array.contains with these arguments")
+            }
+            let value = try coerce(try expression(argument.value, expected: element), to: element, syntax: argument.value)
+            deferredChecks.append(.containable(element, position: at))
+            return Expr(.builtin(.arrayContains, [base, value]), type: .bool, position: at)
+        default:
+            throw failure(.unsupportedMember, at: at, item: "Array.\(name)")
+        }
+    }
+
+    private func stringMethod(_ name: String, base: Expr, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        switch name {
+        case "uppercased", "lowercased":
+            guard callArguments.items.isEmpty else {
+                throw failure(.wrongArguments, at: at, item: "\(name) takes no arguments")
+            }
+            return Expr(.builtin(name == "uppercased" ? .stringUppercased : .stringLowercased, [base]), type: .string, position: at)
+        case "hasPrefix", "hasSuffix":
+            guard callArguments.items.count == 1, let argument = callArguments.items.first, argument.label == nil else {
+                throw failure(.wrongArguments, at: at, item: "\(name) takes one unlabeled argument")
+            }
+            let value = try coerce(try expression(argument.value, expected: .string), to: .string, syntax: argument.value)
+            return Expr(.builtin(name == "hasPrefix" ? .stringHasPrefix : .stringHasSuffix, [base, value]), type: .bool, position: at)
+        default:
+            throw failure(.unsupportedMember, at: at, item: "String.\(name)")
+        }
+    }
+
+    private func closureCall(_ callee: Expr, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        guard case .function(let parameters, let result) = solver.shallow(callee.type) else {
+            if solver.isPoisoned(callee.type) { throw ResolveAbort() }
+            throw failure(.typeMismatch, at: at, item: "cannot call a value of type \(solver.describe(callee.type))")
+        }
+        guard parameters.count == callArguments.items.count else {
+            throw failure(.wrongArguments, at: at, item: "expected \(parameters.count) arguments")
+        }
+        var values: [Expr] = []
+        for (argument, parameter) in zip(callArguments.items, parameters) {
+            if argument.label != nil {
+                throw failure(.wrongArguments, at: argument.position, item: "closure calls take no argument labels")
+            }
+            values.append(try coerce(try expression(argument.value, expected: parameter), to: parameter, syntax: argument.value))
+        }
+        return Expr(.closureCall(callee, values), type: result, position: at)
+    }
+
+    private func labelsMatch(_ function: FunctionDecl, _ callArguments: CallArguments) -> Bool {
+        var remaining = callArguments.items[...]
+        for parameter in function.parameters {
+            if let argument = remaining.first, matches(argument, parameter) {
+                remaining.removeFirst()
+            } else if parameter.defaultValue == nil {
+                return false
+            }
+        }
+        return remaining.isEmpty
+    }
+
+    private func matches(_ argument: CallArgument, _ parameter: Parameter) -> Bool {
+        if argument.isTrailingClosure {
+            return acceptsFunction(parameter.variable.type) || parameter.defaultValue == nil
+        }
+        return argument.label == parameter.label
+    }
+
+    private func acceptsFunction(_ type: TypeRef) -> Bool {
+        switch solver.shallow(type) {
+        case .function: true
+        case .optional(let wrapped): acceptsFunction(wrapped)
+        default: false
+        }
+    }
+
+    func selectOverload(_ overloads: [FunctionDecl], _ callArguments: CallArguments, name: String, at: Int32) throws -> FunctionDecl {
+        let matching = overloads.filter { labelsMatch($0, callArguments) }
+        if matching.count == 1 { return matching[0] }
+        if matching.isEmpty {
+            throw failure(.wrongArguments, at: at, item: "no overload of \(name) accepts these arguments")
+        }
+        var viable: [(function: FunctionDecl, score: Int)] = []
+        for function in matching {
+            guard speculationBudget > 0 else {
+                throw failure(.ambiguous, at: at, item: "call to \(name) is too complex to resolve")
+            }
+            speculationBudget -= 1
+            if let score = speculativeScore(of: function, callArguments, at: at) {
+                viable.append((function, score))
+            }
+        }
+        guard let best = viable.map(\.score).min() else {
+            throw failure(.typeMismatch, at: at, item: "no overload of \(name) accepts these argument types")
+        }
+        let winners = viable.filter { $0.score == best }
+        guard winners.count == 1 else {
+            throw failure(.ambiguous, at: at, item: "ambiguous call to \(name)")
+        }
+        return winners[0].function
+    }
+
+    private func speculativeScore(of function: FunctionDecl, _ callArguments: CallArguments, at: Int32) -> Int? {
+        let solverMark = solver.mark()
+        let diagnosticCount = diagnostics.count
+        let checkCount = deferredChecks.count
+        let functionCount = allFunctions.count
+        let captures = currentFunction.captures
+        defer {
+            solver.rollback(to: solverMark)
+            diagnostics.removeSubrange(diagnosticCount...)
+            deferredChecks.removeSubrange(checkCount...)
+            allFunctions.removeSubrange(functionCount...)
+            currentFunction.captures = captures
+        }
+        do {
+            _ = try applied(function, callArguments, at: at)
+        } catch {
+            return nil
+        }
+        guard diagnostics.count == diagnosticCount else { return nil }
+        return (solver.nonDefaultLiterals - solverMark.nonDefaultLiterals) * 2
+            + (solver.optionalPromotions - solverMark.optionalPromotions)
+    }
+
+    func applied(_ function: FunctionDecl, _ callArguments: CallArguments, at: Int32) throws -> [Expr] {
+        var remaining = callArguments.items[...]
+        var values: [Expr] = []
+        values.reserveCapacity(function.parameters.count)
+        for parameter in function.parameters {
+            let type = parameter.variable.type
+            if let argument = remaining.first, matches(argument, parameter) {
+                remaining.removeFirst()
+                let value = try expression(argument.value, expected: type)
+                values.append(try coerce(value, to: type, syntax: argument.value))
+            } else if let defaultValue = parameter.defaultValue {
+                values.append(defaultValue)
+            } else {
+                throw failure(
+                    .wrongArguments,
+                    at: remaining.first?.position ?? at,
+                    item: "missing argument \(parameter.label.map { "\($0):" } ?? "for parameter") in call to \(function.name)"
+                )
+            }
+        }
+        if let extra = remaining.first {
+            throw failure(.wrongArguments, at: extra.position, item: "extra argument in call to \(function.name)")
+        }
+        return values
+    }
+
+    func closure(_ node: ClosureExprSyntax, expected: TypeRef?) throws -> Expr {
+        let at = position(of: node)
+        let function = FunctionDecl(name: "closure", position: at)
+        function.parent = currentFunction
+        allFunctions.append(function)
+
+        var expectedParameters: [TypeRef]?
+        var expectedResult: TypeRef?
+        var contextual = expected
+        while let current = contextual, case .optional(let wrapped) = solver.shallow(current) {
+            contextual = wrapped
+        }
+        if let expected = contextual, case .function(let parameters, let result) = solver.shallow(expected) {
+            expectedParameters = parameters
+            expectedResult = result
+        } else if let expected = contextual, !solver.isUnresolved(expected) {
+            throw failure(.typeMismatch, at: at, item: "closure used where \(solver.describe(expected)) is expected")
+        }
+
+        let closureScope = Scope(parent: scope)
+        try fillClosureSignature(node, of: function, expectedParameters, scope: closureScope)
+        if let annotation = node.signature?.returnClause?.type {
+            function.result = try resolveType(annotation)
+            if let expectedResult, !solver.unify(function.result, expectedResult) {
+                throw failure(.typeMismatch, at: at, item: "closure result does not match the expected type")
+            }
+        } else {
+            function.result = expectedResult ?? solver.fresh()
+        }
+
+        let outerScope = scope
+        let outerFunction = currentFunction
+        let outerJumps = jumps
+        let outerChain = chain
+        scope = Scope(parent: closureScope)
+        currentFunction = function
+        jumps = []
+        chain = nil
+        defer {
+            scope = outerScope
+            currentFunction = outerFunction
+            jumps = outerJumps
+            chain = outerChain
+        }
+        function.body = closureBody(node, function: function)
+        for parameter in function.parameters {
+            deferredChecks.append(.inferred(parameter.variable.type, item: "closure parameter", position: at))
+        }
+        return Expr(.closure(function), type: function.functionType, position: at)
+    }
+
+    private func closureBody(_ node: ClosureExprSyntax, function: FunctionDecl) -> [Stmt] {
+        let items = node.statements
+        if items.count == 1, let item = items.first, case .expr(let value) = item.item, !isAssignment(value),
+           !value.is(IfExprSyntax.self), !value.is(SwitchExprSyntax.self) {
+            return singleExpressionClosure(value, function: function)
+        }
+        let resolved = statements(items, isTopLevel: false)
+        if solver.isUnresolved(function.result), !containsValueReturn(resolved) {
+            _ = solver.unify(function.result, .void)
+        }
+        if solver.shallow(function.result) != .void, !solver.isUnresolved(function.result), !alwaysExits(resolved) {
+            report(.missingReturn, at: position(of: node.rightBrace), item: "missing return in closure")
+        }
+        return resolved
+    }
+
+    private func singleExpressionClosure(_ value: ExprSyntax, function: FunctionDecl) -> [Stmt] {
+        let start = solver.variableCount
+        do {
+            if solver.shallow(function.result) == .void {
+                let resolved = try expression(value)
+                solver.applyLiteralDefaults(from: start)
+                return [.expression(resolved)]
+            }
+            let resolved = try expression(value, expected: function.result)
+            let converted = try coerce(resolved, to: function.result, syntax: value)
+            return [.returnValue(converted, position: position(of: value))]
+        } catch {
+            return []
+        }
+    }
+
+    private func containsValueReturn(_ body: [Stmt]) -> Bool {
+        body.contains { statement in
+            switch statement {
+            case .returnValue(let value, _):
+                return value != nil
+            case .ifElse(_, let then, let otherwise):
+                return containsValueReturn(then) || containsValueReturn(otherwise)
+            case .guardElse(_, let otherwise):
+                return containsValueReturn(otherwise)
+            case .block(let inner), .whileLoop(_, let inner, _), .repeatWhile(let inner, _, _), .forArray(_, _, let inner, _),
+                 .optionalChained(_, _, let inner):
+                return containsValueReturn(inner)
+            case .forRange(_, _, _, _, let inner, _, _):
+                return containsValueReturn(inner)
+            case .switchOver(_, let cases, _):
+                return cases.contains { containsValueReturn($0.body) }
+            default:
+                return false
+            }
+        }
+    }
+
+    private func fillClosureSignature(
+        _ node: ClosureExprSyntax,
+        of function: FunctionDecl,
+        _ expected: [TypeRef]?,
+        scope closureScope: Scope
+    ) throws {
+        let at = position(of: node)
+        if let signature = node.signature {
+            if signature.capture != nil {
+                throw failure(.unsupportedSyntax, at: at, item: "closure capture list")
+            }
+            if let effects = signature.effectSpecifiers, effects.asyncSpecifier != nil || effects.throwsClause != nil {
+                throw failure(.unsupportedSyntax, at: at, item: "closure effect specifier")
+            }
+        }
+        var names: [(String, TypeRef?)] = []
+        switch node.signature?.parameterClause {
+        case .simpleInput(let list):
+            names = list.map { ($0.name.text, nil) }
+        case .parameterClause(let clause):
+            for parameter in clause.parameters {
+                let name = parameter.secondName?.text ?? parameter.firstName.text
+                names.append((name, try parameter.type.map { try resolveType($0) }))
+            }
+        case nil:
+            let count = expected?.count ?? shorthandParameterCount(node)
+            names = (0..<count).map { ("$\($0)", nil) }
+        }
+        if let expected, expected.count != names.count {
+            throw failure(.typeMismatch, at: at, item: "closure takes \(names.count) parameters, expected \(expected.count)")
+        }
+        for (index, (name, annotation)) in names.enumerated() {
+            let type = annotation ?? expected?[index] ?? solver.fresh()
+            if let annotation, let expectedType = expected?[index], !solver.unify(annotation, expectedType) {
+                throw failure(.typeMismatch, at: at, item: "closure parameter \(name) has the wrong type")
+            }
+            let variable = Variable(name: name, isMutable: false, type: type, owner: function)
+            function.parameters.append(Parameter(label: nil, variable: variable, defaultValue: nil))
+            closureScope.variables[name] = variable
+        }
+    }
+
+    private func shorthandParameterCount(_ node: ClosureExprSyntax) -> Int {
+        let finder = ShorthandFinder(viewMode: .sourceAccurate)
+        finder.walk(node.statements)
+        return finder.count
+    }
+}
+
+private final class ShorthandFinder: SyntaxVisitor {
+    var count = 0
+
+    override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
+        .skipChildren
+    }
+
+    override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+        let name = node.baseName.text
+        if name.hasPrefix("$"), let index = Int(name.dropFirst()) {
+            count = max(count, index + 1)
+        }
+        return .skipChildren
+    }
+}
+
+let knownUnsupportedFunctions: Set<String> = [
+    "stride", "zip", "fatalError", "precondition", "assert", "debugPrint", "dump", "readLine", "repeatElement", "swap", "type",
+]

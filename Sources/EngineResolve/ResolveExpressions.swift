@@ -1,0 +1,662 @@
+import EngineDiagnostics
+import EngineIR
+import SwiftParser
+import SwiftSyntax
+
+private let maximumExpressionDepth = 128
+
+extension Resolver {
+    func coerce(_ value: Expr, to expected: TypeRef, syntax: some SyntaxProtocol) throws -> Expr {
+        try coerceResolved(value, to: expected, at: position(of: syntax))
+    }
+
+    func coerceResolved(_ value: Expr, to expected: TypeRef, at position: Int32) throws -> Expr {
+        let target = solver.shallow(expected)
+        let actual = solver.shallow(value.type)
+        if case .optional(let wrapped) = target {
+            if case .optional = actual {
+                if solver.unify(actual, target) { return value }
+            } else if case .variable = actual, !solver.isLiteralVariable(actual) {
+                if solver.unify(actual, target) { return value }
+            }
+            let inner = try coerceResolved(value, to: wrapped, at: position)
+            solver.optionalPromotions += 1
+            return Expr(.optionalWrap(inner), type: target, position: value.position)
+        }
+        if solver.unify(actual, target) { return value }
+        if solver.isPoisoned(actual) || solver.isPoisoned(target) { throw ResolveAbort() }
+        throw failure(
+            .typeMismatch,
+            at: position,
+            item: "cannot convert \(solver.describe(actual)) to \(solver.describe(target))"
+        )
+    }
+
+    func expression(_ syntax: ExprSyntax, expected: TypeRef? = nil) throws -> Expr {
+        expressionDepth += 1
+        defer { expressionDepth -= 1 }
+        guard expressionDepth <= maximumExpressionDepth else {
+            throw failure(.unsupportedSyntax, at: position(of: syntax), item: "expression is nested too deeply")
+        }
+        return try dispatchExpression(syntax, expected: expected)
+    }
+
+    private func dispatchExpression(_ syntax: ExprSyntax, expected: TypeRef?) throws -> Expr {
+        if chain == nil, spineHasOptionalChain(syntax) {
+            return try withOptionalChain(syntax, expected: expected)
+        }
+        let at = position(of: syntax)
+        switch syntax.as(ExprSyntaxEnum.self) {
+        case .integerLiteralExpr(let node):
+            return try integerLiteral(node, negated: false)
+        case .floatLiteralExpr(let node):
+            return try floatLiteral(node, negated: false)
+        case .booleanLiteralExpr(let node):
+            return Expr(.boolLiteral(node.literal.tokenKind == .keyword(.true)), type: .bool, position: at)
+        case .stringLiteralExpr(let node):
+            return try stringLiteral(node)
+        case .nilLiteralExpr:
+            return try nilLiteral(expected: expected, at: at)
+        case .tupleExpr(let node):
+            guard node.elements.count == 1, let element = node.elements.first, element.label == nil else {
+                throw failure(.unsupportedType, at: at, item: "tuple expression \(text(of: node))")
+            }
+            return try expression(element.expression, expected: expected)
+        case .declReferenceExpr(let node):
+            return try declarationReference(node)
+        case .memberAccessExpr(let node):
+            return try memberAccess(node, expected: expected)
+        case .functionCallExpr(let node):
+            return try call(node, expected: expected)
+        case .subscriptCallExpr(let node):
+            return try subscriptRead(node)
+        case .sequenceExpr(let node):
+            return try resolveFolded(try fold(node), expected: expected)
+        case .prefixOperatorExpr(let node):
+            return try prefixOperator(node, expected: expected)
+        case .forceUnwrapExpr(let node):
+            return try forceUnwrap(node)
+        case .optionalChainingExpr(let node):
+            return try optionalChainLink(node)
+        case .arrayExpr(let node):
+            return try arrayLiteral(node, expected: expected)
+        case .closureExpr(let node):
+            return try closure(node, expected: expected)
+        case .dictionaryExpr(let node):
+            throw failure(.unsupportedType, at: position(of: node), item: "dictionary literal")
+        case .ternaryExpr(let node):
+            return try ternary(.leaf(node.condition), node.thenExpression, .leaf(node.elseExpression), expected: expected)
+        case .ifExpr(let node):
+            throw failure(.unsupportedSyntax, at: position(of: node), item: "if expression")
+        case .switchExpr(let node):
+            throw failure(.unsupportedSyntax, at: position(of: node), item: "switch expression")
+        case .tryExpr(let node):
+            throw failure(.unsupportedSyntax, at: position(of: node), item: "try")
+        case .awaitExpr(let node):
+            throw failure(.unsupportedSyntax, at: position(of: node), item: "await")
+        case .asExpr(let node):
+            throw failure(.unsupportedSyntax, at: position(of: node), item: "as cast")
+        case .isExpr(let node):
+            throw failure(.unsupportedSyntax, at: position(of: node), item: "is check")
+        default:
+            throw failure(.unsupportedSyntax, at: at, item: "expression \(text(of: syntax))")
+        }
+    }
+
+    private func integerLiteral(_ node: IntegerLiteralExprSyntax, negated: Bool) throws -> Expr {
+        let at = position(of: node)
+        let digits = String(node.literal.text.filter { $0 != "_" })
+        var magnitude: UInt?
+        if digits.hasPrefix("0x") {
+            magnitude = UInt(digits.dropFirst(2), radix: 16)
+        } else if digits.hasPrefix("0b") {
+            magnitude = UInt(digits.dropFirst(2), radix: 2)
+        } else if digits.hasPrefix("0o") {
+            magnitude = UInt(digits.dropFirst(2), radix: 8)
+        } else {
+            magnitude = UInt(digits)
+        }
+        let doubleValue = (magnitude.map(Double.init) ?? Double(digits) ?? 0) * (negated ? -1 : 1)
+        var intValue: Int?
+        if let magnitude {
+            intValue = negated
+                ? Int(exactly: -Double(magnitude)) != nil && magnitude <= UInt(Int.max) + 1 ? Int(truncatingIfNeeded: 0 &- magnitude) : nil
+                : Int(exactly: magnitude)
+        }
+        return Expr(.integerLiteral(intValue, doubleValue), type: solver.fresh(.integerLiteral), position: at)
+    }
+
+    private func floatLiteral(_ node: FloatLiteralExprSyntax, negated: Bool) throws -> Expr {
+        let digits = String(node.literal.text.filter { $0 != "_" })
+        guard let value = Double(digits) else {
+            throw failure(.syntaxError, at: position(of: node), item: "invalid float literal \(digits)")
+        }
+        return Expr(.floatLiteral(negated ? -value : value), type: solver.fresh(.floatLiteral), position: position(of: node))
+    }
+
+    private func stringLiteral(_ node: StringLiteralExprSyntax) throws -> Expr {
+        let at = position(of: node)
+        if node.openingPounds != nil {
+            throw failure(.unsupportedSyntax, at: at, item: "raw string literal")
+        }
+        if let value = node.representedLiteralValue {
+            return Expr(.stringLiteral(value), type: .string, position: at)
+        }
+        var parts: [Expr] = []
+        var pending = ""
+        for segment in node.segments {
+            switch segment {
+            case .stringSegment(let text):
+                pending += try unescape(text.content.text, at: position(of: text))
+            case .expressionSegment(let interpolation):
+                if !pending.isEmpty {
+                    parts.append(Expr(.stringLiteral(pending), type: .string, position: at))
+                    pending = ""
+                }
+                guard interpolation.expressions.count == 1, let element = interpolation.expressions.first, element.label == nil else {
+                    throw failure(.unsupportedSyntax, at: position(of: interpolation), item: "interpolation arguments")
+                }
+                let value = try expression(element.expression)
+                deferredChecks.append(.describable(value.type, position: position(of: element)))
+                parts.append(value)
+            }
+        }
+        if !pending.isEmpty {
+            parts.append(Expr(.stringLiteral(pending), type: .string, position: at))
+        }
+        return Expr(.interpolation(parts), type: .string, position: at)
+    }
+
+    private func unescape(_ raw: String, at position: Int32) throws -> String {
+        guard raw.contains("\\") else { return raw }
+        var result = ""
+        var iterator = raw.makeIterator()
+        while let character = iterator.next() {
+            guard character == "\\" else {
+                result.append(character)
+                continue
+            }
+            switch iterator.next() {
+            case "n": result.append("\n")
+            case "t": result.append("\t")
+            case "r": result.append("\r")
+            case "0": result.append("\0")
+            case "\\": result.append("\\")
+            case "\"": result.append("\"")
+            case "'": result.append("'")
+            case "u":
+                _ = iterator.next()
+                var digits = ""
+                while let digit = iterator.next(), digit != "}" {
+                    digits.append(digit)
+                }
+                guard let scalarValue = UInt32(digits, radix: 16), let scalar = Unicode.Scalar(scalarValue) else {
+                    throw failure(.syntaxError, at: position, item: "invalid unicode escape")
+                }
+                result.unicodeScalars.append(scalar)
+            case nil:
+                break
+            default:
+                throw failure(.syntaxError, at: position, item: "invalid escape sequence")
+            }
+        }
+        return result
+    }
+
+    private func nilLiteral(expected: TypeRef?, at: Int32) throws -> Expr {
+        if let expected, case .optional = solver.shallow(expected) {
+            return Expr(.nilLiteral, type: expected, position: at)
+        }
+        if let expected, solver.isUnresolved(expected) {
+            let wrapped = solver.fresh()
+            if solver.unify(expected, .optional(wrapped)) {
+                return Expr(.nilLiteral, type: expected, position: at)
+            }
+        }
+        if expected != nil {
+            throw failure(.typeMismatch, at: at, item: "nil requires an optional type")
+        }
+        let type: TypeRef = .optional(solver.fresh())
+        deferredChecks.append(.inferred(type, item: "nil", position: at))
+        return Expr(.nilLiteral, type: type, position: at)
+    }
+
+    private func declarationReference(_ node: DeclReferenceExprSyntax) throws -> Expr {
+        let name = node.baseName.text
+        let at = position(of: node)
+        if node.argumentNames != nil {
+            throw failure(.unsupportedSyntax, at: at, item: "compound name \(text(of: node))")
+        }
+        switch lookup(name) {
+        case .variable(let variable):
+            recordUse(of: variable)
+            return Expr(.variable(variable), type: variable.type, position: at)
+        case .selfMember(let selfVariable, let type):
+            recordUse(of: selfVariable)
+            let base = Expr(.variable(selfVariable), type: type, position: at)
+            return try valueMember(name, base: base, at: at)
+        case nil:
+            break
+        }
+        if let overloads = globalFunctions[name] {
+            guard overloads.count == 1 else {
+                throw failure(.ambiguous, at: at, item: "ambiguous use of \(name)")
+            }
+            return Expr(.functionReference(overloads[0]), type: overloads[0].functionType, position: at)
+        }
+        if name.hasPrefix("$") {
+            throw failure(.unknownName, at: at, item: name)
+        }
+        if structs[name] != nil || enums[name] != nil {
+            throw failure(.unsupportedSyntax, at: at, item: "type name \(name) used as a value")
+        }
+        throw failure(.unknownName, at: at, item: name)
+    }
+
+    private func memberAccess(_ node: MemberAccessExprSyntax, expected: TypeRef?) throws -> Expr {
+        let name = node.declName.baseName.text
+        let at = position(of: node.declName)
+        guard let baseSyntax = node.base else {
+            return try implicitMember(name, arguments: nil, expected: expected, at: at)
+        }
+        if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, lookup(typeName) == nil {
+            if let enumeration = enums[typeName] {
+                return try enumConstruction(enumeration, name, arguments: nil, at: at)
+            }
+            if structs[typeName] != nil {
+                throw failure(.unsupportedMember, at: at, item: "static member \(typeName).\(name)")
+            }
+            if ["Int", "Double", "String", "Bool"].contains(typeName) {
+                throw failure(.unsupportedMember, at: at, item: "\(typeName).\(name)")
+            }
+        }
+        return try valueMember(name, base: try expression(baseSyntax), at: at)
+    }
+
+    func valueMember(_ name: String, base: Expr, at: Int32) throws -> Expr {
+        switch solver.shallow(base.type) {
+        case .structure(let structure):
+            if let index = structure.fields.firstIndex(where: { $0.name == name }) {
+                try rejectReadBeforeInitialization(name, base: base, at: at)
+                return Expr(.field(base, index), type: structure.fields[index].type, position: at)
+            }
+            if let getter = members[ObjectIdentifier(structure)]?.computed[name] {
+                return Expr(.call(getter, [base]), type: getter.result, position: at)
+            }
+            if members[ObjectIdentifier(structure)]?.methods[name] != nil {
+                throw failure(.unsupportedSyntax, at: at, item: "method \(name) used as a value")
+            }
+            throw failure(.unknownName, at: at, item: "\(structure.name).\(name)")
+        case .enumeration(let enumeration):
+            if let getter = members[ObjectIdentifier(enumeration)]?.computed[name] {
+                return Expr(.call(getter, [base]), type: getter.result, position: at)
+            }
+            throw failure(.unknownName, at: at, item: "\(enumeration.name).\(name)")
+        case .array(let element):
+            switch name {
+            case "count": return Expr(.builtin(.arrayCount, [base]), type: .int, position: at)
+            case "isEmpty": return Expr(.builtin(.arrayIsEmpty, [base]), type: .bool, position: at)
+            case "first": return Expr(.builtin(.arrayFirst, [base]), type: .optional(element), position: at)
+            case "last": return Expr(.builtin(.arrayLast, [base]), type: .optional(element), position: at)
+            default: throw failure(.unsupportedMember, at: at, item: "Array.\(name)")
+            }
+        case .string:
+            switch name {
+            case "count": return Expr(.builtin(.stringCount, [base]), type: .int, position: at)
+            case "isEmpty": return Expr(.builtin(.stringIsEmpty, [base]), type: .bool, position: at)
+            default: throw failure(.unsupportedMember, at: at, item: "String.\(name)")
+            }
+        case .variable where solver.isPoisoned(base.type):
+            throw ResolveAbort()
+        case .variable:
+            throw failure(.ambiguous, at: at, item: "cannot infer the type of the base of .\(name)")
+        case .optional:
+            throw failure(.typeMismatch, at: at, item: "optional value must be unwrapped to access \(name)")
+        default:
+            throw failure(.unsupportedMember, at: at, item: "\(solver.describe(base.type)).\(name)")
+        }
+    }
+
+    private func rejectReadBeforeInitialization(_ name: String, base: Expr, at: Int32) throws {
+        guard !isResolvingAssignmentTarget, pendingInitializerFields.contains(name),
+              case .variable(let variable) = base.kind, variable === initializerSelf else {
+            return
+        }
+        throw failure(.unsupportedSyntax, at: at, item: "'\(name)' read before it is initialized")
+    }
+
+    func implicitMember(_ name: String, arguments: CallArguments?, expected: TypeRef?, at: Int32) throws -> Expr {
+        guard let expected else {
+            throw failure(.ambiguous, at: at, item: "implicit member .\(name) needs a contextual type")
+        }
+        var type = solver.shallow(expected)
+        while case .optional(let wrapped) = type {
+            type = solver.shallow(wrapped)
+        }
+        guard case .enumeration(let enumeration) = type else {
+            if solver.isPoisoned(type) { throw ResolveAbort() }
+            if solver.isUnresolved(type) {
+                throw failure(.ambiguous, at: at, item: "implicit member .\(name) needs a contextual type")
+            }
+            throw failure(.unknownName, at: at, item: ".\(name) on \(solver.describe(type))")
+        }
+        return try enumConstruction(enumeration, name, arguments: arguments, at: at)
+    }
+
+    func enumConstruction(_ enumeration: EnumDecl, _ name: String, arguments: CallArguments?, at: Int32) throws -> Expr {
+        guard let enumCase = enumeration.cases.first(where: { $0.name == name }) else {
+            throw failure(.unknownName, at: at, item: "\(enumeration.name).\(name)")
+        }
+        let type = TypeRef.enumeration(enumeration)
+        guard let arguments else {
+            guard enumCase.payload.isEmpty else {
+                throw failure(.unsupportedSyntax, at: at, item: "enum case \(name) used as a function")
+            }
+            return Expr(.enumCase(enumeration, enumCase.index, []), type: type, position: at)
+        }
+        guard arguments.items.count == enumCase.payload.count else {
+            throw failure(.wrongArguments, at: at, item: "\(enumeration.name).\(name) takes \(enumCase.payload.count) arguments")
+        }
+        var values: [Expr] = []
+        for (argument, field) in zip(arguments.items, enumCase.payload) {
+            guard argument.label == field.label else {
+                throw failure(.wrongArguments, at: argument.position, item: "wrong label for \(enumeration.name).\(name)")
+            }
+            values.append(try coerce(try expression(argument.value, expected: field.type), to: field.type, syntax: argument.value))
+        }
+        return Expr(.enumCase(enumeration, enumCase.index, values), type: type, position: at)
+    }
+
+    private func subscriptRead(_ node: SubscriptCallExprSyntax) throws -> Expr {
+        let at = position(of: node)
+        let base = try expression(node.calledExpression)
+        guard case .array(let element) = solver.shallow(base.type) else {
+            if solver.isPoisoned(base.type) { throw ResolveAbort() }
+            throw failure(.unsupportedMember, at: at, item: "subscript on \(solver.describe(base.type))")
+        }
+        guard node.arguments.count == 1, let argument = node.arguments.first, argument.label == nil else {
+            throw failure(.unsupportedMember, at: at, item: "subscript arguments \(text(of: node.arguments))")
+        }
+        let index = try coerce(try expression(argument.expression, expected: .int), to: .int, syntax: argument.expression)
+        return Expr(.subscriptGet(base, index), type: element, position: at)
+    }
+
+    func resolveFolded(_ folded: FoldedExpr, expected: TypeRef?) throws -> Expr {
+        switch folded {
+        case .leaf(let syntax):
+            return try expression(syntax, expected: expected)
+        case .binary(let name, let left, let right, let at):
+            return try binary(name, left, right, expected: expected, at: at)
+        case .ternary(let condition, let then, let otherwise):
+            return try ternary(condition, then, otherwise, expected: expected)
+        case .assignment(_, let target, _, let at):
+            throw failure(.unsupportedSyntax, at: at, item: "assignment used as a value: \(text(of: target))")
+        }
+    }
+
+    private func binary(_ name: String, _ left: FoldedExpr, _ right: FoldedExpr, expected: TypeRef?, at: Int32) throws -> Expr {
+        switch name {
+        case "+", "-", "*", "/", "%":
+            return try arithmetic(name, left, right, expected: expected, at: at)
+        case "==", "!=", "<", "<=", ">", ">=":
+            return try comparison(name, left, right, at: at)
+        case "&&":
+            let lhs = try coerceResolved(try resolveFolded(left, expected: .bool), to: .bool, at: left.position(using: self))
+            let rhs = try coerceResolved(try resolveFolded(right, expected: .bool), to: .bool, at: right.position(using: self))
+            return Expr(.logicalAnd(lhs, rhs), type: .bool, position: at)
+        case "||":
+            let lhs = try coerceResolved(try resolveFolded(left, expected: .bool), to: .bool, at: left.position(using: self))
+            let rhs = try coerceResolved(try resolveFolded(right, expected: .bool), to: .bool, at: right.position(using: self))
+            return Expr(.logicalOr(lhs, rhs), type: .bool, position: at)
+        case "??":
+            return try nilCoalescing(left, right, expected: expected, at: at)
+        case "..<", "...":
+            throw failure(
+                .unsupportedType,
+                at: at,
+                item: "range value",
+                alternative: "use ranges directly in for-in loops and case patterns"
+            )
+        default:
+            throw failure(.unsupportedSyntax, at: at, item: "operator \(name)")
+        }
+    }
+
+    private func arithmetic(_ name: String, _ left: FoldedExpr, _ right: FoldedExpr, expected: TypeRef?, at: Int32) throws -> Expr {
+        let operators: [String: ArithmeticOperator] = ["+": .add, "-": .subtract, "*": .multiply, "/": .divide, "%": .remainder]
+        let hint = expected.flatMap { solver.isUnresolved($0) ? nil : $0 }
+        let lhs = try resolveFolded(left, expected: hint)
+        let rhs = try resolveFolded(right, expected: lhs.type)
+        if !solver.unify(lhs.type, rhs.type) {
+            if solver.isPoisoned(lhs.type) || solver.isPoisoned(rhs.type) { throw ResolveAbort() }
+            throw failure(
+                .typeMismatch,
+                at: at,
+                item: "'\(name)' cannot be applied to \(solver.describe(lhs.type)) and \(solver.describe(rhs.type))"
+            )
+        }
+        if name == "%", !solver.unify(lhs.type, .int) {
+            throw failure(.typeMismatch, at: at, item: "'%' requires Int")
+        }
+        deferredChecks.append(.arithmetic(lhs.type, operatorName: name, position: at))
+        return Expr(.arithmetic(operators[name] ?? .add, lhs, rhs), type: lhs.type, position: at)
+    }
+
+    private func comparison(_ name: String, _ left: FoldedExpr, _ right: FoldedExpr, at: Int32) throws -> Expr {
+        let operators: [String: ComparisonOperator] = [
+            "==": .equal, "!=": .notEqual, "<": .less, "<=": .lessOrEqual, ">": .greater, ">=": .greaterOrEqual,
+        ]
+        if name == "==" || name == "!=" {
+            if case .leaf(let syntax) = right, syntax.is(NilLiteralExprSyntax.self) {
+                return try nilComparison(left, negated: name == "!=", at: at)
+            }
+            if case .leaf(let syntax) = left, syntax.is(NilLiteralExprSyntax.self) {
+                return try nilComparison(right, negated: name == "!=", at: at)
+            }
+        }
+        var lhs = try resolveFolded(left, expected: nil)
+        var rhs = try resolveFolded(right, expected: lhs.type)
+        if isOptional(lhs.type) || isOptional(rhs.type) {
+            guard name == "==" || name == "!=" else {
+                throw failure(.typeMismatch, at: at, item: "'\(name)' cannot be applied to optional values")
+            }
+            let optionalType = isOptional(lhs.type) ? lhs.type : rhs.type
+            lhs = try coerceResolved(lhs, to: optionalType, at: at)
+            rhs = try coerceResolved(rhs, to: optionalType, at: at)
+            deferredChecks.append(.equatable(optionalType, operatorName: name, position: at))
+            return Expr(.comparison(operators[name] ?? .equal, lhs, rhs), type: .bool, position: at)
+        }
+        if !solver.unify(lhs.type, rhs.type) {
+            if solver.isPoisoned(lhs.type) || solver.isPoisoned(rhs.type) { throw ResolveAbort() }
+            throw failure(
+                .typeMismatch,
+                at: at,
+                item: "'\(name)' cannot compare \(solver.describe(lhs.type)) and \(solver.describe(rhs.type))"
+            )
+        }
+        lhs.type = rhs.type
+        rhs.type = lhs.type
+        deferredChecks.append(.comparable(lhs.type, operatorName: name, position: at))
+        return Expr(.comparison(operators[name] ?? .equal, lhs, rhs), type: .bool, position: at)
+    }
+
+    private func isOptional(_ type: TypeRef) -> Bool {
+        if case .optional = solver.shallow(type) { return true }
+        return false
+    }
+
+    private func nilComparison(_ operand: FoldedExpr, negated: Bool, at: Int32) throws -> Expr {
+        let value = try resolveFolded(operand, expected: nil)
+        guard isOptional(value.type) else {
+            if solver.isPoisoned(value.type) { throw ResolveAbort() }
+            throw failure(.unsupportedSyntax, at: at, item: "comparing a non-optional value with nil")
+        }
+        return Expr(.isNil(value, negated: negated), type: .bool, position: at)
+    }
+
+    private func nilCoalescing(_ left: FoldedExpr, _ right: FoldedExpr, expected: TypeRef?, at: Int32) throws -> Expr {
+        let lhs = try resolveFolded(left, expected: expected.map { isOptional($0) ? $0 : .optional($0) })
+        guard case .optional(let wrapped) = solver.shallow(lhs.type) else {
+            if solver.isPoisoned(lhs.type) { throw ResolveAbort() }
+            throw failure(.typeMismatch, at: at, item: "left side of ?? must be optional, got \(solver.describe(lhs.type))")
+        }
+        var rightIsNil = false
+        if case .leaf(let syntax) = right, syntax.is(NilLiteralExprSyntax.self) {
+            rightIsNil = true
+        }
+        let rhs = try resolveFolded(right, expected: rightIsNil && !isOptional(wrapped) ? lhs.type : wrapped)
+        if isOptional(rhs.type), !isOptional(wrapped) {
+            let value = try coerceResolved(rhs, to: lhs.type, at: right.position(using: self))
+            return Expr(.optionalFallback(lhs, value), type: lhs.type, position: at)
+        }
+        let value = try coerceResolved(rhs, to: wrapped, at: right.position(using: self))
+        return Expr(.nilCoalesce(lhs, value), type: wrapped, position: at)
+    }
+
+    private func ternary(_ condition: FoldedExpr, _ then: ExprSyntax, _ otherwise: FoldedExpr, expected: TypeRef?) throws -> Expr {
+        let test = try coerceResolved(try resolveFolded(condition, expected: .bool), to: .bool, at: condition.position(using: self))
+        let first = try expression(then, expected: expected)
+        let second = try resolveFolded(otherwise, expected: expected ?? first.type)
+        let at = position(of: then)
+        if let expected {
+            let left = try coerceResolved(first, to: expected, at: at)
+            let right = try coerceResolved(second, to: expected, at: otherwise.position(using: self))
+            return Expr(.ternary(test, left, right), type: expected, position: at)
+        }
+        if !isOptional(first.type), isOptional(second.type) {
+            let left = try coerceResolved(first, to: second.type, at: at)
+            return Expr(.ternary(test, left, second), type: second.type, position: at)
+        }
+        let right = try coerceResolved(second, to: first.type, at: otherwise.position(using: self))
+        return Expr(.ternary(test, first, right), type: first.type, position: at)
+    }
+
+    private func prefixOperator(_ node: PrefixOperatorExprSyntax, expected: TypeRef?) throws -> Expr {
+        let at = position(of: node)
+        switch node.operator.text {
+        case "-":
+            if let literal = node.expression.as(IntegerLiteralExprSyntax.self) {
+                return try integerLiteral(literal, negated: true)
+            }
+            if let literal = node.expression.as(FloatLiteralExprSyntax.self) {
+                return try floatLiteral(literal, negated: true)
+            }
+            let value = try expression(node.expression, expected: expected)
+            deferredChecks.append(.numericArgument(value.type, item: "unary minus", position: at))
+            return Expr(.negate(value), type: value.type, position: at)
+        case "!":
+            let value = try coerce(try expression(node.expression, expected: .bool), to: .bool, syntax: node.expression)
+            return Expr(.logicalNot(value), type: .bool, position: at)
+        case "+":
+            let value = try expression(node.expression, expected: expected)
+            deferredChecks.append(.numericArgument(value.type, item: "unary plus", position: at))
+            return value
+        default:
+            throw failure(.unsupportedSyntax, at: at, item: "prefix operator \(node.operator.text)")
+        }
+    }
+
+    private func forceUnwrap(_ node: ForceUnwrapExprSyntax) throws -> Expr {
+        let at = position(of: node)
+        let value = try expression(node.expression)
+        guard case .optional(let wrapped) = solver.shallow(value.type) else {
+            if solver.isPoisoned(value.type) { throw ResolveAbort() }
+            throw failure(.typeMismatch, at: at, item: "cannot force unwrap \(solver.describe(value.type))")
+        }
+        return Expr(.forceUnwrap(value), type: wrapped, position: at)
+    }
+
+    private func spineHasOptionalChain(_ syntax: ExprSyntax) -> Bool {
+        var current: ExprSyntax? = syntax
+        var remaining = maximumExpressionDepth
+        while let node = current, remaining > 0 {
+            remaining -= 1
+            switch node.as(ExprSyntaxEnum.self) {
+            case .optionalChainingExpr:
+                return true
+            case .memberAccessExpr(let member):
+                current = member.base
+            case .functionCallExpr(let call):
+                current = call.calledExpression
+            case .subscriptCallExpr(let subscriptCall):
+                current = subscriptCall.calledExpression
+            case .forceUnwrapExpr(let unwrap):
+                current = unwrap.expression
+            default:
+                return false
+            }
+        }
+        return false
+    }
+
+    private func withOptionalChain(_ syntax: ExprSyntax, expected: TypeRef?) throws -> Expr {
+        let context = OptionalChainContext()
+        chain = context
+        defer { chain = nil }
+        let body = try expression(syntax)
+        chain = nil
+        let resultType: TypeRef = isOptional(body.type) ? body.type : .optional(body.type)
+        var result = isOptional(body.type)
+            ? body
+            : Expr(.optionalWrap(body), type: resultType, position: body.position)
+        for link in context.links.reversed() {
+            result = Expr(.optionalChain(base: link.base, binding: link.binding, body: result), type: resultType, position: body.position)
+        }
+        return result
+    }
+
+    private func optionalChainLink(_ node: OptionalChainingExprSyntax) throws -> Expr {
+        let at = position(of: node)
+        guard let context = chain else {
+            throw failure(.unsupportedSyntax, at: at, item: "optional chain \(text(of: node))")
+        }
+        let base = try expression(node.expression)
+        guard case .optional(let wrapped) = solver.shallow(base.type) else {
+            if solver.isPoisoned(base.type) { throw ResolveAbort() }
+            throw failure(.typeMismatch, at: at, item: "cannot use optional chaining on \(solver.describe(base.type))")
+        }
+        let binding = Variable(name: "$chain", isMutable: false, type: wrapped, owner: currentFunction)
+        chainBases[ObjectIdentifier(binding)] = base
+        context.links.append((base, binding))
+        return Expr(.variable(binding), type: wrapped, position: at)
+    }
+
+    private func arrayLiteral(_ node: ArrayExprSyntax, expected: TypeRef?) throws -> Expr {
+        let at = position(of: node)
+        var element = solver.fresh()
+        var contextual = expected
+        while let current = contextual, case .optional(let wrapped) = solver.shallow(current) {
+            contextual = wrapped
+        }
+        if let contextual, case .array(let expectedElement) = solver.shallow(contextual) {
+            element = expectedElement
+        }
+        var values: [Expr] = []
+        values.reserveCapacity(node.elements.count)
+        for item in node.elements {
+            let value = try expression(item.expression, expected: solver.isUnresolved(element) ? nil : element)
+            values.append(try coerce(value, to: element, syntax: item.expression))
+        }
+        let type = TypeRef.array(element)
+        deferredChecks.append(.inferred(type, item: "array literal", position: at))
+        return Expr(.arrayLiteral(values), type: type, position: at)
+    }
+
+    func rangeBounds(_ syntax: ExprSyntax) throws -> (lower: Expr, upper: Expr, inclusive: Bool)? {
+        guard let sequence = syntax.as(SequenceExprSyntax.self) ?? parenthesizedSequence(syntax) else { return nil }
+        guard case .binary(let name, let left, let right, _) = try fold(sequence), name == "..<" || name == "..." else {
+            return nil
+        }
+        let lower = try resolveFolded(left, expected: nil)
+        let upper = try resolveFolded(right, expected: lower.type)
+        return (lower, upper, name == "...")
+    }
+
+    private func parenthesizedSequence(_ syntax: ExprSyntax) -> SequenceExprSyntax? {
+        guard let tuple = syntax.as(TupleExprSyntax.self), tuple.elements.count == 1, let element = tuple.elements.first,
+              element.label == nil else {
+            return nil
+        }
+        return element.expression.as(SequenceExprSyntax.self)
+    }
+}

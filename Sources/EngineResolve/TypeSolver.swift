@@ -1,0 +1,184 @@
+import EngineIR
+
+enum TypeVariableKind {
+    case general
+    case integerLiteral
+    case floatLiteral
+}
+
+struct SolverMark {
+    let trailCount: Int
+    let nonDefaultLiterals: Int
+    let optionalPromotions: Int
+}
+
+final class TypeSolver {
+    private(set) var bindings: [TypeRef?] = []
+    private var kinds: [TypeVariableKind] = []
+    private var trail: [Int] = []
+    private var poisoned: Set<Int> = []
+    private(set) var nonDefaultLiterals = 0
+    var optionalPromotions = 0
+
+    var variableCount: Int {
+        bindings.count
+    }
+
+    func fresh(_ kind: TypeVariableKind = .general) -> TypeRef {
+        bindings.append(nil)
+        kinds.append(kind)
+        return .variable(TypeVariable(index: bindings.count - 1))
+    }
+
+    func freshPoison() -> TypeRef {
+        let type = fresh()
+        if case .variable(let variable) = type {
+            poisoned.insert(variable.index)
+        }
+        return type
+    }
+
+    func shallow(_ type: TypeRef) -> TypeRef {
+        var current = type
+        while case .variable(let variable) = current, let bound = bindings[variable.index] {
+            current = bound
+        }
+        return current
+    }
+
+    func isPoisoned(_ type: TypeRef) -> Bool {
+        if case .variable(let variable) = shallow(type) {
+            return poisoned.contains(variable.index)
+        }
+        return false
+    }
+
+    func isUnresolved(_ type: TypeRef) -> Bool {
+        switch shallow(type) {
+        case .variable:
+            true
+        case .array(let element):
+            isUnresolved(element)
+        case .optional(let wrapped):
+            isUnresolved(wrapped)
+        case .function(let parameters, let result):
+            parameters.contains(where: isUnresolved) || isUnresolved(result)
+        default:
+            false
+        }
+    }
+
+    func isLiteralVariable(_ type: TypeRef) -> Bool {
+        guard case .variable(let variable) = shallow(type) else { return false }
+        return kinds[variable.index] != .general
+    }
+
+    func mark() -> SolverMark {
+        SolverMark(trailCount: trail.count, nonDefaultLiterals: nonDefaultLiterals, optionalPromotions: optionalPromotions)
+    }
+
+    func rollback(to mark: SolverMark) {
+        while trail.count > mark.trailCount {
+            bindings[trail.removeLast()] = nil
+        }
+        nonDefaultLiterals = mark.nonDefaultLiterals
+        optionalPromotions = mark.optionalPromotions
+    }
+
+    func applyLiteralDefaults(from start: Int) {
+        for index in start..<bindings.count where bindings[index] == nil {
+            switch kinds[index] {
+            case .general:
+                break
+            case .integerLiteral:
+                bind(index, to: .int)
+            case .floatLiteral:
+                bind(index, to: .double)
+            }
+        }
+    }
+
+    func unify(_ first: TypeRef, _ second: TypeRef) -> Bool {
+        let left = shallow(first)
+        let right = shallow(second)
+        switch (left, right) {
+        case (.variable(let a), .variable(let b)):
+            return a == b || unifyVariables(a.index, b.index)
+        case (.variable(let variable), let concrete), (let concrete, .variable(let variable)):
+            return bindVariable(variable.index, to: concrete)
+        case (.array(let a), .array(let b)), (.optional(let a), .optional(let b)):
+            return unify(a, b)
+        case (.function(let leftParameters, let leftResult), .function(let rightParameters, let rightResult)):
+            guard leftParameters.count == rightParameters.count else { return false }
+            return zip(leftParameters, rightParameters).allSatisfy(unify) && unify(leftResult, rightResult)
+        default:
+            return left == right
+        }
+    }
+
+    private func unifyVariables(_ first: Int, _ second: Int) -> Bool {
+        switch (kinds[first], kinds[second]) {
+        case (.general, _), (.integerLiteral, .floatLiteral):
+            bind(first, to: .variable(TypeVariable(index: second)))
+        default:
+            bind(second, to: .variable(TypeVariable(index: first)))
+        }
+        return true
+    }
+
+    private func bindVariable(_ index: Int, to concrete: TypeRef) -> Bool {
+        switch kinds[index] {
+        case .general:
+            if occurs(index, in: concrete) { return false }
+        case .integerLiteral:
+            guard concrete == .int || concrete == .double else { return false }
+            if concrete == .double { nonDefaultLiterals += 1 }
+        case .floatLiteral:
+            guard concrete == .double else { return false }
+        }
+        bind(index, to: concrete)
+        return true
+    }
+
+    private func bind(_ index: Int, to type: TypeRef) {
+        bindings[index] = type
+        trail.append(index)
+    }
+
+    private func occurs(_ index: Int, in type: TypeRef) -> Bool {
+        switch shallow(type) {
+        case .variable(let variable):
+            variable.index == index
+        case .array(let element):
+            occurs(index, in: element)
+        case .optional(let wrapped):
+            occurs(index, in: wrapped)
+        case .function(let parameters, let result):
+            parameters.contains { occurs(index, in: $0) } || occurs(index, in: result)
+        default:
+            false
+        }
+    }
+
+    func describe(_ type: TypeRef) -> String {
+        switch shallow(type) {
+        case .int: "Int"
+        case .double: "Double"
+        case .bool: "Bool"
+        case .string: "String"
+        case .void: "Void"
+        case .array(let element): "[\(describe(element))]"
+        case .optional(let wrapped): "\(describe(wrapped))?"
+        case .function(let parameters, let result):
+            "(\(parameters.map(describe).joined(separator: ", "))) -> \(describe(result))"
+        case .structure(let declaration): declaration.name
+        case .enumeration(let declaration): declaration.name
+        case .variable(let variable):
+            switch kinds[variable.index] {
+            case .general: "_"
+            case .integerLiteral: "integer literal"
+            case .floatLiteral: "float literal"
+            }
+        }
+    }
+}

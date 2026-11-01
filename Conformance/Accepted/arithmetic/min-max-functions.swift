@@ -1,0 +1,15 @@
+print(min(3, 7), max(3, 7))
+print(min(-3, -7), max(-3, -7))
+print(min(5, 5), max(5, 5))
+print(min(2.5, 2.4), max(2.5, 2.4))
+print(min(-1.5, 1.5), max(-1.5, 1.5))
+print(min(0, -0), max(0, -0))
+print(max(min(10, 20), min(30, 5)))
+print(min(max(1, 2), max(3, 0)))
+let low = 3
+let high = 9
+let clamped = min(max(15, low), high)
+print(clamped)
+print(max(1.0, 2.0) + min(1.0, 2.0))
+print(min(1, 2) + max(1, 2) * abs(-3))
+print(max(-9223372036854775807, 9223372036854775807))

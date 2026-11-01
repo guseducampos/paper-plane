@@ -1,0 +1,404 @@
+[
+  {
+    "file": "class-declaration.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "protocol-declaration.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "extension-declaration.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-function.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-struct.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "tuple-parameter-type.swift",
+    "code": "unsupportedType",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "tuple-return-type.swift",
+    "code": "unsupportedType",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "dictionary-type-annotation.swift",
+    "code": "unsupportedType",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "set-type-annotation.swift",
+    "code": "unsupportedType",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "float-type-annotation.swift",
+    "code": "unsupportedType",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "character-type-annotation.swift",
+    "code": "unsupportedType",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "array-map.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "array-filter.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "array-reduce.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "array-sorted.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "string-reversed.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "string-append.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "string-start-index.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "int-max-member.swift",
+    "code": "unsupportedMember",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "throwing-function.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "do-catch.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "defer-statement.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "typealias-declaration.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "async-function.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "subscript-declaration.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "operator-declaration.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "computed-property-setter.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "static-stored-property.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "import-statement.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "property-wrapper.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "indirect-enum.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "assign-to-let-constant.swift",
+    "code": "immutableAssignment",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "assign-to-let-property.swift",
+    "code": "immutableAssignment",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "mutating-method-on-let.swift",
+    "code": "immutableAssignment",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "assign-in-non-mutating-method.swift",
+    "code": "immutableAssignment",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "append-to-let-array.swift",
+    "code": "immutableAssignment",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "assign-to-parameter.swift",
+    "code": "immutableAssignment",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "assign-to-loop-variable.swift",
+    "code": "immutableAssignment",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "assign-to-get-only-property.swift",
+    "code": "immutableAssignment",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "type-mismatch-string-to-int.swift",
+    "code": "typeMismatch",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "type-mismatch-int-plus-double.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "type-mismatch-return-value.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "type-mismatch-condition.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "type-mismatch-argument.swift",
+    "code": "typeMismatch",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "type-mismatch-optional-to-value.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "type-mismatch-force-unwrap-non-optional.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "type-mismatch-if-let-non-optional.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "type-mismatch-optional-member-access.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "unknown-variable.swift",
+    "code": "unknownName",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "unknown-function.swift",
+    "code": "unknownName",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "unknown-type.swift",
+    "code": "unknownName",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "unknown-struct-member.swift",
+    "code": "unknownName",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "unknown-enum-case.swift",
+    "code": "unknownName",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "use-before-declaration.swift",
+    "code": "unknownName",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "wrong-argument-label.swift",
+    "code": "wrongArguments",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "missing-argument-labels.swift",
+    "code": "wrongArguments",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "missing-argument.swift",
+    "code": "wrongArguments",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "extra-argument.swift",
+    "code": "wrongArguments",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "memberwise-init-wrong-order.swift",
+    "code": "wrongArguments",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "missing-return-with-if.swift",
+    "code": "missingReturn",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "missing-return-after-loop.swift",
+    "code": "missingReturn",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "non-exhaustive-enum-switch.swift",
+    "code": "nonExhaustiveSwitch",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "non-exhaustive-int-switch.swift",
+    "code": "nonExhaustiveSwitch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "ambiguous-overload-call.swift",
+    "code": "ambiguous",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "syntax-missing-brace-after-for.swift",
+    "code": "syntaxError",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "syntax-dangling-operator.swift",
+    "code": "syntaxError",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "syntax-missing-condition-brace.swift",
+    "code": "syntaxError",
+    "line": 2,
+    "swiftcAccepts": false
+  }
+]

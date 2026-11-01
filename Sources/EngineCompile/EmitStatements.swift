@@ -1,0 +1,543 @@
+import EngineBytecode
+import EngineIR
+
+extension FunctionEmitter {
+    func emit(_ statement: Stmt) {
+        switch statement {
+        case .expression(let value):
+            currentPosition = value.position
+            withTemporaries {
+                _ = operand(value)
+            }
+        case .declare(let variable, let value):
+            currentPosition = value.position
+            emitDeclaration(variable, value)
+        case .assign(let target, let value, let position):
+            currentPosition = position
+            withTemporaries { emitAssignment(target, value) }
+        case .compoundAssign(let name, let target, let value, let position):
+            currentPosition = position
+            withTemporaries { emitCompoundAssignment(name, target, value) }
+        case .ifElse(let conditions, let then, let otherwise):
+            emitIf(conditions, then: then, otherwise: otherwise)
+        case .guardElse(let conditions, let otherwise):
+            emitGuard(conditions, otherwise: otherwise)
+        case .whileLoop(let conditions, let body, let target):
+            emitWhile(conditions, body: body, target: target)
+        case .repeatWhile(let body, let condition, let target):
+            emitRepeat(body: body, condition: condition, target: target)
+        case .forRange(let variable, let lower, let upper, let inclusive, let body, let target, let position):
+            currentPosition = position
+            emitForRange(variable, lower, upper, inclusive: inclusive, body: body, target: target)
+        case .forArray(let variable, let array, let body, let target):
+            emitForArray(variable, array, body: body, target: target)
+        case .switchOver(let subject, let cases, let target):
+            emitSwitch(subject, cases, target: target)
+        case .breakTo(let target):
+            emitExit(target: target, isBreak: true)
+        case .continueTo(let target):
+            emitExit(target: target, isBreak: false)
+        case .returnValue(let value, let position):
+            currentPosition = position
+            emitReturn(value)
+        case .block(let statements):
+            emitBlock(statements)
+        case .localFunction(let variable, let declaration):
+            emitLocalFunction(variable, declaration)
+        case .optionalChained(let base, let binding, let body):
+            emitOptionalChained(base, binding, body)
+        }
+    }
+
+    private func emitOptionalChained(_ base: Expr, _ binding: Variable, _ body: [Stmt]) {
+        withTemporaries {
+            let place = preparePlace(base)
+            withAccess(place, layout: layout(of: base)) { optional in
+                let isNil = emitJump(.jumpIfFalse, optional.raw)
+                bind(binding, to: optional.advanced(by: .rawSlot))
+                emitBlock(body)
+                patch(isNil)
+            }
+        }
+    }
+
+    private func emitDeclaration(_ variable: Variable, _ value: Expr) {
+        let layout = module.layouts.layout(of: variable.type)
+        if variable.isGlobal {
+            withTemporaries {
+                let temporary = allocate(layout)
+                emit(value, into: temporary)
+                storeGlobal(variable, from: temporary, layout: layout)
+            }
+        } else if variable.isBoxed {
+            let box = allocate(.refSlot).ref
+            locals[ObjectIdentifier(variable)] = .boxed(box)
+            withTemporaries {
+                let temporary = allocate(layout)
+                emit(value, into: temporary)
+                emitOp(.newBox, box, layout.raw, layout.ref)
+                storeBox(box, from: temporary, layout: layout)
+            }
+        } else {
+            let slots = allocate(layout)
+            bind(variable, to: slots)
+            withTemporaries { emit(value, into: slots) }
+        }
+    }
+
+    func storeBox(_ box: Int, from source: Slots, layout: Layout) {
+        for offset in 0..<layout.raw {
+            emitOp(.boxStoreRaw, box, source.raw + offset, offset)
+        }
+        for offset in 0..<layout.ref {
+            emitOp(.boxStoreRef, box, source.ref + offset, offset)
+        }
+    }
+
+    func storeGlobal(_ variable: Variable, from source: Slots, layout: Layout) {
+        let global = module.globalSlots(for: variable)
+        for offset in 0..<layout.raw {
+            emitWide(.globalStoreRaw, source.raw + offset, global.raw + offset)
+        }
+        for offset in 0..<layout.ref {
+            emitWide(.globalStoreRef, source.ref + offset, global.ref + offset)
+        }
+    }
+
+    private func emitLocalFunction(_ variable: Variable, _ declaration: FunctionDecl) {
+        if variable.isBoxed {
+            let box = allocate(.refSlot).ref
+            locals[ObjectIdentifier(variable)] = .boxed(box)
+            emitOp(.newBox, box, 0, 1)
+            withTemporaries {
+                let closure = allocate(.refSlot)
+                emitClosure(declaration, into: closure.ref)
+                emitOp(.boxStoreRef, box, closure.ref, 0)
+            }
+        } else {
+            let slots = allocate(.refSlot)
+            bind(variable, to: slots)
+            emitClosure(declaration, into: slots.ref)
+        }
+    }
+
+    func emitCondition(_ conditions: [Condition], failures: inout [Int]) {
+        for condition in conditions {
+            switch condition {
+            case .boolean(let value):
+                currentPosition = value.position
+                let flag: Int = withTemporaries {
+                    let slot = allocate(.rawSlot)
+                    emit(value, into: slot)
+                    return slot.raw
+                }
+                failures.append(emitJump(.jumpIfFalse, flag))
+            case .optionalBinding(let variable, let value):
+                currentPosition = value.position
+                let layout = module.layouts.layout(of: variable.type)
+                let bound = allocateVariable(variable, layout: layout)
+                let rawMark = rawTop
+                let refMark = refTop
+                let source = operand(value)
+                let failure = emitJump(.jumpIfFalse, source.raw)
+                let payload = source.advanced(by: .rawSlot)
+                writeVariable(variable, bound, from: payload, layout: layout)
+                let passed = emitJump(.jump)
+                patch(failure)
+                let clearCount = refTop - refMark
+                if clearCount > 0 {
+                    emitOp(.clearRefRange, refMark, clearCount)
+                }
+                failures.append(emitJump(.jump))
+                patch(passed)
+                release(rawMark: rawMark, refMark: refMark)
+            }
+        }
+    }
+
+    private func allocateVariable(_ variable: Variable, layout: Layout) -> Slots {
+        if variable.isBoxed {
+            let box = allocate(.refSlot)
+            locals[ObjectIdentifier(variable)] = .boxed(box.ref)
+            return box
+        }
+        let slots = allocate(layout)
+        bind(variable, to: slots)
+        return slots
+    }
+
+    func writeVariable(_ variable: Variable, _ slots: Slots, from source: Slots, layout: Layout) {
+        if variable.isBoxed {
+            emitOp(.newBox, slots.ref, layout.raw, layout.ref)
+            storeBox(slots.ref, from: source, layout: layout)
+        } else {
+            moveSlots(from: source, to: slots, layout: layout, consuming: false)
+        }
+    }
+
+    private func emitIf(_ conditions: [Condition], then: [Stmt], otherwise: [Stmt]) {
+        let rawMark = rawTop
+        let refMark = refTop
+        var failures: [Int] = []
+        emitCondition(conditions, failures: &failures)
+        emitBlock(then)
+        let bindingRefTop = refTop
+        let bindingRefs = bindingRefTop - refMark
+        if bindingRefs > 0 {
+            emitOp(.clearRefRange, refMark, bindingRefs)
+        }
+        if otherwise.isEmpty {
+            failures.forEach(patch)
+        } else {
+            let end = emitJump(.jump)
+            failures.forEach(patch)
+            if bindingRefs > 0 {
+                emitOp(.clearRefRange, refMark, bindingRefs)
+            }
+            rawTop = rawMark
+            refTop = refMark
+            emitBlock(otherwise)
+            patch(end)
+        }
+        rawTop = rawMark
+        refTop = refMark
+    }
+
+    private func emitGuard(_ conditions: [Condition], otherwise: [Stmt]) {
+        var failures: [Int] = []
+        emitCondition(conditions, failures: &failures)
+        let passed = emitJump(.jump)
+        failures.forEach(patch)
+        emitBlock(otherwise)
+        patch(passed)
+    }
+
+    private func emitWhile(_ conditions: [Condition], body: [Stmt], target: JumpTarget) {
+        let rawMark = rawTop
+        let refMark = refTop
+        let start = code.count
+        var failures: [Int] = []
+        emitCondition(conditions, failures: &failures)
+        jumpScopes.append(JumpScope(target: target, refTop: refMark))
+        emitBlock(body)
+        let scope = jumpScopes.removeLast()
+        let bindingRefs = refTop - refMark
+        if bindingRefs > 0 {
+            scope.continues.forEach(patch)
+            emitOp(.clearRefRange, refMark, bindingRefs)
+        } else {
+            scope.continues.forEach(patch)
+        }
+        emitJumpBack(.jump, to: start)
+        failures.forEach(patch)
+        scope.breaks.forEach(patch)
+        release(rawMark: rawMark, refMark: refMark)
+    }
+
+    private func emitRepeat(body: [Stmt], condition: Expr, target: JumpTarget) {
+        let start = code.count
+        jumpScopes.append(JumpScope(target: target, refTop: refTop))
+        emitBlock(body)
+        let scope = jumpScopes.removeLast()
+        scope.continues.forEach(patch)
+        currentPosition = condition.position
+        let flag: Int = withTemporaries {
+            let slot = allocate(.rawSlot)
+            emit(condition, into: slot)
+            return slot.raw
+        }
+        let exit = emitJump(.jumpIfFalse, flag)
+        emitJumpBack(.jump, to: start)
+        patch(exit)
+        scope.breaks.forEach(patch)
+    }
+
+    private func emitForRange(_ variable: Variable, _ lower: Expr, _ upper: Expr, inclusive: Bool, body: [Stmt], target: JumpTarget) {
+        let rawMark = rawTop
+        let refMark = refTop
+        let counter = allocate(.rawSlot).raw
+        let limit = allocate(.rawSlot).raw
+        emit(lower, into: Slots(raw: counter, ref: refTop))
+        emit(upper, into: Slots(raw: limit, ref: refTop))
+        let valid = allocate(.rawSlot).raw
+        emitOp(.leInt, valid, counter, limit)
+        let isValid = emitJump(.jumpIfTrue, valid)
+        emitOp(.trap, Int(TrapReason.invalidRange.rawValue))
+        patch(isValid)
+
+        var entry: Int?
+        if !inclusive {
+            emitOp(.ltInt, valid, counter, limit)
+            entry = emitJump(.jumpIfFalse, valid)
+        }
+        let start = code.count
+        bind(variable, to: Slots(raw: counter, ref: refTop))
+        jumpScopes.append(JumpScope(target: target, refTop: refTop))
+        emitBlock(body)
+        let scope = jumpScopes.removeLast()
+        scope.continues.forEach(patch)
+        if inclusive {
+            emitOp(.eqInt, valid, counter, limit)
+            let finished = emitJump(.jumpIfTrue, valid)
+            append(Instruction(.addIntImmediate, a: register(counter), b: register(counter), c: 1))
+            emitJumpBack(.jump, to: start)
+            patch(finished)
+        } else {
+            append(Instruction(.addIntImmediate, a: register(counter), b: register(counter), c: 1))
+            emitLoopBranch(counter: counter, limit: limit, start: start, flag: valid)
+        }
+        if let entry { patch(entry) }
+        scope.breaks.forEach(patch)
+        release(rawMark: rawMark, refMark: refMark)
+    }
+
+    private func emitLoopBranch(counter: Int, limit: Int, start: Int, flag: Int) {
+        let distance = start - code.count - 1
+        if let short = Int16(exactly: distance) {
+            append(Instruction(.jumpIfLessInt, a: register(counter), b: register(limit), c: UInt16(bitPattern: short)))
+        } else {
+            emitOp(.ltInt, flag, counter, limit)
+            let exit = emitJump(.jumpIfFalse, flag)
+            emitJumpBack(.jump, to: start)
+            patch(exit)
+        }
+    }
+
+    private func emitForArray(_ variable: Variable, _ array: Expr, body: [Stmt], target: JumpTarget) {
+        let rawMark = rawTop
+        let refMark = refTop
+        currentPosition = array.position
+        let sequence = allocate(.refSlot)
+        emit(array, into: sequence)
+        let index = allocate(.rawSlot).raw
+        let count = allocate(.rawSlot).raw
+        let flag = allocate(.rawSlot).raw
+        emitWide(.loadInt, index, 0)
+        emitOp(.arrayCount, count, sequence.ref)
+        let layout = module.layouts.layout(of: variable.type)
+        let element = allocate(layout)
+        bind(variable, to: element)
+
+        let start = code.count
+        emitOp(.ltInt, flag, index, count)
+        let exit = emitJump(.jumpIfFalse, flag)
+        emitArrayRead(array: sequence.ref, index: index, into: element, layout: layout, taking: false)
+        jumpScopes.append(JumpScope(target: target, refTop: refTop))
+        emitBlock(body)
+        let scope = jumpScopes.removeLast()
+        scope.continues.forEach(patch)
+        append(Instruction(.addIntImmediate, a: register(index), b: register(index), c: 1))
+        emitJumpBack(.jump, to: start)
+        patch(exit)
+        scope.breaks.forEach(patch)
+        release(rawMark: rawMark, refMark: refMark)
+    }
+
+    func emitArrayRead(array: Int, index: Int, into target: Slots, layout: Layout, taking: Bool) {
+        if layout == .rawSlot {
+            emitOp(.arrayGetRaw, target.raw, array, index)
+        } else if layout == .refSlot, !taking {
+            emitOp(.arrayGetRef, target.ref, array, index)
+        } else {
+            emitOp(taking && layout.ref > 0 ? .arrayTake : .arrayGet, target.raw, array, index)
+            emitOp(.extended, target.ref)
+        }
+    }
+
+    func emitArrayWrite(array: Int, index: Int, from source: Slots, layout: Layout) {
+        if layout == .rawSlot {
+            emitOp(.arraySetRaw, array, index, source.raw)
+        } else if layout == .refSlot {
+            emitOp(.arraySetRef, array, index, source.ref)
+        } else {
+            emitOp(.arraySet, array, index, source.raw)
+            emitOp(.extended, source.ref)
+        }
+    }
+
+    private func emitExit(target: JumpTarget, isBreak: Bool) {
+        guard let position = jumpScopes.lastIndex(where: { $0.target === target }) else { return }
+        let scopeTop = jumpScopes[position].refTop
+        let live = refTop - scopeTop
+        if live > 0 {
+            emitOp(.clearRefRange, scopeTop, live)
+        }
+        let jump = emitJump(.jump)
+        if isBreak {
+            jumpScopes[position].breaks.append(jump)
+        } else {
+            jumpScopes[position].continues.append(jump)
+        }
+    }
+
+    private func emitReturn(_ value: Expr?) {
+        if isInitializer, let selfVariable = function.selfVariable, case .slots(let slots)? = locals[ObjectIdentifier(selfVariable)] {
+            moveSlots(from: slots, to: resultSlots, layout: module.layouts.layout(of: selfVariable.type), consuming: false)
+        } else if let value {
+            let layout = module.layouts.layout(of: value.type)
+            if layout.total <= 1, writesDestinationLast(value) {
+                emit(value, into: resultSlots)
+            } else {
+                let source = operand(value)
+                moveSlots(from: source, to: resultSlots, layout: layout, consuming: false)
+            }
+        }
+        append(Instruction(.ret, a: UInt16(truncatingIfNeeded: keepRefsOnReturn)))
+    }
+
+    private func emitSwitch(_ subject: Expr, _ cases: [SwitchCase], target: JumpTarget) {
+        let rawMark = rawTop
+        let refMark = refTop
+        currentPosition = subject.position
+        let layout = module.layouts.layout(of: subject.type)
+        let value = allocate(layout)
+        emit(subject, into: value)
+        jumpScopes.append(JumpScope(target: target, refTop: refTop))
+        var exits: [Int] = []
+        for switchCase in cases {
+            exits.append(contentsOf: emitCase(switchCase, value: value, type: subject.type))
+        }
+        let scope = jumpScopes.removeLast()
+        exits.forEach(patch)
+        scope.breaks.forEach(patch)
+        release(rawMark: rawMark, refMark: refMark)
+    }
+
+    private func emitCase(_ switchCase: SwitchCase, value: Slots, type: TypeRef) -> [Int] {
+        let rawMark = rawTop
+        let refMark = refTop
+        declareBindings(of: switchCase)
+        var entries: [Int] = []
+        var nextCase: [Int] = []
+        for (index, pattern) in switchCase.patterns.enumerated() {
+            var failures: [Int] = []
+            emitPattern(pattern, value: value, type: type, failures: &failures)
+            if index == switchCase.patterns.count - 1 {
+                nextCase = failures
+            } else {
+                entries.append(emitJump(.jump))
+                failures.forEach(patch)
+            }
+        }
+        entries.forEach(patch)
+        if let condition = switchCase.guardCondition {
+            currentPosition = condition.position
+            let flag: Int = withTemporaries {
+                let slot = allocate(.rawSlot)
+                emit(condition, into: slot)
+                return slot.raw
+            }
+            nextCase.append(emitJump(.jumpIfFalse, flag))
+        }
+        emitBlock(switchCase.body)
+        let bindingRefs = refTop - refMark
+        if bindingRefs > 0 {
+            emitOp(.clearRefRange, refMark, bindingRefs)
+        }
+        let exit = emitJump(.jump)
+        nextCase.forEach(patch)
+        if bindingRefs > 0 {
+            emitOp(.clearRefRange, refMark, bindingRefs)
+        }
+        rawTop = rawMark
+        refTop = refMark
+        return [exit]
+    }
+
+    private func declareBindings(of switchCase: SwitchCase) {
+        func visit(_ pattern: Pattern) {
+            switch pattern {
+            case .binding(let variable):
+                if locals[ObjectIdentifier(variable)] == nil || !isDeclaredInCase(variable) {
+                    declared.insert(ObjectIdentifier(variable))
+                    _ = allocateVariable(variable, layout: module.layouts.layout(of: variable.type))
+                }
+            case .enumCase(_, let payload):
+                payload.forEach(visit)
+            default:
+                break
+            }
+        }
+        var declared: Set<ObjectIdentifier> = []
+        func isDeclaredInCase(_ variable: Variable) -> Bool {
+            declared.contains(ObjectIdentifier(variable))
+        }
+        switchCase.patterns.forEach(visit)
+    }
+
+    private func emitPattern(_ pattern: Pattern, value: Slots, type: TypeRef, failures: inout [Int]) {
+        switch pattern {
+        case .wildcard:
+            break
+        case .binding(let variable):
+            let layout = module.layouts.layout(of: variable.type)
+            switch locals[ObjectIdentifier(variable)] {
+            case .slots(let slots):
+                moveSlots(from: value, to: slots, layout: layout, consuming: false)
+            case .boxed(let box):
+                writeVariable(variable, Slots(raw: 0, ref: box), from: value, layout: layout)
+            case nil:
+                break
+            }
+        case .value(let expected):
+            currentPosition = expected.position
+            let flag: Int = withTemporaries {
+                let result = allocate(.rawSlot).raw
+                let candidate = operand(expected)
+                emitEquality(type: type, left: value, right: candidate, into: result)
+                return result
+            }
+            failures.append(emitJump(.jumpIfFalse, flag))
+        case .range(let lower, let upper, let inclusive):
+            let flag: Int = withTemporaries {
+                let result = allocate(.rawSlot).raw
+                let low = operand(lower)
+                emitOp(.leInt, result, low.raw, value.raw)
+                return result
+            }
+            failures.append(emitJump(.jumpIfFalse, flag))
+            let upperFlag: Int = withTemporaries {
+                let result = allocate(.rawSlot).raw
+                let high = operand(upper)
+                emitOp(inclusive ? .leInt : .ltInt, result, value.raw, high.raw)
+                return result
+            }
+            failures.append(emitJump(.jumpIfFalse, upperFlag))
+        case .enumCase(let caseIndex, let payload):
+            guard case .enumeration(let declaration) = module.resolved.resolved(type) else { return }
+            let flag = allocate(.rawSlot).raw
+            let expectedTag = allocate(.rawSlot).raw
+            emitWide(.loadInt, expectedTag, caseIndex)
+            emitOp(.eqInt, flag, value.raw, expectedTag)
+            rawTop -= 2
+            failures.append(emitJump(.jumpIfFalse, flag))
+            for (index, subpattern) in payload.enumerated() {
+                let offset = module.layouts.payloadOffset(declaration, caseIndex: caseIndex, field: index)
+                emitPattern(
+                    subpattern,
+                    value: value.advanced(by: offset),
+                    type: declaration.cases[caseIndex].payload[index].type,
+                    failures: &failures
+                )
+            }
+        }
+    }
+
+    func emitEquality(type: TypeRef, left: Slots, right: Slots, into result: Int) {
+        switch module.resolved.resolved(type) {
+        case .double:
+            emitOp(.eqDouble, result, left.raw, right.raw)
+        case .string:
+            emitOp(.stringEqual, result, left.ref, right.ref)
+        case .optional(let wrapped):
+            emitOp(.eqInt, result, left.raw, right.raw)
+            let tagsDiffer = emitJump(.jumpIfFalse, result)
+            let bothNil = emitJump(.jumpIfFalse, left.raw)
+            emitEquality(type: wrapped, left: left.advanced(by: .rawSlot), right: right.advanced(by: .rawSlot), into: result)
+            patch(tagsDiffer)
+            patch(bothNil)
+        default:
+            emitOp(.eqInt, result, left.raw, right.raw)
+        }
+    }
+}

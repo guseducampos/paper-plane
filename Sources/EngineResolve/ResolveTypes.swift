@@ -1,0 +1,74 @@
+import EngineDiagnostics
+import EngineIR
+import SwiftSyntax
+
+extension Resolver {
+    func resolveType(_ syntax: TypeSyntax) throws -> TypeRef {
+        switch syntax.as(TypeSyntaxEnum.self) {
+        case .identifierType(let node):
+            return try resolveNamedType(node)
+        case .arrayType(let node):
+            return .array(try resolveType(node.element))
+        case .optionalType(let node):
+            return .optional(try resolveType(node.wrappedType))
+        case .functionType(let node):
+            if let effects = node.effectSpecifiers, effects.asyncSpecifier != nil || effects.throwsClause != nil {
+                throw failure(.unsupportedSyntax, at: position(of: node), item: "effect specifier \(text(of: effects))")
+            }
+            let parameters = try node.parameters.map { try resolveType($0.type) }
+            return .function(parameters: parameters, result: try resolveType(node.returnClause.type))
+        case .attributedType(let node):
+            let isEscaping = node.attributes.count == 1 && text(of: node.attributes) == "@escaping" && node.specifiers.isEmpty
+            guard isEscaping else {
+                throw failure(.unsupportedSyntax, at: position(of: node), item: "type attribute \(text(of: node))")
+            }
+            return try resolveType(node.baseType)
+        case .tupleType(let node):
+            if node.elements.count == 1, let element = node.elements.first, element.firstName == nil {
+                return try resolveType(element.type)
+            }
+            if node.elements.isEmpty {
+                return .void
+            }
+            throw failure(.unsupportedType, at: position(of: node), item: "tuple type \(text(of: node))")
+        default:
+            throw failure(.unsupportedType, at: position(of: syntax), item: "type \(text(of: syntax))")
+        }
+    }
+
+    private func resolveNamedType(_ node: IdentifierTypeSyntax) throws -> TypeRef {
+        let name = node.name.text
+        let at = position(of: node)
+        if let arguments = node.genericArgumentClause?.arguments {
+            let types = try arguments.map { argument -> TypeRef in
+                guard case .type(let type) = argument.argument else {
+                    throw failure(.unsupportedType, at: at, item: "generic argument \(text(of: argument))")
+                }
+                return try resolveType(type)
+            }
+            if name == "Array", types.count == 1 { return .array(types[0]) }
+            if name == "Optional", types.count == 1 { return .optional(types[0]) }
+            throw failure(.unsupportedType, at: at, item: "type \(text(of: node))")
+        }
+        switch name {
+        case "Int": return .int
+        case "Double": return .double
+        case "Bool": return .bool
+        case "String": return .string
+        case "Void": return .void
+        default: break
+        }
+        if let structure = structs[name] { return .structure(structure) }
+        if let enumeration = enums[name] { return .enumeration(enumeration) }
+        if knownUnsupportedTypes.contains(name) {
+            throw failure(.unsupportedType, at: at, item: "type \(name)")
+        }
+        throw failure(.unknownName, at: at, item: name)
+    }
+}
+
+let knownUnsupportedTypes: Set<String> = [
+    "Float", "Float16", "Float32", "Float64", "CGFloat", "Character", "Substring",
+    "Int8", "Int16", "Int32", "Int64", "UInt", "UInt8", "UInt16", "UInt32", "UInt64",
+    "Dictionary", "Set", "Range", "ClosedRange", "Any", "AnyObject", "Error", "Never",
+]

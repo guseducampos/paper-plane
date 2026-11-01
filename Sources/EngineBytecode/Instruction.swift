@@ -1,0 +1,161 @@
+public enum Opcode: UInt16, Sendable {
+    case loadInt
+    case loadRawConstant
+    case moveRaw
+    case moveRawRange
+
+    case loadString
+    case moveRef
+    case takeRef
+    case moveRefRange
+    case takeRefRange
+    case clearRef
+    case clearRefRange
+
+    case addInt
+    case subInt
+    case mulInt
+    case divInt
+    case remInt
+    case negInt
+    case addIntImmediate
+    case eqInt
+    case neInt
+    case ltInt
+    case leInt
+
+    case addDouble
+    case subDouble
+    case mulDouble
+    case divDouble
+    case negDouble
+    case eqDouble
+    case neDouble
+    case ltDouble
+    case leDouble
+    case minDouble
+    case maxDouble
+    case absDouble
+    case minInt
+    case maxInt
+    case absInt
+
+    case intToDouble
+    case doubleToInt
+    case notBool
+
+    case jump
+    case jumpIfTrue
+    case jumpIfFalse
+    case jumpIfGreaterEqualInt
+    case jumpIfLessInt
+
+    case call
+    case callClosure
+    case ret
+    case trap
+
+    case makeClosure
+    case newBox
+    case boxLoadRaw
+    case boxStoreRaw
+    case boxLoadRef
+    case boxTakeRef
+    case boxStoreRef
+
+    case globalLoadRaw
+    case globalStoreRaw
+    case globalLoadRef
+    case globalStoreRef
+    case globalTakeRef
+
+    case newArray
+    case arrayCount
+    case arrayAppend
+    case arrayGetRaw
+    case arrayGetRef
+    case arraySetRaw
+    case arraySetRef
+    case arrayGet
+    case arrayTake
+    case arraySet
+    case arrayRemoveLast
+    case arrayContainsRaw
+    case arrayContainsDouble
+    case arrayContainsString
+    case extended
+
+    case concat
+    case stringEqual
+    case stringLess
+    case stringCount
+    case stringIsEmpty
+    case stringUppercased
+    case stringLowercased
+    case stringHasPrefix
+    case stringHasSuffix
+    case describe
+    case emit
+}
+
+@frozen
+public struct Instruction: Sendable {
+    public var op: Opcode
+    public var a: UInt16
+    public var b: UInt16
+    public var c: UInt16
+
+    @inlinable
+    public init(_ op: Opcode, a: UInt16 = 0, b: UInt16 = 0, c: UInt16 = 0) {
+        self.op = op
+        self.a = a
+        self.b = b
+        self.c = c
+    }
+
+    @inlinable
+    public init(_ op: Opcode, a: UInt16 = 0, wide: Int32) {
+        let bits = UInt32(bitPattern: wide)
+        self.init(op, a: a, b: UInt16(truncatingIfNeeded: bits), c: UInt16(truncatingIfNeeded: bits >> 16))
+    }
+
+    @inlinable
+    public var wide: Int32 {
+        get { Int32(bitPattern: UInt32(b) | UInt32(c) << 16) }
+        set {
+            let bits = UInt32(bitPattern: newValue)
+            b = UInt16(truncatingIfNeeded: bits)
+            c = UInt16(truncatingIfNeeded: bits >> 16)
+        }
+    }
+}
+
+public enum TrapReason: UInt16, Sendable, CaseIterable {
+    case arithmeticOverflow
+    case divisionByZero
+    case indexOutOfRange
+    case nilUnwrap
+    case emptyCollection
+    case invalidNumericConversion
+    case invalidRange
+    case uninitializedGlobal
+    case stepLimitExceeded
+    case callDepthExceeded
+    case memoryLimitExceeded
+
+    public var message: String {
+        switch self {
+        case .arithmeticOverflow: "arithmetic overflow"
+        case .divisionByZero: "division by zero"
+        case .indexOutOfRange: "index out of range"
+        case .nilUnwrap: "unexpectedly found nil while unwrapping an optional value"
+        case .emptyCollection: "cannot remove the last element of an empty collection"
+        case .invalidNumericConversion: "double value cannot be converted to Int"
+        case .invalidRange: "range requires lowerBound <= upperBound"
+        case .uninitializedGlobal: "global read before its initialization"
+        case .stepLimitExceeded: "step limit exceeded"
+        case .callDepthExceeded: "call depth limit exceeded"
+        case .memoryLimitExceeded: "memory limit exceeded"
+        }
+    }
+}

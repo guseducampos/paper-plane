@@ -1,0 +1,217 @@
+public final class Variable {
+    public let name: String
+    public let isMutable: Bool
+    public var type: TypeRef
+    public unowned let owner: FunctionDecl
+    public var isCaptured = false
+    public var isBoxed = false
+    public var isGlobal = false
+    public var isFileScope = false
+    public var localFunction: FunctionDecl?
+
+    public init(name: String, isMutable: Bool, type: TypeRef, owner: FunctionDecl) {
+        self.name = name
+        self.isMutable = isMutable
+        self.type = type
+        self.owner = owner
+    }
+}
+
+public struct Parameter {
+    public let label: String?
+    public let variable: Variable
+    public let defaultValue: Expr?
+
+    public init(label: String?, variable: Variable, defaultValue: Expr?) {
+        self.label = label
+        self.variable = variable
+        self.defaultValue = defaultValue
+    }
+}
+
+public final class FunctionDecl {
+    public let name: String
+    public let position: Int32
+    public var parameters: [Parameter] = []
+    public var result: TypeRef = .void
+    public var body: [Stmt] = []
+    public var selfVariable: Variable?
+    public var isMutating = false
+    public var captures: [Variable] = []
+    public var parent: FunctionDecl?
+    public var isStaticallyCallable = false
+    public var delegatesInitialization = false
+
+    public init(name: String, position: Int32) {
+        self.name = name
+        self.position = position
+    }
+
+    public var functionType: TypeRef {
+        .function(parameters: parameters.map(\.variable.type), result: result)
+    }
+}
+
+public enum ArithmeticOperator: Sendable {
+    case add
+    case subtract
+    case multiply
+    case divide
+    case remainder
+}
+
+public enum ComparisonOperator: Sendable {
+    case equal
+    case notEqual
+    case less
+    case lessOrEqual
+    case greater
+    case greaterOrEqual
+}
+
+public enum Builtin {
+    case print
+    case numericConversion
+    case stringConversion
+    case absolute
+    case minimum
+    case maximum
+    case arrayCount
+    case arrayIsEmpty
+    case arrayAppend
+    case arrayRemoveLast
+    case arrayFirst
+    case arrayLast
+    case arrayContains
+    case stringCount
+    case stringIsEmpty
+    case stringUppercased
+    case stringLowercased
+    case stringHasPrefix
+    case stringHasSuffix
+}
+
+public indirect enum ExprKind {
+    case integerLiteral(Int?, Double)
+    case floatLiteral(Double)
+    case boolLiteral(Bool)
+    case stringLiteral(String)
+    case nilLiteral
+    case interpolation([Expr])
+    case variable(Variable)
+    case field(Expr, Int)
+    case structInit(StructDecl, [Expr])
+    case enumCase(EnumDecl, Int, [Expr])
+    case call(FunctionDecl, [Expr])
+    case mutatingCall(FunctionDecl, target: Expr, [Expr])
+    case localCall(Variable, FunctionDecl, [Expr])
+    case closureCall(Expr, [Expr])
+    case closure(FunctionDecl)
+    case functionReference(FunctionDecl)
+    case builtin(Builtin, [Expr])
+    case arithmetic(ArithmeticOperator, Expr, Expr)
+    case comparison(ComparisonOperator, Expr, Expr)
+    case isNil(Expr, negated: Bool)
+    case negate(Expr)
+    case logicalNot(Expr)
+    case logicalAnd(Expr, Expr)
+    case logicalOr(Expr, Expr)
+    case ternary(Expr, Expr, Expr)
+    case nilCoalesce(Expr, Expr)
+    case optionalFallback(Expr, Expr)
+    case forceUnwrap(Expr)
+    case optionalWrap(Expr)
+    case optionalChain(base: Expr, binding: Variable, body: Expr)
+    case arrayLiteral([Expr])
+    case subscriptGet(Expr, Expr)
+    case fieldDefault(StructField)
+}
+
+public final class Expr {
+    public var kind: ExprKind
+    public var type: TypeRef
+    public let position: Int32
+
+    public init(_ kind: ExprKind, type: TypeRef, position: Int32) {
+        self.kind = kind
+        self.type = type
+        self.position = position
+    }
+}
+
+public enum Condition {
+    case boolean(Expr)
+    case optionalBinding(Variable, Expr)
+}
+
+public enum Pattern {
+    case wildcard
+    case binding(Variable)
+    case value(Expr)
+    case range(lower: Expr, upper: Expr, inclusive: Bool)
+    case enumCase(Int, [Pattern])
+}
+
+public struct SwitchCase {
+    public let patterns: [Pattern]
+    public let guardCondition: Expr?
+    public let body: [Stmt]
+
+    public init(patterns: [Pattern], guardCondition: Expr?, body: [Stmt]) {
+        self.patterns = patterns
+        self.guardCondition = guardCondition
+        self.body = body
+    }
+}
+
+public final class JumpTarget {
+    public init() {}
+}
+
+public enum Stmt {
+    case expression(Expr)
+    case declare(Variable, Expr)
+    case assign(target: Expr, value: Expr, position: Int32)
+    case compoundAssign(ArithmeticOperator, target: Expr, value: Expr, position: Int32)
+    case ifElse([Condition], then: [Stmt], otherwise: [Stmt])
+    case guardElse([Condition], otherwise: [Stmt])
+    case whileLoop([Condition], body: [Stmt], target: JumpTarget)
+    case repeatWhile(body: [Stmt], condition: Expr, target: JumpTarget)
+    case forRange(Variable, lower: Expr, upper: Expr, inclusive: Bool, body: [Stmt], target: JumpTarget, position: Int32)
+    case forArray(Variable, array: Expr, body: [Stmt], target: JumpTarget)
+    case switchOver(Expr, [SwitchCase], target: JumpTarget)
+    case breakTo(JumpTarget)
+    case continueTo(JumpTarget)
+    case returnValue(Expr?, position: Int32)
+    case block([Stmt])
+    case localFunction(Variable, FunctionDecl)
+    case optionalChained(base: Expr, binding: Variable, body: [Stmt])
+}
+
+public struct ResolvedProgram {
+    public let main: FunctionDecl
+    public let functions: [FunctionDecl]
+    public let typeBindings: [TypeRef?]
+
+    public init(main: FunctionDecl, functions: [FunctionDecl], typeBindings: [TypeRef?]) {
+        self.main = main
+        self.functions = functions
+        self.typeBindings = typeBindings
+    }
+
+    public func resolved(_ type: TypeRef) -> TypeRef {
+        switch type {
+        case .variable(let variable):
+            guard let bound = typeBindings[variable.index] else { return .void }
+            return resolved(bound)
+        case .array(let element):
+            return .array(resolved(element))
+        case .optional(let wrapped):
+            return .optional(resolved(wrapped))
+        case .function(let parameters, let result):
+            return .function(parameters: parameters.map(resolved), result: resolved(result))
+        default:
+            return type
+        }
+    }
+}

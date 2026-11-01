@@ -1,0 +1,96 @@
+public struct TypeVariable: Hashable, Sendable {
+    public let index: Int
+
+    public init(index: Int) {
+        self.index = index
+    }
+}
+
+public indirect enum TypeRef: Hashable {
+    case int
+    case double
+    case bool
+    case string
+    case void
+    case array(TypeRef)
+    case optional(TypeRef)
+    case function(parameters: [TypeRef], result: TypeRef)
+    case structure(StructDecl)
+    case enumeration(EnumDecl)
+    case variable(TypeVariable)
+}
+
+public final class StructField {
+    public let name: String
+    public let isMutable: Bool
+    public var type: TypeRef
+    public let hasDefault: Bool
+    public var defaultValue: Expr?
+
+    public init(name: String, isMutable: Bool, type: TypeRef, hasDefault: Bool) {
+        self.name = name
+        self.isMutable = isMutable
+        self.type = type
+        self.hasDefault = hasDefault
+    }
+}
+
+public final class StructDecl: Hashable {
+    public let name: String
+    public var fields: [StructField] = []
+
+    public init(name: String) {
+        self.name = name
+    }
+
+    public static func == (lhs: StructDecl, rhs: StructDecl) -> Bool {
+        lhs === rhs
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(ObjectIdentifier(self))
+    }
+}
+
+public struct EnumPayloadField {
+    public let label: String?
+    public let type: TypeRef
+
+    public init(label: String?, type: TypeRef) {
+        self.label = label
+        self.type = type
+    }
+}
+
+public final class EnumCaseDecl {
+    public let name: String
+    public let index: Int
+    public var payload: [EnumPayloadField]
+
+    public init(name: String, index: Int, payload: [EnumPayloadField]) {
+        self.name = name
+        self.index = index
+        self.payload = payload
+    }
+}
+
+public final class EnumDecl: Hashable {
+    public let name: String
+    public var cases: [EnumCaseDecl] = []
+
+    public init(name: String) {
+        self.name = name
+    }
+
+    public var hasPayloads: Bool {
+        cases.contains { !$0.payload.isEmpty }
+    }
+
+    public static func == (lhs: EnumDecl, rhs: EnumDecl) -> Bool {
+        lhs === rhs
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(ObjectIdentifier(self))
+    }
+}

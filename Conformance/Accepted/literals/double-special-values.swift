@@ -1,0 +1,20 @@
+func divide(_ a: Double, _ b: Double) -> Double {
+    return a / b
+}
+let positiveInfinity = divide(1.0, 0.0)
+let negativeInfinity = divide(-1.0, 0.0)
+let notANumber = divide(0.0, 0.0)
+print(positiveInfinity)
+print(negativeInfinity)
+print(notANumber)
+print(positiveInfinity > 1e308)
+print(negativeInfinity < -1e308)
+print(notANumber == notANumber)
+print(notANumber != notANumber)
+print(notANumber < 1.0)
+print(notANumber > 1.0)
+print(positiveInfinity + 1.0)
+print(positiveInfinity - positiveInfinity)
+print(-0.0 + 0.0)
+print(divide(1.0, -0.0))
+print("\(positiveInfinity) \(negativeInfinity) \(notANumber)")

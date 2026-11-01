@@ -1,0 +1,820 @@
+import EngineBytecode
+
+public struct ResourceLimits: Sendable {
+    public var maximumSteps: Int
+    public var maximumCallDepth: Int
+    public var maximumHeapBytes: Int
+
+    public init(maximumSteps: Int = 2_000_000_000, maximumCallDepth: Int = 100_000, maximumHeapBytes: Int = 1 << 30) {
+        self.maximumSteps = maximumSteps
+        self.maximumCallDepth = maximumCallDepth
+        self.maximumHeapBytes = maximumHeapBytes
+    }
+}
+
+public struct MachineTrap: Sendable, Equatable {
+    public let reason: TrapReason
+    public let position: Int32
+}
+
+public enum MachineStatus: Sendable, Equatable {
+    case completed
+    case paused
+    case trapped(MachineTrap)
+}
+
+struct CallFrame {
+    var function: Int32
+    var returnOffset: Int32
+    var rawBase: Int
+    var refBase: Int
+}
+
+struct LoadedFunction {
+    let code: UnsafeMutablePointer<Instruction>
+    let rawSlots: Int
+    let refSlots: Int
+    let captureRawStart: Int
+    let captureRefStart: Int
+}
+
+public final class Machine {
+    let program: Program
+    let limits: ResourceLimits
+    var heap: Heap
+
+    private let functions: UnsafeMutablePointer<LoadedFunction>
+    private let rawConstants: UnsafeMutablePointer<Int>
+    private let stringConstants: UnsafeMutablePointer<Ref>
+    private let globalRaw: UnsafeMutablePointer<Int>
+    private let globalRefs: UnsafeMutablePointer<Ref>
+    private let globalCount: (raw: Int, ref: Int)
+
+    private var rawStack: UnsafeMutablePointer<Int>
+    private var refStack: UnsafeMutablePointer<Ref>
+    private var rawCapacity: Int
+    private var refCapacity: Int
+    private var frames: UnsafeMutablePointer<CallFrame>
+    private var frameCapacity: Int
+    private var depth = 0
+    private var savedOffset = 0
+    private var finished = false
+    private var stepsUsed = 0
+
+    public private(set) var output = ""
+
+    public init(program: Program, limits: ResourceLimits = ResourceLimits()) {
+        self.program = program
+        self.limits = limits
+        self.heap = Heap(maximumBytes: limits.maximumHeapBytes)
+
+        functions = .allocate(capacity: max(program.functions.count, 1))
+        for (index, function) in program.functions.enumerated() {
+            let code = UnsafeMutablePointer<Instruction>.allocate(capacity: max(function.code.count, 1))
+            code.initialize(from: function.code, count: function.code.count)
+            (functions + index).initialize(
+                to: LoadedFunction(
+                    code: code,
+                    rawSlots: function.rawSlots,
+                    refSlots: function.refSlots,
+                    captureRawStart: function.captureRawStart,
+                    captureRefStart: function.captureRefStart
+                )
+            )
+        }
+
+        rawConstants = .allocate(capacity: max(program.rawConstants.count, 1))
+        rawConstants.initialize(from: program.rawConstants, count: program.rawConstants.count)
+
+        stringConstants = .allocate(capacity: max(program.strings.count, 1))
+        for (index, string) in program.strings.enumerated() {
+            (stringConstants + index).initialize(to: heap.makeString(string))
+        }
+
+        globalCount = (program.globalRawSlots, program.globalRefSlots)
+        globalRaw = .allocate(capacity: max(program.globalRawSlots, 1))
+        globalRaw.initialize(repeating: 0, count: max(program.globalRawSlots, 1))
+        globalRefs = .allocate(capacity: max(program.globalRefSlots, 1))
+        globalRefs.initialize(repeating: nil, count: max(program.globalRefSlots, 1))
+
+        rawCapacity = 4096
+        refCapacity = 4096
+        rawStack = .allocate(capacity: rawCapacity)
+        rawStack.initialize(repeating: 0, count: rawCapacity)
+        refStack = .allocate(capacity: refCapacity)
+        refStack.initialize(repeating: nil, count: refCapacity)
+        frameCapacity = 256
+        frames = .allocate(capacity: frameCapacity)
+        frames.initialize(to: CallFrame(function: Int32(program.entry), returnOffset: 0, rawBase: 0, refBase: 0))
+        ensureStack(raw: functions[program.entry].rawSlots, ref: functions[program.entry].refSlots)
+    }
+
+    deinit {
+        releaseAllValues()
+        for index in 0..<program.functions.count {
+            functions[index].code.deallocate()
+        }
+        functions.deallocate()
+        rawConstants.deallocate()
+        stringConstants.deallocate()
+        globalRaw.deallocate()
+        globalRefs.deallocate()
+        rawStack.deallocate()
+        refStack.deallocate()
+        frames.deallocate()
+    }
+
+    public var heapStatistics: HeapStatistics {
+        heap.statistics
+    }
+
+    public func releaseAllValues() {
+        for index in 0..<refCapacity {
+            heap.release(refStack[index])
+            refStack[index] = nil
+        }
+        for index in 0..<globalCount.ref {
+            heap.release(globalRefs[index])
+            globalRefs[index] = nil
+        }
+        for index in 0..<program.strings.count {
+            heap.release(stringConstants[index])
+            stringConstants[index] = nil
+        }
+    }
+
+    public func takeOutput() -> String {
+        defer { output = "" }
+        return output
+    }
+
+    private func ensureStack(raw: Int, ref: Int) {
+        if raw > rawCapacity {
+            let capacity = max(rawCapacity * 2, raw)
+            let grown = UnsafeMutablePointer<Int>.allocate(capacity: capacity)
+            grown.moveInitialize(from: rawStack, count: rawCapacity)
+            (grown + rawCapacity).initialize(repeating: 0, count: capacity - rawCapacity)
+            rawStack.deallocate()
+            rawStack = grown
+            rawCapacity = capacity
+        }
+        if ref > refCapacity {
+            let capacity = max(refCapacity * 2, ref)
+            let grown = UnsafeMutablePointer<Ref>.allocate(capacity: capacity)
+            grown.moveInitialize(from: refStack, count: refCapacity)
+            (grown + refCapacity).initialize(repeating: nil, count: capacity - refCapacity)
+            refStack.deallocate()
+            refStack = grown
+            refCapacity = capacity
+        }
+    }
+
+    private func growFrames() {
+        let capacity = frameCapacity * 2
+        let grown = UnsafeMutablePointer<CallFrame>.allocate(capacity: capacity)
+        grown.moveInitialize(from: frames, count: depth + 1)
+        frames.deallocate()
+        frames = grown
+        frameCapacity = capacity
+    }
+
+    private func positionFor(function: Int, offset: Int) -> Int32 {
+        let positions = program.functions[function].positions
+        guard !positions.isEmpty else { return 0 }
+        return positions[min(max(offset, 0), positions.count - 1)]
+    }
+
+    private func trapped(_ reason: TrapReason, function: Int, offset: Int) -> MachineStatus {
+        finished = true
+        return .trapped(MachineTrap(reason: reason, position: positionFor(function: function, offset: offset)))
+    }
+
+    public func run(stepQuantum: Int = .max) -> MachineStatus {
+        guard !finished else { return .completed }
+
+        var frame = frames[depth]
+        var function = Int(frame.function)
+        var codeBase = UnsafePointer(functions[function].code)
+        var pc = codeBase + savedOffset
+        var raw = rawStack + frame.rawBase
+        var refs = refStack + frame.refBase
+        var budget = min(stepQuantum, limits.maximumSteps - stepsUsed)
+        let initialBudget = budget
+
+        @inline(__always)
+        func enterCall(_ callee: Int, _ rawWindow: Int, _ refWindow: Int) -> TrapReason? {
+            let rawBase = frame.rawBase + rawWindow
+            let refBase = frame.refBase + refWindow
+            let target = functions[callee]
+            frames[depth].returnOffset = Int32(pc - codeBase)
+            if depth + 1 >= limits.maximumCallDepth {
+                return .callDepthExceeded
+            }
+            if depth + 2 >= frameCapacity {
+                growFrames()
+            }
+            ensureStack(raw: rawBase + target.rawSlots, ref: refBase + target.refSlots)
+            depth += 1
+            frame = CallFrame(function: Int32(callee), returnOffset: 0, rawBase: rawBase, refBase: refBase)
+            (frames + depth).initialize(to: frame)
+            function = callee
+            codeBase = UnsafePointer(target.code)
+            pc = codeBase
+            raw = rawStack + rawBase
+            refs = refStack + refBase
+            return nil
+        }
+
+        while true {
+            let instruction = pc.pointee
+            pc += 1
+            let a = Int(instruction.a)
+            let b = Int(instruction.b)
+            let c = Int(instruction.c)
+
+            switch instruction.op {
+            case .loadInt:
+                raw[a] = Int(instruction.wide)
+            case .loadRawConstant:
+                raw[a] = rawConstants[Int(instruction.wide)]
+            case .moveRaw:
+                raw[a] = raw[b]
+            case .moveRawRange:
+                (raw + a).update(from: raw + b, count: c)
+
+            case .loadString:
+                let value = stringConstants[Int(instruction.wide)]
+                retain(value)
+                heap.release(refs[a])
+                refs[a] = value
+            case .moveRef:
+                let value = refs[b]
+                retain(value)
+                heap.release(refs[a])
+                refs[a] = value
+            case .takeRef:
+                let value = refs[b]
+                refs[b] = nil
+                heap.release(refs[a])
+                refs[a] = value
+            case .moveRefRange:
+                if a <= b {
+                    for offset in 0..<c {
+                        let value = refs[b + offset]
+                        retain(value)
+                        heap.release(refs[a + offset])
+                        refs[a + offset] = value
+                    }
+                } else {
+                    for offset in (0..<c).reversed() {
+                        let value = refs[b + offset]
+                        retain(value)
+                        heap.release(refs[a + offset])
+                        refs[a + offset] = value
+                    }
+                }
+            case .takeRefRange:
+                if a <= b {
+                    for offset in 0..<c where a + offset != b + offset {
+                        let value = refs[b + offset]
+                        refs[b + offset] = nil
+                        heap.release(refs[a + offset])
+                        refs[a + offset] = value
+                    }
+                } else {
+                    for offset in (0..<c).reversed() {
+                        let value = refs[b + offset]
+                        refs[b + offset] = nil
+                        heap.release(refs[a + offset])
+                        refs[a + offset] = value
+                    }
+                }
+            case .clearRef:
+                heap.release(refs[a])
+                refs[a] = nil
+            case .clearRefRange:
+                for index in a..<(a + b) {
+                    heap.release(refs[index])
+                    refs[index] = nil
+                }
+
+            case .addInt:
+                let (value, overflow) = raw[b].addingReportingOverflow(raw[c])
+                if overflow { return trapped(.arithmeticOverflow, function: function, offset: pc - codeBase - 1) }
+                raw[a] = value
+            case .subInt:
+                let (value, overflow) = raw[b].subtractingReportingOverflow(raw[c])
+                if overflow { return trapped(.arithmeticOverflow, function: function, offset: pc - codeBase - 1) }
+                raw[a] = value
+            case .mulInt:
+                let (value, overflow) = raw[b].multipliedReportingOverflow(by: raw[c])
+                if overflow { return trapped(.arithmeticOverflow, function: function, offset: pc - codeBase - 1) }
+                raw[a] = value
+            case .divInt:
+                if raw[c] == 0 { return trapped(.divisionByZero, function: function, offset: pc - codeBase - 1) }
+                let (value, overflow) = raw[b].dividedReportingOverflow(by: raw[c])
+                if overflow { return trapped(.arithmeticOverflow, function: function, offset: pc - codeBase - 1) }
+                raw[a] = value
+            case .remInt:
+                if raw[c] == 0 { return trapped(.divisionByZero, function: function, offset: pc - codeBase - 1) }
+                let (value, overflow) = raw[b].remainderReportingOverflow(dividingBy: raw[c])
+                if overflow { return trapped(.arithmeticOverflow, function: function, offset: pc - codeBase - 1) }
+                raw[a] = value
+            case .negInt:
+                let (value, overflow) = 0.subtractingReportingOverflow(raw[b])
+                if overflow { return trapped(.arithmeticOverflow, function: function, offset: pc - codeBase - 1) }
+                raw[a] = value
+            case .addIntImmediate:
+                let (value, overflow) = raw[b].addingReportingOverflow(Int(Int16(bitPattern: instruction.c)))
+                if overflow { return trapped(.arithmeticOverflow, function: function, offset: pc - codeBase - 1) }
+                raw[a] = value
+            case .eqInt:
+                raw[a] = raw[b] == raw[c] ? 1 : 0
+            case .neInt:
+                raw[a] = raw[b] != raw[c] ? 1 : 0
+            case .ltInt:
+                raw[a] = raw[b] < raw[c] ? 1 : 0
+            case .leInt:
+                raw[a] = raw[b] <= raw[c] ? 1 : 0
+
+            case .addDouble:
+                raw[a] = bits(double(raw[b]) + double(raw[c]))
+            case .subDouble:
+                raw[a] = bits(double(raw[b]) - double(raw[c]))
+            case .mulDouble:
+                raw[a] = bits(double(raw[b]) * double(raw[c]))
+            case .divDouble:
+                raw[a] = bits(double(raw[b]) / double(raw[c]))
+            case .negDouble:
+                raw[a] = bits(-double(raw[b]))
+            case .eqDouble:
+                raw[a] = double(raw[b]) == double(raw[c]) ? 1 : 0
+            case .neDouble:
+                raw[a] = double(raw[b]) != double(raw[c]) ? 1 : 0
+            case .ltDouble:
+                raw[a] = double(raw[b]) < double(raw[c]) ? 1 : 0
+            case .leDouble:
+                raw[a] = double(raw[b]) <= double(raw[c]) ? 1 : 0
+            case .minDouble:
+                raw[a] = bits(min(double(raw[b]), double(raw[c])))
+            case .maxDouble:
+                raw[a] = bits(max(double(raw[b]), double(raw[c])))
+
+            case .absDouble:
+                raw[a] = bits(abs(double(raw[b])))
+            case .minInt:
+                raw[a] = min(raw[b], raw[c])
+            case .maxInt:
+                raw[a] = max(raw[b], raw[c])
+            case .absInt:
+                if raw[b] == .min { return trapped(.arithmeticOverflow, function: function, offset: pc - codeBase - 1) }
+                raw[a] = abs(raw[b])
+
+            case .intToDouble:
+                raw[a] = bits(Double(raw[b]))
+            case .doubleToInt:
+                guard let value = Int(exactly: double(raw[b]).rounded(.towardZero)) else {
+                    return trapped(.invalidNumericConversion, function: function, offset: pc - codeBase - 1)
+                }
+                raw[a] = value
+            case .notBool:
+                raw[a] = raw[b] ^ 1
+
+            case .jump:
+                let distance = Int(instruction.wide)
+                if distance < 0 {
+                    budget &-= 1
+                    if budget <= 0 {
+                        pc += distance
+                        return pauseOrTrap(budget: initialBudget, offset: pc - codeBase, function: function, stepQuantum: stepQuantum)
+                    }
+                }
+                pc += distance
+            case .jumpIfTrue:
+                if raw[a] != 0 { pc += Int(instruction.wide) }
+            case .jumpIfFalse:
+                if raw[a] == 0 { pc += Int(instruction.wide) }
+            case .jumpIfGreaterEqualInt:
+                if raw[a] >= raw[b] { pc += Int(Int16(bitPattern: instruction.c)) }
+            case .jumpIfLessInt:
+                if raw[a] < raw[b] {
+                    budget &-= 1
+                    if budget <= 0 {
+                        pc += Int(Int16(bitPattern: instruction.c))
+                        return pauseOrTrap(budget: initialBudget, offset: pc - codeBase, function: function, stepQuantum: stepQuantum)
+                    }
+                    pc += Int(Int16(bitPattern: instruction.c))
+                }
+
+            case .call:
+                budget &-= 1
+                if budget <= 0 {
+                    pc -= 1
+                    return pauseOrTrap(budget: initialBudget, offset: pc - codeBase, function: function, stepQuantum: stepQuantum)
+                }
+                if let reason = enterCall(a, b, c) {
+                    return trapped(reason, function: function, offset: pc - codeBase - 1)
+                }
+            case .callClosure:
+                budget &-= 1
+                if budget <= 0 {
+                    pc -= 1
+                    return pauseOrTrap(budget: initialBudget, offset: pc - codeBase, function: function, stepQuantum: stepQuantum)
+                }
+                let closure = storagePointer(refs[a])
+                let callee = Int(closure.pointee.function)
+                if let reason = enterCall(callee, b, c) {
+                    return trapped(reason, function: function, offset: pc - codeBase - 1)
+                }
+                let target = functions[callee]
+                let rawCaptures = Int(closure.pointee.rawCount)
+                let refCaptures = Int(closure.pointee.refCount)
+                for index in 0..<rawCaptures {
+                    raw[target.captureRawStart + index] = closure.pointee.raw[index]
+                }
+                for index in 0..<refCaptures {
+                    let value = closure.pointee.refs[index]
+                    retain(value)
+                    heap.release(refs[target.captureRefStart + index])
+                    refs[target.captureRefStart + index] = value
+                }
+            case .ret:
+                let refSlots = functions[function].refSlots
+                if a < refSlots {
+                    for index in a..<refSlots {
+                        heap.release(refs[index])
+                        refs[index] = nil
+                    }
+                }
+                if depth == 0 {
+                    finished = true
+                    savedOffset = 0
+                    return .completed
+                }
+                depth -= 1
+                frame = frames[depth]
+                function = Int(frame.function)
+                codeBase = UnsafePointer(functions[function].code)
+                pc = codeBase + Int(frame.returnOffset)
+                raw = rawStack + frame.rawBase
+                refs = refStack + frame.refBase
+            case .trap:
+                return trapped(TrapReason(rawValue: instruction.a) ?? .nilUnwrap, function: function, offset: pc - codeBase - 1)
+
+            case .makeClosure:
+                let layout = program.captureLayouts[c]
+                let closure = heap.makeStorage(function: Int32(b), rawCount: layout.rawSources.count, refCount: layout.refSources.count)
+                let storage = storagePointer(closure)
+                for (index, source) in layout.rawSources.enumerated() {
+                    storage.pointee.raw[index] = raw[Int(source)]
+                }
+                for (index, source) in layout.refSources.enumerated() {
+                    let value = refs[Int(source)]
+                    retain(value)
+                    storage.pointee.refs[index] = value
+                }
+                heap.release(refs[a])
+                refs[a] = closure
+                if heap.isOverLimit { return trapped(.memoryLimitExceeded, function: function, offset: pc - codeBase - 1) }
+            case .newBox:
+                let box = heap.makeStorage(function: -1, rawCount: b, refCount: c)
+                heap.release(refs[a])
+                refs[a] = box
+                if heap.isOverLimit { return trapped(.memoryLimitExceeded, function: function, offset: pc - codeBase - 1) }
+            case .boxLoadRaw:
+                raw[a] = storagePointer(refs[b]).pointee.raw[c]
+            case .boxStoreRaw:
+                storagePointer(refs[a]).pointee.raw[c] = raw[b]
+            case .boxLoadRef:
+                let value = storagePointer(refs[b]).pointee.refs[c]
+                retain(value)
+                heap.release(refs[a])
+                refs[a] = value
+            case .boxTakeRef:
+                let storage = storagePointer(refs[b])
+                let value = storage.pointee.refs[c]
+                storage.pointee.refs[c] = nil
+                heap.release(refs[a])
+                refs[a] = value
+            case .boxStoreRef:
+                let storage = storagePointer(refs[a])
+                let value = refs[b]
+                retain(value)
+                heap.release(storage.pointee.refs[c])
+                storage.pointee.refs[c] = value
+
+            case .globalLoadRaw:
+                raw[a] = globalRaw[Int(instruction.wide)]
+            case .globalStoreRaw:
+                globalRaw[Int(instruction.wide)] = raw[a]
+            case .globalLoadRef:
+                let value = globalRefs[Int(instruction.wide)]
+                guard value != nil else {
+                    return trapped(.uninitializedGlobal, function: function, offset: pc - codeBase - 1)
+                }
+                retain(value)
+                heap.release(refs[a])
+                refs[a] = value
+            case .globalStoreRef:
+                let value = refs[a]
+                retain(value)
+                let index = Int(instruction.wide)
+                heap.release(globalRefs[index])
+                globalRefs[index] = value
+
+            case .globalTakeRef:
+                let index = Int(instruction.wide)
+                let value = globalRefs[index]
+                globalRefs[index] = nil
+                heap.release(refs[a])
+                refs[a] = value
+
+            case .newArray:
+                let array = heap.makeArray(rawStride: b, refStride: c)
+                heap.release(refs[a])
+                refs[a] = array
+            case .arrayCount:
+                raw[a] = arrayPointer(refs[b]).pointee.count
+            case .arrayAppend:
+                ensureUnique(refs + a, additional: 1)
+                let array = arrayPointer(refs[a])
+                let count = array.pointee.count
+                if count == array.pointee.capacity {
+                    heap.reserve(array, capacity: max(count * 2, 4))
+                    if heap.isOverLimit { return trapped(.memoryLimitExceeded, function: function, offset: pc - codeBase - 1) }
+                }
+                let rawStride = Int(array.pointee.rawStride)
+                let refStride = Int(array.pointee.refStride)
+                if rawStride > 0, let target = array.pointee.raw {
+                    (target + count * rawStride).initialize(from: raw + b, count: rawStride)
+                }
+                if refStride > 0, let target = array.pointee.refs {
+                    for offset in 0..<refStride {
+                        (target + count * refStride + offset).initialize(to: refs[c + offset])
+                        refs[c + offset] = nil
+                    }
+                }
+                array.pointee.count = count + 1
+            case .arrayGetRaw:
+                let array = arrayPointer(refs[b])
+                let index = raw[c]
+                guard index >= 0, index < array.pointee.count else {
+                    return trapped(.indexOutOfRange, function: function, offset: pc - codeBase - 1)
+                }
+                raw[a] = array.pointee.raw.unsafelyUnwrapped[index]
+            case .arrayGetRef:
+                let array = arrayPointer(refs[b])
+                let index = raw[c]
+                guard index >= 0, index < array.pointee.count else {
+                    return trapped(.indexOutOfRange, function: function, offset: pc - codeBase - 1)
+                }
+                let value = array.pointee.refs.unsafelyUnwrapped[index]
+                retain(value)
+                heap.release(refs[a])
+                refs[a] = value
+            case .arraySetRaw:
+                let index = raw[b]
+                guard index >= 0, index < arrayPointer(refs[a]).pointee.count else {
+                    return trapped(.indexOutOfRange, function: function, offset: pc - codeBase - 1)
+                }
+                ensureUnique(refs + a, additional: 0)
+                arrayPointer(refs[a]).pointee.raw.unsafelyUnwrapped[index] = raw[c]
+            case .arraySetRef:
+                let index = raw[b]
+                guard index >= 0, index < arrayPointer(refs[a]).pointee.count else {
+                    return trapped(.indexOutOfRange, function: function, offset: pc - codeBase - 1)
+                }
+                ensureUnique(refs + a, additional: 0)
+                let elements = arrayPointer(refs[a]).pointee.refs.unsafelyUnwrapped
+                let value = refs[c]
+                refs[c] = nil
+                heap.release(elements[index])
+                elements[index] = value
+            case .arrayGet, .arrayTake:
+                let extended = pc.pointee
+                pc += 1
+                let isTake = instruction.op == .arrayTake
+                let index = raw[c]
+                guard index >= 0, index < arrayPointer(refs[b]).pointee.count else {
+                    return trapped(.indexOutOfRange, function: function, offset: pc - codeBase - 2)
+                }
+                if isTake {
+                    ensureUnique(refs + b, additional: 0)
+                }
+                let array = arrayPointer(refs[b])
+                let rawStride = Int(array.pointee.rawStride)
+                let refStride = Int(array.pointee.refStride)
+                if rawStride > 0, let source = array.pointee.raw {
+                    (raw + a).update(from: source + index * rawStride, count: rawStride)
+                }
+                if refStride > 0, let source = array.pointee.refs {
+                    let refTarget = Int(extended.a)
+                    for offset in 0..<refStride {
+                        let slot = source + index * refStride + offset
+                        let value = slot.pointee
+                        if isTake {
+                            slot.pointee = nil
+                        } else {
+                            retain(value)
+                        }
+                        heap.release(refs[refTarget + offset])
+                        refs[refTarget + offset] = value
+                    }
+                }
+            case .arraySet:
+                let extended = pc.pointee
+                pc += 1
+                let index = raw[b]
+                guard index >= 0, index < arrayPointer(refs[a]).pointee.count else {
+                    return trapped(.indexOutOfRange, function: function, offset: pc - codeBase - 2)
+                }
+                ensureUnique(refs + a, additional: 0)
+                let array = arrayPointer(refs[a])
+                let rawStride = Int(array.pointee.rawStride)
+                let refStride = Int(array.pointee.refStride)
+                if rawStride > 0, let target = array.pointee.raw {
+                    (target + index * rawStride).update(from: raw + c, count: rawStride)
+                }
+                if refStride > 0, let target = array.pointee.refs {
+                    let refSource = Int(extended.a)
+                    for offset in 0..<refStride {
+                        let slot = target + index * refStride + offset
+                        let value = refs[refSource + offset]
+                        refs[refSource + offset] = nil
+                        heap.release(slot.pointee)
+                        slot.pointee = value
+                    }
+                }
+            case .arrayRemoveLast:
+                if arrayPointer(refs[a]).pointee.count == 0 {
+                    return trapped(.emptyCollection, function: function, offset: pc - codeBase - 1)
+                }
+                ensureUnique(refs + a, additional: 0)
+                let array = arrayPointer(refs[a])
+                let last = array.pointee.count - 1
+                let rawStride = Int(array.pointee.rawStride)
+                let refStride = Int(array.pointee.refStride)
+                if rawStride > 0, let source = array.pointee.raw {
+                    (raw + b).update(from: source + last * rawStride, count: rawStride)
+                }
+                if refStride > 0, let source = array.pointee.refs {
+                    for offset in 0..<refStride {
+                        heap.release(refs[c + offset])
+                        refs[c + offset] = source[last * refStride + offset]
+                    }
+                }
+                array.pointee.count = last
+            case .arrayContainsRaw:
+                let array = arrayPointer(refs[b])
+                var found = 0
+                if let elements = array.pointee.raw {
+                    let needle = raw[c]
+                    for index in 0..<array.pointee.count where elements[index] == needle {
+                        found = 1
+                        break
+                    }
+                }
+                raw[a] = found
+            case .arrayContainsDouble:
+                let array = arrayPointer(refs[b])
+                var found = 0
+                if let elements = array.pointee.raw {
+                    let needle = double(raw[c])
+                    for index in 0..<array.pointee.count where double(elements[index]) == needle {
+                        found = 1
+                        break
+                    }
+                }
+                raw[a] = found
+            case .arrayContainsString:
+                let array = arrayPointer(refs[b])
+                var found = 0
+                if let elements = array.pointee.refs {
+                    let needle = stringValue(refs[c])
+                    for index in 0..<array.pointee.count where stringValue(elements[index]) == needle {
+                        found = 1
+                        break
+                    }
+                }
+                raw[a] = found
+            case .extended:
+                break
+
+            case .concat:
+                var joined = ""
+                for index in b..<(b + c) {
+                    joined += stringValue(refs[index])
+                }
+                let value = heap.makeString(joined)
+                heap.release(refs[a])
+                refs[a] = value
+                if heap.isOverLimit { return trapped(.memoryLimitExceeded, function: function, offset: pc - codeBase - 1) }
+            case .stringEqual:
+                raw[a] = stringValue(refs[b]) == stringValue(refs[c]) ? 1 : 0
+            case .stringLess:
+                raw[a] = stringValue(refs[b]) < stringValue(refs[c]) ? 1 : 0
+            case .stringCount:
+                raw[a] = stringValue(refs[b]).count
+            case .stringIsEmpty:
+                raw[a] = stringValue(refs[b]).isEmpty ? 1 : 0
+            case .stringUppercased:
+                let value = heap.makeString(stringValue(refs[b]).uppercased())
+                heap.release(refs[a])
+                refs[a] = value
+            case .stringLowercased:
+                let value = heap.makeString(stringValue(refs[b]).lowercased())
+                heap.release(refs[a])
+                refs[a] = value
+            case .stringHasPrefix:
+                raw[a] = stringValue(refs[b]).hasPrefix(stringValue(refs[c])) ? 1 : 0
+            case .stringHasSuffix:
+                raw[a] = stringValue(refs[b]).hasSuffix(stringValue(refs[c])) ? 1 : 0
+            case .describe:
+                let extended = pc.pointee
+                pc += 1
+                let descriptor = program.descriptors[Int(extended.a)]
+                var text = ""
+                appendDescription(of: descriptor, raw: raw + b, refs: refs + c, debug: false, to: &text)
+                let value = heap.makeString(text)
+                heap.release(refs[a])
+                refs[a] = value
+            case .emit:
+                output += stringValue(refs[a])
+                output += "\n"
+            }
+        }
+    }
+
+    private func pauseOrTrap(budget: Int, offset: Int, function: Int, stepQuantum: Int) -> MachineStatus {
+        stepsUsed += budget
+        if stepsUsed >= limits.maximumSteps {
+            return trapped(.stepLimitExceeded, function: function, offset: offset)
+        }
+        savedOffset = offset
+        return .paused
+    }
+
+    @inline(__always)
+    private func ensureUnique(_ slot: UnsafeMutablePointer<Ref>, additional: Int) {
+        guard slot.pointee.unsafelyUnwrapped.pointee.referenceCount > 1 else { return }
+        let source = arrayPointer(slot.pointee)
+        let copy = heap.copyArray(source, extraCapacity: additional)
+        heap.release(slot.pointee)
+        slot.pointee = copy
+    }
+}
+
+@inline(__always)
+private func double(_ slot: Int) -> Double {
+    Double(bitPattern: UInt64(bitPattern: Int64(slot)))
+}
+
+@inline(__always)
+private func bits(_ value: Double) -> Int {
+    Int(Int64(bitPattern: value.bitPattern))
+}
+
+func appendDescription(
+    of descriptor: ValueDescriptor,
+    raw: UnsafePointer<Int>,
+    refs: UnsafePointer<Ref>,
+    debug: Bool,
+    to text: inout String
+) {
+    switch descriptor {
+    case .int:
+        text += String(raw.pointee)
+    case .double:
+        text += double(raw.pointee).description
+    case .bool:
+        text += raw.pointee != 0 ? "true" : "false"
+    case .string:
+        text += debug ? stringValue(refs.pointee).debugDescription : stringValue(refs.pointee)
+    case .optional(let wrapped):
+        if raw.pointee == 0 {
+            text += "nil"
+        } else {
+            text += "Optional("
+            appendDescription(of: wrapped, raw: raw + 1, refs: refs, debug: true, to: &text)
+            text += ")"
+        }
+    case .array(let element):
+        let array = arrayPointer(refs.pointee)
+        let rawStride = Int(array.pointee.rawStride)
+        let refStride = Int(array.pointee.refStride)
+        let emptyRaw = 0
+        let emptyRef: Ref = nil
+        text += "["
+        for index in 0..<array.pointee.count {
+            if index > 0 { text += ", " }
+            withUnsafePointer(to: emptyRaw) { rawFallback in
+                withUnsafePointer(to: emptyRef) { refFallback in
+                    let elementRaw = array.pointee.raw.map { UnsafePointer($0 + index * rawStride) } ?? rawFallback
+                    let elementRefs = array.pointee.refs.map { UnsafePointer($0 + index * refStride) } ?? refFallback
+                    appendDescription(of: element, raw: elementRaw, refs: elementRefs, debug: true, to: &text)
+                }
+            }
+        }
+        text += "]"
+    }
+}

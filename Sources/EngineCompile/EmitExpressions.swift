@@ -1,0 +1,484 @@
+import EngineBytecode
+import EngineIR
+
+extension FunctionEmitter {
+    func layout(of expression: Expr) -> Layout {
+        module.layouts.layout(of: expression.type)
+    }
+
+    func resolved(_ type: TypeRef) -> TypeRef {
+        module.resolved.resolved(type)
+    }
+
+    func writesDestinationLast(_ expression: Expr) -> Bool {
+        switch expression.kind {
+        case .integerLiteral, .floatLiteral, .boolLiteral, .stringLiteral, .variable, .field,
+             .arithmetic, .comparison, .negate, .logicalNot, .subscriptGet, .call, .closureCall,
+             .localCall, .isNil:
+            true
+        default:
+            false
+        }
+    }
+
+    func mayMutateRegisters(_ expression: Expr) -> Bool {
+        switch expression.kind {
+        case .integerLiteral, .floatLiteral, .boolLiteral, .stringLiteral, .nilLiteral, .variable,
+             .closure, .functionReference, .fieldDefault:
+            return false
+        case .mutatingCall:
+            return true
+        case .builtin(let builtin, let arguments):
+            if case .arrayAppend = builtin { return true }
+            if case .arrayRemoveLast = builtin { return true }
+            return arguments.contains(where: mayMutateRegisters)
+        case .interpolation(let parts), .arrayLiteral(let parts), .structInit(_, let parts), .enumCase(_, _, let parts),
+             .call(_, let parts), .localCall(_, _, let parts):
+            return parts.contains(where: mayMutateRegisters)
+        case .closureCall(let callee, let parts):
+            return mayMutateRegisters(callee) || parts.contains(where: mayMutateRegisters)
+        case .field(let value, _), .isNil(let value, _), .negate(let value), .logicalNot(let value),
+             .forceUnwrap(let value), .optionalWrap(let value):
+            return mayMutateRegisters(value)
+        case .arithmetic(_, let left, let right), .comparison(_, let left, let right), .logicalAnd(let left, let right),
+             .logicalOr(let left, let right), .nilCoalesce(let left, let right), .optionalFallback(let left, let right),
+             .subscriptGet(let left, let right):
+            return mayMutateRegisters(left) || mayMutateRegisters(right)
+        case .ternary(let condition, let then, let otherwise):
+            return mayMutateRegisters(condition) || mayMutateRegisters(then) || mayMutateRegisters(otherwise)
+        case .optionalChain(let base, _, let body):
+            return mayMutateRegisters(base) || mayMutateRegisters(body)
+        }
+    }
+
+    func operand(_ expression: Expr) -> Slots {
+        currentPosition = expression.position
+        switch expression.kind {
+        case .variable(let variable):
+            if case .slots(let slots)? = locals[ObjectIdentifier(variable)], !variable.isGlobal {
+                return slots
+            }
+        case .field(let base, let index):
+            if case .structure(let structure) = resolved(base.type) {
+                return operand(base).advanced(by: module.layouts.fieldOffset(structure, index))
+            }
+        case .forceUnwrap(let value):
+            let source = operand(value)
+            emitUnwrapCheck(source)
+            return source.advanced(by: .rawSlot)
+        case .call(let target, let arguments):
+            return emitCall(target, arguments)
+        default:
+            break
+        }
+        let temporary = allocate(layout(of: expression))
+        emit(expression, into: temporary)
+        return temporary
+    }
+
+    func stableOperand(_ expression: Expr, before later: [Expr]) -> Slots {
+        guard later.contains(where: mayMutateRegisters) else { return operand(expression) }
+        let temporary = allocate(layout(of: expression))
+        emit(expression, into: temporary)
+        return temporary
+    }
+
+    private func emitUnwrapCheck(_ optional: Slots) {
+        let present = emitJump(.jumpIfTrue, optional.raw)
+        emitOp(.trap, Int(TrapReason.nilUnwrap.rawValue))
+        patch(present)
+    }
+
+    func emit(_ expression: Expr, into target: Slots) {
+        currentPosition = expression.position
+        switch expression.kind {
+        case .integerLiteral(let integer, let floating):
+            emitIntegerLiteral(integer, floating, type: expression.type, into: target, position: expression.position)
+        case .floatLiteral(let value):
+            emitWide(.loadRawConstant, target.raw, module.constant(bits(value)))
+        case .boolLiteral(let value):
+            emitWide(.loadInt, target.raw, value ? 1 : 0)
+        case .stringLiteral(let value):
+            emitWide(.loadString, target.ref, module.string(value))
+        case .nilLiteral:
+            emitWide(.loadInt, target.raw, 0)
+        case .interpolation(let parts):
+            emitInterpolation(parts, into: target.ref)
+        case .variable(let variable):
+            emitVariableRead(variable, into: target, layout: layout(of: expression))
+        case .field:
+            moveSlots(from: operand(expression), to: target, layout: layout(of: expression), consuming: false)
+        case .structInit(let structure, let values):
+            for (index, value) in values.enumerated() {
+                emit(value, into: target.advanced(by: module.layouts.fieldOffset(structure, index)))
+            }
+        case .enumCase(let enumeration, let caseIndex, let values):
+            emitWide(.loadInt, target.raw, caseIndex)
+            for (index, value) in values.enumerated() {
+                let offset = module.layouts.payloadOffset(enumeration, caseIndex: caseIndex, field: index)
+                emit(value, into: target.advanced(by: offset))
+            }
+        case .call(let function, let arguments):
+            let result = emitCall(function, arguments)
+            moveSlots(from: result, to: target, layout: layout(of: expression), consuming: true)
+            rewind(to: result)
+        case .mutatingCall(let function, let place, let arguments):
+            emitMutatingCall(function, place, arguments, into: target)
+        case .localCall(let variable, let function, let arguments):
+            emitLocalCall(variable, function, arguments, into: target, layout: layout(of: expression))
+        case .closureCall(let callee, let arguments):
+            let closure = operand(callee)
+            let result = emitClosureCall(closure.ref, arguments, resultLayout: layout(of: expression))
+            moveSlots(from: result, to: target, layout: layout(of: expression), consuming: true)
+            rewind(to: result)
+        case .closure(let function), .functionReference(let function):
+            emitClosure(function, into: target.ref)
+        case .builtin(let builtin, let arguments):
+            emitBuiltin(builtin, arguments, type: expression.type, into: target)
+        case .arithmetic(let name, let left, let right):
+            emitArithmetic(name, left, right, type: expression.type, into: target)
+        case .comparison(let name, let left, let right):
+            emitComparison(name, left, right, into: target.raw)
+        case .isNil(let value, let negated):
+            let source = operand(value)
+            emitOp(negated ? .moveRaw : .notBool, target.raw, source.raw)
+        case .negate(let value):
+            let source = operand(value)
+            emitOp(resolved(expression.type) == .double ? .negDouble : .negInt, target.raw, source.raw)
+        case .logicalNot(let value):
+            emitOp(.notBool, target.raw, operand(value).raw)
+        case .logicalAnd(let left, let right):
+            emit(left, into: target)
+            let shortCircuit = emitJump(.jumpIfFalse, target.raw)
+            emit(right, into: target)
+            patch(shortCircuit)
+        case .logicalOr(let left, let right):
+            emit(left, into: target)
+            let shortCircuit = emitJump(.jumpIfTrue, target.raw)
+            emit(right, into: target)
+            patch(shortCircuit)
+        case .ternary(let condition, let then, let otherwise):
+            let flag = operand(condition).raw
+            let elseBranch = emitJump(.jumpIfFalse, flag)
+            emit(then, into: target)
+            let end = emitJump(.jump)
+            patch(elseBranch)
+            emit(otherwise, into: target)
+            patch(end)
+        case .nilCoalesce(let left, let right):
+            let source = operand(left)
+            let isNil = emitJump(.jumpIfFalse, source.raw)
+            moveSlots(from: source.advanced(by: .rawSlot), to: target, layout: layout(of: expression), consuming: false)
+            let end = emitJump(.jump)
+            patch(isNil)
+            emit(right, into: target)
+            patch(end)
+        case .optionalFallback(let left, let right):
+            let source = operand(left)
+            let isNil = emitJump(.jumpIfFalse, source.raw)
+            moveSlots(from: source, to: target, layout: layout(of: expression), consuming: false)
+            let end = emitJump(.jump)
+            patch(isNil)
+            emit(right, into: target)
+            patch(end)
+        case .forceUnwrap:
+            moveSlots(from: operand(expression), to: target, layout: layout(of: expression), consuming: false)
+        case .optionalWrap(let value):
+            emitWide(.loadInt, target.raw, 1)
+            emit(value, into: target.advanced(by: .rawSlot))
+        case .optionalChain(let base, let binding, let body):
+            emitOptionalChain(base, binding, body, into: target)
+        case .arrayLiteral(let values):
+            emitArrayLiteral(values, type: expression.type, into: target.ref)
+        case .subscriptGet(let base, let index):
+            let array = stableOperand(base, before: [index])
+            let position = operand(index)
+            currentPosition = expression.position
+            emitArrayRead(array: array.ref, index: position.raw, into: target, layout: layout(of: expression), taking: false)
+        case .fieldDefault(let field):
+            if let value = field.defaultValue {
+                emit(value, into: target)
+            }
+        }
+    }
+
+    private func emitOptionalChain(_ base: Expr, _ binding: Variable, _ body: Expr, into target: Slots) {
+        func emitBranches(_ optional: Slots) {
+            let isNil = emitJump(.jumpIfFalse, optional.raw)
+            bind(binding, to: optional.advanced(by: .rawSlot))
+            emit(body, into: target)
+            let end = emitJump(.jump)
+            patch(isNil)
+            emitWide(.loadInt, target.raw, 0)
+            patch(end)
+        }
+        if mayMutateRegisters(body) {
+            withAccess(preparePlace(base), layout: layout(of: base), emitBranches)
+        } else {
+            emitBranches(operand(base))
+        }
+    }
+
+    private func emitIntegerLiteral(_ integer: Int?, _ floating: Double, type: TypeRef, into target: Slots, position: Int32) {
+        if resolved(type) == .double {
+            emitWide(.loadRawConstant, target.raw, module.constant(bits(floating)))
+            return
+        }
+        guard let integer else {
+            module.report(.typeMismatch, at: position, item: "integer literal overflows Int")
+            return
+        }
+        if let small = Int32(exactly: integer) {
+            emitWide(.loadInt, target.raw, Int(small))
+        } else {
+            emitWide(.loadRawConstant, target.raw, module.constant(integer))
+        }
+    }
+
+    private func bits(_ value: Double) -> Int {
+        Int(Int64(bitPattern: value.bitPattern))
+    }
+
+    func emitVariableRead(_ variable: Variable, into target: Slots, layout: Layout) {
+        if variable.isGlobal {
+            let global = module.globalSlots(for: variable)
+            for offset in 0..<layout.raw {
+                emitWide(.globalLoadRaw, target.raw + offset, global.raw + offset)
+            }
+            for offset in 0..<layout.ref {
+                emitWide(.globalLoadRef, target.ref + offset, global.ref + offset)
+            }
+            return
+        }
+        switch locals[ObjectIdentifier(variable)] {
+        case .slots(let slots):
+            moveSlots(from: slots, to: target, layout: layout, consuming: false)
+        case .boxed(let box):
+            for offset in 0..<layout.raw {
+                emitOp(.boxLoadRaw, target.raw + offset, box, offset)
+            }
+            for offset in 0..<layout.ref {
+                emitOp(.boxLoadRef, target.ref + offset, box, offset)
+            }
+        case nil:
+            if let local = variable.localFunction {
+                emitClosure(local, into: target.ref)
+            }
+        }
+    }
+
+    private func rewind(to window: Slots) {
+        rawTop = window.raw
+        refTop = window.ref
+    }
+
+    private func parameterLayouts(_ function: FunctionDecl) -> Layout {
+        var total = Layout.empty
+        for parameter in function.parameters {
+            total = total + module.layouts.layout(of: parameter.variable.type)
+        }
+        return total
+    }
+
+    private func emitArguments(_ arguments: [Expr]) -> Slots {
+        let window = Slots(raw: rawTop, ref: refTop)
+        for argument in arguments {
+            let slots = allocate(layout(of: argument))
+            emit(argument, into: slots)
+            rawTop = slots.raw + layout(of: argument).raw
+            refTop = slots.ref + layout(of: argument).ref
+        }
+        return window
+    }
+
+    func emitCall(_ function: FunctionDecl, _ arguments: [Expr]) -> Slots {
+        let position = currentPosition
+        let window = emitArguments(arguments)
+        currentPosition = position
+        emitOp(.call, module.index(of: function), window.raw, window.ref)
+        rawTop = window.raw
+        refTop = window.ref
+        return allocate(module.layouts.layout(of: function.result))
+    }
+
+    private func emitClosureCall(_ closure: Int, _ arguments: [Expr], resultLayout: Layout) -> Slots {
+        let position = currentPosition
+        let window = emitArguments(arguments)
+        currentPosition = position
+        emitOp(.callClosure, closure, window.raw, window.ref)
+        rawTop = window.raw
+        refTop = window.ref
+        return allocate(resultLayout)
+    }
+
+    private func emitLocalCall(_ variable: Variable, _ function: FunctionDecl, _ arguments: [Expr], into target: Slots, layout: Layout) {
+        let result: Slots
+        if function.isStaticallyCallable {
+            result = emitCall(function, arguments)
+        } else {
+            let closure = allocate(.refSlot)
+            emitVariableRead(variable, into: closure, layout: .refSlot)
+            result = emitClosureCall(closure.ref, arguments, resultLayout: layout)
+        }
+        moveSlots(from: result, to: target, layout: layout, consuming: true)
+        rewind(to: result)
+    }
+
+    func emitClosure(_ function: FunctionDecl, into target: Int) {
+        var rawSources: [UInt16] = []
+        var refSources: [UInt16] = []
+        for variable in capturedVariables(of: function) {
+            switch locals[ObjectIdentifier(variable)] {
+            case .slots(let slots):
+                let size = module.layouts.layout(of: variable.type)
+                rawSources.append(contentsOf: (0..<size.raw).map { register(slots.raw + $0) })
+                refSources.append(contentsOf: (0..<size.ref).map { register(slots.ref + $0) })
+            case .boxed(let box):
+                refSources.append(register(box))
+            case nil:
+                break
+            }
+        }
+        let captures = module.captureLayout(rawSources: rawSources, refSources: refSources)
+        emitOp(.makeClosure, target, module.index(of: function), captures)
+    }
+
+    private func emitInterpolation(_ parts: [Expr], into target: Int) {
+        let base = allocate(Layout(raw: 0, ref: parts.count)).ref
+        for (index, part) in parts.enumerated() {
+            emitStringForm(of: part, into: base + index)
+        }
+        emitOp(.concat, target, base, parts.count)
+    }
+
+    func emitStringForm(of value: Expr, into target: Int) {
+        if resolved(value.type) == .string {
+            emit(value, into: Slots(raw: rawTop, ref: target))
+            return
+        }
+        let source = operand(value)
+        emitOp(.describe, target, source.raw, source.ref)
+        emitOp(.extended, module.descriptor(for: value.type))
+    }
+
+    private func emitArrayLiteral(_ values: [Expr], type: TypeRef, into target: Int) {
+        guard case .array(let element) = resolved(type) else { return }
+        let stride = module.layouts.layout(of: element)
+        let array = allocate(.refSlot).ref
+        emitOp(.newArray, array, stride.raw, stride.ref)
+        for value in values {
+            let rawMark = rawTop
+            let refMark = refTop
+            let slots = allocate(stride)
+            emit(value, into: slots)
+            emitOp(.arrayAppend, array, slots.raw, slots.ref)
+            release(rawMark: rawMark, refMark: refMark)
+        }
+        emitOp(.takeRef, target, array)
+    }
+
+    private func emitArithmetic(_ name: ArithmeticOperator, _ left: Expr, _ right: Expr, type: TypeRef, into target: Slots) {
+        let operandType = resolved(type)
+        if operandType == .string {
+            emitInterpolationLikeConcat(left, right, into: target.ref)
+            return
+        }
+        if operandType == .int, let immediate = smallImmediate(name, right) {
+            let source = operand(left)
+            currentPosition = right.position
+            append(Instruction(.addIntImmediate, a: register(target.raw), b: register(source.raw), c: UInt16(bitPattern: immediate)))
+            return
+        }
+        let lhs = stableOperand(left, before: [right])
+        let rhs = operand(right)
+        emitOp(arithmeticOpcode(name, isDouble: operandType == .double), target.raw, lhs.raw, rhs.raw)
+    }
+
+    private func smallImmediate(_ name: ArithmeticOperator, _ right: Expr) -> Int16? {
+        guard case .integerLiteral(let value?, _) = right.kind else { return nil }
+        switch name {
+        case .add: return Int16(exactly: value)
+        case .subtract: return Int16(exactly: -value)
+        default: return nil
+        }
+    }
+
+    func arithmeticOpcode(_ name: ArithmeticOperator, isDouble: Bool) -> Opcode {
+        switch (name, isDouble) {
+        case (.add, false): .addInt
+        case (.subtract, false): .subInt
+        case (.multiply, false): .mulInt
+        case (.divide, false): .divInt
+        case (.remainder, _): .remInt
+        case (.add, true): .addDouble
+        case (.subtract, true): .subDouble
+        case (.multiply, true): .mulDouble
+        case (.divide, true): .divDouble
+        }
+    }
+
+    private func emitInterpolationLikeConcat(_ left: Expr, _ right: Expr, into target: Int) {
+        let base = allocate(Layout(raw: 0, ref: 2)).ref
+        emit(left, into: Slots(raw: rawTop, ref: base))
+        emit(right, into: Slots(raw: rawTop, ref: base + 1))
+        emitOp(.concat, target, base, 2)
+    }
+
+    private func emitComparison(_ name: ComparisonOperator, _ left: Expr, _ right: Expr, into target: Int) {
+        let lhs = stableOperand(left, before: [right])
+        let rhs = operand(right)
+        switch resolved(left.type) {
+        case .optional:
+            emitEquality(type: left.type, left: lhs, right: rhs, into: target)
+            if case .notEqual = name {
+                emitOp(.notBool, target, target)
+            }
+        case .double:
+            emitNumericComparison(name, lhs.raw, rhs.raw, into: target, equal: .eqDouble, notEqual: .neDouble, less: .ltDouble, lessOrEqual: .leDouble)
+        case .string:
+            emitStringComparison(name, lhs.ref, rhs.ref, into: target)
+        default:
+            emitNumericComparison(name, lhs.raw, rhs.raw, into: target, equal: .eqInt, notEqual: .neInt, less: .ltInt, lessOrEqual: .leInt)
+        }
+    }
+
+    private func emitNumericComparison(
+        _ name: ComparisonOperator,
+        _ left: Int,
+        _ right: Int,
+        into target: Int,
+        equal: Opcode,
+        notEqual: Opcode,
+        less: Opcode,
+        lessOrEqual: Opcode
+    ) {
+        switch name {
+        case .equal: emitOp(equal, target, left, right)
+        case .notEqual: emitOp(notEqual, target, left, right)
+        case .less: emitOp(less, target, left, right)
+        case .lessOrEqual: emitOp(lessOrEqual, target, left, right)
+        case .greater: emitOp(less, target, right, left)
+        case .greaterOrEqual: emitOp(lessOrEqual, target, right, left)
+        }
+    }
+
+    private func emitStringComparison(_ name: ComparisonOperator, _ left: Int, _ right: Int, into target: Int) {
+        switch name {
+        case .equal:
+            emitOp(.stringEqual, target, left, right)
+        case .notEqual:
+            emitOp(.stringEqual, target, left, right)
+            emitOp(.notBool, target, target)
+        case .less:
+            emitOp(.stringLess, target, left, right)
+        case .greater:
+            emitOp(.stringLess, target, right, left)
+        case .lessOrEqual:
+            emitOp(.stringLess, target, right, left)
+            emitOp(.notBool, target, target)
+        case .greaterOrEqual:
+            emitOp(.stringLess, target, left, right)
+            emitOp(.notBool, target, target)
+        }
+    }
+}
