@@ -34,7 +34,7 @@ sequenceDiagram
     end
 ```
 
-Compilation runs on its own thread with a 256 MB stack, and the caller waits for it. SwiftSyntax and the resolver are recursive, and host threads can have stacks as small as 512 KB, so this keeps deep but valid input from overflowing. The depth limits in earlier stages still apply.
+Compilation runs on its own thread with a 256 MB stack, and the caller waits for it. SwiftSyntax and the resolver are recursive, and every thread except the main thread gets a 512 KiB stack by default, so this keeps deep but valid input from overflowing. The depth limits in earlier stages still apply.
 
 `CompiledProgram` can be run many times. A `Machine` is created per run, so runs do not share state.
 

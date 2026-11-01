@@ -22,6 +22,7 @@ flowchart TD
 | Heap | Every accepted program ends with zero live objects, except `self-referencing-closure.swift`, which forms a real cycle |
 | Resume | Pausing every 3 steps across the whole corpus changes nothing |
 | Limits | Infinite loops, unbounded recursion, allocation, string growth and printed output |
+| Caller stack | Compiling deep source from a 64 KB thread, which overflows without the compile thread |
 | Hostile input | Operator chains, postfix chains, deep nesting, long `else if` chains, bracket nests, types and defaults that expand exponentially |
 
 A new crash or hang found in the engine gets a test here. A wrong result gets a conformance program instead.

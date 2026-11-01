@@ -34,7 +34,7 @@ When several functions match by label, each is tried speculatively. A trial reco
 
 ### Operators
 
-`OperatorFolding.swift` folds SwiftSyntax's flat operator sequences with precedence climbing. We avoid `SwiftOperators` because it cost about 3 ms of the 10 ms budget.
+`OperatorFolding.swift` folds SwiftSyntax's flat operator sequences with precedence climbing. We avoid `SwiftOperators` because folding a 555-line file with it took about 3.2 ms, a third of the 10 ms budget.
 
 ### Errors
 
