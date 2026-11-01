@@ -6,6 +6,7 @@ public struct FunctionCode: Sendable {
     public var refSlots: Int
     public var captureRawStart: Int
     public var captureRefStart: Int
+    public var selfClosureSlot: Int?
 
     public init(
         name: String,
@@ -14,7 +15,8 @@ public struct FunctionCode: Sendable {
         rawSlots: Int,
         refSlots: Int,
         captureRawStart: Int,
-        captureRefStart: Int
+        captureRefStart: Int,
+        selfClosureSlot: Int?
     ) {
         self.name = name
         self.code = code
@@ -23,6 +25,7 @@ public struct FunctionCode: Sendable {
         self.refSlots = refSlots
         self.captureRawStart = captureRawStart
         self.captureRefStart = captureRefStart
+        self.selfClosureSlot = selfClosureSlot
     }
 }
 
@@ -70,6 +73,7 @@ public struct Program: Sendable {
     public var entry: Int
     public var globalRawSlots: Int
     public var globalRefSlots: Int
+    public var globalVariables: Int
 
     public init(
         functions: [FunctionCode],
@@ -79,7 +83,8 @@ public struct Program: Sendable {
         captureLayouts: [CaptureLayout],
         entry: Int,
         globalRawSlots: Int,
-        globalRefSlots: Int
+        globalRefSlots: Int,
+        globalVariables: Int
     ) {
         self.functions = functions
         self.rawConstants = rawConstants
@@ -89,5 +94,6 @@ public struct Program: Sendable {
         self.entry = entry
         self.globalRawSlots = globalRawSlots
         self.globalRefSlots = globalRefSlots
+        self.globalVariables = globalVariables
     }
 }

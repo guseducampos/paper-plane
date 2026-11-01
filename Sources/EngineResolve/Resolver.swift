@@ -50,7 +50,15 @@ enum DeferredCheck {
     case numericArgument(TypeRef, item: String, position: Int32)
     case containable(TypeRef, position: Int32)
     case equatable(TypeRef, operatorName: String, position: Int32)
+    case stringConvertible(TypeRef, position: Int32)
+    case sendableGlobal(Variable, position: Int32)
+    case constantArithmetic(ArithmeticOperator, Expr, Expr, position: Int32)
     case inferred(TypeRef, item: String, position: Int32)
+}
+
+struct InitializationState {
+    var unassigned: Set<String> = []
+    var maybeAssigned: Set<String> = []
 }
 
 struct PendingFieldDefault {
@@ -88,12 +96,17 @@ final class Resolver {
     var deferredChecks: [DeferredCheck] = []
     var deferredBodies: [DeferredBody] = []
     var initializerSelf: Variable?
-    var pendingInitializerFields: Set<String> = []
+    var initialization = InitializationState()
+    var initializerLoopDepth = 0
+    var allowsPartialSelf = false
     var isResolvingAssignmentTarget = false
+    var signatures: Set<String> = []
     var pendingFieldDefaults: [PendingFieldDefault] = []
     var chainBases: [ObjectIdentifier: Expr] = [:]
     var speculationBudget = 4096
     var expressionDepth = 0
+    var typeDepth = 0
+    var currentCasePosition: Int32 = 0
     var pendingLabel: String?
 
     init(map: SourceMap) {
@@ -142,10 +155,11 @@ final class Resolver {
     }
 
     func declare(_ variable: Variable, at position: Int32) {
-        if scope.variables[variable.name] != nil, variable.name != "_" {
+        let isFileScope = scope === mainScope
+        if variable.name != "_", scope.variables[variable.name] != nil || (isFileScope && globalFunctions[variable.name] != nil) {
             report(.ambiguous, at: position, item: "invalid redeclaration of '\(variable.name)'")
         }
-        variable.isFileScope = scope === mainScope
+        variable.isFileScope = isFileScope
         scope.variables[variable.name] = variable
     }
 
@@ -189,6 +203,7 @@ final class Resolver {
         guard variable.owner !== currentFunction else { return }
         if variable.isFileScope {
             variable.isGlobal = true
+            requireMainActorAccess(to: variable)
             return
         }
         if variable.name == "self", variable.isMutable {
@@ -205,6 +220,45 @@ final class Resolver {
                 current.captures.append(variable)
             }
             function = current.parent
+        }
+    }
+
+    private func requireMainActorAccess(to variable: Variable) {
+        var function = currentFunction
+        while let parent = function.parent {
+            function = parent
+        }
+        guard function !== main else { return }
+        if variable.isMutable {
+            report(
+                .actorIsolation,
+                at: currentFunction.position,
+                item: "'\(variable.name)' is main actor-isolated and cannot be used from \(function.name)",
+                alternative: "pass it as a parameter"
+            )
+        } else {
+            deferredChecks.append(.sendableGlobal(variable, position: currentFunction.position))
+        }
+    }
+
+    private func isSendable(_ type: TypeRef, visited: inout Set<TypeRef>) -> Bool {
+        let resolved = solver.shallow(type)
+        guard visited.insert(resolved).inserted else { return true }
+        switch resolved {
+        case .array(let element):
+            return isSendable(element, visited: &visited)
+        case .optional(let wrapped):
+            return isSendable(wrapped, visited: &visited)
+        case .function:
+            return false
+        case .structure(let structure):
+            return structure.fields.allSatisfy { isSendable($0.type, visited: &visited) }
+        case .enumeration(let enumeration):
+            return enumeration.cases.allSatisfy { enumCase in
+                enumCase.payload.allSatisfy { isSendable($0.type, visited: &visited) }
+            }
+        default:
+            return true
         }
     }
 
@@ -254,6 +308,19 @@ final class Resolver {
             if !isEquatable(type) && !solver.isPoisoned(type) {
                 report(.unsupportedMember, at: position, item: "contains on [\(solver.describe(type))]")
             }
+        case .stringConvertible(let type, let position):
+            let resolved = solver.shallow(type)
+            let isValid = resolved == .int || resolved == .double || resolved == .bool || resolved == .string
+            if !isValid && !solver.isPoisoned(type) {
+                report(.typeMismatch, at: position, item: "String cannot be initialized from \(solver.describe(type))")
+            }
+        case .sendableGlobal(let variable, let position):
+            var visited: Set<TypeRef> = []
+            if !isSendable(variable.type, visited: &visited) {
+                report(.actorIsolation, at: position, item: "'\(variable.name)' is not Sendable and cannot be used outside the main actor")
+            }
+        case .constantArithmetic(let name, let left, let right, let position):
+            checkConstantArithmetic(name, left, right, at: position)
         case .equatable(let type, let name, let position):
             if !isEquatable(type) && !solver.isPoisoned(type) {
                 report(.typeMismatch, at: position, item: "'\(name)' cannot be applied to \(solver.describe(type))")
@@ -263,6 +330,50 @@ final class Resolver {
                 report(.ambiguous, at: position, item: "cannot infer the type of \(item)")
             }
         }
+    }
+
+    private func checkConstantArithmetic(_ name: ArithmeticOperator, _ left: Expr, _ right: Expr, at position: Int32) {
+        guard solver.shallow(left.type) == .int else { return }
+        let divisor = constantInteger(right)
+        if divisor == 0, name == .divide || name == .remainder {
+            report(.invalidConstant, at: position, item: "division by zero")
+            return
+        }
+        guard let value = constantInteger(left), let divisor else { return }
+        if constantResult(name, value, divisor) == nil {
+            report(.invalidConstant, at: position, item: "arithmetic operation overflows Int")
+        }
+    }
+
+    private func constantInteger(_ value: Expr) -> Int? {
+        switch value.kind {
+        case .integerLiteral(let integer, _):
+            return integer
+        case .arithmetic(let name, let left, let right):
+            guard let first = constantInteger(left), let second = constantInteger(right) else { return nil }
+            return constantResult(name, first, second)
+        default:
+            return nil
+        }
+    }
+
+    private func constantResult(_ name: ArithmeticOperator, _ left: Int, _ right: Int) -> Int? {
+        let result: (partialValue: Int, overflow: Bool)
+        switch name {
+        case .add:
+            result = left.addingReportingOverflow(right)
+        case .subtract:
+            result = left.subtractingReportingOverflow(right)
+        case .multiply:
+            result = left.multipliedReportingOverflow(by: right)
+        case .divide:
+            guard right != 0 else { return nil }
+            result = left.dividedReportingOverflow(by: right)
+        case .remainder:
+            guard right != 0 else { return nil }
+            result = left.remainderReportingOverflow(dividingBy: right)
+        }
+        return result.overflow ? nil : result.partialValue
     }
 
     private func isEquatable(_ type: TypeRef) -> Bool {

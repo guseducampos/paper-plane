@@ -36,6 +36,7 @@ struct LoadedFunction {
     let refSlots: Int
     let captureRawStart: Int
     let captureRefStart: Int
+    let selfClosureSlot: Int?
 }
 
 public final class Machine {
@@ -49,6 +50,7 @@ public final class Machine {
     private let globalRaw: UnsafeMutablePointer<Int>
     private let globalRefs: UnsafeMutablePointer<Ref>
     private let globalCount: (raw: Int, ref: Int)
+    private let globalAccess: UnsafeMutablePointer<Bool>
 
     private var rawStack: UnsafeMutablePointer<Int>
     private var refStack: UnsafeMutablePointer<Ref>
@@ -60,6 +62,7 @@ public final class Machine {
     private var savedOffset = 0
     private var finished = false
     private var stepsUsed = 0
+    private var outputBytes = 0
 
     public private(set) var output = ""
 
@@ -78,7 +81,8 @@ public final class Machine {
                     rawSlots: function.rawSlots,
                     refSlots: function.refSlots,
                     captureRawStart: function.captureRawStart,
-                    captureRefStart: function.captureRefStart
+                    captureRefStart: function.captureRefStart,
+                    selfClosureSlot: function.selfClosureSlot
                 )
             )
         }
@@ -96,6 +100,8 @@ public final class Machine {
         globalRaw.initialize(repeating: 0, count: max(program.globalRawSlots, 1))
         globalRefs = .allocate(capacity: max(program.globalRefSlots, 1))
         globalRefs.initialize(repeating: nil, count: max(program.globalRefSlots, 1))
+        globalAccess = .allocate(capacity: max(program.globalVariables, 1))
+        globalAccess.initialize(repeating: false, count: max(program.globalVariables, 1))
 
         rawCapacity = 4096
         refCapacity = 4096
@@ -106,6 +112,7 @@ public final class Machine {
         frameCapacity = 256
         frames = .allocate(capacity: frameCapacity)
         frames.initialize(to: CallFrame(function: Int32(program.entry), returnOffset: 0, rawBase: 0, refBase: 0))
+        heap.chargedBytes = (rawCapacity + refCapacity) * MemoryLayout<Int>.size
         ensureStack(raw: functions[program.entry].rawSlots, ref: functions[program.entry].refSlots)
     }
 
@@ -119,6 +126,7 @@ public final class Machine {
         stringConstants.deallocate()
         globalRaw.deallocate()
         globalRefs.deallocate()
+        globalAccess.deallocate()
         rawStack.deallocate()
         refStack.deallocate()
         frames.deallocate()
@@ -144,7 +152,10 @@ public final class Machine {
     }
 
     public func takeOutput() -> String {
-        defer { output = "" }
+        defer {
+            output = ""
+            outputBytes = 0
+        }
         return output
     }
 
@@ -167,6 +178,7 @@ public final class Machine {
             refStack = grown
             refCapacity = capacity
         }
+        heap.chargedBytes = (rawCapacity + refCapacity) * MemoryLayout<Int>.size + outputBytes
     }
 
     private func growFrames() {
@@ -214,6 +226,9 @@ public final class Machine {
                 growFrames()
             }
             ensureStack(raw: rawBase + target.rawSlots, ref: refBase + target.refSlots)
+            if heap.isOverLimit {
+                return .memoryLimitExceeded
+            }
             depth += 1
             frame = CallFrame(function: Int32(callee), returnOffset: 0, rawBase: rawBase, refBase: refBase)
             (frames + depth).initialize(to: frame)
@@ -438,6 +453,12 @@ public final class Machine {
                     heap.release(refs[target.captureRefStart + index])
                     refs[target.captureRefStart + index] = value
                 }
+                if let slot = target.selfClosureSlot {
+                    let value = UnsafeMutableRawPointer(closure).assumingMemoryBound(to: ObjectHeader.self)
+                    retain(value)
+                    heap.release(refs[slot])
+                    refs[slot] = value
+                }
             case .ret:
                 let refSlots = functions[function].refSlots
                 if a < refSlots {
@@ -482,26 +503,52 @@ public final class Machine {
                 refs[a] = box
                 if heap.isOverLimit { return trapped(.memoryLimitExceeded, function: function, offset: pc - codeBase - 1) }
             case .boxLoadRaw:
-                raw[a] = storagePointer(refs[b]).pointee.raw[c]
+                let storage = storagePointer(refs[b])
+                if storage.pointee.isBeingModified {
+                    return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
+                }
+                raw[a] = storage.pointee.raw[c]
             case .boxStoreRaw:
-                storagePointer(refs[a]).pointee.raw[c] = raw[b]
+                let storage = storagePointer(refs[a])
+                if storage.pointee.isBeingModified {
+                    return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
+                }
+                storage.pointee.raw[c] = raw[b]
             case .boxLoadRef:
-                let value = storagePointer(refs[b]).pointee.refs[c]
+                let storage = storagePointer(refs[b])
+                if storage.pointee.isBeingModified {
+                    return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
+                }
+                let value = storage.pointee.refs[c]
                 retain(value)
                 heap.release(refs[a])
                 refs[a] = value
             case .boxTakeRef:
                 let storage = storagePointer(refs[b])
+                if storage.pointee.isBeingModified {
+                    return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
+                }
                 let value = storage.pointee.refs[c]
                 storage.pointee.refs[c] = nil
                 heap.release(refs[a])
                 refs[a] = value
             case .boxStoreRef:
                 let storage = storagePointer(refs[a])
+                if storage.pointee.isBeingModified {
+                    return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
+                }
                 let value = refs[b]
                 retain(value)
                 heap.release(storage.pointee.refs[c])
                 storage.pointee.refs[c] = value
+            case .boxBeginAccess:
+                let storage = storagePointer(refs[a])
+                if storage.pointee.isBeingModified {
+                    return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
+                }
+                storage.pointee.isBeingModified = true
+            case .boxEndAccess:
+                storagePointer(refs[a]).pointee.isBeingModified = false
 
             case .globalLoadRaw:
                 raw[a] = globalRaw[Int(instruction.wide)]
@@ -528,6 +575,18 @@ public final class Machine {
                 globalRefs[index] = nil
                 heap.release(refs[a])
                 refs[a] = value
+            case .globalCheckAccess:
+                if globalAccess[Int(instruction.wide)] {
+                    return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
+                }
+            case .globalBeginAccess:
+                let index = Int(instruction.wide)
+                if globalAccess[index] {
+                    return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
+                }
+                globalAccess[index] = true
+            case .globalEndAccess:
+                globalAccess[Int(instruction.wide)] = false
 
             case .newArray:
                 let array = heap.makeArray(rawStride: b, refStride: c)
@@ -739,8 +798,12 @@ public final class Machine {
                 heap.release(refs[a])
                 refs[a] = value
             case .emit:
-                output += stringValue(refs[a])
+                let line = stringValue(refs[a])
+                output += line
                 output += "\n"
+                outputBytes += line.utf8.count + 1
+                heap.chargedBytes = (rawCapacity + refCapacity) * MemoryLayout<Int>.size + outputBytes
+                if heap.isOverLimit { return trapped(.memoryLimitExceeded, function: function, offset: pc - codeBase - 1) }
             }
         }
     }

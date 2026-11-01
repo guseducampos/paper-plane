@@ -8,7 +8,8 @@ extension Resolver {
         case .wildcardPattern:
             return .wildcard
         case .identifierPattern(let node):
-            return .binding(bindingVariable(node.identifier.text, type: type, isMutable: false))
+            currentCasePosition = position(of: node)
+            return .binding(try bindingVariable(node.identifier.text, type: type, isMutable: false))
         case .valueBindingPattern(let node):
             return try resolvePattern(node.pattern, type: type, isBinding: true)
         case .expressionPattern(let node):
@@ -18,8 +19,38 @@ extension Resolver {
         }
     }
 
-    private func bindingVariable(_ name: String, type: TypeRef, isMutable: Bool) -> Variable {
-        if let existing = scope.variables[name], solver.unify(existing.type, type) {
+    func boundNames(of pattern: Pattern, at position: Int32) throws -> Set<String> {
+        var names: [String] = []
+        collectBindings(of: pattern, into: &names)
+        let unique = Set(names)
+        if unique.count != names.count {
+            throw failure(.ambiguous, at: position, item: "a pattern binds the same name twice")
+        }
+        return unique
+    }
+
+    private func collectBindings(of pattern: Pattern, into names: inout [String]) {
+        switch pattern {
+        case .binding(let variable):
+            names.append(variable.name)
+        case .enumCase(_, let payload):
+            for subpattern in payload {
+                collectBindings(of: subpattern, into: &names)
+            }
+        default:
+            break
+        }
+    }
+
+    private func bindingVariable(_ name: String, type: TypeRef, isMutable: Bool) throws -> Variable {
+        if let existing = scope.variables[name] {
+            guard solver.unify(existing.type, type) else {
+                throw failure(
+                    .typeMismatch,
+                    at: currentCasePosition,
+                    item: "'\(name)' is bound to both \(solver.describe(existing.type)) and \(solver.describe(type))"
+                )
+            }
             return existing
         }
         let variable = Variable(name: name, isMutable: isMutable, type: type, owner: currentFunction)
@@ -34,7 +65,8 @@ extension Resolver {
         case .patternExpr(let node):
             return try resolvePattern(node.pattern, type: type, isBinding: isBinding)
         case .declReferenceExpr(let node) where isBinding:
-            return .binding(bindingVariable(node.baseName.text, type: type, isMutable: false))
+            currentCasePosition = position(of: node)
+            return .binding(try bindingVariable(node.baseName.text, type: type, isMutable: false))
         case .memberAccessExpr(let node):
             if let casePattern = try enumCasePattern(node, arguments: nil, type: type, isBinding: isBinding) {
                 return casePattern
@@ -89,6 +121,9 @@ extension Resolver {
         }
         var payload: [Pattern] = []
         for (argument, field) in zip(arguments, enumCase.payload) {
+            if let label = argument.label?.text, label != field.label {
+                throw failure(.wrongArguments, at: position(of: argument), item: "pattern label \(label) does not match \(enumeration.name).\(name)")
+            }
             payload.append(try expressionPattern(argument.expression, type: field.type, isBinding: isBinding))
         }
         return .enumCase(enumCase.index, payload)

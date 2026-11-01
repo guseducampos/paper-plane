@@ -30,6 +30,7 @@ final class FunctionEmitter {
     var resultSlots = Slots(raw: 0, ref: 0)
     var keepRefsOnReturn = 0
     var hasOverflowed = false
+    var selfClosureSlot: Int?
 
     init(module: ModuleCompiler, function: FunctionDecl) {
         self.module = module
@@ -66,7 +67,8 @@ final class FunctionEmitter {
             rawSlots: rawPeak,
             refSlots: refPeak,
             captureRawStart: capturesStart.raw,
-            captureRefStart: capturesStart.ref
+            captureRefStart: capturesStart.ref,
+            selfClosureSlot: selfClosureSlot
         )
     }
 
@@ -99,10 +101,15 @@ final class FunctionEmitter {
                 bind(variable, to: allocate(module.layouts.layout(of: variable.type)))
             }
         }
+        if let selfReference = function.selfReference {
+            let slot = allocate(.refSlot)
+            selfClosureSlot = slot.ref
+            bind(selfReference, to: slot)
+        }
     }
 
     func capturedVariables(of target: FunctionDecl) -> [Variable] {
-        target.captures.filter { $0.localFunction?.isStaticallyCallable != true }
+        target.captures.filter { $0.localFunction?.isStaticallyCallable != true && $0 !== target.selfReference }
     }
 
     private func prepareInitializerSelf() {

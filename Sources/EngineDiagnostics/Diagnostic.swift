@@ -10,6 +10,8 @@ public enum DiagnosticCode: String, Sendable, CaseIterable {
     case immutableAssignment
     case missingReturn
     case nonExhaustiveSwitch
+    case actorIsolation
+    case invalidConstant
 }
 
 public struct SourcePosition: Sendable, Hashable {

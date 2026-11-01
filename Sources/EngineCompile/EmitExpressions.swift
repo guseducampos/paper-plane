@@ -26,6 +26,8 @@ extension FunctionEmitter {
         case .integerLiteral, .floatLiteral, .boolLiteral, .stringLiteral, .nilLiteral, .variable,
              .closure, .functionReference, .fieldDefault:
             return false
+        case .defaultArgument(let value):
+            return mayMutateRegisters(value)
         case .mutatingCall:
             return true
         case .builtin(let builtin, let arguments):
@@ -90,6 +92,8 @@ extension FunctionEmitter {
     }
 
     func emit(_ expression: Expr, into target: Slots) {
+        module.countEmittedExpression()
+        guard !module.shouldAbandonEmission else { return }
         currentPosition = expression.position
         switch expression.kind {
         case .integerLiteral(let integer, let floating):
@@ -109,8 +113,9 @@ extension FunctionEmitter {
         case .field:
             moveSlots(from: operand(expression), to: target, layout: layout(of: expression), consuming: false)
         case .structInit(let structure, let values):
-            for (index, value) in values.enumerated() {
-                emit(value, into: target.advanced(by: module.layouts.fieldOffset(structure, index)))
+            for index in evaluationOrder(of: values) {
+                let slots = target.advanced(by: module.layouts.fieldOffset(structure, index))
+                withTemporaries { emit(values[index], into: slots) }
             }
         case .enumCase(let enumeration, let caseIndex, let values):
             emitWide(.loadInt, target.raw, caseIndex)
@@ -127,7 +132,7 @@ extension FunctionEmitter {
         case .localCall(let variable, let function, let arguments):
             emitLocalCall(variable, function, arguments, into: target, layout: layout(of: expression))
         case .closureCall(let callee, let arguments):
-            let closure = operand(callee)
+            let closure = stableOperand(callee, before: arguments)
             let result = emitClosureCall(closure.ref, arguments, resultLayout: layout(of: expression))
             moveSlots(from: result, to: target, layout: layout(of: expression), consuming: true)
             rewind(to: result)
@@ -190,15 +195,40 @@ extension FunctionEmitter {
             emitOptionalChain(base, binding, body, into: target)
         case .arrayLiteral(let values):
             emitArrayLiteral(values, type: expression.type, into: target.ref)
-        case .subscriptGet(let base, let index):
-            let array = stableOperand(base, before: [index])
-            let position = operand(index)
-            currentPosition = expression.position
-            emitArrayRead(array: array.ref, index: position.raw, into: target, layout: layout(of: expression), taking: false)
+        case .subscriptGet:
+            emitSubscriptRead(expression, into: target)
         case .fieldDefault(let field):
             if let value = field.defaultValue {
                 emit(value, into: target)
             }
+        case .defaultArgument(let value):
+            emit(value, into: target)
+        }
+    }
+
+    private func emitSubscriptRead(_ expression: Expr, into target: Slots) {
+        let size = layout(of: expression)
+        let place = preparePlace(expression, stableIndices: mayMutateRegisters(expression))
+        currentPosition = expression.position
+        guard case .element(let base, let index) = place else {
+            withRead(place, layout: size) { moveSlots(from: $0, to: target, layout: size, consuming: false) }
+            return
+        }
+        withRead(base, layout: .refSlot) { array in
+            emitArrayRead(array: array.ref, index: index, into: target, layout: size, taking: false)
+        }
+    }
+
+    func evaluationOrder(of values: [Expr]) -> [Int] {
+        let explicit = values.indices.filter { !isDeferredDefault(values[$0]) }
+        guard explicit.count != values.count else { return explicit }
+        return explicit + values.indices.filter { isDeferredDefault(values[$0]) }
+    }
+
+    private func isDeferredDefault(_ value: Expr) -> Bool {
+        switch value.kind {
+        case .defaultArgument, .fieldDefault: true
+        default: false
         }
     }
 
@@ -213,7 +243,7 @@ extension FunctionEmitter {
             patch(end)
         }
         if mayMutateRegisters(body) {
-            withAccess(preparePlace(base), layout: layout(of: base), emitBranches)
+            withAccess(preparePlace(base, stableIndices: true), layout: layout(of: base), spansUserCode: true, emitBranches)
         } else {
             emitBranches(operand(base))
         }
@@ -241,6 +271,7 @@ extension FunctionEmitter {
 
     func emitVariableRead(_ variable: Variable, into target: Slots, layout: Layout) {
         if variable.isGlobal {
+            emitWide(.globalCheckAccess, 0, module.globalAccessIndex(for: variable))
             let global = module.globalSlots(for: variable)
             for offset in 0..<layout.raw {
                 emitWide(.globalLoadRaw, target.raw + offset, global.raw + offset)
@@ -282,11 +313,9 @@ extension FunctionEmitter {
 
     private func emitArguments(_ arguments: [Expr]) -> Slots {
         let window = Slots(raw: rawTop, ref: refTop)
-        for argument in arguments {
-            let slots = allocate(layout(of: argument))
-            emit(argument, into: slots)
-            rawTop = slots.raw + layout(of: argument).raw
-            refTop = slots.ref + layout(of: argument).ref
+        let slots = arguments.map { allocate(layout(of: $0)) }
+        for index in evaluationOrder(of: arguments) {
+            withTemporaries { emit(arguments[index], into: slots[index]) }
         }
         return window
     }
@@ -429,9 +458,12 @@ extension FunctionEmitter {
         let rhs = operand(right)
         switch resolved(left.type) {
         case .optional:
-            emitEquality(type: left.type, left: lhs, right: rhs, into: target)
+            let matched = allocate(.rawSlot).raw
+            emitEquality(type: left.type, left: lhs, right: rhs, into: matched)
             if case .notEqual = name {
-                emitOp(.notBool, target, target)
+                emitOp(.notBool, target, matched)
+            } else {
+                emitOp(.moveRaw, target, matched)
             }
         case .double:
             emitNumericComparison(name, lhs.raw, rhs.raw, into: target, equal: .eqDouble, notEqual: .neDouble, less: .ltDouble, lessOrEqual: .leDouble)

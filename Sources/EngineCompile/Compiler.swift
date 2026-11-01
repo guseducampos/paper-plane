@@ -13,6 +13,8 @@ public func compile(_ resolved: ResolvedProgram, map: SourceMap) -> Compilation 
     return Compilation(program: compiler.diagnostics.isEmpty ? program : nil, diagnostics: compiler.diagnostics)
 }
 
+private let maximumEmittedExpressions = 1 << 20
+
 final class ModuleCompiler {
     let resolved: ResolvedProgram
     let map: SourceMap
@@ -24,7 +26,9 @@ final class ModuleCompiler {
     private var stringIndices: [String: Int] = [:]
     private var descriptorIndices: [ValueDescriptorKey: Int] = [:]
     private var globals: [ObjectIdentifier: Slots] = [:]
+    private var globalAccessIndices: [ObjectIdentifier: Int] = [:]
     private var globalLayout = Layout.empty
+    private var emittedExpressions = 0
 
     private(set) var rawConstants: [Int] = []
     private(set) var strings: [String] = []
@@ -42,6 +46,11 @@ final class ModuleCompiler {
             functionIndices[ObjectIdentifier(function)] = index
         }
         let compiled = resolved.functions.map { FunctionEmitter(module: self, function: $0).compile() }
+        if layouts.oversizedType != nil {
+            report(.unsupportedType, at: 0, item: "a value in this program is too large")
+        } else if isOverExpressionBudget {
+            report(.unsupportedSyntax, at: 0, item: "this program expands to too much code")
+        }
         return Program(
             functions: compiled,
             rawConstants: rawConstants,
@@ -50,8 +59,21 @@ final class ModuleCompiler {
             captureLayouts: captureLayouts,
             entry: functionIndices[ObjectIdentifier(resolved.main)] ?? 0,
             globalRawSlots: globalLayout.raw,
-            globalRefSlots: globalLayout.ref
+            globalRefSlots: globalLayout.ref,
+            globalVariables: globalAccessIndices.count
         )
+    }
+
+    var isOverExpressionBudget: Bool {
+        emittedExpressions > maximumEmittedExpressions
+    }
+
+    var shouldAbandonEmission: Bool {
+        isOverExpressionBudget || layouts.oversizedType != nil
+    }
+
+    func countEmittedExpression() {
+        emittedExpressions += 1
     }
 
     func report(_ code: DiagnosticCode, at position: Int32, item: String) {
@@ -102,6 +124,14 @@ final class ModuleCompiler {
     func captureLayout(rawSources: [UInt16], refSources: [UInt16]) -> Int {
         captureLayouts.append(CaptureLayout(rawSources: rawSources, refSources: refSources))
         return captureLayouts.count - 1
+    }
+
+    func globalAccessIndex(for variable: Variable) -> Int {
+        let key = ObjectIdentifier(variable)
+        if let existing = globalAccessIndices[key] { return existing }
+        let index = globalAccessIndices.count
+        globalAccessIndices[key] = index
+        return index
     }
 
     func globalSlots(for variable: Variable) -> Slots {

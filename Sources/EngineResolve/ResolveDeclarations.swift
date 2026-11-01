@@ -21,6 +21,7 @@ extension Resolver {
                 let name = node.name.text
                 rejectUnsupportedModifiers(node.modifiers, allowing: [])
                 rejectNominalFeatures(node.genericParameterClause, node.inheritanceClause, node.attributes, position(of: node))
+                rejectDuplicateType(name, at: position(of: node))
                 let structure = StructDecl(name: name)
                 structs[name] = structure
                 members[ObjectIdentifier(structure)] = NominalMembers()
@@ -28,10 +29,17 @@ extension Resolver {
                 let name = node.name.text
                 rejectUnsupportedModifiers(node.modifiers, allowing: [])
                 rejectNominalFeatures(node.genericParameterClause, node.inheritanceClause, node.attributes, position(of: node))
+                rejectDuplicateType(name, at: position(of: node))
                 let enumeration = EnumDecl(name: name)
                 enums[name] = enumeration
                 members[ObjectIdentifier(enumeration)] = NominalMembers()
             }
+        }
+    }
+
+    private func rejectDuplicateType(_ name: String, at position: Int32) {
+        if structs[name] != nil || enums[name] != nil {
+            report(.ambiguous, at: position, item: "invalid redeclaration of '\(name)'")
         }
     }
 
@@ -76,6 +84,10 @@ extension Resolver {
             }
             let isMutable = node.bindingSpecifier.tokenKind == .keyword(.var)
             let name = identifier.identifier.text
+            if structure.fields.contains(where: { $0.name == name }) {
+                report(.ambiguous, at: position(of: binding), item: "invalid redeclaration of '\(name)'")
+                continue
+            }
             do {
                 let annotated = try binding.typeAnnotation.map { try resolveType($0.type) }
                 let initializer = binding.initializer?.value
@@ -125,6 +137,10 @@ extension Resolver {
         for element in node.elements {
             if element.rawValue != nil {
                 report(.unsupportedSyntax, at: position(of: element), item: "enum raw value")
+            }
+            if enumeration.cases.contains(where: { $0.name == element.name.text }) {
+                report(.ambiguous, at: position(of: element), item: "invalid redeclaration of '\(element.name.text)'")
+                continue
             }
             var payload: [EnumPayloadField] = []
             for parameter in element.parameterClause?.parameters ?? [] {
@@ -257,6 +273,7 @@ extension Resolver {
             function.result = solver.freshPoison()
         }
 
+        rejectDuplicateSignature(of: function, owner: owner)
         if let owner {
             prepareSelf(of: function, owner: owner, isMutable: isMutating(node.modifiers), scope: functionScope)
             membersTable(of: owner)?.methods[function.name, default: []].append(function)
@@ -271,6 +288,16 @@ extension Resolver {
         deferredBodies.append(DeferredBody { [unowned self] in
             resolveBody(of: function, statementsOf: body.statements, scope: functionScope)
         })
+    }
+
+    private func rejectDuplicateSignature(of function: FunctionDecl, owner: TypeRef?) {
+        let labels = function.parameters.map { $0.label ?? "_" }.joined(separator: ":")
+        let types = function.parameters.map { solver.describe($0.variable.type) }.joined(separator: ",")
+        let ownerName = owner.map(solver.describe) ?? ""
+        let signature = "\(ownerName).\(function.name)(\(labels))(\(types))\(solver.describe(function.result))"
+        if !signatures.insert(signature).inserted {
+            report(.ambiguous, at: function.position, item: "invalid redeclaration of '\(function.name)'")
+        }
     }
 
     private func rejectFunctionFeatures(_ node: FunctionDeclSyntax, at position: Int32) {
@@ -307,6 +334,9 @@ extension Resolver {
             let firstName = parameter.firstName.text
             let internalName = parameter.secondName?.text ?? firstName
             let label: String? = parameter.firstName.tokenKind == .wildcard ? nil : firstName
+            if internalName != "_", functionScope.variables[internalName] != nil {
+                report(.ambiguous, at: position(of: parameter), item: "invalid redeclaration of '\(internalName)'")
+            }
             let variable = Variable(name: internalName, isMutable: false, type: type, owner: function)
             var defaultValue: Expr?
             if let value = parameter.defaultValue?.value {
@@ -348,43 +378,30 @@ extension Resolver {
         guard let body = node.body else { return }
         deferredBodies.append(DeferredBody { [unowned self] in
             initializerSelf = function.selfVariable
-            pendingInitializerFields = Set(structure.fields.filter { !$0.hasDefault }.map(\.name))
+            let delegates = containsSelfInit(body)
+            initialization = InitializationState(
+                unassigned: Set(structure.fields.filter { delegates || !$0.hasDefault }.map(\.name))
+            )
             resolveBody(of: function, statementsOf: body.statements, scope: functionScope)
-            initializerSelf = nil
-            pendingInitializerFields = []
-            if !function.delegatesInitialization {
-                checkAllFieldsAssigned(structure, in: function)
+            if !alwaysExits(function.body) {
+                reportUnassignedFields(at: function.position)
             }
+            initializerSelf = nil
+            initialization = InitializationState()
         })
     }
 
-    private func checkAllFieldsAssigned(_ structure: StructDecl, in function: FunctionDecl) {
-        let assigned = assignedFieldNames(in: function.body)
-        for field in structure.fields where !field.hasDefault && !assigned.contains(field.name) {
-            report(.unsupportedSyntax, at: function.position, item: "initializer must assign '\(field.name)' on every path")
+    func reportUnassignedFields(at position: Int32) {
+        for name in initialization.unassigned.sorted() {
+            report(.unsupportedSyntax, at: position, item: "initializer must assign '\(name)' on every path")
         }
+        initialization.unassigned = []
     }
 
-    private func assignedFieldNames(in statements: [Stmt]) -> Set<String> {
-        var assigned: Set<String> = []
-        for statement in statements {
-            switch statement {
-            case .assign(let target, _, _):
-                if case .field(let base, let index) = target.kind,
-                   case .variable(let variable) = base.kind,
-                   variable.name == "self",
-                   case .structure(let structure) = solver.shallow(variable.type) {
-                    assigned.insert(structure.fields[index].name)
-                }
-            case .ifElse(_, let then, let otherwise):
-                assigned.formUnion(assignedFieldNames(in: then).intersection(assignedFieldNames(in: otherwise)))
-            case .block(let body):
-                assigned.formUnion(assignedFieldNames(in: body))
-            default:
-                break
-            }
-        }
-        return assigned
+    private func containsSelfInit(_ body: CodeBlockSyntax) -> Bool {
+        let finder = SelfInitFinder(viewMode: .sourceAccurate)
+        finder.walk(body)
+        return finder.found
     }
 
     private func addMemberwiseInitializer(for structure: StructDecl) {
@@ -498,5 +515,20 @@ extension Resolver {
             return position(of: closure.rightBrace)
         }
         return fallback
+    }
+}
+
+private final class SelfInitFinder: SyntaxVisitor {
+    var found = false
+
+    override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
+        .skipChildren
+    }
+
+    override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
+        if node.declName.baseName.text == "init", node.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
+            found = true
+        }
+        return .visitChildren
     }
 }

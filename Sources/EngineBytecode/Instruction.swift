@@ -62,12 +62,17 @@ public enum Opcode: UInt16, Sendable {
     case boxLoadRef
     case boxTakeRef
     case boxStoreRef
+    case boxBeginAccess
+    case boxEndAccess
 
     case globalLoadRaw
     case globalStoreRaw
     case globalLoadRef
     case globalStoreRef
     case globalTakeRef
+    case globalCheckAccess
+    case globalBeginAccess
+    case globalEndAccess
 
     case newArray
     case arrayCount
@@ -139,6 +144,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case invalidNumericConversion
     case invalidRange
     case uninitializedGlobal
+    case overlappingAccess
     case stepLimitExceeded
     case callDepthExceeded
     case memoryLimitExceeded
@@ -153,6 +159,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .invalidNumericConversion: "double value cannot be converted to Int"
         case .invalidRange: "range requires lowerBound <= upperBound"
         case .uninitializedGlobal: "global read before its initialization"
+        case .overlappingAccess: "simultaneous accesses require exclusive access"
         case .stepLimitExceeded: "step limit exceeded"
         case .callDepthExceeded: "call depth limit exceeded"
         case .memoryLimitExceeded: "memory limit exceeded"

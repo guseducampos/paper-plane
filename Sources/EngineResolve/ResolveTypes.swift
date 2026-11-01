@@ -2,8 +2,19 @@ import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
 
+private let maximumTypeDepth = 32
+
 extension Resolver {
     func resolveType(_ syntax: TypeSyntax) throws -> TypeRef {
+        typeDepth += 1
+        defer { typeDepth -= 1 }
+        guard typeDepth <= maximumTypeDepth else {
+            throw failure(.unsupportedType, at: position(of: syntax), item: "type is nested too deeply")
+        }
+        return try resolveTypeSyntax(syntax)
+    }
+
+    private func resolveTypeSyntax(_ syntax: TypeSyntax) throws -> TypeRef {
         switch syntax.as(TypeSyntaxEnum.self) {
         case .identifierType(let node):
             return try resolveNamedType(node)

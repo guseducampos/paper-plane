@@ -65,6 +65,9 @@ extension Resolver {
         case .selfMember(let selfVariable, let type):
             recordUse(of: selfVariable)
             let base = Expr(.variable(selfVariable), type: type, position: at)
+            if selfVariable === initializerSelf {
+                try rejectSelfUseBeforeInitialization(at: at)
+            }
             if let table = membersTable(of: type), let methods = table.methods[name] {
                 return try method(methods, name: name, base: base, callArguments, at: at)
             }
@@ -157,7 +160,7 @@ extension Resolver {
 
     private func stringConversion(_ callArguments: CallArguments, at: Int32) throws -> Expr {
         let value = try singleArgument(callArguments, name: "String", at: at)
-        deferredChecks.append(.describable(value.type, position: at))
+        deferredChecks.append(.stringConvertible(value.type, position: at))
         return Expr(.builtin(.stringConversion, [value]), type: .string, position: at)
     }
 
@@ -383,7 +386,7 @@ extension Resolver {
                 let value = try expression(argument.value, expected: type)
                 values.append(try coerce(value, to: type, syntax: argument.value))
             } else if let defaultValue = parameter.defaultValue {
-                values.append(defaultValue)
+                values.append(Expr(.defaultArgument(defaultValue), type: type, position: at))
             } else {
                 throw failure(
                     .wrongArguments,
@@ -528,8 +531,11 @@ extension Resolver {
                 names.append((name, try parameter.type.map { try resolveType($0) }))
             }
         case nil:
-            let count = expected?.count ?? shorthandParameterCount(node)
-            names = (0..<count).map { ("$\($0)", nil) }
+            let used = shorthandParameterCount(node)
+            if let expected, expected.count != used {
+                throw failure(.typeMismatch, at: at, item: "closure uses \(used) arguments, its context expects \(expected.count)")
+            }
+            names = (0..<used).map { ("$\($0)", nil) }
         }
         if let expected, expected.count != names.count {
             throw failure(.typeMismatch, at: at, item: "closure takes \(names.count) parameters, expected \(expected.count)")
@@ -538,6 +544,9 @@ extension Resolver {
             let type = annotation ?? expected?[index] ?? solver.fresh()
             if let annotation, let expectedType = expected?[index], !solver.unify(annotation, expectedType) {
                 throw failure(.typeMismatch, at: at, item: "closure parameter \(name) has the wrong type")
+            }
+            if name != "_", closureScope.variables[name] != nil {
+                throw failure(.ambiguous, at: at, item: "invalid redeclaration of '\(name)'")
             }
             let variable = Variable(name: name, isMutable: false, type: type, owner: function)
             function.parameters.append(Parameter(label: nil, variable: variable, defaultValue: nil))

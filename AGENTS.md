@@ -82,6 +82,8 @@ Generated code is brand-neutral and uses semantic values such as `.font(.title2)
 - Differential tests are the definition of correct. Each conformance program is compiled with `swiftc` and run by the interpreter, then their output and rendered images are compared.
 - New language or API support starts with a failing conformance program.
 - A feature is done when its conformance programs pass and every unsupported variant has a test for its diagnostic.
+- Check behavior against `swiftc` through this suite. To compare a program, add it under `Conformance/` and run `swift test`, instead of running `swiftc` by hand in a script or an agent. The harness compiles, runs, caches and compares deterministically, and the check stays in the repo.
+- Every bug fix adds a conformance program or engine test that fails without the fix.
 - Report the commands run and their results.
 
 ## Gotchas
@@ -97,7 +99,7 @@ Generated code is brand-neutral and uses semantic values such as `.font(.title2)
 ## Conventions
 
 - Commit each meaningful piece of work as it lands, so the history stays easy to follow.
-- After each meaningful piece of work, run a code review in a sub-agent and act on what it finds.
+- After each meaningful piece of work, run a code review in a sub-agent and act on what it finds. Reviewers record suspected divergences as conformance programs and report what `swift test` shows.
 - Do not write comments in code. Make intent clear through naming, small functions and structure. Leave existing comments alone unless a change makes them wrong.
 - Existing interpreters such as Kiln and SwiftScript, and Bitrig's writeups, are reference material, not dependencies.
 - Keep this file the only project instruction file. Claude Code skips `AGENTS.md` when a `CLAUDE.md` or `CLAUDE.local.md` is present.

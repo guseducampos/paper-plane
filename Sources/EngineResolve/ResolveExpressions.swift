@@ -230,10 +230,16 @@ extension Resolver {
         switch lookup(name) {
         case .variable(let variable):
             recordUse(of: variable)
+            if variable === initializerSelf {
+                try rejectSelfUseBeforeInitialization(at: at)
+            }
             return Expr(.variable(variable), type: variable.type, position: at)
         case .selfMember(let selfVariable, let type):
             recordUse(of: selfVariable)
             let base = Expr(.variable(selfVariable), type: type, position: at)
+            if selfVariable === initializerSelf, !isStoredField(name, of: type) {
+                try rejectSelfUseBeforeInitialization(at: at)
+            }
             return try valueMember(name, base: base, at: at)
         case nil:
             break
@@ -270,7 +276,25 @@ extension Resolver {
                 throw failure(.unsupportedMember, at: at, item: "\(typeName).\(name)")
             }
         }
+        allowsPartialSelf = isSelfReference(baseSyntax) && initializerSelf.map { isStoredField(name, of: $0.type) } == true
+        defer { allowsPartialSelf = false }
         return try valueMember(name, base: try expression(baseSyntax), at: at)
+    }
+
+    private func isSelfReference(_ syntax: ExprSyntax) -> Bool {
+        syntax.as(DeclReferenceExprSyntax.self)?.baseName.text == "self"
+    }
+
+    private func isStoredField(_ name: String, of type: TypeRef) -> Bool {
+        guard case .structure(let structure) = solver.shallow(type) else { return false }
+        return structure.fields.contains { $0.name == name }
+    }
+
+    func rejectSelfUseBeforeInitialization(at: Int32) throws {
+        let isPartialAccess = allowsPartialSelf && currentFunction.selfVariable === initializerSelf
+        allowsPartialSelf = false
+        guard !isPartialAccess, !isResolvingAssignmentTarget, !initialization.unassigned.isEmpty else { return }
+        throw failure(.unsupportedSyntax, at: at, item: "self used before all fields are initialized")
     }
 
     func valueMember(_ name: String, base: Expr, at: Int32) throws -> Expr {
@@ -318,7 +342,7 @@ extension Resolver {
     }
 
     private func rejectReadBeforeInitialization(_ name: String, base: Expr, at: Int32) throws {
-        guard !isResolvingAssignmentTarget, pendingInitializerFields.contains(name),
+        guard !isResolvingAssignmentTarget, initialization.unassigned.contains(name),
               case .variable(let variable) = base.kind, variable === initializerSelf else {
             return
         }
@@ -330,6 +354,9 @@ extension Resolver {
             throw failure(.ambiguous, at: at, item: "implicit member .\(name) needs a contextual type")
         }
         var type = solver.shallow(expected)
+        if case .optional(let wrapped) = type, let optionalMember = try optionalImplicitMember(name, arguments, expected: expected, wrapped: wrapped, at: at) {
+            return optionalMember
+        }
         while case .optional(let wrapped) = type {
             type = solver.shallow(wrapped)
         }
@@ -341,6 +368,17 @@ extension Resolver {
             throw failure(.unknownName, at: at, item: ".\(name) on \(solver.describe(type))")
         }
         return try enumConstruction(enumeration, name, arguments: arguments, at: at)
+    }
+
+    private func optionalImplicitMember(_ name: String, _ arguments: CallArguments?, expected: TypeRef, wrapped: TypeRef, at: Int32) throws -> Expr? {
+        if name == "none", arguments == nil {
+            return Expr(.nilLiteral, type: expected, position: at)
+        }
+        guard name == "some", let arguments, arguments.items.count == 1, let argument = arguments.items.first, argument.label == nil else {
+            return nil
+        }
+        let value = try coerce(try expression(argument.value, expected: wrapped), to: wrapped, syntax: argument.value)
+        return Expr(.optionalWrap(value), type: expected, position: at)
     }
 
     func enumConstruction(_ enumeration: EnumDecl, _ name: String, arguments: CallArguments?, at: Int32) throws -> Expr {
@@ -439,7 +477,9 @@ extension Resolver {
             throw failure(.typeMismatch, at: at, item: "'%' requires Int")
         }
         deferredChecks.append(.arithmetic(lhs.type, operatorName: name, position: at))
-        return Expr(.arithmetic(operators[name] ?? .add, lhs, rhs), type: lhs.type, position: at)
+        let arithmeticOperator = operators[name] ?? .add
+        deferredChecks.append(.constantArithmetic(arithmeticOperator, lhs, rhs, position: at))
+        return Expr(.arithmetic(arithmeticOperator, lhs, rhs), type: lhs.type, position: at)
     }
 
     private func comparison(_ name: String, _ left: FoldedExpr, _ right: FoldedExpr, at: Int32) throws -> Expr {

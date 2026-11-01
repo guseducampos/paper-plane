@@ -1,5 +1,6 @@
 import EngineBytecode
 import EngineCompile
+import Foundation
 import EngineParse
 import EngineResolve
 import EngineVM
@@ -35,7 +36,26 @@ public enum CompileResult: Sendable {
     case rejected([Diagnostic])
 }
 
+private let compilationStackBytes = 1 << 28
+
+private final class CompilationResultBox: @unchecked Sendable {
+    var result: CompileResult?
+}
+
 public func compileProgram(source: String) -> CompileResult {
+    let box = CompilationResultBox()
+    let finished = DispatchSemaphore(value: 0)
+    let thread = Thread {
+        box.result = compileOnCurrentThread(source: source)
+        finished.signal()
+    }
+    thread.stackSize = compilationStackBytes
+    thread.start()
+    finished.wait()
+    return box.result ?? .rejected([])
+}
+
+private func compileOnCurrentThread(source: String) -> CompileResult {
     let parsed = parse(source: source)
     guard parsed.diagnostics.isEmpty else { return .rejected(parsed.diagnostics) }
     let resolution = resolve(parsed)

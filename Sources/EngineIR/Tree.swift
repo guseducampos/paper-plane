@@ -41,6 +41,7 @@ public final class FunctionDecl {
     public var parent: FunctionDecl?
     public var isStaticallyCallable = false
     public var delegatesInitialization = false
+    public var selfReference: Variable?
 
     public init(name: String, position: Int32) {
         self.name = name
@@ -125,6 +126,7 @@ public indirect enum ExprKind {
     case arrayLiteral([Expr])
     case subscriptGet(Expr, Expr)
     case fieldDefault(StructField)
+    case defaultArgument(Expr)
 }
 
 public final class Expr {

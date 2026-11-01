@@ -18,6 +18,27 @@ extension Resolver {
         return resolved
     }
 
+    private func mergeInitialization(_ outcomes: [InitializationState], fallback: InitializationState) {
+        guard !outcomes.isEmpty else {
+            initialization = fallback
+            return
+        }
+        initialization = InitializationState(
+            unassigned: outcomes.reduce(into: Set<String>()) { $0.formUnion($1.unassigned) },
+            maybeAssigned: outcomes.reduce(into: Set<String>()) { $0.formUnion($1.maybeAssigned) }
+        )
+    }
+
+    private func withLoopInitialization<T>(_ body: () throws -> T) rethrows -> T {
+        let before = initialization
+        initializerLoopDepth += 1
+        defer {
+            initializerLoopDepth -= 1
+            initialization.unassigned = before.unassigned
+        }
+        return try body()
+    }
+
     private func statement(_ item: CodeBlockItemSyntax, isTopLevel: Bool, into resolved: inout [Stmt]) throws {
         switch item.item {
         case .decl(let declaration):
@@ -143,9 +164,8 @@ extension Resolver {
         if otherCaptures.isEmpty {
             function.isStaticallyCallable = true
             function.captures = []
-            variable.isBoxed = false
         } else if function.captures.count != otherCaptures.count {
-            variable.isBoxed = true
+            function.selfReference = variable
         }
         return .localFunction(variable, function)
     }
@@ -196,9 +216,13 @@ extension Resolver {
             return nil
         }
         let at = position(of: node)
+        guard scope.parent?.selfVariable === selfVariable, !currentFunction.delegatesInitialization,
+              initialization.maybeAssigned.isEmpty else {
+            throw failure(.unsupportedSyntax, at: at, item: "self.init must run once, before any field is assigned, at the top of the initializer")
+        }
         let value = try structInitializerCall(structure, node, at: at)
         currentFunction.delegatesInitialization = true
-        pendingInitializerFields = []
+        initialization = InitializationState(maybeAssigned: Set(structure.fields.map(\.name)))
         let target = Expr(.variable(selfVariable), type: selfVariable.type, position: at)
         return .assign(target: target, value: value, position: at)
     }
@@ -207,7 +231,7 @@ extension Resolver {
         if operatorName == "=" {
             let source = try resolveFolded(value, expected: place.type)
             let converted = try coerceResolved(source, to: place.type, at: value.position(using: self))
-            markInitializerFieldAssigned(place)
+            try markInitializerFieldAssigned(place, at: at)
             return .assign(target: place, value: converted, position: at)
         }
         guard let arithmetic = compoundOperators[operatorName] else {
@@ -217,18 +241,51 @@ extension Resolver {
         let converted = try coerceResolved(source, to: place.type, at: value.position(using: self))
         let name = String(operatorName.dropLast())
         deferredChecks.append(.arithmetic(place.type, operatorName: name, position: at))
+        deferredChecks.append(.constantArithmetic(arithmetic, place, converted, position: at))
         if arithmetic == .remainder, !solver.unify(place.type, .int) {
             throw failure(.typeMismatch, at: at, item: "'%=' requires Int")
         }
         return .compoundAssign(arithmetic, target: place, value: converted, position: at)
     }
 
-    private func markInitializerFieldAssigned(_ place: Expr) {
-        guard case .field(let base, let index) = place.kind, case .variable(let variable) = base.kind,
-              variable === initializerSelf, case .structure(let structure) = solver.shallow(variable.type) else {
+    private func markInitializerFieldAssigned(_ place: Expr, at: Int32) throws {
+        guard let selfVariable = initializerSelf, case .structure(let structure) = solver.shallow(selfVariable.type) else {
             return
         }
-        pendingInitializerFields.remove(structure.fields[index].name)
+        if case .variable(let variable) = place.kind, variable === selfVariable {
+            initialization = InitializationState(maybeAssigned: Set(structure.fields.map(\.name)))
+            return
+        }
+        guard case .field(let base, let index) = place.kind, case .variable(let variable) = base.kind,
+              variable === selfVariable else {
+            try rejectPartialFieldWrite(place, selfVariable: selfVariable, structure: structure, at: at)
+            return
+        }
+        let field = structure.fields[index]
+        let isRepeatedWrite = field.hasDefault || initialization.maybeAssigned.contains(field.name) || initializerLoopDepth > 0
+        if !field.isMutable, isRepeatedWrite {
+            throw failure(.immutableAssignment, at: at, item: "'\(field.name)' may only be initialized once")
+        }
+        initialization.unassigned.remove(field.name)
+        initialization.maybeAssigned.insert(field.name)
+    }
+
+    private func rejectPartialFieldWrite(_ place: Expr, selfVariable: Variable, structure: StructDecl, at: Int32) throws {
+        var current = place
+        while true {
+            switch current.kind {
+            case .field(let base, let index):
+                if case .variable(let variable) = base.kind, variable === selfVariable,
+                   initialization.unassigned.contains(structure.fields[index].name) {
+                    throw failure(.unsupportedSyntax, at: at, item: "'\(structure.fields[index].name)' read before it is initialized")
+                }
+                current = base
+            case .subscriptGet(let base, _):
+                current = base
+            default:
+                return
+            }
+        }
     }
 
     func requireMutable(_ place: Expr, at position: Int32, item: String) throws {
@@ -281,6 +338,9 @@ extension Resolver {
         case .continueStmt(let node):
             return .continueTo(try jumpTarget(label: node.label?.text, requiresLoop: true, at: position(of: node)))
         case .labeledStmt(let node):
+            if jumps.contains(where: { $0.label == node.label.text }) {
+                throw failure(.ambiguous, at: position(of: node), item: "label '\(node.label.text)' is already in use")
+            }
             pendingLabel = node.label.text
             defer { pendingLabel = nil }
             return try controlStatement(node.statement)
@@ -309,8 +369,12 @@ extension Resolver {
 
     private func returnStatement(_ node: ReturnStmtSyntax) throws -> Stmt {
         let at = position(of: node)
+        if currentFunction === main {
+            throw failure(.syntaxError, at: at, item: "return outside of a function")
+        }
         let result = currentFunction.result
         if currentFunction.name == "init", currentFunction.selfVariable != nil, node.expression == nil {
+            reportUnassignedFields(at: at)
             return .returnValue(nil, position: at)
         }
         guard let value = node.expression else {
@@ -381,12 +445,15 @@ extension Resolver {
         pendingLabel = nil
         return try withScope {
             let resolved = try conditions(node.conditions)
-            let pendingBefore = pendingInitializerFields
+            let before = initialization
             let then = block(node.body)
-            let pendingAfterThen = pendingInitializerFields
-            pendingInitializerFields = pendingBefore
+            var outcomes = alwaysExits(then) ? [] : [initialization]
+            initialization = before
             let otherwise = try elseBody(node)
-            pendingInitializerFields.formUnion(pendingAfterThen)
+            if !alwaysExits(otherwise) {
+                outcomes.append(initialization)
+            }
+            mergeInitialization(outcomes, fallback: before)
             return .ifElse(resolved, then: then, otherwise: otherwise)
         }
     }
@@ -416,7 +483,9 @@ extension Resolver {
     private func guardStatement(_ node: GuardStmtSyntax) throws -> Stmt {
         let resolved = try conditions(node.conditions)
         let hidden = hiddenBindings(of: resolved)
+        let before = initialization
         let otherwise = block(node.body)
+        initialization = before
         restore(hidden)
         if !alwaysExits(otherwise, countingJumps: true) {
             throw failure(.missingReturn, at: position(of: node.body), item: "guard body must not fall through")
@@ -446,7 +515,8 @@ extension Resolver {
         return try withJump(target, isLoop: true) {
             try withScope {
                 let resolved = try conditions(node.conditions)
-                return .whileLoop(resolved, body: block(node.body), target: target)
+                let body = withLoopInitialization { block(node.body) }
+                return .whileLoop(resolved, body: body, target: target)
             }
         }
     }
@@ -454,7 +524,7 @@ extension Resolver {
     private func repeatStatement(_ node: RepeatStmtSyntax) throws -> Stmt {
         let target = JumpTarget()
         return try withJump(target, isLoop: true) {
-            let body = block(node.body)
+            let body = withLoopInitialization { block(node.body) }
             let condition = try coerce(try expression(node.condition, expected: .bool), to: .bool, syntax: node.condition)
             return .repeatWhile(body: body, condition: condition, target: target)
         }
@@ -472,7 +542,7 @@ extension Resolver {
             return try withJump(target, isLoop: true) {
                 try withScope {
                     let variable = try loopVariable(node.pattern, type: .int)
-                    let body = block(node.body)
+                    let body = withLoopInitialization { block(node.body) }
                     return .forRange(variable, lower: lower, upper: upper, inclusive: range.inclusive, body: body, target: target, position: at)
                 }
             }
@@ -485,7 +555,7 @@ extension Resolver {
         return try withJump(target, isLoop: true) {
             try withScope {
                 let variable = try loopVariable(node.pattern, type: element)
-                let body = block(node.body)
+                let body = withLoopInitialization { block(node.body) }
                 return .forArray(variable, array: sequence, body: body, target: target)
             }
         }
@@ -512,11 +582,20 @@ extension Resolver {
         let target = JumpTarget()
         var cases: [SwitchCase] = []
         var hasDefault = false
+        let before = initialization
+        var outcomes: [InitializationState] = []
         try withJump(target, isLoop: false) {
             for entry in node.cases {
                 guard case .switchCase(let switchCase) = entry else {
                     throw failure(.unsupportedSyntax, at: position(of: entry), item: "conditional compilation in switch")
                 }
+                if hasDefault {
+                    throw failure(.syntaxError, at: position(of: switchCase), item: "default must be the last case")
+                }
+                if switchCase.statements.isEmpty {
+                    throw failure(.syntaxError, at: position(of: switchCase), item: "case needs at least one statement")
+                }
+                initialization = before
                 if containsFallthrough(switchCase) {
                     throw failure(.unsupportedSyntax, at: position(of: switchCase), item: "fallthrough")
                 }
@@ -533,8 +612,12 @@ extension Resolver {
                         return try resolveCaseLabel(label, subject: subject, body: switchCase.statements)
                     }
                 })
+                if let body = cases.last?.body, !alwaysExits(body) {
+                    outcomes.append(initialization)
+                }
             }
         }
+        mergeInitialization(outcomes, fallback: before)
         if !hasDefault {
             try checkExhaustive(cases, subject: subject, at: position(of: node.switchKeyword))
         }
@@ -551,8 +634,15 @@ extension Resolver {
     private func resolveCaseLabel(_ label: SwitchCaseLabelSyntax, subject: Expr, body: CodeBlockItemListSyntax) throws -> SwitchCase {
         var patterns: [Pattern] = []
         var guardSyntax: ExprSyntax?
+        var firstBindings: Set<String>?
         for item in label.caseItems {
-            patterns.append(try resolvePattern(item.pattern, type: subject.type, isBinding: false))
+            let pattern = try resolvePattern(item.pattern, type: subject.type, isBinding: false)
+            patterns.append(pattern)
+            let bindings = try boundNames(of: pattern, at: position(of: item))
+            if let firstBindings, firstBindings != bindings {
+                throw failure(.typeMismatch, at: position(of: item), item: "every pattern in a case must bind the same variables")
+            }
+            firstBindings = bindings
             if let clause = item.whereClause {
                 if guardSyntax != nil || label.caseItems.count > 1 {
                     throw failure(.unsupportedSyntax, at: position(of: clause), item: "where clause on a multi-pattern case")

@@ -10,7 +10,7 @@ indirect enum Place {
 }
 
 extension FunctionEmitter {
-    func preparePlace(_ expression: Expr) -> Place {
+    func preparePlace(_ expression: Expr, stableIndices: Bool) -> Place {
         switch expression.kind {
         case .variable(let variable):
             if variable.isGlobal { return .global(variable) }
@@ -20,14 +20,19 @@ extension FunctionEmitter {
             case nil: return .registers(Slots(raw: 0, ref: 0))
             }
         case .field(let base, let index):
-            guard case .structure(let structure) = resolved(base.type) else { return preparePlace(base) }
+            guard case .structure(let structure) = resolved(base.type) else {
+                return preparePlace(base, stableIndices: stableIndices)
+            }
             return .member(
-                preparePlace(base),
+                preparePlace(base, stableIndices: stableIndices),
                 base: layout(of: base),
                 offset: module.layouts.fieldOffset(structure, index)
             )
         case .subscriptGet(let base, let index):
-            let place = preparePlace(base)
+            let place = preparePlace(base, stableIndices: stableIndices)
+            if !stableIndices {
+                return .element(place, index: operand(index).raw)
+            }
             let position = allocate(.rawSlot)
             emit(index, into: position)
             return .element(place, index: position.raw)
@@ -36,12 +41,40 @@ extension FunctionEmitter {
         }
     }
 
-    func withAccess(_ place: Place, layout: Layout, _ body: (Slots) -> Void) {
+    func withRead(_ place: Place, layout: Layout, _ body: (Slots) -> Void) {
         switch place {
         case .registers(let slots):
             body(slots)
         case .member(let base, let baseLayout, let offset):
-            withAccess(base, layout: baseLayout) { body($0.advanced(by: offset)) }
+            withRead(base, layout: baseLayout) { body($0.advanced(by: offset)) }
+        case .box(let box):
+            let temporary = allocate(layout)
+            for offset in 0..<layout.raw {
+                emitOp(.boxLoadRaw, temporary.raw + offset, box, offset)
+            }
+            for offset in 0..<layout.ref {
+                emitOp(.boxLoadRef, temporary.ref + offset, box, offset)
+            }
+            body(temporary)
+        case .global(let variable):
+            let temporary = allocate(layout)
+            emitVariableRead(variable, into: temporary, layout: layout)
+            body(temporary)
+        case .element(let base, let index):
+            withRead(base, layout: .refSlot) { array in
+                let element = allocate(layout)
+                emitArrayRead(array: array.ref, index: index, into: element, layout: layout, taking: false)
+                body(element)
+            }
+        }
+    }
+
+    func withAccess(_ place: Place, layout: Layout, spansUserCode: Bool = false, _ body: (Slots) -> Void) {
+        switch place {
+        case .registers(let slots):
+            body(slots)
+        case .member(let base, let baseLayout, let offset):
+            withAccess(base, layout: baseLayout, spansUserCode: spansUserCode) { body($0.advanced(by: offset)) }
         case .box(let box):
             let temporary = allocate(layout)
             for offset in 0..<layout.raw {
@@ -50,7 +83,13 @@ extension FunctionEmitter {
             for offset in 0..<layout.ref {
                 emitOp(.boxTakeRef, temporary.ref + offset, box, offset)
             }
+            if spansUserCode {
+                emitOp(.boxBeginAccess, box)
+            }
             body(temporary)
+            if spansUserCode {
+                emitOp(.boxEndAccess, box)
+            }
             storeBox(box, from: temporary, layout: layout)
         case .global(let variable):
             let temporary = allocate(layout)
@@ -59,10 +98,17 @@ extension FunctionEmitter {
             for offset in 0..<layout.ref {
                 emitWide(.globalTakeRef, temporary.ref + offset, global.ref + offset)
             }
+            let accessIndex = module.globalAccessIndex(for: variable)
+            if spansUserCode {
+                emitWide(.globalBeginAccess, 0, accessIndex)
+            }
             body(temporary)
+            if spansUserCode {
+                emitWide(.globalEndAccess, 0, accessIndex)
+            }
             storeGlobal(variable, from: temporary, layout: layout)
         case .element(let base, let index):
-            withAccess(base, layout: .refSlot) { array in
+            withAccess(base, layout: .refSlot, spansUserCode: spansUserCode) { array in
                 let element = allocate(layout)
                 emitArrayRead(array: array.ref, index: index, into: element, layout: layout, taking: true)
                 body(element)
@@ -73,7 +119,7 @@ extension FunctionEmitter {
 
     func emitAssignment(_ target: Expr, _ value: Expr) {
         let size = layout(of: target)
-        let place = preparePlace(target)
+        let place = preparePlace(target, stableIndices: true)
         if case .registers(let slots) = place, size.total <= 1, writesDestinationLast(value) {
             emit(value, into: slots)
             return
@@ -95,7 +141,7 @@ extension FunctionEmitter {
     func emitCompoundAssignment(_ name: ArithmeticOperator, _ target: Expr, _ value: Expr) {
         let size = layout(of: target)
         let type = resolved(target.type)
-        let place = preparePlace(target)
+        let place = preparePlace(target, stableIndices: true)
         let source = allocate(size)
         emit(value, into: source)
         currentPosition = target.position
@@ -113,16 +159,17 @@ extension FunctionEmitter {
 
     func emitMutatingCall(_ function: FunctionDecl, _ target: Expr, _ arguments: [Expr], into result: Slots) {
         let selfLayout = layout(of: target)
-        let place = preparePlace(target)
+        let place = preparePlace(target, stableIndices: true)
         let values = arguments.map { argument -> (slots: Slots, layout: Layout) in
             let size = layout(of: argument)
-            let slots = allocate(size)
-            emit(argument, into: slots)
-            return (slots, size)
+            return (allocate(size), size)
+        }
+        for index in evaluationOrder(of: arguments) {
+            withTemporaries { emit(arguments[index], into: values[index].slots) }
         }
         let resultLayout = module.layouts.layout(of: function.result)
         let position = currentPosition
-        withAccess(place, layout: selfLayout) { slots in
+        withAccess(place, layout: selfLayout, spansUserCode: true) { slots in
             let window = allocate(selfLayout)
             moveSlots(from: slots, to: window, layout: selfLayout, consuming: true)
             for value in values {
@@ -165,7 +212,7 @@ extension FunctionEmitter {
         case .arrayAppend:
             emitAppend(arguments[0], arguments[1])
         case .arrayRemoveLast:
-            let place = preparePlace(arguments[0])
+            let place = preparePlace(arguments[0], stableIndices: true)
             withAccess(place, layout: .refSlot) { array in
                 emitOp(.arrayRemoveLast, array.ref, target.raw, target.ref)
             }
@@ -238,7 +285,7 @@ extension FunctionEmitter {
 
     private func emitAppend(_ array: Expr, _ value: Expr) {
         let size = layout(of: value)
-        let place = preparePlace(array)
+        let place = preparePlace(array, stableIndices: true)
         let slots = allocate(size)
         emit(value, into: slots)
         withAccess(place, layout: .refSlot) { target in

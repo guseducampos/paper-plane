@@ -400,5 +400,203 @@
     "code": "syntaxError",
     "line": 2,
     "swiftcAccepts": false
+  },
+  {
+    "file": "global-var-from-function.swift",
+    "code": "actorIsolation",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "global-var-from-method.swift",
+    "code": "actorIsolation",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "global-closure-from-function.swift",
+    "code": "actorIsolation",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "literal-division-by-zero.swift",
+    "code": "invalidConstant",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "literal-remainder-by-zero.swift",
+    "code": "invalidConstant",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "literal-compound-division-by-zero.swift",
+    "code": "invalidConstant",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "literal-addition-overflow.swift",
+    "code": "invalidConstant",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "literal-multiplication-overflow.swift",
+    "code": "invalidConstant",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "duplicate-function.swift",
+    "code": "ambiguous",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "duplicate-method.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "duplicate-struct.swift",
+    "code": "ambiguous",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "duplicate-field.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "duplicate-enum-case.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "duplicate-parameter.swift",
+    "code": "ambiguous",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "let-and-function-share-a-name.swift",
+    "code": "ambiguous",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "initializer-returns-before-assigning.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "initializer-calls-method-before-assigning.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "initializer-assigns-let-twice.swift",
+    "code": "immutableAssignment",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "initializer-assigns-let-with-default.swift",
+    "code": "immutableAssignment",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "initializer-copies-self-before-assigning.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "initializer-delegates-on-some-paths.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "initializer-delegates-after-field-write.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "pattern-binds-different-types.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "pattern-binds-in-one-alternative-only.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "pattern-uses-wrong-payload-label.swift",
+    "code": "wrongArguments",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "switch-case-without-a-body.swift",
+    "code": "syntaxError",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "switch-case-after-default.swift",
+    "code": "syntaxError",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "closure-ignores-a-contextual-argument.swift",
+    "code": "typeMismatch",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "closure-ignores-all-contextual-arguments.swift",
+    "code": "typeMismatch",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "string-from-optional.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "string-from-array.swift",
+    "code": "typeMismatch",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "return-at-top-level.swift",
+    "code": "syntaxError",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "reused-nested-label.swift",
+    "code": "ambiguous",
+    "line": 2,
+    "swiftcAccepts": false
   }
 ]

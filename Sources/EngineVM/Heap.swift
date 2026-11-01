@@ -29,6 +29,7 @@ struct ArrayObject {
 
 struct StorageObject {
     var header: ObjectHeader
+    var isBeingModified: Bool
     var function: Int32
     var rawCount: Int32
     var refCount: Int32
@@ -67,14 +68,17 @@ public struct HeapStatistics: Sendable, Equatable {
 struct Heap {
     private(set) var liveObjects = 0
     private(set) var liveBytes = 0
+    var chargedBytes = 0
     let maximumBytes: Int
+    private var pendingDestruction: [ObjectPointer] = []
+    private var isDestroying = false
 
     init(maximumBytes: Int) {
         self.maximumBytes = maximumBytes
     }
 
     var isOverLimit: Bool {
-        liveBytes > maximumBytes
+        liveBytes + chargedBytes > maximumBytes
     }
 
     var statistics: HeapStatistics {
@@ -119,6 +123,7 @@ struct Heap {
         object.initialize(
             to: StorageObject(
                 header: ObjectHeader(referenceCount: 1, kind: .storage),
+                isBeingModified: false,
                 function: function,
                 rawCount: Int32(rawCount),
                 refCount: Int32(refCount),
@@ -188,6 +193,16 @@ struct Heap {
 
     @inline(never)
     private mutating func destroy(_ object: ObjectPointer) {
+        pendingDestruction.append(object)
+        guard !isDestroying else { return }
+        isDestroying = true
+        while let next = pendingDestruction.popLast() {
+            destroyObject(next)
+        }
+        isDestroying = false
+    }
+
+    private mutating func destroyObject(_ object: ObjectPointer) {
         switch object.pointee.kind {
         case .string:
             let string = UnsafeMutableRawPointer(object).assumingMemoryBound(to: StringObject.self)

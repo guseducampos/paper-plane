@@ -118,6 +118,101 @@ func pausingEveryFewStepsDoesNotChangeOutput(program: URL) throws {
     }
 }
 
+@Test func longClosureChainReleasesWithoutOverflowingTheStack() {
+    let source = """
+    func run() {
+        var action: () -> Int = { 0 }
+        for _ in 0..<200000 {
+            let previous = action
+            action = { previous() }
+        }
+        action = { 1 }
+        print(action())
+    }
+    run()
+    """
+    #expect(runProgram(source: source).output == "1\n")
+}
+
+@Test func deeplyNestedArrayTypeIsRejectedQuickly() {
+    let depth = 300
+    let source = "let x: " + String(repeating: "[", count: depth) + "Int" + String(repeating: "]", count: depth) + " = []"
+    guard case .rejected = runProgram(source: source).outcome else {
+        Issue.record("expected a diagnostic")
+        return
+    }
+}
+
+@Test func deeplyNestedFunctionTypeIsRejected() {
+    let source = "let x: " + String(repeating: "() -> ", count: 3000) + "Int"
+    guard case .rejected = runProgram(source: source).outcome else {
+        Issue.record("expected a diagnostic")
+        return
+    }
+}
+
+@Test func longElseIfChainIsRejectedInsteadOfOverflowingTheStack() {
+    let branches = (0..<10000).map { " else if x == \($0) { print(1) }" }.joined()
+    let source = "let x = 1\nif x == 0 { print(0) }" + branches
+    guard case .rejected = runProgram(source: source).outcome else {
+        Issue.record("expected a diagnostic")
+        return
+    }
+}
+
+@Test func manySiblingBracketNestsAreRejectedQuickly() {
+    let nest = String(repeating: "[", count: 12) + "1" + String(repeating: "]", count: 12)
+    let source = Array(repeating: "let _ = \(nest)", count: 5000).joined(separator: "\n")
+    guard case .rejected = runProgram(source: source).outcome else {
+        Issue.record("expected a diagnostic")
+        return
+    }
+}
+
+@Test func enormousValueTypesAreRejectedInsteadOfHanging() {
+    var declarations = ["struct S0 { var a = 0; var b = 0 }"]
+    for level in 1...70 {
+        declarations.append("struct S\(level) { var a = S\(level - 1)(); var b = S\(level - 1)() }")
+    }
+    declarations.append("let value = S70()")
+    guard case .rejected = runProgram(source: declarations.joined(separator: "\n")).outcome else {
+        Issue.record("expected a diagnostic")
+        return
+    }
+}
+
+@Test func exponentialDefaultExpansionIsRejectedInsteadOfHanging() {
+    var declarations = ["struct S0 {}"]
+    for level in 1...70 {
+        declarations.append("struct S\(level) { var a = S\(level - 1)(); var b = S\(level - 1)() }")
+    }
+    declarations.append("let value = S70()")
+    guard case .rejected = runProgram(source: declarations.joined(separator: "\n")).outcome else {
+        Issue.record("expected a diagnostic")
+        return
+    }
+}
+
+@Test func deepRecursionIsChargedAgainstTheMemoryLimit() {
+    let source = "func down(_ n: Int) -> Int { n == 0 ? 0 : down(n - 1) + 1 }\nprint(down(100000))"
+    let result = runProgram(source: source, limits: ResourceLimits(maximumHeapBytes: 1 << 18))
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected a trap, got \(result.outcome)")
+        return
+    }
+    #expect(trap.reason == "memory limit exceeded")
+}
+
+@Test func printedOutputIsChargedAgainstTheMemoryLimit() {
+    let source = "var i = 0\nwhile i < 1000000 { print(\"xxxxxxxxxxxxxxxx\"); i += 1 }"
+    let result = runProgram(source: source, limits: ResourceLimits(maximumHeapBytes: 1 << 20))
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected a trap, got \(result.outcome)")
+        return
+    }
+    #expect(trap.reason == "memory limit exceeded")
+}
+
 @Test func diagnosticsFromSeveralStatementsAreAllReported() {
     let result = runProgram(source: "let a = missing\nlet b = alsoMissing\nprint(a.count)")
     guard case .rejected(let diagnostics) = result.outcome else {

@@ -1,5 +1,8 @@
 import EngineIR
 
+let maximumSlots = 1 << 40
+let maximumValueSlots = 1 << 14
+
 struct Layout: Equatable {
     var raw: Int
     var ref: Int
@@ -13,7 +16,7 @@ struct Layout: Equatable {
     }
 
     static func + (lhs: Layout, rhs: Layout) -> Layout {
-        Layout(raw: lhs.raw + rhs.raw, ref: lhs.ref + rhs.ref)
+        Layout(raw: min(lhs.raw + rhs.raw, maximumSlots), ref: min(lhs.ref + rhs.ref, maximumSlots))
     }
 }
 
@@ -30,12 +33,22 @@ final class LayoutTable {
     private let program: ResolvedProgram
     private var structs: [StructDecl: (size: Layout, offsets: [Layout])] = [:]
     private var enums: [EnumDecl: (size: Layout, offsets: [[Layout]])] = [:]
+    private(set) var oversizedType: TypeRef?
 
     init(program: ResolvedProgram) {
         self.program = program
     }
 
     func layout(of type: TypeRef) -> Layout {
+        let size = unboundedLayout(of: type)
+        guard size.total <= maximumValueSlots else {
+            oversizedType = program.resolved(type)
+            return .empty
+        }
+        return size
+    }
+
+    private func unboundedLayout(of type: TypeRef) -> Layout {
         switch program.resolved(type) {
         case .int, .double, .bool:
             .rawSlot
@@ -44,7 +57,7 @@ final class LayoutTable {
         case .void, .variable:
             .empty
         case .optional(let wrapped):
-            Layout.rawSlot + layout(of: wrapped)
+            Layout.rawSlot + unboundedLayout(of: wrapped)
         case .structure(let declaration):
             structLayout(declaration).size
         case .enumeration(let declaration):
@@ -67,7 +80,7 @@ final class LayoutTable {
         offsets.reserveCapacity(declaration.fields.count)
         for field in declaration.fields {
             offsets.append(offset)
-            offset = offset + layout(of: field.type)
+            offset = offset + unboundedLayout(of: field.type)
         }
         let result = (offset, offsets)
         structs[declaration] = result
@@ -85,7 +98,7 @@ final class LayoutTable {
             caseOffsets.reserveCapacity(enumCase.payload.count)
             for field in enumCase.payload {
                 caseOffsets.append(offset)
-                offset = offset + layout(of: field.type)
+                offset = offset + unboundedLayout(of: field.type)
             }
             offsets.append(caseOffsets)
             largest = Layout(raw: max(largest.raw, offset.raw), ref: max(largest.ref, offset.ref))

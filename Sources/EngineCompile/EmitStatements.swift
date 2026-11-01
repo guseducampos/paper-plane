@@ -51,8 +51,8 @@ extension FunctionEmitter {
 
     private func emitOptionalChained(_ base: Expr, _ binding: Variable, _ body: [Stmt]) {
         withTemporaries {
-            let place = preparePlace(base)
-            withAccess(place, layout: layout(of: base)) { optional in
+            let place = preparePlace(base, stableIndices: true)
+            withAccess(place, layout: layout(of: base), spansUserCode: true) { optional in
                 let isNil = emitJump(.jumpIfFalse, optional.raw)
                 bind(binding, to: optional.advanced(by: .rawSlot))
                 emitBlock(body)
@@ -95,6 +95,7 @@ extension FunctionEmitter {
     }
 
     func storeGlobal(_ variable: Variable, from source: Slots, layout: Layout) {
+        emitWide(.globalCheckAccess, 0, module.globalAccessIndex(for: variable))
         let global = module.globalSlots(for: variable)
         for offset in 0..<layout.raw {
             emitWide(.globalStoreRaw, source.raw + offset, global.raw + offset)
@@ -105,20 +106,9 @@ extension FunctionEmitter {
     }
 
     private func emitLocalFunction(_ variable: Variable, _ declaration: FunctionDecl) {
-        if variable.isBoxed {
-            let box = allocate(.refSlot).ref
-            locals[ObjectIdentifier(variable)] = .boxed(box)
-            emitOp(.newBox, box, 0, 1)
-            withTemporaries {
-                let closure = allocate(.refSlot)
-                emitClosure(declaration, into: closure.ref)
-                emitOp(.boxStoreRef, box, closure.ref, 0)
-            }
-        } else {
-            let slots = allocate(.refSlot)
-            bind(variable, to: slots)
-            emitClosure(declaration, into: slots.ref)
-        }
+        let slots = allocate(.refSlot)
+        bind(variable, to: slots)
+        emitClosure(declaration, into: slots.ref)
     }
 
     func emitCondition(_ conditions: [Condition], failures: inout [Int]) {
@@ -491,18 +481,19 @@ extension FunctionEmitter {
         case .range(let lower, let upper, let inclusive):
             let flag: Int = withTemporaries {
                 let result = allocate(.rawSlot).raw
-                let low = operand(lower)
+                let low = stableOperand(lower, before: [upper])
+                let high = operand(upper)
+                emitOp(.leInt, result, low.raw, high.raw)
+                let isValid = emitJump(.jumpIfTrue, result)
+                emitOp(.trap, Int(TrapReason.invalidRange.rawValue))
+                patch(isValid)
                 emitOp(.leInt, result, low.raw, value.raw)
+                let belowRange = emitJump(.jumpIfFalse, result)
+                emitOp(inclusive ? .leInt : .ltInt, result, value.raw, high.raw)
+                patch(belowRange)
                 return result
             }
             failures.append(emitJump(.jumpIfFalse, flag))
-            let upperFlag: Int = withTemporaries {
-                let result = allocate(.rawSlot).raw
-                let high = operand(upper)
-                emitOp(inclusive ? .leInt : .ltInt, result, value.raw, high.raw)
-                return result
-            }
-            failures.append(emitJump(.jumpIfFalse, upperFlag))
         case .enumCase(let caseIndex, let payload):
             guard case .enumeration(let declaration) = module.resolved.resolved(type) else { return }
             let flag = allocate(.rawSlot).raw
