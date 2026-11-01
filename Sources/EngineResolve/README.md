@@ -16,9 +16,8 @@ flowchart TD
     layouts --> signatures["Declare function signatures"]
     signatures --> defaults["Resolve field defaults"]
     defaults --> top["Resolve top-level statements"]
-    top --> bodies["Resolve function bodies"]
-    bodies --> flow["InitializationFlow on each init"]
-    flow --> result["ResolvedProgram or diagnostics"]
+    top --> bodies["Resolve function bodies<br/>each init runs InitializationFlow"]
+    bodies --> result["ResolvedProgram or diagnostics"]
 ```
 
 Declarations come first so that code can refer to types and functions declared later in the file. Function bodies come last, because they may read top-level variables whose types are only known after the top level is resolved.
@@ -43,7 +42,7 @@ Failures throw `ResolveAbort` and stop only the current statement, so an agent s
 
 ### Initializers
 
-`InitializationFlow` is a separate pass over the typed tree. It follows every path through an `init`, using a fixed point for loops, and proves that all fields are assigned before `self` is used, that a `let` is assigned once, and that `self.init` runs exactly once.
+`InitializationFlow` runs on each `init` right after its body is resolved, over the typed tree. It follows every path through an `init`, using a fixed point for loops, and proves that all fields are assigned before `self` is used, that a `let` is assigned once, and that `self.init` runs exactly once.
 
 ```mermaid
 flowchart LR

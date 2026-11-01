@@ -40,7 +40,7 @@ To compare any behavior with `swiftc`, add a file and run the suite. Do not run 
 - **Cache:** keyed by a SHA-256 of the source, flavor and `swiftc --version`, so a warm run takes seconds.
 - **Trap output:** a trapping binary loses buffered stdout, so trapping programs are compiled with unbuffered stdout. The program files stay clean.
 - **Rejection verdict:** judged with `-emit-sil`, because `-typecheck` misses missing-return errors.
-- **Concurrency:** at most `min(cores, 8)` `swiftc` processes run at once.
+- **Concurrency:** `max(2, min(cores, 8))` `swiftc` processes run at once.
 
 ## Files
 
