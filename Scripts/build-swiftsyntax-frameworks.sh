@@ -1,7 +1,6 @@
 #!/bin/bash
 set -euo pipefail
 
-readonly SWIFT_SYNTAX_TAG=604.0.0
 readonly SWIFT_SYNTAX_COMMIT=050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf
 readonly SWIFT_SYNTAX_URL=https://github.com/swiftlang/swift-syntax.git
 readonly SWIFT_MODULES=(SwiftSyntax SwiftParser SwiftParserDiagnostics SwiftDiagnostics SwiftBasicFormat)
@@ -9,13 +8,21 @@ readonly MARKER_MODULES=(SwiftSyntax509 SwiftSyntax510 SwiftSyntax600 SwiftSynta
 readonly C_MODULE=_SwiftSyntaxCShims
 readonly MODULE_FILE_STEM=arm64-apple-macos
 
-readonly REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
-readonly OUTPUT="$REPO_ROOT/Vendor/SwiftSyntax"
-readonly WORK=$(mktemp -d)
+REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
+readonly REPO_ROOT
+SWIFT_SYNTAX_TAG=$(sed -n 's/^let swiftSyntaxVersion = "\(.*\)"$/\1/p' "$REPO_ROOT/Package.swift")
+readonly SWIFT_SYNTAX_TAG
+if [ -z "$SWIFT_SYNTAX_TAG" ]; then
+    echo "Package.swift does not declare swiftSyntaxVersion" >&2
+    exit 1
+fi
+readonly OUTPUT="$REPO_ROOT/Vendor/SwiftSyntax/$SWIFT_SYNTAX_TAG"
+WORK=$(mktemp -d)
+readonly WORK
 trap 'rm -rf "$WORK"' EXIT
 
 clone_pinned_source() {
-    git clone --quiet --depth 1 --branch "$SWIFT_SYNTAX_TAG" "$SWIFT_SYNTAX_URL" "$WORK/swift-syntax" 2>/dev/null
+    git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$SWIFT_SYNTAX_TAG" "$SWIFT_SYNTAX_URL" "$WORK/swift-syntax"
     local commit
     commit=$(git -C "$WORK/swift-syntax" rev-parse HEAD)
     if [ "$commit" != "$SWIFT_SYNTAX_COMMIT" ]; then
@@ -154,11 +161,12 @@ clone_pinned_source
 write_bundle_package
 mkdir -p "$WORK/frameworks" "$WORK/xcframeworks"
 
-swift build --package-path "$WORK/bundle" -c release --build-system native > "$WORK/build.log" 2>&1 || {
+build_flags=(--package-path "$WORK/bundle" -c release --build-system native -Xswiftc -gnone)
+swift build "${build_flags[@]}" > "$WORK/build.log" 2>&1 || {
     tail -20 "$WORK/build.log" >&2
     exit 1
 }
-BIN=$(swift build --package-path "$WORK/bundle" -c release --build-system native --show-bin-path 2>/dev/null)
+BIN=$(swift build "${build_flags[@]}" --show-bin-path)
 readonly BIN
 
 for module in "${SWIFT_MODULES[@]}"; do

@@ -2,7 +2,8 @@
 import Foundation
 import PackageDescription
 
-let vendoredFrameworks = "Vendor/SwiftSyntax"
+let swiftSyntaxVersion = "604.0.0"
+let vendoredFrameworks = "Vendor/SwiftSyntax/\(swiftSyntaxVersion)"
 let syntaxModules = [
     "SwiftSyntax",
     "SwiftParser",
@@ -12,9 +13,7 @@ let syntaxModules = [
     "_SwiftSyntaxCShims",
 ]
 
-let usesVendoredFrameworks = FileManager.default.fileExists(
-    atPath: "\(Context.packageDirectory)/\(vendoredFrameworks)/SwiftSyntax.xcframework"
-)
+let usesVendoredFrameworks = ProcessInfo.processInfo.environment["DYNAMIC_UI_SWIFTSYNTAX_FROM_SOURCE"] == nil
 
 let syntaxDependencies: [Target.Dependency] = usesVendoredFrameworks
     ? syntaxModules.map { .byName(name: $0) }
@@ -33,7 +32,7 @@ let package = Package(
     ],
     dependencies: usesVendoredFrameworks
         ? []
-        : [.package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "604.0.0")],
+        : [.package(url: "https://github.com/swiftlang/swift-syntax.git", exact: Version(stringLiteral: swiftSyntaxVersion))],
     targets: vendoredTargets + [
         .target(name: "EngineDiagnostics"),
         .target(name: "EngineBytecode"),

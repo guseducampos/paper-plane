@@ -12,8 +12,9 @@ An interpreter, written in Swift, that runs agent-generated Swift and SwiftUI so
 
 - Swift 6.4 with SwiftPM (`swift-tools-version: 6.4`), minimum macOS 14. Use Swift 6 language mode.
 - Swift 6.4 ships with Xcode 27. If `swift --version` reports an older compiler, point `DEVELOPER_DIR` at Xcode 27's `Contents/Developer`.
-- SwiftSyntax is the only dependency, pinned to 604.0.0. Run `Scripts/build-swiftsyntax-frameworks.sh` once to build it into the gitignored `Vendor/SwiftSyntax`. `Package.swift` uses those frameworks when they exist and falls back to the pinned source package when they do not.
-- Rerun that script after every compiler update, because the frameworks ship compiled `.swiftmodule` files built by one exact compiler. `Vendor/SwiftSyntax/COMPILER` records which one.
+- SwiftSyntax is the only dependency, pinned by `swiftSyntaxVersion` in `Package.swift`. Run `Scripts/build-swiftsyntax-frameworks.sh` once to build it into the gitignored `Vendor/SwiftSyntax/<version>`. The package requires those frameworks, and it uses the pinned source package instead when `DYNAMIC_UI_SWIFTSYNTAX_FROM_SOURCE` is set.
+- Rerun that script after every compiler update and every version bump, because the frameworks ship compiled `.swiftmodule` files built by one exact compiler. `COMPILER` in the framework folder records which one.
+- `Package.swift` does not read the filesystem to choose between them, because SwiftPM caches manifest results and would not notice a change.
 - Do not build these frameworks with library evolution. It makes parsing 14x slower, which breaks the 10 ms target.
 - Test with `swift test`. Run a program with `swift run dui run <file.swift>`, and check one with `swift run dui check <file.swift>`.
 - Benchmark with `swift build -c release`, then `.build/release/dui bench <file.swift>`.
@@ -86,7 +87,7 @@ Generated code is brand-neutral and uses semantic values such as `.font(.title2)
 ## Gotchas
 
 - Force a light appearance and an opaque background in rendered test snapshots. In dark mode, primary text is white and disappears on a transparent background, which looks like a rendering failure.
-- Without `Vendor/SwiftSyntax`, a clean release build takes about three minutes because SwiftSyntax compiles from source. With it, a clean release build takes seconds.
+- With the frameworks, a clean release build takes seconds. Building from source takes about three minutes.
 - SwiftPM's prebuilt SwiftSyntax applies only to macro targets, so it does not help engine targets. Do not link the toolchain's `lib/swift/host` libraries, because they are absent on machines without Xcode.
 - The framework script relies on `swift build --build-system native`, which SwiftPM has deprecated. Expect to port it when that option is removed.
 - Debug-build timings are not benchmark data.
