@@ -174,6 +174,7 @@ public enum Stmt {
     case expression(Expr)
     case declare(Variable, Expr)
     case assign(target: Expr, value: Expr, position: Int32)
+    case delegateInitialization(target: Expr, value: Expr, position: Int32)
     case compoundAssign(ArithmeticOperator, target: Expr, value: Expr, position: Int32)
     case ifElse([Condition], then: [Stmt], otherwise: [Stmt])
     case guardElse([Condition], otherwise: [Stmt])

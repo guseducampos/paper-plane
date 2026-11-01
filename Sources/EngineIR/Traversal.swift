@@ -1,4 +1,16 @@
+extension Array where Element == Condition {
+    public var literalValue: Bool? {
+        guard count == 1, case .boolean(let value) = self[0] else { return nil }
+        return value.literalValue
+    }
+}
+
 extension Expr {
+    public var literalValue: Bool? {
+        if case .boolLiteral(let value) = kind { return value }
+        return nil
+    }
+
     public var children: [Expr] {
         switch kind {
         case .integerLiteral, .floatLiteral, .boolLiteral, .stringLiteral, .nilLiteral, .variable, .closure,
@@ -42,6 +54,8 @@ extension Expr {
             if isTarget(target) { return true }
         case .builtin(.arrayAppend, let arguments), .builtin(.arrayRemoveLast, let arguments):
             if isTarget(arguments[0]) { return true }
+        case .optionalChain(let base, let binding, let body):
+            if isTarget(base), body.mutates(where: { $0.rootVariable === binding }) { return true }
         default:
             break
         }

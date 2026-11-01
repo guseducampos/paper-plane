@@ -12,7 +12,7 @@ extension FunctionEmitter {
         case .declare(let variable, let value):
             currentPosition = value.position
             emitDeclaration(variable, value)
-        case .assign(let target, let value, let position):
+        case .assign(let target, let value, let position), .delegateInitialization(let target, let value, let position):
             currentPosition = position
             withTemporaries { emitAssignment(target, value) }
         case .compoundAssign(let name, let target, let value, let position):

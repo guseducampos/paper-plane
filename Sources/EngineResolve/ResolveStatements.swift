@@ -199,7 +199,7 @@ extension Resolver {
         let value = try structInitializerCall(structure, node, at: at)
         currentFunction.delegatesInitialization = true
         let target = Expr(.variable(selfVariable), type: selfVariable.type, position: at)
-        return .assign(target: target, value: value, position: at)
+        return .delegateInitialization(target: target, value: value, position: at)
     }
 
     private func storeStatement(_ operatorName: String, place: Expr, value: FoldedExpr, at: Int32) throws -> Stmt {
@@ -620,16 +620,20 @@ extension Resolver {
             return true
         case .breakTo, .continueTo:
             return countingJumps
-        case .ifElse(_, let then, let otherwise):
-            return alwaysExits(then, countingJumps: countingJumps) && alwaysExits(otherwise, countingJumps: countingJumps)
+        case .ifElse(let conditions, let then, let otherwise):
+            switch conditions.literalValue {
+            case true?: return alwaysExits(then, countingJumps: countingJumps)
+            case false?: return alwaysExits(otherwise, countingJumps: countingJumps)
+            case nil: return alwaysExits(then, countingJumps: countingJumps) && alwaysExits(otherwise, countingJumps: countingJumps)
+            }
         case .block(let body):
             return alwaysExits(body, countingJumps: countingJumps)
         case .switchOver(_, let cases, _):
             return cases.allSatisfy { alwaysExits($0.body, countingJumps: countingJumps) }
         case .whileLoop(let conditions, let body, let target):
-            guard conditions.count == 1, case .boolean(let condition) = conditions[0],
-                  case .boolLiteral(true) = condition.kind else { return false }
-            return !containsBreak(body, target: target)
+            return conditions.literalValue == true && !containsBreak(body, target: target)
+        case .repeatWhile(let body, let condition, let target):
+            return alwaysExits(body, countingJumps: false) || (condition.literalValue == true && !containsBreak(body, target: target))
         default:
             return false
         }

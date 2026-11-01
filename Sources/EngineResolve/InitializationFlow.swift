@@ -17,6 +17,7 @@ final class InitializationFlow {
     private var breaks: [ObjectIdentifier: [FlowState]] = [:]
     private var continues: [ObjectIdentifier: [FlowState]] = [:]
     private var reported: Set<String> = []
+    private let delegationPending = -1
 
     init(resolver: Resolver, function: FunctionDecl, structure: StructDecl, selfVariable: Variable) {
         self.resolver = resolver
@@ -27,8 +28,11 @@ final class InitializationFlow {
 
     func run() {
         let delegates = function.delegatesInitialization
-        let required = structure.fields.indices.filter { delegates || !structure.fields[$0].hasDefault }
-        let end = walk(function.body, FlowState(unassigned: Set(required), maybeAssigned: []))
+        var required = Set(structure.fields.indices.filter { delegates || !structure.fields[$0].hasDefault })
+        if delegates {
+            required.insert(delegationPending)
+        }
+        let end = walk(function.body, FlowState(unassigned: required, maybeAssigned: []))
         if end.isReachable {
             reportUnassigned(end, at: function.position)
         }
@@ -41,6 +45,10 @@ final class InitializationFlow {
     }
 
     private func reportUnassigned(_ state: FlowState, at position: Int32) {
+        if state.unassigned.contains(delegationPending) {
+            report(.unsupportedSyntax, at: position, item: "self.init must run on every path")
+            return
+        }
         for index in state.unassigned.sorted() {
             report(.unsupportedSyntax, at: position, item: "initializer must assign '\(structure.fields[index].name)' on every path")
         }
@@ -72,13 +80,20 @@ final class InitializationFlow {
         case .assign(let target, let value, let position):
             read(value, state)
             return assign(target, state, at: position)
+        case .delegateInitialization(_, let value, let position):
+            read(value, state)
+            return delegate(state, at: position)
         case .compoundAssign(_, let target, let value, _):
             read(value, state)
             read(target, state)
             return state
         case .ifElse(let conditions, let then, let otherwise):
             read(conditions, state)
-            return merged([walk(then, state), walk(otherwise, state)])
+            switch conditions.literalValue {
+            case true?: return walk(then, state)
+            case false?: return walk(otherwise, state)
+            case nil: return merged([walk(then, state), walk(otherwise, state)])
+            }
         case .guardElse(let conditions, let otherwise):
             read(conditions, state)
             _ = walk(otherwise, state)
@@ -151,10 +166,7 @@ final class InitializationFlow {
     private func assign(_ target: Expr, _ state: FlowState, at position: Int32) -> FlowState {
         switch target.kind {
         case .variable(let variable) where variable === selfVariable:
-            if function.delegatesInitialization, !state.maybeAssigned.isEmpty {
-                report(.unsupportedSyntax, at: position, item: "self.init must run exactly once, before any field is assigned")
-            }
-            return FlowState(unassigned: [], maybeAssigned: Set(structure.fields.indices))
+            return assignWholeSelf(state, at: position)
         case .field(let base, let index):
             if case .variable(let variable) = base.kind, variable === selfVariable {
                 return assignField(index, state, at: position)
@@ -166,9 +178,28 @@ final class InitializationFlow {
         return state
     }
 
+    private func delegate(_ state: FlowState, at position: Int32) -> FlowState {
+        if !state.maybeAssigned.isEmpty {
+            report(.unsupportedSyntax, at: position, item: "self.init must run exactly once, before any field is assigned")
+        }
+        return FlowState(unassigned: [], maybeAssigned: Set(structure.fields.indices).union([delegationPending]))
+    }
+
+    private func assignWholeSelf(_ state: FlowState, at position: Int32) -> FlowState {
+        if state.unassigned.contains(delegationPending) {
+            report(.unsupportedSyntax, at: position, item: "self assigned before self.init")
+        }
+        for (index, field) in structure.fields.enumerated() where !field.isMutable {
+            if field.hasDefault || state.maybeAssigned.contains(index) {
+                report(.immutableAssignment, at: position, item: "'\(field.name)' may only be initialized once")
+            }
+        }
+        return FlowState(unassigned: [], maybeAssigned: state.maybeAssigned.union(structure.fields.indices))
+    }
+
     private func assignField(_ index: Int, _ state: FlowState, at position: Int32) -> FlowState {
         let field = structure.fields[index]
-        if function.delegatesInitialization, !state.unassigned.isEmpty {
+        if state.unassigned.contains(delegationPending) {
             report(.unsupportedSyntax, at: position, item: "'\(field.name)' assigned before self.init")
         }
         if !field.isMutable, field.hasDefault || state.maybeAssigned.contains(index) {
@@ -186,18 +217,14 @@ final class InitializationFlow {
     }
 
     private func walkWhile(_ conditions: [Condition], _ body: [Stmt], _ target: JumpTarget, _ entry: FlowState) -> FlowState {
+        if conditions.literalValue == false {
+            return entry
+        }
         let (head, exits) = fixedPoint(target, entry) { state in
             read(conditions, state)
             return walk(body, state)
         }
-        return merged(isInfinite(conditions) ? exits : [head] + exits)
-    }
-
-    private func isInfinite(_ conditions: [Condition]) -> Bool {
-        guard conditions.count == 1, case .boolean(let value) = conditions[0], case .boolLiteral(true) = value.kind else {
-            return false
-        }
-        return true
+        return merged(conditions.literalValue == true ? exits : [head] + exits)
     }
 
     private func walkRepeat(_ body: [Stmt], _ condition: Expr, _ target: JumpTarget, _ entry: FlowState) -> FlowState {
@@ -211,9 +238,9 @@ final class InitializationFlow {
                 read(condition, beforeCondition)
             }
             exit = beforeCondition
-            return beforeCondition
+            return condition.literalValue == false ? .unreachable : beforeCondition
         }
-        return merged([exit] + exits)
+        return merged(condition.literalValue == true ? exits : [exit] + exits)
     }
 
     private func fixedPoint(
