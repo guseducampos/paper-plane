@@ -1,19 +1,20 @@
 # Dynamic UI
 
-Agents answer chat requests with disposable native apps: a step-by-step tutorial, a receipt splitter, a spending dashboard. The agent writes Swift and SwiftUI source. This project's interpreter, written in Swift, runs that source inside a host app and renders real SwiftUI views, with no compile step. A generated app should appear in moments and feel like it was built for the Mac.
+An interpreter, written in Swift, that runs agent-generated Swift and SwiftUI source inside a host app and renders real SwiftUI views, with no compile step.
 
 ## Scope
 
-- Build the interpreter first. The chat UI, agent integration, the brand package format and iOS are out of scope until the user asks for them.
-- Target the Mac, distributed outside the Mac App Store. App Review Guideline 2.5.2 bars executing code that changes an app's features, so an App Store release is not a current goal.
-- Keep engine targets free of AppKit so an iOS host stays possible.
-- Generated apps need SwiftUI, Swift Charts, state, API calls and location. Prioritize work that serves these.
+- Build the interpreter first. The chat UI, agent integration and brand package format come later.
+- Target macOS, and keep engine targets free of AppKit so an iOS host stays possible.
+- Generated programs need SwiftUI, Swift Charts, state, API calls and location. Prioritize work that serves these.
 
 ## Toolchain
 
-- Swift 6.3 with SwiftPM, minimum macOS 14. Use Swift 6 language mode.
-- SwiftSyntax is the only approved dependency, and its version tracks the toolchain (603.x for Swift 6.3). Ask the user before adding another.
-- No package exists yet. Add the real build, test and benchmark commands here when `Package.swift` lands.
+- Swift 6.4 with SwiftPM (`swift-tools-version: 6.4`), minimum macOS 14. Use Swift 6 language mode.
+- Swift 6.4 ships with Xcode 27. If `swift --version` reports an older compiler, point `DEVELOPER_DIR` at Xcode 27's `Contents/Developer`.
+- SwiftSyntax is the only dependency, pinned to 604.0.0. Run `Scripts/build-swiftsyntax-frameworks.sh` once to build it into the gitignored `Vendor/SwiftSyntax`. `Package.swift` uses those frameworks when they exist and falls back to the pinned source package when they do not.
+- Rerun that script after every compiler update, because the frameworks ship compiled `.swiftmodule` files built by one exact compiler. `Vendor/SwiftSyntax/COMPILER` records which one.
+- Do not build these frameworks with library evolution. It makes parsing 14x slower, which breaks the 10 ms target.
 
 ## Architecture
 
@@ -27,12 +28,14 @@ Source runs through five stages: parse, resolve, compile, run, bridge.
 
 Make each stage a separate SwiftPM target with one-way dependencies. The VM and bridges do not depend on SwiftSyntax.
 
+Generated bridge code is deterministic, comes from one regeneration command, and is never edited by hand.
+
 ## Language contract
 
 - The dialect is real Swift. Every program the engine accepts also compiles with `swiftc` and behaves the same. Capability and brand APIs are declared in stub modules so this stays true.
 - Reject what cannot be matched exactly. A program that runs with different semantics is worse than one that fails.
 - Every unsupported syntax, API, modifier and argument produces a diagnostic. Nothing is skipped silently, and no switch over API names has a default that does nothing.
-- Diagnostics are read by agents. Each one gives the line, column, the unsupported item and, where one exists, a supported alternative.
+- Diagnostics are read by agents. Each one is a typed value with the line, column, the unsupported item and, where one exists, a supported alternative, so tests can assert on them without matching strings.
 - Validation reports success only for programs that will render as written.
 
 ## State and rendering
@@ -49,16 +52,18 @@ Treat every program as untrusted, since model output can be shaped by prompt inj
 - Programs reach the system only through capabilities the host grants. They have no file, process or dynamic-loading access.
 - Capabilities are async Swift APIs with narrow surfaces, for example `try await Location.current()`, instead of raw frameworks and delegate classes.
 - The host owns permission prompts and secrets. Secrets never enter interpreted code.
-- Location and network together can exfiltrate data, so each generated app needs visible consent and an allowlist of domains.
+- Grants are per program, and network grants are limited to an allowlist of domains, because location and network together can exfiltrate data.
 - Enforce limits on steps, call depth and memory. No input may crash the host or hang the main thread.
+- Paths reachable from program input do not use force unwraps, `try!` or `fatalError`. Malformed programs surface as diagnostics.
 
 ## Performance
 
-Performance is a product requirement. Measure in release builds on the benchmark suite. Targets below are for a 500-line program on an M1 Pro, and changing one needs the user's approval.
+Performance is a primary design constraint. Measure in release builds on the benchmark suite. Targets below are for a 500-line program on an M1 Pro.
 
 - Parse, resolve and compile finish within 10 ms.
 - The main thread never stalls longer than 16 ms, including during network calls and streaming. Awaiting work suspends a coroutine and never blocks a thread.
 - Each streamed chunk is processed within one 16 ms frame, using incremental parsing.
+- VM hot paths avoid existentials, `Any` and per-instruction allocation, because type erasure and indirection dominate interpreter overhead.
 - A performance claim in a commit or report includes its benchmark result.
 
 ## Streaming
@@ -79,11 +84,15 @@ Generated code is brand-neutral and uses semantic values such as `.font(.title2)
 ## Gotchas
 
 - Force a light appearance and an opaque background in rendered test snapshots. In dark mode, primary text is white and disappears on a transparent background, which looks like a rendering failure.
-- A clean release build takes about four minutes because of SwiftSyntax, so allow a long timeout.
+- Without `Vendor/SwiftSyntax`, a clean release build takes about three minutes because SwiftSyntax compiles from source. With it, a clean release build takes seconds.
+- SwiftPM's prebuilt SwiftSyntax applies only to macro targets, so it does not help engine targets. Do not link the toolchain's `lib/swift/host` libraries, because they are absent on machines without Xcode.
+- The framework script relies on `swift build --build-system native`, which SwiftPM has deprecated. Expect to port it when that option is removed.
 - Debug-build timings are not benchmark data.
 
 ## Conventions
 
+- Commit each meaningful piece of work as it lands, so the history stays easy to follow.
+- After each meaningful piece of work, run a code review in a sub-agent and act on what it finds.
 - Do not write comments in code. Make intent clear through naming, small functions and structure. Leave existing comments alone unless a change makes them wrong.
-- Existing interpreters such as Kiln, SwiftScript and Bitrig's writeups are reference material. Do not copy their code without checking its license and asking the user.
+- Existing interpreters such as Kiln and SwiftScript, and Bitrig's writeups, are reference material, not dependencies.
 - Keep this file the only project instruction file. Claude Code skips `AGENTS.md` when a `CLAUDE.md` or `CLAUDE.local.md` is present.
