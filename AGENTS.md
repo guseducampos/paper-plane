@@ -73,6 +73,16 @@ Performance is a primary design constraint. Measure in release builds on the ben
 
 Compile at declaration granularity, so a completed declaration can render before the rest of the source arrives.
 
+## Concurrency
+
+Generated programs are single-threaded, and all their code runs on the main actor. A `Machine` never crosses threads, because its reference counts are non-atomic.
+
+- Support `async`/`await`, `try`, `.task` with cancellation, `Task { }` and `Task.sleep`. SwiftUI needs these.
+- `await` suspends a coroutine and the host does the real work on its own threads. Programs never block a thread.
+- Long-running programs stay responsive by running in step-quantum slices, not on other threads.
+- Do not implement `actor`, `nonisolated`, `TaskGroup` or `DispatchQueue`. They get a diagnostic.
+- Heavy or parallel work belongs in a host capability written in native Swift, for example `try await Receipt.scan(photo)`.
+
 ## Design systems
 
 Generated code is brand-neutral and uses semantic values such as `.font(.title2)` and `.tint`, so any app can be rebranded without regenerating it. Bridges resolve fonts, colors and chart palettes through a token lookup from the start, because SwiftUI environment styling does not reach explicit text styles or Swift Charts series colors.

@@ -213,6 +213,24 @@ func pausingEveryFewStepsDoesNotChangeOutput(program: URL) throws {
     #expect(trap.reason == "memory limit exceeded")
 }
 
+@Test func compilingDeepSourceIsSafeFromATinyCallerStack() async {
+    let opening = String(repeating: "(", count: 80)
+    let closing = String(repeating: ")", count: 80)
+    let source = "print(\(opening)1\(closing))"
+    let didCompile = await withCheckedContinuation { continuation in
+        let thread = Thread {
+            if case .compiled = compileProgram(source: source) {
+                continuation.resume(returning: true)
+            } else {
+                continuation.resume(returning: false)
+            }
+        }
+        thread.stackSize = 1 << 16
+        thread.start()
+    }
+    #expect(didCompile)
+}
+
 @Test func diagnosticsFromSeveralStatementsAreAllReported() {
     let result = runProgram(source: "let a = missing\nlet b = alsoMissing\nprint(a.count)")
     guard case .rejected(let diagnostics) = result.outcome else {
