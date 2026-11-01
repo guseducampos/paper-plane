@@ -1,8 +1,8 @@
 import EngineDiagnostics
 import SwiftDiagnostics
-import SwiftParser
+@_spi(RawSyntax) @_spi(Testing) import SwiftParser
 import SwiftParserDiagnostics
-import SwiftSyntax
+@_spi(RawSyntax) import SwiftSyntax
 
 public struct ParsedSource {
     public let tree: SourceFileSyntax
@@ -16,30 +16,39 @@ private let maximumSourceBytes = 1 << 20
 private let maximumSquareBracketDepth = 12
 private let squareBracketParsingBudget = 1 << 16
 
-private func offsetExceedingSquareBracketBudget(in source: String) -> Int32? {
+private func offsetExceedingSquareBracketBudget(in source: UnsafeBufferPointer<UInt8>) -> Int32? {
+    let openingBrackets = source.reduce(0) { $0 + ($1 == UInt8(ascii: "[") ? 1 : 0) }
+    guard openingBrackets > maximumSquareBracketDepth else { return nil }
     var depth = 0
     var spent = 0
-    var offset: Int32 = 0
-    for byte in source.utf8 {
-        if byte == UInt8(ascii: "[") {
-            depth += 1
-            spent += 1 << min(depth, maximumSquareBracketDepth + 1)
-            if depth > maximumSquareBracketDepth || spent > squareBracketParsingBudget {
-                return offset
+    var offset = 0
+    var tracker = LookaheadTracker()
+    return withUnsafeMutablePointer(to: &tracker) { lookahead in
+        for lexeme in Lexer.tokenize(source, lookaheadTracker: lookahead, experimentalFeatures: []) {
+            if lexeme.rawTokenKind == .endOfFile {
+                return nil
             }
-        } else if byte == UInt8(ascii: "]") {
-            depth = max(depth - 1, 0)
+            if lexeme.rawTokenKind == .leftSquare {
+                depth += 1
+                spent += 1 << min(depth, maximumSquareBracketDepth + 1)
+                if depth > maximumSquareBracketDepth || spent > squareBracketParsingBudget {
+                    return Int32(offset + lexeme.textRange.lowerBound)
+                }
+            } else if lexeme.rawTokenKind == .rightSquare {
+                depth = max(depth - 1, 0)
+            }
+            offset += lexeme.byteLength
         }
-        offset += 1
+        return nil
     }
-    return nil
 }
 
 private func rejection(of source: String, map: SourceMap) -> EngineDiagnostics.Diagnostic? {
     if source.utf8.count > maximumSourceBytes {
         return EngineDiagnostics.Diagnostic(code: .unsupportedSyntax, position: .unknown, item: "source is too large")
     }
-    if let offset = offsetExceedingSquareBracketBudget(in: source) {
+    var utf8Source = source
+    if let offset = utf8Source.withUTF8(offsetExceedingSquareBracketBudget) {
         return EngineDiagnostics.Diagnostic(
             code: .unsupportedSyntax,
             position: map.position(atUTF8Offset: offset),

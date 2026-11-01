@@ -378,30 +378,12 @@ extension Resolver {
         guard let body = node.body else { return }
         deferredBodies.append(DeferredBody { [unowned self] in
             initializerSelf = function.selfVariable
-            let delegates = containsSelfInit(body)
-            initialization = InitializationState(
-                unassigned: Set(structure.fields.filter { delegates || !$0.hasDefault }.map(\.name))
-            )
             resolveBody(of: function, statementsOf: body.statements, scope: functionScope)
-            if !alwaysExits(function.body) {
-                reportUnassignedFields(at: function.position)
+            if let selfVariable = initializerSelf {
+                InitializationFlow(resolver: self, function: function, structure: structure, selfVariable: selfVariable).run()
             }
             initializerSelf = nil
-            initialization = InitializationState()
         })
-    }
-
-    func reportUnassignedFields(at position: Int32) {
-        for name in initialization.unassigned.sorted() {
-            report(.unsupportedSyntax, at: position, item: "initializer must assign '\(name)' on every path")
-        }
-        initialization.unassigned = []
-    }
-
-    private func containsSelfInit(_ body: CodeBlockSyntax) -> Bool {
-        let finder = SelfInitFinder(viewMode: .sourceAccurate)
-        finder.walk(body)
-        return finder.found
     }
 
     private func addMemberwiseInitializer(for structure: StructDecl) {
@@ -515,20 +497,5 @@ extension Resolver {
             return position(of: closure.rightBrace)
         }
         return fallback
-    }
-}
-
-private final class SelfInitFinder: SyntaxVisitor {
-    var found = false
-
-    override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
-        .skipChildren
-    }
-
-    override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.declName.baseName.text == "init", node.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
-            found = true
-        }
-        return .visitChildren
     }
 }

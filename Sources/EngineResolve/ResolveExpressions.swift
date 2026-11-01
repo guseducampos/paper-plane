@@ -230,16 +230,10 @@ extension Resolver {
         switch lookup(name) {
         case .variable(let variable):
             recordUse(of: variable)
-            if variable === initializerSelf {
-                try rejectSelfUseBeforeInitialization(at: at)
-            }
             return Expr(.variable(variable), type: variable.type, position: at)
         case .selfMember(let selfVariable, let type):
             recordUse(of: selfVariable)
             let base = Expr(.variable(selfVariable), type: type, position: at)
-            if selfVariable === initializerSelf, !isStoredField(name, of: type) {
-                try rejectSelfUseBeforeInitialization(at: at)
-            }
             return try valueMember(name, base: base, at: at)
         case nil:
             break
@@ -276,32 +270,13 @@ extension Resolver {
                 throw failure(.unsupportedMember, at: at, item: "\(typeName).\(name)")
             }
         }
-        allowsPartialSelf = isSelfReference(baseSyntax) && initializerSelf.map { isStoredField(name, of: $0.type) } == true
-        defer { allowsPartialSelf = false }
         return try valueMember(name, base: try expression(baseSyntax), at: at)
-    }
-
-    private func isSelfReference(_ syntax: ExprSyntax) -> Bool {
-        syntax.as(DeclReferenceExprSyntax.self)?.baseName.text == "self"
-    }
-
-    private func isStoredField(_ name: String, of type: TypeRef) -> Bool {
-        guard case .structure(let structure) = solver.shallow(type) else { return false }
-        return structure.fields.contains { $0.name == name }
-    }
-
-    func rejectSelfUseBeforeInitialization(at: Int32) throws {
-        let isPartialAccess = allowsPartialSelf && currentFunction.selfVariable === initializerSelf
-        allowsPartialSelf = false
-        guard !isPartialAccess, !isResolvingAssignmentTarget, !initialization.unassigned.isEmpty else { return }
-        throw failure(.unsupportedSyntax, at: at, item: "self used before all fields are initialized")
     }
 
     func valueMember(_ name: String, base: Expr, at: Int32) throws -> Expr {
         switch solver.shallow(base.type) {
         case .structure(let structure):
             if let index = structure.fields.firstIndex(where: { $0.name == name }) {
-                try rejectReadBeforeInitialization(name, base: base, at: at)
                 return Expr(.field(base, index), type: structure.fields[index].type, position: at)
             }
             if let getter = members[ObjectIdentifier(structure)]?.computed[name] {
@@ -339,14 +314,6 @@ extension Resolver {
         default:
             throw failure(.unsupportedMember, at: at, item: "\(solver.describe(base.type)).\(name)")
         }
-    }
-
-    private func rejectReadBeforeInitialization(_ name: String, base: Expr, at: Int32) throws {
-        guard !isResolvingAssignmentTarget, initialization.unassigned.contains(name),
-              case .variable(let variable) = base.kind, variable === initializerSelf else {
-            return
-        }
-        throw failure(.unsupportedSyntax, at: at, item: "'\(name)' read before it is initialized")
     }
 
     func implicitMember(_ name: String, arguments: CallArguments?, expected: TypeRef?, at: Int32) throws -> Expr {

@@ -65,9 +65,6 @@ extension Resolver {
         case .selfMember(let selfVariable, let type):
             recordUse(of: selfVariable)
             let base = Expr(.variable(selfVariable), type: type, position: at)
-            if selfVariable === initializerSelf {
-                try rejectSelfUseBeforeInitialization(at: at)
-            }
             if let table = membersTable(of: type), let methods = table.methods[name] {
                 return try method(methods, name: name, base: base, callArguments, at: at)
             }
@@ -176,6 +173,10 @@ extension Resolver {
         let values = try applied(function, callArguments, at: at)
         if table.hasExplicitInitializer {
             return Expr(.call(function, values), type: .structure(structure), position: at)
+        }
+        if callArguments.items.isEmpty {
+            let defaults = structure.fields.map { Expr(.fieldDefault($0), type: $0.type, position: at) }
+            return Expr(.structInit(structure, defaults), type: .structure(structure), position: at)
         }
         var fieldValues: [Expr] = []
         var nextParameter = 0

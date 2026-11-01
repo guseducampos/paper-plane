@@ -7,6 +7,7 @@ indirect enum Place {
     case global(Variable)
     case member(Place, base: Layout, offset: Layout)
     case element(Place, index: Int)
+    case unwrapped(Place, base: Layout)
 }
 
 extension FunctionEmitter {
@@ -28,6 +29,8 @@ extension FunctionEmitter {
                 base: layout(of: base),
                 offset: module.layouts.fieldOffset(structure, index)
             )
+        case .forceUnwrap(let value):
+            return .unwrapped(preparePlace(value, stableIndices: stableIndices), base: layout(of: value))
         case .subscriptGet(let base, let index):
             let place = preparePlace(base, stableIndices: stableIndices)
             if !stableIndices {
@@ -47,6 +50,11 @@ extension FunctionEmitter {
             body(slots)
         case .member(let base, let baseLayout, let offset):
             withRead(base, layout: baseLayout) { body($0.advanced(by: offset)) }
+        case .unwrapped(let base, let baseLayout):
+            withRead(base, layout: baseLayout) { optional in
+                emitUnwrapCheck(optional)
+                body(optional.advanced(by: .rawSlot))
+            }
         case .box(let box):
             let temporary = allocate(layout)
             for offset in 0..<layout.raw {
@@ -75,6 +83,11 @@ extension FunctionEmitter {
             body(slots)
         case .member(let base, let baseLayout, let offset):
             withAccess(base, layout: baseLayout, spansUserCode: spansUserCode) { body($0.advanced(by: offset)) }
+        case .unwrapped(let base, let baseLayout):
+            withAccess(base, layout: baseLayout, spansUserCode: spansUserCode) { optional in
+                emitUnwrapCheck(optional)
+                body(optional.advanced(by: .rawSlot))
+            }
         case .box(let box):
             let temporary = allocate(layout)
             for offset in 0..<layout.raw {

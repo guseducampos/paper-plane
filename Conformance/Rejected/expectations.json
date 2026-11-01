@@ -524,13 +524,13 @@
   {
     "file": "initializer-delegates-on-some-paths.swift",
     "code": "unsupportedSyntax",
-    "line": 6,
+    "line": 8,
     "swiftcAccepts": false
   },
   {
     "file": "initializer-delegates-after-field-write.swift",
     "code": "unsupportedSyntax",
-    "line": 6,
+    "line": 5,
     "swiftcAccepts": false
   },
   {
@@ -598,5 +598,41 @@
     "code": "ambiguous",
     "line": 2,
     "swiftcAccepts": false
+  },
+  {
+    "file": "di-index-reads-unassigned.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "di-index-calls-method.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "di-switch-break-skips.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "di-let-compound.swift",
+    "code": "immutableAssignment",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "di-let-append.swift",
+    "code": "immutableAssignment",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "brackets-hidden-by-comments.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
   }
 ]

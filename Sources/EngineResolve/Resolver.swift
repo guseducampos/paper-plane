@@ -56,11 +56,6 @@ enum DeferredCheck {
     case inferred(TypeRef, item: String, position: Int32)
 }
 
-struct InitializationState {
-    var unassigned: Set<String> = []
-    var maybeAssigned: Set<String> = []
-}
-
 struct PendingFieldDefault {
     let field: StructField
     let value: ExprSyntax
@@ -96,10 +91,6 @@ final class Resolver {
     var deferredChecks: [DeferredCheck] = []
     var deferredBodies: [DeferredBody] = []
     var initializerSelf: Variable?
-    var initialization = InitializationState()
-    var initializerLoopDepth = 0
-    var allowsPartialSelf = false
-    var isResolvingAssignmentTarget = false
     var signatures: Set<String> = []
     var pendingFieldDefaults: [PendingFieldDefault] = []
     var chainBases: [ObjectIdentifier: Expr] = [:]

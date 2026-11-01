@@ -22,35 +22,7 @@ extension FunctionEmitter {
     }
 
     func mayMutateRegisters(_ expression: Expr) -> Bool {
-        switch expression.kind {
-        case .integerLiteral, .floatLiteral, .boolLiteral, .stringLiteral, .nilLiteral, .variable,
-             .closure, .functionReference, .fieldDefault:
-            return false
-        case .defaultArgument(let value):
-            return mayMutateRegisters(value)
-        case .mutatingCall:
-            return true
-        case .builtin(let builtin, let arguments):
-            if case .arrayAppend = builtin { return true }
-            if case .arrayRemoveLast = builtin { return true }
-            return arguments.contains(where: mayMutateRegisters)
-        case .interpolation(let parts), .arrayLiteral(let parts), .structInit(_, let parts), .enumCase(_, _, let parts),
-             .call(_, let parts), .localCall(_, _, let parts):
-            return parts.contains(where: mayMutateRegisters)
-        case .closureCall(let callee, let parts):
-            return mayMutateRegisters(callee) || parts.contains(where: mayMutateRegisters)
-        case .field(let value, _), .isNil(let value, _), .negate(let value), .logicalNot(let value),
-             .forceUnwrap(let value), .optionalWrap(let value):
-            return mayMutateRegisters(value)
-        case .arithmetic(_, let left, let right), .comparison(_, let left, let right), .logicalAnd(let left, let right),
-             .logicalOr(let left, let right), .nilCoalesce(let left, let right), .optionalFallback(let left, let right),
-             .subscriptGet(let left, let right):
-            return mayMutateRegisters(left) || mayMutateRegisters(right)
-        case .ternary(let condition, let then, let otherwise):
-            return mayMutateRegisters(condition) || mayMutateRegisters(then) || mayMutateRegisters(otherwise)
-        case .optionalChain(let base, _, let body):
-            return mayMutateRegisters(base) || mayMutateRegisters(body)
-        }
+        expression.mutates { _ in true }
     }
 
     func operand(_ expression: Expr) -> Slots {
@@ -85,7 +57,7 @@ extension FunctionEmitter {
         return temporary
     }
 
-    private func emitUnwrapCheck(_ optional: Slots) {
+    func emitUnwrapCheck(_ optional: Slots) {
         let present = emitJump(.jumpIfTrue, optional.raw)
         emitOp(.trap, Int(TrapReason.nilUnwrap.rawValue))
         patch(present)
@@ -220,16 +192,17 @@ extension FunctionEmitter {
     }
 
     func evaluationOrder(of values: [Expr]) -> [Int] {
-        let explicit = values.indices.filter { !isDeferredDefault(values[$0]) }
-        guard explicit.count != values.count else { return explicit }
-        return explicit + values.indices.filter { isDeferredDefault(values[$0]) }
-    }
-
-    private func isDeferredDefault(_ value: Expr) -> Bool {
-        switch value.kind {
-        case .defaultArgument, .fieldDefault: true
-        default: false
+        var explicit: [Int] = []
+        var defaultArguments: [Int] = []
+        var initializerDefaults: [Int] = []
+        for (index, value) in values.enumerated() {
+            switch value.kind {
+            case .defaultArgument: defaultArguments.append(index)
+            case .fieldDefault: initializerDefaults.append(index)
+            default: explicit.append(index)
+            }
         }
+        return explicit + defaultArguments + initializerDefaults
     }
 
     private func emitOptionalChain(_ base: Expr, _ binding: Variable, _ body: Expr, into target: Slots) {
@@ -242,10 +215,10 @@ extension FunctionEmitter {
             emitWide(.loadInt, target.raw, 0)
             patch(end)
         }
-        if mayMutateRegisters(body) {
+        if body.mutates(where: { $0.rootVariable === binding }) {
             withAccess(preparePlace(base, stableIndices: true), layout: layout(of: base), spansUserCode: true, emitBranches)
         } else {
-            emitBranches(operand(base))
+            emitBranches(stableOperand(base, before: [body]))
         }
     }
 
