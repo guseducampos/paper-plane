@@ -98,6 +98,9 @@ final class Resolver {
     var expressionDepth = 0
     var typeDepth = 0
     var currentCasePosition: Int32 = 0
+    var importsSwiftUI = false
+    var viewStructs: [ObjectIdentifier: Int32] = [:]
+    var allowsViewBodyRead = false
     var pendingLabel: String?
 
     init(map: SourceMap) {
@@ -109,14 +112,16 @@ final class Resolver {
     }
 
     func run(_ tree: SourceFileSyntax) -> ResolvedProgram? {
+        findSwiftUIImport(in: tree)
         collectDeclarations(tree)
+        let rootView = makeRootView()
         main.body = statements(tree.statements, isTopLevel: true)
         var index = 0
         while index < deferredBodies.count {
             deferredBodies[index].run()
             index += 1
         }
-        return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings)
+        return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView)
     }
 
     func report(_ code: DiagnosticCode, at position: Int32, item: String, alternative: String? = nil) {

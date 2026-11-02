@@ -74,6 +74,7 @@ public struct Program: Sendable {
     public var globalRawSlots: Int
     public var globalRefSlots: Int
     public var globalVariables: Int
+    public var rootView: Int?
 
     public init(
         functions: [FunctionCode],
@@ -84,7 +85,8 @@ public struct Program: Sendable {
         entry: Int,
         globalRawSlots: Int,
         globalRefSlots: Int,
-        globalVariables: Int
+        globalVariables: Int,
+        rootView: Int? = nil
     ) {
         self.functions = functions
         self.rawConstants = rawConstants
@@ -95,5 +97,6 @@ public struct Program: Sendable {
         self.globalRawSlots = globalRawSlots
         self.globalRefSlots = globalRefSlots
         self.globalVariables = globalVariables
+        self.rootView = rootView
     }
 }

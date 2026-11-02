@@ -1,7 +1,10 @@
+import AppKit
 import CryptoKit
 import Engine
+import EngineSwiftUI
 import Foundation
 import Testing
+import ViewSnapshot
 
 struct ConformanceProgram: Sendable, CustomTestStringConvertible {
     let relativePath: String
@@ -42,10 +45,13 @@ enum ConformanceLayout {
     static let acceptedDirectory = conformanceRoot.appending(path: "Accepted")
     static let trappingDirectory = conformanceRoot.appending(path: "Trapping")
     static let rejectedDirectory = conformanceRoot.appending(path: "Rejected")
+    static let renderedDirectory = conformanceRoot.appending(path: "Rendered")
+    static let snapshotSource = repositoryRoot.appending(path: "Sources/ViewSnapshot/ViewSnapshot.swift")
     static let expectationsFile = rejectedDirectory.appending(path: "expectations.json")
 
     static let acceptedPrograms = programs(under: acceptedDirectory)
     static let trappingPrograms = programs(under: trappingDirectory)
+    static let renderedPrograms = programs(under: renderedDirectory)
     static let rejectedExpectations: [RejectedExpectation] = (try? loadRejectedExpectations()) ?? []
 
     static func loadRejectedExpectations() throws -> [RejectedExpectation] {
@@ -267,6 +273,27 @@ enum NativeCompiler {
         return binary
     }
 
+    static let snapshotDriver = "\n_ = writeSnapshot(of: ContentView(), toPath: CommandLine.arguments[1])\n"
+
+    static func compiledRenderer(source: String) async throws -> URL {
+        let snapshotSource = try String(contentsOf: ConformanceLayout.snapshotSource, encoding: .utf8)
+        let compiledSource = source + snapshotDriver
+        let directory = cacheDirectory(flavor: "rendered", source: snapshotSource + compiledSource)
+        let binary = directory.appending(path: "program")
+        if FileManager.default.fileExists(atPath: binary.path) {
+            return binary
+        }
+        try await semaphore.withPermit {
+            try await build(
+                source: compiledSource,
+                into: directory,
+                emittingSIL: false,
+                supportFiles: [ConformanceLayout.snapshotSource]
+            )
+        }
+        return binary
+    }
+
     static func swiftcAccepts(source: String) async throws -> Bool {
         let directory = cacheDirectory(flavor: "verdict", source: source)
         let verdict = directory.appending(path: "verdict")
@@ -285,7 +312,12 @@ enum NativeCompiler {
         return cacheRoot.appending(path: key)
     }
 
-    private static func build(source: String, into directory: URL, emittingSIL: Bool) async throws {
+    private static func build(
+        source: String,
+        into directory: URL,
+        emittingSIL: Bool,
+        supportFiles: [URL] = []
+    ) async throws {
         let fileManager = FileManager.default
         try fileManager.createDirectory(at: cacheRoot, withIntermediateDirectories: true)
         let staging = cacheRoot.appending(path: ".staging-\(UUID().uuidString)")
@@ -298,7 +330,7 @@ enum NativeCompiler {
         if emittingSIL {
             arguments.append("-emit-sil")
         }
-        arguments += ["main.swift", "-o", outputName]
+        arguments += ["main.swift"] + supportFiles.map(\.path) + ["-o", outputName]
         let output = try await ProcessRunner.run(
             executable: swiftcExecutable,
             arguments: arguments,
@@ -403,6 +435,11 @@ struct ConformanceCatalogTests {
         }
     }
 
+    @Test("rendered programs exist")
+    func renderedProgramsExist() {
+        #expect(!ConformanceLayout.renderedPrograms.isEmpty)
+    }
+
     @Test("trapping programs exist")
     func trappingProgramsExist() {
         #expect(!ConformanceLayout.trappingPrograms.isEmpty)
@@ -443,6 +480,44 @@ func acceptedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
         outputsMatch,
         "\(OutputComparison.difference(native: native.stdout, engine: Data(engine.output.utf8)))"
     )
+}
+
+func showsInk(_ image: Data) -> Bool {
+    guard let bitmap = NSBitmapImageRep(data: image) else { return false }
+    for y in 0..<bitmap.pixelsHigh {
+        for x in 0..<bitmap.pixelsWide {
+            if let color = bitmap.colorAt(x: x, y: y), color.brightnessComponent < 0.5 {
+                return true
+            }
+        }
+    }
+    return false
+}
+
+@MainActor
+@Test("Rendered program matches swiftc pixel for pixel", arguments: ConformanceLayout.renderedPrograms)
+func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
+    let source = try program.source()
+    let binary = try await NativeCompiler.compiledRenderer(source: source)
+    let imagePath = FileManager.default.temporaryDirectory
+        .appending(path: "dui-\(UUID().uuidString).png")
+    defer { try? FileManager.default.removeItem(at: imagePath) }
+    let native = try await ProcessRunner.run(executable: binary, arguments: [imagePath.path], timeout: 60)
+    #expect(native.exit == .exited(0), "swiftc build ended with \(native.exit)")
+    let nativeImage = try Data(contentsOf: imagePath)
+
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("engine rejected the program: \(runProgram(source: source).outcome.summary)")
+        return
+    }
+    guard case .rendered(let view) = evaluateRootView(compiled).outcome else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    let engineImage = try #require(snapshotPNG(of: InterpretedView(node: view)))
+    #expect(!nativeImage.isEmpty)
+    #expect(program.relativePath.hasSuffix("vstack-empty.swift") || showsInk(nativeImage), "the swiftc image is blank")
+    #expect(engineImage == nativeImage, "images differ: swiftc \(nativeImage.count) bytes, engine \(engineImage.count) bytes")
 }
 
 @Test("Trapping program traps like swiftc", arguments: ConformanceLayout.trappingPrograms)

@@ -18,6 +18,7 @@ public indirect enum TypeRef: Hashable {
     case structure(StructDecl)
     case enumeration(EnumDecl)
     case variable(TypeVariable)
+    case view
 }
 
 public final class StructField {

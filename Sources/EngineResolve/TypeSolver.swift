@@ -167,6 +167,7 @@ final class TypeSolver {
         case .bool: "Bool"
         case .string: "String"
         case .void: "Void"
+        case .view: "some View"
         case .array(let element): "[\(describe(element))]"
         case .optional(let wrapped): "\(describe(wrapped))?"
         case .function(let parameters, let result):

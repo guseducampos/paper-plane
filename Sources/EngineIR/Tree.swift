@@ -92,6 +92,12 @@ public enum Builtin {
     case stringHasSuffix
 }
 
+public enum ViewElement {
+    case localizedText
+    case verbatimText
+    case verticalStack
+}
+
 public indirect enum ExprKind {
     case integerLiteral(Int?, Double)
     case floatLiteral(Double)
@@ -127,6 +133,7 @@ public indirect enum ExprKind {
     case subscriptGet(Expr, Expr)
     case fieldDefault(StructField)
     case defaultArgument(Expr)
+    case view(ViewElement, [Expr])
 }
 
 public final class Expr {
@@ -195,11 +202,13 @@ public struct ResolvedProgram {
     public let main: FunctionDecl
     public let functions: [FunctionDecl]
     public let typeBindings: [TypeRef?]
+    public let rootView: FunctionDecl?
 
-    public init(main: FunctionDecl, functions: [FunctionDecl], typeBindings: [TypeRef?]) {
+    public init(main: FunctionDecl, functions: [FunctionDecl], typeBindings: [TypeRef?], rootView: FunctionDecl?) {
         self.main = main
         self.functions = functions
         self.typeBindings = typeBindings
+        self.rootView = rootView
     }
 
     public func resolved(_ type: TypeRef) -> TypeRef {

@@ -16,7 +16,7 @@ An interpreter, written in Swift, that runs agent-generated Swift and SwiftUI so
 - Rerun that script after every compiler update and every version bump, because the frameworks ship compiled `.swiftmodule` files built by one exact compiler. `COMPILER` in the framework folder records which one.
 - `Package.swift` does not read the filesystem to choose between them, because SwiftPM caches manifest results and would not notice a change.
 - Do not build these frameworks with library evolution. It makes parsing 14x slower, which breaks the 10 ms target.
-- Test with `swift test`. Run a program with `swift run dui run <file.swift>`, and check one with `swift run dui check <file.swift>`.
+- Test with `swift test`. Run a program with `swift run dui run <file.swift>`, check one with `swift run dui check <file.swift>`, and draw one with `swift run dui render <file.swift> <image.png>`.
 - Benchmark with `swift build -c release`, then `.build/release/dui bench <file.swift>`. `Benchmarks/README.md` lists the fixed programs and their baselines.
 
 ## Architecture
@@ -32,6 +32,8 @@ Source runs through five stages: parse, resolve, compile, run, bridge.
 Make each stage a separate SwiftPM target with one-way dependencies. The VM and bridges do not depend on SwiftSyntax.
 
 Generated bridge code is deterministic, comes from one regeneration command, and is never edited by hand.
+
+The root of a generated program is `struct ContentView: View`, which must be creatable with no arguments.
 
 ## Language contract
 

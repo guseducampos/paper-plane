@@ -105,6 +105,89 @@ func stepLimitStopsAProgramAtAnyStepQuantum(stepQuantum: Int) {
     #expect(result.output.isEmpty)
 }
 
+@Test(arguments: corpusPrograms("Rendered"))
+func renderingARootViewLeavesNoHeapObjects(program: URL) throws {
+    guard case .compiled(let compiled) = compileProgram(source: try load(program)) else {
+        Issue.record("\(program.lastPathComponent) was rejected")
+        return
+    }
+    let result = evaluateRootView(compiled)
+    guard case .rendered = result.outcome else {
+        Issue.record("\(program.lastPathComponent) did not render")
+        return
+    }
+    #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0), "\(program.lastPathComponent)")
+}
+
+@Test func aProgramWithoutContentViewHasNoRootView() throws {
+    guard case .compiled(let compiled) = compileProgram(source: "print(1)") else {
+        Issue.record("program was rejected")
+        return
+    }
+    let result = evaluateRootView(compiled)
+    guard case .noRootView = result.outcome else {
+        Issue.record("expected no root view")
+        return
+    }
+    #expect(result.output == "1\n")
+}
+
+@Test func aTrapWhileBuildingTheRootViewIsReported() throws {
+    let source = """
+    import SwiftUI
+
+    func title() -> String {
+        let names: [String] = []
+        return names[0]
+    }
+
+    struct ContentView: View {
+        var body: some View {
+            Text(title())
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let result = evaluateRootView(compiled)
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected a trap")
+        return
+    }
+    #expect(trap.line == 5)
+    #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func theRootViewLimitsApplyToTheBody() throws {
+    let source = """
+    import SwiftUI
+
+    func title() -> String {
+        var total = 0
+        while true { total = 1 }
+        return "never"
+    }
+
+    struct ContentView: View {
+        var body: some View {
+            Text(title())
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let result = evaluateRootView(compiled, limits: ResourceLimits(maximumSteps: 1000))
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected a trap")
+        return
+    }
+    #expect(trap.reason.contains("step limit"))
+}
+
 @Test func infiniteLoopStopsAtTheStepLimit() {
     let limits = ResourceLimits(maximumSteps: 10_000)
     let result = runProgram(source: "var x = 0\nwhile true { x += 1 }", limits: limits)

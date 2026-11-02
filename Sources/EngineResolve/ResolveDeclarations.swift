@@ -8,22 +8,35 @@ extension Resolver {
             if case .decl(let declaration) = item.item { return declaration }
             return nil
         }
-        declareNominalNames(declarations)
+        let declaredTypes = Set(declarations.compactMap { declaration -> String? in
+            declaration.as(StructDeclSyntax.self)?.name.text ?? declaration.as(EnumDeclSyntax.self)?.name.text
+        })
+        declareNominalNames(declarations, declaredTypes: declaredTypes)
         resolveNominalShapes(declarations)
         rejectInfiniteLayouts(declarations)
         declareFunctionSignatures(declarations)
         resolveFieldDefaults()
+        checkViewConformances()
     }
 
-    private func declareNominalNames(_ declarations: [DeclSyntax]) {
+    private func declareNominalNames(_ declarations: [DeclSyntax], declaredTypes: Set<String>) {
         for declaration in declarations {
             if let node = declaration.as(StructDeclSyntax.self) {
                 let name = node.name.text
+                let conformsToView = isViewConformance(node.inheritanceClause, declaredTypes: declaredTypes)
                 rejectUnsupportedModifiers(node.modifiers, allowing: [])
-                rejectNominalFeatures(node.genericParameterClause, node.inheritanceClause, node.attributes, position(of: node))
+                rejectNominalFeatures(
+                    node.genericParameterClause,
+                    conformsToView ? nil : node.inheritanceClause,
+                    node.attributes,
+                    position(of: node)
+                )
                 rejectDuplicateType(name, at: position(of: node))
                 let structure = StructDecl(name: name)
                 structs[name] = structure
+                if conformsToView {
+                    viewStructs[ObjectIdentifier(structure)] = position(of: node)
+                }
                 members[ObjectIdentifier(structure)] = NominalMembers()
             } else if let node = declaration.as(EnumDeclSyntax.self) {
                 let name = node.name.text
@@ -410,8 +423,9 @@ extension Resolver {
         }
         let function = FunctionDecl(name: identifier.identifier.text, position: at)
         let functionScope = Scope(parent: mainScope)
+        let isViewBody = isViewBody(function.name, annotation: annotation, owner: owner)
         do {
-            function.result = try resolveType(annotation)
+            function.result = isViewBody ? .view : try resolveType(annotation)
         } catch {
             function.result = solver.freshPoison()
         }
@@ -432,11 +446,22 @@ extension Resolver {
             statements = body.statements
         }
         deferredBodies.append(DeferredBody { [unowned self] in
-            resolveBody(of: function, statementsOf: statements, scope: functionScope)
+            if isViewBody {
+                resolveViewBody(of: function, statementsOf: statements, scope: functionScope)
+            } else {
+                resolveBody(of: function, statementsOf: statements, scope: functionScope)
+            }
         })
     }
 
-    func resolveBody(of function: FunctionDecl, statementsOf syntax: CodeBlockItemListSyntax, scope functionScope: Scope) {
+    private func isViewBody(_ name: String, annotation: TypeSyntax, owner: TypeRef) -> Bool {
+        guard name == "body", text(of: annotation) == "some View", case .structure(let structure) = owner else {
+            return false
+        }
+        return viewStructs[ObjectIdentifier(structure)] != nil
+    }
+
+    func withFunctionContext(_ function: FunctionDecl, scope functionScope: Scope, _ body: () -> Void) {
         let outerScope = scope
         let outerFunction = currentFunction
         let outerJumps = jumps
@@ -448,13 +473,19 @@ extension Resolver {
             currentFunction = outerFunction
             jumps = outerJumps
         }
-        let isInitializer = function.name == "init" && function.selfVariable != nil
-        function.body = functionBody(
-            syntax,
-            result: isInitializer ? .void : function.result,
-            position: function.position,
-            implicitReturn: !isInitializer
-        )
+        body()
+    }
+
+    func resolveBody(of function: FunctionDecl, statementsOf syntax: CodeBlockItemListSyntax, scope functionScope: Scope) {
+        withFunctionContext(function, scope: functionScope) {
+            let isInitializer = function.name == "init" && function.selfVariable != nil
+            function.body = functionBody(
+                syntax,
+                result: isInitializer ? .void : function.result,
+                position: function.position,
+                implicitReturn: !isInitializer
+            )
+        }
     }
 
     func functionBody(

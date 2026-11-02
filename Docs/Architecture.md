@@ -1,6 +1,6 @@
 # Architecture
 
-Dynamic UI runs agent-written Swift inside a host app with no compile step. Source moves through five stages. Four exist today; the bridge stage, which will render real SwiftUI, does not.
+Dynamic UI runs agent-written Swift inside a host app with no compile step. Source moves through five stages. The bridge stage, which renders real SwiftUI, covers `Text` and `VStack` so far.
 
 ## Pipeline
 
@@ -12,10 +12,10 @@ flowchart LR
     compile -->|"Program"| vm["EngineVM<br/>runs bytecode"]
     vm --> output["printed output"]
     vm --> trap["runtime trap"]
+    vm -->|"ViewNode"| bridge["EngineSwiftUI<br/>real SwiftUI views"]
     parse -. "rejected" .-> diagnostics["typed diagnostics"]
     resolve -. "rejected" .-> diagnostics
     compile -. "rejected" .-> diagnostics
-    vm -. "future" .-> bridge["Bridges<br/>SwiftUI, Charts"]
 ```
 
 Each stage hands the next one a simpler form, and the syntax tree is gone before anything runs. Nothing after `EngineResolve` depends on SwiftSyntax.
@@ -27,6 +27,9 @@ Arrows point from a target to what it depends on, as declared in `Package.swift`
 ```mermaid
 flowchart TD
     dui["dui"] --> engine["Engine"]
+    dui --> bridge["EngineSwiftUI"]
+    dui --> snapshot["ViewSnapshot"]
+    bridge --> engine
     engine --> parse["EngineParse"]
     engine --> resolve["EngineResolve"]
     engine --> compile["EngineCompile"]
@@ -57,7 +60,9 @@ flowchart TD
 | `EngineCompile` | `Program` bytecode from the typed tree | [README](../Sources/EngineCompile/README.md) |
 | `EngineVM` | `Machine`, which runs a `Program` | [README](../Sources/EngineVM/README.md) |
 | `Engine` | Public API over all stages | [README](../Sources/Engine/README.md) |
-| `dui` | Command-line tool: `run`, `check`, `bench` | [README](../Sources/dui/README.md) |
+| `EngineSwiftUI` | `InterpretedView`, which turns a `ViewNode` into SwiftUI | [README](../Sources/EngineSwiftUI/README.md) |
+| `ViewSnapshot` | PNGs of SwiftUI views for tests and `dui render` | [README](../Sources/ViewSnapshot/README.md) |
+| `dui` | Command-line tool: `run`, `check`, `bench`, `render` | [README](../Sources/dui/README.md) |
 | `EngineTests` | Heap, resume, limit and hostile-input tests | [README](../Tests/EngineTests/README.md) |
 | `ConformanceTests` | Differential tests against `swiftc` | [README](../Tests/ConformanceTests/README.md) |
 
@@ -75,7 +80,7 @@ SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds
 
 ## Not built yet
 
-- SwiftUI and Swift Charts bridges, and `@State`
-- Protocols, generics, result builders, classes
+- Most of the SwiftUI bridge, the Swift Charts bridge, and `@State`
+- Protocols and result builders in general, generics, classes. `View` and view builders are the only cases handled so far
 - `async`/`await` coroutines; pausing and resuming already exist in the VM
 - Incremental parsing for streaming

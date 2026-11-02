@@ -60,7 +60,8 @@ final class ModuleCompiler {
             entry: functionIndices[ObjectIdentifier(resolved.main)] ?? 0,
             globalRawSlots: globalLayout.raw,
             globalRefSlots: globalLayout.ref,
-            globalVariables: globalAccessIndices.count
+            globalVariables: globalAccessIndices.count,
+            rootView: resolved.rootView.map(index(of:))
         )
     }
 

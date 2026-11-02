@@ -1,6 +1,6 @@
 # ConformanceTests
 
-The definition of correct. Every program in `Conformance/Accepted`, `Trapping` and `Rejected` is run by the engine and compared with `swiftc`. A file directly under `Conformance/` is not scanned. See the [architecture overview](../../Docs/Architecture.md).
+The definition of correct. Every program in `Conformance/Accepted`, `Trapping`, `Rendered` and `Rejected` is run by the engine and compared with `swiftc`. A file directly under `Conformance/` is not scanned. See the [architecture overview](../../Docs/Architecture.md).
 
 ## What it builds
 
@@ -24,6 +24,7 @@ flowchart TD
 |---|---|
 | `Accepted/<area>/` | `swiftc` exits 0, the engine completes, and stdout is byte-identical |
 | `Trapping/` | Both trap, with identical stdout before the trap |
+| `Rendered/` | Both build `ContentView`, and their PNGs are byte-identical and not blank |
 | `Rejected/` | The engine refuses it with the expected code and line, and prints nothing |
 
 `Rejected/expectations.json` lists one entry per program with `file`, `code`, `line` and `swiftcAccepts`. It must match the files on disk exactly. `swiftcAccepts` is checked too, so the suite separates valid Swift outside the engine's scope from invalid Swift, and neither can go stale.
@@ -33,6 +34,7 @@ flowchart TD
 To compare any behavior with `swiftc`, add a file and run the suite. Do not run `swiftc` by hand.
 
 - Accepted or trapping: add a `.swift` file. It must compile as a single file with `-swift-version 6`.
+- Rendered: add a `.swift` file that declares `struct ContentView: View`. The harness adds the snapshot code when it compiles with `swiftc`.
 - Rejected: add a `.swift` file and an entry in `expectations.json`.
 
 ## Details

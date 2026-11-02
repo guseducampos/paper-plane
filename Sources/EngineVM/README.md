@@ -8,6 +8,7 @@ The stage that runs programs. It executes bytecode, owns the program's memory, a
 - `MachineStatus`: `completed`, `paused` or `trapped`.
 - `ResourceLimits`: steps, call depth and memory.
 - `HeapStatistics`: live objects and bytes, used by leak tests.
+- `ViewNode`: a view tree copied out of the VM for the bridge.
 
 ## How it works
 
@@ -48,6 +49,10 @@ flowchart LR
 - **Teardown:** `releaseAllValues` frees everything, and leak tests assert that nothing remains.
 - **Reference cycles:** these leak, as they do in compiled Swift.
 
+### Views
+
+`makeView` builds a view as a storage object whose `function` field holds its `ViewKind`, so views use the same reference counts and limits as everything else. `beginCall` runs another function after the program finishes, and `takeViewResult` copies the returned view into a `ViewNode` and releases it.
+
 ### Exclusive access
 
 A box or global under a mutating call carries an access flag. Touching it during that call traps, matching Swift's "simultaneous accesses" failure. Without this, a closure could read a value that was moved out for the call.
@@ -67,4 +72,5 @@ Arithmetic overflow, division by zero, bad indexes, nil unwraps and invalid conv
 ## Files
 
 - `Machine.swift`: the dispatch loop, stacks, frames, limits, value printing.
+- `ViewNode.swift`: the view tree handed to the bridge.
 - `Heap.swift`: object layouts, allocation, reference counting.

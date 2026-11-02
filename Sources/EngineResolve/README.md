@@ -32,6 +32,12 @@ Some checks must wait until types are final, such as whether `+` applies. These 
 
 When several functions match by label, each is tried speculatively. A trial records its bindings on a trail, then rolls them back and removes any diagnostics it produced. Viable candidates are scored, preferring default literal types and fewer optional promotions. A tie is an `ambiguous` diagnostic. A budget bounds the total number of trials.
 
+### Views
+
+With `import SwiftUI`, a struct can conform to `View`. Its `var body: some View` is resolved by `ResolveViews.swift`, which accepts only view expressions, so anything else is a diagnostic rather than a guess. The type `some View` exists only as the result of `body`. Views cannot be stored or passed around yet, because Swift gives each one a different concrete type that the engine does not model.
+
+`Text` follows Swift's overloads: a direct string literal is a localized key, while a variable or a call is shown as written. Forms where Swift's choice is hard to match, such as `Text(isOn ? "a" : "b")`, are rejected. A `struct ContentView: View` also gets a generated `rootView` function, which the host calls to build the tree.
+
 ### Operators
 
 `OperatorFolding.swift` folds SwiftSyntax's flat operator sequences with precedence climbing. We avoid `SwiftOperators` because folding a 555-line file with it took about 3.2 ms, a third of the 10 ms budget.
@@ -68,6 +74,7 @@ Expression depth 128, type depth 32, and 1024 elements in an operator sequence.
 - `ResolveExpressions.swift`: literals, members, operators, optional chains.
 - `ResolveCalls.swift`: calls, overloads, builtins, closures.
 - `ResolvePatterns.swift`: `switch` patterns.
+- `ResolveViews.swift`: `View` conformances, view builders and the root view.
 - `ResolveTypes.swift`: type syntax to `TypeRef`.
 - `OperatorFolding.swift`: operator precedence.
 - `InitializationFlow.swift`: definite initialization.

@@ -159,6 +159,43 @@ public final class Machine {
         return output
     }
 
+    public var rootViewFunction: Int? {
+        program.rootView
+    }
+
+    public func beginCall(function: Int) {
+        frames[0] = CallFrame(function: Int32(function), returnOffset: 0, rawBase: 0, refBase: 0)
+        depth = 0
+        savedOffset = 0
+        finished = false
+        ensureStack(raw: functions[function].rawSlots, ref: functions[function].refSlots)
+    }
+
+    public func takeViewResult() -> ViewNode? {
+        let result = refStack[0]
+        refStack[0] = nil
+        defer { heap.release(result) }
+        return viewNode(result)
+    }
+
+    private func viewNode(_ reference: Ref) -> ViewNode? {
+        guard reference != nil else { return nil }
+        let storage = storagePointer(reference)
+        let argument = storage.pointee.refs[0]
+        switch ViewKind(rawValue: Int(storage.pointee.function)) {
+        case .localizedText:
+            return .localizedText(stringValue(argument))
+        case .verbatimText:
+            return .verbatimText(stringValue(argument))
+        case .verticalStack:
+            let array = arrayPointer(argument)
+            let children = (0..<array.pointee.count).compactMap { viewNode(array.pointee.refs?[$0]) }
+            return .verticalStack(children)
+        case nil:
+            return nil
+        }
+    }
+
     private func ensureStack(raw: Int, ref: Int) {
         if raw > rawCapacity {
             let capacity = max(rawCapacity * 2, raw)
@@ -501,6 +538,18 @@ public final class Machine {
                 }
                 heap.release(refs[a])
                 refs[a] = closure
+                if heap.isOverLimit { return trapped(.memoryLimitExceeded, function: function, offset: pc - codeBase - 1) }
+            case .makeView:
+                let count = c >> ViewKind.argumentCountShift
+                let view = heap.makeStorage(function: Int32(c & ViewKind.kindMask), rawCount: 0, refCount: count)
+                let storage = storagePointer(view)
+                for index in 0..<count {
+                    let value = refs[b + index]
+                    retain(value)
+                    storage.pointee.refs[index] = value
+                }
+                heap.release(refs[a])
+                refs[a] = view
                 if heap.isOverLimit { return trapped(.memoryLimitExceeded, function: function, offset: pc - codeBase - 1) }
             case .newBox:
                 let box = heap.makeStorage(function: -1, rawCount: b, refCount: c)

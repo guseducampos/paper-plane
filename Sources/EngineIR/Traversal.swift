@@ -17,7 +17,7 @@ extension Expr {
              .functionReference, .fieldDefault:
             return []
         case .interpolation(let parts), .arrayLiteral(let parts), .structInit(_, let parts), .enumCase(_, _, let parts),
-             .call(_, let parts), .localCall(_, _, let parts), .builtin(_, let parts):
+             .call(_, let parts), .localCall(_, _, let parts), .builtin(_, let parts), .view(_, let parts):
             return parts
         case .mutatingCall(_, let target, let parts):
             return [target] + parts

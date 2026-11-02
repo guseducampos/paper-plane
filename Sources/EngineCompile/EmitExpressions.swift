@@ -165,6 +165,8 @@ extension FunctionEmitter {
             emit(value, into: target.advanced(by: .rawSlot))
         case .optionalChain(let base, let binding, let body):
             emitOptionalChain(base, binding, body, into: target)
+        case .view(let element, let parts):
+            emitView(element, parts, into: target.ref)
         case .arrayLiteral(let values):
             emitArrayLiteral(values, type: expression.type, into: target.ref)
         case .subscriptGet:
@@ -343,6 +345,22 @@ extension FunctionEmitter {
         }
         let captures = module.captureLayout(rawSources: rawSources, refSources: refSources)
         emitOp(.makeClosure, target, module.index(of: function), captures)
+    }
+
+    private func emitView(_ element: ViewElement, _ parts: [Expr], into target: Int) {
+        let base = allocate(Layout(raw: 0, ref: parts.count)).ref
+        for (index, part) in parts.enumerated() {
+            emit(part, into: Slots(raw: rawTop, ref: base + index))
+        }
+        emitOp(.makeView, target, base, viewKind(element).rawValue | parts.count << ViewKind.argumentCountShift)
+    }
+
+    private func viewKind(_ element: ViewElement) -> ViewKind {
+        switch element {
+        case .localizedText: .localizedText
+        case .verbatimText: .verbatimText
+        case .verticalStack: .verticalStack
+        }
     }
 
     private func emitInterpolation(_ parts: [Expr], into target: Int) {

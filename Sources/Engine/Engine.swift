@@ -9,6 +9,7 @@ import EngineVM
 @_exported import enum EngineDiagnostics.DiagnosticCode
 @_exported import struct EngineDiagnostics.SourceMap
 @_exported import struct EngineVM.ResourceLimits
+@_exported import enum EngineVM.ViewNode
 
 public struct RuntimeTrap: Sendable {
     public let reason: String
@@ -90,6 +91,59 @@ public func execute(_ compiled: CompiledProgram, limits: ResourceLimits = Resour
             )
         }
     }
+}
+
+public enum ViewOutcome: Sendable {
+    case rendered(ViewNode)
+    case noRootView
+    case trapped(RuntimeTrap)
+}
+
+public struct ViewResult: Sendable {
+    public let output: String
+    public let outcome: ViewOutcome
+    public let leftover: LeakReport
+}
+
+public func evaluateRootView(_ compiled: CompiledProgram, limits: ResourceLimits = ResourceLimits()) -> ViewResult {
+    let machine = Machine(program: compiled.program, limits: limits)
+    func finish(_ outcome: ViewOutcome) -> ViewResult {
+        let output = machine.takeOutput()
+        machine.releaseAllValues()
+        let statistics = machine.heapStatistics
+        return ViewResult(
+            output: output,
+            outcome: outcome,
+            leftover: LeakReport(liveObjects: statistics.liveObjects, liveBytes: statistics.liveBytes)
+        )
+    }
+    func runToEnd() -> RuntimeTrap? {
+        while true {
+            switch machine.run() {
+            case .paused:
+                continue
+            case .completed:
+                return nil
+            case .trapped(let trap):
+                let position = compiled.map.position(atUTF8Offset: trap.position)
+                return RuntimeTrap(reason: trap.reason.message, line: position.line)
+            }
+        }
+    }
+    if let trap = runToEnd() {
+        return finish(.trapped(trap))
+    }
+    guard let function = machine.rootViewFunction else {
+        return finish(.noRootView)
+    }
+    machine.beginCall(function: function)
+    if let trap = runToEnd() {
+        return finish(.trapped(trap))
+    }
+    guard let view = machine.takeViewResult() else {
+        return finish(.noRootView)
+    }
+    return finish(.rendered(view))
 }
 
 public struct LeakReport: Sendable, Equatable {

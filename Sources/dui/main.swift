@@ -1,3 +1,5 @@
+import EngineSwiftUI
+import ViewSnapshot
 import Engine
 import Foundation
 
@@ -84,9 +86,36 @@ func benchmark(_ path: String) -> Int32 {
     return 0
 }
 
+@MainActor
+func render(_ path: String, to imagePath: String) -> Int32 {
+    guard let source = readSource(path) else { return 2 }
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        return check(path)
+    }
+    let result = evaluateRootView(compiled)
+    print(result.output, terminator: "")
+    switch result.outcome {
+    case .rendered(let node):
+        guard writeSnapshot(of: InterpretedView(node: node), toPath: imagePath) else {
+            printError("could not write \(imagePath)")
+            return 1
+        }
+        return 0
+    case .noRootView:
+        printError("\(path) has no struct ContentView: View")
+        return 1
+    case .trapped(let trap):
+        printError("\(path):\(trap.line): trap: \(trap.reason)")
+        return 1
+    }
+}
+
 let arguments = CommandLine.arguments
+if arguments.count == 4, arguments[1] == "render" {
+    exit(MainActor.assumeIsolated { render(arguments[2], to: arguments[3]) })
+}
 guard arguments.count == 3 else {
-    printError("usage: dui run|check|bench <file.swift>")
+    printError("usage: dui run|check|bench <file.swift>, or dui render <file.swift> <image.png>")
     exit(2)
 }
 

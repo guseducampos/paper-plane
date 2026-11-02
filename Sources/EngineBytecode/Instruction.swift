@@ -88,6 +88,7 @@ public enum Opcode: UInt16, Sendable {
     case arrayContainsRaw
     case arrayContainsDouble
     case arrayContainsString
+    case makeView
     case extended
 
     case concat
@@ -133,6 +134,15 @@ public struct Instruction: Sendable {
             c = UInt16(truncatingIfNeeded: bits >> 16)
         }
     }
+}
+
+public enum ViewKind: Int, Sendable {
+    case localizedText
+    case verbatimText
+    case verticalStack
+
+    public static let argumentCountShift = 8
+    public static let kindMask = (1 << argumentCountShift) - 1
 }
 
 public enum TrapReason: UInt16, Sendable, CaseIterable {

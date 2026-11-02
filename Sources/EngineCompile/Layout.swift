@@ -52,7 +52,7 @@ final class LayoutTable {
         switch program.resolved(type) {
         case .int, .double, .bool:
             .rawSlot
-        case .string, .array, .function:
+        case .string, .array, .function, .view:
             .refSlot
         case .void, .variable:
             .empty

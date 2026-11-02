@@ -22,6 +22,7 @@ flowchart TD
 |---|---|
 | Heap | Every accepted program ends with zero live objects, except `self-referencing-closure.swift`, which forms a real cycle |
 | Resume | Pausing at quantums 1 and 3 across accepted and trapping programs changes neither output nor outcome. Quantums from -1 to 2 run each call once, and the step limit stops a program at any quantum |
+| Views | Building a root view leaves nothing allocated, and traps and step limits while building it are reported |
 | Limits | Infinite loops, unbounded recursion, allocation, string growth and printed output |
 | Caller stack | Compiling deep source from a 64 KB thread, which overflows without the compile thread |
 | Hostile input | Operator chains, postfix chains, deep nesting, long `else if` chains, bracket nests, types and defaults that expand exponentially |
