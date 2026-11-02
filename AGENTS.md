@@ -17,7 +17,7 @@ An interpreter, written in Swift, that runs agent-generated Swift and SwiftUI so
 - `Package.swift` does not read the filesystem to choose between them, because SwiftPM caches manifest results and would not notice a change.
 - Do not build these frameworks with library evolution. It makes parsing 14x slower, which breaks the 10 ms target.
 - Test with `swift test`. Run a program with `swift run dui run <file.swift>`, and check one with `swift run dui check <file.swift>`.
-- Benchmark with `swift build -c release`, then `.build/release/dui bench <file.swift>`.
+- Benchmark with `swift build -c release`, then `.build/release/dui bench <file.swift>`. `Benchmarks/README.md` lists the fixed programs and their baselines.
 
 ## Architecture
 
@@ -110,7 +110,7 @@ Generated code is brand-neutral and uses semantic values such as `.font(.title2)
 
 - `Docs/Architecture.md` is the overview, and each target has a `README.md` with a diagram. Update them in the same commit when a target's responsibilities, limits or files change. A new target gets a README, excluded from the target in `Package.swift`.
 - Commit each meaningful piece of work as it lands, so the history stays easy to follow.
-- After each meaningful piece of work, run a code review in a sub-agent and act on what it finds. Reviewers record suspected divergences as conformance programs and report what `swift test` shows.
+- Follow the `coding-round` skill in `.claude/skills/coding-round` for every round of code changes. Its review runs in a read-only sub-agent that reports suspected divergences as programs. The author adds them to `Conformance/` and runs `swift test`.
 - Do not write comments in code. Make intent clear through naming, small functions and structure. Leave existing comments alone unless a change makes them wrong.
 - Existing interpreters such as Kiln and SwiftScript, and Bitrig's writeups, are reference material, not dependencies.
-- Keep this file the only project instruction file. Claude Code skips `AGENTS.md` when a `CLAUDE.md` or `CLAUDE.local.md` is present.
+- Keep project rules in this file and workflow steps in the `coding-round` skill. Do not add a `CLAUDE.md` or `CLAUDE.local.md`, because Claude Code skips `AGENTS.md` when one is present.
