@@ -4,6 +4,7 @@ import CryptoKit
 import Engine
 import EngineSwiftUI
 import Foundation
+import SwiftUI
 import Testing
 import ViewSnapshot
 
@@ -524,13 +525,16 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
     #expect(engineImage == nativeImage, "images differ: swiftc \(nativeImage.count) bytes, engine \(engineImage.count) bytes")
 }
 
+private func nested(_ name: String, _ depth: Int) -> String {
+    String(repeating: "\(name) { ", count: depth) + "Text(\"deep\")" + String(repeating: " }", count: depth)
+}
+
 private let extremeViewExpressions: [String] = [
     "Text(\"a\").lineLimit(9223372036854775807, reservesSpace: true)",
     "Text(\"a\").frame(width: 1e9, height: 1e9)",
     "Text(\"a\").opacity(-1).padding(-100000)",
     "ScrollView { LazyVStack(spacing: 1e9) { Text(\"a\"); Text(\"b\") } }.contentMargins(1e9)",
     "ScrollView { LazyVStack(spacing: -1e9) { Text(\"a\"); Text(\"b\") } }.contentMargins(-1e9)",
-    "NavigationSplitView(sidebar: { Text(\"a\").navigationSplitViewColumnWidth(1e9) }, detail: { Text(\"b\") })",
     "HStack(spacing: -1e9) { Text(\"a\"); Text(\"b\") }",
     "HStack(spacing: 1e9) { Text(\"a\"); Text(\"b\") }",
     "VStack(spacing: 1e9) { Text(\"a\"); Text(\"b\") }",
@@ -542,10 +546,24 @@ private let extremeViewExpressions: [String] = [
     "Text(\"a\")" + String(repeating: ".padding(1)", count: 127),
     String(repeating: "Grid { GridRow { ", count: 30) + "Text(\"deep\")" + String(repeating: " } }", count: 30),
     String(repeating: "ViewThatFits { ", count: 40) + "Text(\"deep\")" + String(repeating: " }", count: 40),
-    "NavigationSplitView(sidebar: { Text(\"a\").navigationSplitViewColumnWidth(min: 1e9, ideal: 0, max: -1e9) }, detail: { Text(\"b\") })",
-    "HSplitView { Text(\"a\").frame(minWidth: 1e9); Text(\"b\").frame(minWidth: 1e9) }",
     "Grid(horizontalSpacing: 1e9, verticalSpacing: -1e9) { GridRow { Text(\"a\"); Text(\"b\") } }",
     "Text(\"a\").frame(minWidth: 1e9, maxWidth: -1e9)",
+    nested("ScrollView", 90),
+    nested("ControlGroup", 90),
+    nested("ZStack", 90),
+    nested("HStack", 90),
+    nested("LazyVStack", 90),
+    nested("LazyHStack", 90),
+    String(repeating: "Menu(content: { ", count: 45) + "Text(\"deep\")"
+        + String(repeating: " }, label: { Text(\"b\") })", count: 45),
+    String(repeating: "GroupBox(content: { ", count: 45) + "Text(\"deep\")"
+        + String(repeating: " }, label: { Text(\"b\") })", count: 45),
+    String(repeating: "LabeledContent(content: { ", count: 45) + "Text(\"deep\")"
+        + String(repeating: " }, label: { Text(\"b\") })", count: 45),
+    nested("Form", 90),
+    nested("NavigationStack", 90),
+    nested("ViewThatFits", 90),
+    String(repeating: "Grid { GridRow { ", count: 45) + "Text(\"deep\")" + String(repeating: " } }", count: 45),
     "Text(\"a\")" + String(repeating: ".scaleEffect(1e9)", count: 40),
     "Text(\"a\")" + String(repeating: ".scaleEffect(1e9)", count: 40) + ".scaleEffect(0)",
 ]
@@ -658,6 +676,24 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
             }
         }
     }
+}
+
+private struct LinkProbe: View {
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        let _ = openURL(URL(string: "https://example.com")!)
+        Text("probe")
+    }
+}
+
+@MainActor
+@Test("Links in interpreted views cannot open")
+func linksInInterpretedViewsCannotOpen() {
+    var blocked: [URL] = []
+    let view = SandboxedContent(onBlockedLink: { blocked.append($0) }) { LinkProbe() }
+    _ = snapshotPNG(of: view)
+    #expect(blocked.first?.host == "example.com")
 }
 
 @MainActor

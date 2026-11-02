@@ -117,7 +117,7 @@ extension Resolver {
             magnitude = UInt(digits)
         }
         guard let unsignedValue = magnitude.map(Double.init) ?? Double(digits) else {
-            throw failure(.unsupportedSyntax, at: at, item: "number \(digits) is too large", alternative: "write it in decimal")
+            throw failure(.unsupportedSyntax, at: at, item: "number \(digits) is too large", alternative: "write it in decimal or hexadecimal")
         }
         let doubleValue = unsignedValue * (negated ? -1 : 1)
         var intValue: Int?
@@ -230,7 +230,11 @@ extension Resolver {
         if node.argumentNames != nil {
             throw failure(.unsupportedSyntax, at: at, item: "compound name \(text(of: node))")
         }
-        switch lookup(name) {
+        let found = lookup(name)
+        if isFileScopeOrMissing(found) {
+            try rejectGlobalShadowedByViewMember(name, at: at)
+        }
+        switch found {
         case .variable(let variable):
             recordUse(of: variable)
             return Expr(.variable(variable), type: variable.type, position: at)

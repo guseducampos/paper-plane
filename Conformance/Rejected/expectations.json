@@ -1150,5 +1150,23 @@
     "code": "unsupportedSyntax",
     "line": 1,
     "swiftcAccepts": true
+  },
+  {
+    "file": "huge-binary-literal.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "global-function-named-like-a-view-member.swift",
+    "code": "ambiguous",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "global-variable-named-like-a-view-member.swift",
+    "code": "ambiguous",
+    "line": 7,
+    "swiftcAccepts": false
   }
 ]

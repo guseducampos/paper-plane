@@ -6,8 +6,14 @@ private func kindCase(_ kind: ParameterKind) -> String {
     ".\(kind.rawValue)"
 }
 
-public func writeAPITable(_ entries: [APIEntry], concreteMethods: [String: [String]]) -> String {
-    var output = "let swiftUIConcreteMethods: [String: Set<String>] = [\n"
+public func writeAPITable(
+    _ entries: [APIEntry],
+    concreteMethods: [String: [String]],
+    viewMemberNames: [String] = []
+) -> String {
+    let members = viewMemberNames.map { "\"\($0)\"" }.joined(separator: ", ")
+    var output = "let swiftUIViewMemberNames: Set<String> = [\(members)]\n\n"
+    output += "let swiftUIConcreteMethods: [String: Set<String>] = [\n"
     for type in concreteMethods.keys.sorted() {
         let names = (concreteMethods[type] ?? []).map { "\"\($0)\"" }.joined(separator: ", ")
         output += "    \"\(type)\": [\(names)],\n"

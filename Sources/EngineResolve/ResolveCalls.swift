@@ -53,7 +53,11 @@ extension Resolver {
     }
 
     private func namedCall(_ name: String, _ callArguments: CallArguments, expected: TypeRef?, at: Int32) throws -> Expr {
-        switch lookup(name) {
+        let found = lookup(name)
+        if isFileScopeOrMissing(found) {
+            try rejectGlobalShadowedByViewMember(name, at: at)
+        }
+        switch found {
         case .variable(let variable):
             recordUse(of: variable)
             if let function = variable.localFunction {
@@ -86,6 +90,14 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: at, item: "view \(name) outside a view builder", alternative: "write it inside var body")
         }
         return try builtinFunction(name, callArguments, at: at)
+    }
+
+    func isFileScopeOrMissing(_ found: NameLookup?) -> Bool {
+        switch found {
+        case .variable(let variable): variable.isFileScope
+        case .selfMember: false
+        case nil: true
+        }
     }
 
     private func builtinFunction(_ name: String, _ callArguments: CallArguments, at: Int32) throws -> Expr {

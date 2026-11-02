@@ -23,6 +23,17 @@ extension Resolver {
         return text(of: inherited.type) == "View"
     }
 
+    func rejectGlobalShadowedByViewMember(_ name: String, at: Int32) throws {
+        guard swiftUIViewMemberNames.contains(name) else { return }
+        var function: FunctionDecl? = currentFunction
+        while let current = function {
+            if case .structure(let structure)? = current.selfVariable?.type, viewStructs[ObjectIdentifier(structure)] != nil {
+                throw failure(.ambiguous, at: at, item: "\(name) means the View member here, not the global", alternative: "rename the global")
+            }
+            function = current.parent
+        }
+    }
+
     func checkViewConformances() {
         for (identifier, at) in viewStructs {
             guard let table = members[identifier] else { continue }

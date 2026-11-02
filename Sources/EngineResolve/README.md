@@ -40,6 +40,8 @@ Overloads are matched by labels and argument kinds. If an unsupported generic ov
 
 String arguments follow Swift's overloads: a direct string literal prefers a `LocalizedStringKey` parameter, while a variable, a member, or a call of a named function uses the `String` one. Forms where Swift's choice is hard to match, such as `Text(isOn ? "a" : "b")`, are rejected. A `struct ContentView: View` also gets a generated `rootView` function, which the host calls to build the tree.
 
+A global named like a `View` member, such as a function called `tag`, is rejected when used inside a view, because Swift would resolve that name to the member. `Generated/SwiftUIAPI.swift` lists every such name.
+
 ### Access
 
 `private` is enforced. A private field, computed property, method or initializer can be used only inside its type, including from closures, local functions and field defaults there. Inaccessible overloads are removed before selection. A memberwise initializer stays usable outside as long as the call passes no private field and every private field has a default. `private(set)` is rejected, because reads and writes would need separate rules.

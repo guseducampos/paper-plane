@@ -20,6 +20,8 @@ flowchart LR
 
 Generated views pass through `AnyView`, which is simpler than a type with hundreds of cases. Its effect on SwiftUI identity has not been tested yet, because no program has state.
 
+`InterpretedView` wraps everything in `SandboxedContent`, which discards `openURL` actions, so a Markdown link in `Text` cannot open anything. Opening a URL has to go through a capability.
+
 SwiftUI still does all layout and drawing. The tree is rebuilt only once for now.
 
 ## Files

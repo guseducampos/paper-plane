@@ -45,6 +45,7 @@ public struct APIEntry: Sendable, Equatable {
     public var isCallable: Bool {
         !isUnderSameTypeRequirement
             && parameters.allSatisfy { ($0.isSupported || $0.defaultText != nil) && $0.label?.hasPrefix("_") != true }
+            && !parameters.contains { $0.isSupported && $0.isOptional && $0.defaultText != nil && $0.defaultText != "nil" }
     }
 
     var signature: String {
@@ -55,7 +56,15 @@ public struct APIEntry: Sendable, Equatable {
 
 private let minimumMajorVersion = 14
 private let softDeprecationVersion = "100000"
-private let excludedViewTypes: Set<String> = ["RenameButton", "SettingsLink"]
+private let excludedViewTypes: Set<String> = [
+    "ContentUnavailableView",
+    "HSplitView",
+    "NavigationSplitView",
+    "NavigationView",
+    "RenameButton",
+    "SettingsLink",
+    "VSplitView",
+]
 private let excludedModifierPrefixes = [
     "gridCellColumns",
     "interactiveDismissDisabled",
@@ -225,6 +234,7 @@ public struct InterfaceReader {
     private var pendingProtocols: [ProtocolDeclSyntax] = []
     public private(set) var entries: [APIEntry] = []
     public private(set) var concreteMethods: [String: [String]] = [:]
+    public private(set) var viewMemberNames: [String] = []
 
     public init() {}
 
@@ -244,6 +254,7 @@ public struct InterfaceReader {
         findViewTypes()
         collectEntries()
         collectConcreteMethods()
+        collectViewMemberNames()
         entries = uniqueSortedEntries()
     }
 
@@ -317,6 +328,20 @@ public struct InterfaceReader {
             if result.hasPrefix("some "), result != "some View" { return nil }
             return node.name.text
         }
+    }
+
+    private mutating func collectViewMemberNames() {
+        var names = Set<String>()
+        for node in pendingExtensions where trimmed(node.extendedType) == "View" {
+            for member in flattenedMembers(node.memberBlock) {
+                if let method = member.as(FunctionDeclSyntax.self), isPublic(method.modifiers) {
+                    names.insert(method.name.text)
+                } else if let property = member.as(VariableDeclSyntax.self), isPublic(property.modifiers) {
+                    names.formUnion(property.bindings.map { trimmed($0.pattern) })
+                }
+            }
+        }
+        viewMemberNames = names.sorted()
     }
 
     private mutating func collectConcreteMethods() {

@@ -216,6 +216,16 @@ func availableDeclarationsAreKept(attribute: String) {
     }
 }
 
+@Test func anOptionalWithARealDefaultIsNotCallable() {
+    let found = entries("""
+    extension View {
+      public func glow(_ amount: CGFloat? = 16) -> some View
+      public func glow(_ text: String) -> some View
+    }
+    """)
+    #expect(found.filter(\.isCallable).count == 1)
+}
+
 @Test func someParametersAreTreatedAsGeneric() {
     let found = entries("""
     extension View {

@@ -2,6 +2,6 @@ import SwiftUI
 
 struct ContentView: View {
     var body: some View {
-        ContentUnavailableView(label: { Text("Nothing") })
+        Text("[Sign in](https://example.com)")
     }
 }

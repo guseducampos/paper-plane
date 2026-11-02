@@ -62,6 +62,7 @@ Treat every program as untrusted, since model output can be shaped by prompt inj
 - Grants are per program, and network grants are limited to an allowlist of domains, because location and network together can exfiltrate data.
 - Enforce limits on steps, call depth and memory. No input may crash the host or hang the main thread.
 - Paths reachable from program input do not use force unwraps, `try!` or `fatalError`. Malformed programs surface as diagnostics.
+- Interpreted views cannot open URLs. `SandboxedContent` discards every `openURL` action, including Markdown links in `Text`.
 - Apple's frameworks can crash on bad values, so generated APIs are not trusted. Every callable API with a number parameter is run with extreme values in a conformance test, computed `Double` and `CGFloat` view arguments beyond ±1e9 trap in the VM, literals beyond it are rejected, and an API that still crashes joins the generator's safety list.
 
 ## Performance
@@ -108,6 +109,7 @@ Generated code is brand-neutral and uses semantic values such as `.font(.title2)
 - SwiftPM's prebuilt SwiftSyntax applies only to macro targets, so it does not help engine targets. Do not link the toolchain's `lib/swift/host` libraries, because they are absent on machines without Xcode.
 - The framework script relies on `swift build --build-system native`, which SwiftPM has deprecated. Expect to port it when that option is removed.
 - Debug-build timings are not benchmark data.
+- SwiftUI decides when and how often `body` and view closures run, so side effects there are not comparable with `swiftc`. `print` in `Menu`, `GroupBox` and `contextMenu` closures gives different output. Nothing rejects this yet, and rendered programs avoid it.
 - Keep rarely used work out of the `run` dispatch loop, in non-inlined functions. A larger `makeView` inside the loop slowed the VM by about 10%.
 - Small edits to `Machine.swift` can change VM speed by about 20% for reasons not yet understood, even removing an unused parameter. Run the VM benchmark after every change to that file. `Sources/EngineVM/README.md` lists the known cases.
 - A trapping Swift program loses buffered `print` output when stdout is not a terminal. The conformance harness turns buffering off, so compare trap output through it and not through shell redirection.

@@ -10,6 +10,31 @@ public struct InterpretedView: View {
     }
 
     public var body: some View {
+        SandboxedContent { NodeView(node: node) }
+    }
+}
+
+public struct SandboxedContent<Content: View>: View {
+    private let onBlockedLink: @MainActor (URL) -> Void
+    private let content: Content
+
+    public init(onBlockedLink: @escaping @MainActor (URL) -> Void = { _ in }, @ViewBuilder content: () -> Content) {
+        self.onBlockedLink = onBlockedLink
+        self.content = content()
+    }
+
+    public var body: some View {
+        content.environment(\.openURL, OpenURLAction { url in
+            onBlockedLink(url)
+            return .discarded
+        })
+    }
+}
+
+struct NodeView: View {
+    let node: ViewNode
+
+    var body: some View {
         renderView(node)
     }
 }
@@ -19,7 +44,7 @@ struct ChildViews: View {
 
     var body: some View {
         ForEach(nodes.indices, id: \.self) { index in
-            InterpretedView(node: nodes[index])
+            NodeView(node: nodes[index])
         }
     }
 }
