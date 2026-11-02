@@ -104,7 +104,7 @@ Generated code is brand-neutral and uses semantic values such as `.font(.title2)
 
 ## Gotchas
 
-- Tests must not overload the machine. Snapshots share one offscreen window, because creating a window for each draw goes through `WindowServer`, and thousands of them froze the whole display. The sweep has a draw budget, and values are sampled, not exhausted.
+- Tests must not overload the machine. Snapshots share one offscreen window, because creating a window for each draw goes through `WindowServer`, and thousands of them froze the whole display. The sweep has a budget of 5,000 draws, and values are sampled, not exhausted. Keep it counting real draws.
 - Force a light appearance and an opaque background in rendered test snapshots. In dark mode, primary text is white and disappears on a transparent background, which looks like a rendering failure.
 - With the frameworks, a clean release build takes seconds. Building from source takes about three minutes.
 - SwiftPM's prebuilt SwiftSyntax applies only to macro targets, so it does not help engine targets. Do not link the toolchain's `lib/swift/host` libraries, because they are absent on machines without Xcode.

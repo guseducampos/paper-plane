@@ -29,6 +29,8 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 ## Valid Swift still refused
 
 - Static functions such as `.system(size:)`, chained values such as `Color.red.opacity(0.5)`, values stored in variables, `nil`, arrays such as `[.top, .bottom]`, ternaries, and backticked names.
-- `Color.primary`, `Color.secondary` and `Color.accentColor` on `ShapeStyle` parameters.
+- `Color.primary`, `Color.secondary` and `Color.accentColor` on `ShapeStyle` parameters, while `.tint(Color.primary)` is accepted through the `Color?` overload.
+- Implicit styles that are not colors, such as `.foregroundStyle(.secondary)`, which is common.
+- `.dynamicTypeSize(.large)` and `.transition(.opacity)`, where a generic overload blocks the match.
 - `Color` written directly as a view.
 - `private(set)`, `var` globals read from `body`, and private members in parameter defaults.

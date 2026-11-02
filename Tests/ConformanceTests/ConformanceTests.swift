@@ -526,11 +526,9 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
     #expect(engineImage == nativeImage, "images differ: swiftc \(nativeImage.count) bytes, engine \(engineImage.count) bytes")
 }
 
-private let defaultSweepDraws = 1000
-
-private func maximumSweepDraws() -> Int {
-    ProcessInfo.processInfo.environment["DUI_SWEEP_DRAWS"].flatMap(Int.init) ?? defaultSweepDraws
-}
+private let maximumSweepDraws = 5000
+private let drawsPerValue = 1
+private let drawsPerNumberStyle = 3
 
 private func sampledValues(_ names: [String]) -> [ViewArgument] {
     let last = max(names.count - 1, 0)
@@ -659,7 +657,7 @@ private func node(
 @MainActor
 @Test("Every generated API with a number survives extreme values")
 func everyGeneratedAPISurvivesExtremeNumbers() throws {
-    var remainingDraws = maximumSweepDraws()
+    var remainingDraws = maximumSweepDraws
     let sdk = try xcrunSDKPath()
     var reader = InterfaceReader()
     reader.read(frameworkInterfaces(sdk: sdk).compactMap { try? String(contentsOfFile: $0, encoding: .utf8) })
@@ -682,11 +680,12 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
             default: values = []
             }
             for value in values {
-                guard remainingDraws > 0 else {
-                    #expect(maximumSweepDraws() < defaultSweepDraws, "the sweep ran out of draws before it finished")
+                let cost = parameter.kind == .value ? drawsPerValue : drawsPerNumberStyle * sweepStyles.count
+                guard remainingDraws >= cost else {
+                    Issue.record("the sweep ran out of draws at \(entry.owner).\(entry.name)")
                     return
                 }
-                remainingDraws -= 1
+                remainingDraws -= cost
                 if parameter.kind == .value {
                     autoreleasepool {
                         let swept = node(index, entry, label: label, replacing: position, with: value)
