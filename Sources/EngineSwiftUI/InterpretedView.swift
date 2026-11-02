@@ -2,15 +2,35 @@ import EngineVM
 import Foundation
 import SwiftUI
 
+public struct DesignTokens: Sendable {
+    public var fonts: [String: Font]
+    public var colors: [String: Color]
+
+    public init(fonts: [String: Font] = [:], colors: [String: Color] = [:]) {
+        self.fonts = fonts
+        self.colors = colors
+    }
+
+    func font(_ name: String) -> Font? {
+        fonts[name]
+    }
+
+    func color(_ name: String) -> Color? {
+        colors[name]
+    }
+}
+
 public struct InterpretedView: View {
     let node: ViewNode
+    let tokens: DesignTokens
 
-    public init(node: ViewNode) {
+    public init(node: ViewNode, tokens: DesignTokens = DesignTokens()) {
         self.node = node
+        self.tokens = tokens
     }
 
     public var body: some View {
-        SandboxedContent { NodeView(node: node) }
+        SandboxedContent { NodeView(node: node, tokens: tokens) }
     }
 }
 
@@ -33,18 +53,20 @@ public struct SandboxedContent<Content: View>: View {
 
 struct NodeView: View {
     let node: ViewNode
+    let tokens: DesignTokens
 
     var body: some View {
-        renderView(node)
+        renderView(node, tokens)
     }
 }
 
 struct ChildViews: View {
     let nodes: [ViewNode]
+    let tokens: DesignTokens
 
     var body: some View {
         ForEach(nodes.indices, id: \.self) { index in
-            NodeView(node: nodes[index])
+            NodeView(node: nodes[index], tokens: tokens)
         }
     }
 }

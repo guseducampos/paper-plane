@@ -2,7 +2,7 @@ import EngineVM
 import Foundation
 import SwiftUI
 
-func value_AccessibilityChildBehavior(_ id: Int) -> AccessibilityChildBehavior {
+func value_AccessibilityChildBehavior(_ id: Int, _ tokens: DesignTokens) -> AccessibilityChildBehavior {
     switch id {
     case 1: return AccessibilityChildBehavior.contain
     case 2: return AccessibilityChildBehavior.ignore
@@ -10,7 +10,7 @@ func value_AccessibilityChildBehavior(_ id: Int) -> AccessibilityChildBehavior {
     }
 }
 
-func value_AccessibilityHeadingLevel(_ id: Int) -> AccessibilityHeadingLevel {
+func value_AccessibilityHeadingLevel(_ id: Int, _ tokens: DesignTokens) -> AccessibilityHeadingLevel {
     switch id {
     case 1: return AccessibilityHeadingLevel.h2
     case 2: return AccessibilityHeadingLevel.h3
@@ -22,7 +22,7 @@ func value_AccessibilityHeadingLevel(_ id: Int) -> AccessibilityHeadingLevel {
     }
 }
 
-func value_AccessibilityTextContentType(_ id: Int) -> AccessibilityTextContentType {
+func value_AccessibilityTextContentType(_ id: Int, _ tokens: DesignTokens) -> AccessibilityTextContentType {
     switch id {
     case 1: return AccessibilityTextContentType.fileSystem
     case 2: return AccessibilityTextContentType.messaging
@@ -35,7 +35,7 @@ func value_AccessibilityTextContentType(_ id: Int) -> AccessibilityTextContentTy
     }
 }
 
-func value_Alignment(_ id: Int) -> Alignment {
+func value_Alignment(_ id: Int, _ tokens: DesignTokens) -> Alignment {
     switch id {
     case 1: return Alignment.bottomLeading
     case 2: return Alignment.bottomTrailing
@@ -55,7 +55,7 @@ func value_Alignment(_ id: Int) -> Alignment {
     }
 }
 
-func value_AlternatingRowBackgroundBehavior(_ id: Int) -> AlternatingRowBackgroundBehavior {
+func value_AlternatingRowBackgroundBehavior(_ id: Int, _ tokens: DesignTokens) -> AlternatingRowBackgroundBehavior {
     switch id {
     case 1: return AlternatingRowBackgroundBehavior.disabled
     case 2: return AlternatingRowBackgroundBehavior.enabled
@@ -63,13 +63,13 @@ func value_AlternatingRowBackgroundBehavior(_ id: Int) -> AlternatingRowBackgrou
     }
 }
 
-func value_Angle(_ id: Int) -> Angle {
+func value_Angle(_ id: Int, _ tokens: DesignTokens) -> Angle {
     switch id {
     default: return Angle.zero
     }
 }
 
-func value_Animation(_ id: Int) -> Animation {
+func value_Animation(_ id: Int, _ tokens: DesignTokens) -> Animation {
     switch id {
     case 1: return Animation.bouncy
     case 2: return Animation.easeIn
@@ -85,7 +85,7 @@ func value_Animation(_ id: Int) -> Animation {
     }
 }
 
-func value_AnyTransition(_ id: Int) -> AnyTransition {
+func value_AnyTransition(_ id: Int, _ tokens: DesignTokens) -> AnyTransition {
     switch id {
     case 1: return AnyTransition.opacity
     case 2: return AnyTransition.scale
@@ -94,14 +94,14 @@ func value_AnyTransition(_ id: Int) -> AnyTransition {
     }
 }
 
-func value_Axis_Set(_ id: Int) -> Axis.Set {
+func value_Axis_Set(_ id: Int, _ tokens: DesignTokens) -> Axis.Set {
     switch id {
     case 1: return Axis.Set.vertical
     default: return Axis.Set.horizontal
     }
 }
 
-func value_BadgeProminence(_ id: Int) -> BadgeProminence {
+func value_BadgeProminence(_ id: Int, _ tokens: DesignTokens) -> BadgeProminence {
     switch id {
     case 1: return BadgeProminence.increased
     case 2: return BadgeProminence.standard
@@ -109,7 +109,7 @@ func value_BadgeProminence(_ id: Int) -> BadgeProminence {
     }
 }
 
-func value_BlendMode(_ id: Int) -> BlendMode {
+func value_BlendMode(_ id: Int, _ tokens: DesignTokens) -> BlendMode {
     switch id {
     case 1: return BlendMode.colorBurn
     case 2: return BlendMode.colorDodge
@@ -135,7 +135,7 @@ func value_BlendMode(_ id: Int) -> BlendMode {
     }
 }
 
-func value_ButtonBorderShape(_ id: Int) -> ButtonBorderShape {
+func value_ButtonBorderShape(_ id: Int, _ tokens: DesignTokens) -> ButtonBorderShape {
     switch id {
     case 1: return ButtonBorderShape.capsule
     case 2: return ButtonBorderShape.circle
@@ -144,7 +144,7 @@ func value_ButtonBorderShape(_ id: Int) -> ButtonBorderShape {
     }
 }
 
-func value_ButtonRepeatBehavior(_ id: Int) -> ButtonRepeatBehavior {
+func value_ButtonRepeatBehavior(_ id: Int, _ tokens: DesignTokens) -> ButtonRepeatBehavior {
     switch id {
     case 1: return ButtonRepeatBehavior.disabled
     case 2: return ButtonRepeatBehavior.enabled
@@ -152,31 +152,31 @@ func value_ButtonRepeatBehavior(_ id: Int) -> ButtonRepeatBehavior {
     }
 }
 
-func value_Color(_ id: Int) -> Color {
+func value_Color(_ id: Int, _ tokens: DesignTokens) -> Color {
     switch id {
-    case 1: return Color.black
-    case 2: return Color.blue
-    case 3: return Color.brown
-    case 4: return Color.clear
-    case 5: return Color.cyan
-    case 6: return Color.gray
-    case 7: return Color.green
-    case 8: return Color.indigo
-    case 9: return Color.mint
-    case 10: return Color.orange
-    case 11: return Color.pink
-    case 12: return Color.primary
-    case 13: return Color.purple
-    case 14: return Color.red
-    case 15: return Color.secondary
-    case 16: return Color.teal
-    case 17: return Color.white
-    case 18: return Color.yellow
-    default: return Color.accentColor
+    case 1: return tokens.color("black") ?? Color.black
+    case 2: return tokens.color("blue") ?? Color.blue
+    case 3: return tokens.color("brown") ?? Color.brown
+    case 4: return tokens.color("clear") ?? Color.clear
+    case 5: return tokens.color("cyan") ?? Color.cyan
+    case 6: return tokens.color("gray") ?? Color.gray
+    case 7: return tokens.color("green") ?? Color.green
+    case 8: return tokens.color("indigo") ?? Color.indigo
+    case 9: return tokens.color("mint") ?? Color.mint
+    case 10: return tokens.color("orange") ?? Color.orange
+    case 11: return tokens.color("pink") ?? Color.pink
+    case 12: return tokens.color("primary") ?? Color.primary
+    case 13: return tokens.color("purple") ?? Color.purple
+    case 14: return tokens.color("red") ?? Color.red
+    case 15: return tokens.color("secondary") ?? Color.secondary
+    case 16: return tokens.color("teal") ?? Color.teal
+    case 17: return tokens.color("white") ?? Color.white
+    case 18: return tokens.color("yellow") ?? Color.yellow
+    default: return tokens.color("accentColor") ?? Color.accentColor
     }
 }
 
-func value_Color_RGBColorSpace(_ id: Int) -> Color.RGBColorSpace {
+func value_Color_RGBColorSpace(_ id: Int, _ tokens: DesignTokens) -> Color.RGBColorSpace {
     switch id {
     case 1: return Color.RGBColorSpace.sRGB
     case 2: return Color.RGBColorSpace.sRGBLinear
@@ -184,7 +184,7 @@ func value_Color_RGBColorSpace(_ id: Int) -> Color.RGBColorSpace {
     }
 }
 
-func value_ColorRenderingMode(_ id: Int) -> ColorRenderingMode {
+func value_ColorRenderingMode(_ id: Int, _ tokens: DesignTokens) -> ColorRenderingMode {
     switch id {
     case 1: return ColorRenderingMode.linear
     case 2: return ColorRenderingMode.nonLinear
@@ -192,14 +192,14 @@ func value_ColorRenderingMode(_ id: Int) -> ColorRenderingMode {
     }
 }
 
-func value_ColorScheme(_ id: Int) -> ColorScheme {
+func value_ColorScheme(_ id: Int, _ tokens: DesignTokens) -> ColorScheme {
     switch id {
     case 1: return ColorScheme.light
     default: return ColorScheme.dark
     }
 }
 
-func value_ContentMarginPlacement(_ id: Int) -> ContentMarginPlacement {
+func value_ContentMarginPlacement(_ id: Int, _ tokens: DesignTokens) -> ContentMarginPlacement {
     switch id {
     case 1: return ContentMarginPlacement.scrollContent
     case 2: return ContentMarginPlacement.scrollIndicators
@@ -207,14 +207,14 @@ func value_ContentMarginPlacement(_ id: Int) -> ContentMarginPlacement {
     }
 }
 
-func value_ContentMode(_ id: Int) -> ContentMode {
+func value_ContentMode(_ id: Int, _ tokens: DesignTokens) -> ContentMode {
     switch id {
     case 1: return ContentMode.fit
     default: return ContentMode.fill
     }
 }
 
-func value_ContentTransition(_ id: Int) -> ContentTransition {
+func value_ContentTransition(_ id: Int, _ tokens: DesignTokens) -> ContentTransition {
     switch id {
     case 1: return ContentTransition.interpolate
     case 2: return ContentTransition.opacity
@@ -223,7 +223,7 @@ func value_ContentTransition(_ id: Int) -> ContentTransition {
     }
 }
 
-func value_ControlSize(_ id: Int) -> ControlSize {
+func value_ControlSize(_ id: Int, _ tokens: DesignTokens) -> ControlSize {
     switch id {
     case 1: return ControlSize.large
     case 2: return ControlSize.mini
@@ -233,7 +233,7 @@ func value_ControlSize(_ id: Int) -> ControlSize {
     }
 }
 
-func value_DialogSeverity(_ id: Int) -> DialogSeverity {
+func value_DialogSeverity(_ id: Int, _ tokens: DesignTokens) -> DialogSeverity {
     switch id {
     case 1: return DialogSeverity.critical
     case 2: return DialogSeverity.standard
@@ -241,7 +241,7 @@ func value_DialogSeverity(_ id: Int) -> DialogSeverity {
     }
 }
 
-func value_DynamicTypeSize(_ id: Int) -> DynamicTypeSize {
+func value_DynamicTypeSize(_ id: Int, _ tokens: DesignTokens) -> DynamicTypeSize {
     switch id {
     case 1: return DynamicTypeSize.accessibility2
     case 2: return DynamicTypeSize.accessibility3
@@ -258,7 +258,7 @@ func value_DynamicTypeSize(_ id: Int) -> DynamicTypeSize {
     }
 }
 
-func value_Edge_Set(_ id: Int) -> Edge.Set {
+func value_Edge_Set(_ id: Int, _ tokens: DesignTokens) -> Edge.Set {
     switch id {
     case 1: return Edge.Set.bottom
     case 2: return Edge.Set.horizontal
@@ -270,7 +270,7 @@ func value_Edge_Set(_ id: Int) -> Edge.Set {
     }
 }
 
-func value_FileDialogBrowserOptions(_ id: Int) -> FileDialogBrowserOptions {
+func value_FileDialogBrowserOptions(_ id: Int, _ tokens: DesignTokens) -> FileDialogBrowserOptions {
     switch id {
     case 1: return FileDialogBrowserOptions.enumeratePackages
     case 2: return FileDialogBrowserOptions.includeHiddenFiles
@@ -278,7 +278,7 @@ func value_FileDialogBrowserOptions(_ id: Int) -> FileDialogBrowserOptions {
     }
 }
 
-func value_FocusInteractions(_ id: Int) -> FocusInteractions {
+func value_FocusInteractions(_ id: Int, _ tokens: DesignTokens) -> FocusInteractions {
     switch id {
     case 1: return FocusInteractions.automatic
     case 2: return FocusInteractions.edit
@@ -286,23 +286,23 @@ func value_FocusInteractions(_ id: Int) -> FocusInteractions {
     }
 }
 
-func value_Font(_ id: Int) -> Font {
+func value_Font(_ id: Int, _ tokens: DesignTokens) -> Font {
     switch id {
-    case 1: return Font.callout
-    case 2: return Font.caption
-    case 3: return Font.caption2
-    case 4: return Font.footnote
-    case 5: return Font.headline
-    case 6: return Font.largeTitle
-    case 7: return Font.subheadline
-    case 8: return Font.title
-    case 9: return Font.title2
-    case 10: return Font.title3
-    default: return Font.body
+    case 1: return tokens.font("callout") ?? Font.callout
+    case 2: return tokens.font("caption") ?? Font.caption
+    case 3: return tokens.font("caption2") ?? Font.caption2
+    case 4: return tokens.font("footnote") ?? Font.footnote
+    case 5: return tokens.font("headline") ?? Font.headline
+    case 6: return tokens.font("largeTitle") ?? Font.largeTitle
+    case 7: return tokens.font("subheadline") ?? Font.subheadline
+    case 8: return tokens.font("title") ?? Font.title
+    case 9: return tokens.font("title2") ?? Font.title2
+    case 10: return tokens.font("title3") ?? Font.title3
+    default: return tokens.font("body") ?? Font.body
     }
 }
 
-func value_Font_Design(_ id: Int) -> Font.Design {
+func value_Font_Design(_ id: Int, _ tokens: DesignTokens) -> Font.Design {
     switch id {
     case 1: return Font.Design.monospaced
     case 2: return Font.Design.rounded
@@ -311,7 +311,7 @@ func value_Font_Design(_ id: Int) -> Font.Design {
     }
 }
 
-func value_Font_Weight(_ id: Int) -> Font.Weight {
+func value_Font_Weight(_ id: Int, _ tokens: DesignTokens) -> Font.Weight {
     switch id {
     case 1: return Font.Weight.bold
     case 2: return Font.Weight.heavy
@@ -325,7 +325,7 @@ func value_Font_Weight(_ id: Int) -> Font.Weight {
     }
 }
 
-func value_Font_Width(_ id: Int) -> Font.Width {
+func value_Font_Width(_ id: Int, _ tokens: DesignTokens) -> Font.Width {
     switch id {
     case 1: return Font.Width.condensed
     case 2: return Font.Width.expanded
@@ -334,7 +334,7 @@ func value_Font_Width(_ id: Int) -> Font.Width {
     }
 }
 
-func value_HorizontalAlignment(_ id: Int) -> HorizontalAlignment {
+func value_HorizontalAlignment(_ id: Int, _ tokens: DesignTokens) -> HorizontalAlignment {
     switch id {
     case 1: return HorizontalAlignment.leading
     case 2: return HorizontalAlignment.listRowSeparatorLeading
@@ -344,14 +344,14 @@ func value_HorizontalAlignment(_ id: Int) -> HorizontalAlignment {
     }
 }
 
-func value_HorizontalEdge(_ id: Int) -> HorizontalEdge {
+func value_HorizontalEdge(_ id: Int, _ tokens: DesignTokens) -> HorizontalEdge {
     switch id {
     case 1: return HorizontalEdge.trailing
     default: return HorizontalEdge.leading
     }
 }
 
-func value_Image_DynamicRange(_ id: Int) -> Image.DynamicRange {
+func value_Image_DynamicRange(_ id: Int, _ tokens: DesignTokens) -> Image.DynamicRange {
     switch id {
     case 1: return Image.DynamicRange.high
     case 2: return Image.DynamicRange.standard
@@ -359,20 +359,7 @@ func value_Image_DynamicRange(_ id: Int) -> Image.DynamicRange {
     }
 }
 
-func value_Image_Orientation(_ id: Int) -> Image.Orientation {
-    switch id {
-    case 1: return Image.Orientation.downMirrored
-    case 2: return Image.Orientation.left
-    case 3: return Image.Orientation.leftMirrored
-    case 4: return Image.Orientation.right
-    case 5: return Image.Orientation.rightMirrored
-    case 6: return Image.Orientation.up
-    case 7: return Image.Orientation.upMirrored
-    default: return Image.Orientation.down
-    }
-}
-
-func value_Image_Scale(_ id: Int) -> Image.Scale {
+func value_Image_Scale(_ id: Int, _ tokens: DesignTokens) -> Image.Scale {
     switch id {
     case 1: return Image.Scale.medium
     case 2: return Image.Scale.small
@@ -380,55 +367,55 @@ func value_Image_Scale(_ id: Int) -> Image.Scale {
     }
 }
 
-func value_LayoutDirectionBehavior(_ id: Int) -> LayoutDirectionBehavior {
+func value_LayoutDirectionBehavior(_ id: Int, _ tokens: DesignTokens) -> LayoutDirectionBehavior {
     switch id {
     case 1: return LayoutDirectionBehavior.mirrors
     default: return LayoutDirectionBehavior.fixed
     }
 }
 
-func value_ListItemTint(_ id: Int) -> ListItemTint {
+func value_ListItemTint(_ id: Int, _ tokens: DesignTokens) -> ListItemTint {
     switch id {
     default: return ListItemTint.monochrome
     }
 }
 
-func value_MenuActionDismissBehavior(_ id: Int) -> MenuActionDismissBehavior {
+func value_MenuActionDismissBehavior(_ id: Int, _ tokens: DesignTokens) -> MenuActionDismissBehavior {
     switch id {
     case 1: return MenuActionDismissBehavior.enabled
     default: return MenuActionDismissBehavior.automatic
     }
 }
 
-func value_MenuOrder(_ id: Int) -> MenuOrder {
+func value_MenuOrder(_ id: Int, _ tokens: DesignTokens) -> MenuOrder {
     switch id {
     case 1: return MenuOrder.fixed
     default: return MenuOrder.automatic
     }
 }
 
-func value_PaletteSelectionEffect(_ id: Int) -> PaletteSelectionEffect {
+func value_PaletteSelectionEffect(_ id: Int, _ tokens: DesignTokens) -> PaletteSelectionEffect {
     switch id {
     case 1: return PaletteSelectionEffect.custom
     default: return PaletteSelectionEffect.automatic
     }
 }
 
-func value_PinnedScrollableViews(_ id: Int) -> PinnedScrollableViews {
+func value_PinnedScrollableViews(_ id: Int, _ tokens: DesignTokens) -> PinnedScrollableViews {
     switch id {
     case 1: return PinnedScrollableViews.sectionHeaders
     default: return PinnedScrollableViews.sectionFooters
     }
 }
 
-func value_Prominence(_ id: Int) -> Prominence {
+func value_Prominence(_ id: Int, _ tokens: DesignTokens) -> Prominence {
     switch id {
     case 1: return Prominence.standard
     default: return Prominence.increased
     }
 }
 
-func value_RedactionReasons(_ id: Int) -> RedactionReasons {
+func value_RedactionReasons(_ id: Int, _ tokens: DesignTokens) -> RedactionReasons {
     switch id {
     case 1: return RedactionReasons.placeholder
     case 2: return RedactionReasons.privacy
@@ -436,7 +423,7 @@ func value_RedactionReasons(_ id: Int) -> RedactionReasons {
     }
 }
 
-func value_SafeAreaRegions(_ id: Int) -> SafeAreaRegions {
+func value_SafeAreaRegions(_ id: Int, _ tokens: DesignTokens) -> SafeAreaRegions {
     switch id {
     case 1: return SafeAreaRegions.container
     case 2: return SafeAreaRegions.keyboard
@@ -444,13 +431,13 @@ func value_SafeAreaRegions(_ id: Int) -> SafeAreaRegions {
     }
 }
 
-func value_ScenePadding(_ id: Int) -> ScenePadding {
+func value_ScenePadding(_ id: Int, _ tokens: DesignTokens) -> ScenePadding {
     switch id {
     default: return ScenePadding.minimum
     }
 }
 
-func value_ScrollBounceBehavior(_ id: Int) -> ScrollBounceBehavior {
+func value_ScrollBounceBehavior(_ id: Int, _ tokens: DesignTokens) -> ScrollBounceBehavior {
     switch id {
     case 1: return ScrollBounceBehavior.automatic
     case 2: return ScrollBounceBehavior.basedOnSize
@@ -458,7 +445,7 @@ func value_ScrollBounceBehavior(_ id: Int) -> ScrollBounceBehavior {
     }
 }
 
-func value_ScrollDismissesKeyboardMode(_ id: Int) -> ScrollDismissesKeyboardMode {
+func value_ScrollDismissesKeyboardMode(_ id: Int, _ tokens: DesignTokens) -> ScrollDismissesKeyboardMode {
     switch id {
     case 1: return ScrollDismissesKeyboardMode.immediately
     case 2: return ScrollDismissesKeyboardMode.interactively
@@ -467,7 +454,7 @@ func value_ScrollDismissesKeyboardMode(_ id: Int) -> ScrollDismissesKeyboardMode
     }
 }
 
-func value_ScrollIndicatorVisibility(_ id: Int) -> ScrollIndicatorVisibility {
+func value_ScrollIndicatorVisibility(_ id: Int, _ tokens: DesignTokens) -> ScrollIndicatorVisibility {
     switch id {
     case 1: return ScrollIndicatorVisibility.hidden
     case 2: return ScrollIndicatorVisibility.never
@@ -476,28 +463,28 @@ func value_ScrollIndicatorVisibility(_ id: Int) -> ScrollIndicatorVisibility {
     }
 }
 
-func value_ShapeStyleColor(_ id: Int) -> Color {
+func value_ShapeStyleColor(_ id: Int, _ tokens: DesignTokens) -> Color {
     switch id {
-    case 1: return Color.blue
-    case 2: return Color.brown
-    case 3: return Color.clear
-    case 4: return Color.cyan
-    case 5: return Color.gray
-    case 6: return Color.green
-    case 7: return Color.indigo
-    case 8: return Color.mint
-    case 9: return Color.orange
-    case 10: return Color.pink
-    case 11: return Color.purple
-    case 12: return Color.red
-    case 13: return Color.teal
-    case 14: return Color.white
-    case 15: return Color.yellow
-    default: return Color.black
+    case 1: return tokens.color("blue") ?? Color.blue
+    case 2: return tokens.color("brown") ?? Color.brown
+    case 3: return tokens.color("clear") ?? Color.clear
+    case 4: return tokens.color("cyan") ?? Color.cyan
+    case 5: return tokens.color("gray") ?? Color.gray
+    case 6: return tokens.color("green") ?? Color.green
+    case 7: return tokens.color("indigo") ?? Color.indigo
+    case 8: return tokens.color("mint") ?? Color.mint
+    case 9: return tokens.color("orange") ?? Color.orange
+    case 10: return tokens.color("pink") ?? Color.pink
+    case 11: return tokens.color("purple") ?? Color.purple
+    case 12: return tokens.color("red") ?? Color.red
+    case 13: return tokens.color("teal") ?? Color.teal
+    case 14: return tokens.color("white") ?? Color.white
+    case 15: return tokens.color("yellow") ?? Color.yellow
+    default: return tokens.color("black") ?? Color.black
     }
 }
 
-func value_SpringLoadingBehavior(_ id: Int) -> SpringLoadingBehavior {
+func value_SpringLoadingBehavior(_ id: Int, _ tokens: DesignTokens) -> SpringLoadingBehavior {
     switch id {
     case 1: return SpringLoadingBehavior.disabled
     case 2: return SpringLoadingBehavior.enabled
@@ -505,7 +492,7 @@ func value_SpringLoadingBehavior(_ id: Int) -> SpringLoadingBehavior {
     }
 }
 
-func value_SubmitLabel(_ id: Int) -> SubmitLabel {
+func value_SubmitLabel(_ id: Int, _ tokens: DesignTokens) -> SubmitLabel {
     switch id {
     case 1: return SubmitLabel.`return`
     case 2: return SubmitLabel.done
@@ -519,7 +506,7 @@ func value_SubmitLabel(_ id: Int) -> SubmitLabel {
     }
 }
 
-func value_SymbolRenderingMode(_ id: Int) -> SymbolRenderingMode {
+func value_SymbolRenderingMode(_ id: Int, _ tokens: DesignTokens) -> SymbolRenderingMode {
     switch id {
     case 1: return SymbolRenderingMode.monochrome
     case 2: return SymbolRenderingMode.multicolor
@@ -528,7 +515,7 @@ func value_SymbolRenderingMode(_ id: Int) -> SymbolRenderingMode {
     }
 }
 
-func value_SymbolVariants(_ id: Int) -> SymbolVariants {
+func value_SymbolVariants(_ id: Int, _ tokens: DesignTokens) -> SymbolVariants {
     switch id {
     case 1: return SymbolVariants.fill
     case 2: return SymbolVariants.none
@@ -539,24 +526,14 @@ func value_SymbolVariants(_ id: Int) -> SymbolVariants {
     }
 }
 
-func value_Text_Case(_ id: Int) -> Text.Case {
+func value_Text_Case(_ id: Int, _ tokens: DesignTokens) -> Text.Case {
     switch id {
     case 1: return Text.Case.uppercase
     default: return Text.Case.lowercase
     }
 }
 
-func value_Text_DateStyle(_ id: Int) -> Text.DateStyle {
-    switch id {
-    case 1: return Text.DateStyle.offset
-    case 2: return Text.DateStyle.relative
-    case 3: return Text.DateStyle.time
-    case 4: return Text.DateStyle.timer
-    default: return Text.DateStyle.date
-    }
-}
-
-func value_Text_LineStyle_Pattern(_ id: Int) -> Text.LineStyle.Pattern {
+func value_Text_LineStyle_Pattern(_ id: Int, _ tokens: DesignTokens) -> Text.LineStyle.Pattern {
     switch id {
     case 1: return Text.LineStyle.Pattern.dashDot
     case 2: return Text.LineStyle.Pattern.dashDotDot
@@ -566,14 +543,14 @@ func value_Text_LineStyle_Pattern(_ id: Int) -> Text.LineStyle.Pattern {
     }
 }
 
-func value_Text_Scale(_ id: Int) -> Text.Scale {
+func value_Text_Scale(_ id: Int, _ tokens: DesignTokens) -> Text.Scale {
     switch id {
     case 1: return Text.Scale.secondary
     default: return Text.Scale.`default`
     }
 }
 
-func value_Text_TruncationMode(_ id: Int) -> Text.TruncationMode {
+func value_Text_TruncationMode(_ id: Int, _ tokens: DesignTokens) -> Text.TruncationMode {
     switch id {
     case 1: return Text.TruncationMode.middle
     case 2: return Text.TruncationMode.tail
@@ -581,7 +558,7 @@ func value_Text_TruncationMode(_ id: Int) -> Text.TruncationMode {
     }
 }
 
-func value_TextAlignment(_ id: Int) -> TextAlignment {
+func value_TextAlignment(_ id: Int, _ tokens: DesignTokens) -> TextAlignment {
     switch id {
     case 1: return TextAlignment.leading
     case 2: return TextAlignment.trailing
@@ -589,13 +566,13 @@ func value_TextAlignment(_ id: Int) -> TextAlignment {
     }
 }
 
-func value_TypesettingLanguage(_ id: Int) -> TypesettingLanguage {
+func value_TypesettingLanguage(_ id: Int, _ tokens: DesignTokens) -> TypesettingLanguage {
     switch id {
     default: return TypesettingLanguage.automatic
     }
 }
 
-func value_UnitPoint(_ id: Int) -> UnitPoint {
+func value_UnitPoint(_ id: Int, _ tokens: DesignTokens) -> UnitPoint {
     switch id {
     case 1: return UnitPoint.bottomLeading
     case 2: return UnitPoint.bottomTrailing
@@ -610,7 +587,7 @@ func value_UnitPoint(_ id: Int) -> UnitPoint {
     }
 }
 
-func value_VerticalAlignment(_ id: Int) -> VerticalAlignment {
+func value_VerticalAlignment(_ id: Int, _ tokens: DesignTokens) -> VerticalAlignment {
     switch id {
     case 1: return VerticalAlignment.center
     case 2: return VerticalAlignment.firstTextBaseline
@@ -620,14 +597,14 @@ func value_VerticalAlignment(_ id: Int) -> VerticalAlignment {
     }
 }
 
-func value_VerticalEdge(_ id: Int) -> VerticalEdge {
+func value_VerticalEdge(_ id: Int, _ tokens: DesignTokens) -> VerticalEdge {
     switch id {
     case 1: return VerticalEdge.top
     default: return VerticalEdge.bottom
     }
 }
 
-func value_VerticalEdge_Set(_ id: Int) -> VerticalEdge.Set {
+func value_VerticalEdge_Set(_ id: Int, _ tokens: DesignTokens) -> VerticalEdge.Set {
     switch id {
     case 1: return VerticalEdge.Set.bottom
     case 2: return VerticalEdge.Set.top
@@ -635,7 +612,7 @@ func value_VerticalEdge_Set(_ id: Int) -> VerticalEdge.Set {
     }
 }
 
-func value_Visibility(_ id: Int) -> Visibility {
+func value_Visibility(_ id: Int, _ tokens: DesignTokens) -> Visibility {
     switch id {
     case 1: return Visibility.hidden
     case 2: return Visibility.visible
@@ -644,272 +621,272 @@ func value_Visibility(_ id: Int) -> Visibility {
 }
 
 @MainActor
-func renderText(_ node: ViewNode) -> Text {
+func renderText(_ node: ViewNode, _ tokens: DesignTokens) -> Text {
     switch node.api {
-    case 105: return renderText(node.view(0)).accessibilityHeading((node.int(1).map(value_AccessibilityHeadingLevel) ?? value_AccessibilityHeadingLevel(0)))
-    case 106: return renderText(node.view(0)).accessibilityLabel((node.string(1).map { LocalizedStringKey($0) } ?? LocalizedStringKey("")))
-    case 107: return renderText(node.view(0)).accessibilityLabel((node.string(1) ?? ""))
-    case 109: return renderText(node.view(0)).accessibilityTextContentType((node.int(1).map(value_AccessibilityTextContentType) ?? value_AccessibilityTextContentType(0)))
-    case 110: return renderText(node.view(0)).baselineOffset((node.cgFloat(1) ?? 0))
-    case 111: return renderText(node.view(0)).bold()
-    case 112: return renderText(node.view(0)).bold((node.bool(1) ?? false))
-    case 113: return renderText(node.view(0)).font(node.int(1).map(value_Font))
-    case 114: return renderText(node.view(0)).fontDesign(node.int(1).map(value_Font_Design))
-    case 115: return renderText(node.view(0)).fontWeight(node.int(1).map(value_Font_Weight))
-    case 116: return renderText(node.view(0)).fontWidth(node.int(1).map(value_Font_Width))
-    case 117: return renderText(node.view(0)).foregroundColor(node.int(1).map(value_Color))
-    case 118: return renderText(node.view(0)).foregroundStyle((node.int(1).map(value_ShapeStyleColor) ?? value_ShapeStyleColor(0)))
+    case 105: return renderText(node.view(0), tokens).accessibilityHeading((node.int(1).map { value_AccessibilityHeadingLevel($0, tokens) } ?? value_AccessibilityHeadingLevel(0, tokens)))
+    case 106: return renderText(node.view(0), tokens).accessibilityLabel((node.string(1).map { LocalizedStringKey($0) } ?? LocalizedStringKey("")))
+    case 107: return renderText(node.view(0), tokens).accessibilityLabel((node.string(1) ?? ""))
+    case 109: return renderText(node.view(0), tokens).accessibilityTextContentType((node.int(1).map { value_AccessibilityTextContentType($0, tokens) } ?? value_AccessibilityTextContentType(0, tokens)))
+    case 110: return renderText(node.view(0), tokens).baselineOffset((node.cgFloat(1) ?? 0))
+    case 111: return renderText(node.view(0), tokens).bold()
+    case 112: return renderText(node.view(0), tokens).bold((node.bool(1) ?? false))
+    case 113: return renderText(node.view(0), tokens).font(node.int(1).map { value_Font($0, tokens) })
+    case 114: return renderText(node.view(0), tokens).fontDesign(node.int(1).map { value_Font_Design($0, tokens) })
+    case 115: return renderText(node.view(0), tokens).fontWeight(node.int(1).map { value_Font_Weight($0, tokens) })
+    case 116: return renderText(node.view(0), tokens).fontWidth(node.int(1).map { value_Font_Width($0, tokens) })
+    case 117: return renderText(node.view(0), tokens).foregroundColor(node.int(1).map { value_Color($0, tokens) })
+    case 118: return renderText(node.view(0), tokens).foregroundStyle((node.int(1).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens)))
     case 119: return Text((node.string(0).map { LocalizedStringKey($0) } ?? LocalizedStringKey("")), tableName: node.string(1))
     case 120: return Text((node.string(0) ?? ""))
     case 126: return Text(verbatim: (node.string(0) ?? ""))
-    case 127: return renderText(node.view(0)).italic()
-    case 128: return renderText(node.view(0)).italic((node.bool(1) ?? false))
-    case 129: return renderText(node.view(0)).kerning((node.cgFloat(1) ?? 0))
-    case 130: return renderText(node.view(0)).monospaced((node.bool(1) ?? true))
-    case 131: return renderText(node.view(0)).monospacedDigit()
-    case 132: return renderText(node.view(0)).speechAdjustedPitch((node.double(1) ?? 0))
-    case 133: return renderText(node.view(0)).speechAlwaysIncludesPunctuation((node.bool(1) ?? true))
-    case 134: return renderText(node.view(0)).speechAnnouncementsQueued((node.bool(1) ?? true))
-    case 135: return renderText(node.view(0)).speechSpellsOutCharacters((node.bool(1) ?? true))
-    case 136: return renderText(node.view(0)).strikethrough((node.bool(1) ?? true), color: node.int(2).map(value_Color))
-    case 137: return renderText(node.view(0)).strikethrough((node.bool(1) ?? true), pattern: (node.int(2).map(value_Text_LineStyle_Pattern) ?? value_Text_LineStyle_Pattern(0)), color: node.int(3).map(value_Color))
-    case 138: return renderText(node.view(0)).textScale((node.int(1).map(value_Text_Scale) ?? value_Text_Scale(0)), isEnabled: (node.bool(2) ?? true))
-    case 139: return renderText(node.view(0)).tracking((node.cgFloat(1) ?? 0))
-    case 141: return renderText(node.view(0)).typesettingLanguage((node.int(1).map(value_TypesettingLanguage) ?? value_TypesettingLanguage(0)), isEnabled: (node.bool(2) ?? true))
-    case 142: return renderText(node.view(0)).underline((node.bool(1) ?? true), color: node.int(2).map(value_Color))
-    case 143: return renderText(node.view(0)).underline((node.bool(1) ?? true), pattern: (node.int(2).map(value_Text_LineStyle_Pattern) ?? value_Text_LineStyle_Pattern(0)), color: node.int(3).map(value_Color))
+    case 127: return renderText(node.view(0), tokens).italic()
+    case 128: return renderText(node.view(0), tokens).italic((node.bool(1) ?? false))
+    case 129: return renderText(node.view(0), tokens).kerning((node.cgFloat(1) ?? 0))
+    case 130: return renderText(node.view(0), tokens).monospaced((node.bool(1) ?? true))
+    case 131: return renderText(node.view(0), tokens).monospacedDigit()
+    case 132: return renderText(node.view(0), tokens).speechAdjustedPitch((node.double(1) ?? 0))
+    case 133: return renderText(node.view(0), tokens).speechAlwaysIncludesPunctuation((node.bool(1) ?? true))
+    case 134: return renderText(node.view(0), tokens).speechAnnouncementsQueued((node.bool(1) ?? true))
+    case 135: return renderText(node.view(0), tokens).speechSpellsOutCharacters((node.bool(1) ?? true))
+    case 136: return renderText(node.view(0), tokens).strikethrough((node.bool(1) ?? true), color: node.int(2).map { value_Color($0, tokens) })
+    case 137: return renderText(node.view(0), tokens).strikethrough((node.bool(1) ?? true), pattern: (node.int(2).map { value_Text_LineStyle_Pattern($0, tokens) } ?? value_Text_LineStyle_Pattern(0, tokens)), color: node.int(3).map { value_Color($0, tokens) })
+    case 138: return renderText(node.view(0), tokens).textScale((node.int(1).map { value_Text_Scale($0, tokens) } ?? value_Text_Scale(0, tokens)), isEnabled: (node.bool(2) ?? true))
+    case 139: return renderText(node.view(0), tokens).tracking((node.cgFloat(1) ?? 0))
+    case 141: return renderText(node.view(0), tokens).typesettingLanguage((node.int(1).map { value_TypesettingLanguage($0, tokens) } ?? value_TypesettingLanguage(0, tokens)), isEnabled: (node.bool(2) ?? true))
+    case 142: return renderText(node.view(0), tokens).underline((node.bool(1) ?? true), color: node.int(2).map { value_Color($0, tokens) })
+    case 143: return renderText(node.view(0), tokens).underline((node.bool(1) ?? true), pattern: (node.int(2).map { value_Text_LineStyle_Pattern($0, tokens) } ?? value_Text_LineStyle_Pattern(0, tokens)), color: node.int(3).map { value_Color($0, tokens) })
     default: return Text(verbatim: "")
     }
 }
 
 @MainActor
-func renderView(_ node: ViewNode) -> AnyView {
+func renderView(_ node: ViewNode, _ tokens: DesignTokens) -> AnyView {
     switch node.api {
     case 0: return AnyView(Color((node.string(0) ?? "")))
-    case 2: return AnyView(Color((node.int(0).map(value_Color_RGBColorSpace) ?? .sRGB), red: (node.double(1) ?? 0), green: (node.double(2) ?? 0), blue: (node.double(3) ?? 0), opacity: (node.double(4) ?? 1)))
-    case 3: return AnyView(Color((node.int(0).map(value_Color_RGBColorSpace) ?? .sRGB), white: (node.double(1) ?? 0), opacity: (node.double(2) ?? 1)))
-    case 4: return AnyView(Color((node.int(0).map(value_ShapeStyleColor) ?? value_ShapeStyleColor(0))))
+    case 2: return AnyView(Color((node.int(0).map { value_Color_RGBColorSpace($0, tokens) } ?? .sRGB), red: (node.double(1) ?? 0), green: (node.double(2) ?? 0), blue: (node.double(3) ?? 0), opacity: (node.double(4) ?? 1)))
+    case 3: return AnyView(Color((node.int(0).map { value_Color_RGBColorSpace($0, tokens) } ?? .sRGB), white: (node.double(1) ?? 0), opacity: (node.double(2) ?? 1)))
+    case 4: return AnyView(Color((node.int(0).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens))))
     case 6: return AnyView(Color(hue: (node.double(0) ?? 0), saturation: (node.double(1) ?? 0), brightness: (node.double(2) ?? 0), opacity: (node.double(3) ?? 1)))
-    case 8: return AnyView(ControlGroup((node.string(0).map { LocalizedStringKey($0) } ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1)) }))
-    case 10: return AnyView(ControlGroup((node.string(0).map { LocalizedStringKey($0) } ?? LocalizedStringKey("")), systemImage: (node.string(1) ?? ""), content: { ChildViews(nodes: node.views(2)) }))
-    case 11: return AnyView(ControlGroup((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1)) }))
-    case 13: return AnyView(ControlGroup((node.string(0) ?? ""), systemImage: (node.string(1) ?? ""), content: { ChildViews(nodes: node.views(2)) }))
-    case 18: return AnyView(ControlGroup(content: { ChildViews(nodes: node.views(0)) }))
-    case 19: return AnyView(ControlGroup(content: { ChildViews(nodes: node.views(0)) }, label: { ChildViews(nodes: node.views(1)) }))
+    case 8: return AnyView(ControlGroup((node.string(0).map { LocalizedStringKey($0) } ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    case 10: return AnyView(ControlGroup((node.string(0).map { LocalizedStringKey($0) } ?? LocalizedStringKey("")), systemImage: (node.string(1) ?? ""), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+    case 11: return AnyView(ControlGroup((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    case 13: return AnyView(ControlGroup((node.string(0) ?? ""), systemImage: (node.string(1) ?? ""), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+    case 18: return AnyView(ControlGroup(content: { ChildViews(nodes: node.views(0), tokens: tokens) }))
+    case 19: return AnyView(ControlGroup(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, label: { ChildViews(nodes: node.views(1), tokens: tokens) }))
     case 20: return AnyView(Divider())
     case 21: return AnyView(EmptyView())
-    case 23: return AnyView(Form(content: { ChildViews(nodes: node.views(0)) }))
-    case 24: return AnyView(Grid(alignment: (node.int(0).map(value_Alignment) ?? .center), horizontalSpacing: node.cgFloat(1), verticalSpacing: node.cgFloat(2), content: { ChildViews(nodes: node.views(3)) }))
-    case 25: return AnyView(GridRow(alignment: node.int(0).map(value_VerticalAlignment), content: { ChildViews(nodes: node.views(1)) }))
-    case 31: return AnyView(GroupBox(content: { ChildViews(nodes: node.views(0)) }, label: { ChildViews(nodes: node.views(1)) }))
-    case 33: return AnyView(HStack(alignment: (node.int(0).map(value_VerticalAlignment) ?? .center), spacing: node.cgFloat(1), content: { ChildViews(nodes: node.views(2)) }))
+    case 23: return AnyView(Form(content: { ChildViews(nodes: node.views(0), tokens: tokens) }))
+    case 24: return AnyView(Grid(alignment: (node.int(0).map { value_Alignment($0, tokens) } ?? .center), horizontalSpacing: node.cgFloat(1), verticalSpacing: node.cgFloat(2), content: { ChildViews(nodes: node.views(3), tokens: tokens) }))
+    case 25: return AnyView(GridRow(alignment: node.int(0).map { value_VerticalAlignment($0, tokens) }, content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    case 31: return AnyView(GroupBox(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, label: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    case 33: return AnyView(HStack(alignment: (node.int(0).map { value_VerticalAlignment($0, tokens) } ?? .center), spacing: node.cgFloat(1), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
     case 34: return AnyView(Image((node.string(0) ?? "")))
     case 36: return AnyView(Image((node.string(0) ?? ""), variableValue: node.double(1)))
     case 42: return AnyView(Image(decorative: (node.string(0) ?? "")))
     case 43: return AnyView(Image(decorative: (node.string(0) ?? ""), variableValue: node.double(1)))
     case 47: return AnyView(Image(systemName: (node.string(0) ?? "")))
     case 48: return AnyView(Image(systemName: (node.string(0) ?? ""), variableValue: node.double(1)))
-    case 59: return AnyView(Label(title: { ChildViews(nodes: node.views(0)) }, icon: { ChildViews(nodes: node.views(1)) }))
-    case 67: return AnyView(LabeledContent(content: { ChildViews(nodes: node.views(0)) }, label: { ChildViews(nodes: node.views(1)) }))
-    case 68: return AnyView(LazyHStack(alignment: (node.int(0).map(value_VerticalAlignment) ?? .center), spacing: node.cgFloat(1), pinnedViews: (node.int(2).map(value_PinnedScrollableViews) ?? .init()), content: { ChildViews(nodes: node.views(3)) }))
-    case 69: return AnyView(LazyVStack(alignment: (node.int(0).map(value_HorizontalAlignment) ?? .center), spacing: node.cgFloat(1), pinnedViews: (node.int(2).map(value_PinnedScrollableViews) ?? .init()), content: { ChildViews(nodes: node.views(3)) }))
-    case 70: return AnyView(Menu((node.string(0).map { LocalizedStringKey($0) } ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1)) }))
-    case 76: return AnyView(Menu((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1)) }))
-    case 87: return AnyView(Menu(content: { ChildViews(nodes: node.views(0)) }, label: { ChildViews(nodes: node.views(1)) }))
-    case 98: return AnyView(NavigationLink(destination: { ChildViews(nodes: node.views(0)) }, label: { ChildViews(nodes: node.views(1)) }))
-    case 101: return AnyView(NavigationStack(root: { ChildViews(nodes: node.views(0)) }))
-    case 102: return AnyView(ScrollView((node.int(0).map(value_Axis_Set) ?? .vertical), content: { ChildViews(nodes: node.views(1)) }))
-    case 103: return AnyView(ScrollView((node.int(0).map(value_Axis_Set) ?? .vertical), showsIndicators: (node.bool(1) ?? true), content: { ChildViews(nodes: node.views(2)) }))
+    case 59: return AnyView(Label(title: { ChildViews(nodes: node.views(0), tokens: tokens) }, icon: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    case 67: return AnyView(LabeledContent(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, label: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    case 68: return AnyView(LazyHStack(alignment: (node.int(0).map { value_VerticalAlignment($0, tokens) } ?? .center), spacing: node.cgFloat(1), pinnedViews: (node.int(2).map { value_PinnedScrollableViews($0, tokens) } ?? .init()), content: { ChildViews(nodes: node.views(3), tokens: tokens) }))
+    case 69: return AnyView(LazyVStack(alignment: (node.int(0).map { value_HorizontalAlignment($0, tokens) } ?? .center), spacing: node.cgFloat(1), pinnedViews: (node.int(2).map { value_PinnedScrollableViews($0, tokens) } ?? .init()), content: { ChildViews(nodes: node.views(3), tokens: tokens) }))
+    case 70: return AnyView(Menu((node.string(0).map { LocalizedStringKey($0) } ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    case 76: return AnyView(Menu((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    case 87: return AnyView(Menu(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, label: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    case 98: return AnyView(NavigationLink(destination: { ChildViews(nodes: node.views(0), tokens: tokens) }, label: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    case 101: return AnyView(NavigationStack(root: { ChildViews(nodes: node.views(0), tokens: tokens) }))
+    case 102: return AnyView(ScrollView((node.int(0).map { value_Axis_Set($0, tokens) } ?? .vertical), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    case 103: return AnyView(ScrollView((node.int(0).map { value_Axis_Set($0, tokens) } ?? .vertical), showsIndicators: (node.bool(1) ?? true), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
     case 104: return AnyView(Spacer(minLength: node.cgFloat(0)))
-    case 144: return AnyView(VStack(alignment: (node.int(0).map(value_HorizontalAlignment) ?? .center), spacing: node.cgFloat(1), content: { ChildViews(nodes: node.views(2)) }))
-    case 145: return AnyView(renderView(node.view(0)).accentColor(node.int(1).map(value_Color)))
-    case 146: return AnyView(renderView(node.view(0)).accessibilityActions({ ChildViews(nodes: node.views(1)) }))
-    case 147: return AnyView(renderView(node.view(0)).accessibilityChildren(children: { ChildViews(nodes: node.views(1)) }))
-    case 148: return AnyView(renderView(node.view(0)).accessibilityElement(children: (node.int(1).map(value_AccessibilityChildBehavior) ?? .ignore)))
-    case 149: return AnyView(renderView(node.view(0)).accessibilityIgnoresInvertColors((node.bool(1) ?? true)))
-    case 150: return AnyView(renderView(node.view(0)).accessibilityRepresentation(representation: { ChildViews(nodes: node.views(1)) }))
-    case 151: return AnyView(renderView(node.view(0)).accessibilityShowsLargeContentViewer())
-    case 152: return AnyView(renderView(node.view(0)).accessibilityShowsLargeContentViewer({ ChildViews(nodes: node.views(1)) }))
-    case 153: return AnyView(renderView(node.view(0)).allowedDynamicRange(node.int(1).map(value_Image_DynamicRange)))
-    case 154: return AnyView(renderView(node.view(0)).allowsHitTesting((node.bool(1) ?? false)))
-    case 155: return AnyView(renderView(node.view(0)).allowsTightening((node.bool(1) ?? false)))
-    case 156: return AnyView(renderView(node.view(0)).alternatingRowBackgrounds((node.int(1).map(value_AlternatingRowBackgroundBehavior) ?? .enabled)))
-    case 157: return AnyView(renderView(node.view(0)).animation(node.int(1).map(value_Animation)))
-    case 160: return AnyView(renderView(node.view(0)).aspectRatio(node.cgFloat(1), contentMode: (node.int(2).map(value_ContentMode) ?? value_ContentMode(0))))
-    case 162: return AnyView(renderView(node.view(0)).autocorrectionDisabled((node.bool(1) ?? true)))
-    case 164: return AnyView(renderView(node.view(0)).background((node.int(1).map(value_ShapeStyleColor) ?? value_ShapeStyleColor(0)), ignoresSafeAreaEdges: (node.int(2).map(value_Edge_Set) ?? .all)))
-    case 166: return AnyView(renderView(node.view(0)).background(alignment: (node.int(1).map(value_Alignment) ?? .center), content: { ChildViews(nodes: node.views(2)) }))
-    case 167: return AnyView(renderView(node.view(0)).background(ignoresSafeAreaEdges: (node.int(1).map(value_Edge_Set) ?? .all)))
-    case 169: return AnyView(renderView(node.view(0)).backgroundStyle((node.int(1).map(value_ShapeStyleColor) ?? value_ShapeStyleColor(0))))
-    case 170: return AnyView(renderView(node.view(0)).badge((node.int(1) ?? 0)))
-    case 171: return AnyView(renderView(node.view(0)).badge(node.string(1).map { LocalizedStringKey($0) }))
-    case 172: return AnyView(renderView(node.view(0)).badge(node.string(1)))
-    case 174: return AnyView(renderView(node.view(0)).badgeProminence((node.int(1).map(value_BadgeProminence) ?? value_BadgeProminence(0))))
-    case 175: return AnyView(renderView(node.view(0)).baselineOffset((node.cgFloat(1) ?? 0)))
-    case 176: return AnyView(renderView(node.view(0)).blendMode((node.int(1).map(value_BlendMode) ?? value_BlendMode(0))))
-    case 177: return AnyView(renderView(node.view(0)).blur(radius: (node.cgFloat(1) ?? 0), opaque: (node.bool(2) ?? false)))
-    case 178: return AnyView(renderView(node.view(0)).bold((node.bool(1) ?? true)))
-    case 179: return AnyView(renderView(node.view(0)).border((node.int(1).map(value_ShapeStyleColor) ?? value_ShapeStyleColor(0)), width: (node.cgFloat(2) ?? 1)))
-    case 180: return AnyView(renderView(node.view(0)).brightness((node.double(1) ?? 0)))
-    case 181: return AnyView(renderView(node.view(0)).buttonBorderShape((node.int(1).map(value_ButtonBorderShape) ?? value_ButtonBorderShape(0))))
-    case 182: return AnyView(renderView(node.view(0)).buttonRepeatBehavior((node.int(1).map(value_ButtonRepeatBehavior) ?? value_ButtonRepeatBehavior(0))))
-    case 183: return AnyView(renderView(node.view(0)).clipped(antialiased: (node.bool(1) ?? false)))
-    case 184: return AnyView(renderView(node.view(0)).colorInvert())
-    case 185: return AnyView(renderView(node.view(0)).colorMultiply((node.int(1).map(value_Color) ?? value_Color(0))))
-    case 186: return AnyView(renderView(node.view(0)).colorScheme((node.int(1).map(value_ColorScheme) ?? value_ColorScheme(0))))
-    case 187: return AnyView(renderView(node.view(0)).compositingGroup())
-    case 188: return AnyView(renderView(node.view(0)).containerRelativeFrame((node.int(1).map(value_Axis_Set) ?? value_Axis_Set(0)), alignment: (node.int(2).map(value_Alignment) ?? .center)))
-    case 190: return AnyView(renderView(node.view(0)).containerRelativeFrame((node.int(1).map(value_Axis_Set) ?? value_Axis_Set(0)), count: (node.int(2) ?? 0), span: (node.int(3) ?? 1), spacing: (node.cgFloat(4) ?? 0), alignment: (node.int(5).map(value_Alignment) ?? .center)))
-    case 191: return AnyView(renderView(node.view(0)).contentMargins((node.cgFloat(1) ?? 0), for: (node.int(2).map(value_ContentMarginPlacement) ?? .automatic)))
-    case 192: return AnyView(renderView(node.view(0)).contentMargins((node.int(1).map(value_Edge_Set) ?? .all), node.cgFloat(2), for: (node.int(3).map(value_ContentMarginPlacement) ?? .automatic)))
-    case 194: return AnyView(renderView(node.view(0)).contentTransition((node.int(1).map(value_ContentTransition) ?? value_ContentTransition(0))))
-    case 197: return AnyView(renderView(node.view(0)).contextMenu(menuItems: { ChildViews(nodes: node.views(1)) }))
-    case 198: return AnyView(renderView(node.view(0)).contextMenu(menuItems: { ChildViews(nodes: node.views(1)) }, preview: { ChildViews(nodes: node.views(2)) }))
-    case 199: return AnyView(renderView(node.view(0)).contrast((node.double(1) ?? 0)))
-    case 200: return AnyView(renderView(node.view(0)).controlSize((node.int(1).map(value_ControlSize) ?? value_ControlSize(0))))
-    case 201: return AnyView(renderView(node.view(0)).cornerRadius((node.cgFloat(1) ?? 0), antialiased: (node.bool(2) ?? true)))
-    case 202: return AnyView(renderView(node.view(0)).defaultScrollAnchor(node.int(1).map(value_UnitPoint)))
-    case 203: return AnyView(renderView(node.view(0)).deleteDisabled((node.bool(1) ?? false)))
-    case 204: return AnyView(renderView(node.view(0)).dialogSeverity((node.int(1).map(value_DialogSeverity) ?? value_DialogSeverity(0))))
-    case 205: return AnyView(renderView(node.view(0)).disableAutocorrection(node.bool(1)))
-    case 206: return AnyView(renderView(node.view(0)).disabled((node.bool(1) ?? false)))
-    case 207: return AnyView(renderView(node.view(0)).drawingGroup(opaque: (node.bool(1) ?? false), colorMode: (node.int(2).map(value_ColorRenderingMode) ?? .nonLinear)))
-    case 209: return AnyView(renderView(node.view(0)).dynamicTypeSize((node.int(1).map(value_DynamicTypeSize) ?? value_DynamicTypeSize(0))))
-    case 210: return AnyView(renderView(node.view(0)).edgesIgnoringSafeArea((node.int(1).map(value_Edge_Set) ?? value_Edge_Set(0))))
-    case 211: return AnyView(renderView(node.view(0)).fileDialogBrowserOptions((node.int(1).map(value_FileDialogBrowserOptions) ?? value_FileDialogBrowserOptions(0))))
-    case 212: return AnyView(renderView(node.view(0)).fileDialogConfirmationLabel((node.string(1).map { LocalizedStringKey($0) } ?? LocalizedStringKey(""))))
-    case 213: return AnyView(renderView(node.view(0)).fileDialogConfirmationLabel((node.string(1) ?? "")))
-    case 216: return AnyView(renderView(node.view(0)).fileDialogCustomizationID((node.string(1) ?? "")))
-    case 217: return AnyView(renderView(node.view(0)).fileDialogImportsUnresolvedAliases((node.bool(1) ?? false)))
-    case 218: return AnyView(renderView(node.view(0)).fileDialogMessage((node.string(1).map { LocalizedStringKey($0) } ?? LocalizedStringKey(""))))
-    case 219: return AnyView(renderView(node.view(0)).fileDialogMessage((node.string(1) ?? "")))
-    case 222: return AnyView(renderView(node.view(0)).fileExporterFilenameLabel((node.string(1).map { LocalizedStringKey($0) } ?? LocalizedStringKey(""))))
-    case 223: return AnyView(renderView(node.view(0)).fileExporterFilenameLabel((node.string(1) ?? "")))
-    case 226: return AnyView(renderView(node.view(0)).fixedSize())
-    case 227: return AnyView(renderView(node.view(0)).fixedSize(horizontal: (node.bool(1) ?? false), vertical: (node.bool(2) ?? false)))
-    case 228: return AnyView(renderView(node.view(0)).flipsForRightToLeftLayoutDirection((node.bool(1) ?? false)))
-    case 229: return AnyView(renderView(node.view(0)).focusEffectDisabled((node.bool(1) ?? true)))
-    case 230: return AnyView(renderView(node.view(0)).focusSection())
-    case 231: return AnyView(renderView(node.view(0)).focusable((node.bool(1) ?? true)))
-    case 232: return AnyView(renderView(node.view(0)).focusable((node.bool(1) ?? true), interactions: (node.int(2).map(value_FocusInteractions) ?? value_FocusInteractions(0))))
-    case 233: return AnyView(renderView(node.view(0)).font(node.int(1).map(value_Font)))
-    case 234: return AnyView(renderView(node.view(0)).fontDesign(node.int(1).map(value_Font_Design)))
-    case 235: return AnyView(renderView(node.view(0)).fontWeight(node.int(1).map(value_Font_Weight)))
-    case 236: return AnyView(renderView(node.view(0)).fontWidth(node.int(1).map(value_Font_Width)))
-    case 237: return AnyView(renderView(node.view(0)).foregroundColor(node.int(1).map(value_Color)))
-    case 238: return AnyView(renderView(node.view(0)).foregroundStyle((node.int(1).map(value_ShapeStyleColor) ?? value_ShapeStyleColor(0))))
-    case 239: return AnyView(renderView(node.view(0)).foregroundStyle((node.int(1).map(value_ShapeStyleColor) ?? value_ShapeStyleColor(0)), (node.int(2).map(value_ShapeStyleColor) ?? value_ShapeStyleColor(0))))
-    case 240: return AnyView(renderView(node.view(0)).foregroundStyle((node.int(1).map(value_ShapeStyleColor) ?? value_ShapeStyleColor(0)), (node.int(2).map(value_ShapeStyleColor) ?? value_ShapeStyleColor(0)), (node.int(3).map(value_ShapeStyleColor) ?? value_ShapeStyleColor(0))))
-    case 241: return AnyView(renderView(node.view(0)).frame(minWidth: node.cgFloat(1), idealWidth: node.cgFloat(2), maxWidth: node.cgFloat(3), minHeight: node.cgFloat(4), idealHeight: node.cgFloat(5), maxHeight: node.cgFloat(6), alignment: (node.int(7).map(value_Alignment) ?? .center)))
-    case 242: return AnyView(renderView(node.view(0)).frame(width: node.cgFloat(1), height: node.cgFloat(2), alignment: (node.int(3).map(value_Alignment) ?? .center)))
-    case 243: return AnyView(renderView(node.view(0)).geometryGroup())
-    case 244: return AnyView(renderView(node.view(0)).grayscale((node.double(1) ?? 0)))
-    case 245: return AnyView(renderView(node.view(0)).gridCellAnchor((node.int(1).map(value_UnitPoint) ?? value_UnitPoint(0))))
-    case 246: return AnyView(renderView(node.view(0)).gridCellUnsizedAxes((node.int(1).map(value_Axis_Set) ?? value_Axis_Set(0))))
-    case 247: return AnyView(renderView(node.view(0)).gridColumnAlignment((node.int(1).map(value_HorizontalAlignment) ?? value_HorizontalAlignment(0))))
-    case 248: return AnyView(renderView(node.view(0)).headerProminence((node.int(1).map(value_Prominence) ?? value_Prominence(0))))
-    case 249: return AnyView(renderView(node.view(0)).help((node.string(1).map { LocalizedStringKey($0) } ?? LocalizedStringKey(""))))
-    case 250: return AnyView(renderView(node.view(0)).help((node.string(1) ?? "")))
-    case 252: return AnyView(renderView(node.view(0)).hidden())
-    case 253: return AnyView(renderView(node.view(0)).horizontalRadioGroupLayout())
-    case 254: return AnyView(renderView(node.view(0)).hueRotation((node.int(1).map(value_Angle) ?? value_Angle(0))))
-    case 255: return AnyView(renderView(node.view(0)).ignoresSafeArea((node.int(1).map(value_SafeAreaRegions) ?? .all), edges: (node.int(2).map(value_Edge_Set) ?? .all)))
-    case 256: return AnyView(renderView(node.view(0)).imageScale((node.int(1).map(value_Image_Scale) ?? value_Image_Scale(0))))
-    case 257: return AnyView(renderView(node.view(0)).inspectorColumnWidth((node.cgFloat(1) ?? 0)))
-    case 258: return AnyView(renderView(node.view(0)).inspectorColumnWidth(min: node.cgFloat(1), ideal: (node.cgFloat(2) ?? 0), max: node.cgFloat(3)))
-    case 259: return AnyView(renderView(node.view(0)).interactionActivityTrackingTag((node.string(1) ?? "")))
-    case 260: return AnyView(renderView(node.view(0)).invalidatableContent((node.bool(1) ?? true)))
-    case 261: return AnyView(renderView(node.view(0)).italic((node.bool(1) ?? true)))
-    case 262: return AnyView(renderView(node.view(0)).kerning((node.cgFloat(1) ?? 0)))
-    case 263: return AnyView(renderView(node.view(0)).labelsHidden())
-    case 264: return AnyView(renderView(node.view(0)).layoutDirectionBehavior((node.int(1).map(value_LayoutDirectionBehavior) ?? value_LayoutDirectionBehavior(0))))
-    case 265: return AnyView(renderView(node.view(0)).layoutPriority((node.double(1) ?? 0)))
-    case 266: return AnyView(renderView(node.view(0)).lineLimit((node.int(1) ?? 0), reservesSpace: (node.bool(2) ?? false)))
-    case 267: return AnyView(renderView(node.view(0)).lineLimit(node.int(1)))
-    case 269: return AnyView(renderView(node.view(0)).lineSpacing((node.cgFloat(1) ?? 0)))
-    case 270: return AnyView(renderView(node.view(0)).listItemTint(node.int(1).map(value_Color)))
-    case 271: return AnyView(renderView(node.view(0)).listItemTint(node.int(1).map(value_ListItemTint)))
-    case 272: return AnyView(renderView(node.view(0)).listRowSeparator((node.int(1).map(value_Visibility) ?? value_Visibility(0)), edges: (node.int(2).map(value_VerticalEdge_Set) ?? .all)))
-    case 273: return AnyView(renderView(node.view(0)).listRowSeparatorTint(node.int(1).map(value_Color), edges: (node.int(2).map(value_VerticalEdge_Set) ?? .all)))
-    case 274: return AnyView(renderView(node.view(0)).listSectionSeparator((node.int(1).map(value_Visibility) ?? value_Visibility(0)), edges: (node.int(2).map(value_VerticalEdge_Set) ?? .all)))
-    case 275: return AnyView(renderView(node.view(0)).listSectionSeparatorTint(node.int(1).map(value_Color), edges: (node.int(2).map(value_VerticalEdge_Set) ?? .all)))
-    case 276: return AnyView(renderView(node.view(0)).luminanceToAlpha())
-    case 278: return AnyView(renderView(node.view(0)).mask(alignment: (node.int(1).map(value_Alignment) ?? .center), { ChildViews(nodes: node.views(2)) }))
-    case 279: return AnyView(renderView(node.view(0)).menuActionDismissBehavior((node.int(1).map(value_MenuActionDismissBehavior) ?? value_MenuActionDismissBehavior(0))))
-    case 280: return AnyView(renderView(node.view(0)).menuIndicator((node.int(1).map(value_Visibility) ?? value_Visibility(0))))
-    case 281: return AnyView(renderView(node.view(0)).menuOrder((node.int(1).map(value_MenuOrder) ?? value_MenuOrder(0))))
-    case 282: return AnyView(renderView(node.view(0)).minimumScaleFactor((node.cgFloat(1) ?? 0)))
-    case 283: return AnyView(renderView(node.view(0)).monospaced((node.bool(1) ?? true)))
-    case 284: return AnyView(renderView(node.view(0)).monospacedDigit())
-    case 285: return AnyView(renderView(node.view(0)).moveDisabled((node.bool(1) ?? false)))
-    case 286: return AnyView(renderView(node.view(0)).multilineTextAlignment((node.int(1).map(value_TextAlignment) ?? value_TextAlignment(0))))
-    case 287: return AnyView(renderView(node.view(0)).navigationLinkIndicatorVisibility((node.int(1).map(value_Visibility) ?? value_Visibility(0))))
-    case 288: return AnyView(renderView(node.view(0)).navigationSplitViewColumnWidth((node.cgFloat(1) ?? 0)))
-    case 289: return AnyView(renderView(node.view(0)).navigationSplitViewColumnWidth(min: node.cgFloat(1), ideal: (node.cgFloat(2) ?? 0), max: node.cgFloat(3)))
-    case 291: return AnyView(renderView(node.view(0)).offset(x: (node.cgFloat(1) ?? 0), y: (node.cgFloat(2) ?? 0)))
-    case 292: return AnyView(renderView(node.view(0)).onAppear())
-    case 293: return AnyView(renderView(node.view(0)).onDisappear())
-    case 294: return AnyView(renderView(node.view(0)).opacity((node.double(1) ?? 0)))
-    case 296: return AnyView(renderView(node.view(0)).overlay((node.int(1).map(value_ShapeStyleColor) ?? value_ShapeStyleColor(0)), ignoresSafeAreaEdges: (node.int(2).map(value_Edge_Set) ?? .all)))
-    case 298: return AnyView(renderView(node.view(0)).overlay(alignment: (node.int(1).map(value_Alignment) ?? .center), content: { ChildViews(nodes: node.views(2)) }))
-    case 299: return AnyView(renderView(node.view(0)).padding((node.cgFloat(1) ?? 0)))
-    case 301: return AnyView(renderView(node.view(0)).padding((node.int(1).map(value_Edge_Set) ?? .all), node.cgFloat(2)))
-    case 302: return AnyView(renderView(node.view(0)).paletteSelectionEffect((node.int(1).map(value_PaletteSelectionEffect) ?? value_PaletteSelectionEffect(0))))
-    case 304: return AnyView(renderView(node.view(0)).position(x: (node.cgFloat(1) ?? 0), y: (node.cgFloat(2) ?? 0)))
-    case 305: return AnyView(renderView(node.view(0)).privacySensitive((node.bool(1) ?? true)))
-    case 306: return AnyView(renderView(node.view(0)).redacted(reason: (node.int(1).map(value_RedactionReasons) ?? value_RedactionReasons(0))))
-    case 307: return AnyView(renderView(node.view(0)).rotationEffect((node.int(1).map(value_Angle) ?? value_Angle(0)), anchor: (node.int(2).map(value_UnitPoint) ?? .center)))
-    case 308: return AnyView(renderView(node.view(0)).safeAreaInset(edge: (node.int(1).map(value_HorizontalEdge) ?? value_HorizontalEdge(0)), alignment: (node.int(2).map(value_VerticalAlignment) ?? .center), spacing: node.cgFloat(3), content: { ChildViews(nodes: node.views(4)) }))
-    case 309: return AnyView(renderView(node.view(0)).safeAreaInset(edge: (node.int(1).map(value_VerticalEdge) ?? value_VerticalEdge(0)), alignment: (node.int(2).map(value_HorizontalAlignment) ?? .center), spacing: node.cgFloat(3), content: { ChildViews(nodes: node.views(4)) }))
-    case 310: return AnyView(renderView(node.view(0)).safeAreaPadding((node.cgFloat(1) ?? 0)))
-    case 312: return AnyView(renderView(node.view(0)).safeAreaPadding((node.int(1).map(value_Edge_Set) ?? .all), node.cgFloat(2)))
-    case 313: return AnyView(renderView(node.view(0)).saturation((node.double(1) ?? 0)))
-    case 314: return AnyView(renderView(node.view(0)).scaleEffect((node.cgFloat(1) ?? 0), anchor: (node.int(2).map(value_UnitPoint) ?? .center)))
-    case 316: return AnyView(renderView(node.view(0)).scaleEffect(x: (node.cgFloat(1) ?? 1.0), y: (node.cgFloat(2) ?? 1.0), anchor: (node.int(3).map(value_UnitPoint) ?? .center)))
-    case 317: return AnyView(renderView(node.view(0)).scaledToFill())
-    case 318: return AnyView(renderView(node.view(0)).scaledToFit())
-    case 319: return AnyView(renderView(node.view(0)).scenePadding((node.int(1).map(value_Edge_Set) ?? .all)))
-    case 320: return AnyView(renderView(node.view(0)).scenePadding((node.int(1).map(value_ScenePadding) ?? value_ScenePadding(0)), edges: (node.int(2).map(value_Edge_Set) ?? .all)))
-    case 321: return AnyView(renderView(node.view(0)).scrollBounceBehavior((node.int(1).map(value_ScrollBounceBehavior) ?? value_ScrollBounceBehavior(0)), axes: (node.int(2).map(value_Axis_Set) ?? [.vertical])))
-    case 322: return AnyView(renderView(node.view(0)).scrollClipDisabled((node.bool(1) ?? true)))
-    case 323: return AnyView(renderView(node.view(0)).scrollContentBackground((node.int(1).map(value_Visibility) ?? value_Visibility(0))))
-    case 324: return AnyView(renderView(node.view(0)).scrollDisabled((node.bool(1) ?? false)))
-    case 325: return AnyView(renderView(node.view(0)).scrollDismissesKeyboard((node.int(1).map(value_ScrollDismissesKeyboardMode) ?? value_ScrollDismissesKeyboardMode(0))))
-    case 326: return AnyView(renderView(node.view(0)).scrollIndicators((node.int(1).map(value_ScrollIndicatorVisibility) ?? value_ScrollIndicatorVisibility(0)), axes: (node.int(2).map(value_Axis_Set) ?? [.vertical, .horizontal])))
-    case 327: return AnyView(renderView(node.view(0)).scrollIndicatorsFlash(onAppear: (node.bool(1) ?? false)))
-    case 329: return AnyView(renderView(node.view(0)).scrollTargetLayout(isEnabled: (node.bool(1) ?? true)))
-    case 330: return AnyView(renderView(node.view(0)).searchCompletion((node.string(1) ?? "")))
-    case 332: return AnyView(renderView(node.view(0)).selectionDisabled((node.bool(1) ?? true)))
-    case 333: return AnyView(renderView(node.view(0)).shadow(color: (node.int(1).map(value_Color) ?? Color(.sRGBLinear, white: 0, opacity: 0.33)), radius: (node.cgFloat(2) ?? 0), x: (node.cgFloat(3) ?? 0), y: (node.cgFloat(4) ?? 0)))
-    case 334: return AnyView(renderView(node.view(0)).speechAdjustedPitch((node.double(1) ?? 0)))
-    case 335: return AnyView(renderView(node.view(0)).speechAlwaysIncludesPunctuation((node.bool(1) ?? true)))
-    case 336: return AnyView(renderView(node.view(0)).speechAnnouncementsQueued((node.bool(1) ?? true)))
-    case 337: return AnyView(renderView(node.view(0)).speechSpellsOutCharacters((node.bool(1) ?? true)))
-    case 338: return AnyView(renderView(node.view(0)).springLoadingBehavior((node.int(1).map(value_SpringLoadingBehavior) ?? value_SpringLoadingBehavior(0))))
-    case 339: return AnyView(renderView(node.view(0)).strikethrough((node.bool(1) ?? true), pattern: (node.int(2).map(value_Text_LineStyle_Pattern) ?? .solid), color: node.int(3).map(value_Color)))
-    case 340: return AnyView(renderView(node.view(0)).submitLabel((node.int(1).map(value_SubmitLabel) ?? value_SubmitLabel(0))))
-    case 341: return AnyView(renderView(node.view(0)).submitScope((node.bool(1) ?? true)))
-    case 342: return AnyView(renderView(node.view(0)).swipeActions(edge: (node.int(1).map(value_HorizontalEdge) ?? .trailing), allowsFullSwipe: (node.bool(2) ?? true), content: { ChildViews(nodes: node.views(3)) }))
-    case 343: return AnyView(renderView(node.view(0)).symbolEffectsRemoved((node.bool(1) ?? true)))
-    case 344: return AnyView(renderView(node.view(0)).symbolRenderingMode(node.int(1).map(value_SymbolRenderingMode)))
-    case 345: return AnyView(renderView(node.view(0)).symbolVariant((node.int(1).map(value_SymbolVariants) ?? value_SymbolVariants(0))))
-    case 346: return AnyView(renderView(node.view(0)).tabItem({ ChildViews(nodes: node.views(1)) }))
-    case 347: return AnyView(renderView(node.view(0)).tableColumnHeaders((node.int(1).map(value_Visibility) ?? value_Visibility(0))))
-    case 348: return AnyView(renderView(node.view(0)).textCase(node.int(1).map(value_Text_Case)))
-    case 349: return AnyView(renderView(node.view(0)).textScale((node.int(1).map(value_Text_Scale) ?? value_Text_Scale(0)), isEnabled: (node.bool(2) ?? true)))
-    case 350: return AnyView(renderView(node.view(0)).tint(node.int(1).map(value_Color)))
-    case 351: return AnyView(renderView(node.view(0)).tint(node.int(1).map(value_ShapeStyleColor)))
-    case 352: return AnyView(renderView(node.view(0)).tracking((node.cgFloat(1) ?? 0)))
-    case 354: return AnyView(renderView(node.view(0)).transition((node.int(1).map(value_AnyTransition) ?? value_AnyTransition(0))))
-    case 355: return AnyView(renderView(node.view(0)).truncationMode((node.int(1).map(value_Text_TruncationMode) ?? value_Text_TruncationMode(0))))
-    case 356: return AnyView(renderView(node.view(0)).typeSelectEquivalent((node.string(1).map { LocalizedStringKey($0) } ?? LocalizedStringKey(""))))
-    case 357: return AnyView(renderView(node.view(0)).typeSelectEquivalent((node.string(1) ?? "")))
-    case 361: return AnyView(renderView(node.view(0)).typesettingLanguage((node.int(1).map(value_TypesettingLanguage) ?? value_TypesettingLanguage(0)), isEnabled: (node.bool(2) ?? true)))
-    case 362: return AnyView(renderView(node.view(0)).underline((node.bool(1) ?? true), pattern: (node.int(2).map(value_Text_LineStyle_Pattern) ?? .solid), color: node.int(3).map(value_Color)))
-    case 363: return AnyView(renderView(node.view(0)).unredacted())
-    case 364: return AnyView(renderView(node.view(0)).zIndex((node.double(1) ?? 0)))
-    case 365: return AnyView(ViewThatFits(in: (node.int(0).map(value_Axis_Set) ?? [.horizontal, .vertical]), content: { ChildViews(nodes: node.views(1)) }))
-    case 366: return AnyView(ZStack(alignment: (node.int(0).map(value_Alignment) ?? .center), content: { ChildViews(nodes: node.views(1)) }))
-    default: return AnyView(renderText(node))
+    case 144: return AnyView(VStack(alignment: (node.int(0).map { value_HorizontalAlignment($0, tokens) } ?? .center), spacing: node.cgFloat(1), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+    case 145: return AnyView(renderView(node.view(0), tokens).accentColor(node.int(1).map { value_Color($0, tokens) }))
+    case 146: return AnyView(renderView(node.view(0), tokens).accessibilityActions({ ChildViews(nodes: node.views(1), tokens: tokens) }))
+    case 147: return AnyView(renderView(node.view(0), tokens).accessibilityChildren(children: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    case 148: return AnyView(renderView(node.view(0), tokens).accessibilityElement(children: (node.int(1).map { value_AccessibilityChildBehavior($0, tokens) } ?? .ignore)))
+    case 149: return AnyView(renderView(node.view(0), tokens).accessibilityIgnoresInvertColors((node.bool(1) ?? true)))
+    case 150: return AnyView(renderView(node.view(0), tokens).accessibilityRepresentation(representation: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    case 151: return AnyView(renderView(node.view(0), tokens).accessibilityShowsLargeContentViewer())
+    case 152: return AnyView(renderView(node.view(0), tokens).accessibilityShowsLargeContentViewer({ ChildViews(nodes: node.views(1), tokens: tokens) }))
+    case 153: return AnyView(renderView(node.view(0), tokens).allowedDynamicRange(node.int(1).map { value_Image_DynamicRange($0, tokens) }))
+    case 154: return AnyView(renderView(node.view(0), tokens).allowsHitTesting((node.bool(1) ?? false)))
+    case 155: return AnyView(renderView(node.view(0), tokens).allowsTightening((node.bool(1) ?? false)))
+    case 156: return AnyView(renderView(node.view(0), tokens).alternatingRowBackgrounds((node.int(1).map { value_AlternatingRowBackgroundBehavior($0, tokens) } ?? .enabled)))
+    case 157: return AnyView(renderView(node.view(0), tokens).animation(node.int(1).map { value_Animation($0, tokens) }))
+    case 160: return AnyView(renderView(node.view(0), tokens).aspectRatio(node.cgFloat(1), contentMode: (node.int(2).map { value_ContentMode($0, tokens) } ?? value_ContentMode(0, tokens))))
+    case 162: return AnyView(renderView(node.view(0), tokens).autocorrectionDisabled((node.bool(1) ?? true)))
+    case 164: return AnyView(renderView(node.view(0), tokens).background((node.int(1).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens)), ignoresSafeAreaEdges: (node.int(2).map { value_Edge_Set($0, tokens) } ?? .all)))
+    case 166: return AnyView(renderView(node.view(0), tokens).background(alignment: (node.int(1).map { value_Alignment($0, tokens) } ?? .center), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+    case 167: return AnyView(renderView(node.view(0), tokens).background(ignoresSafeAreaEdges: (node.int(1).map { value_Edge_Set($0, tokens) } ?? .all)))
+    case 169: return AnyView(renderView(node.view(0), tokens).backgroundStyle((node.int(1).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens))))
+    case 170: return AnyView(renderView(node.view(0), tokens).badge((node.int(1) ?? 0)))
+    case 171: return AnyView(renderView(node.view(0), tokens).badge(node.string(1).map { LocalizedStringKey($0) }))
+    case 172: return AnyView(renderView(node.view(0), tokens).badge(node.string(1)))
+    case 174: return AnyView(renderView(node.view(0), tokens).badgeProminence((node.int(1).map { value_BadgeProminence($0, tokens) } ?? value_BadgeProminence(0, tokens))))
+    case 175: return AnyView(renderView(node.view(0), tokens).baselineOffset((node.cgFloat(1) ?? 0)))
+    case 176: return AnyView(renderView(node.view(0), tokens).blendMode((node.int(1).map { value_BlendMode($0, tokens) } ?? value_BlendMode(0, tokens))))
+    case 177: return AnyView(renderView(node.view(0), tokens).blur(radius: (node.cgFloat(1) ?? 0), opaque: (node.bool(2) ?? false)))
+    case 178: return AnyView(renderView(node.view(0), tokens).bold((node.bool(1) ?? true)))
+    case 179: return AnyView(renderView(node.view(0), tokens).border((node.int(1).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens)), width: (node.cgFloat(2) ?? 1)))
+    case 180: return AnyView(renderView(node.view(0), tokens).brightness((node.double(1) ?? 0)))
+    case 181: return AnyView(renderView(node.view(0), tokens).buttonBorderShape((node.int(1).map { value_ButtonBorderShape($0, tokens) } ?? value_ButtonBorderShape(0, tokens))))
+    case 182: return AnyView(renderView(node.view(0), tokens).buttonRepeatBehavior((node.int(1).map { value_ButtonRepeatBehavior($0, tokens) } ?? value_ButtonRepeatBehavior(0, tokens))))
+    case 183: return AnyView(renderView(node.view(0), tokens).clipped(antialiased: (node.bool(1) ?? false)))
+    case 184: return AnyView(renderView(node.view(0), tokens).colorInvert())
+    case 185: return AnyView(renderView(node.view(0), tokens).colorMultiply((node.int(1).map { value_Color($0, tokens) } ?? value_Color(0, tokens))))
+    case 186: return AnyView(renderView(node.view(0), tokens).colorScheme((node.int(1).map { value_ColorScheme($0, tokens) } ?? value_ColorScheme(0, tokens))))
+    case 187: return AnyView(renderView(node.view(0), tokens).compositingGroup())
+    case 188: return AnyView(renderView(node.view(0), tokens).containerRelativeFrame((node.int(1).map { value_Axis_Set($0, tokens) } ?? value_Axis_Set(0, tokens)), alignment: (node.int(2).map { value_Alignment($0, tokens) } ?? .center)))
+    case 190: return AnyView(renderView(node.view(0), tokens).containerRelativeFrame((node.int(1).map { value_Axis_Set($0, tokens) } ?? value_Axis_Set(0, tokens)), count: (node.int(2) ?? 0), span: (node.int(3) ?? 1), spacing: (node.cgFloat(4) ?? 0), alignment: (node.int(5).map { value_Alignment($0, tokens) } ?? .center)))
+    case 191: return AnyView(renderView(node.view(0), tokens).contentMargins((node.cgFloat(1) ?? 0), for: (node.int(2).map { value_ContentMarginPlacement($0, tokens) } ?? .automatic)))
+    case 192: return AnyView(renderView(node.view(0), tokens).contentMargins((node.int(1).map { value_Edge_Set($0, tokens) } ?? .all), node.cgFloat(2), for: (node.int(3).map { value_ContentMarginPlacement($0, tokens) } ?? .automatic)))
+    case 194: return AnyView(renderView(node.view(0), tokens).contentTransition((node.int(1).map { value_ContentTransition($0, tokens) } ?? value_ContentTransition(0, tokens))))
+    case 197: return AnyView(renderView(node.view(0), tokens).contextMenu(menuItems: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    case 198: return AnyView(renderView(node.view(0), tokens).contextMenu(menuItems: { ChildViews(nodes: node.views(1), tokens: tokens) }, preview: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+    case 199: return AnyView(renderView(node.view(0), tokens).contrast((node.double(1) ?? 0)))
+    case 200: return AnyView(renderView(node.view(0), tokens).controlSize((node.int(1).map { value_ControlSize($0, tokens) } ?? value_ControlSize(0, tokens))))
+    case 201: return AnyView(renderView(node.view(0), tokens).cornerRadius((node.cgFloat(1) ?? 0), antialiased: (node.bool(2) ?? true)))
+    case 202: return AnyView(renderView(node.view(0), tokens).defaultScrollAnchor(node.int(1).map { value_UnitPoint($0, tokens) }))
+    case 203: return AnyView(renderView(node.view(0), tokens).deleteDisabled((node.bool(1) ?? false)))
+    case 204: return AnyView(renderView(node.view(0), tokens).dialogSeverity((node.int(1).map { value_DialogSeverity($0, tokens) } ?? value_DialogSeverity(0, tokens))))
+    case 205: return AnyView(renderView(node.view(0), tokens).disableAutocorrection(node.bool(1)))
+    case 206: return AnyView(renderView(node.view(0), tokens).disabled((node.bool(1) ?? false)))
+    case 207: return AnyView(renderView(node.view(0), tokens).drawingGroup(opaque: (node.bool(1) ?? false), colorMode: (node.int(2).map { value_ColorRenderingMode($0, tokens) } ?? .nonLinear)))
+    case 209: return AnyView(renderView(node.view(0), tokens).dynamicTypeSize((node.int(1).map { value_DynamicTypeSize($0, tokens) } ?? value_DynamicTypeSize(0, tokens))))
+    case 210: return AnyView(renderView(node.view(0), tokens).edgesIgnoringSafeArea((node.int(1).map { value_Edge_Set($0, tokens) } ?? value_Edge_Set(0, tokens))))
+    case 211: return AnyView(renderView(node.view(0), tokens).fileDialogBrowserOptions((node.int(1).map { value_FileDialogBrowserOptions($0, tokens) } ?? value_FileDialogBrowserOptions(0, tokens))))
+    case 212: return AnyView(renderView(node.view(0), tokens).fileDialogConfirmationLabel((node.string(1).map { LocalizedStringKey($0) } ?? LocalizedStringKey(""))))
+    case 213: return AnyView(renderView(node.view(0), tokens).fileDialogConfirmationLabel((node.string(1) ?? "")))
+    case 216: return AnyView(renderView(node.view(0), tokens).fileDialogCustomizationID((node.string(1) ?? "")))
+    case 217: return AnyView(renderView(node.view(0), tokens).fileDialogImportsUnresolvedAliases((node.bool(1) ?? false)))
+    case 218: return AnyView(renderView(node.view(0), tokens).fileDialogMessage((node.string(1).map { LocalizedStringKey($0) } ?? LocalizedStringKey(""))))
+    case 219: return AnyView(renderView(node.view(0), tokens).fileDialogMessage((node.string(1) ?? "")))
+    case 222: return AnyView(renderView(node.view(0), tokens).fileExporterFilenameLabel((node.string(1).map { LocalizedStringKey($0) } ?? LocalizedStringKey(""))))
+    case 223: return AnyView(renderView(node.view(0), tokens).fileExporterFilenameLabel((node.string(1) ?? "")))
+    case 226: return AnyView(renderView(node.view(0), tokens).fixedSize())
+    case 227: return AnyView(renderView(node.view(0), tokens).fixedSize(horizontal: (node.bool(1) ?? false), vertical: (node.bool(2) ?? false)))
+    case 228: return AnyView(renderView(node.view(0), tokens).flipsForRightToLeftLayoutDirection((node.bool(1) ?? false)))
+    case 229: return AnyView(renderView(node.view(0), tokens).focusEffectDisabled((node.bool(1) ?? true)))
+    case 230: return AnyView(renderView(node.view(0), tokens).focusSection())
+    case 231: return AnyView(renderView(node.view(0), tokens).focusable((node.bool(1) ?? true)))
+    case 232: return AnyView(renderView(node.view(0), tokens).focusable((node.bool(1) ?? true), interactions: (node.int(2).map { value_FocusInteractions($0, tokens) } ?? value_FocusInteractions(0, tokens))))
+    case 233: return AnyView(renderView(node.view(0), tokens).font(node.int(1).map { value_Font($0, tokens) }))
+    case 234: return AnyView(renderView(node.view(0), tokens).fontDesign(node.int(1).map { value_Font_Design($0, tokens) }))
+    case 235: return AnyView(renderView(node.view(0), tokens).fontWeight(node.int(1).map { value_Font_Weight($0, tokens) }))
+    case 236: return AnyView(renderView(node.view(0), tokens).fontWidth(node.int(1).map { value_Font_Width($0, tokens) }))
+    case 237: return AnyView(renderView(node.view(0), tokens).foregroundColor(node.int(1).map { value_Color($0, tokens) }))
+    case 238: return AnyView(renderView(node.view(0), tokens).foregroundStyle((node.int(1).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens))))
+    case 239: return AnyView(renderView(node.view(0), tokens).foregroundStyle((node.int(1).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens)), (node.int(2).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens))))
+    case 240: return AnyView(renderView(node.view(0), tokens).foregroundStyle((node.int(1).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens)), (node.int(2).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens)), (node.int(3).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens))))
+    case 241: return AnyView(renderView(node.view(0), tokens).frame(minWidth: node.cgFloat(1), idealWidth: node.cgFloat(2), maxWidth: node.cgFloat(3), minHeight: node.cgFloat(4), idealHeight: node.cgFloat(5), maxHeight: node.cgFloat(6), alignment: (node.int(7).map { value_Alignment($0, tokens) } ?? .center)))
+    case 242: return AnyView(renderView(node.view(0), tokens).frame(width: node.cgFloat(1), height: node.cgFloat(2), alignment: (node.int(3).map { value_Alignment($0, tokens) } ?? .center)))
+    case 243: return AnyView(renderView(node.view(0), tokens).geometryGroup())
+    case 244: return AnyView(renderView(node.view(0), tokens).grayscale((node.double(1) ?? 0)))
+    case 245: return AnyView(renderView(node.view(0), tokens).gridCellAnchor((node.int(1).map { value_UnitPoint($0, tokens) } ?? value_UnitPoint(0, tokens))))
+    case 246: return AnyView(renderView(node.view(0), tokens).gridCellUnsizedAxes((node.int(1).map { value_Axis_Set($0, tokens) } ?? value_Axis_Set(0, tokens))))
+    case 247: return AnyView(renderView(node.view(0), tokens).gridColumnAlignment((node.int(1).map { value_HorizontalAlignment($0, tokens) } ?? value_HorizontalAlignment(0, tokens))))
+    case 248: return AnyView(renderView(node.view(0), tokens).headerProminence((node.int(1).map { value_Prominence($0, tokens) } ?? value_Prominence(0, tokens))))
+    case 249: return AnyView(renderView(node.view(0), tokens).help((node.string(1).map { LocalizedStringKey($0) } ?? LocalizedStringKey(""))))
+    case 250: return AnyView(renderView(node.view(0), tokens).help((node.string(1) ?? "")))
+    case 252: return AnyView(renderView(node.view(0), tokens).hidden())
+    case 253: return AnyView(renderView(node.view(0), tokens).horizontalRadioGroupLayout())
+    case 254: return AnyView(renderView(node.view(0), tokens).hueRotation((node.int(1).map { value_Angle($0, tokens) } ?? value_Angle(0, tokens))))
+    case 255: return AnyView(renderView(node.view(0), tokens).ignoresSafeArea((node.int(1).map { value_SafeAreaRegions($0, tokens) } ?? .all), edges: (node.int(2).map { value_Edge_Set($0, tokens) } ?? .all)))
+    case 256: return AnyView(renderView(node.view(0), tokens).imageScale((node.int(1).map { value_Image_Scale($0, tokens) } ?? value_Image_Scale(0, tokens))))
+    case 257: return AnyView(renderView(node.view(0), tokens).inspectorColumnWidth((node.cgFloat(1) ?? 0)))
+    case 258: return AnyView(renderView(node.view(0), tokens).inspectorColumnWidth(min: node.cgFloat(1), ideal: (node.cgFloat(2) ?? 0), max: node.cgFloat(3)))
+    case 259: return AnyView(renderView(node.view(0), tokens).interactionActivityTrackingTag((node.string(1) ?? "")))
+    case 260: return AnyView(renderView(node.view(0), tokens).invalidatableContent((node.bool(1) ?? true)))
+    case 261: return AnyView(renderView(node.view(0), tokens).italic((node.bool(1) ?? true)))
+    case 262: return AnyView(renderView(node.view(0), tokens).kerning((node.cgFloat(1) ?? 0)))
+    case 263: return AnyView(renderView(node.view(0), tokens).labelsHidden())
+    case 264: return AnyView(renderView(node.view(0), tokens).layoutDirectionBehavior((node.int(1).map { value_LayoutDirectionBehavior($0, tokens) } ?? value_LayoutDirectionBehavior(0, tokens))))
+    case 265: return AnyView(renderView(node.view(0), tokens).layoutPriority((node.double(1) ?? 0)))
+    case 266: return AnyView(renderView(node.view(0), tokens).lineLimit((node.int(1) ?? 0), reservesSpace: (node.bool(2) ?? false)))
+    case 267: return AnyView(renderView(node.view(0), tokens).lineLimit(node.int(1)))
+    case 269: return AnyView(renderView(node.view(0), tokens).lineSpacing((node.cgFloat(1) ?? 0)))
+    case 270: return AnyView(renderView(node.view(0), tokens).listItemTint(node.int(1).map { value_Color($0, tokens) }))
+    case 271: return AnyView(renderView(node.view(0), tokens).listItemTint(node.int(1).map { value_ListItemTint($0, tokens) }))
+    case 272: return AnyView(renderView(node.view(0), tokens).listRowSeparator((node.int(1).map { value_Visibility($0, tokens) } ?? value_Visibility(0, tokens)), edges: (node.int(2).map { value_VerticalEdge_Set($0, tokens) } ?? .all)))
+    case 273: return AnyView(renderView(node.view(0), tokens).listRowSeparatorTint(node.int(1).map { value_Color($0, tokens) }, edges: (node.int(2).map { value_VerticalEdge_Set($0, tokens) } ?? .all)))
+    case 274: return AnyView(renderView(node.view(0), tokens).listSectionSeparator((node.int(1).map { value_Visibility($0, tokens) } ?? value_Visibility(0, tokens)), edges: (node.int(2).map { value_VerticalEdge_Set($0, tokens) } ?? .all)))
+    case 275: return AnyView(renderView(node.view(0), tokens).listSectionSeparatorTint(node.int(1).map { value_Color($0, tokens) }, edges: (node.int(2).map { value_VerticalEdge_Set($0, tokens) } ?? .all)))
+    case 276: return AnyView(renderView(node.view(0), tokens).luminanceToAlpha())
+    case 278: return AnyView(renderView(node.view(0), tokens).mask(alignment: (node.int(1).map { value_Alignment($0, tokens) } ?? .center), { ChildViews(nodes: node.views(2), tokens: tokens) }))
+    case 279: return AnyView(renderView(node.view(0), tokens).menuActionDismissBehavior((node.int(1).map { value_MenuActionDismissBehavior($0, tokens) } ?? value_MenuActionDismissBehavior(0, tokens))))
+    case 280: return AnyView(renderView(node.view(0), tokens).menuIndicator((node.int(1).map { value_Visibility($0, tokens) } ?? value_Visibility(0, tokens))))
+    case 281: return AnyView(renderView(node.view(0), tokens).menuOrder((node.int(1).map { value_MenuOrder($0, tokens) } ?? value_MenuOrder(0, tokens))))
+    case 282: return AnyView(renderView(node.view(0), tokens).minimumScaleFactor((node.cgFloat(1) ?? 0)))
+    case 283: return AnyView(renderView(node.view(0), tokens).monospaced((node.bool(1) ?? true)))
+    case 284: return AnyView(renderView(node.view(0), tokens).monospacedDigit())
+    case 285: return AnyView(renderView(node.view(0), tokens).moveDisabled((node.bool(1) ?? false)))
+    case 286: return AnyView(renderView(node.view(0), tokens).multilineTextAlignment((node.int(1).map { value_TextAlignment($0, tokens) } ?? value_TextAlignment(0, tokens))))
+    case 287: return AnyView(renderView(node.view(0), tokens).navigationLinkIndicatorVisibility((node.int(1).map { value_Visibility($0, tokens) } ?? value_Visibility(0, tokens))))
+    case 288: return AnyView(renderView(node.view(0), tokens).navigationSplitViewColumnWidth((node.cgFloat(1) ?? 0)))
+    case 289: return AnyView(renderView(node.view(0), tokens).navigationSplitViewColumnWidth(min: node.cgFloat(1), ideal: (node.cgFloat(2) ?? 0), max: node.cgFloat(3)))
+    case 291: return AnyView(renderView(node.view(0), tokens).offset(x: (node.cgFloat(1) ?? 0), y: (node.cgFloat(2) ?? 0)))
+    case 292: return AnyView(renderView(node.view(0), tokens).onAppear())
+    case 293: return AnyView(renderView(node.view(0), tokens).onDisappear())
+    case 294: return AnyView(renderView(node.view(0), tokens).opacity((node.double(1) ?? 0)))
+    case 296: return AnyView(renderView(node.view(0), tokens).overlay((node.int(1).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens)), ignoresSafeAreaEdges: (node.int(2).map { value_Edge_Set($0, tokens) } ?? .all)))
+    case 298: return AnyView(renderView(node.view(0), tokens).overlay(alignment: (node.int(1).map { value_Alignment($0, tokens) } ?? .center), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+    case 299: return AnyView(renderView(node.view(0), tokens).padding((node.cgFloat(1) ?? 0)))
+    case 301: return AnyView(renderView(node.view(0), tokens).padding((node.int(1).map { value_Edge_Set($0, tokens) } ?? .all), node.cgFloat(2)))
+    case 302: return AnyView(renderView(node.view(0), tokens).paletteSelectionEffect((node.int(1).map { value_PaletteSelectionEffect($0, tokens) } ?? value_PaletteSelectionEffect(0, tokens))))
+    case 304: return AnyView(renderView(node.view(0), tokens).position(x: (node.cgFloat(1) ?? 0), y: (node.cgFloat(2) ?? 0)))
+    case 305: return AnyView(renderView(node.view(0), tokens).privacySensitive((node.bool(1) ?? true)))
+    case 306: return AnyView(renderView(node.view(0), tokens).redacted(reason: (node.int(1).map { value_RedactionReasons($0, tokens) } ?? value_RedactionReasons(0, tokens))))
+    case 307: return AnyView(renderView(node.view(0), tokens).rotationEffect((node.int(1).map { value_Angle($0, tokens) } ?? value_Angle(0, tokens)), anchor: (node.int(2).map { value_UnitPoint($0, tokens) } ?? .center)))
+    case 308: return AnyView(renderView(node.view(0), tokens).safeAreaInset(edge: (node.int(1).map { value_HorizontalEdge($0, tokens) } ?? value_HorizontalEdge(0, tokens)), alignment: (node.int(2).map { value_VerticalAlignment($0, tokens) } ?? .center), spacing: node.cgFloat(3), content: { ChildViews(nodes: node.views(4), tokens: tokens) }))
+    case 309: return AnyView(renderView(node.view(0), tokens).safeAreaInset(edge: (node.int(1).map { value_VerticalEdge($0, tokens) } ?? value_VerticalEdge(0, tokens)), alignment: (node.int(2).map { value_HorizontalAlignment($0, tokens) } ?? .center), spacing: node.cgFloat(3), content: { ChildViews(nodes: node.views(4), tokens: tokens) }))
+    case 310: return AnyView(renderView(node.view(0), tokens).safeAreaPadding((node.cgFloat(1) ?? 0)))
+    case 312: return AnyView(renderView(node.view(0), tokens).safeAreaPadding((node.int(1).map { value_Edge_Set($0, tokens) } ?? .all), node.cgFloat(2)))
+    case 313: return AnyView(renderView(node.view(0), tokens).saturation((node.double(1) ?? 0)))
+    case 314: return AnyView(renderView(node.view(0), tokens).scaleEffect((node.cgFloat(1) ?? 0), anchor: (node.int(2).map { value_UnitPoint($0, tokens) } ?? .center)))
+    case 316: return AnyView(renderView(node.view(0), tokens).scaleEffect(x: (node.cgFloat(1) ?? 1.0), y: (node.cgFloat(2) ?? 1.0), anchor: (node.int(3).map { value_UnitPoint($0, tokens) } ?? .center)))
+    case 317: return AnyView(renderView(node.view(0), tokens).scaledToFill())
+    case 318: return AnyView(renderView(node.view(0), tokens).scaledToFit())
+    case 319: return AnyView(renderView(node.view(0), tokens).scenePadding((node.int(1).map { value_Edge_Set($0, tokens) } ?? .all)))
+    case 320: return AnyView(renderView(node.view(0), tokens).scenePadding((node.int(1).map { value_ScenePadding($0, tokens) } ?? value_ScenePadding(0, tokens)), edges: (node.int(2).map { value_Edge_Set($0, tokens) } ?? .all)))
+    case 321: return AnyView(renderView(node.view(0), tokens).scrollBounceBehavior((node.int(1).map { value_ScrollBounceBehavior($0, tokens) } ?? value_ScrollBounceBehavior(0, tokens)), axes: (node.int(2).map { value_Axis_Set($0, tokens) } ?? [.vertical])))
+    case 322: return AnyView(renderView(node.view(0), tokens).scrollClipDisabled((node.bool(1) ?? true)))
+    case 323: return AnyView(renderView(node.view(0), tokens).scrollContentBackground((node.int(1).map { value_Visibility($0, tokens) } ?? value_Visibility(0, tokens))))
+    case 324: return AnyView(renderView(node.view(0), tokens).scrollDisabled((node.bool(1) ?? false)))
+    case 325: return AnyView(renderView(node.view(0), tokens).scrollDismissesKeyboard((node.int(1).map { value_ScrollDismissesKeyboardMode($0, tokens) } ?? value_ScrollDismissesKeyboardMode(0, tokens))))
+    case 326: return AnyView(renderView(node.view(0), tokens).scrollIndicators((node.int(1).map { value_ScrollIndicatorVisibility($0, tokens) } ?? value_ScrollIndicatorVisibility(0, tokens)), axes: (node.int(2).map { value_Axis_Set($0, tokens) } ?? [.vertical, .horizontal])))
+    case 327: return AnyView(renderView(node.view(0), tokens).scrollIndicatorsFlash(onAppear: (node.bool(1) ?? false)))
+    case 329: return AnyView(renderView(node.view(0), tokens).scrollTargetLayout(isEnabled: (node.bool(1) ?? true)))
+    case 330: return AnyView(renderView(node.view(0), tokens).searchCompletion((node.string(1) ?? "")))
+    case 332: return AnyView(renderView(node.view(0), tokens).selectionDisabled((node.bool(1) ?? true)))
+    case 333: return AnyView(renderView(node.view(0), tokens).shadow(color: (node.int(1).map { value_Color($0, tokens) } ?? Color(.sRGBLinear, white: 0, opacity: 0.33)), radius: (node.cgFloat(2) ?? 0), x: (node.cgFloat(3) ?? 0), y: (node.cgFloat(4) ?? 0)))
+    case 334: return AnyView(renderView(node.view(0), tokens).speechAdjustedPitch((node.double(1) ?? 0)))
+    case 335: return AnyView(renderView(node.view(0), tokens).speechAlwaysIncludesPunctuation((node.bool(1) ?? true)))
+    case 336: return AnyView(renderView(node.view(0), tokens).speechAnnouncementsQueued((node.bool(1) ?? true)))
+    case 337: return AnyView(renderView(node.view(0), tokens).speechSpellsOutCharacters((node.bool(1) ?? true)))
+    case 338: return AnyView(renderView(node.view(0), tokens).springLoadingBehavior((node.int(1).map { value_SpringLoadingBehavior($0, tokens) } ?? value_SpringLoadingBehavior(0, tokens))))
+    case 339: return AnyView(renderView(node.view(0), tokens).strikethrough((node.bool(1) ?? true), pattern: (node.int(2).map { value_Text_LineStyle_Pattern($0, tokens) } ?? .solid), color: node.int(3).map { value_Color($0, tokens) }))
+    case 340: return AnyView(renderView(node.view(0), tokens).submitLabel((node.int(1).map { value_SubmitLabel($0, tokens) } ?? value_SubmitLabel(0, tokens))))
+    case 341: return AnyView(renderView(node.view(0), tokens).submitScope((node.bool(1) ?? true)))
+    case 342: return AnyView(renderView(node.view(0), tokens).swipeActions(edge: (node.int(1).map { value_HorizontalEdge($0, tokens) } ?? .trailing), allowsFullSwipe: (node.bool(2) ?? true), content: { ChildViews(nodes: node.views(3), tokens: tokens) }))
+    case 343: return AnyView(renderView(node.view(0), tokens).symbolEffectsRemoved((node.bool(1) ?? true)))
+    case 344: return AnyView(renderView(node.view(0), tokens).symbolRenderingMode(node.int(1).map { value_SymbolRenderingMode($0, tokens) }))
+    case 345: return AnyView(renderView(node.view(0), tokens).symbolVariant((node.int(1).map { value_SymbolVariants($0, tokens) } ?? value_SymbolVariants(0, tokens))))
+    case 346: return AnyView(renderView(node.view(0), tokens).tabItem({ ChildViews(nodes: node.views(1), tokens: tokens) }))
+    case 347: return AnyView(renderView(node.view(0), tokens).tableColumnHeaders((node.int(1).map { value_Visibility($0, tokens) } ?? value_Visibility(0, tokens))))
+    case 348: return AnyView(renderView(node.view(0), tokens).textCase(node.int(1).map { value_Text_Case($0, tokens) }))
+    case 349: return AnyView(renderView(node.view(0), tokens).textScale((node.int(1).map { value_Text_Scale($0, tokens) } ?? value_Text_Scale(0, tokens)), isEnabled: (node.bool(2) ?? true)))
+    case 350: return AnyView(renderView(node.view(0), tokens).tint(node.int(1).map { value_Color($0, tokens) }))
+    case 351: return AnyView(renderView(node.view(0), tokens).tint(node.int(1).map { value_ShapeStyleColor($0, tokens) }))
+    case 352: return AnyView(renderView(node.view(0), tokens).tracking((node.cgFloat(1) ?? 0)))
+    case 354: return AnyView(renderView(node.view(0), tokens).transition((node.int(1).map { value_AnyTransition($0, tokens) } ?? value_AnyTransition(0, tokens))))
+    case 355: return AnyView(renderView(node.view(0), tokens).truncationMode((node.int(1).map { value_Text_TruncationMode($0, tokens) } ?? value_Text_TruncationMode(0, tokens))))
+    case 356: return AnyView(renderView(node.view(0), tokens).typeSelectEquivalent((node.string(1).map { LocalizedStringKey($0) } ?? LocalizedStringKey(""))))
+    case 357: return AnyView(renderView(node.view(0), tokens).typeSelectEquivalent((node.string(1) ?? "")))
+    case 361: return AnyView(renderView(node.view(0), tokens).typesettingLanguage((node.int(1).map { value_TypesettingLanguage($0, tokens) } ?? value_TypesettingLanguage(0, tokens)), isEnabled: (node.bool(2) ?? true)))
+    case 362: return AnyView(renderView(node.view(0), tokens).underline((node.bool(1) ?? true), pattern: (node.int(2).map { value_Text_LineStyle_Pattern($0, tokens) } ?? .solid), color: node.int(3).map { value_Color($0, tokens) }))
+    case 363: return AnyView(renderView(node.view(0), tokens).unredacted())
+    case 364: return AnyView(renderView(node.view(0), tokens).zIndex((node.double(1) ?? 0)))
+    case 365: return AnyView(ViewThatFits(in: (node.int(0).map { value_Axis_Set($0, tokens) } ?? [.horizontal, .vertical]), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    case 366: return AnyView(ZStack(alignment: (node.int(0).map { value_Alignment($0, tokens) } ?? .center), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    default: return AnyView(renderText(node, tokens))
     }
 }

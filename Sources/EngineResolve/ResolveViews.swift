@@ -209,8 +209,9 @@ extension Resolver {
         guard member.declName.argumentNames == nil else { return .unbridged }
         guard let base = member.base else { return .valueMember(base: nil, name: name) }
         let baseName = text(of: base)
-        guard swiftUIValues[baseName] != nil || baseName == "Color", structs[baseName] == nil, enums[baseName] == nil,
-              lookup(baseName) == nil else {
+        let root = baseName.split(separator: ".").first.map(String.init) ?? baseName
+        guard swiftUIValues[baseName] != nil, baseName != shapeStyleColorType, structs[root] == nil, enums[root] == nil,
+              lookup(root) == nil else {
             return nil
         }
         return .valueMember(base: baseName, name: name)
@@ -251,12 +252,14 @@ extension Resolver {
     private func valueIndex(_ parameter: ViewAPIParameter, base: String?, name: String) -> Int? {
         guard let type = parameter.valueType, let index = swiftUIValues[type]?.firstIndex(of: name) else { return nil }
         guard let base else { return index }
-        return base == type || (type == "ShapeStyleColor" && base == "Color") ? index : nil
+        return base == type || (type == shapeStyleColorType && base == "Color") ? index : nil
     }
 
     private func score(_ parameter: ViewAPIParameter, _ value: ViewCallValue) -> Int? {
         switch (parameter.kind, value) {
-        case (.value, .valueMember(let base, let name)): return valueIndex(parameter, base: base, name: name) == nil ? nil : 3
+        case (.value, .valueMember(let base, let name)):
+            if valueIndex(parameter, base: base, name: name) != nil { return 3 }
+            return parameter.valueType == shapeStyleColorType && base == nil ? 0 : nil
         case (.unsupportedBuilder, .closure): return 0
         case (.unsupportedGeneric, .closure): return nil
         case (.unsupportedGeneric, _): return 0
@@ -282,7 +285,7 @@ extension Resolver {
             guard let argument else { continue }
             guard let points = score(parameter, argument.value) else { return nil }
             total += points
-            isBlocked = isBlocked || parameter.kind == .unsupportedGeneric || parameter.kind == .unsupportedBuilder
+            isBlocked = isBlocked || parameter.kind == .unsupportedGeneric || parameter.kind == .unsupportedBuilder || points == 0
         }
         return (total, isBlocked || !api.isCallable)
     }
@@ -318,7 +321,9 @@ extension Resolver {
         let kind = parameter.kind
         switch argument.value {
         case .valueMember(let base, let name):
-            let index = valueIndex(parameter, base: base, name: name) ?? 0
+            guard let index = valueIndex(parameter, base: base, name: name) else {
+                throw failure(.unsupportedMember, at: at, item: "value \(name)")
+            }
             return Expr(.integerLiteral(index, Double(index)), type: .int, position: at)
         case .closure(let closure):
             return Expr(.arrayLiteral(try viewBuilderChildren(closure.statements)), type: .array(.view), position: at)
@@ -353,6 +358,7 @@ extension Resolver {
 }
 
 private let maximumViewDepth = 128
+private let shapeStyleColorType = "ShapeStyleColor"
 private let maximumViewNumber = 1e9
 
 enum ViewCallValue {

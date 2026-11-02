@@ -549,6 +549,7 @@ private let extremeViewExpressions: [String] = [
     String(repeating: "ViewThatFits { ", count: 40) + "Text(\"deep\")" + String(repeating: " }", count: 40),
     "Grid(horizontalSpacing: 1e9, verticalSpacing: -1e9) { GridRow { Text(\"a\"); Text(\"b\") } }",
     "Text(\"a\").frame(minWidth: 1e9, maxWidth: -1e9)",
+    "ScrollView { Text(\"a\").containerRelativeFrame(.horizontal) }",
     nested("ScrollView", 90),
     nested("ControlGroup", 90),
     nested("ZStack", 90),
@@ -686,6 +687,32 @@ private struct LinkProbe: View {
         let _ = openURL(URL(string: "https://example.com")!)
         Text("probe")
     }
+}
+
+@MainActor
+@Test("Design tokens change fonts and colors")
+func designTokensChangeFontsAndColors() throws {
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        var body: some View {
+            Text("Brand").font(.title).foregroundStyle(.red)
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source),
+          case .rendered(let view) = evaluateRootView(compiled).outcome else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    let plain = snapshotPNG(of: InterpretedView(node: view))
+    let branded = DesignTokens(fonts: ["title": .caption], colors: ["red": .green])
+    let image = snapshotPNG(of: InterpretedView(node: view, tokens: branded))
+    let unrelated = DesignTokens(fonts: ["caption": .title], colors: ["blue": .green])
+    #expect(plain != nil)
+    #expect(image != plain)
+    #expect(snapshotPNG(of: InterpretedView(node: view, tokens: unrelated)) == plain)
 }
 
 @MainActor

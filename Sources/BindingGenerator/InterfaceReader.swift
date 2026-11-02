@@ -158,6 +158,7 @@ private func isSupportedVersion(_ text: Substring) -> Bool {
 }
 
 let shapeStyleColorType = "ShapeStyleColor"
+private let scalarTypes: Set<String> = ["String", "Double", "CGFloat", "Int", "Bool", "LocalizedStringKey"]
 
 private struct GenericContext {
     var constraints: [String: [String]] = [:]
@@ -190,7 +191,7 @@ private struct GenericContext {
 private func valueType(of type: String, context: GenericContext) -> String? {
     let wrapped = type.hasSuffix("?") ? String(type.dropLast()) : type
     if wrapped == "some ShapeStyle" || context.requires(wrapped, "ShapeStyle") { return shapeStyleColorType }
-    return context.valueTypes.contains(wrapped) ? wrapped : nil
+    return context.valueTypes.contains(wrapped) && !scalarTypes.contains(wrapped) ? wrapped : nil
 }
 
 private func kind(of type: String, attributes: String, context: GenericContext) -> (ParameterKind, Bool) {
@@ -304,7 +305,7 @@ public struct InterfaceReader {
         collectConcreteMethods()
         collectViewMemberNames()
         entries = uniqueSortedEntries()
-        let used = Set(entries.flatMap(\.parameters).compactMap(\.valueType))
+        let used = Set(entries.filter(\.isCallable).flatMap(\.parameters).compactMap(\.valueType))
         values = declaredValues
             .filter { used.contains($0.key) }
             .mapValues { $0.sorted() }
@@ -333,7 +334,7 @@ public struct InterfaceReader {
             if member.is(StructDeclSyntax.self) || member.is(EnumDeclSyntax.self) {
                 collectValues(in: member, prefix: "\(type).")
             } else if let node = member.as(EnumCaseDeclSyntax.self) {
-                for element in node.elements where element.parameterClause == nil {
+                for element in node.elements where element.parameterClause == nil && isAvailable(node.attributes) {
                     declaredValues[type, default: []].insert(element.name.text)
                 }
             } else if let node = member.as(VariableDeclSyntax.self), isPublic(node.modifiers), isAvailable(node.attributes),

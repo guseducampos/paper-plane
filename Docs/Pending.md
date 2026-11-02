@@ -5,7 +5,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 ## Safety
 
 - The host-surface safety list in `BindingGenerator` comes from review, not from tests that show each API reaching the host.
-- `Image("name")` and `Text("key", tableName:)` read host assets and strings. Check again before programs get network access.
+- `Image("name")`, `Color("name")` and `Text("key", tableName:)` read host assets and strings. Check again before programs get network access.
 - `Int` view arguments have no range limit.
 - `print` and other side effects in view closures are not comparable with `swiftc`. `Menu`, `GroupBox` and `contextMenu` give different output, and nothing rejects this yet.
 
@@ -18,7 +18,8 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 - Small edits to `Machine.swift` can change VM speed by about 20%, and the cause is unknown.
 - The ±1e9 view number limit is defined in both `EngineResolve` and `EngineVM`.
-- The bridge has a default case that is unreachable by construction.
+- `renderText` and `renderView` have default cases that are unreachable by construction.
+- `.animation` on `Text` uses the `View` overload, where Swift uses the `Equatable` one. They differ in when they animate, so check it once programs have state.
 - `.frame(maxWidth: .infinity)` needs an exception once `.infinity` is bridged.
 
 ## Tools
@@ -27,4 +28,6 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 ## Valid Swift still refused
 
+- Static functions such as `.system(size:)`, chained values such as `Color.red.opacity(0.5)`, and values stored in variables.
+- `Color` written directly as a view.
 - `private(set)`, `var` globals read from `body`, and private members in parameter defaults.

@@ -1204,5 +1204,35 @@
     "code": "unsupportedMember",
     "line": 5,
     "swiftcAccepts": false
+  },
+  {
+    "file": "value-style-through-a-color-overload.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "value-internal-type-name.swift",
+    "code": "unknownName",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "host-system-overlays.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "value-shadowed-base.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "value-stored-in-a-property.swift",
+    "code": "unknownName",
+    "line": 4,
+    "swiftcAccepts": true
   }
 ]

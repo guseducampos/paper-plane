@@ -277,6 +277,54 @@ func availableDeclarationsAreKept(attribute: String) {
     #expect(reader.values == ["ShapeStyleColor": ["red"]])
 }
 
+@Test func unavailableEnumCasesAreNotValues() {
+    var reader = InterfaceReader()
+    reader.read(["""
+    public enum Side {
+      case left
+      @available(macOS 26.0, *) case modern
+    }
+    extension View {
+      public func side(_ side: Side) -> some View
+    }
+    """])
+    #expect(reader.values == ["Side": ["left"]])
+}
+
+@Test func keywordNamesAreEscapedOnlyInTheBridge() {
+    var reader = InterfaceReader()
+    reader.read(["""
+    public struct Tone {
+      public static let `default`: Tone
+    }
+    extension View {
+      public func tone(_ tone: Tone) -> some View
+    }
+    """])
+    let table = writeAPITable(reader.entries, concreteMethods: [:], values: reader.values)
+    #expect(table.contains("\"Tone\": [\"default\"]"))
+    #expect(writeBridge(reader.entries, values: reader.values).contains("Tone.`default`"))
+}
+
+@Test func fontsAndColorsGoThroughDesignTokens() {
+    var reader = InterfaceReader()
+    reader.read(["""
+    public struct Font {
+      public static let title: Font
+    }
+    public struct Color {
+      public static let red: Color
+    }
+    extension View {
+      public func font(_ font: Font?) -> some View
+      public func paint(_ color: Color) -> some View
+    }
+    """])
+    let bridge = writeBridge(reader.entries, values: reader.values)
+    #expect(bridge.contains("tokens.font(\"title\") ?? Font.title"))
+    #expect(bridge.contains("tokens.color(\"red\") ?? Color.red"))
+}
+
 @Test func someParametersAreTreatedAsGeneric() {
     let found = entries("""
     extension View {

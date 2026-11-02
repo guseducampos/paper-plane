@@ -22,6 +22,8 @@ Generated views pass through `AnyView`, which is simpler than a type with hundre
 
 `InterpretedView` wraps everything in `SandboxedContent`, which discards `openURL` actions, so a Markdown link in `Text` cannot open anything. Opening a URL has to go through a capability.
 
+Fonts and colors go through `DesignTokens`, so a host can pass its brand to `InterpretedView` and a generated program stays brand-neutral. A token replaces the SDK value of the same name, such as `title` or `red`, and a missing token leaves that value unchanged.
+
 SwiftUI still does all layout and drawing. The tree is rebuilt only once for now.
 
 ## Files
