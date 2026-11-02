@@ -57,6 +57,7 @@ enum DeferredCheck {
 }
 
 struct PendingFieldDefault {
+    let owner: StructDecl
     let field: StructField
     let value: ExprSyntax
 }
@@ -99,6 +100,7 @@ final class Resolver {
     var typeDepth = 0
     var currentCasePosition: Int32 = 0
     var importsSwiftUI = false
+    var fieldDefaultOwner: StructDecl?
     var viewStructs: [ObjectIdentifier: Int32] = [:]
     var pendingLabel: String?
 

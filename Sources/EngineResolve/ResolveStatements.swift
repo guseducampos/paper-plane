@@ -127,6 +127,9 @@ extension Resolver {
         if node.genericParameterClause != nil {
             throw failure(.unsupportedSyntax, at: at, item: "generic function")
         }
+        if !node.modifiers.isEmpty || !node.attributes.isEmpty || node.signature.effectSpecifiers != nil {
+            throw failure(.unsupportedSyntax, at: at, item: "local function with modifiers, attributes or effects")
+        }
         let function = FunctionDecl(name: node.name.text, position: at)
         function.parent = currentFunction
         allFunctions.append(function)

@@ -40,6 +40,7 @@ The root of a generated program is `struct ContentView: View`, which must be cre
 - The dialect is real Swift. Every program the engine accepts also compiles with `swiftc` and behaves the same. Capability and brand APIs are declared in stub modules so this stays true.
 - Reject what cannot be matched exactly. A program that runs with different semantics is worse than one that fails.
 - Every unsupported syntax, API, modifier and argument produces a diagnostic. Nothing is skipped silently, and no switch over API names has a default that does nothing.
+- When the resolver handles a syntax node, it reads or rejects every part of it, including modifiers, attributes, effects, generics and initial values. A part nobody reads is skipped silently.
 - Diagnostics are read by agents. Each one is a typed value with the line, column, the unsupported item and, where one exists, a supported alternative, so tests can assert on them without matching strings.
 - Validation reports success only for programs that will render as written.
 

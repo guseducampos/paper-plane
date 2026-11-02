@@ -273,14 +273,26 @@ extension Resolver {
         return try valueMember(name, base: try expression(baseSyntax), at: at)
     }
 
-    func requireAccess(isPrivate: Bool, in owner: TypeRef, _ name: String, at: Int32) throws {
-        guard isPrivate else { return }
+    func isInsideType(_ owner: TypeRef) -> Bool {
+        let resolvedOwner = solver.shallow(owner)
+        if let fieldDefaultOwner, resolvedOwner == .structure(fieldDefaultOwner) { return true }
         var function: FunctionDecl? = currentFunction
         while let current = function {
-            if let selfVariable = current.selfVariable, solver.shallow(selfVariable.type) == owner { return }
+            if let selfVariable = current.selfVariable, solver.shallow(selfVariable.type) == resolvedOwner { return true }
             function = current.parent
         }
-        throw failure(.unsupportedMember, at: at, item: "private member \(name)")
+        return false
+    }
+
+    func requireAccess(isPrivate: Bool, in owner: TypeRef, _ name: String, at: Int32) throws {
+        if isPrivate, !isInsideType(owner) {
+            throw failure(.unsupportedMember, at: at, item: "private member \(name)")
+        }
+    }
+
+    func visibleOverloads(_ overloads: [FunctionDecl], in owner: TypeRef) -> [FunctionDecl] {
+        let visible = overloads.filter { !$0.isPrivate || isInsideType(owner) }
+        return visible.isEmpty ? overloads : visible
     }
 
     func valueMember(_ name: String, base: Expr, at: Int32) throws -> Expr {

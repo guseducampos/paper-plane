@@ -172,10 +172,12 @@ extension Resolver {
         guard let table = members[ObjectIdentifier(structure)] else {
             throw failure(.unknownName, at: at, item: structure.name)
         }
-        let function = try selectOverload(table.initializers, callArguments, name: "\(structure.name).init", at: at)
+        let candidates = visibleOverloads(table.initializers, in: .structure(structure))
+        let function = try selectOverload(candidates, callArguments, name: "\(structure.name).init", at: at)
         let values = try applied(function, callArguments, at: at)
+        let labels = Set(callArguments.items.compactMap(\.label))
         let usesPrivateMemberwise = !table.hasExplicitInitializer && !callArguments.items.isEmpty
-            && structure.fields.contains(where: \.isPrivate)
+            && structure.fields.contains { $0.isPrivate && (!$0.hasDefault || labels.contains($0.name)) }
         try requireAccess(
             isPrivate: function.isPrivate || usesPrivateMemberwise,
             in: .structure(structure),
@@ -239,7 +241,12 @@ extension Resolver {
     }
 
     private func method(_ overloads: [FunctionDecl], name: String, base: Expr, _ callArguments: CallArguments, at: Int32) throws -> Expr {
-        let function = try selectOverload(overloads, callArguments, name: name, at: at)
+        if case .structure(let structure) = solver.shallow(base.type),
+           let field = structure.fields.first(where: { $0.name == name }),
+           case .function = solver.shallow(field.type) {
+            throw failure(.unsupportedSyntax, at: at, item: "call to \(name), which is both a closure property and a method")
+        }
+        let function = try selectOverload(visibleOverloads(overloads, in: base.type), callArguments, name: name, at: at)
         try requireAccess(isPrivate: function.isPrivate, in: base.type, name, at: at)
         let values = try applied(function, callArguments, at: at)
         if function.isMutating {

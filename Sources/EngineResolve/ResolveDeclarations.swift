@@ -120,7 +120,7 @@ extension Resolver {
                 field.isPrivate = hasModifier("private", node.modifiers)
                 structure.fields.append(field)
                 if let initializer {
-                    pendingFieldDefaults.append(PendingFieldDefault(field: field, value: initializer))
+                    pendingFieldDefaults.append(PendingFieldDefault(owner: structure, field: field, value: initializer))
                 } else if hasImplicitNil {
                     field.defaultValue = Expr(.nilLiteral, type: field.type, position: position(of: binding))
                 }
@@ -136,7 +136,9 @@ extension Resolver {
     }
 
     private func resolveFieldDefaults() {
+        defer { fieldDefaultOwner = nil }
         for pending in pendingFieldDefaults {
+            fieldDefaultOwner = pending.owner
             let start = solver.variableCount
             do {
                 let value = try expression(pending.value, expected: pending.field.type)
@@ -151,6 +153,9 @@ extension Resolver {
 
     private func resolveEnumCases(_ declaration: DeclSyntax, in enumeration: EnumDecl) {
         guard let node = declaration.as(EnumCaseDeclSyntax.self) else { return }
+        if !node.modifiers.isEmpty || !node.attributes.isEmpty {
+            report(.unsupportedSyntax, at: position(of: node), item: "enum case with modifiers or attributes")
+        }
         for element in node.elements {
             if element.rawValue != nil {
                 report(.unsupportedSyntax, at: position(of: element), item: "enum raw value")
@@ -263,8 +268,8 @@ extension Resolver {
         let accessLevels: Set<String> = ["private", "fileprivate", "internal", "public"]
         for modifier in modifiers {
             let name = modifier.name.text
-            if !allowed.contains(name) && !accessLevels.contains(name) {
-                report(.unsupportedSyntax, at: position(of: modifier), item: "modifier '\(name)'")
+            if (!allowed.contains(name) && !accessLevels.contains(name)) || modifier.detail != nil {
+                report(.unsupportedSyntax, at: position(of: modifier), item: "modifier '\(text(of: modifier))'")
             }
         }
     }
@@ -415,6 +420,9 @@ extension Resolver {
             report(.unsupportedSyntax, at: at, item: "failable initializer")
         }
         rejectUnsupportedModifiers(node.modifiers, allowing: [])
+        if node.signature.effectSpecifiers != nil || !node.attributes.isEmpty || node.genericParameterClause != nil {
+            report(.unsupportedSyntax, at: at, item: "initializer with effects, attributes or generics")
+        }
         let function = FunctionDecl(name: "init", position: at)
         applyAccess(node.modifiers, to: function)
         let functionScope = Scope(parent: mainScope)
@@ -466,6 +474,9 @@ extension Resolver {
         let function = FunctionDecl(name: identifier.identifier.text, position: at)
         applyAccess(modifiers, to: function)
         rejectRepeatedProperty(function.name, owner: owner, at: at)
+        if binding.initializer != nil {
+            report(.unsupportedSyntax, at: at, item: "computed property with an initial value")
+        }
         let functionScope = Scope(parent: mainScope)
         let isViewBody = isViewBody(function.name, annotation: annotation, owner: owner)
         do {

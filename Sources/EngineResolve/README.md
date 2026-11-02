@@ -38,6 +38,10 @@ With `import SwiftUI`, a struct can conform to `View`. Its `var body: some View`
 
 `Text` follows Swift's overloads: a direct string literal is a localized key, while a variable, a member, or a call of a named function is shown as written. Forms where Swift's choice is hard to match, such as `Text(isOn ? "a" : "b")`, are rejected. A `struct ContentView: View` also gets a generated `rootView` function, which the host calls to build the tree.
 
+### Access
+
+`private` is enforced. A private field, computed property, method or initializer can be used only inside its type, including from closures, local functions and field defaults there. Inaccessible overloads are removed before selection. A memberwise initializer stays usable outside as long as the call passes no private field and every private field has a default. `private(set)` is rejected, because reads and writes would need separate rules.
+
 ### Operators
 
 `OperatorFolding.swift` folds SwiftSyntax's flat operator sequences with precedence climbing. We avoid `SwiftOperators` because folding a 555-line file with it took about 3.2 ms, a third of the 10 ms budget.
