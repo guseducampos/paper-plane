@@ -8,9 +8,13 @@ swift build -c release
 .build/release/dui bench Benchmarks/vm-loop-and-recursion.swift
 ```
 
-| Program | Measures | Baseline on an M1 Pro | Target |
-|---|---|---|---|
-| `compile-500-lines.swift` | Parse, resolve and compile | 3.43 ms compile | 10 ms |
-| `vm-loop-and-recursion.swift` | VM speed: 100 million loop iterations plus `fib(35)` | 1,929 ms run | None yet |
+Run each command five times and take the middle result, because one run is not reliable. Compile time moved about 10% between runs, from 3.43 to 3.80 ms, and VM time about 1%.
 
-When a round makes a real change to a number, update the baseline in the same commit and say why it moved.
+| Program | Measures | Baseline on an M1 Pro | Slower when above | Target |
+|---|---|---|---|---|
+| `compile-500-lines.swift` | Parse, resolve and compile | 3.63 ms compile | 15% | 10 ms |
+| `vm-loop-and-recursion.swift` | VM speed: 100 million loop iterations plus `fib(35)` | 1,943 ms run | 5% | None yet |
+
+A result past its threshold is a confirmed slowdown. When a round makes a real change to a number, update the baseline in the same commit and say why it moved.
+
+`dui bench` does not report a program that traps, so a sudden speedup needs a check with `dui run` before you trust it. It also counts one line too many for a file ending in a newline.

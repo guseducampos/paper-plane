@@ -95,15 +95,17 @@ Settle every finding with a test, not by opinion. The test goes where the expect
 | A program should trap | A program in `Conformance/Trapping/` that prints first |
 | A program should be rejected | A program in `Conformance/Rejected/` with an `expectations.json` entry |
 | Crash, hang, leak or a limit not enforced | An engine test |
-| Wrong behavior after a pause | An engine test with a small `stepQuantum`, because conformance programs never pause |
-| Slower code | The benchmarks in `Benchmarks/README.md` |
+| Wrong behavior after a pause | A program in `Conformance/Accepted/<area>/`, which an engine test reruns pausing every 3 steps, or a new engine test for traps and specific pause points |
+| Slower code | The benchmarks, using the threshold in `Benchmarks/README.md` |
 
-If the test fails, the finding is confirmed. If it passes, dismiss the finding, and keep the test when it covers something new. Never put a program directly in `Conformance/`, because the harness does not scan that folder and it would pass without running.
+Read the failure before trusting it. A finding is confirmed only when the test fails for the reason the finding gives. A program that does not compile with `swiftc`, an engine rejection of something out of scope, or a wrong `expectations.json` entry confirms nothing, so correct the test and run it again.
+
+If the test passes, dismiss the finding, and keep the test when it covers something new. Never put a program directly in `Conformance/`, because the harness does not scan that folder and it would pass without running.
 
 | Anything else | Action |
 |---|---|
 | Rule broken, nothing to run | Read the rule and decide. |
-| Bug with no way to test it | Trace the path through the code yourself, decide, and say in your report that no test backs the decision. |
+| Bug with no way to test it | Trace the path through the code yourself and decide. A fix without a test breaks the bug-fix rule in `AGENTS.md`, so try to make the behavior testable first, and if you cannot, name the exception in your report. |
 | Claim marked `cannot tell` | Add a test or run a check that settles it. |
 | Improvement | Take it if it is small and clearly better. Otherwise list it in your report. |
 

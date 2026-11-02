@@ -1,6 +1,6 @@
 # ConformanceTests
 
-The definition of correct. Every program in `Conformance/` is run by the engine and compared with `swiftc`. See the [architecture overview](../../Docs/Architecture.md).
+The definition of correct. Every program in `Conformance/Accepted`, `Trapping` and `Rejected` is run by the engine and compared with `swiftc`. A file directly under `Conformance/` is not scanned. See the [architecture overview](../../Docs/Architecture.md).
 
 ## What it builds
 

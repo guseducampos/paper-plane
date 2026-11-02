@@ -110,7 +110,7 @@ Generated code is brand-neutral and uses semantic values such as `.font(.title2)
 
 - `Docs/Architecture.md` is the overview, and each target has a `README.md` with a diagram. Update them in the same commit when a target's responsibilities, limits or files change. A new target gets a README, excluded from the target in `Package.swift`.
 - Commit each meaningful piece of work as it lands, so the history stays easy to follow.
-- Follow the `coding-round` skill in `.claude/skills/coding-round` for every round of code changes. Its review runs in a read-only sub-agent that reports suspected divergences as programs. The author adds them to `Conformance/` and runs `swift test`.
+- Follow the `coding-round` skill in `.claude/skills/coding-round` for every round of code changes. Its review runs in a read-only sub-agent that reports suspected divergences as programs. The author adds them to the matching folder under `Conformance/` and runs `swift test`.
 - Do not write comments in code. Make intent clear through naming, small functions and structure. Leave existing comments alone unless a change makes them wrong.
 - Existing interpreters such as Kiln and SwiftScript, and Bitrig's writeups, are reference material, not dependencies.
 - Keep project rules in this file and workflow steps in the `coding-round` skill. `CLAUDE.md` only imports this file, because Claude Code does not load `AGENTS.md` by itself. Keep it to that one line.
