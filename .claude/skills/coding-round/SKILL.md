@@ -113,7 +113,7 @@ If the test passes, dismiss the finding, and keep the test when it covers someth
 
 Fix confirmed findings in new commits, and rerun the checks from step 4 that apply.
 
-Start another review, with a new reviewer, when a fix changed engine behavior. Give it the fix range, and list the fixes as claims. Stop when a review finds no confirmed bug, or after three reviews in a round.
+Start another review, with a new reviewer, after every batch of fixes, because fixes can add bugs. Give it the fix range, and list the fixes as claims. Stop when a review finds no confirmed bug, or after three reviews in a round, and report what is still open.
 
 ## 9. Learn
 
