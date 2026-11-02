@@ -106,11 +106,13 @@ final class Resolver {
     var currentCasePosition: Int32 = 0
     var importsSwiftUI = false
     var viewDepth = 0
+    var isInsideButton = false
     var fieldDefaultOwner: StructDecl?
     var stateVariables: [ObjectIdentifier: [String: Variable]] = [:]
     var pendingStateDefaults: [PendingStateDefault] = []
     var stateDeclarations: [Stmt] = []
     var isBuildingRootView = false
+    var rootSetup: FunctionDecl?
     var viewStructs: [ObjectIdentifier: Int32] = [:]
     var pendingLabel: String?
 
@@ -127,13 +129,13 @@ final class Resolver {
         collectDeclarations(tree)
         let rootView = makeRootView()
         let actionInvoker = rootView == nil ? nil : makeActionInvoker()
-        main.body = stateDeclarations + statements(tree.statements, isTopLevel: true)
+        main.body = statements(tree.statements, isTopLevel: true)
         var index = 0
         while index < deferredBodies.count {
             deferredBodies[index].run()
             index += 1
         }
-        return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker)
+        return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup)
     }
 
     func report(_ code: DiagnosticCode, at position: Int32, item: String, alternative: String? = nil) {

@@ -273,7 +273,7 @@ func aPausedBodyStillBuildsTheSameView(stepQuantum: Int) throws {
     let source = """
     import SwiftUI
 
-    let huge = Int.bitWidth == 64 ? 9223372036854775807 : 0
+    let huge = 9223372036854775807
 
     struct ContentView: View {
         var body: some View {
@@ -281,9 +281,11 @@ func aPausedBodyStillBuildsTheSameView(stepQuantum: Int) throws {
         }
     }
     """
-    if case .compiled(let compiled) = compileProgram(source: source) {
-        #expect(trapReason(evaluateRootView(compiled).outcome) != nil)
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("program was rejected")
+        return
     }
+    #expect(trapReason(evaluateRootView(compiled).outcome) != nil)
 }
 
 @Test(arguments: ["zero / zero", "1.0 / zero", "-1.0 / zero", "1e300 + zero", "-1e39 + zero", "1000000001.0 + zero"])

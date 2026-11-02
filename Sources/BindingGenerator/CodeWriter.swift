@@ -54,10 +54,9 @@ private func argumentExpression(_ parameter: APIParameter, index: Int) -> String
         accessor = "node.int(\(index)).map { \(valueFunction(type))($0, tokens) }"
     case .unsupportedConcrete, .unsupportedGeneric, .unsupportedBuilder: return nil
     }
-    let value = accessor
-    if parameter.isOptional { return value }
+    if parameter.isOptional { return accessor }
     let fallback = parameter.valueType.map { "\(valueFunction($0))(0, tokens)" } ?? zeroValue(parameter.kind)
-    return "(\(value) ?? \(parameter.defaultText ?? fallback))"
+    return "(\(accessor) ?? \(parameter.defaultText ?? fallback))"
 }
 
 private func valueFunction(_ type: String) -> String {

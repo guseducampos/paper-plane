@@ -15,6 +15,9 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 ## Engine
 
+- A mutating call on `@State` whose callback reads the same state traps with `overlappingAccess`, while `swiftc` reads the old value.
+- Writing `@State` during `body` takes effect at once, where SwiftUI's behavior differs. Nothing rejects it yet.
+- `@State` defaults run before plain field defaults, not in source order.
 - `@State` lives in program-wide storage, which only works because `ContentView` is the one view that can hold it. Child views need storage per view identity.
 - A trap inside an action stops the program, and `ProgramView` keeps showing the last view. The host needs a way to show that failure.
 - Actions run to completion with a 50 million step limit, which can stall the main thread past 16 ms. They should run in slices.

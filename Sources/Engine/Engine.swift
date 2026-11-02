@@ -125,11 +125,17 @@ public final class ProgramSession {
         map = compiled.map
         self.eventSteps = eventSteps
         self.stepQuantum = stepQuantum
-        if let trap = runToEnd() {
+        if let trap = runToEnd() ?? setUpRootView() {
             outcome = .trapped(trap)
         } else {
             evaluate()
         }
+    }
+
+    private func setUpRootView() -> RuntimeTrap? {
+        guard let function = machine.rootSetupFunction else { return nil }
+        machine.beginCall(function: function)
+        return runToEnd()
     }
 
     private func runToEnd() -> RuntimeTrap? {

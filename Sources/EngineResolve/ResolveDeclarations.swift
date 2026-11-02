@@ -105,7 +105,7 @@ extension Resolver {
             }
             let isMutable = node.bindingSpecifier.tokenKind == .keyword(.var)
             let name = identifier.identifier.text
-            if structure.fields.contains(where: { $0.name == name }) {
+            if structure.fields.contains(where: { $0.name == name }) || stateVariables[ObjectIdentifier(structure)]?[name] != nil {
                 report(.ambiguous, at: position(of: binding), item: "invalid redeclaration of '\(name)'")
                 continue
             }
@@ -531,7 +531,8 @@ extension Resolver {
     }
 
     private func hasProperty(_ name: String, owner: TypeRef) -> Bool {
-        if case .structure(let structure) = owner, structure.fields.contains(where: { $0.name == name }) {
+        if case .structure(let structure) = owner,
+           structure.fields.contains(where: { $0.name == name }) || stateVariables[ObjectIdentifier(structure)]?[name] != nil {
             return true
         }
         return membersTable(of: owner)?.computed[name] != nil

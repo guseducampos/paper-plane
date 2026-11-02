@@ -34,7 +34,7 @@ Check new view types against `AGENTS.md` Capabilities when argument types widen.
 - **Availability:** an API must exist on macOS 14.0, the package minimum, and must not have a real deprecation. Apple's placeholder `deprecated: 100000.0` does not count. `anyAppleOS` declarations are skipped because they are newer than that minimum.
 - **Values:** static properties and payload-free enum cases whose type is the declaring type become value types, such as `Font.title` and `Edge.Set.horizontal`. A parameter of such a type takes an index into a generated switch. A `ShapeStyle` parameter accepts only colors declared in `extension ShapeStyle where Self == Color`, because `.primary` and similar styles are not `Color`.
 - **Disfavored overloads:** `@_disfavoredOverload` is recorded, and the resolver ignores those entries when any other overload fits.
-- **Same-type extensions:** an extension such as `where Label == Text` is kept in the table but not callable, so it can block a match. Calling it needs support the engine does not have yet.
+- **Same-type extensions:** `where Label == Text` is callable. Any other same-type extension is kept in the table but not callable, so it can block a match.
 - **Names:** labels and method names starting with `_` are not callable.
 - **Concrete methods:** for each view type except `Text`, the methods declared on it or on protocols it unconditionally conforms to are recorded, unless they return an opaque non-view type. The resolver rejects them on that receiver, because Swift would choose them over the `View` method.
 - **`#if`:** only the first clause is read, because the interface repeats each declaration for older compilers.

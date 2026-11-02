@@ -481,6 +481,16 @@ struct ConformanceCatalogTests {
         }
     }
 
+    @Test("interactive programs and interactions.json match one to one")
+    func interactionsMatchPrograms() throws {
+        let list = ConformanceLayout.interactiveDirectory.appending(path: "interactions.json")
+        let listed = try JSONDecoder().decode([Interaction].self, from: Data(contentsOf: list)).map(\.file)
+        let onDisk = ConformanceLayout.programs(under: ConformanceLayout.interactiveDirectory).map(\.relativePath)
+            .map { String($0.dropFirst("Interactive/".count)) }
+        #expect(!listed.isEmpty)
+        #expect(Set(listed) == Set(onDisk))
+    }
+
     @Test("rendered programs exist")
     func renderedProgramsExist() {
         #expect(!ConformanceLayout.renderedPrograms.isEmpty)
@@ -604,6 +614,7 @@ private let extremeViewExpressions: [String] = [
     "Text(\"a\").frame(minWidth: 1e9, maxWidth: -1e9)",
     nested("ScrollView", 90),
     nested("ControlGroup", 90),
+    String(repeating: "DisclosureGroup(\"a\") { ", count: 45) + "Text(\"deep\")" + String(repeating: " }", count: 45),
     nested("ZStack", 90),
     nested("HStack", 90),
     nested("LazyVStack", 90),

@@ -168,6 +168,10 @@ public final class Machine {
         program.rootView
     }
 
+    public var rootSetupFunction: Int? {
+        program.rootSetup
+    }
+
     public func beginCall(function: Int) {
         frames[0] = CallFrame(function: Int32(function), returnOffset: 0, rawBase: 0, refBase: 0)
         depth = 0

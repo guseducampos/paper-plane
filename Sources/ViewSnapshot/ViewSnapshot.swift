@@ -104,7 +104,7 @@ extension RecordingButton where Label == Text {
 @MainActor
 public final class LiveSnapshot {
     private let host: NSHostingView<AnyView>
-    private let pressAction: (LiveSnapshot, Int) -> Bool
+    private let pressAction: (Int) -> Bool
 
     public init(_ view: some View, press: ((Int) -> Bool)? = nil) {
         _ = NSApplication.shared
@@ -112,7 +112,7 @@ public final class LiveSnapshot {
         let framed = view.environment(\.colorScheme, .light).background(Color.white)
         host = NSHostingView(rootView: AnyView(framed))
         host.appearance = NSAppearance(named: .aqua)
-        pressAction = { _, index in
+        pressAction = { index in
             if let press { return press(index) }
             guard let action = RecordedActions.actions[index] else { return false }
             action()
@@ -123,7 +123,7 @@ public final class LiveSnapshot {
     }
 
     public func press(button index: Int) -> Bool {
-        let pressed = pressAction(self, index)
+        let pressed = pressAction(index)
         settle()
         return pressed
     }

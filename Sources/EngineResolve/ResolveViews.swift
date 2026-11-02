@@ -25,6 +25,7 @@ extension Resolver {
 
     func isStateDeclaration(_ node: VariableDeclSyntax) -> Bool {
         importsSwiftUI && node.attributes.count == 1 && text(of: node.attributes) == "@State"
+            && structs["State"] == nil && enums["State"] == nil
     }
 
     func resolveStateProperty(_ node: VariableDeclSyntax, in structure: StructDecl) {
@@ -44,8 +45,13 @@ extension Resolver {
             type = (try? resolveType(annotation)) ?? solver.freshPoison()
         }
         let name = identifier.identifier.text
+        if stateVariables[ObjectIdentifier(structure)]?[name] != nil || structure.fields.contains(where: { $0.name == name }) {
+            report(.ambiguous, at: at, item: "invalid redeclaration of '\(name)'")
+            return
+        }
         let variable = Variable(name: name, isMutable: true, type: type, owner: main)
         variable.isFileScope = true
+        variable.isGlobal = true
         variable.isViewState = true
         stateVariables[ObjectIdentifier(structure), default: [:]][name] = variable
         pendingStateDefaults.append(PendingStateDefault(variable: variable, value: initializer))
@@ -55,8 +61,10 @@ extension Resolver {
         for pending in pendingStateDefaults {
             let start = solver.variableCount
             do {
+                let at = position(of: pending.value)
                 let value = try expression(pending.value, expected: pending.variable.type)
                 let converted = try coerce(value, to: pending.variable.type, syntax: pending.value)
+                deferredChecks.append(.inferred(pending.variable.type, item: pending.variable.name, position: at))
                 stateDeclarations.append(.declare(pending.variable, converted))
             } catch {
                 deferredChecks.removeAll()
@@ -117,16 +125,23 @@ extension Resolver {
         let function = FunctionDecl(name: "rootView", position: at)
         function.result = .view
         allFunctions.append(function)
+        let setup = FunctionDecl(name: "rootSetup", position: at)
+        allFunctions.append(setup)
+        rootSetup = setup
+        let instance = Variable(name: "rootInstance", isMutable: true, type: .structure(structure), owner: main)
+        instance.isFileScope = true
+        instance.isGlobal = true
+        let reference = Expr(.variable(instance), type: instance.type, position: at)
+        function.body = [.returnValue(Expr(.call(body, [reference]), type: .view, position: at), position: at)]
         let functionScope = Scope(parent: mainScope)
         deferredBodies.append(DeferredBody { [unowned self] in
-            withFunctionContext(function, scope: functionScope) {
+            withFunctionContext(setup, scope: functionScope) {
                 let start = solver.variableCount
                 defer { finishStatement(typeVariablesFrom: start) }
                 isBuildingRootView = true
                 defer { isBuildingRootView = false }
                 if let root = try? structInitializer(structure, CallArguments(items: []), at: at) {
-                    let view = Expr(.call(body, [root]), type: .view, position: at)
-                    function.body = [.returnValue(view, position: at)]
+                    setup.body = stateDeclarations + [.declare(instance, root)]
                 }
             }
         })
@@ -182,8 +197,14 @@ extension Resolver {
         guard let candidates = swiftUIAPIsByName["\(name).init"] else {
             throw failure(.unsupportedType, at: at, item: "view \(name)")
         }
+        if name == "Button", isInsideButton {
+            throw failure(.unsupportedSyntax, at: at, item: "Button inside a Button", alternative: "put the buttons side by side")
+        }
         let values = try viewArguments(call, candidates: candidates)
         let api = try select(candidates, values, item: "\(name) arguments", at: at)
+        let wasInsideButton = isInsideButton
+        isInsideButton = isInsideButton || name == "Button"
+        defer { isInsideButton = wasInsideButton }
         return (try view(api, receiver: nil, values, at: at), name)
     }
 
@@ -411,6 +432,13 @@ extension Resolver {
     }
 
     private func interpolatedKey(_ syntax: ExprSyntax, at: Int32) throws -> Expr {
+        if let literal = syntax.as(StringLiteralExprSyntax.self) {
+            for segment in literal.segments {
+                if let part = segment.as(ExpressionSegmentSyntax.self), part.expressions.first?.expression.is(StringLiteralExprSyntax.self) == true {
+                    throw failure(.unsupportedSyntax, at: at, item: "string literal inside an interpolation")
+                }
+            }
+        }
         let value = try expression(syntax, expected: .string)
         guard case .interpolation(let parts) = value.kind else {
             throw failure(.unsupportedSyntax, at: at, item: "interpolation in a view argument")

@@ -201,19 +201,22 @@ public struct ResolvedProgram {
     public let typeBindings: [TypeRef?]
     public let rootView: FunctionDecl?
     public let actionInvoker: FunctionDecl?
+    public let rootSetup: FunctionDecl?
 
     public init(
         main: FunctionDecl,
         functions: [FunctionDecl],
         typeBindings: [TypeRef?],
         rootView: FunctionDecl?,
-        actionInvoker: FunctionDecl?
+        actionInvoker: FunctionDecl?,
+        rootSetup: FunctionDecl?
     ) {
         self.main = main
         self.functions = functions
         self.typeBindings = typeBindings
         self.rootView = rootView
         self.actionInvoker = actionInvoker
+        self.rootSetup = rootSetup
     }
 
     public func resolved(_ type: TypeRef) -> TypeRef {

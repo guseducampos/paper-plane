@@ -64,6 +64,7 @@ final class ModuleCompiler {
             globalVariables: globalAccessIndices.count,
             rootView: resolved.rootView.map(index(of:)),
             actionInvoker: resolved.actionInvoker.map(index(of:)),
+            rootSetup: resolved.rootSetup.map(index(of:)),
             viewLayouts: viewLayouts
         )
     }

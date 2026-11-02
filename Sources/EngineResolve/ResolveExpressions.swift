@@ -306,6 +306,9 @@ extension Resolver {
         switch solver.shallow(base.type) {
         case .structure(let structure):
             if let state = stateVariables[ObjectIdentifier(structure)]?[name] {
+                guard case .variable(let baseVariable) = base.kind, baseVariable.name == "self" else {
+                    throw failure(.unsupportedMember, at: at, item: "@State read through another value", alternative: "use it inside the view, through self")
+                }
                 recordUse(of: state)
                 return Expr(.variable(state), type: state.type, position: at)
             }

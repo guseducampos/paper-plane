@@ -46,7 +46,7 @@ Value arguments such as `.title` or `Font.title` are matched against the generat
 
 ### State and interpolation
 
-`@State` in `ContentView` becomes a hidden program-wide variable, so reads, writes and mutating calls need no special cases, and it survives each `body`. That only works for one view, so `@State` elsewhere, a `ContentView` the program creates itself, and an explicit initializer are all rejected.
+`@State` in `ContentView` becomes a hidden program-wide variable, so reads, writes and mutating calls need no special cases, and it survives each `body`. That only works for one view, so `@State` elsewhere, a `ContentView` the program creates itself, an explicit initializer, and reading state through anything but `self` are all rejected. A generated `rootSetup` function sets up state and creates `ContentView` once, after top-level code.
 
 An interpolated literal for a `LocalizedStringKey` parameter becomes a view node of parts, and the bridge rebuilds a real `LocalizedStringKey.StringInterpolation`, so formatting matches Swift. Only `Int`, `Double` and `String` parts are accepted.
 

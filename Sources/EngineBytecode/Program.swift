@@ -96,6 +96,7 @@ public struct Program: Sendable {
     public var globalVariables: Int
     public var rootView: Int?
     public var actionInvoker: Int?
+    public var rootSetup: Int?
     public var viewLayouts: [ViewLayout]
 
     public init(
@@ -110,6 +111,7 @@ public struct Program: Sendable {
         globalVariables: Int,
         rootView: Int? = nil,
         actionInvoker: Int? = nil,
+        rootSetup: Int? = nil,
         viewLayouts: [ViewLayout] = []
     ) {
         self.functions = functions
@@ -123,6 +125,7 @@ public struct Program: Sendable {
         self.globalVariables = globalVariables
         self.rootView = rootView
         self.actionInvoker = actionInvoker
+        self.rootSetup = rootSetup
         self.viewLayouts = viewLayouts
     }
 }
