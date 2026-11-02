@@ -149,6 +149,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case stepLimitExceeded
     case callDepthExceeded
     case memoryLimitExceeded
+    case invalidViewArgument
 
     public var message: String {
         switch self {
@@ -164,6 +165,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .stepLimitExceeded: "step limit exceeded"
         case .callDepthExceeded: "call depth limit exceeded"
         case .memoryLimitExceeded: "memory limit exceeded"
+        case .invalidViewArgument: "view argument is not a finite number"
         }
     }
 }

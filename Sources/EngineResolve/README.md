@@ -36,7 +36,7 @@ When several functions match by label, each is tried speculatively. A trial reco
 
 With `import SwiftUI`, a struct can conform to `View`. Its `var body: some View` is resolved by `ResolveViews.swift`, which accepts only view expressions, and checks each call against the generated API table in `Generated/SwiftUIAPI.swift`.
 
-Overloads are matched by labels and argument kinds. If an unsupported generic overload could also fit, the call is rejected, because Swift might choose it instead. Text receivers try `Text` methods before `View` methods. The type `some View` exists only as the result of `body`. Views cannot be stored or passed around yet, because Swift gives each one a different concrete type that the engine does not model.
+Overloads are matched by labels and argument kinds. If an unsupported generic overload could also fit, the call is rejected, because Swift might choose it instead. Ties go to the overload with fewer parameters, as in Swift. `Text` receivers try `Text` methods before `View` methods, and a method declared on another concrete view type, such as `Color.opacity`, is rejected on that receiver rather than treated as the `View` method. The type `some View` exists only as the result of `body`. Views cannot be stored or passed around yet, because Swift gives each one a different concrete type that the engine does not model.
 
 String arguments follow Swift's overloads: a direct string literal prefers a `LocalizedStringKey` parameter, while a variable, a member, or a call of a named function uses the `String` one. Forms where Swift's choice is hard to match, such as `Text(isOn ? "a" : "b")`, are rejected. A `struct ContentView: View` also gets a generated `rootView` function, which the host calls to build the tree.
 

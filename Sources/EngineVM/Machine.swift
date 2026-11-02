@@ -184,8 +184,16 @@ public final class Machine {
         target: UnsafeMutablePointer<Ref>,
         raw: UnsafeMutablePointer<Int>,
         refs: UnsafeMutablePointer<Ref>
-    ) {
+    ) -> Bool {
         let kinds = program.viewLayouts[layoutIndex].arguments
+        var isValid = true
+        var nextRaw = 0
+        for kind in kinds where isRawViewArgument(kind) {
+            if kind == .double, !Double(bitPattern: UInt64(bitPattern: Int64(raw[nextRaw]))).isFinite {
+                isValid = false
+            }
+            nextRaw += 1
+        }
         let rawCount = kinds.reduce(0) { $0 + (isRawViewArgument($1) ? 1 : 0) }
         let refCount = kinds.reduce(0) { $0 + (isRefViewArgument($1) ? 1 : 0) }
         let view = heap.makeStorage(function: Int32(layoutIndex), rawCount: rawCount, refCount: refCount)
@@ -200,6 +208,7 @@ public final class Machine {
         }
         heap.release(target.pointee)
         target.pointee = view
+        return isValid
     }
 
     private func viewNode(_ reference: Ref) -> ViewNode? {
@@ -593,8 +602,9 @@ public final class Machine {
                 refs[a] = closure
                 if heap.isOverLimit { return trapped(.memoryLimitExceeded, function: function, offset: pc - codeBase - 1) }
             case .makeView:
-                makeView(layoutIndex: Int(pc.pointee.a), target: refs + a, raw: raw + b, refs: refs + c)
+                let isValid = makeView(layoutIndex: Int(pc.pointee.a), target: refs + a, raw: raw + b, refs: refs + c)
                 pc += 1
+                if !isValid { return trapped(.invalidViewArgument, function: function, offset: pc - codeBase - 2) }
                 if heap.isOverLimit { return trapped(.memoryLimitExceeded, function: function, offset: pc - codeBase - 1) }
             case .newBox:
                 let box = heap.makeStorage(function: -1, rawCount: b, refCount: c)

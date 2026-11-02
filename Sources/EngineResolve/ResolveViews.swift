@@ -135,7 +135,7 @@ extension Resolver {
         let isText = base.concreteType == "Text"
         let textCandidates = isText ? swiftUIAPIsByName["Text.\(name)"] ?? [] : []
         let viewCandidates = swiftUIAPIsByName["View.\(name)"] ?? []
-        let isDeclaredOnReceiver = base.concreteType != nil && !isText && swiftUIConcreteMethodNames.contains(name)
+        let isDeclaredOnReceiver = base.concreteType.flatMap { swiftUIConcreteMethods[$0] }?.contains(name) == true
         guard !textCandidates.isEmpty || !viewCandidates.isEmpty, name != "init", !isDeclaredOnReceiver else {
             throw failure(.unsupportedMember, at: at, item: "view modifier \(name)")
         }

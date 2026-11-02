@@ -53,7 +53,7 @@ public struct APIEntry: Sendable, Equatable {
 private let minimumMajorVersion = 14
 private let softDeprecationVersion = "100000"
 private let excludedViewTypes: Set<String> = ["SettingsLink"]
-private let protocolsOfConcreteViews: Set<String> = ["Shape", "InsettableShape", "ShapeView", "ShapeStyle"]
+private let excludedAPIs: Set<String> = ["View.gridCellColumns"]
 
 func cleanedInterface(_ text: String) -> String {
     var result = text.replacingOccurrences(of: "[A-Za-z_][A-Za-z0-9_]*::", with: "", options: .regularExpression)
@@ -209,8 +209,9 @@ public struct InterfaceReader {
     private var viewTypes: [String: ViewType] = [:]
     private var pendingStructs: [StructDeclSyntax] = []
     private var pendingExtensions: [ExtensionDeclSyntax] = []
+    private var pendingProtocols: [ProtocolDeclSyntax] = []
     public private(set) var entries: [APIEntry] = []
-    public private(set) var concreteMethodNames: [String] = []
+    public private(set) var concreteMethods: [String: [String]] = [:]
 
     public init() {}
 
@@ -222,11 +223,14 @@ public struct InterfaceReader {
                     pendingStructs.append(node)
                 } else if let node = declaration.as(ExtensionDeclSyntax.self) {
                     pendingExtensions.append(node)
+                } else if let node = declaration.as(ProtocolDeclSyntax.self) {
+                    pendingProtocols.append(node)
                 }
             }
         }
         findViewTypes()
         collectEntries()
+        collectConcreteMethods()
         entries = uniqueSortedEntries()
     }
 
@@ -257,11 +261,6 @@ public struct InterfaceReader {
             guard let type = viewTypes[node.name.text], isAvailable(node.attributes) else { continue }
             collectMembers(flattenedMembers(node.memberBlock), owner: node.name.text, context: type.constraints)
         }
-        for node in pendingExtensions where protocolsOfConcreteViews.contains(trimmed(node.extendedType)) {
-            for member in flattenedMembers(node.memberBlock) {
-                recordConcreteMethod(member)
-            }
-        }
         for node in pendingExtensions where isAvailable(node.attributes) {
             let owner = trimmed(node.extendedType)
             var context = viewTypes[owner]?.constraints ?? GenericContext()
@@ -281,16 +280,52 @@ public struct InterfaceReader {
                 collectInitializer(node, owner: owner, context: context)
             } else if let node = member.as(FunctionDeclSyntax.self), owner == "View" || owner == "Text" {
                 collectMethod(node, owner: owner, context: context)
-            } else {
-                recordConcreteMethod(member)
             }
         }
     }
 
-    private mutating func recordConcreteMethod(_ member: DeclSyntax) {
-        guard let node = member.as(FunctionDeclSyntax.self), isPublic(node.modifiers) else { return }
-        if !concreteMethodNames.contains(node.name.text) {
-            concreteMethodNames.append(node.name.text)
+    private func inheritedNames(_ clause: InheritanceClauseSyntax?) -> [String] {
+        clause?.inheritedTypes.map { trimmed($0.type) } ?? []
+    }
+
+    private func methodNames(_ block: MemberBlockSyntax) -> [String] {
+        flattenedMembers(block).compactMap { member in
+            guard let node = member.as(FunctionDeclSyntax.self), isPublic(node.modifiers),
+                  !node.name.text.hasPrefix("_"), !node.modifiers.contains(where: { $0.name.text == "static" }) else {
+                return nil
+            }
+            return node.name.text
+        }
+    }
+
+    private mutating func collectConcreteMethods() {
+        var parents: [String: Set<String>] = [:]
+        for node in pendingProtocols {
+            parents[node.name.text, default: []].formUnion(inheritedNames(node.inheritanceClause))
+        }
+        var conformances: [String: Set<String>] = [:]
+        var names: [String: Set<String>] = [:]
+        for node in pendingStructs {
+            conformances[node.name.text, default: []].formUnion(inheritedNames(node.inheritanceClause))
+            names[node.name.text, default: []].formUnion(methodNames(node.memberBlock))
+        }
+        for node in pendingExtensions {
+            let owner = trimmed(node.extendedType)
+            conformances[owner, default: []].formUnion(inheritedNames(node.inheritanceClause))
+            names[owner, default: []].formUnion(methodNames(node.memberBlock))
+        }
+        for type in viewTypes.keys where type != "Text" {
+            var visited = Set<String>()
+            var pending = Array(conformances[type] ?? [])
+            while let next = pending.popLast() {
+                if next != "View", visited.insert(next).inserted {
+                    pending += parents[next] ?? []
+                }
+            }
+            let found = visited.union([type]).flatMap { names[$0] ?? [] }
+            if !found.isEmpty {
+                concreteMethods[type] = Array(Set(found)).sorted()
+            }
         }
     }
 
@@ -342,9 +377,9 @@ public struct InterfaceReader {
     private mutating func uniqueSortedEntries() -> [APIEntry] {
         let callableNames = Set(entries.filter(\.isCallable).map { "\($0.owner).\($0.name)" })
         var seen = Set<String>()
-        concreteMethodNames.sort()
         return entries
             .filter { callableNames.contains("\($0.owner).\($0.name)") }
+            .filter { !excludedAPIs.contains("\($0.owner).\($0.name)") }
             .sorted { $0.signature < $1.signature }
             .filter { seen.insert($0.signature).inserted }
     }

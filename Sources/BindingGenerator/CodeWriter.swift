@@ -6,10 +6,13 @@ private func kindCase(_ kind: ParameterKind) -> String {
     ".\(kind.rawValue)"
 }
 
-public func writeAPITable(_ entries: [APIEntry], concreteMethodNames: [String]) -> String {
-    let names = concreteMethodNames.map { "\"\($0)\"" }.joined(separator: ", ")
-    var output = "let swiftUIConcreteMethodNames: Set<String> = [\(names)]\n\n"
-    output += "let swiftUIEntries: [ViewAPI] = [\n"
+public func writeAPITable(_ entries: [APIEntry], concreteMethods: [String: [String]]) -> String {
+    var output = "let swiftUIConcreteMethods: [String: Set<String>] = [\n"
+    for type in concreteMethods.keys.sorted() {
+        let names = (concreteMethods[type] ?? []).map { "\"\($0)\"" }.joined(separator: ", ")
+        output += "    \"\(type)\": [\(names)],\n"
+    }
+    output += "]\n\nlet swiftUIEntries: [ViewAPI] = [\n"
     for (index, entry) in entries.enumerated() {
         let parameters = entry.parameters.map { parameter in
             let hasDefault = parameter.defaultText != nil

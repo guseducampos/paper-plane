@@ -55,7 +55,7 @@ let package = Package(
         .executableTarget(name: "dui", dependencies: ["Engine", "EngineSwiftUI", "ViewSnapshot"], exclude: documentation),
         .testTarget(name: "BindingGeneratorTests", dependencies: ["BindingGenerator"], exclude: documentation),
         .testTarget(name: "EngineTests", dependencies: ["Engine", "EngineBytecode", "EngineVM"], exclude: documentation),
-        .testTarget(name: "ConformanceTests", dependencies: ["Engine", "EngineSwiftUI", "ViewSnapshot"], exclude: documentation),
+        .testTarget(name: "ConformanceTests", dependencies: ["Engine", "EngineSwiftUI", "ViewSnapshot", "BindingGenerator"], exclude: documentation),
     ],
     swiftLanguageModes: [.v6]
 )

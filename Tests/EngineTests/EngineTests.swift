@@ -269,6 +269,32 @@ func aPausedBodyStillBuildsTheSameView(stepQuantum: Int) throws {
     #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
+@Test(arguments: ["zero / zero", "1.0 / zero", "-1.0 / zero"])
+func aNonFiniteViewArgumentTraps(value: String) throws {
+    let source = """
+    import SwiftUI
+
+    let zero = 0.0
+
+    struct ContentView: View {
+        var body: some View {
+            Text("a").opacity(\(value))
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let result = evaluateRootView(compiled)
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected a trap")
+        return
+    }
+    #expect(trap.line == 7)
+    #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
 @Test func aVeryLongModifierChainIsRejected() {
     let chain = String(repeating: ".bold()", count: 129)
     let source = """

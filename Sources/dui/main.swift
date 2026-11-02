@@ -97,7 +97,7 @@ func render(_ path: String, to imagePath: String) -> Int32 {
     switch result.outcome {
     case .rendered(let node):
         guard writeSnapshot(of: InterpretedView(node: node), toPath: imagePath) else {
-            printError("could not write \(imagePath)")
+            printError("no image for \(imagePath): the view is too large or the file cannot be written")
             return 1
         }
         return 0

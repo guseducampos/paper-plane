@@ -128,7 +128,7 @@ func availableDeclarationsAreKept(attribute: String) {
     }
     """
     #expect(writeBridge(entries(forward)) == writeBridge(entries(backward)))
-    #expect(writeAPITable(entries(forward), concreteMethodNames: []) == writeAPITable(entries(backward), concreteMethodNames: []))
+    #expect(writeAPITable(entries(forward), concreteMethods: [:]) == writeAPITable(entries(backward), concreteMethods: [:]))
 }
 
 @Test func underscoredLabelsAndUnsafeViewsAreLeftOut() {
@@ -138,6 +138,15 @@ func availableDeclarationsAreKept(attribute: String) {
     }
     public struct SettingsLink : View {
       public init()
+    }
+    """)
+    #expect(found.isEmpty)
+}
+
+@Test func apisThatCrashTheHostAreLeftOut() {
+    let found = entries("""
+    extension View {
+      public func gridCellColumns(_ count: Int) -> some View
     }
     """)
     #expect(found.isEmpty)
@@ -160,9 +169,13 @@ func availableDeclarationsAreKept(attribute: String) {
       public init()
       public func glow() -> Paint
     }
+    public protocol InsetShape : Shape {}
+    public struct Circle : InsetShape, View {
+      public init()
+    }
     extension Shape {
       public func trim() -> some Shape
     }
     """])
-    #expect(reader.concreteMethodNames == ["glow", "trim"])
+    #expect(reader.concreteMethods == ["Paint": ["glow"], "Circle": ["trim"]])
 }

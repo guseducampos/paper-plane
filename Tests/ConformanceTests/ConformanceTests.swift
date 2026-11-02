@@ -1,4 +1,5 @@
 import AppKit
+import BindingGenerator
 import CryptoKit
 import Engine
 import EngineSwiftUI
@@ -527,12 +528,9 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
 @Test(
     "Extreme view arguments do not crash the host",
     arguments: [
-        "Text(\"a\").gridCellColumns(-1)",
-        "Text(\"a\").gridCellColumns(9223372036854775807)",
         "Text(\"a\").lineLimit(9223372036854775807, reservesSpace: true)",
         "Text(\"a\").frame(width: 1e9, height: 1e9)",
         "Text(\"a\").opacity(-1).padding(-100000)",
-        "Text(\"a\").gridCellColumns(0)",
     ]
 )
 func extremeViewArgumentsDoNotCrash(expression: String) throws {
@@ -554,6 +552,90 @@ func extremeViewArgumentsDoNotCrash(expression: String) throws {
         return
     }
     _ = snapshotPNG(of: InterpretedView(node: view))
+}
+
+private func xcrunSDKPath() throws -> String {
+    let output = try ProcessRunner.runBlocking(
+        executable: NativeCompiler.swiftcExecutable,
+        arguments: ["--sdk", "macosx", "--show-sdk-path"],
+        timeout: 60
+    )
+    return String(decoding: output.stdout, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+private let extremeNumbers: [ViewArgument] = [
+    .double(-1), .double(0), .double(-1e9), .double(1e9), .double(1e300), .double(-1e300),
+]
+private let extremeIntegers: [ViewArgument] = [.int(-1), .int(0), .int(.max), .int(.min)]
+
+private func argument(for parameter: APIParameter, label: ViewNode) -> ViewArgument? {
+    switch parameter.kind {
+    case .double, .cgFloat: .double(1)
+    case .int: .int(1)
+    case .bool: .bool(true)
+    case .string, .localizedKey: .string("a")
+    case .viewBuilder: .views([label])
+    case .unsupportedConcrete, .unsupportedGeneric: nil
+    }
+}
+
+private func node(_ index: Int, _ entry: APIEntry, label: ViewNode, replacing target: Int, with value: ViewArgument?) -> ViewNode {
+    let parameters = entry.parameters.enumerated().map { offset, parameter in
+        offset == target ? value : argument(for: parameter, label: label)
+    }
+    return ViewNode(api: index, arguments: (entry.isInitializer ? [] : [.view(label)]) + parameters)
+}
+
+@MainActor
+@Test("Every generated API survives extreme numbers")
+func everyGeneratedAPISurvivesExtremeNumbers() throws {
+    let sdk = try xcrunSDKPath()
+    var reader = InterfaceReader()
+    reader.read(frameworkInterfaces(sdk: sdk).compactMap { try? String(contentsOfFile: $0, encoding: .utf8) })
+    let entries = reader.entries
+    let verbatim = try #require(entries.firstIndex { $0.owner == "Text" && $0.parameters.first?.label == "verbatim" })
+    let gridIndex = try #require(entries.firstIndex { $0.owner == "Grid" && $0.isCallable })
+    let rowIndex = try #require(entries.firstIndex { $0.owner == "GridRow" && $0.isCallable })
+    let label = ViewNode(api: verbatim, arguments: [.string("a")])
+    func grid(_ content: ViewNode) -> ViewNode {
+        let row = node(rowIndex, entries[rowIndex], label: content, replacing: -1, with: nil)
+        return node(gridIndex, entries[gridIndex], label: row, replacing: -1, with: nil)
+    }
+    for (index, entry) in entries.enumerated() where entry.isCallable {
+        for (position, parameter) in entry.parameters.enumerated() {
+            let values: [ViewArgument]
+            switch parameter.kind {
+            case .double, .cgFloat: values = extremeNumbers
+            case .int: values = extremeIntegers
+            default: values = []
+            }
+            for value in values {
+                let swept = node(index, entry, label: label, replacing: position, with: value)
+                _ = snapshotPNG(of: InterpretedView(node: swept))
+                _ = snapshotPNG(of: InterpretedView(node: grid(swept)))
+            }
+        }
+    }
+}
+
+@MainActor
+@Test("Oversized views produce no image", arguments: ["1e9", "8192"])
+func oversizedViewsProduceNoImage(side: String) throws {
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        var body: some View {
+            Text("a").frame(width: \(side), height: \(side))
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source),
+          case .rendered(let view) = evaluateRootView(compiled).outcome else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    #expect(snapshotPNG(of: InterpretedView(node: view)) == nil)
 }
 
 @Test("Trapping program traps like swiftc", arguments: ConformanceLayout.trappingPrograms)

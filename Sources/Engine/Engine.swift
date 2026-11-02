@@ -10,6 +10,7 @@ import EngineVM
 @_exported import struct EngineDiagnostics.SourceMap
 @_exported import struct EngineVM.ResourceLimits
 @_exported import struct EngineVM.ViewNode
+@_exported import enum EngineVM.ViewArgument
 
 public struct RuntimeTrap: Sendable {
     public let reason: String
