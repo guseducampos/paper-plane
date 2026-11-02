@@ -23,8 +23,10 @@ flowchart LR
 It keeps only `View` modifiers, `Text` methods and initializers of public view types. APIs are not listed by hand: an API appears when its declaration can be read. The exceptions are a short safety list:
 
 - `SettingsLink` and `RenameButton` act on the host outside the capability model.
-- `navigationTitle`, `navigationSubtitle`, `toolbar`, `touchBar`, `interactiveDismissDisabled`, `navigationBarBackButtonHidden` and `presentationBackground` can change the host's window or block a host sheet. An untrusted program must not be able to do that, even though `swiftc` accepts them.
+- Modifiers starting with `navigationBar`, `navigationTitle`, `navigationSubtitle`, `presentation`, `searchSuggestions`, `toolbar` or `touchBar`, and `interactiveDismissDisabled`, can change the host's window or block a host sheet. An untrusted program must not be able to do that, even though `swiftc` accepts them.
 - `View.gridCellColumns` crashes SwiftUI inside a `Grid` for a count of 0 or less.
+
+`Image("name")` and `Text("key", tableName:)` stay available and read the host bundle's assets and strings. That only displays them, but check it again before programs get network access.
 
 Check new view types against `AGENTS.md` Capabilities when argument types widen. A conformance test runs every callable API that has a number parameter with extreme values, so an API that crashes the host fails it and joins this list.
 

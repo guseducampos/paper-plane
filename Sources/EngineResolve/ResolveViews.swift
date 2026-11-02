@@ -142,8 +142,8 @@ extension Resolver {
         }
         let values = try viewArguments(call, candidates: textCandidates + viewCandidates)
         let api: ViewAPI
-        if let match = bestMatch(textCandidates, values) {
-            api = match
+        if textCandidates.contains(where: { match($0, values) != nil }) {
+            api = try select(textCandidates, values, item: "\(name) arguments", at: at)
         } else {
             api = try select(viewCandidates, values, item: "\(name) arguments", at: at)
         }
@@ -206,7 +206,7 @@ extension Resolver {
         var result: [ViewCallArgument?] = []
         for parameter in api.parameters {
             let next = remaining.first
-            if let next, next.isTrailing, parameter.kind == .viewBuilder {
+            if let next, next.isTrailing, parameter.kind == .viewBuilder || parameter.kind == .unsupportedBuilder {
                 result.append(next)
                 remaining = remaining.dropFirst()
             } else if let next, !next.isTrailing, next.label == parameter.label {

@@ -56,15 +56,16 @@ public struct APIEntry: Sendable, Equatable {
 private let minimumMajorVersion = 14
 private let softDeprecationVersion = "100000"
 private let excludedViewTypes: Set<String> = ["RenameButton", "SettingsLink"]
-private let excludedAPIs: Set<String> = [
-    "View.gridCellColumns",
-    "View.interactiveDismissDisabled",
-    "View.navigationBarBackButtonHidden",
-    "View.navigationSubtitle",
-    "View.navigationTitle",
-    "View.presentationBackground",
-    "View.toolbar",
-    "View.touchBar",
+private let excludedModifierPrefixes = [
+    "gridCellColumns",
+    "interactiveDismissDisabled",
+    "navigationBar",
+    "navigationSubtitle",
+    "navigationTitle",
+    "presentation",
+    "searchSuggestions",
+    "toolbar",
+    "touchBar",
 ]
 
 func cleanedInterface(_ text: String) -> String {
@@ -401,7 +402,7 @@ public struct InterfaceReader {
         var seen = Set<String>()
         return entries
             .filter { callableNames.contains("\($0.owner).\($0.name)") }
-            .filter { !excludedAPIs.contains("\($0.owner).\($0.name)") }
+            .filter { entry in !excludedModifierPrefixes.contains { entry.owner == "View" && entry.name.hasPrefix($0) } }
             .sorted { $0.signature < $1.signature }
             .filter { seen.insert($0.signature).inserted }
     }

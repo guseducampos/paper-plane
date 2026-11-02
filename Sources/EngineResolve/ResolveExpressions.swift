@@ -116,7 +116,10 @@ extension Resolver {
         } else {
             magnitude = UInt(digits)
         }
-        let doubleValue = (magnitude.map(Double.init) ?? Double(digits) ?? 0) * (negated ? -1 : 1)
+        guard let unsignedValue = magnitude.map(Double.init) ?? Double(digits) else {
+            throw failure(.unsupportedSyntax, at: at, item: "number \(digits) is too large", alternative: "write it in decimal")
+        }
+        let doubleValue = unsignedValue * (negated ? -1 : 1)
         var intValue: Int?
         if let magnitude {
             intValue = negated

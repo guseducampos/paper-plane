@@ -193,9 +193,27 @@ func availableDeclarationsAreKept(attribute: String) {
     let found = entries("""
     extension View {
       public func navigationTitle(_ title: String) -> some View
+      public func presentationCornerRadius(_ radius: CGFloat?) -> some View
+      public func toolbarTitleMenu(_ title: String) -> some View
+      public func touchBarItemPrincipal(_ isOn: Bool) -> some View
     }
     """)
     #expect(found.isEmpty)
+}
+
+@Test func theBridgeHasACaseForEachCallableEntryAndNoOther() {
+    var reader = InterfaceReader()
+    reader.read(["""
+    extension View {
+      public func first(_ value: Double) -> some View
+      public func first(_ style: Style) -> some View
+      public func second() -> some View
+    }
+    """])
+    let bridge = writeBridge(reader.entries)
+    for (index, entry) in reader.entries.enumerated() {
+        #expect(bridge.contains("case \(index):") == entry.isCallable)
+    }
 }
 
 @Test func someParametersAreTreatedAsGeneric() {

@@ -524,27 +524,34 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
     #expect(engineImage == nativeImage, "images differ: swiftc \(nativeImage.count) bytes, engine \(engineImage.count) bytes")
 }
 
+private let extremeViewExpressions: [String] = [
+    "Text(\"a\").lineLimit(9223372036854775807, reservesSpace: true)",
+    "Text(\"a\").frame(width: 1e9, height: 1e9)",
+    "Text(\"a\").opacity(-1).padding(-100000)",
+    "ScrollView { LazyVStack(spacing: 1e9) { Text(\"a\"); Text(\"b\") } }.contentMargins(1e9)",
+    "ScrollView { LazyVStack(spacing: -1e9) { Text(\"a\"); Text(\"b\") } }.contentMargins(-1e9)",
+    "NavigationSplitView(sidebar: { Text(\"a\").navigationSplitViewColumnWidth(1e9) }, detail: { Text(\"b\") })",
+    "HStack(spacing: -1e9) { Text(\"a\"); Text(\"b\") }",
+    "HStack(spacing: 1e9) { Text(\"a\"); Text(\"b\") }",
+    "VStack(spacing: 1e9) { Text(\"a\"); Text(\"b\") }",
+    "Text(\"a\").frame(width: 1e9, height: 1e9).drawingGroup()",
+    "Text(\"a\").frame(width: 1e9, height: 1e9).blur(radius: 1e9)",
+    "Text(\"a\").frame(width: 1e9, height: 1e9).shadow(radius: 1e9).compositingGroup()",
+    String(repeating: "VStack { ", count: 60) + "Text(\"deep\")" + String(repeating: " }", count: 60),
+    String(repeating: "VStack { ", count: 90) + "Text(\"deep\")" + String(repeating: " }", count: 90),
+    "Text(\"a\")" + String(repeating: ".padding(1)", count: 127),
+    String(repeating: "Grid { GridRow { ", count: 30) + "Text(\"deep\")" + String(repeating: " } }", count: 30),
+    String(repeating: "ViewThatFits { ", count: 40) + "Text(\"deep\")" + String(repeating: " }", count: 40),
+    "NavigationSplitView(sidebar: { Text(\"a\").navigationSplitViewColumnWidth(min: 1e9, ideal: 0, max: -1e9) }, detail: { Text(\"b\") })",
+    "HSplitView { Text(\"a\").frame(minWidth: 1e9); Text(\"b\").frame(minWidth: 1e9) }",
+    "Grid(horizontalSpacing: 1e9, verticalSpacing: -1e9) { GridRow { Text(\"a\"); Text(\"b\") } }",
+    "Text(\"a\").frame(minWidth: 1e9, maxWidth: -1e9)",
+    "Text(\"a\")" + String(repeating: ".scaleEffect(1e9)", count: 40),
+    "Text(\"a\")" + String(repeating: ".scaleEffect(1e9)", count: 40) + ".scaleEffect(0)",
+]
+
 @MainActor
-@Test(
-    "Extreme view arguments do not crash the host",
-    arguments: [
-        "Text(\"a\").lineLimit(9223372036854775807, reservesSpace: true)",
-        "Text(\"a\").frame(width: 1e9, height: 1e9)",
-        "Text(\"a\").opacity(-1).padding(-100000)",
-        "ScrollView { LazyVStack(spacing: 1e9) { Text(\"a\"); Text(\"b\") } }.contentMargins(1e9)",
-        "ScrollView { LazyVStack(spacing: -1e9) { Text(\"a\"); Text(\"b\") } }.contentMargins(-1e9)",
-        "NavigationSplitView(sidebar: { Text(\"a\").navigationSplitViewColumnWidth(1e9) }, detail: { Text(\"b\") })",
-        "HStack(spacing: -1e9) { Text(\"a\"); Text(\"b\") }",
-        "HStack(spacing: 1e9) { Text(\"a\"); Text(\"b\") }",
-        "VStack(spacing: 1e9) { Text(\"a\"); Text(\"b\") }",
-        "Text(\"a\").frame(width: 1e9, height: 1e9).drawingGroup()",
-        "Text(\"a\").frame(width: 1e9, height: 1e9).blur(radius: 1e9)",
-        "Text(\"a\").frame(width: 1e9, height: 1e9).shadow(radius: 1e9).compositingGroup()",
-        String(repeating: "VStack { ", count: 60) + "Text(\"deep\")" + String(repeating: " }", count: 60),
-        "Text(\"a\")" + String(repeating: ".scaleEffect(1e9)", count: 40),
-        "Text(\"a\")" + String(repeating: ".scaleEffect(1e9)", count: 40) + ".scaleEffect(0)",
-    ]
-)
+@Test("Extreme view arguments do not crash the host", arguments: extremeViewExpressions)
 func extremeViewArgumentsDoNotCrash(expression: String) throws {
     let source = """
     import SwiftUI
