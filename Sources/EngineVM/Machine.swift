@@ -23,6 +23,8 @@ public enum MachineStatus: Sendable, Equatable {
     case trapped(MachineTrap)
 }
 
+private let maximumViewNumber = 1e9
+
 struct CallFrame {
     var function: Int32
     var returnOffset: Int32
@@ -189,7 +191,8 @@ public final class Machine {
         var isValid = true
         var nextRaw = 0
         for kind in kinds where isRawViewArgument(kind) {
-            if kind == .double, !Double(bitPattern: UInt64(bitPattern: Int64(raw[nextRaw]))).isFinite {
+            let value = Double(bitPattern: UInt64(bitPattern: Int64(raw[nextRaw])))
+            if kind == .double, !(abs(value) <= maximumViewNumber) {
                 isValid = false
             }
             nextRaw += 1

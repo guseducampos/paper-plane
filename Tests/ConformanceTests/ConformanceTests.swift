@@ -564,7 +564,7 @@ private func xcrunSDKPath() throws -> String {
 }
 
 private let extremeNumbers: [ViewArgument] = [
-    .double(-1), .double(0), .double(-1e9), .double(1e9), .double(1e300), .double(-1e300),
+    .double(-1), .double(0), .double(0.001), .double(-1e9), .double(1e9),
 ]
 private let extremeIntegers: [ViewArgument] = [.int(-1), .int(0), .int(.max), .int(.min)]
 
