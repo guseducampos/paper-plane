@@ -294,6 +294,8 @@ public struct InterfaceReader {
                   !node.name.text.hasPrefix("_"), !node.modifiers.contains(where: { $0.name.text == "static" }) else {
                 return nil
             }
+            let result = node.signature.returnClause.map { trimmed($0.type) } ?? ""
+            if result.hasPrefix("some "), result != "some View" { return nil }
             return node.name.text
         }
     }
@@ -311,7 +313,9 @@ public struct InterfaceReader {
         }
         for node in pendingExtensions {
             let owner = trimmed(node.extendedType)
-            conformances[owner, default: []].formUnion(inheritedNames(node.inheritanceClause))
+            if node.genericWhereClause == nil {
+                conformances[owner, default: []].formUnion(inheritedNames(node.inheritanceClause))
+            }
             names[owner, default: []].formUnion(methodNames(node.memberBlock))
         }
         for type in viewTypes.keys where type != "Text" {

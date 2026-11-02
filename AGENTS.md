@@ -62,7 +62,7 @@ Treat every program as untrusted, since model output can be shaped by prompt inj
 - Grants are per program, and network grants are limited to an allowlist of domains, because location and network together can exfiltrate data.
 - Enforce limits on steps, call depth and memory. No input may crash the host or hang the main thread.
 - Paths reachable from program input do not use force unwraps, `try!` or `fatalError`. Malformed programs surface as diagnostics.
-- Apple's frameworks can crash on bad values, so generated APIs are not trusted. Every callable API is run with extreme numbers in a conformance test, view numbers beyond ±1e9 trap in the VM, and an API that still crashes joins the generator's safety list.
+- Apple's frameworks can crash on bad values, so generated APIs are not trusted. Every callable API with a number parameter is run with extreme values in a conformance test, computed `Double` and `CGFloat` view arguments beyond ±1e9 trap in the VM, literals beyond it are rejected, and an API that still crashes joins the generator's safety list.
 
 ## Performance
 

@@ -269,8 +269,8 @@ func aPausedBodyStillBuildsTheSameView(stepQuantum: Int) throws {
     #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
-@Test(arguments: ["zero / zero", "1.0 / zero", "-1.0 / zero", "1e300", "-1e39", "1000000001.0"])
-func aViewNumberOutOfRangeTraps(value: String) throws {
+@Test(arguments: ["zero / zero", "1.0 / zero", "-1.0 / zero", "1e300 + zero", "-1e39 + zero", "1000000001.0 + zero"])
+func aComputedViewNumberOutOfRangeTraps(value: String) throws {
     let source = """
     import SwiftUI
 

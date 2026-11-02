@@ -25,7 +25,7 @@ It keeps only `View` modifiers, `Text` methods and initializers of public view t
 - `SettingsLink` would let a program open the host's settings outside the capability model.
 - `View.gridCellColumns` crashes SwiftUI inside a `Grid` for a count of 0 or less.
 
-Check new view types against `AGENTS.md` Capabilities when argument types widen. A conformance test runs every callable API with extreme numbers, so an API that crashes the host fails it and joins this list.
+Check new view types against `AGENTS.md` Capabilities when argument types widen. A conformance test runs every callable API that has a number parameter with extreme values, so an API that crashes the host fails it and joins this list.
 
 - **Availability:** an API must exist on macOS 14, the package minimum, and must not be deprecated at any version. `anyAppleOS` declarations are skipped because they are newer than that minimum.
 - **Names:** labels and method names starting with `_` are not callable.

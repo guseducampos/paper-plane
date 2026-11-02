@@ -1,3 +1,4 @@
+import Foundation
 import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
@@ -284,6 +285,10 @@ extension Resolver {
             return value
         default:
             let type = scalarType(kind)
+            if type == .double, let number = Double(text(of: argument.syntax).replacingOccurrences(of: "_", with: "")),
+               abs(number) > maximumViewNumber {
+                throw failure(.wrongArguments, at: at, item: "view number \(text(of: argument.syntax)) is beyond the limit of 1e9")
+            }
             return try coerce(try expression(argument.syntax, expected: type), to: type, syntax: argument.syntax)
         }
     }
@@ -299,6 +304,7 @@ extension Resolver {
 }
 
 private let maximumViewDepth = 128
+private let maximumViewNumber = 1e9
 
 enum ViewCallValue {
     case stringLiteral

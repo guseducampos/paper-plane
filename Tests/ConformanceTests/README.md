@@ -29,7 +29,7 @@ flowchart TD
 
 `Rejected/expectations.json` lists one entry per program with `file`, `code`, `line` and `swiftcAccepts`. It must match the files on disk exactly. `swiftcAccepts` is checked too, so the suite separates valid Swift outside the engine's scope from invalid Swift, and neither can go stale.
 
-A separate test runs every callable generated API with extreme numbers. A crash in SwiftUI takes the whole test run down, which is the failure: it means the API needs a limit or a place on the generator's safety list.
+A separate test runs every callable generated API that has a number parameter with extreme values, with both `Bool` values, with defaults left out, alone and inside a `Grid`, drawn in a fixed 400 by 400 window. A crash in SwiftUI takes the whole test run down, which is the failure: it means the API needs a limit or a place on the generator's safety list.
 
 ## Adding a check
 

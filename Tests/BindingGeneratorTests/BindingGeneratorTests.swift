@@ -152,6 +152,19 @@ func availableDeclarationsAreKept(attribute: String) {
     #expect(found.isEmpty)
 }
 
+@Test func methodsReturningAnotherKindOfThingAreNotConcreteMethods() {
+    var reader = InterfaceReader()
+    reader.read(["""
+    public struct Paint : Scenery, View {
+      public init()
+    }
+    extension Scenery {
+      public func hidden() -> some Scenery
+    }
+    """])
+    #expect(reader.concreteMethods.isEmpty)
+}
+
 @Test func someParametersAreTreatedAsGeneric() {
     let found = entries("""
     extension View {
@@ -174,7 +187,7 @@ func availableDeclarationsAreKept(attribute: String) {
       public init()
     }
     extension Shape {
-      public func trim() -> some Shape
+      public func trim() -> TrimmedShape
     }
     """])
     #expect(reader.concreteMethods == ["Paint": ["glow"], "Circle": ["trim"]])

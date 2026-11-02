@@ -42,6 +42,8 @@ Change only what the plan needs. If the plan turns out to be wrong, update it an
 | `.claude/` or other tooling | Run the new path end to end once, the way it will really be used |
 | A target's behavior, limits or files | Update the docs, as `AGENTS.md` Conventions says |
 
+Judge `swift test` by its exit status and by every suite finishing. A crash records no failed test, so a clean-looking log can hide one. Do not trust a test run after a failed build.
+
 Fix failures before going on. Do not move to review with a known failure.
 
 ## 5. Commit

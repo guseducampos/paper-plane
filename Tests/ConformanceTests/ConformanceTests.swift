@@ -531,6 +531,8 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
         "Text(\"a\").lineLimit(9223372036854775807, reservesSpace: true)",
         "Text(\"a\").frame(width: 1e9, height: 1e9)",
         "Text(\"a\").opacity(-1).padding(-100000)",
+        "Text(\"a\")" + String(repeating: ".scaleEffect(1e9)", count: 40),
+        "Text(\"a\")" + String(repeating: ".scaleEffect(1e9)", count: 40) + ".scaleEffect(0)",
     ]
 )
 func extremeViewArgumentsDoNotCrash(expression: String) throws {
@@ -564,30 +566,49 @@ private func xcrunSDKPath() throws -> String {
 }
 
 private let extremeNumbers: [ViewArgument] = [
-    .double(-1), .double(0), .double(0.001), .double(-1e9), .double(1e9),
+    .double(-1), .double(0), .double(0.001), .double(1e-300), .double(-1e9), .double(1e9),
 ]
 private let extremeIntegers: [ViewArgument] = [.int(-1), .int(0), .int(.max), .int(.min)]
 
-private func argument(for parameter: APIParameter, label: ViewNode) -> ViewArgument? {
-    switch parameter.kind {
+private struct SweepStyle {
+    let flag: Bool
+    let fillsDefaults: Bool
+}
+
+private let sweepStyles = [
+    SweepStyle(flag: true, fillsDefaults: true),
+    SweepStyle(flag: false, fillsDefaults: true),
+    SweepStyle(flag: true, fillsDefaults: false),
+]
+
+private func argument(for parameter: APIParameter, label: ViewNode, style: SweepStyle) -> ViewArgument? {
+    if parameter.defaultText != nil, !style.fillsDefaults, parameter.kind != .viewBuilder { return nil }
+    return switch parameter.kind {
     case .double, .cgFloat: .double(1)
     case .int: .int(1)
-    case .bool: .bool(true)
+    case .bool: .bool(style.flag)
     case .string, .localizedKey: .string("a")
     case .viewBuilder: .views([label])
     case .unsupportedConcrete, .unsupportedGeneric: nil
     }
 }
 
-private func node(_ index: Int, _ entry: APIEntry, label: ViewNode, replacing target: Int, with value: ViewArgument?) -> ViewNode {
+private func node(
+    _ index: Int,
+    _ entry: APIEntry,
+    label: ViewNode,
+    replacing target: Int,
+    with value: ViewArgument?,
+    style: SweepStyle = sweepStyles[0]
+) -> ViewNode {
     let parameters = entry.parameters.enumerated().map { offset, parameter in
-        offset == target ? value : argument(for: parameter, label: label)
+        offset == target ? value : argument(for: parameter, label: label, style: style)
     }
     return ViewNode(api: index, arguments: (entry.isInitializer ? [] : [.view(label)]) + parameters)
 }
 
 @MainActor
-@Test("Every generated API survives extreme numbers")
+@Test("Every generated API with a number survives extreme values")
 func everyGeneratedAPISurvivesExtremeNumbers() throws {
     let sdk = try xcrunSDKPath()
     var reader = InterfaceReader()
@@ -610,23 +631,27 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
             default: values = []
             }
             for value in values {
-                let swept = node(index, entry, label: label, replacing: position, with: value)
-                _ = snapshotPNG(of: InterpretedView(node: swept))
-                _ = snapshotPNG(of: InterpretedView(node: grid(swept)))
+                for style in sweepStyles {
+                    let swept = node(index, entry, label: label, replacing: position, with: value, style: style)
+                    _ = snapshotPNG(of: InterpretedView(node: swept))
+                    _ = snapshotPNG(of: InterpretedView(node: swept), inFixedSize: CGSize(width: 400, height: 400))
+                    _ = snapshotPNG(of: InterpretedView(node: grid(swept)), inFixedSize: CGSize(width: 400, height: 400))
+                }
             }
         }
     }
 }
 
 @MainActor
-@Test("Oversized views produce no image", arguments: ["1e9", "8192"])
-func oversizedViewsProduceNoImage(side: String) throws {
+@Test("Oversized views produce no image", arguments: ["1e9", "8192"], ["1e9", "8192", "0", "1"])
+func oversizedViewsProduceNoImage(side: String, height: String) throws {
+    if height == "0" || height == "1", side == "8192" { return }
     let source = """
     import SwiftUI
 
     struct ContentView: View {
         var body: some View {
-            Text("a").frame(width: \(side), height: \(side))
+            Text("a").frame(width: \(side), height: \(height))
         }
     }
     """

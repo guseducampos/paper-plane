@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 
 private let maximumSnapshotArea: CGFloat = 16_000_000
+private let maximumSnapshotSide: CGFloat = 8192
 
 @MainActor
 public func snapshotPNG(of view: some View) -> Data? {
@@ -12,8 +13,23 @@ public func snapshotPNG(of view: some View) -> Data? {
     let host = NSHostingView(rootView: framed)
     host.appearance = NSAppearance(named: .aqua)
     let fitting = host.fittingSize
-    guard fitting.width * fitting.height <= maximumSnapshotArea else { return nil }
-    host.frame = NSRect(x: 0, y: 0, width: max(fitting.width.rounded(.up), 1), height: max(fitting.height.rounded(.up), 1))
+    let size = CGSize(width: max(fitting.width.rounded(.up), 1), height: max(fitting.height.rounded(.up), 1))
+    guard size.width <= maximumSnapshotSide, size.height <= maximumSnapshotSide,
+          size.width * size.height <= maximumSnapshotArea else {
+        return nil
+    }
+    return draw(host, size: size)
+}
+
+@MainActor
+public func snapshotPNG(of view: some View, inFixedSize size: CGSize) -> Data? {
+    _ = NSApplication.shared
+    return draw(NSHostingView(rootView: view), size: size)
+}
+
+@MainActor
+private func draw(_ host: NSView, size: CGSize) -> Data? {
+    host.frame = NSRect(origin: .zero, size: size)
     let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
     window.contentView = host
