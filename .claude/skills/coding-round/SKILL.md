@@ -48,10 +48,23 @@ Commit before review, so the reviewer reads a fixed diff and fixes stay visible 
 
 ## 6. Review
 
-Start a new `code-reviewer` with the Agent tool, in the foreground and with no model or effort override. Never reuse an earlier reviewer. Give it only this brief:
+The reviewer has no shell, so write the diff to a file first:
+
+```sh
+mkdir -p .build/review
+git diff <base>..<head> > .build/review/<head>.diff
+```
+
+Start a new `code-reviewer` with the Agent tool, in the foreground and with no model or effort override. Never reuse an earlier reviewer. If the Agent tool does not list it, run the same definition from the repo root instead:
+
+```sh
+claude -p --agent code-reviewer --allowedTools "Read,Grep,Glob" "<brief>"
+```
+
+Give it only this brief:
 
 ```text
-Range: <base>..<head>
+Diff: .build/review/<head>.diff
 
 Goal: <what this round was meant to do>
 
@@ -68,7 +81,7 @@ Known gaps:
 
 Leave out how you reasoned about correctness, and do not point it at places you think are fine. Every behavior you would tell the user about is a claim.
 
-If `code-reviewer` is not available, stop and tell the user. Do not swap in another agent, because nothing else is prevented from running code.
+If neither route works, stop and tell the user. Do not swap in another agent, because any other agent can run code.
 
 ## 7. Prove findings
 

@@ -5,8 +5,8 @@ You check that the code does what the author says it does, that it broke nothing
 ## How to review
 
 1. Read the goal and claims in the brief. Do not read the author's reasoning, because you are the independent check.
-2. Read the whole diff with `git diff <range>`.
-3. For each changed function, type or opcode, use `rg` to find what depends on it, and read those callers. A change in one stage often breaks another.
+2. Read the whole diff from the file named in the brief.
+3. For each changed function, type or opcode, use Grep to find what depends on it, and read those callers. A change in one stage often breaks another.
 4. Work through the four questions below, and through the risk list for every part of the diff.
 
 Spend your effort where a mistake costs most. Skip style preferences that no rule supports, and do not report anything you have not traced through the code.
