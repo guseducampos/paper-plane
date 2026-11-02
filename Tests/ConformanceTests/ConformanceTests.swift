@@ -526,6 +526,17 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
     #expect(engineImage == nativeImage, "images differ: swiftc \(nativeImage.count) bytes, engine \(engineImage.count) bytes")
 }
 
+private let defaultSweepDraws = 1000
+
+private func maximumSweepDraws() -> Int {
+    ProcessInfo.processInfo.environment["DUI_SWEEP_DRAWS"].flatMap(Int.init) ?? defaultSweepDraws
+}
+
+private func sampledValues(_ names: [String]) -> [ViewArgument] {
+    let last = max(names.count - 1, 0)
+    return Array(Set([0, last / 2, last])).sorted().map { .int($0) }
+}
+
 private func nested(_ name: String, _ depth: Int) -> String {
     String(repeating: "\(name) { ", count: depth) + "Text(\"deep\")" + String(repeating: " }", count: depth)
 }
@@ -648,6 +659,7 @@ private func node(
 @MainActor
 @Test("Every generated API with a number survives extreme values")
 func everyGeneratedAPISurvivesExtremeNumbers() throws {
+    var remainingDraws = maximumSweepDraws()
     let sdk = try xcrunSDKPath()
     var reader = InterfaceReader()
     reader.read(frameworkInterfaces(sdk: sdk).compactMap { try? String(contentsOfFile: $0, encoding: .utf8) })
@@ -666,14 +678,32 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
             switch parameter.kind {
             case .double, .cgFloat: values = extremeNumbers
             case .int: values = extremeIntegers
+            case .value: values = sampledValues(reader.values[parameter.valueType ?? ""] ?? [])
             default: values = []
             }
             for value in values {
+                guard remainingDraws > 0 else {
+                    #expect(maximumSweepDraws() < defaultSweepDraws, "the sweep ran out of draws before it finished")
+                    return
+                }
+                remainingDraws -= 1
+                if parameter.kind == .value {
+                    autoreleasepool {
+                        let swept = node(index, entry, label: label, replacing: position, with: value)
+                        let image = snapshotPNG(of: InterpretedView(node: swept), inFixedSize: CGSize(width: 100, height: 100))
+                        #expect(image != nil, "\(entry.owner).\(entry.name) drew nothing")
+                    }
+                    continue
+                }
                 for style in sweepStyles {
-                    let swept = node(index, entry, label: label, replacing: position, with: value, style: style)
-                    _ = snapshotPNG(of: InterpretedView(node: swept))
-                    _ = snapshotPNG(of: InterpretedView(node: swept), inFixedSize: CGSize(width: 400, height: 400))
-                    _ = snapshotPNG(of: InterpretedView(node: grid(swept)), inFixedSize: CGSize(width: 400, height: 400))
+                    autoreleasepool {
+                        let swept = node(index, entry, label: label, replacing: position, with: value, style: style)
+                        _ = snapshotPNG(of: InterpretedView(node: swept))
+                        let fixedSize = CGSize(width: 400, height: 400)
+                        let alone = snapshotPNG(of: InterpretedView(node: swept), inFixedSize: fixedSize)
+                        let inGrid = snapshotPNG(of: InterpretedView(node: grid(swept)), inFixedSize: fixedSize)
+                        #expect(alone != nil && inGrid != nil, "\(entry.owner).\(entry.name) drew nothing")
+                    }
                 }
             }
         }
@@ -697,7 +727,9 @@ func designTokensChangeFontsAndColors() throws {
 
     struct ContentView: View {
         var body: some View {
-            Text("Brand").font(.title).foregroundStyle(.red)
+            VStack {
+                Text("Brand").font(.title).foregroundStyle(.red).background { Divider() }
+            }
         }
     }
     """
@@ -707,12 +739,13 @@ func designTokensChangeFontsAndColors() throws {
         return
     }
     let plain = snapshotPNG(of: InterpretedView(node: view))
-    let branded = DesignTokens(fonts: ["title": .caption], colors: ["red": .green])
-    let image = snapshotPNG(of: InterpretedView(node: view, tokens: branded))
-    let unrelated = DesignTokens(fonts: ["caption": .title], colors: ["blue": .green])
+    func image(_ tokens: DesignTokens) -> Data? {
+        snapshotPNG(of: InterpretedView(node: view, tokens: tokens))
+    }
     #expect(plain != nil)
-    #expect(image != plain)
-    #expect(snapshotPNG(of: InterpretedView(node: view, tokens: unrelated)) == plain)
+    #expect(image(DesignTokens(fonts: ["title": .caption])) != plain)
+    #expect(image(DesignTokens(colors: ["red": .green])) != plain)
+    #expect(image(DesignTokens(fonts: ["caption": .title], colors: ["blue": .green])) == plain)
 }
 
 @MainActor

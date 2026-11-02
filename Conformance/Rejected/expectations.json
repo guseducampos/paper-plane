@@ -1182,7 +1182,7 @@
     "swiftcAccepts": true
   },
   {
-    "file": "value-from-a-variable.swift",
+    "file": "value-nil.swift",
     "code": "unsupportedMember",
     "line": 5,
     "swiftcAccepts": true
@@ -1233,6 +1233,36 @@
     "file": "value-stored-in-a-property.swift",
     "code": "unknownName",
     "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "value-array-of-edges.swift",
+    "code": "ambiguous",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "value-backticked-name.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "value-from-a-ternary.swift",
+    "code": "ambiguous",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "value-base-shadowed-by-a-function.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "value-color-style-with-its-type.swift",
+    "code": "unsupportedMember",
+    "line": 5,
     "swiftcAccepts": true
   }
 ]

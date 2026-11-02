@@ -12,7 +12,7 @@ Renders any SwiftUI view to a PNG, for tests and `dui render`. It uses AppKit, s
 ```mermaid
 flowchart LR
     view["SwiftUI view"] --> light["Light appearance, white background"]
-    light --> host["NSHostingView in an offscreen window"]
+    light --> host["NSHostingView in one shared offscreen window"]
     host --> bitmap["Bitmap"]
     bitmap --> png["PNG"]
 ```

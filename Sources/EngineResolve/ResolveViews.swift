@@ -211,7 +211,7 @@ extension Resolver {
         let baseName = text(of: base)
         let root = baseName.split(separator: ".").first.map(String.init) ?? baseName
         guard swiftUIValues[baseName] != nil, baseName != shapeStyleColorType, structs[root] == nil, enums[root] == nil,
-              lookup(root) == nil else {
+              globalFunctions[root] == nil, lookup(root) == nil else {
             return nil
         }
         return .valueMember(base: baseName, name: name)

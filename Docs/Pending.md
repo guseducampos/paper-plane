@@ -28,6 +28,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 ## Valid Swift still refused
 
-- Static functions such as `.system(size:)`, chained values such as `Color.red.opacity(0.5)`, and values stored in variables.
+- Static functions such as `.system(size:)`, chained values such as `Color.red.opacity(0.5)`, values stored in variables, `nil`, arrays such as `[.top, .bottom]`, ternaries, and backticked names.
+- `Color.primary`, `Color.secondary` and `Color.accentColor` on `ShapeStyle` parameters.
 - `Color` written directly as a view.
 - `private(set)`, `var` globals read from `body`, and private members in parameter defaults.

@@ -28,11 +28,19 @@ public func snapshotPNG(of view: some View, inFixedSize size: CGSize) -> Data? {
 }
 
 @MainActor
+private let sharedWindow: NSWindow = {
+    let frame = NSRect(x: 0, y: 0, width: 1, height: 1)
+    let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    return window
+}()
+
+@MainActor
 private func draw(_ host: NSView, size: CGSize) -> Data? {
     host.frame = NSRect(origin: .zero, size: size)
-    let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
-    window.isReleasedWhenClosed = false
-    window.contentView = host
+    sharedWindow.setContentSize(size)
+    sharedWindow.contentView = host
+    defer { sharedWindow.contentView = nil }
     host.layoutSubtreeIfNeeded()
     guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return nil }
     host.cacheDisplay(in: host.bounds, to: bitmap)
