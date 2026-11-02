@@ -305,6 +305,10 @@ extension Resolver {
     func valueMember(_ name: String, base: Expr, at: Int32) throws -> Expr {
         switch solver.shallow(base.type) {
         case .structure(let structure):
+            if let state = stateVariables[ObjectIdentifier(structure)]?[name] {
+                recordUse(of: state)
+                return Expr(.variable(state), type: state.type, position: at)
+            }
             if let index = structure.fields.firstIndex(where: { $0.name == name }) {
                 try requireAccess(isPrivate: structure.fields[index].isPrivate, in: .structure(structure), name, at: at)
                 return Expr(.field(base, index), type: structure.fields[index].type, position: at)

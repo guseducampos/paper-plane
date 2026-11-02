@@ -11,6 +11,7 @@ public enum ParameterKind: String, Sendable {
     case bool
     case viewBuilder
     case value
+    case action
     case unsupportedConcrete
     case unsupportedGeneric
     case unsupportedBuilder
@@ -79,6 +80,7 @@ private let excludedViewTypes: Set<String> = [
     "VSplitView",
 ]
 private let excludedModifierPrefixes = [
+    "containerRelativeFrame",
     "gridCellColumns",
     "interactiveDismissDisabled",
     "keyboardShortcut",
@@ -95,7 +97,7 @@ private let excludedModifierPrefixes = [
 
 func cleanedInterface(_ text: String) -> String {
     var result = text.replacingOccurrences(of: "[A-Za-z_][A-Za-z0-9_]*::", with: "", options: .regularExpression)
-    for module in ["SwiftUICore", "SwiftUI", "Swift", "CoreFoundation", "Foundation"] {
+    for module in ["SwiftUICore", "SwiftUI", "Swift", "CoreFoundation", "Foundation", "_Concurrency"] {
         result = result.replacingOccurrences(of: "\\b\(module)\\.(?=[A-Z])", with: "", options: .regularExpression)
     }
     return result
@@ -205,13 +207,17 @@ private func kind(of type: String, attributes: String, context: GenericContext) 
         let (wrapped, _) = kind(of: String(type.dropLast()), attributes: attributes, context: context)
         return (wrapped, true)
     }
-    if type.hasPrefix("()->") || type.hasPrefix("() ->") {
-        let result = type.components(separatedBy: "->").last?.trimmingCharacters(in: .whitespaces) ?? ""
+    let bareType = type
+        .replacingOccurrences(of: "@escaping ", with: "")
+        .replacingOccurrences(of: "@MainActor ", with: "")
+        .replacingOccurrences(of: "@Sendable ", with: "")
+    if bareType.hasPrefix("()->") || bareType.hasPrefix("() ->") {
+        let result = bareType.components(separatedBy: "->").last?.trimmingCharacters(in: .whitespaces) ?? ""
         let isBuilder = attributes.contains("Builder")
         if isBuilder {
             return (context.requires(result, "View") ? .viewBuilder : .unsupportedBuilder, false)
         }
-        return (.unsupportedConcrete, false)
+        return (result == "Void" || result == "()" ? .action : .unsupportedConcrete, false)
     }
     if context.isGeneric(type) {
         return (context.requires(type, "StringProtocol") ? .string : .unsupportedGeneric, false)
@@ -386,7 +392,7 @@ public struct InterfaceReader {
             context.add(node.genericWhereClause)
             let hasSameTypeRequirement = node.genericWhereClause?.requirements.contains { requirement in
                 if case .conformanceRequirement = requirement.requirement { return false }
-                return true
+                return trimmed(requirement.requirement).replacingOccurrences(of: " ", with: "") != "Label==Text"
             } == true
             guard owner == "View" || viewTypes[owner] != nil else { continue }
             let firstNew = entries.count

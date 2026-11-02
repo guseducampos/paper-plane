@@ -5,6 +5,7 @@ public enum ViewArgument: Sendable, Equatable {
     case string(String)
     case view(ViewNode)
     case views([ViewNode])
+    case action(Int)
 }
 
 public struct ViewNode: Sendable, Equatable {
@@ -38,6 +39,11 @@ public struct ViewNode: Sendable, Equatable {
     public func bool(_ index: Int) -> Bool? {
         if case .bool(let value)? = argument(index) { return value }
         return nil
+    }
+
+    public func action(_ index: Int) -> Int {
+        if case .action(let value)? = argument(index) { return value }
+        return -1
     }
 
     public func view(_ index: Int) -> ViewNode {

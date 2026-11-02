@@ -65,6 +65,8 @@ public final class Machine {
     private var finished = false
     private var stepsUsed = 0
     private var outputBytes = 0
+    private var actions: [Ref] = []
+    private var pendingActions: [Ref] = []
 
     public private(set) var output = ""
 
@@ -139,6 +141,7 @@ public final class Machine {
     }
 
     public func releaseAllValues() {
+        releaseActions()
         for index in 0..<refCapacity {
             heap.release(refStack[index])
             refStack[index] = nil
@@ -177,7 +180,34 @@ public final class Machine {
         let result = refStack[0]
         refStack[0] = nil
         defer { heap.release(result) }
-        return viewNode(result)
+        pendingActions = []
+        let node = viewNode(result)
+        releaseActions()
+        actions = pendingActions
+        pendingActions = []
+        return node
+    }
+
+    private func releaseActions() {
+        for action in actions {
+            heap.release(action)
+        }
+        actions = []
+    }
+
+    public func beginAction(_ index: Int, allowingSteps steps: Int) -> Bool {
+        guard let invoker = program.actionInvoker, actions.indices.contains(index) else { return false }
+        allowSteps(steps)
+        beginCall(function: invoker)
+        let action = actions[index]
+        retain(action)
+        heap.release(refStack[0])
+        refStack[0] = action
+        return true
+    }
+
+    public func allowSteps(_ steps: Int) {
+        stepsUsed = max(limits.maximumSteps - steps, 0)
     }
 
     @inline(never)
@@ -188,11 +218,15 @@ public final class Machine {
         refs: UnsafeMutablePointer<Ref>
     ) -> Bool {
         let kinds = program.viewLayouts[layoutIndex].arguments
+        let isChecked = program.viewLayouts[layoutIndex].api >= 0
         var isValid = true
         var nextRaw = 0
         for kind in kinds where isRawViewArgument(kind) {
             let value = Double(bitPattern: UInt64(bitPattern: Int64(raw[nextRaw])))
-            if kind == .double, !(abs(value) <= maximumViewNumber) {
+            if isChecked, kind == .double, !(abs(value) <= maximumViewNumber) {
+                isValid = false
+            }
+            if isChecked, kind == .int, Double(raw[nextRaw]).magnitude > maximumViewNumber {
                 isValid = false
             }
             nextRaw += 1
@@ -237,7 +271,7 @@ public final class Machine {
     }
 
     private func isRefViewArgument(_ kind: ViewArgumentKind?) -> Bool {
-        kind == .string || kind == .view || kind == .views
+        kind == .string || kind == .view || kind == .views || kind == .action
     }
 
     private func viewArgument(_ kind: ViewArgumentKind, raw value: Int) -> ViewArgument {
@@ -254,6 +288,10 @@ public final class Machine {
             return .string(stringValue(reference))
         case .view:
             return viewNode(reference).map { .view($0) }
+        case .action:
+            retain(reference)
+            pendingActions.append(reference)
+            return .action(pendingActions.count - 1)
         default:
             let array = arrayPointer(reference)
             return .views((0..<array.pointee.count).compactMap { viewNode(array.pointee.refs?[$0]) })

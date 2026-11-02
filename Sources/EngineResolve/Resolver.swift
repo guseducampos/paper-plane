@@ -56,6 +56,11 @@ enum DeferredCheck {
     case inferred(TypeRef, item: String, position: Int32)
 }
 
+struct PendingStateDefault {
+    let variable: Variable
+    let value: ExprSyntax
+}
+
 struct PendingFieldDefault {
     let owner: StructDecl
     let field: StructField
@@ -102,6 +107,10 @@ final class Resolver {
     var importsSwiftUI = false
     var viewDepth = 0
     var fieldDefaultOwner: StructDecl?
+    var stateVariables: [ObjectIdentifier: [String: Variable]] = [:]
+    var pendingStateDefaults: [PendingStateDefault] = []
+    var stateDeclarations: [Stmt] = []
+    var isBuildingRootView = false
     var viewStructs: [ObjectIdentifier: Int32] = [:]
     var pendingLabel: String?
 
@@ -117,13 +126,14 @@ final class Resolver {
         findSwiftUIImport(in: tree)
         collectDeclarations(tree)
         let rootView = makeRootView()
-        main.body = statements(tree.statements, isTopLevel: true)
+        let actionInvoker = rootView == nil ? nil : makeActionInvoker()
+        main.body = stateDeclarations + statements(tree.statements, isTopLevel: true)
         var index = 0
         while index < deferredBodies.count {
             deferredBodies[index].run()
             index += 1
         }
-        return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView)
+        return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker)
     }
 
     func report(_ code: DiagnosticCode, at position: Int32, item: String, alternative: String? = nil) {
@@ -201,7 +211,9 @@ final class Resolver {
         guard variable.owner !== currentFunction else { return }
         if variable.isFileScope {
             variable.isGlobal = true
-            requireMainActorAccess(to: variable)
+            if !variable.isViewState {
+                requireMainActorAccess(to: variable)
+            }
             return
         }
         if variable.name == "self", variable.isMutable {

@@ -16,6 +16,7 @@ extension Resolver {
         rejectInfiniteLayouts(declarations)
         declareFunctionSignatures(declarations)
         resolveFieldDefaults()
+        resolveStateDefaults()
         checkViewConformances()
     }
 
@@ -90,6 +91,10 @@ extension Resolver {
     private func resolveStoredProperty(_ declaration: DeclSyntax, in structure: StructDecl) {
         guard let node = declaration.as(VariableDeclSyntax.self) else { return }
         rejectUnsupportedModifiers(node.modifiers, allowing: [])
+        if isStateDeclaration(node) {
+            resolveStateProperty(node, in: structure)
+            return
+        }
         if !node.attributes.isEmpty {
             report(.unsupportedSyntax, at: position(of: node), item: "attribute \(text(of: node.attributes))")
         }
@@ -376,6 +381,9 @@ extension Resolver {
         function.isMutating = isMutable
         functionScope.variables["self"] = selfVariable
         functionScope.selfVariable = selfVariable
+        if case .structure(let structure) = owner {
+            functionScope.variables.merge(stateVariables[ObjectIdentifier(structure)] ?? [:]) { current, _ in current }
+        }
     }
 
     func fillSignature(
@@ -422,6 +430,9 @@ extension Resolver {
         rejectUnsupportedModifiers(node.modifiers, allowing: [])
         if node.signature.effectSpecifiers != nil || !node.attributes.isEmpty || node.genericParameterClause != nil {
             report(.unsupportedSyntax, at: at, item: "initializer with effects, attributes or generics")
+        }
+        if stateVariables[ObjectIdentifier(structure)] != nil {
+            report(.unsupportedSyntax, at: at, item: "initializer in a view with @State")
         }
         let function = FunctionDecl(name: "init", position: at)
         applyAccess(node.modifiers, to: function)

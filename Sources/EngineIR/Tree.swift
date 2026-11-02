@@ -7,6 +7,7 @@ public final class Variable {
     public var isBoxed = false
     public var isGlobal = false
     public var isFileScope = false
+    public var isViewState = false
     public var localFunction: FunctionDecl?
 
     public init(name: String, isMutable: Bool, type: TypeRef, owner: FunctionDecl) {
@@ -199,12 +200,20 @@ public struct ResolvedProgram {
     public let functions: [FunctionDecl]
     public let typeBindings: [TypeRef?]
     public let rootView: FunctionDecl?
+    public let actionInvoker: FunctionDecl?
 
-    public init(main: FunctionDecl, functions: [FunctionDecl], typeBindings: [TypeRef?], rootView: FunctionDecl?) {
+    public init(
+        main: FunctionDecl,
+        functions: [FunctionDecl],
+        typeBindings: [TypeRef?],
+        rootView: FunctionDecl?,
+        actionInvoker: FunctionDecl?
+    ) {
         self.main = main
         self.functions = functions
         self.typeBindings = typeBindings
         self.rootView = rootView
+        self.actionInvoker = actionInvoker
     }
 
     public func resolved(_ type: TypeRef) -> TypeRef {

@@ -269,6 +269,23 @@ func aPausedBodyStillBuildsTheSameView(stepQuantum: Int) throws {
     #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
+@Test func aComputedViewIntegerOutOfRangeTraps() throws {
+    let source = """
+    import SwiftUI
+
+    let huge = Int.bitWidth == 64 ? 9223372036854775807 : 0
+
+    struct ContentView: View {
+        var body: some View {
+            Text("a").lineLimit(huge)
+        }
+    }
+    """
+    if case .compiled(let compiled) = compileProgram(source: source) {
+        #expect(trapReason(evaluateRootView(compiled).outcome) != nil)
+    }
+}
+
 @Test(arguments: ["zero / zero", "1.0 / zero", "-1.0 / zero", "1e300 + zero", "-1e39 + zero", "1000000001.0 + zero"])
 func aComputedViewNumberOutOfRangeTraps(value: String) throws {
     let source = """
@@ -293,6 +310,113 @@ func aComputedViewNumberOutOfRangeTraps(value: String) throws {
     }
     #expect(trap.line == 7)
     #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+private func session(_ source: String, limits: ResourceLimits = ResourceLimits(), eventSteps: Int = defaultEventSteps) -> ProgramSession? {
+    guard case .compiled(let compiled) = compileProgram(source: source) else { return nil }
+    return ProgramSession(compiled, limits: limits, eventSteps: eventSteps)
+}
+
+private func trapReason(_ outcome: ViewOutcome) -> String? {
+    if case .trapped(let trap) = outcome { return trap.reason }
+    return nil
+}
+
+@Test func aRunawayActionStopsAtTheEventLimit() throws {
+    let program = """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var count = 0
+
+        var body: some View {
+            Button("Spin") {
+                while true { count += 1 }
+            }
+        }
+    }
+    """
+    let running = try #require(session(program, eventSteps: 1000))
+    #expect(trapReason(running.perform(action: 0))?.contains("step limit") == true)
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func eachActionGetsAFullStepBudget() throws {
+    let program = """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var count = 0
+
+        var body: some View {
+            Button("Spin \\(count)") {
+                var i = 0
+                while i < 400 { i += 1 }
+                count += 1
+            }
+        }
+    }
+    """
+    let running = try #require(session(program, eventSteps: 1000))
+    for _ in 0..<20 {
+        running.perform(action: 0)
+    }
+    #expect(trapReason(running.outcome) == nil)
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func aTrapInAnActionLeavesTheSessionStopped() throws {
+    let program = """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var items: [Int] = []
+
+        var body: some View {
+            Button("Crash") { items[3] = 1 }
+        }
+    }
+    """
+    let running = try #require(session(program))
+    #expect(trapReason(running.perform(action: 0)) != nil)
+    #expect(trapReason(running.perform(action: 0)) != nil)
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func anUnknownActionIsIgnored() throws {
+    let program = """
+    import SwiftUI
+
+    struct ContentView: View {
+        var body: some View {
+            Button("Tap") {}
+        }
+    }
+    """
+    let running = try #require(session(program))
+    running.perform(action: 99)
+    running.perform(action: -1)
+    #expect(trapReason(running.outcome) == nil)
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func repeatedActionsDoNotLeakPreviousClosures() throws {
+    let program = """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var count = 0
+
+        var body: some View {
+            Button("Tap \\(count)") { count += 1 }
+        }
+    }
+    """
+    let running = try #require(session(program))
+    for _ in 0..<1000 {
+        running.perform(action: 0)
+    }
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 @Test func aVeryLongModifierChainIsRejected() {

@@ -71,6 +71,7 @@ public enum ViewArgumentKind: Sendable, Equatable {
     case string
     case view
     case views
+    case action
 }
 
 public struct ViewLayout: Sendable, Equatable {
@@ -94,6 +95,7 @@ public struct Program: Sendable {
     public var globalRefSlots: Int
     public var globalVariables: Int
     public var rootView: Int?
+    public var actionInvoker: Int?
     public var viewLayouts: [ViewLayout]
 
     public init(
@@ -107,6 +109,7 @@ public struct Program: Sendable {
         globalRefSlots: Int,
         globalVariables: Int,
         rootView: Int? = nil,
+        actionInvoker: Int? = nil,
         viewLayouts: [ViewLayout] = []
     ) {
         self.functions = functions
@@ -119,6 +122,7 @@ public struct Program: Sendable {
         self.globalRefSlots = globalRefSlots
         self.globalVariables = globalVariables
         self.rootView = rootView
+        self.actionInvoker = actionInvoker
         self.viewLayouts = viewLayouts
     }
 }

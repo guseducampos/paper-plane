@@ -20,17 +20,63 @@ public struct DesignTokens: Sendable {
     }
 }
 
+struct RenderContext {
+    let design: DesignTokens
+    let perform: @MainActor (Int) -> Void
+
+    func font(_ name: String) -> Font? {
+        design.font(name)
+    }
+
+    func color(_ name: String) -> Color? {
+        design.color(name)
+    }
+}
+
 public struct InterpretedView: View {
     let node: ViewNode
-    let tokens: DesignTokens
+    let tokens: RenderContext
 
-    public init(node: ViewNode, tokens: DesignTokens = DesignTokens()) {
+    public init(node: ViewNode, tokens: DesignTokens = DesignTokens(), perform: @escaping @MainActor (Int) -> Void = { _ in }) {
         self.node = node
-        self.tokens = tokens
+        self.tokens = RenderContext(design: tokens, perform: perform)
     }
 
     public var body: some View {
         SandboxedContent { NodeView(node: node, tokens: tokens) }
+    }
+}
+
+@MainActor
+public final class ProgramModel: ObservableObject {
+    @Published public private(set) var node: ViewNode?
+    private let performAction: @MainActor (Int) -> ViewNode?
+
+    public init(node: ViewNode?, perform: @escaping @MainActor (Int) -> ViewNode?) {
+        self.node = node
+        performAction = perform
+    }
+
+    public func perform(_ action: Int) {
+        if let updated = performAction(action) {
+            node = updated
+        }
+    }
+}
+
+public struct ProgramView: View {
+    @ObservedObject private var model: ProgramModel
+    private let tokens: DesignTokens
+
+    public init(model: ProgramModel, tokens: DesignTokens = DesignTokens()) {
+        self.model = model
+        self.tokens = tokens
+    }
+
+    public var body: some View {
+        if let node = model.node {
+            InterpretedView(node: node, tokens: tokens) { model.perform($0) }
+        }
     }
 }
 
@@ -53,7 +99,7 @@ public struct SandboxedContent<Content: View>: View {
 
 struct NodeView: View {
     let node: ViewNode
-    let tokens: DesignTokens
+    let tokens: RenderContext
 
     var body: some View {
         renderView(node, tokens)
@@ -62,7 +108,7 @@ struct NodeView: View {
 
 struct ChildViews: View {
     let nodes: [ViewNode]
-    let tokens: DesignTokens
+    let tokens: RenderContext
 
     var body: some View {
         ForEach(nodes.indices, id: \.self) { index in
@@ -71,8 +117,42 @@ struct ChildViews: View {
     }
 }
 
+private let interpolationAPI = -1
+private let stringPartAPI = -2
+
 extension ViewNode {
     func cgFloat(_ index: Int) -> CGFloat? {
         double(index).map { CGFloat($0) }
+    }
+
+    func key(_ index: Int) -> LocalizedStringKey? {
+        guard index < arguments.count, let argument = arguments[index] else { return nil }
+        switch argument {
+        case .string(let value):
+            return LocalizedStringKey(value)
+        case .view(let parts) where parts.api == interpolationAPI:
+            return parts.interpolatedKey()
+        default:
+            return nil
+        }
+    }
+
+    private func interpolatedKey() -> LocalizedStringKey {
+        var interpolation = LocalizedStringKey.StringInterpolation(literalCapacity: 0, interpolationCount: arguments.count)
+        for argument in arguments {
+            switch argument {
+            case .string(let literal)?:
+                interpolation.appendLiteral(literal)
+            case .int(let value)?:
+                interpolation.appendInterpolation(value)
+            case .double(let value)?:
+                interpolation.appendInterpolation(value)
+            case .view(let part)? where part.api == stringPartAPI:
+                interpolation.appendInterpolation(part.string(0) ?? "")
+            default:
+                break
+            }
+        }
+        return LocalizedStringKey(stringInterpolation: interpolation)
     }
 }

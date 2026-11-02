@@ -41,7 +41,9 @@ private func argumentExpression(_ parameter: APIParameter, index: Int) -> String
     guard parameter.isSupported else { return nil }
     let accessor: String
     switch parameter.kind {
-    case .string, .localizedKey: accessor = "node.string(\(index))"
+    case .string: accessor = "node.string(\(index))"
+    case .localizedKey: accessor = "node.key(\(index))"
+    case .action: return "{ tokens.perform(node.action(\(index))) }"
     case .double: accessor = "node.double(\(index))"
     case .cgFloat: accessor = "node.cgFloat(\(index))"
     case .int: accessor = "node.int(\(index))"
@@ -52,7 +54,7 @@ private func argumentExpression(_ parameter: APIParameter, index: Int) -> String
         accessor = "node.int(\(index)).map { \(valueFunction(type))($0, tokens) }"
     case .unsupportedConcrete, .unsupportedGeneric, .unsupportedBuilder: return nil
     }
-    let value = parameter.kind == .localizedKey ? "\(accessor).map { LocalizedStringKey($0) }" : accessor
+    let value = accessor
     if parameter.isOptional { return value }
     let fallback = parameter.valueType.map { "\(valueFunction($0))(0, tokens)" } ?? zeroValue(parameter.kind)
     return "(\(value) ?? \(parameter.defaultText ?? fallback))"
@@ -76,7 +78,7 @@ private func valueExpression(_ type: String, result: String, name: String) -> St
 
 private func valueSwitch(_ type: String, names: [String]) -> String {
     let result = type == shapeStyleColorType ? "Color" : type
-    var output = "func \(valueFunction(type))(_ id: Int, _ tokens: DesignTokens) -> \(result) {\n    switch id {\n"
+    var output = "@MainActor\nfunc \(valueFunction(type))(_ id: Int, _ tokens: RenderContext) -> \(result) {\n    switch id {\n"
     for (index, name) in names.enumerated().dropFirst() {
         output += "    case \(index): return \(valueExpression(type, result: result, name: name))\n"
     }
@@ -118,12 +120,12 @@ public func writeBridge(_ entries: [APIEntry], values: [String: [String]] = [:])
     for type in values.keys.sorted() {
         output += valueSwitch(type, names: values[type] ?? [])
     }
-    output += "@MainActor\nfunc renderText(_ node: ViewNode, _ tokens: DesignTokens) -> Text {\n    switch node.api {\n"
+    output += "@MainActor\nfunc renderText(_ node: ViewNode, _ tokens: RenderContext) -> Text {\n    switch node.api {\n"
     for (index, entry) in callable where entry.result == .text {
         output += "    case \(index): return \(expression(entry))\n"
     }
     output += "    default: return Text(verbatim: \"\")\n    }\n}\n\n"
-    output += "@MainActor\nfunc renderView(_ node: ViewNode, _ tokens: DesignTokens) -> AnyView {\n    switch node.api {\n"
+    output += "@MainActor\nfunc renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {\n    switch node.api {\n"
     for (index, entry) in callable where entry.result == .view {
         output += "    case \(index): return AnyView(\(expression(entry)))\n"
     }

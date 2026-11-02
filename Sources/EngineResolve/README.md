@@ -44,6 +44,12 @@ A global named like a `View` member, such as a function called `tag`, is rejecte
 
 Value arguments such as `.title` or `Font.title` are matched against the generated `swiftUIValues` table and compile to an index, which the bridge turns back into the real value. Disfavored overloads are ignored when another overload fits, as in Swift.
 
+### State and interpolation
+
+`@State` in `ContentView` becomes a hidden program-wide variable, so reads, writes and mutating calls need no special cases, and it survives each `body`. That only works for one view, so `@State` elsewhere, a `ContentView` the program creates itself, and an explicit initializer are all rejected.
+
+An interpolated literal for a `LocalizedStringKey` parameter becomes a view node of parts, and the bridge rebuilds a real `LocalizedStringKey.StringInterpolation`, so formatting matches Swift. Only `Int`, `Double` and `String` parts are accepted.
+
 ### Access
 
 `private` is enforced. A private field, computed property, method or initializer can be used only inside its type, including from closures, local functions and field defaults there. Inaccessible overloads are removed before selection. A memberwise initializer stays usable outside as long as the call passes no private field and every private field has a default. `private(set)` is rejected, because reads and writes would need separate rules.

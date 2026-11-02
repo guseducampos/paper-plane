@@ -367,6 +367,7 @@ extension FunctionEmitter {
         case .bool: .bool
         case .string: .string
         case .array: .views
+        case .function: .action
         default: .view
         }
     }

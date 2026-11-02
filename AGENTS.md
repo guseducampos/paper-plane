@@ -63,7 +63,7 @@ Treat every program as untrusted, since model output can be shaped by prompt inj
 - Enforce limits on steps, call depth and memory. No input may crash the host or hang the main thread.
 - Paths reachable from program input do not use force unwraps, `try!` or `fatalError`. Malformed programs surface as diagnostics.
 - Interpreted views cannot open URLs. `SandboxedContent` discards every `openURL` action, including Markdown links in `Text`.
-- Apple's frameworks can crash on bad values, so generated APIs are not trusted. Every callable API with a number parameter is run with extreme values in a conformance test, computed `Double` and `CGFloat` view arguments beyond ±1e9 trap in the VM, literals beyond it are rejected, and an API that still crashes joins the generator's safety list.
+- Apple's frameworks can crash on bad values, so generated APIs are not trusted. Every callable API with a number parameter is run with extreme values in a conformance test, computed numeric view arguments beyond ±1e9 trap in the VM, literals beyond it are rejected, and an API that still crashes joins the generator's safety list.
 
 ## Performance
 

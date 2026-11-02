@@ -25,6 +25,7 @@ flowchart TD
 | `Accepted/<area>/` | `swiftc` exits 0, the engine completes, and stdout is byte-identical |
 | `Trapping/` | Both trap, with identical stdout before the trap |
 | `Rendered/` | Both build `ContentView`, print the same output, and their PNGs are byte-identical. Every image except `vstack-empty.swift` must show visible ink |
+| `Interactive/` | After each press in `interactions.json`, images are byte-identical, and at the end output matches, nothing leaks, and the view has changed |
 | `Rejected/` | The engine refuses it with the expected code and line, and prints nothing |
 
 `Rejected/expectations.json` lists one entry per program with `file`, `code`, `line` and `swiftcAccepts`. It must match the files on disk exactly. `swiftcAccepts` is checked too, so the suite separates valid Swift outside the engine's scope from invalid Swift, and neither can go stale.
@@ -37,6 +38,7 @@ To compare any behavior with `swiftc`, add a file and run the suite. Do not run 
 
 - Accepted or trapping: add a `.swift` file. It must compile as a single file with `-swift-version 6`.
 - Rendered: add a `.swift` file that declares `struct ContentView: View`. The harness adds the snapshot code when it compiles with `swiftc`.
+- Interactive: add a `.swift` file and an entry in `interactions.json`. A press is the index of a button in the order they appear.
 - Rejected: add a `.swift` file and an entry in `expectations.json`.
 
 ## Details

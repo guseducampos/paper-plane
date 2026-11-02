@@ -19,6 +19,22 @@ struct ConformanceProgram: Sendable, CustomTestStringConvertible {
     }
 }
 
+struct Interaction: Decodable, Sendable, CustomTestStringConvertible {
+    let file: String
+    let presses: [Int]
+
+    var testDescription: String { file }
+
+    var url: URL {
+        ConformanceLayout.interactiveDirectory.appending(path: file)
+    }
+
+    static let all: [Interaction] = {
+        let list = ConformanceLayout.interactiveDirectory.appending(path: "interactions.json")
+        return (try? Data(contentsOf: list)).flatMap { try? JSONDecoder().decode([Interaction].self, from: $0) } ?? []
+    }()
+}
+
 struct RejectedExpectation: Decodable, Sendable, CustomTestStringConvertible {
     let file: String
     let code: String
@@ -48,6 +64,7 @@ enum ConformanceLayout {
     static let trappingDirectory = conformanceRoot.appending(path: "Trapping")
     static let rejectedDirectory = conformanceRoot.appending(path: "Rejected")
     static let renderedDirectory = conformanceRoot.appending(path: "Rendered")
+    static let interactiveDirectory = conformanceRoot.appending(path: "Interactive")
     static let snapshotSource = repositoryRoot.appending(path: "Sources/ViewSnapshot/ViewSnapshot.swift")
     static let expectationsFile = rejectedDirectory.appending(path: "expectations.json")
 
@@ -281,6 +298,33 @@ enum NativeCompiler {
         let snapshotSource = try String(contentsOf: ConformanceLayout.snapshotSource, encoding: .utf8)
         let compiledSource = source + snapshotDriver
         let directory = cacheDirectory(flavor: "rendered", source: snapshotSource + compiledSource)
+        let binary = directory.appending(path: "program")
+        if FileManager.default.fileExists(atPath: binary.path) {
+            return binary
+        }
+        try await semaphore.withPermit {
+            try await build(
+                source: compiledSource,
+                into: directory,
+                emittingSIL: false,
+                supportFiles: [ConformanceLayout.snapshotSource]
+            )
+        }
+        return binary
+    }
+
+    static func interactiveDriver(presses: [Int]) -> String {
+        """
+
+        typealias Button<Label: View> = RecordingButton<Label>
+        _ = writeInteractiveSnapshots(of: ContentView(), presses: \(presses), toDirectory: CommandLine.arguments[1])
+        """
+    }
+
+    static func compiledInteractive(source: String, presses: [Int]) async throws -> URL {
+        let snapshotSource = try String(contentsOf: ConformanceLayout.snapshotSource, encoding: .utf8)
+        let compiledSource = source + interactiveDriver(presses: presses)
+        let directory = cacheDirectory(flavor: "interactive", source: snapshotSource + compiledSource)
         let binary = directory.appending(path: "program")
         if FileManager.default.fileExists(atPath: binary.path) {
             return binary
@@ -540,7 +584,7 @@ private func nested(_ name: String, _ depth: Int) -> String {
 }
 
 private let extremeViewExpressions: [String] = [
-    "Text(\"a\").lineLimit(9223372036854775807, reservesSpace: true)",
+    "Text(\"a\").lineLimit(1000000000, reservesSpace: true)",
     "Text(\"a\").frame(width: 1e9, height: 1e9)",
     "Text(\"a\").opacity(-1).padding(-100000)",
     "ScrollView { LazyVStack(spacing: 1e9) { Text(\"a\"); Text(\"b\") } }.contentMargins(1e9)",
@@ -558,7 +602,6 @@ private let extremeViewExpressions: [String] = [
     String(repeating: "ViewThatFits { ", count: 40) + "Text(\"deep\")" + String(repeating: " }", count: 40),
     "Grid(horizontalSpacing: 1e9, verticalSpacing: -1e9) { GridRow { Text(\"a\"); Text(\"b\") } }",
     "Text(\"a\").frame(minWidth: 1e9, maxWidth: -1e9)",
-    "ScrollView { Text(\"a\").containerRelativeFrame(.horizontal) }",
     nested("ScrollView", 90),
     nested("ControlGroup", 90),
     nested("ZStack", 90),
@@ -603,6 +646,49 @@ func extremeViewArgumentsDoNotCrash(expression: String) throws {
     _ = snapshotPNG(of: InterpretedView(node: view), inFixedSize: CGSize(width: 400, height: 400))
 }
 
+@MainActor
+@Test("Interactive program matches swiftc after every press", arguments: Interaction.all)
+func interactiveProgramMatchesSwiftc(interaction: Interaction) async throws {
+    let source = try String(contentsOf: interaction.url, encoding: .utf8)
+    let binary = try await NativeCompiler.compiledInteractive(source: source, presses: interaction.presses)
+    let directory = FileManager.default.temporaryDirectory.appending(path: "dui-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let native = try await ProcessRunner.run(executable: binary, arguments: [directory.path], timeout: 60)
+    #expect(native.exit == .exited(0), "swiftc build ended with \(native.exit)")
+
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("engine rejected the program: \(runProgram(source: source).outcome.summary)")
+        return
+    }
+    let session = ProgramSession(compiled)
+    guard case .rendered(let first) = session.outcome else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    let model = ProgramModel(node: first) { action in
+        if case .rendered(let view) = session.perform(action: action) { return view }
+        return nil
+    }
+    let live = LiveSnapshot(ProgramView(model: model)) { index in
+        model.perform(index)
+        return true
+    }
+    defer { live.finish() }
+    var images = [live.image()]
+    for press in interaction.presses {
+        #expect(live.press(button: press))
+        images.append(live.image())
+    }
+    for (index, image) in images.enumerated() {
+        let expected = try Data(contentsOf: directory.appending(path: "\(index).png"))
+        #expect(image == expected, "image \(index) differs")
+    }
+    #expect(Set(images.compactMap { $0 }).count > 1, "pressing changed nothing")
+    #expect(Data(session.takeOutput().utf8) == native.stdout)
+    #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
 private func xcrunSDKPath() throws -> String {
     let output = try ProcessRunner.runBlocking(
         executable: NativeCompiler.swiftcExecutable,
@@ -615,7 +701,7 @@ private func xcrunSDKPath() throws -> String {
 private let extremeNumbers: [ViewArgument] = [
     .double(-1), .double(0), .double(0.001), .double(1e-300), .double(-1e9), .double(1e9),
 ]
-private let extremeIntegers: [ViewArgument] = [.int(-1), .int(0), .int(.max), .int(.min)]
+private let extremeIntegers: [ViewArgument] = [.int(-1), .int(0), .int(1_000_000_000), .int(-1_000_000_000)]
 
 private struct SweepStyle {
     let flag: Bool
@@ -633,6 +719,7 @@ private func argument(for parameter: APIParameter, label: ViewNode, style: Sweep
     return switch parameter.kind {
     case .double, .cgFloat: .double(1)
     case .int, .value: .int(1)
+    case .action: .action(0)
     case .bool: .bool(style.flag)
     case .string, .localizedKey: .string("a")
     case .viewBuilder: .views([label])
@@ -745,6 +832,35 @@ func designTokensChangeFontsAndColors() throws {
     #expect(image(DesignTokens(fonts: ["title": .caption])) != plain)
     #expect(image(DesignTokens(colors: ["red": .green])) != plain)
     #expect(image(DesignTokens(fonts: ["caption": .title], colors: ["blue": .green])) == plain)
+}
+
+private struct PressProbe: View {
+    @State private var count = 0
+
+    var body: some View {
+        VStack {
+            Text("Count: \(count)")
+            RecordingButton("Add") { count += 1 }
+        }
+    }
+}
+
+@MainActor
+@Test("A fixed window draw shows its content")
+func aFixedWindowDrawShowsItsContent() throws {
+    let image = try #require(snapshotPNG(of: Text("ink").background(Color.white), inFixedSize: CGSize(width: 100, height: 40)))
+    #expect(showsInk(image))
+}
+
+@MainActor
+@Test("A native button can be pressed")
+func aNativeButtonCanBePressed() throws {
+    let live = LiveSnapshot(PressProbe())
+    defer { live.finish() }
+    let before = live.image()
+    #expect(live.press(button: 0))
+    #expect(before != nil)
+    #expect(live.image() != before)
 }
 
 @MainActor

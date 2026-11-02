@@ -25,7 +25,7 @@ It keeps only `View` modifiers, `Text` methods and initializers of public view t
 - `SettingsLink` and `RenameButton` act on the host outside the capability model.
 - Modifiers starting with `navigationBar`, `navigationTitle`, `navigationSubtitle`, `presentation`, `searchSuggestions`, `toolbar`, `touchBar`, `keyboardShortcut`, `preferredColorScheme` or `persistentSystemOverlays`, and `interactiveDismissDisabled`, can change the host's window or block a host sheet. An untrusted program must not be able to do that, even though `swiftc` accepts them.
 - `HSplitView`, `VSplitView`, `NavigationView`, `NavigationSplitView` and `ContentUnavailableView` hang the main thread when deeply nested.
-- `View.gridCellColumns` crashes SwiftUI inside a `Grid` for a count of 0 or less.
+- `View.gridCellColumns` crashes SwiftUI inside a `Grid` for a count of 0 or less, and `View.containerRelativeFrame` crashes it inside a `ScrollView` for large counts.
 
 `Image("name")`, `Color("name")` and `Text("key", tableName:)` stay available and read the host bundle's assets and strings. That only displays them, but check it again before programs get network access.
 

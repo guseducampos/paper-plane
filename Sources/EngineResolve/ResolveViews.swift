@@ -23,6 +23,60 @@ extension Resolver {
         return text(of: inherited.type) == "View"
     }
 
+    func isStateDeclaration(_ node: VariableDeclSyntax) -> Bool {
+        importsSwiftUI && node.attributes.count == 1 && text(of: node.attributes) == "@State"
+    }
+
+    func resolveStateProperty(_ node: VariableDeclSyntax, in structure: StructDecl) {
+        let at = position(of: node)
+        guard structure.name == rootViewName, viewStructs[ObjectIdentifier(structure)] != nil else {
+            report(.unsupportedSyntax, at: at, item: "@State outside \(rootViewName)", alternative: "keep state in \(rootViewName)")
+            return
+        }
+        guard node.bindingSpecifier.tokenKind == .keyword(.var), node.bindings.count == 1, let binding = node.bindings.first,
+              binding.accessorBlock == nil, let identifier = binding.pattern.as(IdentifierPatternSyntax.self),
+              let initializer = binding.initializer?.value else {
+            report(.unsupportedSyntax, at: at, item: "@State needs a single var with a default value")
+            return
+        }
+        var type: TypeRef = solver.fresh()
+        if let annotation = binding.typeAnnotation?.type {
+            type = (try? resolveType(annotation)) ?? solver.freshPoison()
+        }
+        let name = identifier.identifier.text
+        let variable = Variable(name: name, isMutable: true, type: type, owner: main)
+        variable.isFileScope = true
+        variable.isViewState = true
+        stateVariables[ObjectIdentifier(structure), default: [:]][name] = variable
+        pendingStateDefaults.append(PendingStateDefault(variable: variable, value: initializer))
+    }
+
+    func resolveStateDefaults() {
+        for pending in pendingStateDefaults {
+            let start = solver.variableCount
+            do {
+                let value = try expression(pending.value, expected: pending.variable.type)
+                let converted = try coerce(value, to: pending.variable.type, syntax: pending.value)
+                stateDeclarations.append(.declare(pending.variable, converted))
+            } catch {
+                deferredChecks.removeAll()
+            }
+            finishStatement(typeVariablesFrom: start)
+        }
+        pendingStateDefaults = []
+    }
+
+    func makeActionInvoker() -> FunctionDecl {
+        let function = FunctionDecl(name: "invokeAction", position: 0)
+        let type = TypeRef.function(parameters: [], result: .void)
+        let closure = Variable(name: "action", isMutable: false, type: type, owner: function)
+        function.parameters = [Parameter(label: nil, variable: closure, defaultValue: nil)]
+        let callee = Expr(.variable(closure), type: type, position: 0)
+        function.body = [.expression(Expr(.closureCall(callee, []), type: .void, position: 0))]
+        allFunctions.append(function)
+        return function
+    }
+
     func rejectGlobalShadowedByViewMember(_ name: String, at: Int32) throws {
         guard swiftUIViewMemberNames.contains(name) else { return }
         var function: FunctionDecl? = currentFunction
@@ -68,6 +122,8 @@ extension Resolver {
             withFunctionContext(function, scope: functionScope) {
                 let start = solver.variableCount
                 defer { finishStatement(typeVariablesFrom: start) }
+                isBuildingRootView = true
+                defer { isBuildingRootView = false }
                 if let root = try? structInitializer(structure, CallArguments(items: []), at: at) {
                     let view = Expr(.call(body, [root]), type: .view, position: at)
                     function.body = [.returnValue(view, position: at)]
@@ -183,7 +239,7 @@ extension Resolver {
         let at = position(of: syntax)
         if let literal = syntax.as(StringLiteralExprSyntax.self) {
             if literal.segments.contains(where: { $0.as(ExpressionSegmentSyntax.self) != nil }) {
-                throw failure(.unsupportedSyntax, at: at, item: "interpolation in a view argument", alternative: "build a String first and pass the variable")
+                return .interpolatedLiteral
             }
             return .stringLiteral
         }
@@ -234,7 +290,8 @@ extension Resolver {
         var result: [ViewCallArgument?] = []
         for parameter in api.parameters {
             let next = remaining.first
-            if let next, next.isTrailing, parameter.kind == .viewBuilder || parameter.kind == .unsupportedBuilder {
+            if let next, next.isTrailing,
+               parameter.kind == .viewBuilder || parameter.kind == .unsupportedBuilder || parameter.kind == .action {
                 result.append(next)
                 remaining = remaining.dropFirst()
             } else if let next, !next.isTrailing, next.label == parameter.label {
@@ -263,7 +320,9 @@ extension Resolver {
         case (.unsupportedBuilder, .closure): return 0
         case (.unsupportedGeneric, .closure): return nil
         case (.unsupportedGeneric, _): return 0
-        case (.localizedKey, .stringLiteral): return 3
+        case (.localizedKey, .stringLiteral), (.localizedKey, .interpolatedLiteral): return 3
+        case (.string, .interpolatedLiteral): return 2
+        case (.action, .closure(let closure)): return closure.signature == nil ? 2 : nil
         case (.string, .stringLiteral): return 2
         case (.int, .integerLiteral): return 3
         case (.double, .integerLiteral), (.cgFloat, .integerLiteral), (.double, .floatLiteral), (.cgFloat, .floatLiteral): return 2
@@ -325,6 +384,10 @@ extension Resolver {
                 throw failure(.unsupportedMember, at: at, item: "value \(name)")
             }
             return Expr(.integerLiteral(index, Double(index)), type: .int, position: at)
+        case .closure where kind == .action:
+            return try expression(argument.syntax, expected: .function(parameters: [], result: .void))
+        case .interpolatedLiteral where kind == .localizedKey:
+            return try interpolatedKey(argument.syntax, at: at)
         case .closure(let closure):
             return Expr(.arrayLiteral(try viewBuilderChildren(closure.statements)), type: .array(.view), position: at)
         case .resolved(let value):
@@ -332,7 +395,7 @@ extension Resolver {
         default:
             let type = scalarType(kind)
             let value = try coerce(try expression(argument.syntax, expected: type), to: type, syntax: argument.syntax)
-            if type == .double, let number = literalNumber(value), !(abs(number) <= maximumViewNumber) {
+            if type == .double || type == .int, let number = literalNumber(value), !(abs(number) <= maximumViewNumber) {
                 throw failure(.wrongArguments, at: at, item: "view number \(text(of: argument.syntax)) is beyond the limit of 1e9")
             }
             return value
@@ -347,6 +410,25 @@ extension Resolver {
         }
     }
 
+    private func interpolatedKey(_ syntax: ExprSyntax, at: Int32) throws -> Expr {
+        let value = try expression(syntax, expected: .string)
+        guard case .interpolation(let parts) = value.kind else {
+            throw failure(.unsupportedSyntax, at: at, item: "interpolation in a view argument")
+        }
+        let arguments = try parts.map { part -> Expr? in
+            if case .stringLiteral = part.kind { return part }
+            switch solver.shallow(part.type) {
+            case .int, .double:
+                return part
+            case .string:
+                return Expr(.view(api: stringPartAPI, arguments: [part]), type: .view, position: at)
+            default:
+                throw failure(.unsupportedSyntax, at: at, item: "interpolation of \(solver.describe(part.type)) in a view", alternative: "use String(value)")
+            }
+        }
+        return Expr(.view(api: interpolationAPI, arguments: arguments), type: .view, position: at)
+    }
+
     private func scalarType(_ kind: ViewParameterKind) -> TypeRef {
         switch kind {
         case .double, .cgFloat: .double
@@ -358,11 +440,14 @@ extension Resolver {
 }
 
 private let maximumViewDepth = 128
+private let interpolationAPI = -1
+private let stringPartAPI = -2
 private let shapeStyleColorType = "ShapeStyleColor"
 private let maximumViewNumber = 1e9
 
 enum ViewCallValue {
     case stringLiteral
+    case interpolatedLiteral
     case integerLiteral
     case floatLiteral
     case booleanLiteral

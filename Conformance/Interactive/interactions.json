@@ -1,0 +1,12 @@
+[
+  {"file": "counter.swift", "presses": [0, 0, 0]},
+  {"file": "two-buttons.swift", "presses": [0, 1, 1]},
+  {"file": "state-array.swift", "presses": [0, 0]},
+  {"file": "state-from-a-method.swift", "presses": [0, 0]},
+  {"file": "state-through-self.swift", "presses": [0, 0]},
+  {"file": "action-prints.swift", "presses": [0, 0]},
+  {"file": "button-title-interpolation.swift", "presses": [0, 0]},
+  {"file": "button-with-a-label.swift", "presses": [0, 0]},
+  {"file": "text-interpolation-kinds.swift", "presses": [0]},
+  {"file": "action-in-a-modifier-chain.swift", "presses": [0]}
+]

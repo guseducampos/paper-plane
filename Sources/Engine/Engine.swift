@@ -106,23 +106,33 @@ public struct ViewResult: Sendable {
     public let leftover: LeakReport
 }
 
-public func evaluateRootView(
-    _ compiled: CompiledProgram,
-    limits: ResourceLimits = ResourceLimits(),
-    stepQuantum: Int = .max
-) -> ViewResult {
-    let machine = Machine(program: compiled.program, limits: limits)
-    func finish(_ outcome: ViewOutcome) -> ViewResult {
-        let output = machine.takeOutput()
-        machine.releaseAllValues()
-        let statistics = machine.heapStatistics
-        return ViewResult(
-            output: output,
-            outcome: outcome,
-            leftover: LeakReport(liveObjects: statistics.liveObjects, liveBytes: statistics.liveBytes)
-        )
+public let defaultEventSteps = 50_000_000
+
+public final class ProgramSession {
+    private let machine: Machine
+    private let map: SourceMap
+    private let eventSteps: Int
+    private let stepQuantum: Int
+    public private(set) var outcome: ViewOutcome = .noRootView
+
+    public init(
+        _ compiled: CompiledProgram,
+        limits: ResourceLimits = ResourceLimits(),
+        stepQuantum: Int = .max,
+        eventSteps: Int = defaultEventSteps
+    ) {
+        machine = Machine(program: compiled.program, limits: limits)
+        map = compiled.map
+        self.eventSteps = eventSteps
+        self.stepQuantum = stepQuantum
+        if let trap = runToEnd() {
+            outcome = .trapped(trap)
+        } else {
+            evaluate()
+        }
     }
-    func runToEnd() -> RuntimeTrap? {
+
+    private func runToEnd() -> RuntimeTrap? {
         while true {
             switch machine.run(stepQuantum: stepQuantum) {
             case .paused:
@@ -130,25 +140,59 @@ public func evaluateRootView(
             case .completed:
                 return nil
             case .trapped(let trap):
-                let position = compiled.map.position(atUTF8Offset: trap.position)
+                let position = map.position(atUTF8Offset: trap.position)
                 return RuntimeTrap(reason: trap.reason.message, line: position.line)
             }
         }
     }
-    if let trap = runToEnd() {
-        return finish(.trapped(trap))
+
+    private func evaluate() {
+        guard let function = machine.rootViewFunction else {
+            outcome = .noRootView
+            return
+        }
+        machine.beginCall(function: function)
+        if let trap = runToEnd() {
+            outcome = .trapped(trap)
+        } else if let view = machine.takeViewResult() {
+            outcome = .rendered(view)
+        } else {
+            outcome = .noRootView
+        }
     }
-    guard let function = machine.rootViewFunction else {
-        return finish(.noRootView)
+
+    @discardableResult
+    public func perform(action index: Int) -> ViewOutcome {
+        guard case .rendered = outcome, machine.beginAction(index, allowingSteps: eventSteps) else { return outcome }
+        if let trap = runToEnd() {
+            outcome = .trapped(trap)
+        } else {
+            machine.allowSteps(eventSteps)
+            evaluate()
+        }
+        return outcome
     }
-    machine.beginCall(function: function)
-    if let trap = runToEnd() {
-        return finish(.trapped(trap))
+
+    public func takeOutput() -> String {
+        machine.takeOutput()
     }
-    guard let view = machine.takeViewResult() else {
-        return finish(.noRootView)
+
+    public func close() -> LeakReport {
+        machine.releaseAllValues()
+        let statistics = machine.heapStatistics
+        return LeakReport(liveObjects: statistics.liveObjects, liveBytes: statistics.liveBytes)
     }
-    return finish(.rendered(view))
+}
+
+public func evaluateRootView(
+    _ compiled: CompiledProgram,
+    limits: ResourceLimits = ResourceLimits(),
+    stepQuantum: Int = .max
+) -> ViewResult {
+    let session = ProgramSession(compiled, limits: limits, stepQuantum: stepQuantum)
+    let output = session.takeOutput()
+    let outcome = session.outcome
+    return ViewResult(output: output, outcome: outcome, leftover: session.close())
 }
 
 public struct LeakReport: Sendable, Equatable {

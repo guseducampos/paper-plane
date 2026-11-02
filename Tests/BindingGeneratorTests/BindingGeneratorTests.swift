@@ -322,7 +322,25 @@ func availableDeclarationsAreKept(attribute: String) {
     """])
     let bridge = writeBridge(reader.entries, values: reader.values)
     #expect(bridge.contains("tokens.font(\"title\") ?? Font.title"))
+    #expect(!bridge.contains("DesignTokens"))
     #expect(bridge.contains("tokens.color(\"red\") ?? Color.red"))
+}
+
+@Test func anActionClosureBecomesACall() {
+    var reader = InterfaceReader()
+    reader.read(["""
+    public struct Tap<Label> : View where Label : View {
+      public init(action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label)
+    }
+    extension Tap where Label == Text {
+      public init(_ title: LocalizedStringKey, action: @escaping @MainActor () -> Void)
+    }
+    extension Tap where Label == Image {
+      public init(systemName: String, action: @escaping @MainActor () -> Void)
+    }
+    """])
+    #expect(reader.entries.filter(\.isCallable).count == 2)
+    #expect(writeBridge(reader.entries).contains("{ tokens.perform(node.action("))
 }
 
 @Test func someParametersAreTreatedAsGeneric() {

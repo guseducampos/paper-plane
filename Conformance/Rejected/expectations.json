@@ -684,12 +684,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "text-interpolation.swift",
-    "code": "unsupportedSyntax",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
     "file": "text-ternary.swift",
     "code": "unsupportedSyntax",
     "line": 7,
@@ -778,12 +772,6 @@
     "code": "ambiguous",
     "line": 3,
     "swiftcAccepts": false
-  },
-  {
-    "file": "state-property-wrapper.swift",
-    "code": "unsupportedSyntax",
-    "line": 4,
-    "swiftcAccepts": true
   },
   {
     "file": "empty-body.swift",
@@ -1006,12 +994,6 @@
     "code": "unsupportedSyntax",
     "line": 5,
     "swiftcAccepts": false
-  },
-  {
-    "file": "unbridged-view-with-closure.swift",
-    "code": "unsupportedType",
-    "line": 5,
-    "swiftcAccepts": true
   },
   {
     "file": "optional-argument-from-nil.swift",
@@ -1261,6 +1243,60 @@
   },
   {
     "file": "value-color-style-with-its-type.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "state-binding.swift",
+    "code": "unknownName",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "state-without-a-default.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "state-outside-content-view.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "state-with-an-explicit-initializer.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "state-view-created-by-the-program.swift",
+    "code": "unsupportedSyntax",
+    "line": 11,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-interpolation-of-a-bool.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "action-with-parameters.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "view-integer-beyond-the-limit.swift",
+    "code": "wrongArguments",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "container-relative-frame.swift",
     "code": "unsupportedMember",
     "line": 5,
     "swiftcAccepts": true

@@ -94,7 +94,7 @@ extension Resolver {
 
     func isFileScopeOrMissing(_ found: NameLookup?) -> Bool {
         switch found {
-        case .variable(let variable): variable.isFileScope
+        case .variable(let variable): variable.isFileScope && !variable.isViewState
         case .selfMember: false
         case nil: true
         }
@@ -183,6 +183,9 @@ extension Resolver {
     func structInitializer(_ structure: StructDecl, _ callArguments: CallArguments, at: Int32) throws -> Expr {
         guard let table = members[ObjectIdentifier(structure)] else {
             throw failure(.unknownName, at: at, item: structure.name)
+        }
+        if stateVariables[ObjectIdentifier(structure)] != nil, !isBuildingRootView {
+            throw failure(.unsupportedSyntax, at: at, item: "creating a view with @State", alternative: "the host creates \(structure.name)")
         }
         let candidates = visibleOverloads(table.initializers, in: .structure(structure))
         let function = try selectOverload(candidates, callArguments, name: "\(structure.name).init", at: at)

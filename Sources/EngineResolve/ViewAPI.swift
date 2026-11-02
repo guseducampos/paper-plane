@@ -7,6 +7,7 @@ enum ViewParameterKind {
     case bool
     case viewBuilder
     case value
+    case action
     case unsupportedConcrete
     case unsupportedGeneric
     case unsupportedBuilder
