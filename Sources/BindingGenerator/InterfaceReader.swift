@@ -1,0 +1,327 @@
+import Foundation
+import SwiftParser
+import SwiftSyntax
+
+public enum ParameterKind: String, Sendable {
+    case string
+    case localizedKey
+    case double
+    case cgFloat
+    case int
+    case bool
+    case viewBuilder
+    case unsupportedConcrete
+    case unsupportedGeneric
+}
+
+public struct APIParameter: Sendable, Equatable {
+    public let label: String?
+    public let kind: ParameterKind
+    public let isOptional: Bool
+    public let defaultText: String?
+
+    public var isSupported: Bool {
+        kind != .unsupportedConcrete && kind != .unsupportedGeneric
+    }
+}
+
+public enum APIResult: String, Sendable {
+    case text
+    case view
+}
+
+public struct APIEntry: Sendable, Equatable {
+    public let owner: String
+    public let name: String
+    public let parameters: [APIParameter]
+    public let result: APIResult
+
+    public var isInitializer: Bool {
+        name == "init"
+    }
+
+    public var isCallable: Bool {
+        parameters.allSatisfy { $0.isSupported || $0.defaultText != nil }
+    }
+
+    var signature: String {
+        let shape = parameters.map { "\($0.label ?? "_"):\($0.kind.rawValue):\($0.isOptional):\($0.defaultText ?? "")" }
+        return "\(owner).\(name)(\(shape.joined(separator: ",")))"
+    }
+}
+
+private let minimumMajorVersion = 14
+private let softDeprecationVersion = "100000"
+
+func cleanedInterface(_ text: String) -> String {
+    var result = text.replacingOccurrences(of: "[A-Za-z_][A-Za-z0-9_]*::", with: "", options: .regularExpression)
+    for module in ["SwiftUICore", "SwiftUI", "Swift", "CoreFoundation", "Foundation"] {
+        result = result.replacingOccurrences(of: "\\b\(module)\\.(?=[A-Z])", with: "", options: .regularExpression)
+    }
+    return result
+}
+
+func flattened(_ items: some Sequence<CodeBlockItemSyntax>) -> [DeclSyntax] {
+    items.flatMap { item -> [DeclSyntax] in
+        guard case .decl(let declaration) = item.item else { return [] }
+        return flattened(declaration)
+    }
+}
+
+private func flattened(_ declaration: DeclSyntax) -> [DeclSyntax] {
+    guard let conditional = declaration.as(IfConfigDeclSyntax.self) else { return [declaration] }
+    guard let first = conditional.clauses.first, case .statements(let items)? = first.elements else { return [] }
+    return flattened(items)
+}
+
+private func flattenedMembers(_ block: MemberBlockSyntax) -> [DeclSyntax] {
+    block.members.flatMap { member -> [DeclSyntax] in
+        guard let conditional = member.decl.as(IfConfigDeclSyntax.self) else { return [member.decl] }
+        guard let first = conditional.clauses.first, case .decls(let members)? = first.elements else { return [] }
+        return members.map(\.decl)
+    }
+}
+
+private func trimmed(_ node: some SyntaxProtocol) -> String {
+    node.trimmedDescription
+}
+
+func isAvailable(_ attributes: AttributeListSyntax) -> Bool {
+    for attribute in attributes {
+        let text = trimmed(attribute).replacingOccurrences(of: " ", with: "")
+        if text.hasPrefix("@_spi") { return false }
+        guard text.hasPrefix("@available(") else { continue }
+        if text.contains("anyAppleOS") { return false }
+        if text.hasPrefix("@available(*,deprecated") || text.hasPrefix("@available(*,unavailable") { return false }
+        if text.hasPrefix("@available(macOS,unavailable") { return false }
+        if let range = text.range(of: "@available(macOS,") {
+            let details = text[range.upperBound...]
+            if let deprecated = details.range(of: "deprecated:"),
+               !details[deprecated.upperBound...].hasPrefix(softDeprecationVersion) {
+                return false
+            }
+            if let introduced = details.range(of: "introduced:"), !isSupportedVersion(details[introduced.upperBound...]) {
+                return false
+            }
+        } else if let range = text.range(of: "macOS"), !isSupportedVersion(text[range.upperBound...]) {
+            return false
+        }
+    }
+    return true
+}
+
+private func isSupportedVersion(_ text: Substring) -> Bool {
+    let digits = text.prefix { $0.isNumber }
+    guard let major = Int(digits) else { return true }
+    return major <= minimumMajorVersion
+}
+
+private struct GenericContext {
+    var constraints: [String: [String]] = [:]
+
+    mutating func add(_ clause: GenericParameterClauseSyntax?) {
+        for parameter in clause?.parameters ?? [] {
+            let name = parameter.name.text
+            constraints[name, default: []] += parameter.inheritedType.map { [trimmed($0)] } ?? []
+        }
+    }
+
+    mutating func add(_ clause: GenericWhereClauseSyntax?) {
+        for requirement in clause?.requirements ?? [] {
+            if case .conformanceRequirement(let conformance) = requirement.requirement {
+                constraints[trimmed(conformance.leftType), default: []].append(trimmed(conformance.rightType))
+            }
+        }
+    }
+
+    func isGeneric(_ name: String) -> Bool {
+        constraints[name] != nil
+    }
+
+    func requires(_ name: String, _ conformance: String) -> Bool {
+        constraints[name]?.contains(conformance) == true
+    }
+}
+
+private func kind(of type: String, attributes: String, context: GenericContext) -> (ParameterKind, Bool) {
+    if type.hasSuffix("?") {
+        let (wrapped, _) = kind(of: String(type.dropLast()), attributes: attributes, context: context)
+        return (wrapped, true)
+    }
+    if type.hasPrefix("()->") || type.hasPrefix("() ->") {
+        let result = type.components(separatedBy: "->").last?.trimmingCharacters(in: .whitespaces) ?? ""
+        let isBuilder = attributes.contains("ViewBuilder") || attributes.contains("ContentBuilder")
+        if isBuilder, context.requires(result, "View") {
+            return (.viewBuilder, false)
+        }
+        return (.unsupportedConcrete, false)
+    }
+    if context.isGeneric(type) {
+        return (context.requires(type, "StringProtocol") ? .string : .unsupportedGeneric, false)
+    }
+    switch type {
+    case "String": return (.string, false)
+    case "LocalizedStringKey": return (.localizedKey, false)
+    case "Double": return (.double, false)
+    case "CGFloat": return (.cgFloat, false)
+    case "Int": return (.int, false)
+    case "Bool": return (.bool, false)
+    default: return (.unsupportedConcrete, false)
+    }
+}
+
+private func parameters(_ clause: FunctionParameterClauseSyntax, context: GenericContext) -> [APIParameter] {
+    clause.parameters.map { parameter in
+        let (parameterKind, isOptional) = kind(
+            of: trimmed(parameter.type),
+            attributes: trimmed(parameter.attributes),
+            context: context
+        )
+        let label = parameter.firstName.text == "_" ? nil : parameter.firstName.text
+        return APIParameter(
+            label: label,
+            kind: parameterKind,
+            isOptional: isOptional,
+            defaultText: parameter.defaultValue.map { trimmed($0.value) }
+        )
+    }
+}
+
+private func isPublic(_ modifiers: DeclModifierListSyntax) -> Bool {
+    modifiers.contains { $0.name.text == "public" }
+}
+
+private func hasEffects(_ specifiers: FunctionEffectSpecifiersSyntax?) -> Bool {
+    specifiers?.asyncSpecifier != nil || specifiers?.throwsClause != nil
+}
+
+private struct ViewType {
+    var genericParameters: [String]
+    var constraints: GenericContext
+}
+
+public struct InterfaceReader {
+    private var viewTypes: [String: ViewType] = [:]
+    private var pendingStructs: [StructDeclSyntax] = []
+    private var pendingExtensions: [ExtensionDeclSyntax] = []
+    public private(set) var entries: [APIEntry] = []
+
+    public init() {}
+
+    public mutating func read(_ interfaces: [String]) {
+        for interface in interfaces {
+            let tree = Parser.parse(source: cleanedInterface(interface))
+            for declaration in flattened(tree.statements) {
+                if let node = declaration.as(StructDeclSyntax.self) {
+                    pendingStructs.append(node)
+                } else if let node = declaration.as(ExtensionDeclSyntax.self) {
+                    pendingExtensions.append(node)
+                }
+            }
+        }
+        findViewTypes()
+        collectEntries()
+        entries = uniqueSortedEntries()
+    }
+
+    private mutating func findViewTypes() {
+        var conforming = Set<String>()
+        for node in pendingExtensions where inherits(node.inheritanceClause, "View") {
+            conforming.insert(trimmed(node.extendedType))
+        }
+        for node in pendingStructs where !node.name.text.hasPrefix("_") && isPublic(node.modifiers) {
+            guard conforming.contains(node.name.text) || inherits(node.inheritanceClause, "View") else { continue }
+            var context = GenericContext()
+            context.add(node.genericParameterClause)
+            context.add(node.genericWhereClause)
+            let names = node.genericParameterClause?.parameters.map(\.name.text) ?? []
+            viewTypes[node.name.text] = ViewType(genericParameters: names, constraints: context)
+        }
+    }
+
+    private func inherits(_ clause: InheritanceClauseSyntax?, _ name: String) -> Bool {
+        clause?.inheritedTypes.contains { trimmed($0.type) == name } == true
+    }
+
+    private mutating func collectEntries() {
+        for node in pendingStructs {
+            guard let type = viewTypes[node.name.text], isAvailable(node.attributes) else { continue }
+            collectMembers(flattenedMembers(node.memberBlock), owner: node.name.text, context: type.constraints)
+        }
+        for node in pendingExtensions where isAvailable(node.attributes) {
+            let owner = trimmed(node.extendedType)
+            var context = viewTypes[owner]?.constraints ?? GenericContext()
+            context.add(node.genericWhereClause)
+            let hasSameTypeRequirement = node.genericWhereClause?.requirements.contains { requirement in
+                if case .conformanceRequirement = requirement.requirement { return false }
+                return true
+            } == true
+            guard !hasSameTypeRequirement, owner == "View" || viewTypes[owner] != nil else { continue }
+            collectMembers(flattenedMembers(node.memberBlock), owner: owner, context: context)
+        }
+    }
+
+    private mutating func collectMembers(_ members: [DeclSyntax], owner: String, context: GenericContext) {
+        for member in members {
+            if let node = member.as(InitializerDeclSyntax.self), owner != "View" {
+                collectInitializer(node, owner: owner, context: context)
+            } else if let node = member.as(FunctionDeclSyntax.self), owner == "View" || owner == "Text" {
+                collectMethod(node, owner: owner, context: context)
+            }
+        }
+    }
+
+    private mutating func collectInitializer(_ node: InitializerDeclSyntax, owner: String, context: GenericContext) {
+        guard isPublic(node.modifiers), isAvailable(node.attributes), node.optionalMark == nil,
+              !hasEffects(node.signature.effectSpecifiers) else {
+            return
+        }
+        var local = context
+        local.add(node.genericParameterClause)
+        local.add(node.genericWhereClause)
+        entries.append(
+            APIEntry(
+                owner: owner,
+                name: "init",
+                parameters: parameters(node.signature.parameterClause, context: local),
+                result: owner == "Text" ? .text : .view
+            )
+        )
+    }
+
+    private mutating func collectMethod(_ node: FunctionDeclSyntax, owner: String, context: GenericContext) {
+        let name = node.name.text
+        guard isPublic(node.modifiers), isAvailable(node.attributes), !name.hasPrefix("_"),
+              !node.modifiers.contains(where: { $0.name.text == "static" }),
+              !hasEffects(node.signature.effectSpecifiers),
+              let result = node.signature.returnClause.map({ trimmed($0.type) }) else {
+            return
+        }
+        let apiResult: APIResult
+        switch result {
+        case "Text": apiResult = .text
+        case "some View": apiResult = .view
+        default: return
+        }
+        var local = context
+        local.add(node.genericParameterClause)
+        local.add(node.genericWhereClause)
+        entries.append(
+            APIEntry(
+                owner: owner,
+                name: name,
+                parameters: parameters(node.signature.parameterClause, context: local),
+                result: apiResult
+            )
+        )
+    }
+
+    private func uniqueSortedEntries() -> [APIEntry] {
+        let callableNames = Set(entries.filter(\.isCallable).map { "\($0.owner).\($0.name)" })
+        var seen = Set<String>()
+        return entries
+            .filter { callableNames.contains("\($0.owner).\($0.name)") }
+            .sorted { $0.signature < $1.signature }
+            .filter { seen.insert($0.signature).inserted }
+    }
+}

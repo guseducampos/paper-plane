@@ -165,8 +165,8 @@ extension FunctionEmitter {
             emit(value, into: target.advanced(by: .rawSlot))
         case .optionalChain(let base, let binding, let body):
             emitOptionalChain(base, binding, body, into: target)
-        case .view(let element, let parts):
-            emitView(element, parts, into: target.ref)
+        case .view(let api, let arguments):
+            emitView(api: api, arguments, into: target.ref)
         case .arrayLiteral(let values):
             emitArrayLiteral(values, type: expression.type, into: target.ref)
         case .subscriptGet:
@@ -347,19 +347,27 @@ extension FunctionEmitter {
         emitOp(.makeClosure, target, module.index(of: function), captures)
     }
 
-    private func emitView(_ element: ViewElement, _ parts: [Expr], into target: Int) {
-        let base = allocate(Layout(raw: 0, ref: parts.count)).ref
-        for (index, part) in parts.enumerated() {
-            emit(part, into: Slots(raw: rawTop, ref: base + index))
+    private func emitView(api: Int, _ arguments: [Expr?], into target: Int) {
+        let kinds = arguments.map { argument in argument.map { viewArgumentKind(of: $0.type) } }
+        let size = arguments.compactMap { $0 }.reduce(Layout.empty) { $0 + layout(of: $1) }
+        let base = allocate(size)
+        var next = base
+        for argument in arguments.compactMap({ $0 }) {
+            emit(argument, into: next)
+            next = next.advanced(by: layout(of: argument))
         }
-        emitOp(.makeView, target, base, viewKind(element).rawValue | parts.count << ViewKind.argumentCountShift)
+        emitOp(.makeView, target, base.raw, base.ref)
+        emitOp(.extended, module.viewLayout(api: api, arguments: kinds))
     }
 
-    private func viewKind(_ element: ViewElement) -> ViewKind {
-        switch element {
-        case .localizedText: .localizedText
-        case .verbatimText: .verbatimText
-        case .verticalStack: .verticalStack
+    private func viewArgumentKind(of type: TypeRef) -> ViewArgumentKind {
+        switch resolved(type) {
+        case .double: .double
+        case .int: .int
+        case .bool: .bool
+        case .string: .string
+        case .array: .views
+        default: .view
         }
     }
 

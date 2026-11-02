@@ -1,6 +1,6 @@
 # Architecture
 
-Dynamic UI runs agent-written Swift inside a host app with no compile step. Source moves through five stages. The bridge stage, which renders real SwiftUI, covers `Text` and `VStack` so far.
+Dynamic UI runs agent-written Swift inside a host app with no compile step. Source moves through five stages. The bridge stage renders real SwiftUI, and most of it is generated from Apple's interface files.
 
 ## Pipeline
 
@@ -62,9 +62,27 @@ flowchart TD
 | `Engine` | Public API over all stages | [README](../Sources/Engine/README.md) |
 | `EngineSwiftUI` | `InterpretedView`, which turns a `ViewNode` into SwiftUI | [README](../Sources/EngineSwiftUI/README.md) |
 | `ViewSnapshot` | PNGs of SwiftUI views for tests and `dui render` | [README](../Sources/ViewSnapshot/README.md) |
+| `BindingGenerator` | Reads `.swiftinterface` files and writes the API table and bridge | [README](../Sources/BindingGenerator/README.md) |
+| `bindgen` | The command that regenerates the bindings | [README](../Sources/bindgen/README.md) |
 | `dui` | Command-line tool: `run`, `check`, `bench`, `render` | [README](../Sources/dui/README.md) |
+| `BindingGeneratorTests` | Generator rules, and drift from the SDK | [README](../Tests/BindingGeneratorTests/README.md) |
 | `EngineTests` | Heap, resume, limit and hostile-input tests | [README](../Tests/EngineTests/README.md) |
 | `ConformanceTests` | Differential tests against `swiftc` | [README](../Tests/ConformanceTests/README.md) |
+
+## Generated bindings
+
+`swift run bindgen` reads `SwiftUICore` and `SwiftUI` interfaces at development time and writes two committed files: an API table for `EngineResolve` and a bridge for `EngineSwiftUI`. Calls into real SwiftUI must be compiled ahead of time, because the interpreter cannot compile anything while it runs. The API list is therefore fixed at build time, while programs stay free to change.
+
+```mermaid
+flowchart LR
+    interface[".swiftinterface files"] --> bindgen["bindgen"]
+    bindgen --> table["API table"]
+    bindgen --> bridge["Bridge"]
+    table --> resolve["EngineResolve checks each call"]
+    resolve --> node["ViewNode with an API number"]
+    node --> bridge
+    bridge --> swiftui["Real SwiftUI"]
+```
 
 ## SwiftSyntax frameworks
 
@@ -80,7 +98,7 @@ SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds
 
 ## Not built yet
 
-- Most of the SwiftUI bridge, the Swift Charts bridge, and `@State`
+- Value arguments such as `Font` and `Color`, closures, `@State`, and the Swift Charts bridge
 - Protocols and result builders in general, generics, classes. `View` and view builders are the only cases handled so far
 - `async`/`await` coroutines; pausing and resuming already exist in the VM
 - Incremental parsing for streaming

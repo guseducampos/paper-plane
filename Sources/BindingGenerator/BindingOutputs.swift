@@ -1,0 +1,27 @@
+public let apiTablePath = "Sources/EngineResolve/Generated/SwiftUIAPI.swift"
+public let bridgePath = "Sources/EngineSwiftUI/Generated/SwiftUIBridge.swift"
+
+private let frameworks = ["SwiftUICore", "SwiftUI"]
+
+public func frameworkInterfaces(sdk: String) -> [String] {
+    frameworks.map { name in
+        "\(sdk)/System/Library/Frameworks/\(name).framework/Versions/A/Modules/\(name).swiftmodule/arm64e-apple-macos.swiftinterface"
+    }
+}
+
+public struct BindingOutputs {
+    public let files: [(path: String, text: String)]
+    public let entryCount: Int
+    public let callableCount: Int
+}
+
+public func bindingOutputs(interfaces: [String]) -> BindingOutputs? {
+    guard interfaces.count == frameworks.count else { return nil }
+    var reader = InterfaceReader()
+    reader.read(interfaces)
+    return BindingOutputs(
+        files: [(apiTablePath, writeAPITable(reader.entries)), (bridgePath, writeBridge(reader.entries))],
+        entryCount: reader.entries.count,
+        callableCount: reader.entries.filter(\.isCallable).count
+    )
+}

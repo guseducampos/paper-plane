@@ -178,21 +178,73 @@ public final class Machine {
         return viewNode(result)
     }
 
+    @inline(never)
+    private func makeView(
+        layoutIndex: Int,
+        target: UnsafeMutablePointer<Ref>,
+        raw: UnsafeMutablePointer<Int>,
+        refs: UnsafeMutablePointer<Ref>
+    ) {
+        let kinds = program.viewLayouts[layoutIndex].arguments
+        let rawCount = kinds.reduce(0) { $0 + (isRawViewArgument($1) ? 1 : 0) }
+        let refCount = kinds.reduce(0) { $0 + (isRefViewArgument($1) ? 1 : 0) }
+        let view = heap.makeStorage(function: Int32(layoutIndex), rawCount: rawCount, refCount: refCount)
+        let storage = storagePointer(view)
+        for index in 0..<rawCount {
+            storage.pointee.raw[index] = raw[index]
+        }
+        for index in 0..<refCount {
+            let value = refs[index]
+            retain(value)
+            storage.pointee.refs[index] = value
+        }
+        heap.release(target.pointee)
+        target.pointee = view
+    }
+
     private func viewNode(_ reference: Ref) -> ViewNode? {
         guard reference != nil else { return nil }
         let storage = storagePointer(reference)
-        let argument = storage.pointee.refs[0]
-        switch ViewKind(rawValue: Int(storage.pointee.function)) {
-        case .localizedText:
-            return .localizedText(stringValue(argument))
-        case .verbatimText:
-            return .verbatimText(stringValue(argument))
-        case .verticalStack:
-            let array = arrayPointer(argument)
-            let children = (0..<array.pointee.count).compactMap { viewNode(array.pointee.refs?[$0]) }
-            return .verticalStack(children)
-        case nil:
-            return nil
+        let layout = program.viewLayouts[Int(storage.pointee.function)]
+        var nextRaw = 0
+        var nextRef = 0
+        let arguments = layout.arguments.map { kind -> ViewArgument? in
+            guard let kind else { return nil }
+            if isRawViewArgument(kind) {
+                defer { nextRaw += 1 }
+                return viewArgument(kind, raw: storage.pointee.raw[nextRaw])
+            }
+            defer { nextRef += 1 }
+            return viewArgument(kind, reference: storage.pointee.refs[nextRef])
+        }
+        return ViewNode(api: layout.api, arguments: arguments)
+    }
+
+    private func isRawViewArgument(_ kind: ViewArgumentKind?) -> Bool {
+        kind == .double || kind == .int || kind == .bool
+    }
+
+    private func isRefViewArgument(_ kind: ViewArgumentKind?) -> Bool {
+        kind == .string || kind == .view || kind == .views
+    }
+
+    private func viewArgument(_ kind: ViewArgumentKind, raw value: Int) -> ViewArgument {
+        switch kind {
+        case .double: .double(Double(bitPattern: UInt64(bitPattern: Int64(value))))
+        case .bool: .bool(value != 0)
+        default: .int(value)
+        }
+    }
+
+    private func viewArgument(_ kind: ViewArgumentKind, reference: Ref) -> ViewArgument? {
+        switch kind {
+        case .string:
+            return .string(stringValue(reference))
+        case .view:
+            return viewNode(reference).map { .view($0) }
+        default:
+            let array = arrayPointer(reference)
+            return .views((0..<array.pointee.count).compactMap { viewNode(array.pointee.refs?[$0]) })
         }
     }
 
@@ -541,16 +593,8 @@ public final class Machine {
                 refs[a] = closure
                 if heap.isOverLimit { return trapped(.memoryLimitExceeded, function: function, offset: pc - codeBase - 1) }
             case .makeView:
-                let count = c >> ViewKind.argumentCountShift
-                let view = heap.makeStorage(function: Int32(c & ViewKind.kindMask), rawCount: 0, refCount: count)
-                let storage = storagePointer(view)
-                for index in 0..<count {
-                    let value = refs[b + index]
-                    retain(value)
-                    storage.pointee.refs[index] = value
-                }
-                heap.release(refs[a])
-                refs[a] = view
+                makeView(layoutIndex: Int(pc.pointee.a), target: refs + a, raw: raw + b, refs: refs + c)
+                pc += 1
                 if heap.isOverLimit { return trapped(.memoryLimitExceeded, function: function, offset: pc - codeBase - 1) }
             case .newBox:
                 let box = heap.makeStorage(function: -1, rawCount: b, refCount: c)

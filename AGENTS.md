@@ -16,6 +16,7 @@ An interpreter, written in Swift, that runs agent-generated Swift and SwiftUI so
 - Rerun that script after every compiler update and every version bump, because the frameworks ship compiled `.swiftmodule` files built by one exact compiler. `COMPILER` in the framework folder records which one.
 - `Package.swift` does not read the filesystem to choose between them, because SwiftPM caches manifest results and would not notice a change.
 - Do not build these frameworks with library evolution. It makes parsing 14x slower, which breaks the 10 ms target.
+- Regenerate the SwiftUI bindings with `swift run bindgen` after every Xcode update. Files under `Generated/` are committed and never edited by hand, and a test fails when they fall behind the SDK.
 - Test with `swift test`. Run a program with `swift run dui run <file.swift>`, check one with `swift run dui check <file.swift>`, and draw one with `swift run dui render <file.swift> <image.png>`.
 - Benchmark with `swift build -c release`, then `.build/release/dui bench <file.swift>`. `Benchmarks/README.md` lists the fixed programs and their baselines.
 
@@ -106,6 +107,7 @@ Generated code is brand-neutral and uses semantic values such as `.font(.title2)
 - SwiftPM's prebuilt SwiftSyntax applies only to macro targets, so it does not help engine targets. Do not link the toolchain's `lib/swift/host` libraries, because they are absent on machines without Xcode.
 - The framework script relies on `swift build --build-system native`, which SwiftPM has deprecated. Expect to port it when that option is removed.
 - Debug-build timings are not benchmark data.
+- Keep rarely used work out of the `run` dispatch loop, in non-inlined functions. A larger `makeView` inside the loop slowed the VM by about 10%.
 - Small edits to `Machine.swift` can change VM speed by about 20% for reasons not yet understood, even removing an unused parameter. Run the VM benchmark after every change to that file. `Sources/EngineVM/README.md` lists the known cases.
 - A trapping Swift program loses buffered `print` output when stdout is not a terminal. The conformance harness turns buffering off, so compare trap output through it and not through shell redirection.
 - SwiftSyntax computes node positions by recursing down first children, and postfix chains do not count toward the parser's nesting limit. Keep the depth check in `EngineParse`, or a long chain overflows the host stack.

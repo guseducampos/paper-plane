@@ -100,6 +100,7 @@ final class Resolver {
     var typeDepth = 0
     var currentCasePosition: Int32 = 0
     var importsSwiftUI = false
+    var viewDepth = 0
     var fieldDefaultOwner: StructDecl?
     var viewStructs: [ObjectIdentifier: Int32] = [:]
     var pendingLabel: String?

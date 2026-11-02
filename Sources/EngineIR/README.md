@@ -7,7 +7,7 @@ The typed tree that `EngineResolve` produces and `EngineCompile` consumes. It ha
 - `TypeRef`: a type, including `.variable` while inference is in progress, and `.view` for the result of a view's `body`.
 - `StructDecl`, `EnumDecl`, `StructField`, `EnumCaseDecl`: user types.
 - `FunctionDecl`, `Variable`, `Parameter`: functions, closures and their storage.
-- `Expr`, `Stmt`, `Pattern`, `Condition`: code with every decision already made. `ViewElement` names the view an `Expr` builds.
+- `Expr`, `Stmt`, `Pattern`, `Condition`: code with every decision already made. A `.view` expression holds its API number and one optional value per parameter.
 - `ResolvedProgram`: the finished result.
 
 ## How it works

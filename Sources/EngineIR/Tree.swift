@@ -94,12 +94,6 @@ public enum Builtin {
     case stringHasSuffix
 }
 
-public enum ViewElement {
-    case localizedText
-    case verbatimText
-    case verticalStack
-}
-
 public indirect enum ExprKind {
     case integerLiteral(Int?, Double)
     case floatLiteral(Double)
@@ -135,7 +129,7 @@ public indirect enum ExprKind {
     case subscriptGet(Expr, Expr)
     case fieldDefault(StructField)
     case defaultArgument(Expr)
-    case view(ViewElement, [Expr])
+    case view(api: Int, arguments: [Expr?])
 }
 
 public final class Expr {

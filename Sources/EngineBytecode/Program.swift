@@ -64,6 +64,25 @@ public indirect enum ValueDescriptor: Sendable, Equatable {
     }
 }
 
+public enum ViewArgumentKind: Sendable, Equatable {
+    case double
+    case int
+    case bool
+    case string
+    case view
+    case views
+}
+
+public struct ViewLayout: Sendable, Equatable {
+    public let api: Int
+    public let arguments: [ViewArgumentKind?]
+
+    public init(api: Int, arguments: [ViewArgumentKind?]) {
+        self.api = api
+        self.arguments = arguments
+    }
+}
+
 public struct Program: Sendable {
     public var functions: [FunctionCode]
     public var rawConstants: [Int]
@@ -75,6 +94,7 @@ public struct Program: Sendable {
     public var globalRefSlots: Int
     public var globalVariables: Int
     public var rootView: Int?
+    public var viewLayouts: [ViewLayout]
 
     public init(
         functions: [FunctionCode],
@@ -86,7 +106,8 @@ public struct Program: Sendable {
         globalRawSlots: Int,
         globalRefSlots: Int,
         globalVariables: Int,
-        rootView: Int? = nil
+        rootView: Int? = nil,
+        viewLayouts: [ViewLayout] = []
     ) {
         self.functions = functions
         self.rawConstants = rawConstants
@@ -98,5 +119,6 @@ public struct Program: Sendable {
         self.globalRefSlots = globalRefSlots
         self.globalVariables = globalVariables
         self.rootView = rootView
+        self.viewLayouts = viewLayouts
     }
 }

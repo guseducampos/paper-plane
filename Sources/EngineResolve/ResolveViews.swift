@@ -2,8 +2,6 @@ import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
 
-let swiftUIViewNames: Set<String> = ["Text", "VStack"]
-
 private let rootViewName = "ContentView"
 
 extension Resolver {
@@ -89,51 +87,99 @@ extension Resolver {
             guard case .expr(let value) = item.item else {
                 throw failure(.unsupportedSyntax, at: position(of: item), item: "statement in a view builder", alternative: "use only view expressions")
             }
-            return try viewExpression(value)
+            return try viewExpression(value).expression
         }
     }
 
-    private func viewExpression(_ syntax: ExprSyntax) throws -> Expr {
+    private func viewExpression(_ syntax: ExprSyntax) throws -> (expression: Expr, isText: Bool) {
+        viewDepth += 1
+        defer { viewDepth -= 1 }
         let at = position(of: syntax)
+        guard viewDepth <= maximumViewDepth else {
+            throw failure(.unsupportedSyntax, at: at, item: "view expression is nested too deeply")
+        }
         guard let call = syntax.as(FunctionCallExprSyntax.self) else {
             throw failure(.unsupportedSyntax, at: at, item: "expression \(text(of: syntax)) in a view builder")
         }
         if let member = call.calledExpression.as(MemberAccessExprSyntax.self) {
-            throw failure(.unsupportedMember, at: at, item: "view modifier \(member.declName.baseName.text)")
+            return try modifier(member, call, at: at)
         }
         guard let callee = call.calledExpression.as(DeclReferenceExprSyntax.self) else {
             throw failure(.unsupportedSyntax, at: at, item: "expression \(text(of: syntax)) in a view builder")
         }
         let name = callee.baseName.text
         if lookup(name) != nil || globalFunctions[name] != nil || structs[name] != nil || enums[name] != nil {
-            throw failure(.unsupportedSyntax, at: at, item: "\(name) used as a view", alternative: "use Text or VStack")
+            throw failure(.unsupportedSyntax, at: at, item: "\(name) used as a view", alternative: "use a SwiftUI view")
         }
-        switch name {
-        case "Text":
-            return try textView(call, at: at)
-        case "VStack":
-            return try verticalStack(call, at: at)
-        default:
-            throw failure(.unsupportedType, at: at, item: "view \(name)", alternative: "use Text or VStack")
+        guard let candidates = swiftUIAPIsByName["\(name).init"] else {
+            throw failure(.unsupportedType, at: at, item: "view \(name)")
         }
+        let values = try viewArguments(call, candidates: candidates)
+        let api = try select(candidates, values, item: "\(name) arguments", at: at)
+        return (try view(api, receiver: nil, values, at: at), api.isText)
     }
 
-    private func textView(_ call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
-        guard call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil, call.trailingClosure == nil else {
-            throw failure(.unsupportedMember, at: at, item: "Text arguments \(text(of: call.arguments))")
+    private func modifier(
+        _ member: MemberAccessExprSyntax,
+        _ call: FunctionCallExprSyntax,
+        at: Int32
+    ) throws -> (expression: Expr, isText: Bool) {
+        let name = member.declName.baseName.text
+        guard let baseSyntax = member.base else {
+            throw failure(.unsupportedSyntax, at: at, item: "modifier .\(name) without a view")
         }
-        let value = argument.expression
-        if let literal = value.as(StringLiteralExprSyntax.self) {
+        let base = try viewExpression(baseSyntax)
+        let textCandidates = base.isText ? swiftUIAPIsByName["Text.\(name)"] ?? [] : []
+        let viewCandidates = swiftUIAPIsByName["View.\(name)"] ?? []
+        guard !textCandidates.isEmpty || !viewCandidates.isEmpty else {
+            throw failure(.unsupportedMember, at: at, item: "view modifier \(name)")
+        }
+        let values = try viewArguments(call, candidates: textCandidates + viewCandidates)
+        let api: ViewAPI
+        if let match = bestMatch(textCandidates, values) {
+            api = match
+        } else {
+            api = try select(viewCandidates, values, item: "\(name) arguments", at: at)
+        }
+        return (try view(api, receiver: base.expression, values, at: at), api.isText)
+    }
+
+    private func viewArguments(_ call: FunctionCallExprSyntax, candidates: [ViewAPI]) throws -> [ViewCallArgument] {
+        if let extra = call.additionalTrailingClosures.first {
+            throw failure(.unsupportedSyntax, at: position(of: extra), item: "multiple trailing closures")
+        }
+        let hasLocalizedOverload = candidates.contains { api in api.parameters.contains { $0.kind == .localizedKey } }
+        var values = try call.arguments.map { argument in
+            ViewCallArgument(
+                label: argument.label?.text,
+                syntax: argument.expression,
+                value: try classify(argument.expression, hasLocalizedOverload: hasLocalizedOverload)
+            )
+        }
+        if let closure = call.trailingClosure {
+            values.append(ViewCallArgument(label: nil, syntax: ExprSyntax(closure), value: .closure(closure)))
+        }
+        return values
+    }
+
+    private func classify(_ syntax: ExprSyntax, hasLocalizedOverload: Bool) throws -> ViewCallValue {
+        let at = position(of: syntax)
+        if let literal = syntax.as(StringLiteralExprSyntax.self) {
             if literal.segments.contains(where: { $0.as(ExpressionSegmentSyntax.self) != nil }) {
-                throw failure(.unsupportedSyntax, at: at, item: "interpolation in Text", alternative: "build a String first and pass the variable")
+                throw failure(.unsupportedSyntax, at: at, item: "interpolation in a view argument", alternative: "build a String first and pass the variable")
             }
-            return Expr(.view(.localizedText, [try expression(value, expected: .string)]), type: .view, position: at)
+            return .stringLiteral
         }
-        guard isPlainStringValue(value) else {
-            throw failure(.unsupportedSyntax, at: at, item: "Text argument \(text(of: value))", alternative: "pass a string literal or a variable")
+        if syntax.is(IntegerLiteralExprSyntax.self) { return .integerLiteral }
+        if syntax.is(FloatLiteralExprSyntax.self) { return .floatLiteral }
+        if syntax.is(BooleanLiteralExprSyntax.self) { return .booleanLiteral }
+        if syntax.is(NilLiteralExprSyntax.self) { return .unbridged }
+        if let closure = syntax.as(ClosureExprSyntax.self) { return .closure(closure) }
+        if let member = syntax.as(MemberAccessExprSyntax.self), member.base == nil { return .unbridged }
+        if hasLocalizedOverload, !isPlainStringValue(syntax) {
+            throw failure(.unsupportedSyntax, at: at, item: "view argument \(text(of: syntax))", alternative: "pass a string literal or a variable")
         }
-        let string = try coerce(try expression(value, expected: .string), to: .string, syntax: value)
-        return Expr(.view(.verbatimText, [string]), type: .view, position: at)
+        return .resolved(try expression(syntax))
     }
 
     private func isPlainStringValue(_ value: ExprSyntax) -> Bool {
@@ -143,12 +189,114 @@ extension Resolver {
         return value.is(DeclReferenceExprSyntax.self) || value.is(MemberAccessExprSyntax.self)
     }
 
-    private func verticalStack(_ call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
-        guard call.arguments.isEmpty, call.additionalTrailingClosures.isEmpty, let closure = call.trailingClosure, closure.signature == nil else {
-            throw failure(.unsupportedMember, at: at, item: "VStack arguments \(text(of: call.arguments))", alternative: "use VStack { ... }")
+    private func bound(_ api: ViewAPI, _ values: [ViewCallArgument]) -> [ViewCallArgument?]? {
+        var remaining = values[...]
+        var result: [ViewCallArgument?] = []
+        for parameter in api.parameters {
+            if let next = remaining.first, next.label == parameter.label {
+                result.append(next)
+                remaining = remaining.dropFirst()
+            } else if let next = remaining.first, next.label == nil, case .closure = next.value, parameter.kind == .viewBuilder {
+                result.append(next)
+                remaining = remaining.dropFirst()
+            } else if parameter.hasDefault {
+                result.append(nil)
+            } else {
+                return nil
+            }
         }
-        let children = try viewBuilderChildren(closure.statements)
-        let list = Expr(.arrayLiteral(children), type: .array(.view), position: at)
-        return Expr(.view(.verticalStack, [list]), type: .view, position: at)
+        return remaining.isEmpty ? result : nil
     }
+
+    private func score(_ kind: ViewParameterKind, _ value: ViewCallValue) -> Int? {
+        switch (kind, value) {
+        case (.unsupportedGeneric, _): return 0
+        case (.localizedKey, .stringLiteral): return 3
+        case (.string, .stringLiteral): return 2
+        case (.int, .integerLiteral): return 3
+        case (.double, .integerLiteral), (.cgFloat, .integerLiteral), (.double, .floatLiteral), (.cgFloat, .floatLiteral): return 2
+        case (.bool, .booleanLiteral): return 2
+        case (.viewBuilder, .closure(let closure)): return closure.signature == nil ? 2 : nil
+        case (.string, .resolved(let value)): return solver.shallow(value.type) == .string ? 2 : nil
+        case (.double, .resolved(let value)), (.cgFloat, .resolved(let value)): return solver.shallow(value.type) == .double ? 2 : nil
+        case (.int, .resolved(let value)): return solver.shallow(value.type) == .int ? 2 : nil
+        case (.bool, .resolved(let value)): return solver.shallow(value.type) == .bool ? 2 : nil
+        default: return nil
+        }
+    }
+
+    private func match(_ api: ViewAPI, _ values: [ViewCallArgument]) -> (score: Int, isBlocked: Bool)? {
+        guard let arguments = bound(api, values) else { return nil }
+        var total = 0
+        var isBlocked = false
+        for (parameter, argument) in zip(api.parameters, arguments) {
+            guard let argument else { continue }
+            guard let points = score(parameter.kind, argument.value) else { return nil }
+            total += points
+            isBlocked = isBlocked || parameter.kind == .unsupportedGeneric
+        }
+        return (total, isBlocked || !api.isCallable)
+    }
+
+    private func bestMatch(_ candidates: [ViewAPI], _ values: [ViewCallArgument]) -> ViewAPI? {
+        let matches = candidates.compactMap { api in match(api, values).map { (api: api, match: $0) } }
+        guard !matches.contains(where: \.match.isBlocked) else { return nil }
+        let best = matches.map(\.match.score).max()
+        let top = matches.filter { $0.match.score == best }
+        return top.count == 1 ? top[0].api : nil
+    }
+
+    private func select(_ candidates: [ViewAPI], _ values: [ViewCallArgument], item: String, at: Int32) throws -> ViewAPI {
+        guard let api = bestMatch(candidates, values) else {
+            throw failure(.unsupportedMember, at: at, item: item)
+        }
+        return api
+    }
+
+    private func view(_ api: ViewAPI, receiver: Expr?, _ values: [ViewCallArgument], at: Int32) throws -> Expr {
+        var arguments: [Expr?] = receiver.map { [$0] } ?? []
+        for (parameter, argument) in zip(api.parameters, bound(api, values) ?? []) {
+            arguments.append(try argument.map { try viewArgument($0, kind: parameter.kind, at: at) })
+        }
+        return Expr(.view(api: api.id, arguments: arguments), type: .view, position: at)
+    }
+
+    private func viewArgument(_ argument: ViewCallArgument, kind: ViewParameterKind, at: Int32) throws -> Expr {
+        switch argument.value {
+        case .closure(let closure):
+            return Expr(.arrayLiteral(try viewBuilderChildren(closure.statements)), type: .array(.view), position: at)
+        case .resolved(let value):
+            return value
+        default:
+            let type = scalarType(kind)
+            return try coerce(try expression(argument.syntax, expected: type), to: type, syntax: argument.syntax)
+        }
+    }
+
+    private func scalarType(_ kind: ViewParameterKind) -> TypeRef {
+        switch kind {
+        case .double, .cgFloat: .double
+        case .int: .int
+        case .bool: .bool
+        default: .string
+        }
+    }
+}
+
+private let maximumViewDepth = 128
+
+enum ViewCallValue {
+    case stringLiteral
+    case integerLiteral
+    case floatLiteral
+    case booleanLiteral
+    case closure(ClosureExprSyntax)
+    case resolved(Expr)
+    case unbridged
+}
+
+struct ViewCallArgument {
+    let label: String?
+    let syntax: ExprSyntax
+    let value: ViewCallValue
 }

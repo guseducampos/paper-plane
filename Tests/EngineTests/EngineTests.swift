@@ -258,7 +258,14 @@ func aPausedBodyStillBuildsTheSameView(stepQuantum: Int) throws {
         Issue.record("expected a view")
         return
     }
-    #expect(view == .verticalStack([.verbatimText("190"), .verbatimText("190")]))
+    let labels = view.arguments.compactMap { argument -> [ViewNode]? in
+        if case .views(let children)? = argument { return children }
+        return nil
+    }.flatMap { $0 }.flatMap(\.arguments).compactMap { argument -> String? in
+        if case .string(let value)? = argument { return value }
+        return nil
+    }
+    #expect(labels == ["190", "190"])
     #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 

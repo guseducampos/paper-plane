@@ -486,7 +486,7 @@ func showsInk(_ image: Data) -> Bool {
     guard let bitmap = NSBitmapImageRep(data: image) else { return false }
     for y in 0..<bitmap.pixelsHigh {
         for x in 0..<bitmap.pixelsWide {
-            if let color = bitmap.colorAt(x: x, y: y), color.brightnessComponent < 0.5 {
+            if let color = bitmap.colorAt(x: x, y: y), color.brightnessComponent < 0.9 {
                 return true
             }
         }

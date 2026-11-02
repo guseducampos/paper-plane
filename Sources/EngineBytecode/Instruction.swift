@@ -136,15 +136,6 @@ public struct Instruction: Sendable {
     }
 }
 
-public enum ViewKind: Int, Sendable {
-    case localizedText
-    case verbatimText
-    case verticalStack
-
-    public static let argumentCountShift = 8
-    public static let kindMask = (1 << argumentCountShift) - 1
-}
-
 public enum TrapReason: UInt16, Sendable, CaseIterable {
     case arithmeticOverflow
     case divisionByZero

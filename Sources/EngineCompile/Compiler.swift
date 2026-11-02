@@ -34,6 +34,7 @@ final class ModuleCompiler {
     private(set) var strings: [String] = []
     private(set) var descriptors: [ValueDescriptor] = []
     private(set) var captureLayouts: [CaptureLayout] = []
+    private(set) var viewLayouts: [ViewLayout] = []
 
     init(resolved: ResolvedProgram, map: SourceMap) {
         self.resolved = resolved
@@ -61,7 +62,8 @@ final class ModuleCompiler {
             globalRawSlots: globalLayout.raw,
             globalRefSlots: globalLayout.ref,
             globalVariables: globalAccessIndices.count,
-            rootView: resolved.rootView.map(index(of:))
+            rootView: resolved.rootView.map(index(of:)),
+            viewLayouts: viewLayouts
         )
     }
 
@@ -125,6 +127,13 @@ final class ModuleCompiler {
     func captureLayout(rawSources: [UInt16], refSources: [UInt16]) -> Int {
         captureLayouts.append(CaptureLayout(rawSources: rawSources, refSources: refSources))
         return captureLayouts.count - 1
+    }
+
+    func viewLayout(api: Int, arguments: [ViewArgumentKind?]) -> Int {
+        let layout = ViewLayout(api: api, arguments: arguments)
+        if let existing = viewLayouts.firstIndex(of: layout) { return existing }
+        viewLayouts.append(layout)
+        return viewLayouts.count - 1
     }
 
     func globalAccessIndex(for variable: Variable) -> Int {

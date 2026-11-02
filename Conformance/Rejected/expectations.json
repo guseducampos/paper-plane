@@ -666,18 +666,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "view-modifier.swift",
-    "code": "unsupportedMember",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "vstack-spacing.swift",
-    "code": "unsupportedMember",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
     "file": "if-in-view-builder.swift",
     "code": "unsupportedSyntax",
     "line": 8,
@@ -693,12 +681,6 @@
     "file": "child-view.swift",
     "code": "unsupportedSyntax",
     "line": 11,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "unsupported-view.swift",
-    "code": "unsupportedType",
-    "line": 5,
     "swiftcAccepts": true
   },
   {
@@ -721,7 +703,7 @@
   },
   {
     "file": "text-number.swift",
-    "code": "unsupportedSyntax",
+    "code": "unsupportedMember",
     "line": 5,
     "swiftcAccepts": false
   },
@@ -994,5 +976,65 @@
     "code": "unsupportedMember",
     "line": 5,
     "swiftcAccepts": false
+  },
+  {
+    "file": "unknown-modifier.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "modifier-with-unbridged-argument.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "modifier-wrong-argument-type.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "stack-with-unbridged-argument.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "modifier-wrong-label.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "unknown-view.swift",
+    "code": "unsupportedType",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "modifier-without-a-base.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "unbridged-view-with-closure.swift",
+    "code": "unsupportedType",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "optional-argument-from-nil.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "overload-hidden-by-a-generic-candidate.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

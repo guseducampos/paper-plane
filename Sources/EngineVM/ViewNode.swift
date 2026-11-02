@@ -1,5 +1,52 @@
-public indirect enum ViewNode: Sendable, Equatable {
-    case localizedText(String)
-    case verbatimText(String)
-    case verticalStack([ViewNode])
+public enum ViewArgument: Sendable, Equatable {
+    case double(Double)
+    case int(Int)
+    case bool(Bool)
+    case string(String)
+    case view(ViewNode)
+    case views([ViewNode])
+}
+
+public struct ViewNode: Sendable, Equatable {
+    public let api: Int
+    public let arguments: [ViewArgument?]
+
+    public init(api: Int, arguments: [ViewArgument?]) {
+        self.api = api
+        self.arguments = arguments
+    }
+
+    private func argument(_ index: Int) -> ViewArgument? {
+        index < arguments.count ? arguments[index] : nil
+    }
+
+    public func string(_ index: Int) -> String? {
+        if case .string(let value)? = argument(index) { return value }
+        return nil
+    }
+
+    public func double(_ index: Int) -> Double? {
+        if case .double(let value)? = argument(index) { return value }
+        return nil
+    }
+
+    public func int(_ index: Int) -> Int? {
+        if case .int(let value)? = argument(index) { return value }
+        return nil
+    }
+
+    public func bool(_ index: Int) -> Bool? {
+        if case .bool(let value)? = argument(index) { return value }
+        return nil
+    }
+
+    public func view(_ index: Int) -> ViewNode {
+        if case .view(let value)? = argument(index) { return value }
+        return ViewNode(api: -1, arguments: [])
+    }
+
+    public func views(_ index: Int) -> [ViewNode] {
+        if case .views(let value)? = argument(index) { return value }
+        return []
+    }
 }

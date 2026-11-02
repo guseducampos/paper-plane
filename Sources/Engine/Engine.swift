@@ -9,7 +9,7 @@ import EngineVM
 @_exported import enum EngineDiagnostics.DiagnosticCode
 @_exported import struct EngineDiagnostics.SourceMap
 @_exported import struct EngineVM.ResourceLimits
-@_exported import enum EngineVM.ViewNode
+@_exported import struct EngineVM.ViewNode
 
 public struct RuntimeTrap: Sendable {
     public let reason: String

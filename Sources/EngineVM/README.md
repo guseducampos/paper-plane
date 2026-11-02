@@ -51,7 +51,7 @@ flowchart LR
 
 ### Views
 
-`makeView` builds a view as a storage object whose `function` field holds its `ViewKind`, so views use the same reference counts and limits as everything else. `beginCall` runs another function after the program finishes, sharing the same step limit, and `takeViewResult` copies the returned view into a `ViewNode` and releases it.
+`makeView` builds a view as a storage object whose `function` field holds the index of its `ViewLayout`, which names the API and each argument's kind. Views use the same reference counts and limits as everything else. `beginCall` runs another function after the program finishes, sharing the same step limit, and `takeViewResult` copies the returned view into a `ViewNode` and releases it.
 
 ### Exclusive access
 

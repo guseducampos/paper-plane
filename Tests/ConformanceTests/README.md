@@ -24,7 +24,7 @@ flowchart TD
 |---|---|
 | `Accepted/<area>/` | `swiftc` exits 0, the engine completes, and stdout is byte-identical |
 | `Trapping/` | Both trap, with identical stdout before the trap |
-| `Rendered/` | Both build `ContentView`, print the same output, and their PNGs are byte-identical. Every image except `vstack-empty.swift` must show dark pixels |
+| `Rendered/` | Both build `ContentView`, print the same output, and their PNGs are byte-identical. Every image except `vstack-empty.swift` must show visible ink |
 | `Rejected/` | The engine refuses it with the expected code and line, and prints nothing |
 
 `Rejected/expectations.json` lists one entry per program with `file`, `code`, `line` and `swiftcAccepts`. It must match the files on disk exactly. `swiftcAccepts` is checked too, so the suite separates valid Swift outside the engine's scope from invalid Swift, and neither can go stale.

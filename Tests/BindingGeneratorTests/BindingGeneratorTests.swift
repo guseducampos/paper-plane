@@ -1,0 +1,125 @@
+import BindingGenerator
+import Foundation
+import Testing
+
+private let repositoryRoot = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent()
+    .deletingLastPathComponent()
+    .deletingLastPathComponent()
+
+private func entries(_ interface: String) -> [APIEntry] {
+    var reader = InterfaceReader()
+    reader.read([interface])
+    return reader.entries
+}
+
+private func sdkPath() -> String? {
+    let process = Process()
+    let pipe = Pipe()
+    process.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
+    process.arguments = ["--sdk", "macosx", "--show-sdk-path"]
+    process.standardOutput = pipe
+    guard (try? process.run()) != nil else { return nil }
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
+    return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+@Test func generatedFilesMatchTheGenerator() throws {
+    let sdk = try #require(sdkPath())
+    let interfaces = frameworkInterfaces(sdk: sdk).compactMap { try? String(contentsOfFile: $0, encoding: .utf8) }
+    let output = try #require(bindingOutputs(interfaces: interfaces))
+    for file in output.files {
+        let onDisk = try String(contentsOf: repositoryRoot.appending(path: file.path), encoding: .utf8)
+        #expect(onDisk == file.text, "\(file.path) is stale, so run swift run bindgen")
+    }
+}
+
+@Test func moduleSelectorsAreRemoved() {
+    let found = entries("""
+    public struct Label : SwiftUICore::View {
+      public init(_ title: Swift::String)
+    }
+    """)
+    #expect(found.count == 1)
+    #expect(found.first?.parameters.first?.kind == .string)
+}
+
+@Test func onlyTheFirstConditionalClauseIsRead() {
+    let found = entries("""
+    #if compiler(>=5.3) && $Feature
+    public struct Label : View {
+      public init(_ title: String)
+    }
+    #else
+    public struct Label : View {
+      public init(_ title: String, extra: Int)
+    }
+    #endif
+    """)
+    #expect(found.map(\.parameters.count) == [1])
+}
+
+@Test(arguments: [
+    "@available(macOS 26.0, *)",
+    "@available(anyAppleOS 27.1, *)",
+    "@available(macOS, unavailable)",
+    "@available(*, deprecated)",
+    "@available(macOS, introduced: 10.15, deprecated: 12.0)",
+    "@_spi(Private)",
+])
+func unavailableDeclarationsAreSkipped(attribute: String) {
+    let found = entries("""
+    public struct Label : View {
+      \(attribute) public init(_ title: String)
+    }
+    """)
+    #expect(found.isEmpty)
+}
+
+@Test(arguments: [
+    "@available(macOS 10.15, iOS 13.0, *)",
+    "@available(macOS, introduced: 11.0, deprecated: 100000.0)",
+])
+func availableDeclarationsAreKept(attribute: String) {
+    let found = entries("""
+    public struct Label : View {
+      \(attribute) public init(_ title: String)
+    }
+    """)
+    #expect(found.count == 1)
+}
+
+@Test func anUnsupportedOverloadIsKeptBesideACallableOne() {
+    let found = entries("""
+    extension View {
+      public func tint(_ amount: Double) -> some View
+      public func tint<S>(_ style: S) -> some View where S : ShapeStyle
+      public func hidden(_ style: Style) -> some View
+    }
+    """)
+    #expect(found.count == 2)
+    #expect(found.filter(\.isCallable).count == 1)
+    #expect(found.contains { $0.parameters.first?.kind == .unsupportedGeneric })
+}
+
+@Test func anUnsupportedPositionalDefaultStaysInTheGeneratedCall() {
+    var reader = InterfaceReader()
+    reader.read(["""
+    extension View {
+      public func inset(_ edges: Edge.Set = .all, _ length: CGFloat? = nil) -> some View
+    }
+    """])
+    let bridge = writeBridge(reader.entries)
+    #expect(bridge.contains(".inset(.all, node.cgFloat(2))"))
+}
+
+@Test func theGeneratorIsDeterministic() {
+    let interface = """
+    extension View {
+      public func first(_ value: Double) -> some View
+      public func second() -> some View
+    }
+    """
+    #expect(entries(interface) == entries(interface))
+}
