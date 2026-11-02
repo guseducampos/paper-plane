@@ -23,7 +23,7 @@ flowchart LR
 It keeps only `View` modifiers, `Text` methods and initializers of public view types. APIs are not listed by hand: an API appears when its declaration can be read. The exceptions are a short safety list:
 
 - `SettingsLink` and `RenameButton` act on the host outside the capability model.
-- Modifiers starting with `navigationBar`, `navigationTitle`, `navigationSubtitle`, `presentation`, `searchSuggestions`, `toolbar` or `touchBar`, and `interactiveDismissDisabled`, can change the host's window or block a host sheet. An untrusted program must not be able to do that, even though `swiftc` accepts them.
+- Modifiers starting with `navigationBar`, `navigationTitle`, `navigationSubtitle`, `presentation`, `searchSuggestions`, `toolbar`, `touchBar`, `keyboardShortcut`, `preferredColorScheme` or `persistentSystemOverlays`, and `interactiveDismissDisabled`, can change the host's window or block a host sheet. An untrusted program must not be able to do that, even though `swiftc` accepts them.
 - `HSplitView`, `VSplitView`, `NavigationView`, `NavigationSplitView` and `ContentUnavailableView` hang the main thread when deeply nested.
 - `View.gridCellColumns` crashes SwiftUI inside a `Grid` for a count of 0 or less.
 
@@ -32,6 +32,8 @@ It keeps only `View` modifiers, `Text` methods and initializers of public view t
 Check new view types against `AGENTS.md` Capabilities when argument types widen. A conformance test runs every callable API that has a number parameter with extreme values, so an API that crashes the host fails it and joins this list.
 
 - **Availability:** an API must exist on macOS 14, the package minimum, and must not have a real deprecation. Apple's placeholder `deprecated: 100000.0` does not count. `anyAppleOS` declarations are skipped because they are newer than that minimum.
+- **Values:** static properties and payload-free enum cases whose type is the declaring type become value types, such as `Font.title` and `Edge.Set.horizontal`. A parameter of such a type takes an index into a generated switch. A `ShapeStyle` parameter accepts only colors declared in `extension ShapeStyle where Self == Color`, because `.primary` and similar styles are not `Color`.
+- **Disfavored overloads:** `@_disfavoredOverload` is recorded, and the resolver ignores those entries when any other overload fits.
 - **Same-type extensions:** an extension such as `where Label == Text` is kept in the table but not callable, so it can block a match. Calling it needs support the engine does not have yet.
 - **Names:** labels and method names starting with `_` are not callable.
 - **Concrete methods:** for each view type except `Text`, the methods declared on it or on protocols it unconditionally conforms to are recorded, unless they return an opaque non-view type. The resolver rejects them on that receiver, because Swift would choose them over the `View` method.

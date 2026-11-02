@@ -9,7 +9,8 @@ private func kindCase(_ kind: ParameterKind) -> String {
 public func writeAPITable(
     _ entries: [APIEntry],
     concreteMethods: [String: [String]],
-    viewMemberNames: [String] = []
+    viewMemberNames: [String] = [],
+    values: [String: [String]] = [:]
 ) -> String {
     let members = viewMemberNames.map { "\"\($0)\"" }.joined(separator: ", ")
     var output = "let swiftUIViewMemberNames: Set<String> = [\(members)]\n\n"
@@ -18,14 +19,19 @@ public func writeAPITable(
         let names = (concreteMethods[type] ?? []).map { "\"\($0)\"" }.joined(separator: ", ")
         output += "    \"\(type)\": [\(names)],\n"
     }
+    output += "]\n\nlet swiftUIValues: [String: [String]] = [\n"
+    for type in values.keys.sorted() {
+        let names = (values[type] ?? []).map { "\"\($0)\"" }.joined(separator: ", ")
+        output += "    \"\(type)\": [\(names)],\n"
+    }
     output += "]\n\nlet swiftUIEntries: [ViewAPI] = [\n"
     for (index, entry) in entries.enumerated() {
         let parameters = entry.parameters.map { parameter in
             let hasDefault = parameter.defaultText != nil
-            return "ViewAPIParameter(label: \(literal(parameter.label)), kind: \(kindCase(parameter.kind)), hasDefault: \(hasDefault))"
+            return "ViewAPIParameter(label: \(literal(parameter.label)), kind: \(kindCase(parameter.kind)), hasDefault: \(hasDefault), valueType: \(literal(parameter.valueType)))"
         }
         output += "    ViewAPI(id: \(index), owner: \"\(entry.owner)\", name: \"\(entry.name)\", "
-        output += "isCallable: \(entry.isCallable), isText: \(entry.result == .text), parameters: [\(parameters.joined(separator: ", "))]),\n"
+        output += "isCallable: \(entry.isCallable), isText: \(entry.result == .text), isDisfavored: \(entry.isDisfavored), parameters: [\(parameters.joined(separator: ", "))]),\n"
     }
     output += "]\n"
     return output
@@ -41,11 +47,29 @@ private func argumentExpression(_ parameter: APIParameter, index: Int) -> String
     case .int: accessor = "node.int(\(index))"
     case .bool: accessor = "node.bool(\(index))"
     case .viewBuilder: return "{ ChildViews(nodes: node.views(\(index))) }"
+    case .value:
+        guard let type = parameter.valueType else { return nil }
+        accessor = "node.int(\(index)).map(\(valueFunction(type)))"
     case .unsupportedConcrete, .unsupportedGeneric, .unsupportedBuilder: return nil
     }
     let value = parameter.kind == .localizedKey ? "\(accessor).map { LocalizedStringKey($0) }" : accessor
     if parameter.isOptional { return value }
-    return "(\(value) ?? \(parameter.defaultText ?? zeroValue(parameter.kind)))"
+    let fallback = parameter.valueType.map { "\(valueFunction($0))(0)" } ?? zeroValue(parameter.kind)
+    return "(\(value) ?? \(parameter.defaultText ?? fallback))"
+}
+
+private func valueFunction(_ type: String) -> String {
+    "value_\(type.replacingOccurrences(of: ".", with: "_"))"
+}
+
+private func valueSwitch(_ type: String, names: [String]) -> String {
+    let result = type == shapeStyleColorType ? "Color" : type
+    var output = "func \(valueFunction(type))(_ id: Int) -> \(result) {\n    switch id {\n"
+    for (index, name) in names.enumerated().dropFirst() {
+        output += "    case \(index): return \(result).\(name)\n"
+    }
+    output += "    default: return \(result).\(names.first ?? "init()")\n    }\n}\n\n"
+    return output
 }
 
 private func zeroValue(_ kind: ParameterKind) -> String {
@@ -75,9 +99,12 @@ private func expression(_ entry: APIEntry) -> String {
     return "\(base).\(entry.name)\(call(entry, firstIndex: 1))"
 }
 
-public func writeBridge(_ entries: [APIEntry]) -> String {
+public func writeBridge(_ entries: [APIEntry], values: [String: [String]] = [:]) -> String {
     let callable = entries.enumerated().filter { $0.element.isCallable }
     var output = "import EngineVM\nimport Foundation\nimport SwiftUI\n\n"
+    for type in values.keys.sorted() {
+        output += valueSwitch(type, names: values[type] ?? [])
+    }
     output += "@MainActor\nfunc renderText(_ node: ViewNode) -> Text {\n    switch node.api {\n"
     for (index, entry) in callable where entry.result == .text {
         output += "    case \(index): return \(expression(entry))\n"

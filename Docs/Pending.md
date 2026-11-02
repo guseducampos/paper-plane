@@ -18,7 +18,6 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 - Small edits to `Machine.swift` can change VM speed by about 20%, and the cause is unknown.
 - The ±1e9 view number limit is defined in both `EngineResolve` and `EngineVM`.
-- The generator does not read `@_disfavoredOverload`. String overload scores only match Swift because Apple marks those overloads.
 - The bridge has a default case that is unreachable by construction.
 - `.frame(maxWidth: .infinity)` needs an exception once `.infinity` is bridged.
 

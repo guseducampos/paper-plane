@@ -192,12 +192,28 @@ extension Resolver {
         if number.is(FloatLiteralExprSyntax.self) { return .floatLiteral }
         if syntax.is(BooleanLiteralExprSyntax.self) { return .booleanLiteral }
         if syntax.is(NilLiteralExprSyntax.self) { return .unbridged }
+        if let call = syntax.as(FunctionCallExprSyntax.self), let callee = call.calledExpression.as(MemberAccessExprSyntax.self),
+           callee.base == nil {
+            return .unbridged
+        }
         if let closure = syntax.as(ClosureExprSyntax.self) { return .closure(closure) }
-        if let member = syntax.as(MemberAccessExprSyntax.self), member.base == nil { return .unbridged }
+        if let member = syntax.as(MemberAccessExprSyntax.self), let value = valueMember(member) { return value }
         if hasLocalizedOverload, !isPlainStringValue(syntax) {
             throw failure(.unsupportedSyntax, at: at, item: "view argument \(text(of: syntax))", alternative: "pass a string literal or a variable")
         }
         return .resolved(try expression(syntax))
+    }
+
+    private func valueMember(_ member: MemberAccessExprSyntax) -> ViewCallValue? {
+        let name = member.declName.baseName.text
+        guard member.declName.argumentNames == nil else { return .unbridged }
+        guard let base = member.base else { return .valueMember(base: nil, name: name) }
+        let baseName = text(of: base)
+        guard swiftUIValues[baseName] != nil || baseName == "Color", structs[baseName] == nil, enums[baseName] == nil,
+              lookup(baseName) == nil else {
+            return nil
+        }
+        return .valueMember(base: baseName, name: name)
     }
 
     private func negatedOperand(of syntax: ExprSyntax) -> ExprSyntax? {
@@ -232,8 +248,15 @@ extension Resolver {
         return remaining.isEmpty ? result : nil
     }
 
-    private func score(_ kind: ViewParameterKind, _ value: ViewCallValue) -> Int? {
-        switch (kind, value) {
+    private func valueIndex(_ parameter: ViewAPIParameter, base: String?, name: String) -> Int? {
+        guard let type = parameter.valueType, let index = swiftUIValues[type]?.firstIndex(of: name) else { return nil }
+        guard let base else { return index }
+        return base == type || (type == "ShapeStyleColor" && base == "Color") ? index : nil
+    }
+
+    private func score(_ parameter: ViewAPIParameter, _ value: ViewCallValue) -> Int? {
+        switch (parameter.kind, value) {
+        case (.value, .valueMember(let base, let name)): return valueIndex(parameter, base: base, name: name) == nil ? nil : 3
         case (.unsupportedBuilder, .closure): return 0
         case (.unsupportedGeneric, .closure): return nil
         case (.unsupportedGeneric, _): return 0
@@ -257,7 +280,7 @@ extension Resolver {
         var isBlocked = false
         for (parameter, argument) in zip(api.parameters, arguments) {
             guard let argument else { continue }
-            guard let points = score(parameter.kind, argument.value) else { return nil }
+            guard let points = score(parameter, argument.value) else { return nil }
             total += points
             isBlocked = isBlocked || parameter.kind == .unsupportedGeneric || parameter.kind == .unsupportedBuilder
         }
@@ -265,7 +288,9 @@ extension Resolver {
     }
 
     private func bestMatch(_ candidates: [ViewAPI], _ values: [ViewCallArgument]) -> ViewAPI? {
-        let matches = candidates.compactMap { api in match(api, values).map { (api: api, match: $0) } }
+        let allMatches = candidates.compactMap { api in match(api, values).map { (api: api, match: $0) } }
+        let favored = allMatches.filter { !$0.api.isDisfavored }
+        let matches = favored.isEmpty ? allMatches : favored
         guard !matches.contains(where: \.match.isBlocked) else { return nil }
         let best = matches.map(\.match.score).max()
         let top = matches.filter { $0.match.score == best }
@@ -284,13 +309,17 @@ extension Resolver {
     private func view(_ api: ViewAPI, receiver: Expr?, _ values: [ViewCallArgument], at: Int32) throws -> Expr {
         var arguments: [Expr?] = receiver.map { [$0] } ?? []
         for (parameter, argument) in zip(api.parameters, bound(api, values) ?? []) {
-            arguments.append(try argument.map { try viewArgument($0, kind: parameter.kind, at: at) })
+            arguments.append(try argument.map { try viewArgument($0, parameter: parameter, at: at) })
         }
         return Expr(.view(api: api.id, arguments: arguments), type: .view, position: at)
     }
 
-    private func viewArgument(_ argument: ViewCallArgument, kind: ViewParameterKind, at: Int32) throws -> Expr {
+    private func viewArgument(_ argument: ViewCallArgument, parameter: ViewAPIParameter, at: Int32) throws -> Expr {
+        let kind = parameter.kind
         switch argument.value {
+        case .valueMember(let base, let name):
+            let index = valueIndex(parameter, base: base, name: name) ?? 0
+            return Expr(.integerLiteral(index, Double(index)), type: .int, position: at)
         case .closure(let closure):
             return Expr(.arrayLiteral(try viewBuilderChildren(closure.statements)), type: .array(.view), position: at)
         case .resolved(let value):
@@ -333,6 +362,7 @@ enum ViewCallValue {
     case booleanLiteral
     case closure(ClosureExprSyntax)
     case resolved(Expr)
+    case valueMember(base: String?, name: String)
     case unbridged
 }
 

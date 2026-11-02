@@ -10,6 +10,7 @@ public enum ParameterKind: String, Sendable {
     case int
     case bool
     case viewBuilder
+    case value
     case unsupportedConcrete
     case unsupportedGeneric
     case unsupportedBuilder
@@ -20,6 +21,7 @@ public struct APIParameter: Sendable, Equatable {
     public let kind: ParameterKind
     public let isOptional: Bool
     public let defaultText: String?
+    public var valueType: String? = nil
 
     public var isSupported: Bool {
         kind != .unsupportedConcrete && kind != .unsupportedGeneric && kind != .unsupportedBuilder
@@ -37,6 +39,15 @@ public struct APIEntry: Sendable, Equatable {
     public let parameters: [APIParameter]
     public let result: APIResult
     public var isUnderSameTypeRequirement = false
+    public var isDisfavored = false
+
+    public init(owner: String, name: String, parameters: [APIParameter], result: APIResult, isDisfavored: Bool = false) {
+        self.owner = owner
+        self.name = name
+        self.parameters = parameters
+        self.result = result
+        self.isDisfavored = isDisfavored
+    }
 
     public var isInitializer: Bool {
         name == "init"
@@ -49,7 +60,9 @@ public struct APIEntry: Sendable, Equatable {
     }
 
     var signature: String {
-        let shape = parameters.map { "\($0.label ?? "_"):\($0.kind.rawValue):\($0.isOptional):\($0.defaultText ?? "")" }
+        let shape = parameters.map {
+            "\($0.label ?? "_"):\($0.kind.rawValue):\($0.valueType ?? ""):\($0.isOptional):\($0.defaultText ?? "")"
+        }
         return "\(owner).\(name)(\(shape.joined(separator: ","))) \(isUnderSameTypeRequirement)"
     }
 }
@@ -68,9 +81,12 @@ private let excludedViewTypes: Set<String> = [
 private let excludedModifierPrefixes = [
     "gridCellColumns",
     "interactiveDismissDisabled",
+    "keyboardShortcut",
     "navigationBar",
     "navigationSubtitle",
     "navigationTitle",
+    "persistentSystemOverlays",
+    "preferredColorScheme",
     "presentation",
     "searchSuggestions",
     "toolbar",
@@ -135,13 +151,17 @@ func isAvailable(_ attributes: AttributeListSyntax) -> Bool {
 }
 
 private func isSupportedVersion(_ text: Substring) -> Bool {
-    let digits = text.prefix { $0.isNumber }
-    guard let major = Int(digits) else { return true }
-    return major <= minimumMajorVersion
+    let parts = text.prefix { $0.isNumber || $0 == "." }.split(separator: ".").compactMap { Int($0) }
+    guard let major = parts.first else { return true }
+    let minor = parts.dropFirst().first ?? 0
+    return major < minimumMajorVersion || (major == minimumMajorVersion && minor == 0)
 }
+
+let shapeStyleColorType = "ShapeStyleColor"
 
 private struct GenericContext {
     var constraints: [String: [String]] = [:]
+    var valueTypes: Set<String> = []
 
     mutating func add(_ clause: GenericParameterClauseSyntax?) {
         for parameter in clause?.parameters ?? [] {
@@ -167,7 +187,16 @@ private struct GenericContext {
     }
 }
 
+private func valueType(of type: String, context: GenericContext) -> String? {
+    let wrapped = type.hasSuffix("?") ? String(type.dropLast()) : type
+    if wrapped == "some ShapeStyle" || context.requires(wrapped, "ShapeStyle") { return shapeStyleColorType }
+    return context.valueTypes.contains(wrapped) ? wrapped : nil
+}
+
 private func kind(of type: String, attributes: String, context: GenericContext) -> (ParameterKind, Bool) {
+    if valueType(of: type, context: context) != nil {
+        return (.value, type.hasSuffix("?"))
+    }
     if type.hasPrefix("some ") {
         return (.unsupportedGeneric, false)
     }
@@ -209,9 +238,14 @@ private func parameters(_ clause: FunctionParameterClauseSyntax, context: Generi
             label: label,
             kind: parameterKind,
             isOptional: isOptional,
-            defaultText: parameter.defaultValue.map { trimmed($0.value) }
+            defaultText: parameter.defaultValue.map { trimmed($0.value) },
+            valueType: valueType(of: trimmed(parameter.type), context: context)
         )
     }
+}
+
+private func isDisfavored(_ attributes: AttributeListSyntax) -> Bool {
+    trimmed(attributes).contains("@_disfavoredOverload")
 }
 
 private func isPublic(_ modifiers: DeclModifierListSyntax) -> Bool {
@@ -232,9 +266,12 @@ public struct InterfaceReader {
     private var pendingStructs: [StructDeclSyntax] = []
     private var pendingExtensions: [ExtensionDeclSyntax] = []
     private var pendingProtocols: [ProtocolDeclSyntax] = []
+    private var pendingEnums: [EnumDeclSyntax] = []
     public private(set) var entries: [APIEntry] = []
     public private(set) var concreteMethods: [String: [String]] = [:]
     public private(set) var viewMemberNames: [String] = []
+    public private(set) var values: [String: [String]] = [:]
+    private var declaredValues: [String: Set<String>] = [:]
 
     public init() {}
 
@@ -248,14 +285,68 @@ public struct InterfaceReader {
                     pendingExtensions.append(node)
                 } else if let node = declaration.as(ProtocolDeclSyntax.self) {
                     pendingProtocols.append(node)
+                } else if let node = declaration.as(EnumDeclSyntax.self) {
+                    pendingEnums.append(node)
                 }
             }
+        }
+        for node in pendingStructs {
+            collectValues(in: DeclSyntax(node), prefix: "")
+        }
+        for node in pendingEnums {
+            collectValues(in: DeclSyntax(node), prefix: "")
+        }
+        for node in pendingExtensions {
+            collectValues(in: DeclSyntax(node), prefix: "")
         }
         findViewTypes()
         collectEntries()
         collectConcreteMethods()
         collectViewMemberNames()
         entries = uniqueSortedEntries()
+        let used = Set(entries.flatMap(\.parameters).compactMap(\.valueType))
+        values = declaredValues
+            .filter { used.contains($0.key) }
+            .mapValues { $0.sorted() }
+    }
+
+    private mutating func collectValues(in declaration: DeclSyntax, prefix: String) {
+        if let node = declaration.as(StructDeclSyntax.self) {
+            guard isPublic(node.modifiers), isAvailable(node.attributes) else { return }
+            collectValueMembers(node.memberBlock, type: prefix + node.name.text)
+        } else if let node = declaration.as(EnumDeclSyntax.self) {
+            guard isPublic(node.modifiers), isAvailable(node.attributes) else { return }
+            collectValueMembers(node.memberBlock, type: prefix + node.name.text)
+        } else if let node = declaration.as(ExtensionDeclSyntax.self), isAvailable(node.attributes) {
+            let owner = trimmed(node.extendedType)
+            let requirement = node.genericWhereClause.map(trimmed) ?? ""
+            if owner == "ShapeStyle", requirement.replacingOccurrences(of: " ", with: "") == "whereSelf==Color" {
+                collectValueMembers(node.memberBlock, type: shapeStyleColorType, resultType: "Color")
+            } else if requirement.isEmpty {
+                collectValueMembers(node.memberBlock, type: owner)
+            }
+        }
+    }
+
+    private mutating func collectValueMembers(_ block: MemberBlockSyntax, type: String, resultType: String? = nil) {
+        for member in flattenedMembers(block) {
+            if member.is(StructDeclSyntax.self) || member.is(EnumDeclSyntax.self) {
+                collectValues(in: member, prefix: "\(type).")
+            } else if let node = member.as(EnumCaseDeclSyntax.self) {
+                for element in node.elements where element.parameterClause == nil {
+                    declaredValues[type, default: []].insert(element.name.text)
+                }
+            } else if let node = member.as(VariableDeclSyntax.self), isPublic(node.modifiers), isAvailable(node.attributes),
+                      node.modifiers.contains(where: { $0.name.text == "static" }) {
+                for binding in node.bindings {
+                    let name = trimmed(binding.pattern)
+                    let annotation = binding.typeAnnotation.map { trimmed($0.type) }
+                    if !name.hasPrefix("_"), annotation == (resultType ?? type) || annotation == "Self" {
+                        declaredValues[type, default: []].insert(name)
+                    }
+                }
+            }
+        }
     }
 
     private mutating func findViewTypes() {
@@ -283,11 +374,14 @@ public struct InterfaceReader {
     private mutating func collectEntries() {
         for node in pendingStructs {
             guard let type = viewTypes[node.name.text], isAvailable(node.attributes) else { continue }
-            collectMembers(flattenedMembers(node.memberBlock), owner: node.name.text, context: type.constraints)
+            var context = type.constraints
+            context.valueTypes = Set(declaredValues.keys)
+            collectMembers(flattenedMembers(node.memberBlock), owner: node.name.text, context: context)
         }
         for node in pendingExtensions where isAvailable(node.attributes) {
             let owner = trimmed(node.extendedType)
             var context = viewTypes[owner]?.constraints ?? GenericContext()
+            context.valueTypes = Set(declaredValues.keys)
             context.add(node.genericWhereClause)
             let hasSameTypeRequirement = node.genericWhereClause?.requirements.contains { requirement in
                 if case .conformanceRequirement = requirement.requirement { return false }
@@ -390,7 +484,8 @@ public struct InterfaceReader {
                 owner: owner,
                 name: "init",
                 parameters: parameters(node.signature.parameterClause, context: local),
-                result: owner == "Text" ? .text : .view
+                result: owner == "Text" ? .text : .view,
+                isDisfavored: isDisfavored(node.attributes)
             )
         )
     }
@@ -417,7 +512,8 @@ public struct InterfaceReader {
                 owner: owner,
                 name: name,
                 parameters: parameters(node.signature.parameterClause, context: local),
-                result: apiResult
+                result: apiResult,
+                isDisfavored: isDisfavored(node.attributes)
             )
         )
     }

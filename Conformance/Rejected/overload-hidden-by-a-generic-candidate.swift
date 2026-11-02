@@ -2,6 +2,6 @@ import SwiftUI
 
 struct ContentView: View {
     var body: some View {
-        Color("accent")
+        Text("a").dynamicTypeSize(.large)
     }
 }

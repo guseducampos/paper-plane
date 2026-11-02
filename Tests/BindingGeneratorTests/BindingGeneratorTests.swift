@@ -62,6 +62,8 @@ private func sdkPath() -> String? {
 
 @Test(arguments: [
     "@available(macOS 26.0, *)",
+    "@available(macOS 14.1, iOS 17.1, *)",
+    "@available(macOS, introduced: 14.4)",
     "@available(anyAppleOS 27.1, *)",
     "@available(macOS, unavailable)",
     "@available(*, deprecated)",
@@ -95,7 +97,7 @@ func availableDeclarationsAreKept(attribute: String) {
     let found = entries("""
     extension View {
       public func tint(_ amount: Double) -> some View
-      public func tint<S>(_ style: S) -> some View where S : ShapeStyle
+      public func tint<S>(_ style: S) -> some View where S : Hashable
       public func hidden(_ style: Style) -> some View
     }
     """)
@@ -226,11 +228,60 @@ func availableDeclarationsAreKept(attribute: String) {
     #expect(found.filter(\.isCallable).count == 1)
 }
 
+@Test func disfavoredOverloadsAreRecorded() {
+    let found = entries("""
+    extension View {
+      @_disfavoredOverload public func glow(_ amount: Double) -> some View
+      public func glow(_ amount: Int) -> some View
+    }
+    """)
+    #expect(found.filter(\.isDisfavored).count == 1)
+}
+
+@Test func staticValuesAndEnumCasesBecomeValueTypes() {
+    var reader = InterfaceReader()
+    reader.read(["""
+    public struct Tone {
+      public static let warm: Tone
+      public static let cool: Tone
+      public static let count: Int
+      public static func mixed() -> Tone
+    }
+    public enum Side {
+      case left
+      case custom(Int)
+    }
+    extension View {
+      public func tone(_ tone: Tone, side: Side = .left) -> some View
+    }
+    """])
+    #expect(reader.values == ["Tone": ["cool", "warm"], "Side": ["left"]])
+    let bridge = writeBridge(reader.entries, values: reader.values)
+    #expect(bridge.contains("case 1: return Tone.warm"))
+    #expect(bridge.contains("?? .left"))
+}
+
+@Test func onlyColorsDeclaredAsShapeStylesAreStyleValues() {
+    var reader = InterfaceReader()
+    reader.read(["""
+    extension ShapeStyle where Self == Color {
+      public static var red: Color { get }
+    }
+    extension ShapeStyle where Self == HierarchicalShapeStyle {
+      public static var primary: HierarchicalShapeStyle { get }
+    }
+    extension View {
+      public func paint<S>(_ style: S) -> some View where S : ShapeStyle
+    }
+    """])
+    #expect(reader.values == ["ShapeStyleColor": ["red"]])
+}
+
 @Test func someParametersAreTreatedAsGeneric() {
     let found = entries("""
     extension View {
       public func glow(_ amount: Double) -> some View
-      public func glow(_ style: some ShapeStyle) -> some View
+      public func glow(_ style: some Hashable) -> some View
     }
     """)
     #expect(found.contains { $0.parameters.first?.kind == .unsupportedGeneric })

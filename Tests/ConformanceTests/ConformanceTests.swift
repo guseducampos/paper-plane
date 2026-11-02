@@ -488,7 +488,8 @@ func showsInk(_ image: Data) -> Bool {
     guard let bitmap = NSBitmapImageRep(data: image) else { return false }
     for y in 0..<bitmap.pixelsHigh {
         for x in 0..<bitmap.pixelsWide {
-            if let color = bitmap.colorAt(x: x, y: y), color.brightnessComponent < 0.9 {
+            if let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+               color.brightnessComponent < 0.9 || color.saturationComponent > 0.2 {
                 return true
             }
         }
@@ -621,7 +622,7 @@ private func argument(for parameter: APIParameter, label: ViewNode, style: Sweep
     if parameter.defaultText != nil, !style.fillsDefaults, parameter.kind != .viewBuilder { return nil }
     return switch parameter.kind {
     case .double, .cgFloat: .double(1)
-    case .int: .int(1)
+    case .int, .value: .int(1)
     case .bool: .bool(style.flag)
     case .string, .localizedKey: .string("a")
     case .viewBuilder: .views([label])

@@ -984,22 +984,10 @@
     "swiftcAccepts": false
   },
   {
-    "file": "modifier-with-unbridged-argument.swift",
-    "code": "unsupportedMember",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
     "file": "modifier-wrong-argument-type.swift",
     "code": "unsupportedMember",
     "line": 5,
     "swiftcAccepts": false
-  },
-  {
-    "file": "stack-with-unbridged-argument.swift",
-    "code": "unsupportedMember",
-    "line": 5,
-    "swiftcAccepts": true
   },
   {
     "file": "modifier-wrong-label.swift",
@@ -1168,5 +1156,47 @@
     "code": "ambiguous",
     "line": 7,
     "swiftcAccepts": false
+  },
+  {
+    "file": "value-unknown-member.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "value-wrong-explicit-type.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "value-from-a-call.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "value-hierarchical-style.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "value-from-a-variable.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "host-color-scheme.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "host-keyboard-shortcut.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]
