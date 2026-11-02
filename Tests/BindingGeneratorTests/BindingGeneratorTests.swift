@@ -66,6 +66,7 @@ private func sdkPath() -> String? {
     "@available(macOS, unavailable)",
     "@available(*, deprecated)",
     "@available(macOS, introduced: 10.15, deprecated: 12.0)",
+    "@available(macOS, deprecated, introduced: 10.15)",
     "@_spi(Private)",
 ])
 func unavailableDeclarationsAreSkipped(attribute: String) {
@@ -163,6 +164,38 @@ func availableDeclarationsAreKept(attribute: String) {
     }
     """])
     #expect(reader.concreteMethods.isEmpty)
+}
+
+@Test func aBuilderOfAnUnbridgedKindCanBlockAMatch() {
+    let found = entries("""
+    extension View {
+      public func bar<C>(@ViewBuilder content: () -> C) -> some View where C : View
+      public func bar<C>(@ToolbarBuilder content: () -> C) -> some View where C : ToolbarContent
+    }
+    """)
+    #expect(found.contains { $0.parameters.first?.kind == .unsupportedBuilder })
+}
+
+@Test func aSameTypeExtensionIsKeptButNotCallable() {
+    let found = entries("""
+    public struct Tile<Content> : View where Content : View {
+      public init(@ViewBuilder content: () -> Content)
+    }
+    extension Tile where Content == Text {
+      public init(_ title: String)
+    }
+    """)
+    #expect(found.count == 2)
+    #expect(found.filter(\.isCallable).count == 1)
+}
+
+@Test func hostSurfaceModifiersAreLeftOut() {
+    let found = entries("""
+    extension View {
+      public func navigationTitle(_ title: String) -> some View
+    }
+    """)
+    #expect(found.isEmpty)
 }
 
 @Test func someParametersAreTreatedAsGeneric() {

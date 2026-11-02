@@ -20,18 +20,20 @@ flowchart LR
     entries --> bridge["EngineSwiftUI/Generated/SwiftUIBridge.swift"]
 ```
 
-It keeps only `View` modifiers, `Text` methods and initializers of public view types. APIs are not listed by hand: an API appears when its declaration can be read. The one exception is a short safety list:
+It keeps only `View` modifiers, `Text` methods and initializers of public view types. APIs are not listed by hand: an API appears when its declaration can be read. The exceptions are a short safety list:
 
-- `SettingsLink` would let a program open the host's settings outside the capability model.
+- `SettingsLink` and `RenameButton` act on the host outside the capability model.
+- `navigationTitle`, `navigationSubtitle`, `toolbar`, `touchBar`, `interactiveDismissDisabled`, `navigationBarBackButtonHidden` and `presentationBackground` can change the host's window or block a host sheet. An untrusted program must not be able to do that, even though `swiftc` accepts them.
 - `View.gridCellColumns` crashes SwiftUI inside a `Grid` for a count of 0 or less.
 
 Check new view types against `AGENTS.md` Capabilities when argument types widen. A conformance test runs every callable API that has a number parameter with extreme values, so an API that crashes the host fails it and joins this list.
 
-- **Availability:** an API must exist on macOS 14, the package minimum, and must not be deprecated at any version. `anyAppleOS` declarations are skipped because they are newer than that minimum.
+- **Availability:** an API must exist on macOS 14, the package minimum, and must not have a real deprecation. Apple's placeholder `deprecated: 100000.0` does not count. `anyAppleOS` declarations are skipped because they are newer than that minimum.
+- **Same-type extensions:** an extension such as `where Label == Text` is kept in the table but not callable, so it can block a match. Calling it needs support the engine does not have yet.
 - **Names:** labels and method names starting with `_` are not callable.
-- **Concrete methods:** for each view type except `Text`, the methods declared on it or on protocols it conforms to are recorded. The resolver rejects them on that receiver, because Swift would choose them over the `View` method.
+- **Concrete methods:** for each view type except `Text`, the methods declared on it or on protocols it unconditionally conforms to are recorded, unless they return an opaque non-view type. The resolver rejects them on that receiver, because Swift would choose them over the `View` method.
 - **`#if`:** only the first clause is read, because the interface repeats each declaration for older compilers.
-- **Unsupported parameters:** a parameter whose type is not bridged yet is kept in the table, because it can change which overload Swift picks. A name with no callable overload is left out entirely.
+- **Unsupported parameters:** a parameter whose type is not bridged yet is kept in the table, because it can change which overload Swift picks. A builder of something other than views is kept the same way. A name with no callable overload is left out entirely.
 - **Defaults:** an unsupported parameter with a default is left out of the generated call, unless a later unlabeled parameter would then bind to the wrong position.
 
 An entry's position in the sorted list is its API number, so the table and the bridge always agree.

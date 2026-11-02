@@ -531,6 +531,16 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
         "Text(\"a\").lineLimit(9223372036854775807, reservesSpace: true)",
         "Text(\"a\").frame(width: 1e9, height: 1e9)",
         "Text(\"a\").opacity(-1).padding(-100000)",
+        "ScrollView { LazyVStack(spacing: 1e9) { Text(\"a\"); Text(\"b\") } }.contentMargins(1e9)",
+        "ScrollView { LazyVStack(spacing: -1e9) { Text(\"a\"); Text(\"b\") } }.contentMargins(-1e9)",
+        "NavigationSplitView(sidebar: { Text(\"a\").navigationSplitViewColumnWidth(1e9) }, detail: { Text(\"b\") })",
+        "HStack(spacing: -1e9) { Text(\"a\"); Text(\"b\") }",
+        "HStack(spacing: 1e9) { Text(\"a\"); Text(\"b\") }",
+        "VStack(spacing: 1e9) { Text(\"a\"); Text(\"b\") }",
+        "Text(\"a\").frame(width: 1e9, height: 1e9).drawingGroup()",
+        "Text(\"a\").frame(width: 1e9, height: 1e9).blur(radius: 1e9)",
+        "Text(\"a\").frame(width: 1e9, height: 1e9).shadow(radius: 1e9).compositingGroup()",
+        String(repeating: "VStack { ", count: 60) + "Text(\"deep\")" + String(repeating: " }", count: 60),
         "Text(\"a\")" + String(repeating: ".scaleEffect(1e9)", count: 40),
         "Text(\"a\")" + String(repeating: ".scaleEffect(1e9)", count: 40) + ".scaleEffect(0)",
     ]
@@ -554,6 +564,7 @@ func extremeViewArgumentsDoNotCrash(expression: String) throws {
         return
     }
     _ = snapshotPNG(of: InterpretedView(node: view))
+    _ = snapshotPNG(of: InterpretedView(node: view), inFixedSize: CGSize(width: 400, height: 400))
 }
 
 private func xcrunSDKPath() throws -> String {
@@ -589,7 +600,7 @@ private func argument(for parameter: APIParameter, label: ViewNode, style: Sweep
     case .bool: .bool(style.flag)
     case .string, .localizedKey: .string("a")
     case .viewBuilder: .views([label])
-    case .unsupportedConcrete, .unsupportedGeneric: nil
+    case .unsupportedConcrete, .unsupportedGeneric, .unsupportedBuilder: nil
     }
 }
 

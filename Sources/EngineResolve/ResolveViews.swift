@@ -223,6 +223,7 @@ extension Resolver {
 
     private func score(_ kind: ViewParameterKind, _ value: ViewCallValue) -> Int? {
         switch (kind, value) {
+        case (.unsupportedBuilder, .closure): return 0
         case (.unsupportedGeneric, .closure): return nil
         case (.unsupportedGeneric, _): return 0
         case (.localizedKey, .stringLiteral): return 3
@@ -247,7 +248,7 @@ extension Resolver {
             guard let argument else { continue }
             guard let points = score(parameter.kind, argument.value) else { return nil }
             total += points
-            isBlocked = isBlocked || parameter.kind == .unsupportedGeneric
+            isBlocked = isBlocked || parameter.kind == .unsupportedGeneric || parameter.kind == .unsupportedBuilder
         }
         return (total, isBlocked || !api.isCallable)
     }
@@ -285,11 +286,19 @@ extension Resolver {
             return value
         default:
             let type = scalarType(kind)
-            if type == .double, let number = Double(text(of: argument.syntax).replacingOccurrences(of: "_", with: "")),
-               abs(number) > maximumViewNumber {
+            let value = try coerce(try expression(argument.syntax, expected: type), to: type, syntax: argument.syntax)
+            if type == .double, let number = literalNumber(value), !(abs(number) <= maximumViewNumber) {
                 throw failure(.wrongArguments, at: at, item: "view number \(text(of: argument.syntax)) is beyond the limit of 1e9")
             }
-            return try coerce(try expression(argument.syntax, expected: type), to: type, syntax: argument.syntax)
+            return value
+        }
+    }
+
+    private func literalNumber(_ value: Expr) -> Double? {
+        switch value.kind {
+        case .integerLiteral(_, let number), .floatLiteral(let number): number
+        case .negate(let operand): literalNumber(operand).map { -$0 }
+        default: nil
         }
     }
 

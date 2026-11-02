@@ -12,6 +12,7 @@ public enum ParameterKind: String, Sendable {
     case viewBuilder
     case unsupportedConcrete
     case unsupportedGeneric
+    case unsupportedBuilder
 }
 
 public struct APIParameter: Sendable, Equatable {
@@ -21,7 +22,7 @@ public struct APIParameter: Sendable, Equatable {
     public let defaultText: String?
 
     public var isSupported: Bool {
-        kind != .unsupportedConcrete && kind != .unsupportedGeneric
+        kind != .unsupportedConcrete && kind != .unsupportedGeneric && kind != .unsupportedBuilder
     }
 }
 
@@ -35,25 +36,36 @@ public struct APIEntry: Sendable, Equatable {
     public let name: String
     public let parameters: [APIParameter]
     public let result: APIResult
+    public var isUnderSameTypeRequirement = false
 
     public var isInitializer: Bool {
         name == "init"
     }
 
     public var isCallable: Bool {
-        parameters.allSatisfy { ($0.isSupported || $0.defaultText != nil) && $0.label?.hasPrefix("_") != true }
+        !isUnderSameTypeRequirement
+            && parameters.allSatisfy { ($0.isSupported || $0.defaultText != nil) && $0.label?.hasPrefix("_") != true }
     }
 
     var signature: String {
         let shape = parameters.map { "\($0.label ?? "_"):\($0.kind.rawValue):\($0.isOptional):\($0.defaultText ?? "")" }
-        return "\(owner).\(name)(\(shape.joined(separator: ",")))"
+        return "\(owner).\(name)(\(shape.joined(separator: ","))) \(isUnderSameTypeRequirement)"
     }
 }
 
 private let minimumMajorVersion = 14
 private let softDeprecationVersion = "100000"
-private let excludedViewTypes: Set<String> = ["SettingsLink"]
-private let excludedAPIs: Set<String> = ["View.gridCellColumns"]
+private let excludedViewTypes: Set<String> = ["RenameButton", "SettingsLink"]
+private let excludedAPIs: Set<String> = [
+    "View.gridCellColumns",
+    "View.interactiveDismissDisabled",
+    "View.navigationBarBackButtonHidden",
+    "View.navigationSubtitle",
+    "View.navigationTitle",
+    "View.presentationBackground",
+    "View.toolbar",
+    "View.touchBar",
+]
 
 func cleanedInterface(_ text: String) -> String {
     var result = text.replacingOccurrences(of: "[A-Za-z_][A-Za-z0-9_]*::", with: "", options: .regularExpression)
@@ -95,7 +107,7 @@ func isAvailable(_ attributes: AttributeListSyntax) -> Bool {
         guard text.hasPrefix("@available(") else { continue }
         if text.contains("anyAppleOS") { return false }
         if text.hasPrefix("@available(*,deprecated") || text.hasPrefix("@available(*,unavailable") { return false }
-        if text.hasPrefix("@available(macOS,unavailable") { return false }
+        if text.hasPrefix("@available(macOS,unavailable") || text.hasPrefix("@available(macOS,deprecated,") { return false }
         if let range = text.range(of: "@available(macOS,") {
             let details = text[range.upperBound...]
             if let deprecated = details.range(of: "deprecated:"),
@@ -155,9 +167,9 @@ private func kind(of type: String, attributes: String, context: GenericContext) 
     }
     if type.hasPrefix("()->") || type.hasPrefix("() ->") {
         let result = type.components(separatedBy: "->").last?.trimmingCharacters(in: .whitespaces) ?? ""
-        let isBuilder = attributes.contains("ViewBuilder") || attributes.contains("ContentBuilder")
-        if isBuilder, context.requires(result, "View") {
-            return (.viewBuilder, false)
+        let isBuilder = attributes.contains("Builder")
+        if isBuilder {
+            return (context.requires(result, "View") ? .viewBuilder : .unsupportedBuilder, false)
         }
         return (.unsupportedConcrete, false)
     }
@@ -269,8 +281,14 @@ public struct InterfaceReader {
                 if case .conformanceRequirement = requirement.requirement { return false }
                 return true
             } == true
-            guard !hasSameTypeRequirement, owner == "View" || viewTypes[owner] != nil else { continue }
+            guard owner == "View" || viewTypes[owner] != nil else { continue }
+            let firstNew = entries.count
             collectMembers(flattenedMembers(node.memberBlock), owner: owner, context: context)
+            if hasSameTypeRequirement {
+                for index in firstNew..<entries.count {
+                    entries[index].isUnderSameTypeRequirement = true
+                }
+            }
         }
     }
 

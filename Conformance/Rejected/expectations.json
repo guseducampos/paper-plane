@@ -1096,5 +1096,29 @@
     "code": "wrongArguments",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "builder-overload-of-an-unbridged-kind.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-number-octal-literal-beyond-the-limit.swift",
+    "code": "wrongArguments",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "host-window-title.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "overload-from-a-same-type-extension.swift",
+    "code": "unsupportedType",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

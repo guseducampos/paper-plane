@@ -8,6 +8,7 @@ enum ViewParameterKind {
     case viewBuilder
     case unsupportedConcrete
     case unsupportedGeneric
+    case unsupportedBuilder
 }
 
 struct ViewAPIParameter {

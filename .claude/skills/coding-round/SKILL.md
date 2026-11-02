@@ -53,7 +53,7 @@ Commit as often as the work needs. The number of commits in a task does not matt
 
 ## 6. Review
 
-Review when the task is done, not after each commit. The reviewer has no shell, so write the full task diff to a file first, from the task's base. Leave generated files out, and tell the reviewer where to read them:
+Review when the task is done, not after each commit. The reviewer has no shell, so write the full task diff to a file first, from the task's base. Leave generated files out, and name them in the brief:
 
 ```sh
 mkdir -p .build/review
@@ -70,6 +70,7 @@ Give it only this brief:
 
 ```text
 Diff: .build/review/<head>.diff
+Generated files: <where to read them, or "none">
 
 Goal: <what this round was meant to do>
 

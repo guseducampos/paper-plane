@@ -35,7 +35,7 @@ private func argumentExpression(_ parameter: APIParameter, index: Int) -> String
     case .int: accessor = "node.int(\(index))"
     case .bool: accessor = "node.bool(\(index))"
     case .viewBuilder: return "{ ChildViews(nodes: node.views(\(index))) }"
-    case .unsupportedConcrete, .unsupportedGeneric: return nil
+    case .unsupportedConcrete, .unsupportedGeneric, .unsupportedBuilder: return nil
     }
     let value = parameter.kind == .localizedKey ? "\(accessor).map { LocalizedStringKey($0) }" : accessor
     if parameter.isOptional { return value }
