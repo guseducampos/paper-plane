@@ -105,7 +105,9 @@ extension Resolver {
             }
             let isMutable = node.bindingSpecifier.tokenKind == .keyword(.var)
             let name = identifier.identifier.text
-            if structure.fields.contains(where: { $0.name == name }) || stateVariables[ObjectIdentifier(structure)]?[name] != nil {
+            let states = stateVariables[ObjectIdentifier(structure)]
+            let clashesWithState = states?[name] != nil || (name.hasPrefix("_") && states?[String(name.dropFirst())] != nil)
+            if structure.fields.contains(where: { $0.name == name }) || clashesWithState {
                 report(.ambiguous, at: position(of: binding), item: "invalid redeclaration of '\(name)'")
                 continue
             }
@@ -208,7 +210,7 @@ extension Resolver {
     private func storedTypes(of type: TypeRef) -> [TypeRef] {
         switch type {
         case .structure(let structure):
-            structure.fields.map(\.type)
+            structure.fields.map(\.type) + (stateVariables[ObjectIdentifier(structure)] ?? [:]).values.map(\.type)
         case .enumeration(let enumeration):
             enumeration.cases.flatMap { $0.payload.map(\.type) }
         default:
@@ -324,6 +326,9 @@ extension Resolver {
         rejectUnsupportedModifiers(node.modifiers, allowing: owner == nil ? [] : ["mutating"])
         rejectFunctionFeatures(node, at: at)
         applyAccess(node.modifiers, to: function)
+        if isMutating(node.modifiers), case .structure(let structure)? = owner, stateVariables[ObjectIdentifier(structure)] != nil {
+            report(.unsupportedSyntax, at: at, item: "mutating method in a view with @State")
+        }
         allFunctions.append(function)
 
         let functionScope = Scope(parent: mainScope)

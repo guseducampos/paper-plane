@@ -45,7 +45,9 @@ extension Resolver {
             type = (try? resolveType(annotation)) ?? solver.freshPoison()
         }
         let name = identifier.identifier.text
-        if stateVariables[ObjectIdentifier(structure)]?[name] != nil || structure.fields.contains(where: { $0.name == name }) {
+        let isRepeated = stateVariables[ObjectIdentifier(structure)]?[name] != nil
+            || structure.fields.contains { $0.name == name || $0.name == "_\(name)" }
+        if isRepeated {
             report(.ambiguous, at: at, item: "invalid redeclaration of '\(name)'")
             return
         }
@@ -431,10 +433,17 @@ extension Resolver {
         }
     }
 
+    private func isStringLiteral(_ syntax: ExprSyntax) -> Bool {
+        if let tuple = syntax.as(TupleExprSyntax.self), tuple.elements.count == 1, let element = tuple.elements.first {
+            return isStringLiteral(element.expression)
+        }
+        return syntax.is(StringLiteralExprSyntax.self)
+    }
+
     private func interpolatedKey(_ syntax: ExprSyntax, at: Int32) throws -> Expr {
         if let literal = syntax.as(StringLiteralExprSyntax.self) {
             for segment in literal.segments {
-                if let part = segment.as(ExpressionSegmentSyntax.self), part.expressions.first?.expression.is(StringLiteralExprSyntax.self) == true {
+                if let part = segment.as(ExpressionSegmentSyntax.self)?.expressions.first?.expression, isStringLiteral(part) {
                     throw failure(.unsupportedSyntax, at: at, item: "string literal inside an interpolation")
                 }
             }

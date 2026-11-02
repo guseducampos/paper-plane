@@ -1354,5 +1354,59 @@
     "code": "unsupportedSyntax",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "interpolated-parenthesized-string-literal.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "interpolation-with-a-specifier.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "state-let.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "state-two-bindings.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "state-with-an-observer.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "state-clashes-with-its-storage.swift",
+    "code": "ambiguous",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "state-in-a-mutating-method.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "action-from-a-function-name.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "state-containing-its-view.swift",
+    "code": "unsupportedType",
+    "line": 3,
+    "swiftcAccepts": true
   }
 ]

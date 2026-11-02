@@ -402,6 +402,53 @@ private func trapReason(_ outcome: ViewOutcome) -> String? {
     #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
+@Test(arguments: [1, 3])
+func anActionAndItsRebuildSurvivePausing(stepQuantum: Int) throws {
+    let program = """
+    import SwiftUI
+
+    func label(_ value: Int) -> String {
+        var total = 0
+        var i = 0
+        while i < value {
+            total += i
+            i += 1
+        }
+        return String(total)
+    }
+
+    struct ContentView: View {
+        @State private var count = 10
+
+        var body: some View {
+            VStack {
+                Text(label(count))
+                Button("Add") {
+                    var i = 0
+                    while i < 5 { i += 1 }
+                    count += i
+                }
+            }
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: program) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let whole = ProgramSession(compiled)
+    let sliced = ProgramSession(compiled, stepQuantum: stepQuantum)
+    whole.perform(action: 0)
+    sliced.perform(action: 0)
+    guard case .rendered(let expected) = whole.outcome, case .rendered(let view) = sliced.outcome else {
+        Issue.record("expected views")
+        return
+    }
+    #expect(view == expected)
+    #expect(sliced.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    _ = whole.close()
+}
+
 @Test func repeatedActionsDoNotLeakPreviousClosures() throws {
     let program = """
     import SwiftUI

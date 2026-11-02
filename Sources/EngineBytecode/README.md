@@ -6,7 +6,7 @@ The contract between the compiler and the VM. It defines what a compiled program
 
 - `Opcode` and `Instruction`: the instruction set.
 - `FunctionCode`: one compiled function.
-- `Program`: everything needed to run, with no reference to source or syntax, including `rootView`, the function that builds the root view.
+- `Program`: everything needed to run, with no reference to source or syntax, including `rootSetup`, `rootView` and `actionInvoker`, the functions a host calls to set up the root view once, build it, and run an action.
 - `ViewLayout`: the API number and argument kinds of a `makeView` instruction.
 - `CaptureLayout`: which registers a closure copies when it is created.
 - `ValueDescriptor`: how to print a value, used by `print` and string interpolation.

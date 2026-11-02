@@ -11,7 +11,8 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 ## Coverage
 
 - Most callable generated APIs have no rendered program.
-- `AnyView`'s effect on SwiftUI identity is untested until programs have state.
+- `AnyView`'s effect on SwiftUI identity is untested below the root view.
+- Real SwiftUI clicks are not exercised, because offscreen SwiftUI does not run button internals. Tests call actions directly.
 
 ## Engine
 
@@ -23,6 +24,9 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Actions run to completion with a 50 million step limit, which can stall the main thread past 16 ms. They should run in slices.
 - Small edits to `Machine.swift` can change VM speed by about 20%, and the cause is unknown.
 - The ±1e9 view number limit is defined in both `EngineResolve` and `EngineVM`.
+- The interpolation bridge has a `default: break` that the resolver makes unreachable.
+- Action numbers are positions in the tree, so a stale closure could run the wrong action once `if` lands in views.
+- `-1` and `-2` mark interpolation nodes, and are defined in two targets.
 - `renderText` and `renderView` have default cases that are unreachable by construction.
 - `.animation` on `Text` uses the `View` overload, where Swift uses the `Equatable` one. They differ in when they animate, so check it once programs have state.
 - `.frame(maxWidth: .infinity)` needs an exception once `.infinity` is bridged.
@@ -33,6 +37,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 ## Valid Swift still refused
 
+- `Button { } label: { }`, literal parts such as `Text("\(5)")`, `Button("a", action: run)`, and `@State var value = seed` where the default reads a top-level variable.
 - Static functions such as `.system(size:)`, chained values such as `Color.red.opacity(0.5)`, values stored in variables, `nil`, arrays such as `[.top, .bottom]`, ternaries, and backticked names.
 - `Color.primary`, `Color.secondary` and `Color.accentColor` on `ShapeStyle` parameters, while `.tint(Color.primary)` is accepted through the `Color?` overload.
 - Implicit styles that are not colors, such as `.foregroundStyle(.secondary)`, which is common.
