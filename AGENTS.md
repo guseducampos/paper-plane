@@ -103,6 +103,7 @@ Generated code is brand-neutral and uses semantic values such as `.font(.title2)
 - SwiftPM's prebuilt SwiftSyntax applies only to macro targets, so it does not help engine targets. Do not link the toolchain's `lib/swift/host` libraries, because they are absent on machines without Xcode.
 - The framework script relies on `swift build --build-system native`, which SwiftPM has deprecated. Expect to port it when that option is removed.
 - Debug-build timings are not benchmark data.
+- Small edits to `Machine.swift` can change VM speed by about 20% for reasons not yet understood, even removing an unused parameter. Run the VM benchmark after every change to that file. `Sources/EngineVM/README.md` lists the known cases.
 - A trapping Swift program loses buffered `print` output when stdout is not a terminal. The conformance harness turns buffering off, so compare trap output through it and not through shell redirection.
 - SwiftSyntax computes node positions by recursing down first children, and postfix chains do not count toward the parser's nesting limit. Keep the depth check in `EngineParse`, or a long chain overflows the host stack.
 

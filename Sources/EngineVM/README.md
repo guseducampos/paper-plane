@@ -24,7 +24,7 @@ stateDiagram-v2
 
 `run` is one loop over a `switch` on the opcode, using raw pointers for the program counter and both register banks. Frames live on the heap, not the Swift stack, so a recursive program cannot overflow the host, and pausing is just returning from `run`. The saved state is enough to continue from the same instruction, which is what `await` will build on.
 
-Steps are counted on calls and backward jumps, not on every instruction, so the check costs almost nothing in straight-line code. It also means a pause only happens at those points. A call pauses only once the budget is overspent, so even a quantum of 1 gets through calls, and a quantum below 1 counts as 1. Every step that ran is charged, so the step limit stops a program at the same point at any quantum. `startingBudget` stays a separate, non-inlined function, because clamping inside `run` made the VM benchmark about 20% slower.
+Steps are counted on calls and backward jumps, not on every instruction, so the check costs almost nothing in straight-line code. It also means a pause only happens at those points. A call pauses only once the budget is overspent, so even a quantum of 1 gets through calls, and a quantum below 1 counts as 1. Every step that ran is charged, so the step limit stops a program at the same point at any quantum. The dispatch loop's speed is fragile. Two small edits each made the VM benchmark about 20% slower: clamping the quantum inside `run`, and removing the unused `stepQuantum` parameter from `pauseOrTrap`. The cause is not known, so `startingBudget` stays non-inlined and that parameter stays.
 
 ### Memory
 

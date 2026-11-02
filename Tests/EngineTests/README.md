@@ -10,8 +10,9 @@ A Swift Testing target, run with `swift test --filter EngineTests`.
 
 ```mermaid
 flowchart TD
-    corpus["Accepted and trapping programs"] --> leaks["No heap objects left after running"]
+    corpus["Conformance/Accepted programs"] --> leaks["No heap objects left after running"]
     corpus --> resume["Same output and outcome when paused at quantums 1 and 3"]
+    trapping["Conformance/Trapping programs"] --> resume
     hostile["Generated hostile source"] --> reject["Rejected, never a crash or hang"]
     limits["Runaway programs"] --> trap["Stopped by a limit with the right reason"]
     errors["Broken programs"] --> reported["All diagnostics reported with lines"]

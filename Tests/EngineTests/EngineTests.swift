@@ -57,6 +57,33 @@ func smallestStepQuantumsRunEachCallOnce(stepQuantum: Int) {
     #expect(result.output == "f\ng\nf\n4\n")
 }
 
+@Test(arguments: [-1, 0, 1, 3])
+func stepLimitStopsAForLoopAtAnyStepQuantum(stepQuantum: Int) {
+    let source = """
+    func f() {}
+    for _ in 0..<600 { f() }
+    print("done")
+    """
+    let limits = ResourceLimits(maximumSteps: 1000)
+    let result = runProgram(source: source, limits: limits, stepQuantum: stepQuantum)
+    #expect(describe(result.outcome).contains("step limit"), "\(describe(result.outcome))")
+    #expect(result.output.isEmpty)
+}
+
+@Test(arguments: [-1, 0, 1, 3])
+func stepLimitStopsAtTheSamePointAtAnyStepQuantum(stepQuantum: Int) {
+    let source = """
+    func f() {}
+    var i = 0
+    while true { print(i); f(); f(); i += 1 }
+    """
+    let limits = ResourceLimits(maximumSteps: 100)
+    let whole = runProgram(source: source, limits: limits)
+    let sliced = runProgram(source: source, limits: limits, stepQuantum: stepQuantum)
+    #expect(whole.output == sliced.output)
+    #expect(describe(whole.outcome) == describe(sliced.outcome))
+}
+
 @Test(arguments: [-1, 0, 1, 3, Int.max])
 func stepLimitStopsAProgramAtAnyStepQuantum(stepQuantum: Int) {
     let source = """
