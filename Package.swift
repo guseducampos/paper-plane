@@ -48,7 +48,7 @@ let package = Package(
             dependencies: ["EngineDiagnostics", "EngineParse", "EngineResolve", "EngineCompile", "EngineVM"],
             exclude: documentation
         ),
-        .target(name: "EngineSwiftUI", dependencies: ["Engine"], exclude: documentation),
+        .target(name: "EngineSwiftUI", dependencies: ["EngineVM"], exclude: documentation),
         .target(name: "ViewSnapshot", exclude: documentation),
         .executableTarget(name: "dui", dependencies: ["Engine", "EngineSwiftUI", "ViewSnapshot"], exclude: documentation),
         .testTarget(name: "EngineTests", dependencies: ["Engine", "EngineBytecode", "EngineVM"], exclude: documentation),

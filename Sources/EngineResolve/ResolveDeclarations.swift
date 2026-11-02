@@ -90,6 +90,9 @@ extension Resolver {
     private func resolveStoredProperty(_ declaration: DeclSyntax, in structure: StructDecl) {
         guard let node = declaration.as(VariableDeclSyntax.self) else { return }
         rejectUnsupportedModifiers(node.modifiers, allowing: [])
+        if !node.attributes.isEmpty {
+            report(.unsupportedSyntax, at: position(of: node), item: "attribute \(text(of: node.attributes))")
+        }
         for binding in node.bindings where binding.accessorBlock == nil {
             guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self) else {
                 report(.unsupportedSyntax, at: position(of: binding), item: "pattern in property declaration")
@@ -422,6 +425,7 @@ extension Resolver {
             return
         }
         let function = FunctionDecl(name: identifier.identifier.text, position: at)
+        rejectRepeatedProperty(function.name, owner: owner, at: at)
         let functionScope = Scope(parent: mainScope)
         let isViewBody = isViewBody(function.name, annotation: annotation, owner: owner)
         do {
@@ -452,6 +456,16 @@ extension Resolver {
                 resolveBody(of: function, statementsOf: statements, scope: functionScope)
             }
         })
+    }
+
+    private func rejectRepeatedProperty(_ name: String, owner: TypeRef, at: Int32) {
+        var isRepeated = membersTable(of: owner)?.computed[name] != nil
+        if case .structure(let structure) = owner, structure.fields.contains(where: { $0.name == name }) {
+            isRepeated = true
+        }
+        if isRepeated {
+            report(.ambiguous, at: at, item: "invalid redeclaration of '\(name)'")
+        }
     }
 
     private func isViewBody(_ name: String, annotation: TypeSyntax, owner: TypeRef) -> Bool {

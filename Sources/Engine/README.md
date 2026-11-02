@@ -8,7 +8,7 @@ The public API. A host app imports only this target, which connects the stages. 
 - `execute(_:limits:stepQuantum:)`: runs a `CompiledProgram`.
 - `runProgram(source:limits:stepQuantum:)`: both of the above.
 - `measureLeaks(source:)`: runs a program and reports what is still allocated.
-- `evaluateRootView(_:limits:)`: runs a `CompiledProgram`, then builds `ContentView().body` into a `ViewNode`, and reports what is still allocated.
+- `evaluateRootView(_:limits:stepQuantum:)`: returns a `ViewResult` with a `ViewOutcome`. It runs a `CompiledProgram`, then builds `ContentView().body` into a `ViewNode`, and reports what is still allocated.
 - `RunResult`, `RunOutcome`, `RuntimeTrap`: what a run returns.
 
 It also re-exports `Diagnostic`, `DiagnosticCode`, `SourceMap`, `ResourceLimits` and `ViewNode`.

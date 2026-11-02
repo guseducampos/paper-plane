@@ -1,6 +1,6 @@
 # EngineSwiftUI
 
-The bridge stage. It turns a `ViewNode` from the engine into real SwiftUI views. See the [architecture overview](../../Docs/Architecture.md).
+The bridge stage. It turns a `ViewNode` from the VM into real SwiftUI views. It depends only on `EngineVM`, so it stays free of SwiftSyntax. See the [architecture overview](../../Docs/Architecture.md).
 
 ## What it builds
 

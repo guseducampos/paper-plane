@@ -105,7 +105,11 @@ public struct ViewResult: Sendable {
     public let leftover: LeakReport
 }
 
-public func evaluateRootView(_ compiled: CompiledProgram, limits: ResourceLimits = ResourceLimits()) -> ViewResult {
+public func evaluateRootView(
+    _ compiled: CompiledProgram,
+    limits: ResourceLimits = ResourceLimits(),
+    stepQuantum: Int = .max
+) -> ViewResult {
     let machine = Machine(program: compiled.program, limits: limits)
     func finish(_ outcome: ViewOutcome) -> ViewResult {
         let output = machine.takeOutput()
@@ -119,7 +123,7 @@ public func evaluateRootView(_ compiled: CompiledProgram, limits: ResourceLimits
     }
     func runToEnd() -> RuntimeTrap? {
         while true {
-            switch machine.run() {
+            switch machine.run(stepQuantum: stepQuantum) {
             case .paused:
                 continue
             case .completed:

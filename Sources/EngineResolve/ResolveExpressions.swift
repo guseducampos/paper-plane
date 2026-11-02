@@ -280,7 +280,7 @@ extension Resolver {
                 return Expr(.field(base, index), type: structure.fields[index].type, position: at)
             }
             if let getter = members[ObjectIdentifier(structure)]?.computed[name] {
-                if getter.result == .view, !allowsViewBodyRead {
+                if getter.result == .view {
                     throw failure(.unsupportedMember, at: at, item: "reading body as a value", alternative: "use the view directly in a view builder")
                 }
                 return Expr(.call(getter, [base]), type: getter.result, position: at)

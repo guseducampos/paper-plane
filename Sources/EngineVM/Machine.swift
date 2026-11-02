@@ -512,6 +512,7 @@ public final class Machine {
                 if depth == 0 {
                     finished = true
                     savedOffset = 0
+                    stepsUsed += initialBudget &- budget
                     return .completed
                 }
                 depth -= 1

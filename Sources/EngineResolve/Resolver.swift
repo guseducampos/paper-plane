@@ -100,7 +100,6 @@ final class Resolver {
     var currentCasePosition: Int32 = 0
     var importsSwiftUI = false
     var viewStructs: [ObjectIdentifier: Int32] = [:]
-    var allowsViewBodyRead = false
     var pendingLabel: String?
 
     init(map: SourceMap) {

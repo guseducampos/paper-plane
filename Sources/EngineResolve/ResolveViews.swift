@@ -1,6 +1,5 @@
 import EngineDiagnostics
 import EngineIR
-import SwiftParser
 import SwiftSyntax
 
 let swiftUIViewNames: Set<String> = ["Text", "VStack"]
@@ -47,20 +46,18 @@ extension Resolver {
             report(.wrongArguments, at: at, item: "\(rootViewName) needs an initializer with no arguments")
             return nil
         }
+        guard let body = table.computed["body"], body.result == .view else { return nil }
         let function = FunctionDecl(name: "rootView", position: at)
         function.result = .view
         allFunctions.append(function)
-        let tree = Parser.parse(source: "\(rootViewName)().body")
         let functionScope = Scope(parent: mainScope)
         deferredBodies.append(DeferredBody { [unowned self] in
             withFunctionContext(function, scope: functionScope) {
-                guard let item = tree.statements.first, case .expr(let value) = item.item else { return }
                 let start = solver.variableCount
                 defer { finishStatement(typeVariablesFrom: start) }
-                allowsViewBodyRead = true
-                defer { allowsViewBodyRead = false }
-                if let root = try? expression(value, expected: .view) {
-                    function.body = [.returnValue(root, position: at)]
+                if let root = try? structInitializer(structure, CallArguments(items: []), at: at) {
+                    let view = Expr(.call(body, [root]), type: .view, position: at)
+                    function.body = [.returnValue(view, position: at)]
                 }
             }
         })
@@ -129,11 +126,18 @@ extension Resolver {
             }
             return Expr(.view(.localizedText, [try expression(value, expected: .string)]), type: .view, position: at)
         }
-        guard value.is(DeclReferenceExprSyntax.self) || value.is(MemberAccessExprSyntax.self) || value.is(FunctionCallExprSyntax.self) else {
+        guard isPlainStringValue(value) else {
             throw failure(.unsupportedSyntax, at: at, item: "Text argument \(text(of: value))", alternative: "pass a string literal or a variable")
         }
         let string = try coerce(try expression(value, expected: .string), to: .string, syntax: value)
         return Expr(.view(.verbatimText, [string]), type: .view, position: at)
+    }
+
+    private func isPlainStringValue(_ value: ExprSyntax) -> Bool {
+        if let call = value.as(FunctionCallExprSyntax.self) {
+            return call.calledExpression.is(DeclReferenceExprSyntax.self) || call.calledExpression.is(MemberAccessExprSyntax.self)
+        }
+        return value.is(DeclReferenceExprSyntax.self) || value.is(MemberAccessExprSyntax.self)
     }
 
     private func verticalStack(_ call: FunctionCallExprSyntax, at: Int32) throws -> Expr {

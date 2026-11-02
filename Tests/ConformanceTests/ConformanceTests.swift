@@ -510,7 +510,9 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
         Issue.record("engine rejected the program: \(runProgram(source: source).outcome.summary)")
         return
     }
-    guard case .rendered(let view) = evaluateRootView(compiled).outcome else {
+    let result = evaluateRootView(compiled)
+    #expect(Data(result.output.utf8) == native.stdout, "\(OutputComparison.difference(native: native.stdout, engine: Data(result.output.utf8)))")
+    guard case .rendered(let view) = result.outcome else {
         Issue.record("engine did not produce a view")
         return
     }

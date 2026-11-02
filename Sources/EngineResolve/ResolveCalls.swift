@@ -168,7 +168,7 @@ extension Resolver {
         try structInitializer(structure, try arguments(of: node), at: at)
     }
 
-    private func structInitializer(_ structure: StructDecl, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+    func structInitializer(_ structure: StructDecl, _ callArguments: CallArguments, at: Int32) throws -> Expr {
         guard let table = members[ObjectIdentifier(structure)] else {
             throw failure(.unknownName, at: at, item: structure.name)
         }

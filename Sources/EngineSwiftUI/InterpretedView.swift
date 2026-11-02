@@ -1,4 +1,4 @@
-import Engine
+import EngineVM
 import SwiftUI
 
 public struct InterpretedView: View {

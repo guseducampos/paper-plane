@@ -6,7 +6,8 @@ The contract between the compiler and the VM. It defines what a compiled program
 
 - `Opcode` and `Instruction`: the instruction set.
 - `FunctionCode`: one compiled function.
-- `Program`: everything needed to run, with no reference to source or syntax.
+- `Program`: everything needed to run, with no reference to source or syntax, including `rootView`, the function that builds the root view.
+- `ViewKind`: which view a `makeView` instruction creates.
 - `CaptureLayout`: which registers a closure copies when it is created.
 - `ValueDescriptor`: how to print a value, used by `print` and string interpolation.
 - `TrapReason`: every way a running program can stop abnormally.
@@ -34,7 +35,7 @@ Operands index one of two register banks, chosen by the opcode:
 | Bank | Holds |
 |---|---|
 | Raw | `Int`, `Double` bits, `Bool`, optional and enum tags |
-| Reference | Strings, arrays, closures, boxes for captured variables |
+| Reference | Strings, arrays, closures, boxes for captured variables, views |
 
 `Instruction` is `@frozen` with `@inlinable` accessors, so the VM's dispatch loop has no call overhead across modules.
 

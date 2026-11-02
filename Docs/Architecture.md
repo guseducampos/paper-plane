@@ -29,7 +29,7 @@ flowchart TD
     dui["dui"] --> engine["Engine"]
     dui --> bridge["EngineSwiftUI"]
     dui --> snapshot["ViewSnapshot"]
-    bridge --> engine
+    bridge --> vm
     engine --> parse["EngineParse"]
     engine --> resolve["EngineResolve"]
     engine --> compile["EngineCompile"]
