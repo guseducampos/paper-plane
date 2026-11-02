@@ -716,6 +716,11 @@ public final class Machine {
                 retain(value)
                 heap.release(refs[a])
                 refs[a] = value
+            case .globalLoadNilableRef:
+                let value = globalRefs[Int(instruction.wide)]
+                retain(value)
+                heap.release(refs[a])
+                refs[a] = value
             case .globalStoreRef:
                 let value = refs[a]
                 retain(value)

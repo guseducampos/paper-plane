@@ -36,7 +36,7 @@ extension Resolver {
         }
         guard node.bindingSpecifier.tokenKind == .keyword(.var), node.bindings.count == 1, let binding = node.bindings.first,
               binding.accessorBlock == nil, let identifier = binding.pattern.as(IdentifierPatternSyntax.self),
-              let initializer = binding.initializer?.value else {
+              binding.initializer != nil || binding.typeAnnotation?.type.is(OptionalTypeSyntax.self) == true else {
             report(.unsupportedSyntax, at: at, item: "@State needs a single var with a default value")
             return
         }
@@ -45,7 +45,9 @@ extension Resolver {
             type = (try? resolveType(annotation)) ?? solver.freshPoison()
         }
         let name = identifier.identifier.text
-        let isRepeated = stateVariables[ObjectIdentifier(structure)]?[name] != nil
+        let states = stateVariables[ObjectIdentifier(structure)] ?? [:]
+        let isRepeated = states[name] != nil || states["_\(name)"] != nil
+            || (name.hasPrefix("_") && states[String(name.dropFirst())] != nil)
             || structure.fields.contains { $0.name == name || $0.name == "_\(name)" }
         if isRepeated {
             report(.ambiguous, at: at, item: "invalid redeclaration of '\(name)'")
@@ -56,11 +58,17 @@ extension Resolver {
         variable.isGlobal = true
         variable.isViewState = true
         stateVariables[ObjectIdentifier(structure), default: [:]][name] = variable
-        pendingStateDefaults.append(PendingStateDefault(variable: variable, value: initializer))
+        if let initializer = binding.initializer?.value {
+            pendingStateDefaults.append(PendingStateDefault(owner: structure, variable: variable, value: initializer))
+        } else {
+            stateDeclarations.append(.declare(variable, Expr(.nilLiteral, type: type, position: at)))
+        }
     }
 
     func resolveStateDefaults() {
+        defer { fieldDefaultOwner = nil }
         for pending in pendingStateDefaults {
+            fieldDefaultOwner = pending.owner
             let start = solver.variableCount
             do {
                 let at = position(of: pending.value)
@@ -88,6 +96,9 @@ extension Resolver {
     }
 
     func rejectGlobalShadowedByViewMember(_ name: String, at: Int32) throws {
+        if let fieldDefaultOwner, hasMember(name, on: .structure(fieldDefaultOwner)) {
+            throw failure(.ambiguous, at: at, item: "\(name) is a member of \(fieldDefaultOwner.name), so a default cannot call it")
+        }
         guard swiftUIViewMemberNames.contains(name) else { return }
         var function: FunctionDecl? = currentFunction
         while let current = function {

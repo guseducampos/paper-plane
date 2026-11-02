@@ -160,6 +160,7 @@ private func isSupportedVersion(_ text: Substring) -> Bool {
 }
 
 let shapeStyleColorType = "ShapeStyleColor"
+private let actionOwner = "Button"
 private let scalarTypes: Set<String> = ["String", "Double", "CGFloat", "Int", "Bool", "LocalizedStringKey"]
 
 private struct GenericContext {
@@ -478,6 +479,19 @@ public struct InterfaceReader {
         }
     }
 
+    private func limitingActions(_ parameters: [APIParameter], owner: String) -> [APIParameter] {
+        guard owner != actionOwner else { return parameters }
+        return parameters.map { parameter in
+            guard parameter.kind == .action else { return parameter }
+            return APIParameter(
+                label: parameter.label,
+                kind: .unsupportedConcrete,
+                isOptional: parameter.isOptional,
+                defaultText: parameter.defaultText
+            )
+        }
+    }
+
     private mutating func collectInitializer(_ node: InitializerDeclSyntax, owner: String, context: GenericContext) {
         guard isPublic(node.modifiers), isAvailable(node.attributes), node.optionalMark == nil,
               !hasEffects(node.signature.effectSpecifiers) else {
@@ -490,7 +504,7 @@ public struct InterfaceReader {
             APIEntry(
                 owner: owner,
                 name: "init",
-                parameters: parameters(node.signature.parameterClause, context: local),
+                parameters: limitingActions(parameters(node.signature.parameterClause, context: local), owner: owner),
                 result: owner == "Text" ? .text : .view,
                 isDisfavored: isDisfavored(node.attributes)
             )
@@ -518,7 +532,7 @@ public struct InterfaceReader {
             APIEntry(
                 owner: owner,
                 name: name,
-                parameters: parameters(node.signature.parameterClause, context: local),
+                parameters: limitingActions(parameters(node.signature.parameterClause, context: local), owner: owner),
                 result: apiResult,
                 isDisfavored: isDisfavored(node.attributes)
             )

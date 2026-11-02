@@ -340,7 +340,7 @@ extension Resolver {
 
         rejectDuplicateSignature(of: function, owner: owner)
         if let owner {
-            if function.parameters.isEmpty, hasProperty(function.name, owner: owner) {
+            if clashesWithStateStorage(function.name, owner: owner) || (function.parameters.isEmpty && hasProperty(function.name, owner: owner)) {
                 report(.ambiguous, at: at, item: "invalid redeclaration of '\(function.name)'")
             }
             prepareSelf(of: function, owner: owner, isMutable: isMutating(node.modifiers), scope: functionScope)
@@ -530,9 +530,14 @@ extension Resolver {
 
     private func rejectRepeatedProperty(_ name: String, owner: TypeRef, at: Int32) {
         let repeatsMethod = membersTable(of: owner)?.methods[name]?.contains { $0.parameters.isEmpty } == true
-        if repeatsMethod || hasProperty(name, owner: owner) {
+        if repeatsMethod || hasProperty(name, owner: owner) || clashesWithStateStorage(name, owner: owner) {
             report(.ambiguous, at: at, item: "invalid redeclaration of '\(name)'")
         }
+    }
+
+    private func clashesWithStateStorage(_ name: String, owner: TypeRef) -> Bool {
+        guard case .structure(let structure) = owner, name.hasPrefix("_") else { return false }
+        return stateVariables[ObjectIdentifier(structure)]?[String(name.dropFirst())] != nil
     }
 
     private func hasProperty(_ name: String, owner: TypeRef) -> Bool {

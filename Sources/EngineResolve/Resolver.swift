@@ -57,6 +57,7 @@ enum DeferredCheck {
 }
 
 struct PendingStateDefault {
+    let owner: StructDecl
     let variable: Variable
     let value: ExprSyntax
 }

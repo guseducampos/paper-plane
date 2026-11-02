@@ -37,6 +37,8 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 ## Valid Swift still refused
 
+- `Text("\(x, specifier: "%.1f")")` and `Text("on: \(flag)")`, both common, and `Label("a", systemImage: "star")`.
+- `onTapGesture`, `onLongPressGesture`, `onSubmit`, `Menu(primaryAction:)` and other non-`Button` actions, until each has an interactive program.
 - `Button { } label: { }`, literal parts such as `Text("\(5)")`, `Button("a", action: run)`, and `@State var value = seed` where the default reads a top-level variable.
 - Static functions such as `.system(size:)`, chained values such as `Color.red.opacity(0.5)`, values stored in variables, `nil`, arrays such as `[.top, .bottom]`, ternaries, and backticked names.
 - `Color.primary`, `Color.secondary` and `Color.accentColor` on `ShapeStyle` parameters, while `.tint(Color.primary)` is accepted through the `Color?` overload.

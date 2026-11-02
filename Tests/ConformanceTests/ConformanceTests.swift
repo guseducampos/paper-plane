@@ -618,7 +618,6 @@ private let extremeViewExpressions: [String] = [
     "NavigationStack { NavigationLink(destination: { Text(\"a\") }, label: { Button(\"b\") { } }) }",
     "Button(action: { }) { Menu(\"a\") { Text(\"b\") } }",
     "Button(action: { }) { NavigationLink(\"a\") { Text(\"b\") } }",
-    "Button(action: { }) { HelpLink(action: { }) }",
     String(repeating: "DisclosureGroup(\"a\") { ", count: 45) + "Text(\"deep\")" + String(repeating: " }", count: 45),
     nested("ZStack", 90),
     nested("HStack", 90),

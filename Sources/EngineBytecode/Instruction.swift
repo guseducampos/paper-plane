@@ -89,6 +89,7 @@ public enum Opcode: UInt16, Sendable {
     case arrayContainsDouble
     case arrayContainsString
     case makeView
+    case globalLoadNilableRef
     case extended
 
     case concat

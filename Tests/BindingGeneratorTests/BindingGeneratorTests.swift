@@ -329,14 +329,17 @@ func availableDeclarationsAreKept(attribute: String) {
 @Test func anActionClosureBecomesACall() {
     var reader = InterfaceReader()
     reader.read(["""
-    public struct Tap<Label> : View where Label : View {
+    public struct Button<Label> : View where Label : View {
       public init(action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label)
     }
-    extension Tap where Label == Text {
+    extension Button where Label == Text {
       public init(_ title: LocalizedStringKey, action: @escaping @MainActor () -> Void)
     }
-    extension Tap where Label == Image {
+    extension Button where Label == Image {
       public init(systemName: String, action: @escaping @MainActor () -> Void)
+    }
+    extension View {
+      public func tapped(perform: @escaping () -> Void) -> some View
     }
     """])
     #expect(reader.entries.filter(\.isCallable).count == 2)
