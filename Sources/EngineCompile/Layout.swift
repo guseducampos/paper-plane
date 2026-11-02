@@ -34,6 +34,7 @@ final class LayoutTable {
     private var structs: [StructDecl: (size: Layout, offsets: [Layout])] = [:]
     private var enums: [EnumDecl: (size: Layout, offsets: [[Layout]])] = [:]
     private(set) var oversizedType: TypeRef?
+    private var nilableStructs: [StructDecl: Bool] = [:]
 
     init(program: ResolvedProgram) {
         self.program = program
@@ -62,6 +63,21 @@ final class LayoutTable {
             structLayout(declaration).size
         case .enumeration(let declaration):
             enumLayout(declaration).size
+        }
+    }
+
+    func canHoldNilReference(_ type: TypeRef) -> Bool {
+        switch program.resolved(type) {
+        case .optional, .enumeration:
+            return true
+        case .structure(let declaration):
+            if let known = nilableStructs[declaration] { return known }
+            nilableStructs[declaration] = false
+            let result = declaration.fields.contains { canHoldNilReference($0.type) }
+            nilableStructs[declaration] = result
+            return result
+        default:
+            return false
         }
     }
 

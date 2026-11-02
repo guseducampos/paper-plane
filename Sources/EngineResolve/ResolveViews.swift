@@ -96,17 +96,28 @@ extension Resolver {
     }
 
     func rejectGlobalShadowedByViewMember(_ name: String, at: Int32) throws {
-        if let fieldDefaultOwner, hasMember(name, on: .structure(fieldDefaultOwner)) {
+        if let fieldDefaultOwner, isMember(name, of: fieldDefaultOwner) {
             throw failure(.ambiguous, at: at, item: "\(name) is a member of \(fieldDefaultOwner.name), so a default cannot call it")
         }
-        guard swiftUIViewMemberNames.contains(name) else { return }
         var function: FunctionDecl? = currentFunction
         while let current = function {
-            if case .structure(let structure)? = current.selfVariable?.type, viewStructs[ObjectIdentifier(structure)] != nil {
+            if case .structure(let structure)? = current.selfVariable?.type, isViewMember(name, of: structure) {
                 throw failure(.ambiguous, at: at, item: "\(name) means the View member here, not the global", alternative: "rename the global")
             }
             function = current.parent
         }
+    }
+
+    private func isMember(_ name: String, of structure: StructDecl) -> Bool {
+        hasMember(name, on: .structure(structure)) || stateVariables[ObjectIdentifier(structure)]?[name] != nil
+            || isViewMember(name, of: structure)
+    }
+
+    private func isViewMember(_ name: String, of structure: StructDecl) -> Bool {
+        guard viewStructs[ObjectIdentifier(structure)] != nil else { return false }
+        let states = stateVariables[ObjectIdentifier(structure)]
+        let isStateStorage = name.hasPrefix("_") && states?[String(name.dropFirst())] != nil
+        return swiftUIViewMemberNames.contains(name) || isStateStorage
     }
 
     func checkViewConformances() {

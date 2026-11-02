@@ -1438,5 +1438,29 @@
     "code": "ambiguous",
     "line": 6,
     "swiftcAccepts": false
+  },
+  {
+    "file": "state-default-names-other-state.swift",
+    "code": "ambiguous",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "state-default-names-a-view-member.swift",
+    "code": "ambiguous",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "global-named-like-state-storage.swift",
+    "code": "ambiguous",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "field-default-names-a-member.swift",
+    "code": "ambiguous",
+    "line": 4,
+    "swiftcAccepts": false
   }
 ]

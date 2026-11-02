@@ -340,7 +340,7 @@ extension Resolver {
 
         rejectDuplicateSignature(of: function, owner: owner)
         if let owner {
-            if clashesWithStateStorage(function.name, owner: owner) || (function.parameters.isEmpty && hasProperty(function.name, owner: owner)) {
+            if function.parameters.isEmpty, hasProperty(function.name, owner: owner) || clashesWithStateStorage(function.name, owner: owner) {
                 report(.ambiguous, at: at, item: "invalid redeclaration of '\(function.name)'")
             }
             prepareSelf(of: function, owner: owner, isMutable: isMutating(node.modifiers), scope: functionScope)

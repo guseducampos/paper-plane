@@ -53,6 +53,7 @@ public final class Machine {
     private let globalRefs: UnsafeMutablePointer<Ref>
     private let globalCount: (raw: Int, ref: Int)
     private let globalAccess: UnsafeMutablePointer<Bool>
+    private let globalInitialized: UnsafeMutablePointer<Bool>
 
     private var rawStack: UnsafeMutablePointer<Int>
     private var refStack: UnsafeMutablePointer<Ref>
@@ -106,6 +107,8 @@ public final class Machine {
         globalRefs.initialize(repeating: nil, count: max(program.globalRefSlots, 1))
         globalAccess = .allocate(capacity: max(program.globalVariables, 1))
         globalAccess.initialize(repeating: false, count: max(program.globalVariables, 1))
+        globalInitialized = .allocate(capacity: max(program.globalVariables, 1))
+        globalInitialized.initialize(repeating: false, count: max(program.globalVariables, 1))
 
         rawCapacity = 4096
         refCapacity = 4096
@@ -131,6 +134,7 @@ public final class Machine {
         globalRaw.deallocate()
         globalRefs.deallocate()
         globalAccess.deallocate()
+        globalInitialized.deallocate()
         rawStack.deallocate()
         refStack.deallocate()
         frames.deallocate()
@@ -721,6 +725,12 @@ public final class Machine {
                 retain(value)
                 heap.release(refs[a])
                 refs[a] = value
+            case .globalMarkInitialized:
+                globalInitialized[Int(instruction.wide)] = true
+            case .globalRequireInitialized:
+                if !globalInitialized[Int(instruction.wide)] {
+                    return trapped(.uninitializedGlobal, function: function, offset: pc - codeBase - 1)
+                }
             case .globalStoreRef:
                 let value = refs[a]
                 retain(value)

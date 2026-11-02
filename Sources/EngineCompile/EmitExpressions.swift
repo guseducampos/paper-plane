@@ -251,7 +251,11 @@ extension FunctionEmitter {
             for offset in 0..<layout.raw {
                 emitWide(.globalLoadRaw, target.raw + offset, global.raw + offset)
             }
-            let load: Opcode = canHoldNilReference(variable.type) ? .globalLoadNilableRef : .globalLoadRef
+            let isNilable = module.layouts.canHoldNilReference(variable.type)
+            if isNilable {
+                emitWide(.globalRequireInitialized, 0, module.globalAccessIndex(for: variable))
+            }
+            let load: Opcode = isNilable ? .globalLoadNilableRef : .globalLoadRef
             for offset in 0..<layout.ref {
                 emitWide(load, target.ref + offset, global.ref + offset)
             }
@@ -346,14 +350,6 @@ extension FunctionEmitter {
         }
         let captures = module.captureLayout(rawSources: rawSources, refSources: refSources)
         emitOp(.makeClosure, target, module.index(of: function), captures)
-    }
-
-    private func canHoldNilReference(_ type: TypeRef) -> Bool {
-        switch resolved(type) {
-        case .optional, .enumeration: true
-        case .structure(let structure): structure.fields.contains { canHoldNilReference($0.type) }
-        default: false
-        }
     }
 
     private func emitView(api: Int, _ arguments: [Expr?], into target: Int) {

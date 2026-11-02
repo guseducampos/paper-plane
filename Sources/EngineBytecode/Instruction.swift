@@ -90,6 +90,8 @@ public enum Opcode: UInt16, Sendable {
     case arrayContainsString
     case makeView
     case globalLoadNilableRef
+    case globalMarkInitialized
+    case globalRequireInitialized
     case extended
 
     case concat

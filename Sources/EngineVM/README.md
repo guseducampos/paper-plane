@@ -53,6 +53,10 @@ flowchart LR
 
 `makeView` builds a view as a storage object whose `function` field holds the index of its `ViewLayout`, which names the API and each argument's kind. Views use the same reference counts and limits as everything else. A numeric argument beyond ±1e9 traps, except inside text interpolation, as do infinity and NaN, because SwiftUI can crash on extreme values and a program can compute one at runtime. The sweep test covers each number parameter up to 1e9. `.frame(maxWidth: .infinity)` will need an exception when `.infinity` is bridged. `beginCall` runs another function after the program finishes, sharing the same step limit, and `takeViewResult` copies the returned view into a `ViewNode` and releases it.
 
+### Globals
+
+A global that can legitimately hold a nil reference, such as an optional or an enum, gets an initialized flag, because a nil reference cannot show whether it has been set. Other reference globals use nil to mean unset, and both ways of reading too early trap.
+
 ### Actions
 
 A view can hold closures. Reading a view retains them in a table and gives each an index, and the previous table is released. `beginAction` runs one through the generated `invokeAction` function, with a fresh step allowance.

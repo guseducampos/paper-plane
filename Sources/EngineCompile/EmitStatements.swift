@@ -68,6 +68,9 @@ extension FunctionEmitter {
                 let temporary = allocate(layout)
                 emit(value, into: temporary)
                 storeGlobal(variable, from: temporary, layout: layout)
+                if module.layouts.canHoldNilReference(variable.type) {
+                    emitWide(.globalMarkInitialized, 0, module.globalAccessIndex(for: variable))
+                }
             }
         } else if variable.isBoxed {
             let box = allocate(.refSlot).ref

@@ -468,6 +468,45 @@ func anActionAndItsRebuildSurvivePausing(stepQuantum: Int) throws {
     #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
+@Test(arguments: [
+    """
+    struct Box { var name: String; var note: String? }
+    func read() -> String { box.name }
+    print(read())
+    let box = Box(name: "a", note: nil)
+    """,
+    """
+    enum Tag { case named(String); case empty }
+    func read() -> String {
+        switch tag {
+        case .named(let text): return text
+        case .empty: return "empty"
+        }
+    }
+    print(read())
+    let tag = Tag.named("a")
+    """,
+])
+func aGlobalReadBeforeItsInitializationTraps(source: String) {
+    let result = runProgram(source: source)
+    #expect(describe(result.outcome).contains("before its initialization"), "\(describe(result.outcome))")
+}
+
+@Test func deeplyNestedStructsCompileQuickly() {
+    var source = "struct A0 {}\n"
+    for level in 1...40 {
+        source += "struct A\(level) { var a: A\(level - 1); var b: A\(level - 1) }\n"
+    }
+    source += "func m1() -> A1 { A1(a: A0(), b: A0()) }\n"
+    for level in 2...40 {
+        source += "func m\(level)() -> A\(level) { A\(level)(a: m\(level - 1)(), b: m\(level - 1)()) }\n"
+    }
+    source += "let g = m40()\nfunc r() -> A40 { g }\n"
+    let start = ContinuousClock.now
+    _ = compileProgram(source: source)
+    #expect(ContinuousClock.now - start < .seconds(3))
+}
+
 @Test func aVeryLongModifierChainIsRejected() {
     let chain = String(repeating: ".bold()", count: 129)
     let source = """
