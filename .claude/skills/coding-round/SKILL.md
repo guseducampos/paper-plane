@@ -13,7 +13,8 @@ For a change with no code, such as docs only, skip steps 2 and 3 and still revie
 
 Write a short plan and show it in your reply:
 
-- **Goal:** one capability, such as `@State`. Split anything larger into several rounds, because a large diff hides bugs from review.
+- **Task:** one capability, such as `@State`. A task is the unit of review, however many commits it takes. Prefer one task. Split into several, each with its own review, only when the diff would be too large to review well and each part works and can be tested on its own. Splitting costs more reviews and hides problems that cross the parts, so do not split by habit or by file.
+- **Base:** the commit the task starts from.
 - **Must work:** the programs that will pass.
 - **Must be rejected:** the variants that get a diagnostic.
 - **Out of scope:** what this round leaves alone.
@@ -48,15 +49,15 @@ Fix failures before going on. Do not move to review with a known failure.
 
 ## 5. Commit
 
-Commit before review, so the reviewer reads a fixed diff and fixes stay visible as their own commits.
+Commit as often as the work needs. The number of commits in a task does not matter, because the review reads the whole task. Commit everything before review, so the reviewer reads a fixed diff.
 
 ## 6. Review
 
-The reviewer has no shell, so write the diff to a file first:
+Review when the task is done, not after each commit. The reviewer has no shell, so write the full task diff to a file first, from the task's base. Leave generated files out, and tell the reviewer where to read them:
 
 ```sh
 mkdir -p .build/review
-git diff <base>..<head> > .build/review/<head>.diff
+git diff <base>..<head> -- . ':(exclude)*/Generated/*' > .build/review/<head>.diff
 ```
 
 Start a new `code-reviewer` with the Agent tool, in the foreground and with no model or effort override. Never reuse an earlier reviewer. If the Agent tool does not list it, save the brief to `.build/review/<head>.brief` and run the same definition from the repo root instead. The brief must go through stdin, because `--allowedTools` swallows a prompt argument:
@@ -115,7 +116,7 @@ If the test passes, dismiss the finding, and keep the test when it covers someth
 
 Fix confirmed findings in new commits, and rerun the checks from step 4 that apply.
 
-Start another review, with a new reviewer, after every batch of fixes, because fixes can add bugs. Give it the fix range, and list the fixes as claims. Stop when a review leads to no fixes, or after three reviews in a round, and report what is still open, including any fixes no review has read.
+Start another review, with a new reviewer, after every batch of fixes, because fixes can add bugs. Give it the full task diff again, from the same base, so fixes are judged with the code around them, and list the fixes as claims alongside the task's claims. Stop when a review leads to no fixes, or after three reviews in a task, and report what is still open, including any fixes no review has read.
 
 ## 9. Learn
 
