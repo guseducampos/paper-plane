@@ -20,9 +20,11 @@ flowchart LR
     entries --> bridge["EngineSwiftUI/Generated/SwiftUIBridge.swift"]
 ```
 
-It keeps only `View` modifiers, `Text` methods and initializers of public view types. Nothing is listed by hand: an API appears when its declaration can be read.
+It keeps only `View` modifiers, `Text` methods and initializers of public view types. APIs are not listed by hand: an API appears when its declaration can be read. The one exception is a short safety list: `SettingsLink` is excluded, because it would let a program open the host's settings outside the capability model. Check new view types against `AGENTS.md` Capabilities when argument types widen.
 
-- **Availability:** an API must exist on macOS 14, the package minimum, and not be deprecated there.
+- **Availability:** an API must exist on macOS 14, the package minimum, and must not be deprecated at any version. `anyAppleOS` declarations are skipped because they are newer than that minimum.
+- **Names:** labels and method names starting with `_` are not callable.
+- **Concrete methods:** names declared on view types other than `Text`, or on `Shape` and `ShapeStyle`, are recorded. The resolver rejects them on a concrete receiver, because Swift would choose them over the `View` method.
 - **`#if`:** only the first clause is read, because the interface repeats each declaration for older compilers.
 - **Unsupported parameters:** a parameter whose type is not bridged yet is kept in the table, because it can change which overload Swift picks. A name with no callable overload is left out entirely.
 - **Defaults:** an unsupported parameter with a default is left out of the generated call, unless a later unlabeled parameter would then bind to the wrong position.

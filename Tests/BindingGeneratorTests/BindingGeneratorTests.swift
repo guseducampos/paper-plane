@@ -114,12 +114,55 @@ func availableDeclarationsAreKept(attribute: String) {
     #expect(bridge.contains(".inset(.all, node.cgFloat(2))"))
 }
 
-@Test func theGeneratorIsDeterministic() {
-    let interface = """
+@Test func theOutputDoesNotDependOnDeclarationOrder() {
+    let forward = """
     extension View {
       public func first(_ value: Double) -> some View
       public func second() -> some View
     }
     """
-    #expect(entries(interface) == entries(interface))
+    let backward = """
+    extension View {
+      public func second() -> some View
+      public func first(_ value: Double) -> some View
+    }
+    """
+    #expect(writeBridge(entries(forward)) == writeBridge(entries(backward)))
+    #expect(writeAPITable(entries(forward), concreteMethodNames: []) == writeAPITable(entries(backward), concreteMethodNames: []))
+}
+
+@Test func underscoredLabelsAndUnsafeViewsAreLeftOut() {
+    let found = entries("""
+    public struct Label : View {
+      public init(_internal: String)
+    }
+    public struct SettingsLink : View {
+      public init()
+    }
+    """)
+    #expect(found.isEmpty)
+}
+
+@Test func someParametersAreTreatedAsGeneric() {
+    let found = entries("""
+    extension View {
+      public func glow(_ amount: Double) -> some View
+      public func glow(_ style: some ShapeStyle) -> some View
+    }
+    """)
+    #expect(found.contains { $0.parameters.first?.kind == .unsupportedGeneric })
+}
+
+@Test func namesOnConcreteTypesAreRecorded() {
+    var reader = InterfaceReader()
+    reader.read(["""
+    public struct Paint : View {
+      public init()
+      public func glow() -> Paint
+    }
+    extension Shape {
+      public func trim() -> some Shape
+    }
+    """])
+    #expect(reader.concreteMethodNames == ["glow", "trim"])
 }

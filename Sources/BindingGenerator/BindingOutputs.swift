@@ -20,7 +20,7 @@ public func bindingOutputs(interfaces: [String]) -> BindingOutputs? {
     var reader = InterfaceReader()
     reader.read(interfaces)
     return BindingOutputs(
-        files: [(apiTablePath, writeAPITable(reader.entries)), (bridgePath, writeBridge(reader.entries))],
+        files: [(apiTablePath, writeAPITable(reader.entries, concreteMethodNames: reader.concreteMethodNames)), (bridgePath, writeBridge(reader.entries))],
         entryCount: reader.entries.count,
         callableCount: reader.entries.filter(\.isCallable).count
     )

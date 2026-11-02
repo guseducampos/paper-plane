@@ -69,7 +69,7 @@ flowchart LR
 
 ## Limits
 
-Expression depth 128, type depth 32, and 1024 elements in an operator sequence.
+Expression depth 128, view expression depth 128, type depth 32, and 1024 elements in an operator sequence.
 
 ## Files
 

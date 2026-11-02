@@ -516,10 +516,44 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
         Issue.record("engine did not produce a view")
         return
     }
+    #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
     let engineImage = try #require(snapshotPNG(of: InterpretedView(node: view)))
     #expect(!nativeImage.isEmpty)
     #expect(program.relativePath.hasSuffix("vstack-empty.swift") || showsInk(nativeImage), "the swiftc image is blank")
     #expect(engineImage == nativeImage, "images differ: swiftc \(nativeImage.count) bytes, engine \(engineImage.count) bytes")
+}
+
+@MainActor
+@Test(
+    "Extreme view arguments do not crash the host",
+    arguments: [
+        "Text(\"a\").gridCellColumns(-1)",
+        "Text(\"a\").gridCellColumns(9223372036854775807)",
+        "Text(\"a\").lineLimit(9223372036854775807, reservesSpace: true)",
+        "Text(\"a\").frame(width: 1e9, height: 1e9)",
+        "Text(\"a\").opacity(-1).padding(-100000)",
+        "Text(\"a\").gridCellColumns(0)",
+    ]
+)
+func extremeViewArgumentsDoNotCrash(expression: String) throws {
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        var body: some View {
+            \(expression)
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("engine rejected \(expression)")
+        return
+    }
+    guard case .rendered(let view) = evaluateRootView(compiled).outcome else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    _ = snapshotPNG(of: InterpretedView(node: view))
 }
 
 @Test("Trapping program traps like swiftc", arguments: ConformanceLayout.trappingPrograms)

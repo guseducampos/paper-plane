@@ -41,7 +41,7 @@ public struct APIEntry: Sendable, Equatable {
     }
 
     public var isCallable: Bool {
-        parameters.allSatisfy { $0.isSupported || $0.defaultText != nil }
+        parameters.allSatisfy { ($0.isSupported || $0.defaultText != nil) && $0.label?.hasPrefix("_") != true }
     }
 
     var signature: String {
@@ -52,6 +52,8 @@ public struct APIEntry: Sendable, Equatable {
 
 private let minimumMajorVersion = 14
 private let softDeprecationVersion = "100000"
+private let excludedViewTypes: Set<String> = ["SettingsLink"]
+private let protocolsOfConcreteViews: Set<String> = ["Shape", "InsettableShape", "ShapeView", "ShapeStyle"]
 
 func cleanedInterface(_ text: String) -> String {
     var result = text.replacingOccurrences(of: "[A-Za-z_][A-Za-z0-9_]*::", with: "", options: .regularExpression)
@@ -144,6 +146,9 @@ private struct GenericContext {
 }
 
 private func kind(of type: String, attributes: String, context: GenericContext) -> (ParameterKind, Bool) {
+    if type.hasPrefix("some ") {
+        return (.unsupportedGeneric, false)
+    }
     if type.hasSuffix("?") {
         let (wrapped, _) = kind(of: String(type.dropLast()), attributes: attributes, context: context)
         return (wrapped, true)
@@ -205,6 +210,7 @@ public struct InterfaceReader {
     private var pendingStructs: [StructDeclSyntax] = []
     private var pendingExtensions: [ExtensionDeclSyntax] = []
     public private(set) var entries: [APIEntry] = []
+    public private(set) var concreteMethodNames: [String] = []
 
     public init() {}
 
@@ -230,7 +236,10 @@ public struct InterfaceReader {
             conforming.insert(trimmed(node.extendedType))
         }
         for node in pendingStructs where !node.name.text.hasPrefix("_") && isPublic(node.modifiers) {
-            guard conforming.contains(node.name.text) || inherits(node.inheritanceClause, "View") else { continue }
+            guard conforming.contains(node.name.text) || inherits(node.inheritanceClause, "View"),
+                  !excludedViewTypes.contains(node.name.text) else {
+                continue
+            }
             var context = GenericContext()
             context.add(node.genericParameterClause)
             context.add(node.genericWhereClause)
@@ -247,6 +256,11 @@ public struct InterfaceReader {
         for node in pendingStructs {
             guard let type = viewTypes[node.name.text], isAvailable(node.attributes) else { continue }
             collectMembers(flattenedMembers(node.memberBlock), owner: node.name.text, context: type.constraints)
+        }
+        for node in pendingExtensions where protocolsOfConcreteViews.contains(trimmed(node.extendedType)) {
+            for member in flattenedMembers(node.memberBlock) {
+                recordConcreteMethod(member)
+            }
         }
         for node in pendingExtensions where isAvailable(node.attributes) {
             let owner = trimmed(node.extendedType)
@@ -267,7 +281,16 @@ public struct InterfaceReader {
                 collectInitializer(node, owner: owner, context: context)
             } else if let node = member.as(FunctionDeclSyntax.self), owner == "View" || owner == "Text" {
                 collectMethod(node, owner: owner, context: context)
+            } else {
+                recordConcreteMethod(member)
             }
+        }
+    }
+
+    private mutating func recordConcreteMethod(_ member: DeclSyntax) {
+        guard let node = member.as(FunctionDeclSyntax.self), isPublic(node.modifiers) else { return }
+        if !concreteMethodNames.contains(node.name.text) {
+            concreteMethodNames.append(node.name.text)
         }
     }
 
@@ -316,9 +339,10 @@ public struct InterfaceReader {
         )
     }
 
-    private func uniqueSortedEntries() -> [APIEntry] {
+    private mutating func uniqueSortedEntries() -> [APIEntry] {
         let callableNames = Set(entries.filter(\.isCallable).map { "\($0.owner).\($0.name)" })
         var seen = Set<String>()
+        concreteMethodNames.sort()
         return entries
             .filter { callableNames.contains("\($0.owner).\($0.name)") }
             .sorted { $0.signature < $1.signature }

@@ -17,6 +17,8 @@ flowchart LR
     bitmap --> png["PNG"]
 ```
 
+A view wider or taller than 8192 points returns no image, so a program cannot force a huge allocation.
+
 It uses `NSHostingView` instead of `ImageRenderer`, because `ImageRenderer` cannot draw AppKit-backed controls such as buttons on macOS.
 
 The conformance harness compiles this same file into each `swiftc` program, so both sides of a pixel comparison use identical rendering code.

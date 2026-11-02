@@ -269,6 +269,24 @@ func aPausedBodyStillBuildsTheSameView(stepQuantum: Int) throws {
     #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
+@Test func aVeryLongModifierChainIsRejected() {
+    let chain = String(repeating: ".bold()", count: 129)
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        var body: some View {
+            Text("a")\(chain)
+        }
+    }
+    """
+    guard case .rejected(let diagnostics) = compileProgram(source: source) else {
+        Issue.record("expected a rejection")
+        return
+    }
+    #expect(diagnostics.contains { $0.item == "view expression is nested too deeply" })
+}
+
 @Test func infiniteLoopStopsAtTheStepLimit() {
     let limits = ResourceLimits(maximumSteps: 10_000)
     let result = runProgram(source: "var x = 0\nwhile true { x += 1 }", limits: limits)

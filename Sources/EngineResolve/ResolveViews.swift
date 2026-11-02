@@ -91,7 +91,7 @@ extension Resolver {
         }
     }
 
-    private func viewExpression(_ syntax: ExprSyntax) throws -> (expression: Expr, isText: Bool) {
+    private func viewExpression(_ syntax: ExprSyntax) throws -> (expression: Expr, concreteType: String?) {
         viewDepth += 1
         defer { viewDepth -= 1 }
         let at = position(of: syntax)
@@ -104,7 +104,7 @@ extension Resolver {
         if let member = call.calledExpression.as(MemberAccessExprSyntax.self) {
             return try modifier(member, call, at: at)
         }
-        guard let callee = call.calledExpression.as(DeclReferenceExprSyntax.self) else {
+        guard let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), callee.argumentNames == nil else {
             throw failure(.unsupportedSyntax, at: at, item: "expression \(text(of: syntax)) in a view builder")
         }
         let name = callee.baseName.text
@@ -116,22 +116,27 @@ extension Resolver {
         }
         let values = try viewArguments(call, candidates: candidates)
         let api = try select(candidates, values, item: "\(name) arguments", at: at)
-        return (try view(api, receiver: nil, values, at: at), api.isText)
+        return (try view(api, receiver: nil, values, at: at), name)
     }
 
     private func modifier(
         _ member: MemberAccessExprSyntax,
         _ call: FunctionCallExprSyntax,
         at: Int32
-    ) throws -> (expression: Expr, isText: Bool) {
+    ) throws -> (expression: Expr, concreteType: String?) {
         let name = member.declName.baseName.text
+        guard member.declName.argumentNames == nil else {
+            throw failure(.unsupportedSyntax, at: at, item: "compound name \(text(of: member.declName))")
+        }
         guard let baseSyntax = member.base else {
             throw failure(.unsupportedSyntax, at: at, item: "modifier .\(name) without a view")
         }
         let base = try viewExpression(baseSyntax)
-        let textCandidates = base.isText ? swiftUIAPIsByName["Text.\(name)"] ?? [] : []
+        let isText = base.concreteType == "Text"
+        let textCandidates = isText ? swiftUIAPIsByName["Text.\(name)"] ?? [] : []
         let viewCandidates = swiftUIAPIsByName["View.\(name)"] ?? []
-        guard !textCandidates.isEmpty || !viewCandidates.isEmpty else {
+        let isDeclaredOnReceiver = base.concreteType != nil && !isText && swiftUIConcreteMethodNames.contains(name)
+        guard !textCandidates.isEmpty || !viewCandidates.isEmpty, name != "init", !isDeclaredOnReceiver else {
             throw failure(.unsupportedMember, at: at, item: "view modifier \(name)")
         }
         let values = try viewArguments(call, candidates: textCandidates + viewCandidates)
@@ -141,7 +146,7 @@ extension Resolver {
         } else {
             api = try select(viewCandidates, values, item: "\(name) arguments", at: at)
         }
-        return (try view(api, receiver: base.expression, values, at: at), api.isText)
+        return (try view(api, receiver: base.expression, values, at: at), api.isText ? "Text" : nil)
     }
 
     private func viewArguments(_ call: FunctionCallExprSyntax, candidates: [ViewAPI]) throws -> [ViewCallArgument] {
@@ -157,7 +162,7 @@ extension Resolver {
             )
         }
         if let closure = call.trailingClosure {
-            values.append(ViewCallArgument(label: nil, syntax: ExprSyntax(closure), value: .closure(closure)))
+            values.append(ViewCallArgument(label: nil, syntax: ExprSyntax(closure), value: .closure(closure), isTrailing: true))
         }
         return values
     }
@@ -170,8 +175,9 @@ extension Resolver {
             }
             return .stringLiteral
         }
-        if syntax.is(IntegerLiteralExprSyntax.self) { return .integerLiteral }
-        if syntax.is(FloatLiteralExprSyntax.self) { return .floatLiteral }
+        let number = negatedOperand(of: syntax) ?? syntax
+        if number.is(IntegerLiteralExprSyntax.self) { return .integerLiteral }
+        if number.is(FloatLiteralExprSyntax.self) { return .floatLiteral }
         if syntax.is(BooleanLiteralExprSyntax.self) { return .booleanLiteral }
         if syntax.is(NilLiteralExprSyntax.self) { return .unbridged }
         if let closure = syntax.as(ClosureExprSyntax.self) { return .closure(closure) }
@@ -180,6 +186,11 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: at, item: "view argument \(text(of: syntax))", alternative: "pass a string literal or a variable")
         }
         return .resolved(try expression(syntax))
+    }
+
+    private func negatedOperand(of syntax: ExprSyntax) -> ExprSyntax? {
+        guard let prefix = syntax.as(PrefixOperatorExprSyntax.self), prefix.operator.text == "-" else { return nil }
+        return prefix.expression
     }
 
     private func isPlainStringValue(_ value: ExprSyntax) -> Bool {
@@ -193,10 +204,11 @@ extension Resolver {
         var remaining = values[...]
         var result: [ViewCallArgument?] = []
         for parameter in api.parameters {
-            if let next = remaining.first, next.label == parameter.label {
+            let next = remaining.first
+            if let next, next.isTrailing, parameter.kind == .viewBuilder {
                 result.append(next)
                 remaining = remaining.dropFirst()
-            } else if let next = remaining.first, next.label == nil, case .closure = next.value, parameter.kind == .viewBuilder {
+            } else if let next, !next.isTrailing, next.label == parameter.label {
                 result.append(next)
                 remaining = remaining.dropFirst()
             } else if parameter.hasDefault {
@@ -210,6 +222,7 @@ extension Resolver {
 
     private func score(_ kind: ViewParameterKind, _ value: ViewCallValue) -> Int? {
         switch (kind, value) {
+        case (.unsupportedGeneric, .closure): return nil
         case (.unsupportedGeneric, _): return 0
         case (.localizedKey, .stringLiteral): return 3
         case (.string, .stringLiteral): return 2
@@ -243,7 +256,9 @@ extension Resolver {
         guard !matches.contains(where: \.match.isBlocked) else { return nil }
         let best = matches.map(\.match.score).max()
         let top = matches.filter { $0.match.score == best }
-        return top.count == 1 ? top[0].api : nil
+        let fewestParameters = top.map(\.api.parameters.count).min()
+        let closest = top.filter { $0.api.parameters.count == fewestParameters }
+        return closest.count == 1 ? closest[0].api : nil
     }
 
     private func select(_ candidates: [ViewAPI], _ values: [ViewCallArgument], item: String, at: Int32) throws -> ViewAPI {
@@ -299,4 +314,5 @@ struct ViewCallArgument {
     let label: String?
     let syntax: ExprSyntax
     let value: ViewCallValue
+    var isTrailing = false
 }
