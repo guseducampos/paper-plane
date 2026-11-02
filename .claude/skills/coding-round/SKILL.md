@@ -20,9 +20,10 @@ Write a short plan and show it in your reply:
 
 ## 2. Write failing tests
 
-- New Swift behavior: add conformance programs under `Conformance/`.
+- New Swift behavior: add programs to `Conformance/Accepted/<area>/`.
+- New traps: add programs to `Conformance/Trapping/`. Each must print before it traps.
 - Rejected variants: add them to `Conformance/Rejected/` and `expectations.json`.
-- Crashes, hangs, leaks and limits: add a test in `Tests/EngineTests`.
+- Crashes, hangs, leaks, limits and pausing: add a test in `Tests/EngineTests`.
 
 Run them and see them fail for the expected reason. A test that has never failed proves nothing.
 
@@ -38,7 +39,8 @@ Change only what the plan needs. If the plan turns out to be wrong, update it an
 | Compile stages or VM | Release benchmarks from `Benchmarks/README.md`, compared with its baseline |
 | A rule of Swift behavior | Break the rule on purpose, see a test fail, and restore the code |
 | `Package.swift` or `Scripts/` | Also build with `DYNAMIC_UI_SWIFTSYNTAX_FROM_SOURCE=1` |
-| A target's behavior, limits or files | Update its `README.md`, and `Docs/Architecture.md` if the overview changed |
+| `.claude/` or other tooling | Run the new path end to end once, the way it will really be used |
+| A target's behavior, limits or files | Update the docs, as `AGENTS.md` Conventions says |
 
 Fix failures before going on. Do not move to review with a known failure.
 
@@ -55,10 +57,10 @@ mkdir -p .build/review
 git diff <base>..<head> > .build/review/<head>.diff
 ```
 
-Start a new `code-reviewer` with the Agent tool, in the foreground and with no model or effort override. Never reuse an earlier reviewer. If the Agent tool does not list it, run the same definition from the repo root instead:
+Start a new `code-reviewer` with the Agent tool, in the foreground and with no model or effort override. Never reuse an earlier reviewer. If the Agent tool does not list it, save the brief to `.build/review/<head>.brief` and run the same definition from the repo root instead. The brief must go through stdin, because `--allowedTools` swallows a prompt argument:
 
 ```sh
-claude -p --agent code-reviewer --allowedTools "Read,Grep,Glob" "<brief>"
+claude -p --agent code-reviewer --allowedTools "Read,Grep,Glob" < .build/review/<head>.brief
 ```
 
 Give it only this brief:
@@ -85,19 +87,29 @@ If neither route works, stop and tell the user. Do not swap in another agent, be
 
 ## 7. Prove findings
 
-Handle every finding with the code, not by opinion:
+Settle every finding with a test, not by opinion. The test goes where the expected behavior says it belongs, because a result only means something there:
 
-| Finding | Action |
+| The finding says | Prove it with |
 |---|---|
-| Comes with a program | Add it to `Conformance/` and run the suite. If it fails, the finding is confirmed. If it passes, dismiss the finding and keep the program when it covers something new. |
-| Crash, hang or leak | Write an engine test the same way. |
+| A valid program gives a wrong answer | A program in an existing `Conformance/Accepted/<area>/` |
+| A program should trap | A program in `Conformance/Trapping/` that prints first |
+| A program should be rejected | A program in `Conformance/Rejected/` with an `expectations.json` entry |
+| Crash, hang, leak or a limit not enforced | An engine test |
+| Wrong behavior after a pause | An engine test with a small `stepQuantum`, because conformance programs never pause |
+| Slower code | The benchmarks in `Benchmarks/README.md` |
+
+If the test fails, the finding is confirmed. If it passes, dismiss the finding, and keep the test when it covers something new. Never put a program directly in `Conformance/`, because the harness does not scan that folder and it would pass without running.
+
+| Anything else | Action |
+|---|---|
 | Rule broken, nothing to run | Read the rule and decide. |
-| Claim marked `cannot tell` | Add a test that settles it. |
+| Bug with no way to test it | Trace the path through the code yourself, decide, and say in your report that no test backs the decision. |
+| Claim marked `cannot tell` | Add a test or run a check that settles it. |
 | Improvement | Take it if it is small and clearly better. Otherwise list it in your report. |
 
 ## 8. Fix
 
-Fix confirmed findings in new commits, and rerun the checks from step 4 that apply. Each fix keeps a test that fails without it.
+Fix confirmed findings in new commits, and rerun the checks from step 4 that apply.
 
 Start another review, with a new reviewer, when a fix changed engine behavior. Give it the fix range, and list the fixes as claims. Stop when a review finds no confirmed bug, or after three reviews in a round.
 

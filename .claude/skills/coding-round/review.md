@@ -22,10 +22,10 @@ Spend your effort where a mistake costs most. Skip style preferences that no rul
 
 - **Differs from Swift:** the program runs and gives a different answer. Look at evaluation order, value semantics, overflow, copies, integer and floating-point rules, and what the type checker picks. A wrong answer with no error is the worst outcome here.
 - **Wrongly accepted:** valid-looking source that the engine should refuse but runs. Every unsupported item needs a diagnostic, and nothing may be skipped silently.
-- **Hostile input:** source that crashes or hangs the host. Look for recursion on input, work that grows exponentially, missing limits, force unwraps and `fatalError` on input paths.
+- **Hostile input:** source that crashes or hangs the host. Look for recursion on input, work that grows exponentially, missing limits, and the input-path rules in `AGENTS.md`.
 - **Memory:** the VM manages memory by hand with raw pointers, so a bug can corrupt the host instead of failing cleanly. Check that every retain has a release, that slots moved out are not read, that registers stay in bounds, and that new allocations are charged to the limits.
 - **Pause and resume:** every piece of running state must survive a pause at any instruction. State held in Swift locals across an instruction does not.
-- **Performance:** new work inside the VM's dispatch loop, existentials or allocation on hot paths, or work that puts the compile stages past 10 ms.
+- **Performance:** new work inside the VM's dispatch loop, existentials or allocation on hot paths, or work that threatens the targets in `AGENTS.md`.
 - **Scope:** runtime or language surface that the goal in `AGENTS.md` does not need.
 - **Tests:** a claimed behavior with no test, or a test that would still pass if the code were wrong.
 
@@ -40,6 +40,6 @@ Each finding has:
 - **Location:** `file:line`
 - **What breaks:** one or two sentences
 - **Why:** the path through the code that leads there
-- **Proof:** the smallest Swift program that shows it, and the output you expect from `swiftc`. For a crash or leak, say which engine test would show it. Say `none` if no program can.
+- **Proof:** the smallest Swift program that shows it, and what `swiftc` does with it: the output, a trap, or a rejection with the expected diagnostic code and line. For a crash, hang, leak, limit or pause, describe the engine test that would show it. For a slowdown, name the benchmark. Say `none` if nothing can show it.
 
 Finish with anything you could not check, and why.

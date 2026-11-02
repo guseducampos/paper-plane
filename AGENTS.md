@@ -92,7 +92,7 @@ Generated code is brand-neutral and uses semantic values such as `.font(.title2)
 - Differential tests are the definition of correct. Each conformance program is compiled with `swiftc` and run by the interpreter, then their output and rendered images are compared.
 - New language or API support starts with a failing conformance program.
 - A feature is done when its conformance programs pass and every unsupported variant has a test for its diagnostic.
-- Check behavior against `swiftc` through this suite. To compare a program, add it under `Conformance/` and run `swift test`, instead of running `swiftc` by hand in a script or an agent. The harness compiles, runs, caches and compares deterministically, and the check stays in the repo.
+- Check behavior against `swiftc` through this suite. To compare a program, add it to the matching folder under `Conformance/` and run `swift test`, instead of running `swiftc` by hand in a script or an agent. The harness compiles, runs, caches and compares deterministically, and the check stays in the repo.
 - Every bug fix adds a conformance program or engine test that fails without the fix.
 - Report the commands run and their results.
 
@@ -113,4 +113,4 @@ Generated code is brand-neutral and uses semantic values such as `.font(.title2)
 - Follow the `coding-round` skill in `.claude/skills/coding-round` for every round of code changes. Its review runs in a read-only sub-agent that reports suspected divergences as programs. The author adds them to `Conformance/` and runs `swift test`.
 - Do not write comments in code. Make intent clear through naming, small functions and structure. Leave existing comments alone unless a change makes them wrong.
 - Existing interpreters such as Kiln and SwiftScript, and Bitrig's writeups, are reference material, not dependencies.
-- Keep project rules in this file and workflow steps in the `coding-round` skill. Do not add a `CLAUDE.md` or `CLAUDE.local.md`, because Claude Code skips `AGENTS.md` when one is present.
+- Keep project rules in this file and workflow steps in the `coding-round` skill. `CLAUDE.md` only imports this file, because Claude Code does not load `AGENTS.md` by itself. Keep it to that one line.

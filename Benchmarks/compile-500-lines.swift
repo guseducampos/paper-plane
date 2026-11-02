@@ -473,5 +473,29 @@ func work37(_ items: [Item], limit: Int) -> Double {
     let adjust = { (value: Double) -> Double in value * 1.38 }
     return adjust(total)
 }
+func work38(_ items: [Item], limit: Int) -> Double {
+    var total = 0.0
+    for item in items {
+        if item.quantity > limit {
+            total += item.total
+        } else if item.name.hasPrefix("a") {
+            total -= item.price / 2.0
+        }
+    }
+    let adjust = { (value: Double) -> Double in value * 1.39 }
+    return adjust(total)
+}
+func work39(_ items: [Item], limit: Int) -> Double {
+    var total = 0.0
+    for item in items {
+        if item.quantity > limit {
+            total += item.total
+        } else if item.name.hasPrefix("a") {
+            total -= item.price / 2.0
+        }
+    }
+    let adjust = { (value: Double) -> Double in value * 1.40 }
+    return adjust(total)
+}
 var items = [Item(name: "apple", price: 1.5, quantity: 3)]
 print(work0(items, limit: 1))
