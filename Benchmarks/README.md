@@ -13,7 +13,7 @@ Run each command five times and take the middle result, because one run is not r
 | Program | Measures | Baseline on an M1 Pro | Slower when above | Target |
 |---|---|---|---|---|
 | `compile-500-lines.swift` | Parse, resolve and compile | 3.63 ms compile | 15% | 10 ms |
-| `vm-loop-and-recursion.swift` | VM speed: 100 million loop iterations plus `fib(35)` | 1,943 ms run | 5% | None yet |
+| `vm-loop-and-recursion.swift` | VM speed: 100 million loop iterations plus `fib(35)` | 1,907 ms run | 5% | None yet |
 
 A result past its threshold is a confirmed slowdown. When a round makes a real change to a number, update the baseline in the same commit and say why it moved.
 
