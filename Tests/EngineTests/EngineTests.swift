@@ -224,6 +224,44 @@ func theStepLimitCoversTheProgramAndTheBodyTogether(stepQuantum: Int) throws {
     #expect(trap.reason.contains("step limit"))
 }
 
+@Test(arguments: [Int.max, 1, 3])
+func aPausedBodyStillBuildsTheSameView(stepQuantum: Int) throws {
+    let source = """
+    import SwiftUI
+
+    func title() -> String {
+        var total = 0
+        var i = 0
+        while i < 20 {
+            total += i
+            i += 1
+        }
+        return String(total)
+    }
+
+    struct ContentView: View {
+        var body: some View {
+            VStack {
+                Text(title())
+                Text(title())
+            }
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let limits = ResourceLimits(maximumSteps: 2000)
+    let result = evaluateRootView(compiled, limits: limits, stepQuantum: stepQuantum)
+    guard case .rendered(let view) = result.outcome else {
+        Issue.record("expected a view")
+        return
+    }
+    #expect(view == .verticalStack([.verbatimText("190"), .verbatimText("190")]))
+    #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
 @Test func infiniteLoopStopsAtTheStepLimit() {
     let limits = ResourceLimits(maximumSteps: 10_000)
     let result = runProgram(source: "var x = 0\nwhile true { x += 1 }", limits: limits)

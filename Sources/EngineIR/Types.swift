@@ -27,6 +27,7 @@ public final class StructField {
     public var type: TypeRef
     public let hasDefault: Bool
     public var defaultValue: Expr?
+    public var isPrivate = false
 
     public init(name: String, isMutable: Bool, type: TypeRef, hasDefault: Bool) {
         self.name = name

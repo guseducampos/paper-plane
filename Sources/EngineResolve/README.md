@@ -36,7 +36,7 @@ When several functions match by label, each is tried speculatively. A trial reco
 
 With `import SwiftUI`, a struct can conform to `View`. Its `var body: some View` is resolved by `ResolveViews.swift`, which accepts only view expressions, so anything else is a diagnostic rather than a guess. The type `some View` exists only as the result of `body`. Views cannot be stored or passed around yet, because Swift gives each one a different concrete type that the engine does not model.
 
-`Text` follows Swift's overloads: a direct string literal is a localized key, while a variable or a call is shown as written. Forms where Swift's choice is hard to match, such as `Text(isOn ? "a" : "b")`, are rejected. A `struct ContentView: View` also gets a generated `rootView` function, which the host calls to build the tree.
+`Text` follows Swift's overloads: a direct string literal is a localized key, while a variable, a member, or a call of a named function is shown as written. Forms where Swift's choice is hard to match, such as `Text(isOn ? "a" : "b")`, are rejected. A `struct ContentView: View` also gets a generated `rootView` function, which the host calls to build the tree.
 
 ### Operators
 

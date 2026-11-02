@@ -117,6 +117,7 @@ extension Resolver {
                     type: annotated ?? solver.fresh(),
                     hasDefault: initializer != nil || hasImplicitNil
                 )
+                field.isPrivate = hasModifier("private", node.modifiers)
                 structure.fields.append(field)
                 if let initializer {
                     pendingFieldDefaults.append(PendingFieldDefault(field: field, value: initializer))
@@ -247,13 +248,11 @@ extension Resolver {
             case .initializerDecl(let node):
                 declareInitializer(node, owner: owner)
             case .variableDecl(let node):
-                for binding in node.bindings {
-                    if let accessors = binding.accessorBlock {
-                        declareComputedProperty(binding, accessors: accessors, owner: owner)
-                    }
-                }
+                declareProperties(node, owner: owner)
             case .enumCaseDecl:
-                break
+                if case .structure = owner {
+                    report(.unsupportedSyntax, at: position(of: member), item: "enum case in a struct")
+                }
             default:
                 report(.unsupportedSyntax, at: position(of: member), item: "member declaration \(member.decl.kind)")
             }
@@ -270,6 +269,40 @@ extension Resolver {
         }
     }
 
+    private func hasModifier(_ name: String, _ modifiers: DeclModifierListSyntax) -> Bool {
+        modifiers.contains { $0.name.text == name }
+    }
+
+    private func applyAccess(_ modifiers: DeclModifierListSyntax, to function: FunctionDecl) {
+        function.isPrivate = hasModifier("private", modifiers)
+        function.isBelowInternalAccess = function.isPrivate || hasModifier("fileprivate", modifiers)
+    }
+
+    private func declareProperties(_ node: VariableDeclSyntax, owner: TypeRef) {
+        var isEnum = false
+        if case .enumeration = owner { isEnum = true }
+        if isEnum {
+            rejectUnsupportedModifiers(node.modifiers, allowing: [])
+            if !node.attributes.isEmpty {
+                report(.unsupportedSyntax, at: position(of: node), item: "attribute \(text(of: node.attributes))")
+            }
+        }
+        let computed = node.bindings.filter { $0.accessorBlock != nil }
+        if !computed.isEmpty, node.bindings.count > 1 {
+            report(.unsupportedSyntax, at: position(of: node), item: "computed property in a list of variables")
+        }
+        if !computed.isEmpty, node.bindingSpecifier.tokenKind != .keyword(.var) {
+            report(.unsupportedSyntax, at: position(of: node), item: "computed property declared with let", alternative: "use var")
+        }
+        for binding in node.bindings {
+            if let accessors = binding.accessorBlock {
+                declareComputedProperty(binding, accessors: accessors, owner: owner, modifiers: node.modifiers)
+            } else if isEnum {
+                report(.unsupportedSyntax, at: position(of: binding), item: "stored property in an enum")
+            }
+        }
+    }
+
     private func isMutating(_ modifiers: DeclModifierListSyntax) -> Bool {
         modifiers.contains { $0.name.text == "mutating" }
     }
@@ -280,6 +313,7 @@ extension Resolver {
         function.parent = nil
         rejectUnsupportedModifiers(node.modifiers, allowing: owner == nil ? [] : ["mutating"])
         rejectFunctionFeatures(node, at: at)
+        applyAccess(node.modifiers, to: function)
         allFunctions.append(function)
 
         let functionScope = Scope(parent: mainScope)
@@ -291,6 +325,9 @@ extension Resolver {
 
         rejectDuplicateSignature(of: function, owner: owner)
         if let owner {
+            if function.parameters.isEmpty, hasProperty(function.name, owner: owner) {
+                report(.ambiguous, at: at, item: "invalid redeclaration of '\(function.name)'")
+            }
             prepareSelf(of: function, owner: owner, isMutable: isMutating(node.modifiers), scope: functionScope)
             membersTable(of: owner)?.methods[function.name, default: []].append(function)
         } else {
@@ -379,6 +416,7 @@ extension Resolver {
         }
         rejectUnsupportedModifiers(node.modifiers, allowing: [])
         let function = FunctionDecl(name: "init", position: at)
+        applyAccess(node.modifiers, to: function)
         let functionScope = Scope(parent: mainScope)
         do {
             try fillSignature(of: function, node.signature.parameterClause, nil, scope: functionScope)
@@ -417,7 +455,8 @@ extension Resolver {
     private func declareComputedProperty(
         _ binding: PatternBindingSyntax,
         accessors: AccessorBlockSyntax,
-        owner: TypeRef
+        owner: TypeRef,
+        modifiers: DeclModifierListSyntax
     ) {
         let at = position(of: binding)
         guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self), let annotation = binding.typeAnnotation?.type else {
@@ -425,6 +464,7 @@ extension Resolver {
             return
         }
         let function = FunctionDecl(name: identifier.identifier.text, position: at)
+        applyAccess(modifiers, to: function)
         rejectRepeatedProperty(function.name, owner: owner, at: at)
         let functionScope = Scope(parent: mainScope)
         let isViewBody = isViewBody(function.name, annotation: annotation, owner: owner)
@@ -447,6 +487,9 @@ extension Resolver {
                 report(.unsupportedSyntax, at: at, item: "computed property setter or observer")
                 return
             }
+            if getter.effectSpecifiers != nil || getter.modifier != nil || !getter.attributes.isEmpty {
+                report(.unsupportedSyntax, at: at, item: "getter with effects or modifiers")
+            }
             statements = body.statements
         }
         deferredBodies.append(DeferredBody { [unowned self] in
@@ -459,13 +502,17 @@ extension Resolver {
     }
 
     private func rejectRepeatedProperty(_ name: String, owner: TypeRef, at: Int32) {
-        var isRepeated = membersTable(of: owner)?.computed[name] != nil
-        if case .structure(let structure) = owner, structure.fields.contains(where: { $0.name == name }) {
-            isRepeated = true
-        }
-        if isRepeated {
+        let repeatsMethod = membersTable(of: owner)?.methods[name]?.contains { $0.parameters.isEmpty } == true
+        if repeatsMethod || hasProperty(name, owner: owner) {
             report(.ambiguous, at: at, item: "invalid redeclaration of '\(name)'")
         }
+    }
+
+    private func hasProperty(_ name: String, owner: TypeRef) -> Bool {
+        if case .structure(let structure) = owner, structure.fields.contains(where: { $0.name == name }) {
+            return true
+        }
+        return membersTable(of: owner)?.computed[name] != nil
     }
 
     private func isViewBody(_ name: String, annotation: TypeSyntax, owner: TypeRef) -> Bool {

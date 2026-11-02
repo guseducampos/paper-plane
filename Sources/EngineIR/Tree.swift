@@ -42,6 +42,8 @@ public final class FunctionDecl {
     public var isStaticallyCallable = false
     public var delegatesInitialization = false
     public var selfReference: Variable?
+    public var isPrivate = false
+    public var isBelowInternalAccess = false
 
     public init(name: String, position: Int32) {
         self.name = name

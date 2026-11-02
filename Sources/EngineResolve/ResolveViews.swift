@@ -31,7 +31,7 @@ extension Resolver {
                 report(.typeMismatch, at: at, item: "a View needs var body: some View")
                 continue
             }
-            if body.result != .view, !solver.isPoisoned(body.result) {
+            if (body.result != .view && !solver.isPoisoned(body.result)) || body.isBelowInternalAccess {
                 report(.typeMismatch, at: at, item: "a View needs var body: some View")
             }
         }
@@ -42,7 +42,10 @@ extension Resolver {
               let table = members[ObjectIdentifier(structure)] else {
             return nil
         }
-        guard table.initializers.contains(where: { $0.parameters.allSatisfy { $0.defaultValue != nil } }) else {
+        let isCreatable = table.initializers.contains { initializer in
+            !initializer.isPrivate && initializer.parameters.allSatisfy { $0.defaultValue != nil }
+        }
+        guard isCreatable else {
             report(.wrongArguments, at: at, item: "\(rootViewName) needs an initializer with no arguments")
             return nil
         }

@@ -273,13 +273,25 @@ extension Resolver {
         return try valueMember(name, base: try expression(baseSyntax), at: at)
     }
 
+    func requireAccess(isPrivate: Bool, in owner: TypeRef, _ name: String, at: Int32) throws {
+        guard isPrivate else { return }
+        var function: FunctionDecl? = currentFunction
+        while let current = function {
+            if let selfVariable = current.selfVariable, solver.shallow(selfVariable.type) == owner { return }
+            function = current.parent
+        }
+        throw failure(.unsupportedMember, at: at, item: "private member \(name)")
+    }
+
     func valueMember(_ name: String, base: Expr, at: Int32) throws -> Expr {
         switch solver.shallow(base.type) {
         case .structure(let structure):
             if let index = structure.fields.firstIndex(where: { $0.name == name }) {
+                try requireAccess(isPrivate: structure.fields[index].isPrivate, in: .structure(structure), name, at: at)
                 return Expr(.field(base, index), type: structure.fields[index].type, position: at)
             }
             if let getter = members[ObjectIdentifier(structure)]?.computed[name] {
+                try requireAccess(isPrivate: getter.isPrivate, in: .structure(structure), name, at: at)
                 if getter.result == .view {
                     throw failure(.unsupportedMember, at: at, item: "reading body as a value", alternative: "use the view directly in a view builder")
                 }
@@ -291,6 +303,7 @@ extension Resolver {
             throw failure(.unknownName, at: at, item: "\(structure.name).\(name)")
         case .enumeration(let enumeration):
             if let getter = members[ObjectIdentifier(enumeration)]?.computed[name] {
+                try requireAccess(isPrivate: getter.isPrivate, in: .enumeration(enumeration), name, at: at)
                 return Expr(.call(getter, [base]), type: getter.result, position: at)
             }
             throw failure(.unknownName, at: at, item: "\(enumeration.name).\(name)")

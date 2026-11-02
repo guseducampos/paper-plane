@@ -820,5 +820,89 @@
     "code": "unsupportedSyntax",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "root-view-private-init.swift",
+    "code": "wrongArguments",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "private-field-read-outside.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "private-computed-read-outside.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "private-method-called-outside.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "private-field-in-memberwise-init.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "private-view-body.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "let-computed-property.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "mixed-stored-and-computed-binding.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "method-repeats-a-field.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "method-repeats-a-computed-property.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "enum-stored-property.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "enum-static-computed-property.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "enum-case-in-a-struct.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "getter-with-effects.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
   }
 ]

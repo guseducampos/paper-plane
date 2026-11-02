@@ -174,6 +174,14 @@ extension Resolver {
         }
         let function = try selectOverload(table.initializers, callArguments, name: "\(structure.name).init", at: at)
         let values = try applied(function, callArguments, at: at)
+        let usesPrivateMemberwise = !table.hasExplicitInitializer && !callArguments.items.isEmpty
+            && structure.fields.contains(where: \.isPrivate)
+        try requireAccess(
+            isPrivate: function.isPrivate || usesPrivateMemberwise,
+            in: .structure(structure),
+            "\(structure.name).init",
+            at: at
+        )
         if table.hasExplicitInitializer {
             return Expr(.call(function, values), type: .structure(structure), position: at)
         }
@@ -232,6 +240,7 @@ extension Resolver {
 
     private func method(_ overloads: [FunctionDecl], name: String, base: Expr, _ callArguments: CallArguments, at: Int32) throws -> Expr {
         let function = try selectOverload(overloads, callArguments, name: name, at: at)
+        try requireAccess(isPrivate: function.isPrivate, in: base.type, name, at: at)
         let values = try applied(function, callArguments, at: at)
         if function.isMutating {
             try requireMutable(base, at: at, item: "\(name) on an immutable value")
