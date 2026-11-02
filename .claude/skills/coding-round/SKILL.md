@@ -95,7 +95,7 @@ Settle every finding with a test, not by opinion. The test goes where the expect
 | A program should trap | A program in `Conformance/Trapping/` that prints first |
 | A program should be rejected | A program in `Conformance/Rejected/` with an `expectations.json` entry |
 | Crash, hang, leak or a limit not enforced | An engine test |
-| Wrong behavior after a pause | A program in an existing `Conformance/Accepted/<area>/` or in `Conformance/Trapping/`, which an engine test reruns pausing every 3 steps, or a new engine test for a specific pause point. Pauses only happen at calls and backward jumps, so the program needs at least three of them before the suspect point. |
+| Wrong behavior after a pause | A program in an existing `Conformance/Accepted/<area>/` or in `Conformance/Trapping/`, which an engine test reruns at quantums 1 and 3, or a new engine test for a specific pause point. Pauses only happen at calls and backward jumps, so the program needs a loop iteration or a second call right at the suspect point. |
 | Slower code | The benchmarks, using the threshold in `Benchmarks/README.md` |
 
 Read the failure before trusting it. A finding is confirmed only when the test fails for the reason the finding gives. An `Accepted` or `Trapping` program that does not compile with `swiftc`, an engine rejection of something out of scope, or a wrong `expectations.json` entry confirms nothing, so correct the test and run it again. For a finding that the engine accepts invalid Swift, the program is meant not to compile, so it belongs in `Rejected/`.

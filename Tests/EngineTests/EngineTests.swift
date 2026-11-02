@@ -35,26 +35,40 @@ private func describe(_ outcome: RunOutcome) -> String {
     }
 }
 
-@Test(arguments: corpusPrograms("Accepted") + corpusPrograms("Trapping"))
-func pausingEveryFewStepsDoesNotChangeTheRun(program: URL) throws {
+@Test(arguments: corpusPrograms("Accepted") + corpusPrograms("Trapping"), [1, 3])
+func pausingDoesNotChangeTheRun(program: URL, stepQuantum: Int) throws {
     let source = try load(program)
     let whole = runProgram(source: source)
-    let sliced = runProgram(source: source, stepQuantum: 3)
+    let sliced = runProgram(source: source, stepQuantum: stepQuantum)
     #expect(whole.output == sliced.output, "\(program.lastPathComponent)")
     #expect(describe(whole.outcome) == describe(sliced.outcome), "\(program.lastPathComponent)")
 }
 
-@Test(arguments: [0, 1, 2])
-func smallestStepQuantumsMakeProgressThroughCalls(stepQuantum: Int) {
+@Test(arguments: [-1, 0, 1, 2])
+func smallestStepQuantumsRunEachCallOnce(stepQuantum: Int) {
     let source = """
-    func f() -> Int { 1 }
-    let g = { 2 }
+    func f() -> Int { print("f"); return 1 }
+    let g = { () -> Int in print("g"); return 2 }
     print(f() + g() + f())
     """
     let limits = ResourceLimits(maximumSteps: 1000)
     let result = runProgram(source: source, limits: limits, stepQuantum: stepQuantum)
     #expect(describe(result.outcome) == "completed")
-    #expect(result.output == "4\n")
+    #expect(result.output == "f\ng\nf\n4\n")
+}
+
+@Test(arguments: [-1, 0, 1, 3, Int.max])
+func stepLimitStopsAProgramAtAnyStepQuantum(stepQuantum: Int) {
+    let source = """
+    func f() {}
+    var i = 0
+    while i < 600 { f(); i += 1 }
+    print(i)
+    """
+    let limits = ResourceLimits(maximumSteps: 1000)
+    let result = runProgram(source: source, limits: limits, stepQuantum: stepQuantum)
+    #expect(describe(result.outcome).contains("step limit"), "\(describe(result.outcome))")
+    #expect(result.output.isEmpty)
 }
 
 @Test func infiniteLoopStopsAtTheStepLimit() {

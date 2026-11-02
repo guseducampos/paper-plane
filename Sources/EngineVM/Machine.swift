@@ -406,7 +406,7 @@ public final class Machine {
                     budget &-= 1
                     if budget <= 0 {
                         pc += distance
-                        return pauseOrTrap(budget: initialBudget, offset: pc - codeBase, function: function, stepQuantum: stepQuantum)
+                        return pauseOrTrap(stepsSpent: initialBudget &- budget, offset: pc - codeBase, function: function, stepQuantum: stepQuantum)
                     }
                 }
                 pc += distance
@@ -421,7 +421,7 @@ public final class Machine {
                     budget &-= 1
                     if budget <= 0 {
                         pc += Int(Int16(bitPattern: instruction.c))
-                        return pauseOrTrap(budget: initialBudget, offset: pc - codeBase, function: function, stepQuantum: stepQuantum)
+                        return pauseOrTrap(stepsSpent: initialBudget &- budget, offset: pc - codeBase, function: function, stepQuantum: stepQuantum)
                     }
                     pc += Int(Int16(bitPattern: instruction.c))
                 }
@@ -430,7 +430,7 @@ public final class Machine {
                 budget &-= 1
                 if budget < 0 {
                     pc -= 1
-                    return pauseOrTrap(budget: initialBudget, offset: pc - codeBase, function: function, stepQuantum: stepQuantum)
+                    return pauseOrTrap(stepsSpent: initialBudget, offset: pc - codeBase, function: function, stepQuantum: stepQuantum)
                 }
                 if let reason = enterCall(a, b, c) {
                     return trapped(reason, function: function, offset: pc - codeBase - 1)
@@ -439,7 +439,7 @@ public final class Machine {
                 budget &-= 1
                 if budget < 0 {
                     pc -= 1
-                    return pauseOrTrap(budget: initialBudget, offset: pc - codeBase, function: function, stepQuantum: stepQuantum)
+                    return pauseOrTrap(stepsSpent: initialBudget, offset: pc - codeBase, function: function, stepQuantum: stepQuantum)
                 }
                 let closure = storagePointer(refs[a])
                 let callee = Int(closure.pointee.function)
@@ -813,8 +813,8 @@ public final class Machine {
         }
     }
 
-    private func pauseOrTrap(budget: Int, offset: Int, function: Int, stepQuantum: Int) -> MachineStatus {
-        stepsUsed += budget
+    private func pauseOrTrap(stepsSpent: Int, offset: Int, function: Int, stepQuantum: Int) -> MachineStatus {
+        stepsUsed += stepsSpent
         if stepsUsed >= limits.maximumSteps {
             return trapped(.stepLimitExceeded, function: function, offset: offset)
         }

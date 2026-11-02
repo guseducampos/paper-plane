@@ -10,8 +10,8 @@ A Swift Testing target, run with `swift test --filter EngineTests`.
 
 ```mermaid
 flowchart TD
-    corpus["Conformance/Accepted programs"] --> leaks["No heap objects left after running"]
-    corpus --> resume["Same output when paused every 3 steps"]
+    corpus["Accepted and trapping programs"] --> leaks["No heap objects left after running"]
+    corpus --> resume["Same output and outcome when paused at quantums 1 and 3"]
     hostile["Generated hostile source"] --> reject["Rejected, never a crash or hang"]
     limits["Runaway programs"] --> trap["Stopped by a limit with the right reason"]
     errors["Broken programs"] --> reported["All diagnostics reported with lines"]
@@ -20,7 +20,7 @@ flowchart TD
 | Group | Examples |
 |---|---|
 | Heap | Every accepted program ends with zero live objects, except `self-referencing-closure.swift`, which forms a real cycle |
-| Resume | Pausing every 3 steps across accepted and trapping programs changes neither output nor outcome. Quantums 0 to 2 get through calls |
+| Resume | Pausing at quantums 1 and 3 across accepted and trapping programs changes neither output nor outcome. Quantums from -1 to 2 run each call once, and the step limit stops a program at any quantum |
 | Limits | Infinite loops, unbounded recursion, allocation, string growth and printed output |
 | Caller stack | Compiling deep source from a 64 KB thread, which overflows without the compile thread |
 | Hostile input | Operator chains, postfix chains, deep nesting, long `else if` chains, bracket nests, types and defaults that expand exponentially |
