@@ -23,7 +23,7 @@ Write a short plan and show it in your reply:
 - New Swift behavior: add programs to `Conformance/Accepted/<area>/`.
 - New traps: add programs to `Conformance/Trapping/`. Each must print before it traps.
 - Rejected variants: add them to `Conformance/Rejected/` and `expectations.json`.
-- Crashes, hangs, leaks, limits and pausing: add a test in `Tests/EngineTests`.
+- Crashes, hangs, leaks, limits and specific pause points: add a test in `Tests/EngineTests`.
 
 Run them and see them fail for the expected reason. A test that has never failed proves nothing.
 
@@ -95,17 +95,17 @@ Settle every finding with a test, not by opinion. The test goes where the expect
 | A program should trap | A program in `Conformance/Trapping/` that prints first |
 | A program should be rejected | A program in `Conformance/Rejected/` with an `expectations.json` entry |
 | Crash, hang, leak or a limit not enforced | An engine test |
-| Wrong behavior after a pause | A program in `Conformance/Accepted/<area>/`, which an engine test reruns pausing every 3 steps, or a new engine test for traps and specific pause points |
+| Wrong behavior after a pause | A program in an existing `Conformance/Accepted/<area>/` or in `Conformance/Trapping/`, which an engine test reruns pausing every 3 steps, or a new engine test for a specific pause point. Pauses only happen at calls and backward jumps, so the program needs at least three of them before the suspect point. |
 | Slower code | The benchmarks, using the threshold in `Benchmarks/README.md` |
 
-Read the failure before trusting it. A finding is confirmed only when the test fails for the reason the finding gives. A program that does not compile with `swiftc`, an engine rejection of something out of scope, or a wrong `expectations.json` entry confirms nothing, so correct the test and run it again.
+Read the failure before trusting it. A finding is confirmed only when the test fails for the reason the finding gives. An `Accepted` or `Trapping` program that does not compile with `swiftc`, an engine rejection of something out of scope, or a wrong `expectations.json` entry confirms nothing, so correct the test and run it again. For a finding that the engine accepts invalid Swift, the program is meant not to compile, so it belongs in `Rejected/`.
 
 If the test passes, dismiss the finding, and keep the test when it covers something new. Never put a program directly in `Conformance/`, because the harness does not scan that folder and it would pass without running.
 
 | Anything else | Action |
 |---|---|
 | Rule broken, nothing to run | Read the rule and decide. |
-| Bug with no way to test it | Trace the path through the code yourself and decide. A fix without a test breaks the bug-fix rule in `AGENTS.md`, so try to make the behavior testable first, and if you cannot, name the exception in your report. |
+| Bug with no way to test it | Trace the path through the code yourself, decide, and follow the bug-fix rule in `AGENTS.md`. |
 | Claim marked `cannot tell` | Add a test or run a check that settles it. |
 | Improvement | Take it if it is small and clearly better. Otherwise list it in your report. |
 
@@ -113,7 +113,7 @@ If the test passes, dismiss the finding, and keep the test when it covers someth
 
 Fix confirmed findings in new commits, and rerun the checks from step 4 that apply.
 
-Start another review, with a new reviewer, after every batch of fixes, because fixes can add bugs. Give it the fix range, and list the fixes as claims. Stop when a review finds no confirmed bug, or after three reviews in a round, and report what is still open.
+Start another review, with a new reviewer, after every batch of fixes, because fixes can add bugs. Give it the fix range, and list the fixes as claims. Stop when a review leads to no fixes, or after three reviews in a round, and report what is still open, including any fixes no review has read.
 
 ## 9. Learn
 

@@ -20,7 +20,7 @@ flowchart TD
 | Group | Examples |
 |---|---|
 | Heap | Every accepted program ends with zero live objects, except `self-referencing-closure.swift`, which forms a real cycle |
-| Resume | Pausing every 3 steps across the whole corpus changes nothing |
+| Resume | Pausing every 3 steps across accepted and trapping programs changes neither output nor outcome. Quantums 0 to 2 get through calls |
 | Limits | Infinite loops, unbounded recursion, allocation, string growth and printed output |
 | Caller stack | Compiling deep source from a 64 KB thread, which overflows without the compile thread |
 | Hostile input | Operator chains, postfix chains, deep nesting, long `else if` chains, bracket nests, types and defaults that expand exponentially |

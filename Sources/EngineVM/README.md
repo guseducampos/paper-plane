@@ -24,7 +24,7 @@ stateDiagram-v2
 
 `run` is one loop over a `switch` on the opcode, using raw pointers for the program counter and both register banks. Frames live on the heap, not the Swift stack, so a recursive program cannot overflow the host, and pausing is just returning from `run`. The saved state is enough to continue from the same instruction, which is what `await` will build on.
 
-Steps are counted on calls and backward jumps, not on every instruction, so the check costs almost nothing in straight-line code.
+Steps are counted on calls and backward jumps, not on every instruction, so the check costs almost nothing in straight-line code. It also means a pause only happens at those points. A call checks the budget before spending it, so even a quantum of 1 gets through calls, and a quantum below 1 counts as 1.
 
 ### Memory
 

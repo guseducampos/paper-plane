@@ -27,12 +27,34 @@ func acceptedProgramsLeakNoHeapObjects(program: URL) throws {
     #expect(report == LeakReport(liveObjects: 0, liveBytes: 0), "\(program.lastPathComponent)")
 }
 
-@Test(arguments: corpusPrograms("Accepted"))
-func pausingEveryFewStepsDoesNotChangeOutput(program: URL) throws {
+private func describe(_ outcome: RunOutcome) -> String {
+    switch outcome {
+    case .completed: "completed"
+    case .trapped(let trap): "trapped on line \(trap.line): \(trap.reason)"
+    case .rejected(let diagnostics): "rejected with \(diagnostics.count) diagnostics"
+    }
+}
+
+@Test(arguments: corpusPrograms("Accepted") + corpusPrograms("Trapping"))
+func pausingEveryFewStepsDoesNotChangeTheRun(program: URL) throws {
     let source = try load(program)
     let whole = runProgram(source: source)
     let sliced = runProgram(source: source, stepQuantum: 3)
     #expect(whole.output == sliced.output, "\(program.lastPathComponent)")
+    #expect(describe(whole.outcome) == describe(sliced.outcome), "\(program.lastPathComponent)")
+}
+
+@Test(arguments: [0, 1, 2])
+func smallestStepQuantumsMakeProgressThroughCalls(stepQuantum: Int) {
+    let source = """
+    func f() -> Int { 1 }
+    let g = { 2 }
+    print(f() + g() + f())
+    """
+    let limits = ResourceLimits(maximumSteps: 1000)
+    let result = runProgram(source: source, limits: limits, stepQuantum: stepQuantum)
+    #expect(describe(result.outcome) == "completed")
+    #expect(result.output == "4\n")
 }
 
 @Test func infiniteLoopStopsAtTheStepLimit() {

@@ -93,7 +93,7 @@ Generated code is brand-neutral and uses semantic values such as `.font(.title2)
 - New language or API support starts with a failing conformance program.
 - A feature is done when its conformance programs pass and every unsupported variant has a test for its diagnostic.
 - Check behavior against `swiftc` through this suite. To compare a program, add it to the matching folder under `Conformance/` and run `swift test`, instead of running `swiftc` by hand in a script or an agent. The harness compiles, runs, caches and compares deterministically, and the check stays in the repo.
-- Every bug fix adds a conformance program or engine test that fails without the fix.
+- Every bug fix adds a conformance program or engine test that fails without the fix. If the behavior cannot be tested, try to make it testable, and otherwise name the exception in the report to the user.
 - Report the commands run and their results.
 
 ## Gotchas

@@ -210,7 +210,7 @@ public final class Machine {
         var pc = codeBase + savedOffset
         var raw = rawStack + frame.rawBase
         var refs = refStack + frame.refBase
-        var budget = min(stepQuantum, limits.maximumSteps - stepsUsed)
+        var budget = min(max(stepQuantum, 1), limits.maximumSteps - stepsUsed)
         let initialBudget = budget
 
         @inline(__always)
@@ -422,20 +422,20 @@ public final class Machine {
                 }
 
             case .call:
-                budget &-= 1
                 if budget <= 0 {
                     pc -= 1
                     return pauseOrTrap(budget: initialBudget, offset: pc - codeBase, function: function, stepQuantum: stepQuantum)
                 }
+                budget &-= 1
                 if let reason = enterCall(a, b, c) {
                     return trapped(reason, function: function, offset: pc - codeBase - 1)
                 }
             case .callClosure:
-                budget &-= 1
                 if budget <= 0 {
                     pc -= 1
                     return pauseOrTrap(budget: initialBudget, offset: pc - codeBase, function: function, stepQuantum: stepQuantum)
                 }
+                budget &-= 1
                 let closure = storagePointer(refs[a])
                 let callee = Int(closure.pointee.function)
                 if let reason = enterCall(callee, b, c) {
