@@ -1198,5 +1198,11 @@
     "code": "unsupportedMember",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "value-named-on-another-type.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": false
   }
 ]
