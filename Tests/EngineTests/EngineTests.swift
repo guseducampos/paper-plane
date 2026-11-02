@@ -70,16 +70,23 @@ func stepLimitStopsAForLoopAtAnyStepQuantum(stepQuantum: Int) {
     #expect(result.output.isEmpty)
 }
 
-@Test(arguments: [-1, 0, 1, 3])
-func stepLimitStopsAtTheSamePointAtAnyStepQuantum(stepQuantum: Int) {
+@Test(arguments: ["f()", "g()"], [-1, 0, 1, 3, 4, 5])
+func stepLimitStopsAtTheSamePointAtAnyStepQuantum(call: String, stepQuantum: Int) {
     let source = """
     func f() {}
+    let g = {}
     var i = 0
-    while true { print(i); f(); f(); i += 1 }
+    while true {
+        print(i)
+        \(call)
+        \(call)
+        i += 1
+    }
     """
     let limits = ResourceLimits(maximumSteps: 100)
     let whole = runProgram(source: source, limits: limits)
     let sliced = runProgram(source: source, limits: limits, stepQuantum: stepQuantum)
+    #expect(describe(whole.outcome).contains("step limit"), "\(describe(whole.outcome))")
     #expect(whole.output == sliced.output)
     #expect(describe(whole.outcome) == describe(sliced.outcome))
 }

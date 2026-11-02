@@ -8,7 +8,7 @@ swift build -c release
 .build/release/dui bench Benchmarks/vm-loop-and-recursion.swift
 ```
 
-Run each command five times and take the middle result, because one run is not reliable. Compile time moved about 10% between runs, from 3.28 to 3.80 ms, and VM time about 4%.
+Run each command five times and take the middle result, because one run is not reliable. Single compile runs moved about 15%, from 3.28 to 3.80 ms, and the middle of five runs about 9%, from 3.33 to 3.63 ms. VM time moved about 4%. Thresholds apply to the middle of five runs.
 
 | Program | Measures | Baseline on an M1 Pro | Slower when above | Target |
 |---|---|---|---|---|
