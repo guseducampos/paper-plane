@@ -1564,5 +1564,29 @@
     "code": "unknownName",
     "line": 9,
     "swiftcAccepts": true
+  },
+  {
+    "file": "state-view-created-in-a-field-default.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "state-view-created-in-an-initializer.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "state-view-created-in-an-action.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "binding-view-created-in-an-argument.swift",
+    "code": "unsupportedSyntax",
+    "line": 17,
+    "swiftcAccepts": true
   }
 ]

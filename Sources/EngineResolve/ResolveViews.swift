@@ -31,7 +31,7 @@ extension Resolver {
 
     func stateSlot(_ field: StructField, in structure: StructDecl, defaultValue: Expr) -> Expr {
         let boxes = structure.fields.filter(\.isStateBox)
-        let index = boxes.firstIndex { $0 === field } ?? 0
+        let index = boxes.firstIndex { $0 === field } ?? boxes.count
         return Expr(.stateSlot(index: index, defaultValue: defaultValue), type: field.type, position: defaultValue.position)
     }
 

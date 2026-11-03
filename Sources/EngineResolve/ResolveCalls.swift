@@ -188,7 +188,7 @@ extension Resolver {
         isBuildingView = false
         defer { isBuildingView = isCreatedByABuilder }
         if structure.fields.contains(where: \.isStateBox), !isCreatedByABuilder {
-            throw failure(.unsupportedSyntax, at: at, item: "creating a view with @State", alternative: "the host creates \(structure.name)")
+            throw failure(.unsupportedSyntax, at: at, item: "creating a view with @State or @Binding here", alternative: "write \(structure.name) directly in a view builder")
         }
         let candidates = visibleOverloads(table.initializers, in: .structure(structure))
         let function = try selectOverload(candidates, callArguments, name: "\(structure.name).init", at: at)
