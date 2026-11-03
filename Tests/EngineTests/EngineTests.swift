@@ -538,6 +538,56 @@ private func rootOutcome(_ body: String) -> ViewOutcome? {
     #expect(outcome.flatMap(trapReason)?.contains("view tree") == true)
 }
 
+@Test func aTreeTrapLeaksNothing() throws {
+    let source = """
+    import SwiftUI
+
+    struct Nest: View {
+        let depth: Int
+
+        var body: some View {
+            if depth > 0 {
+                VStack {
+                    Button("Tap") { }
+                    Nest(depth: depth - 1)
+                }
+            } else {
+                Text("end")
+            }
+        }
+    }
+
+    struct ContentView: View {
+        var body: some View { Nest(depth: 500) }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let result = evaluateRootView(compiled)
+    #expect(trapReason(result.outcome)?.contains("view tree") == true)
+    #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func tooManyConditionsAreRejected() {
+    let conditions = Array(repeating: "a", count: 65).joined(separator: ", ")
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        let a = true
+        var body: some View {
+            if \(conditions) { Text("x") }
+        }
+    }
+    """
+    guard case .rejected = compileProgram(source: source) else {
+        Issue.record("expected a rejection")
+        return
+    }
+}
+
 @Test func aVeryWideViewTreeTraps() {
     let outcome = rootOutcome("""
     struct Wide: View {

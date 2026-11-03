@@ -26,9 +26,11 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - The ±1e9 view number limit is defined in both `EngineResolve` and `EngineVM`.
 - The interpolation bridge has a `default: break` that the resolver makes unreachable.
 - Action numbers are positions in the tree, so a stale closure could run the wrong action when `if` changes the tree's shape.
-- `-1` and `-2` mark interpolation nodes, and are defined in two targets.
-- `renderText` and `renderView` have default cases that are unreachable by construction, which a bug would turn into blank text.
-- Child view `body` runs immediately. A view that reaches itself through `NavigationLink` or `contextMenu` traps at the call depth limit, though Swift would run it lazily, and `dui check` still passes it.
+- `-1`, `-2` and `-3` mark interpolation and conditional nodes, and are defined in two targets.
+- A view tree trap reports line 0, so an agent gets no location.
+- `renderText` has a default case that is unreachable by construction, which a bug would turn into blank text.
+- Child view `body` runs immediately. A view that reaches itself through `NavigationLink` or `contextMenu` traps at the call depth limit, though Swift would run it lazily.
+- `dui check` passes programs that always trap: trees over the view limits, and a `Button` inside a child of a `Button`.
 - `.animation` on `Text` uses the `View` overload, where Swift uses the `Equatable` one. They differ in when they animate, so check it once programs have state.
 - `.frame(maxWidth: .infinity)` needs an exception once `.infinity` is bridged.
 

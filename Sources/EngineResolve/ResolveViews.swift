@@ -117,7 +117,7 @@ extension Resolver {
         guard viewStructs[ObjectIdentifier(structure)] != nil else { return false }
         let states = stateVariables[ObjectIdentifier(structure)]
         let isStateStorage = name.hasPrefix("_") && states?[String(name.dropFirst())] != nil
-        return swiftUIViewMemberNames.contains(name) || isStateStorage
+        return swiftUIViewMemberNames.contains(name) || isStateStorage || name == "Body"
     }
 
     func checkViewConformances() {
@@ -211,6 +211,9 @@ extension Resolver {
         defer { viewDepth -= 1 }
         guard viewDepth <= maximumViewDepth else {
             throw failure(.unsupportedSyntax, at: at, item: "view expression is nested too deeply")
+        }
+        guard syntax.conditions.count <= maximumConditions else {
+            throw failure(.unsupportedSyntax, at: at, item: "too many conditions in an if")
         }
         var condition: Expr?
         for element in syntax.conditions {
@@ -560,6 +563,7 @@ private let maximumViewDepth = 128
 private let interpolationAPI = -1
 private let stringPartAPI = -2
 private let conditionalAPI = -3
+private let maximumConditions = 64
 private let childViewTypePrefix = "struct:"
 private let shapeStyleColorType = "ShapeStyleColor"
 private let maximumViewNumber = 1e9

@@ -822,6 +822,55 @@ private struct LinkProbe: View {
 }
 
 @MainActor
+@Test("Trees near the limits draw", arguments: [
+    """
+    struct Nest: View {
+        let depth: Int
+
+        var body: some View {
+            if depth > 0 {
+                Nest(depth: depth - 1).padding(1)
+            } else {
+                Text("end")
+            }
+        }
+    }
+
+    struct ContentView: View {
+        var body: some View { Nest(depth: 60) }
+    }
+    """,
+    """
+    struct Wide: View {
+        let n: Int
+
+        var body: some View {
+            if n > 0 {
+                VStack {
+                    Wide(n: n - 1)
+                    Wide(n: n - 1)
+                }
+            } else {
+                Text("x")
+            }
+        }
+    }
+
+    struct ContentView: View {
+        var body: some View { Wide(n: 12) }
+    }
+    """,
+])
+func treesNearTheLimitsDraw(program: String) throws {
+    guard case .compiled(let compiled) = compileProgram(source: "import SwiftUI\n" + program),
+          case .rendered(let view) = evaluateRootView(compiled).outcome else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    #expect(snapshotPNG(of: InterpretedView(node: view), inFixedSize: CGSize(width: 400, height: 400)) != nil)
+}
+
+@MainActor
 @Test("A child view named Text keeps its content")
 func aChildViewNamedTextKeepsItsContent() throws {
     let source = """

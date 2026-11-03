@@ -1498,5 +1498,11 @@
     "code": "unsupportedSyntax",
     "line": 8,
     "swiftcAccepts": true
+  },
+  {
+    "file": "struct-named-body.swift",
+    "code": "ambiguous",
+    "line": 8,
+    "swiftcAccepts": false
   }
 ]
