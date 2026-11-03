@@ -1522,5 +1522,47 @@
     "code": "typeMismatch",
     "line": 15,
     "swiftcAccepts": false
+  },
+  {
+    "file": "state-view-created-in-an-argument.swift",
+    "code": "unsupportedSyntax",
+    "line": 16,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "state-view-created-in-a-closure-argument.swift",
+    "code": "unsupportedSyntax",
+    "line": 15,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "binding-attribute-of-a-user-type.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "binding-let.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "binding-with-an-initializer-in-the-view.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "binding-in-a-plain-struct.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "binding-from-a-constant.swift",
+    "code": "unknownName",
+    "line": 9,
+    "swiftcAccepts": true
   }
 ]

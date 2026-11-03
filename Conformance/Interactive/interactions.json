@@ -19,5 +19,7 @@
   {"file": "child-state-resets-when-removed.swift", "presses": [1, 0, 0, 1]},
   {"file": "binding-writes-to-the-parent.swift", "presses": [0, 0]},
   {"file": "binding-through-two-levels.swift", "presses": [0, 0]},
-  {"file": "state-through-a-returned-self.swift", "presses": [0, 0]}
+  {"file": "state-through-a-returned-self.swift", "presses": [0, 0]},
+  {"file": "binding-with-mutating-calls.swift", "presses": [0, 0]},
+  {"file": "state-written-through-a-returned-self.swift", "presses": [0]}
 ]

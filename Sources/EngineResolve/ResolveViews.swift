@@ -24,8 +24,9 @@ extension Resolver {
     }
 
     func isStateDeclaration(_ node: VariableDeclSyntax) -> Bool {
-        guard importsSwiftUI, node.attributes.count == 1, structs["State"] == nil, enums["State"] == nil else { return false }
-        return text(of: node.attributes) == "@State" || text(of: node.attributes) == "@Binding"
+        guard importsSwiftUI, node.attributes.count == 1 else { return false }
+        let wrapper = String(text(of: node.attributes).dropFirst())
+        return (wrapper == "State" || wrapper == "Binding") && structs[wrapper] == nil && enums[wrapper] == nil
     }
 
     func stateSlot(_ field: StructField, in structure: StructDecl, defaultValue: Expr) -> Expr {

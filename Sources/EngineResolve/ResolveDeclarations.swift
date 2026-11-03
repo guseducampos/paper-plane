@@ -447,7 +447,7 @@ extension Resolver {
             report(.unsupportedSyntax, at: at, item: "initializer with effects, attributes or generics")
         }
         if structure.fields.contains(where: \.isStateBox) {
-            report(.unsupportedSyntax, at: at, item: "initializer in a view with @State")
+            report(.unsupportedSyntax, at: at, item: "initializer in a view with @State or @Binding")
         }
         let function = FunctionDecl(name: "init", position: at)
         applyAccess(node.modifiers, to: function)

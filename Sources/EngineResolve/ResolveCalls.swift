@@ -184,7 +184,10 @@ extension Resolver {
         guard let table = members[ObjectIdentifier(structure)] else {
             throw failure(.unknownName, at: at, item: structure.name)
         }
-        if structure.fields.contains(where: \.isStateBox), !isBuildingView {
+        let isCreatedByABuilder = isBuildingView
+        isBuildingView = false
+        defer { isBuildingView = isCreatedByABuilder }
+        if structure.fields.contains(where: \.isStateBox), !isCreatedByABuilder {
             throw failure(.unsupportedSyntax, at: at, item: "creating a view with @State", alternative: "the host creates \(structure.name)")
         }
         let candidates = visibleOverloads(table.initializers, in: .structure(structure))

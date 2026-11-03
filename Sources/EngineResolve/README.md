@@ -52,7 +52,7 @@ A struct conforming to `View` can be used inside a view builder. Each use is a s
 
 ### State and interpolation
 
-`@State` and `@Binding` fields hold a reference to a box, and reading one goes through `.stateValue`, so writes work from a non-mutating `body`. `$name` is that reference itself, which is all a binding needs. A `.stateSlot` default asks the VM for the box at this view's position, and evaluates the default only the first time. A view with state can only be created in a view builder, and `@State` cannot be passed as an argument. A generated `rootSetup` function creates `ContentView` once, after top-level code.
+`@State` and `@Binding` fields hold a reference to a box, and reading one goes through `.stateValue`, so writes work from a non-mutating `body`. `$name` is that reference itself, which is all a binding needs. A `.stateSlot` default asks the VM for the box at this view's position, and evaluates the default only the first time. A view with state can only be created directly in a view builder, not inside another view's arguments, because each view position needs its own site, and `@State` cannot be passed as an argument. A generated `rootSetup` function creates `ContentView` once, after top-level code.
 
 An interpolated literal for a `LocalizedStringKey` parameter becomes a view node of parts, and the bridge rebuilds a real `LocalizedStringKey.StringInterpolation`, so formatting matches Swift. Only `Int`, `Double` and `String` parts are accepted.
 
