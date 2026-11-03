@@ -68,8 +68,10 @@ final class LayoutTable {
 
     func canHoldNilReference(_ type: TypeRef) -> Bool {
         switch program.resolved(type) {
-        case .optional, .enumeration:
+        case .optional:
             return true
+        case .enumeration:
+            return layout(of: type).ref > 0
         case .structure(let declaration):
             if let known = nilableStructs[declaration] { return known }
             nilableStructs[declaration] = false

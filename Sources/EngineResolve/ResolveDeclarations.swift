@@ -332,6 +332,10 @@ extension Resolver {
         allFunctions.append(function)
 
         let functionScope = Scope(parent: mainScope)
+        if case .structure(let structure)? = owner {
+            fieldDefaultOwner = structure
+        }
+        defer { fieldDefaultOwner = nil }
         do {
             try fillSignature(of: function, node.signature.parameterClause, node.signature.returnClause, scope: functionScope)
         } catch {

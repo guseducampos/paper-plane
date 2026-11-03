@@ -35,6 +35,11 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 - `dui bench` ignores how the run ended, and counts one line too many.
 
+## Invalid Swift still accepted
+
+- `if let name` shorthand and an enum used as a member base skip the check that a `View` member or `@State` storage shadows a global.
+- A parameter default can use a member declared later in the struct, where the member is not known yet.
+
 ## Valid Swift still refused
 
 - `Text("\(x, specifier: "%.1f")")` and `Text("on: \(flag)")`, both common, and `Label("a", systemImage: "star")`.

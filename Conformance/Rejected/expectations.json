@@ -1462,5 +1462,11 @@
     "code": "ambiguous",
     "line": 4,
     "swiftcAccepts": false
+  },
+  {
+    "file": "parameter-default-names-a-member.swift",
+    "code": "ambiguous",
+    "line": 5,
+    "swiftcAccepts": false
   }
 ]
