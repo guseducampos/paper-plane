@@ -202,6 +202,7 @@ public struct ResolvedProgram {
     public let rootView: FunctionDecl?
     public let actionInvoker: FunctionDecl?
     public let rootSetup: FunctionDecl?
+    public let buttonAPIs: Set<Int>
 
     public init(
         main: FunctionDecl,
@@ -209,7 +210,8 @@ public struct ResolvedProgram {
         typeBindings: [TypeRef?],
         rootView: FunctionDecl?,
         actionInvoker: FunctionDecl?,
-        rootSetup: FunctionDecl?
+        rootSetup: FunctionDecl?,
+        buttonAPIs: Set<Int>
     ) {
         self.main = main
         self.functions = functions
@@ -217,6 +219,7 @@ public struct ResolvedProgram {
         self.rootView = rootView
         self.actionInvoker = actionInvoker
         self.rootSetup = rootSetup
+        self.buttonAPIs = buttonAPIs
     }
 
     public func resolved(_ type: TypeRef) -> TypeRef {

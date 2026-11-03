@@ -136,7 +136,7 @@ final class Resolver {
             deferredBodies[index].run()
             index += 1
         }
-        return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup)
+        return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []))
     }
 
     func report(_ code: DiagnosticCode, at position: Int32, item: String, alternative: String? = nil) {

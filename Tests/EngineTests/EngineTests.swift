@@ -507,6 +507,90 @@ func aGlobalReadBeforeItsInitializationTraps(source: String) {
     #expect(ContinuousClock.now - start < .seconds(3))
 }
 
+private func rootOutcome(_ body: String) -> ViewOutcome? {
+    let source = """
+    import SwiftUI
+
+    \(body)
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source) else { return nil }
+    return evaluateRootView(compiled).outcome
+}
+
+@Test func aVeryDeepViewTreeTraps() {
+    let outcome = rootOutcome("""
+    struct Nest: View {
+        let depth: Int
+
+        var body: some View {
+            if depth > 0 {
+                Nest(depth: depth - 1)
+            } else {
+                Text("end")
+            }
+        }
+    }
+
+    struct ContentView: View {
+        var body: some View { Nest(depth: 90000) }
+    }
+    """)
+    #expect(outcome.flatMap(trapReason)?.contains("view tree") == true)
+}
+
+@Test func aVeryWideViewTreeTraps() {
+    let outcome = rootOutcome("""
+    struct Wide: View {
+        let n: Int
+
+        var body: some View {
+            if n > 0 {
+                VStack {
+                    Wide(n: n - 1)
+                    Wide(n: n - 1)
+                }
+            } else {
+                Text("x")
+            }
+        }
+    }
+
+    struct ContentView: View {
+        var body: some View { Wide(n: 20) }
+    }
+    """)
+    #expect(outcome.flatMap(trapReason)?.contains("view tree") == true)
+}
+
+@Test func aButtonInsideAChildOfAButtonTraps() {
+    let outcome = rootOutcome("""
+    struct Inner: View {
+        var body: some View { Button("Inner") { } }
+    }
+
+    struct ContentView: View {
+        var body: some View {
+            Button(action: { }) { Inner() }
+        }
+    }
+    """)
+    #expect(outcome.flatMap(trapReason)?.contains("Button") == true)
+}
+
+@Test func aLongElseIfChainIsRejectedOrBuilt() {
+    var chain = "if value == 0 { Text(\"0\") }"
+    for index in 1...200 {
+        chain += " else if value == \(index) { Text(\"\(index)\") }"
+    }
+    let outcome = rootOutcome("""
+    struct ContentView: View {
+        let value = 3
+        var body: some View { \(chain) }
+    }
+    """)
+    #expect(outcome == nil)
+}
+
 @Test func aViewContainingItselfTraps() throws {
     let source = """
     import SwiftUI

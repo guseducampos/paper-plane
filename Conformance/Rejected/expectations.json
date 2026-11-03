@@ -1476,7 +1476,7 @@
     "swiftcAccepts": true
   },
   {
-    "file": "child-view-method-as-a-modifier.swift",
+    "file": "child-view-method-named-like-a-modifier.swift",
     "code": "unsupportedMember",
     "line": 13,
     "swiftcAccepts": true
@@ -1486,5 +1486,17 @@
     "code": "typeMismatch",
     "line": 13,
     "swiftcAccepts": false
+  },
+  {
+    "file": "child-view-named-like-a-view-member.swift",
+    "code": "ambiguous",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "if-case-in-a-view-builder.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
   }
 ]

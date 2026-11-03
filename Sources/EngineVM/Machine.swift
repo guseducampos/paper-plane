@@ -24,6 +24,8 @@ public enum MachineStatus: Sendable, Equatable {
 }
 
 private let maximumViewNumber = 1e9
+private let maximumViewDepth = 130
+private let maximumViewNodes = 20_000
 
 struct CallFrame {
     var function: Int32
@@ -68,6 +70,8 @@ public final class Machine {
     private var outputBytes = 0
     private var actions: [Ref] = []
     private var pendingActions: [Ref] = []
+    private var viewNodeCount = 0
+    public private(set) var viewTreeProblem: TrapReason?
 
     public private(set) var output = ""
 
@@ -189,7 +193,8 @@ public final class Machine {
         refStack[0] = nil
         defer { heap.release(result) }
         pendingActions = []
-        let node = viewNode(result)
+        viewNodeCount = 0
+        let node = viewNode(result, depth: 0, isInsideButton: false)
         releaseActions()
         actions = pendingActions
         pendingActions = []
@@ -256,10 +261,21 @@ public final class Machine {
         return isValid
     }
 
-    private func viewNode(_ reference: Ref) -> ViewNode? {
-        guard reference != nil else { return nil }
+    private func viewNode(_ reference: Ref, depth: Int, isInsideButton: Bool) -> ViewNode? {
+        guard reference != nil, viewTreeProblem == nil else { return nil }
+        viewNodeCount += 1
+        guard depth < maximumViewDepth, viewNodeCount <= maximumViewNodes else {
+            viewTreeProblem = .viewTreeTooLarge
+            return nil
+        }
         let storage = storagePointer(reference)
         let layout = program.viewLayouts[Int(storage.pointee.function)]
+        let isButton = program.buttonAPIs.contains(layout.api)
+        if isButton, isInsideButton {
+            viewTreeProblem = .nestedButton
+            return nil
+        }
+        let childIsInsideButton = isButton || isInsideButton
         var nextRaw = 0
         var nextRef = 0
         let arguments = layout.arguments.map { kind -> ViewArgument? in
@@ -269,7 +285,7 @@ public final class Machine {
                 return viewArgument(kind, raw: storage.pointee.raw[nextRaw])
             }
             defer { nextRef += 1 }
-            return viewArgument(kind, reference: storage.pointee.refs[nextRef])
+            return viewArgument(kind, reference: storage.pointee.refs[nextRef], depth: depth + 1, isInsideButton: childIsInsideButton)
         }
         return ViewNode(api: layout.api, arguments: arguments)
     }
@@ -290,19 +306,21 @@ public final class Machine {
         }
     }
 
-    private func viewArgument(_ kind: ViewArgumentKind, reference: Ref) -> ViewArgument? {
+    private func viewArgument(_ kind: ViewArgumentKind, reference: Ref, depth: Int, isInsideButton: Bool) -> ViewArgument? {
         switch kind {
         case .string:
             return .string(stringValue(reference))
         case .view:
-            return viewNode(reference).map { .view($0) }
+            return viewNode(reference, depth: depth, isInsideButton: isInsideButton).map { .view($0) }
         case .action:
             retain(reference)
             pendingActions.append(reference)
             return .action(pendingActions.count - 1)
         default:
             let array = arrayPointer(reference)
-            return .views((0..<array.pointee.count).compactMap { viewNode(array.pointee.refs?[$0]) })
+            return .views((0..<array.pointee.count).compactMap {
+                viewNode(array.pointee.refs?[$0], depth: depth, isInsideButton: isInsideButton)
+            })
         }
     }
 

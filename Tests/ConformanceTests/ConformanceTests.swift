@@ -614,6 +614,7 @@ private let extremeViewExpressions: [String] = [
     "Text(\"a\").frame(minWidth: 1e9, maxWidth: -1e9)",
     nested("ScrollView", 90),
     nested("ControlGroup", 90),
+    "Grid { GridRow { Text(\"a\") } }" + String(repeating: ".padding(1)", count: 100),
     "Menu(content: { Text(\"a\") }, label: { Button(\"b\") { } })",
     "NavigationStack { NavigationLink(destination: { Text(\"a\") }, label: { Button(\"b\") { } }) }",
     "Button(action: { }) { Menu(\"a\") { Text(\"b\") } }",
@@ -818,6 +819,29 @@ private struct LinkProbe: View {
         let _ = openURL(URL(string: "https://example.com")!)
         Text("probe")
     }
+}
+
+@MainActor
+@Test("A child view named Text keeps its content")
+func aChildViewNamedTextKeepsItsContent() throws {
+    let source = """
+    import SwiftUI
+
+    struct Text: View {
+        var body: some View { Image(systemName: "star") }
+    }
+
+    struct ContentView: View {
+        var body: some View { Text().bold() }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source),
+          case .rendered(let view) = evaluateRootView(compiled).outcome else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    let image = try #require(snapshotPNG(of: InterpretedView(node: view)))
+    #expect(showsInk(image))
 }
 
 @MainActor

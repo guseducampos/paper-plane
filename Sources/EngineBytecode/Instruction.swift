@@ -153,6 +153,8 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case callDepthExceeded
     case memoryLimitExceeded
     case invalidViewArgument
+    case viewTreeTooLarge
+    case nestedButton
 
     public var message: String {
         switch self {
@@ -169,6 +171,8 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .callDepthExceeded: "call depth limit exceeded"
         case .memoryLimitExceeded: "memory limit exceeded"
         case .invalidViewArgument: "view argument is out of range"
+        case .viewTreeTooLarge: "view tree is too large"
+        case .nestedButton: "Button inside a Button"
         }
     }
 }

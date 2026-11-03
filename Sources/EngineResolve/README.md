@@ -46,7 +46,7 @@ Value arguments such as `.title` or `Font.title` are matched against the generat
 
 ### Child views and conditions
 
-A struct conforming to `View` can be used inside a view builder. The engine creates it and calls its `body` straight away, which gives the same tree SwiftUI would build, though SwiftUI decides when a real `body` runs. Modifiers apply to the result, and a method the view declares itself is not treated as a modifier.
+A struct conforming to `View` can be used inside a view builder. The engine creates it and calls its `body` straight away, which gives the same tree SwiftUI would build, though SwiftUI decides when a real `body` runs. Modifiers apply to the result, and a method the view declares itself is not treated as a modifier. Recursion is possible, so the VM limits the tree it hands over.
 
 `if`, `else if` and `else` become a conditional node holding the branch number and that branch's views. Plain conditions only, so `if let` and `switch` are rejected.
 

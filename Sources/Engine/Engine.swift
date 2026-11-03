@@ -160,8 +160,10 @@ public final class ProgramSession {
         machine.beginCall(function: function)
         if let trap = runToEnd() {
             outcome = .trapped(trap)
-        } else if let view = machine.takeViewResult() {
+        } else if let view = machine.takeViewResult(), machine.viewTreeProblem == nil {
             outcome = .rendered(view)
+        } else if let problem = machine.viewTreeProblem {
+            outcome = .trapped(RuntimeTrap(reason: problem.message, line: 0))
         } else {
             outcome = .noRootView
         }

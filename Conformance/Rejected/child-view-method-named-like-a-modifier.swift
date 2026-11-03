@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct Row: View {
-    func glow() -> Row { self }
+    func padding() -> Row { self }
 
     var body: some View {
         Text("a")
@@ -10,6 +10,6 @@ struct Row: View {
 
 struct ContentView: View {
     var body: some View {
-        Row().glow()
+        Row().padding()
     }
 }

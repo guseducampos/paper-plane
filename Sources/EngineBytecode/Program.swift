@@ -98,6 +98,7 @@ public struct Program: Sendable {
     public var actionInvoker: Int?
     public var rootSetup: Int?
     public var viewLayouts: [ViewLayout]
+    public var buttonAPIs: Set<Int>
 
     public init(
         functions: [FunctionCode],
@@ -112,7 +113,8 @@ public struct Program: Sendable {
         rootView: Int? = nil,
         actionInvoker: Int? = nil,
         rootSetup: Int? = nil,
-        viewLayouts: [ViewLayout] = []
+        viewLayouts: [ViewLayout] = [],
+        buttonAPIs: Set<Int> = []
     ) {
         self.functions = functions
         self.rawConstants = rawConstants
@@ -127,5 +129,6 @@ public struct Program: Sendable {
         self.actionInvoker = actionInvoker
         self.rootSetup = rootSetup
         self.viewLayouts = viewLayouts
+        self.buttonAPIs = buttonAPIs
     }
 }

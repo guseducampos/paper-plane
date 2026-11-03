@@ -207,10 +207,15 @@ extension Resolver {
 
     private func viewConditional(_ syntax: IfExprSyntax) throws -> Expr {
         let at = position(of: syntax)
+        viewDepth += 1
+        defer { viewDepth -= 1 }
+        guard viewDepth <= maximumViewDepth else {
+            throw failure(.unsupportedSyntax, at: at, item: "view expression is nested too deeply")
+        }
         var condition: Expr?
         for element in syntax.conditions {
             guard case .expression(let value) = element.condition else {
-                throw failure(.unsupportedSyntax, at: position(of: element), item: "if let in a view builder", alternative: "use a plain condition")
+                throw failure(.unsupportedSyntax, at: position(of: element), item: "condition \(text(of: element)) in a view builder", alternative: "use a plain condition")
             }
             let test = try coerce(try expression(value, expected: .bool), to: .bool, syntax: value)
             condition = condition.map { Expr(.logicalAnd($0, test), type: .bool, position: at) } ?? test
@@ -262,7 +267,8 @@ extension Resolver {
         let name = callee.baseName.text
         if lookup(name) == nil, globalFunctions[name] == nil, let structure = structs[name],
            viewStructs[ObjectIdentifier(structure)] != nil {
-            return (try childView(structure, call, at: at), name)
+            try rejectGlobalShadowedByViewMember(name, at: at)
+            return (try childView(structure, call, at: at), childViewTypePrefix + name)
         }
         if lookup(name) != nil || globalFunctions[name] != nil || structs[name] != nil || enums[name] != nil {
             throw failure(.unsupportedSyntax, at: at, item: "\(name) used as a view", alternative: "use a SwiftUI view")
@@ -297,7 +303,9 @@ extension Resolver {
         let isText = base.concreteType == "Text"
         let textCandidates = isText ? swiftUIAPIsByName["Text.\(name)"] ?? [] : []
         let viewCandidates = swiftUIAPIsByName["View.\(name)"] ?? []
-        let isOwnMember = base.concreteType.flatMap { structs[$0] }.map { hasMember(name, on: .structure($0)) } == true
+        let isOwnMember = base.concreteType
+            .flatMap { $0.hasPrefix(childViewTypePrefix) ? structs[String($0.dropFirst(childViewTypePrefix.count))] : nil }
+            .map { hasMember(name, on: .structure($0)) } == true
         let isDeclaredOnReceiver = isOwnMember || base.concreteType.flatMap { swiftUIConcreteMethods[$0] }?.contains(name) == true
         guard !textCandidates.isEmpty || !viewCandidates.isEmpty, name != "init", !isDeclaredOnReceiver else {
             throw failure(.unsupportedMember, at: at, item: "view modifier \(name)")
@@ -552,6 +560,7 @@ private let maximumViewDepth = 128
 private let interpolationAPI = -1
 private let stringPartAPI = -2
 private let conditionalAPI = -3
+private let childViewTypePrefix = "struct:"
 private let shapeStyleColorType = "ShapeStyleColor"
 private let maximumViewNumber = 1e9
 
