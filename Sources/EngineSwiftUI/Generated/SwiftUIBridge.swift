@@ -973,6 +973,6 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 393: return AnyView(renderView(node.view(0), tokens).zIndex((node.double(1) ?? 0)))
     case 394: return AnyView(ViewThatFits(in: (node.int(0).map { value_Axis_Set($0, tokens) } ?? [.horizontal, .vertical]), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
     case 395: return AnyView(ZStack(alignment: (node.int(0).map { value_Alignment($0, tokens) } ?? .center), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
-    default: return AnyView(renderText(node, tokens))
+    default: return AnyView(SpecialView(node: node, tokens: tokens))
     }
 }

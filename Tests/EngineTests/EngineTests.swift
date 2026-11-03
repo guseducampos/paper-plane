@@ -507,6 +507,81 @@ func aGlobalReadBeforeItsInitializationTraps(source: String) {
     #expect(ContinuousClock.now - start < .seconds(3))
 }
 
+@Test func aViewContainingItselfTraps() throws {
+    let source = """
+    import SwiftUI
+
+    struct Loop: View {
+        var body: some View {
+            VStack {
+                Text("a")
+                Loop()
+            }
+        }
+    }
+
+    struct ContentView: View {
+        var body: some View {
+            Loop()
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let limits = ResourceLimits(maximumSteps: 100_000, maximumCallDepth: 1000)
+    let result = evaluateRootView(compiled, limits: limits)
+    #expect(trapReason(result.outcome) != nil)
+    #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test(arguments: [1, 3])
+func conditionalsBuildTheSameViewWhenPaused(stepQuantum: Int) throws {
+    let source = """
+    import SwiftUI
+
+    func isLarge(_ value: Int) -> Bool {
+        var i = 0
+        while i < 10 { i += 1 }
+        return value > i
+    }
+
+    struct Row: View {
+        let value: Int
+
+        var body: some View {
+            if isLarge(value) {
+                Text("large")
+            } else {
+                Text("small")
+            }
+        }
+    }
+
+    struct ContentView: View {
+        var body: some View {
+            VStack {
+                Row(value: 3)
+                Row(value: 30)
+            }
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let whole = evaluateRootView(compiled)
+    let sliced = evaluateRootView(compiled, stepQuantum: stepQuantum)
+    guard case .rendered(let expected) = whole.outcome, case .rendered(let view) = sliced.outcome else {
+        Issue.record("expected views")
+        return
+    }
+    #expect(view == expected)
+    #expect(sliced.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
 @Test func aVeryLongModifierChainIsRejected() {
     let chain = String(repeating: ".bold()", count: 129)
     let source = """

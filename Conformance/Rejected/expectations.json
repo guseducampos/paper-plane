@@ -666,21 +666,9 @@
     "swiftcAccepts": true
   },
   {
-    "file": "if-in-view-builder.swift",
-    "code": "unsupportedSyntax",
-    "line": 8,
-    "swiftcAccepts": true
-  },
-  {
     "file": "let-in-view-builder.swift",
     "code": "unsupportedSyntax",
     "line": 6,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "child-view.swift",
-    "code": "unsupportedSyntax",
-    "line": 11,
     "swiftcAccepts": true
   },
   {
@@ -1467,6 +1455,36 @@
     "file": "parameter-default-names-a-member.swift",
     "code": "ambiguous",
     "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "if-let-in-a-view-builder.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "switch-in-a-view-builder.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "state-in-a-child-view.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "child-view-method-as-a-modifier.swift",
+    "code": "unsupportedMember",
+    "line": 13,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "child-view-wrong-arguments.swift",
+    "code": "typeMismatch",
+    "line": 13,
     "swiftcAccepts": false
   }
 ]

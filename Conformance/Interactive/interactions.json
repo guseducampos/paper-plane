@@ -11,5 +11,7 @@
   {"file": "action-in-a-modifier-chain.swift", "presses": [0]},
   {"file": "field-defaults-run-once.swift", "presses": [0, 0]},
   {"file": "state-written-through-a-global-function.swift", "presses": [0]},
-  {"file": "state-optional-without-a-default.swift", "presses": [0]}
+  {"file": "state-optional-without-a-default.swift", "presses": [0]},
+  {"file": "if-toggled-by-state.swift", "presses": [0, 0, 0]},
+  {"file": "child-view-driven-by-state.swift", "presses": [0, 0]}
 ]

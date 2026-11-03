@@ -44,6 +44,12 @@ A global named like a `View` member, such as a function called `tag`, or like `@
 
 Value arguments such as `.title` or `Font.title` are matched against the generated `swiftUIValues` table and compile to an index, which the bridge turns back into the real value. Disfavored overloads are ignored when another overload fits, as in Swift.
 
+### Child views and conditions
+
+A struct conforming to `View` can be used inside a view builder. The engine creates it and calls its `body` straight away, which gives the same tree SwiftUI would build, though SwiftUI decides when a real `body` runs. Modifiers apply to the result, and a method the view declares itself is not treated as a modifier.
+
+`if`, `else if` and `else` become a conditional node holding the branch number and that branch's views. Plain conditions only, so `if let` and `switch` are rejected.
+
 ### State and interpolation
 
 `@State` in `ContentView` becomes a hidden program-wide variable, so reads, writes and mutating calls need no special cases, and it survives each `body`. That only works for one view, so `@State` elsewhere, a `ContentView` the program creates itself, an explicit initializer, and reading state through anything but `self` are all rejected. A generated `rootSetup` function sets up state and creates `ContentView` once, after top-level code.

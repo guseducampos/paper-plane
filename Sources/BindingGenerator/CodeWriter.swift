@@ -128,6 +128,6 @@ public func writeBridge(_ entries: [APIEntry], values: [String: [String]] = [:])
     for (index, entry) in callable where entry.result == .view {
         output += "    case \(index): return AnyView(\(expression(entry)))\n"
     }
-    output += "    default: return AnyView(renderText(node, tokens))\n    }\n}\n"
+    output += "    default: return AnyView(SpecialView(node: node, tokens: tokens))\n    }\n}\n"
     return output
 }

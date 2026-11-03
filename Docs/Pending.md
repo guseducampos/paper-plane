@@ -42,6 +42,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 ## Valid Swift still refused
 
+- Helper functions and computed properties that return `some View`, `if let` and `switch` in view builders, and `ForEach`.
 - `Text("\(x, specifier: "%.1f")")` and `Text("on: \(flag)")`, both common, and `Label("a", systemImage: "star")`.
 - `onTapGesture`, `onLongPressGesture`, `onSubmit`, `Menu(primaryAction:)` and other non-`Button` actions, until each has an interactive program.
 - `Button { } label: { }`, literal parts such as `Text("\(5)")`, `Button("a", action: run)`, and `@State var value = seed` where the default reads a top-level variable.

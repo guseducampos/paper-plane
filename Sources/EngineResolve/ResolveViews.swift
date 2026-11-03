@@ -191,11 +191,56 @@ extension Resolver {
 
     private func viewBuilderChildren(_ syntax: CodeBlockItemListSyntax) throws -> [Expr] {
         try syntax.map { item in
+            if case .stmt(let statement) = item.item,
+               let conditional = statement.as(ExpressionStmtSyntax.self)?.expression.as(IfExprSyntax.self) {
+                return try viewConditional(conditional)
+            }
             guard case .expr(let value) = item.item else {
                 throw failure(.unsupportedSyntax, at: position(of: item), item: "statement in a view builder", alternative: "use only view expressions")
             }
+            if let conditional = value.as(IfExprSyntax.self) {
+                return try viewConditional(conditional)
+            }
             return try viewExpression(value).expression
         }
+    }
+
+    private func viewConditional(_ syntax: IfExprSyntax) throws -> Expr {
+        let at = position(of: syntax)
+        var condition: Expr?
+        for element in syntax.conditions {
+            guard case .expression(let value) = element.condition else {
+                throw failure(.unsupportedSyntax, at: position(of: element), item: "if let in a view builder", alternative: "use a plain condition")
+            }
+            let test = try coerce(try expression(value, expected: .bool), to: .bool, syntax: value)
+            condition = condition.map { Expr(.logicalAnd($0, test), type: .bool, position: at) } ?? test
+        }
+        guard let condition else {
+            throw failure(.unsupportedSyntax, at: at, item: "if without a condition")
+        }
+        let otherwise: [Expr]
+        switch syntax.elseBody {
+        case .codeBlock(let block): otherwise = try viewBuilderChildren(block.statements)
+        case .ifExpr(let next): otherwise = [try viewConditional(next)]
+        case nil: otherwise = []
+        }
+        let first = conditionalBranch(0, try viewBuilderChildren(syntax.body.statements), at: at)
+        let second = conditionalBranch(1, otherwise, at: at)
+        return Expr(.ternary(condition, first, second), type: .view, position: at)
+    }
+
+    private func conditionalBranch(_ index: Int, _ children: [Expr], at: Int32) -> Expr {
+        let branch = Expr(.integerLiteral(index, Double(index)), type: .int, position: at)
+        let list = Expr(.arrayLiteral(children), type: .array(.view), position: at)
+        return Expr(.view(api: conditionalAPI, arguments: [branch, list]), type: .view, position: at)
+    }
+
+    private func childView(_ structure: StructDecl, _ call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
+        guard let body = members[ObjectIdentifier(structure)]?.computed["body"], body.result == .view else {
+            throw failure(.unsupportedSyntax, at: at, item: "\(structure.name) used as a view")
+        }
+        let instance = try structInitializerCall(structure, call, at: at)
+        return Expr(.call(body, [instance]), type: .view, position: at)
     }
 
     private func viewExpression(_ syntax: ExprSyntax) throws -> (expression: Expr, concreteType: String?) {
@@ -215,6 +260,10 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: at, item: "expression \(text(of: syntax)) in a view builder")
         }
         let name = callee.baseName.text
+        if lookup(name) == nil, globalFunctions[name] == nil, let structure = structs[name],
+           viewStructs[ObjectIdentifier(structure)] != nil {
+            return (try childView(structure, call, at: at), name)
+        }
         if lookup(name) != nil || globalFunctions[name] != nil || structs[name] != nil || enums[name] != nil {
             throw failure(.unsupportedSyntax, at: at, item: "\(name) used as a view", alternative: "use a SwiftUI view")
         }
@@ -248,7 +297,8 @@ extension Resolver {
         let isText = base.concreteType == "Text"
         let textCandidates = isText ? swiftUIAPIsByName["Text.\(name)"] ?? [] : []
         let viewCandidates = swiftUIAPIsByName["View.\(name)"] ?? []
-        let isDeclaredOnReceiver = base.concreteType.flatMap { swiftUIConcreteMethods[$0] }?.contains(name) == true
+        let isOwnMember = base.concreteType.flatMap { structs[$0] }.map { hasMember(name, on: .structure($0)) } == true
+        let isDeclaredOnReceiver = isOwnMember || base.concreteType.flatMap { swiftUIConcreteMethods[$0] }?.contains(name) == true
         guard !textCandidates.isEmpty || !viewCandidates.isEmpty, name != "init", !isDeclaredOnReceiver else {
             throw failure(.unsupportedMember, at: at, item: "view modifier \(name)")
         }
@@ -501,6 +551,7 @@ extension Resolver {
 private let maximumViewDepth = 128
 private let interpolationAPI = -1
 private let stringPartAPI = -2
+private let conditionalAPI = -3
 private let shapeStyleColorType = "ShapeStyleColor"
 private let maximumViewNumber = 1e9
 
