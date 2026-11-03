@@ -48,7 +48,7 @@ The root of a generated program is `struct ContentView: View`, which must be cre
 ## State and rendering
 
 - Emit real SwiftUI views. Do not reimplement layout, diffing or controls.
-- SwiftUI owns state. Each interpreted view is hosted by a native view whose storage follows SwiftUI's identity rules, so a child's `@State` survives a parent re-render.
+- State follows SwiftUI's identity rules. The VM keeps each view's `@State` in a box keyed by its position in the tree, so a child's state survives a parent re-render, and is released when the view leaves the tree. The engine builds the whole tree at once, so it cannot wait for SwiftUI to hand it storage.
 - Preserve structural identity across `if`, `switch` and `ForEach`, so state and animations behave as in compiled code.
 - Support `@State`, `@Binding`, `@Observable`, `@Environment`, result builders and generic containers such as `Card<Content: View>`.
 

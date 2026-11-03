@@ -57,6 +57,10 @@ flowchart LR
 
 A global that can legitimately hold a nil reference, such as an optional or an enum, gets an initialized flag, because a nil reference cannot show whether it has been set. Other reference globals use nil to mean unset, and both ways of reading too early trap.
 
+### View state
+
+`viewEnter` and `viewExit` track a view's position as a parent position plus a call site. `@State` boxes are kept in a table keyed by position, so a view keeps its state when its parent renders again. After each render, positions that were not visited are released, which is what happens to state when a view leaves the tree.
+
 ### View tree limits
 
 Child views can recurse, so a program can build a tree far larger than its source. Reading a view stops at 130 levels or 20,000 nodes and becomes a trap, because `ViewNode` and SwiftUI both recurse over the tree on the host's stack, and a thread other than the main one has only 512 KiB. 130 is just above the deepest modifier chain the resolver allows. A `Button` inside a `Button`, reached through a child view, traps here too, because the resolver can only see direct nesting.

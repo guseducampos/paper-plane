@@ -7,7 +7,6 @@ public final class Variable {
     public var isBoxed = false
     public var isGlobal = false
     public var isFileScope = false
-    public var isViewState = false
     public var localFunction: FunctionDecl?
 
     public init(name: String, isMutable: Bool, type: TypeRef, owner: FunctionDecl) {
@@ -131,6 +130,9 @@ public indirect enum ExprKind {
     case fieldDefault(StructField)
     case defaultArgument(Expr)
     case view(api: Int, arguments: [Expr?])
+    case stateValue(Expr)
+    case stateSlot(index: Int, defaultValue: Expr)
+    case viewScope(site: Int, Expr)
 }
 
 public final class Expr {
@@ -231,6 +233,8 @@ public struct ResolvedProgram {
             return .array(resolved(element))
         case .optional(let wrapped):
             return .optional(resolved(wrapped))
+        case .stateBox(let value):
+            return .stateBox(resolved(value))
         case .function(let parameters, let result):
             return .function(parameters: parameters.map(resolved), result: resolved(result))
         default:

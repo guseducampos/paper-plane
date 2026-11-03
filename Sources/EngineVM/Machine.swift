@@ -27,6 +27,16 @@ private let maximumViewNumber = 1e9
 private let maximumViewDepth = 130
 private let maximumViewNodes = 20_000
 
+struct ViewPathKey: Hashable {
+    let parent: Int
+    let site: Int
+}
+
+struct ViewStateKey: Hashable {
+    let path: Int
+    let index: Int
+}
+
 struct CallFrame {
     var function: Int32
     var returnOffset: Int32
@@ -71,6 +81,12 @@ public final class Machine {
     private var actions: [Ref] = []
     private var pendingActions: [Ref] = []
     private var viewNodeCount = 0
+    private var viewPaths: [ViewPathKey: Int] = [:]
+    private var viewStates: [ViewStateKey: Ref] = [:]
+    private var visitedViewPaths: Set<Int> = []
+    private var viewPathStack: [Int] = []
+    private var currentViewPath = 0
+    private var nextViewPath = 1
     public private(set) var viewTreeProblem: TrapReason?
 
     public private(set) var output = ""
@@ -150,6 +166,10 @@ public final class Machine {
 
     public func releaseAllValues() {
         releaseActions()
+        for reference in viewStates.values {
+            heap.release(reference)
+        }
+        viewStates = [:]
         for index in 0..<refCapacity {
             heap.release(refStack[index])
             refStack[index] = nil
@@ -181,6 +201,8 @@ public final class Machine {
     }
 
     public func beginCall(function: Int) {
+        currentViewPath = 0
+        viewPathStack = []
         frames[0] = CallFrame(function: Int32(function), returnOffset: 0, rawBase: 0, refBase: 0)
         depth = 0
         savedOffset = 0
@@ -196,9 +218,53 @@ public final class Machine {
         viewNodeCount = 0
         let node = viewNode(result, depth: 0, isInsideButton: false)
         releaseActions()
+        sweepViewState()
         actions = pendingActions
         pendingActions = []
         return node
+    }
+
+    private func sweepViewState() {
+        for (key, reference) in viewStates where key.path != 0 && !visitedViewPaths.contains(key.path) {
+            heap.release(reference)
+            viewStates[key] = nil
+        }
+        viewPaths = viewPaths.filter { visitedViewPaths.contains($0.value) }
+        visitedViewPaths = []
+    }
+
+    @inline(never)
+    private func enterView(site: Int) {
+        viewPathStack.append(currentViewPath)
+        let key = ViewPathKey(parent: currentViewPath, site: site)
+        if let path = viewPaths[key] {
+            currentViewPath = path
+        } else {
+            viewPaths[key] = nextViewPath
+            currentViewPath = nextViewPath
+            nextViewPath += 1
+        }
+        visitedViewPaths.insert(currentViewPath)
+    }
+
+    @inline(never)
+    private func exitView() {
+        currentViewPath = viewPathStack.popLast() ?? 0
+    }
+
+    @inline(never)
+    private func loadViewState(index: Int, target: UnsafeMutablePointer<Ref>) -> Bool {
+        guard let state = viewStates[ViewStateKey(path: currentViewPath, index: index)] else { return false }
+        retain(state)
+        heap.release(target.pointee)
+        target.pointee = state
+        return true
+    }
+
+    @inline(never)
+    private func storeViewState(index: Int, _ reference: Ref) {
+        retain(reference)
+        viewStates[ViewStateKey(path: currentViewPath, index: index)] = reference
     }
 
     private func releaseActions() {
@@ -743,6 +809,14 @@ public final class Machine {
                 retain(value)
                 heap.release(refs[a])
                 refs[a] = value
+            case .viewEnter:
+                enterView(site: Int(instruction.wide))
+            case .viewExit:
+                exitView()
+            case .viewStateLoad:
+                raw[b] = loadViewState(index: c, target: refs + a) ? 1 : 0
+            case .viewStateStore:
+                storeViewState(index: c, refs[a])
             case .globalMarkInitialized:
                 globalInitialized[Int(instruction.wide)] = true
             case .globalRequireInitialized:

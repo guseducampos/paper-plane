@@ -1237,18 +1237,12 @@
   },
   {
     "file": "state-binding.swift",
-    "code": "unknownName",
+    "code": "unsupportedMember",
     "line": 7,
     "swiftcAccepts": true
   },
   {
     "file": "state-without-a-default.swift",
-    "code": "unsupportedSyntax",
-    "line": 4,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "state-outside-content-view.swift",
     "code": "unsupportedSyntax",
     "line": 4,
     "swiftcAccepts": true
@@ -1287,12 +1281,6 @@
     "file": "container-relative-frame.swift",
     "code": "unsupportedMember",
     "line": 5,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "state-read-through-another-value.swift",
-    "code": "unsupportedMember",
-    "line": 11,
     "swiftcAccepts": true
   },
   {
@@ -1470,12 +1458,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "state-in-a-child-view.swift",
-    "code": "unsupportedSyntax",
-    "line": 4,
-    "swiftcAccepts": true
-  },
-  {
     "file": "child-view-method-named-like-a-modifier.swift",
     "code": "unsupportedMember",
     "line": 13,
@@ -1503,6 +1485,42 @@
     "file": "struct-named-body.swift",
     "code": "ambiguous",
     "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "binding-with-a-default.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "binding-from-a-plain-property.swift",
+    "code": "unknownName",
+    "line": 15,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "binding-in-content-view.swift",
+    "code": "wrongArguments",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "state-in-a-plain-struct.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "state-passed-as-an-argument.swift",
+    "code": "wrongArguments",
+    "line": 13,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "binding-of-the-wrong-type.swift",
+    "code": "typeMismatch",
+    "line": 15,
     "swiftcAccepts": false
   }
 ]

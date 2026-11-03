@@ -19,6 +19,7 @@ public indirect enum TypeRef: Hashable {
     case enumeration(EnumDecl)
     case variable(TypeVariable)
     case view
+    case stateBox(TypeRef)
 }
 
 public final class StructField {
@@ -28,6 +29,7 @@ public final class StructField {
     public let hasDefault: Bool
     public var defaultValue: Expr?
     public var isPrivate = false
+    public var isStateBox = false
 
     public init(name: String, isMutable: Bool, type: TypeRef, hasDefault: Bool) {
         self.name = name

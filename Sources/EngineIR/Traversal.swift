@@ -26,7 +26,8 @@ extension Expr {
         case .closureCall(let callee, let parts):
             return [callee] + parts
         case .field(let value, _), .isNil(let value, _), .negate(let value), .logicalNot(let value), .forceUnwrap(let value),
-             .optionalWrap(let value), .defaultArgument(let value):
+             .optionalWrap(let value), .defaultArgument(let value), .stateValue(let value),
+             .stateSlot(_, let value), .viewScope(_, let value):
             return [value]
         case .arithmetic(_, let left, let right), .comparison(_, let left, let right), .logicalAnd(let left, let right),
              .logicalOr(let left, let right), .nilCoalesce(let left, let right), .optionalFallback(let left, let right),

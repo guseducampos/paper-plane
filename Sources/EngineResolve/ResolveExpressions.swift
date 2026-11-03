@@ -230,6 +230,9 @@ extension Resolver {
         if node.argumentNames != nil {
             throw failure(.unsupportedSyntax, at: at, item: "compound name \(text(of: node))")
         }
+        if name.hasPrefix("$"), name.dropFirst().first?.isNumber == false {
+            return try projectedState(String(name.dropFirst()), at: at)
+        }
         let found = lookup(name)
         if isFileScopeOrMissing(found) {
             try rejectGlobalShadowedByViewMember(name, at: at)
@@ -305,16 +308,14 @@ extension Resolver {
     func valueMember(_ name: String, base: Expr, at: Int32) throws -> Expr {
         switch solver.shallow(base.type) {
         case .structure(let structure):
-            if let state = stateVariables[ObjectIdentifier(structure)]?[name] {
-                guard case .variable(let baseVariable) = base.kind, baseVariable.name == "self" else {
-                    throw failure(.unsupportedMember, at: at, item: "@State read through another value", alternative: "use it inside the view, through self")
-                }
-                recordUse(of: state)
-                return Expr(.variable(state), type: state.type, position: at)
-            }
             if let index = structure.fields.firstIndex(where: { $0.name == name }) {
-                try requireAccess(isPrivate: structure.fields[index].isPrivate, in: .structure(structure), name, at: at)
-                return Expr(.field(base, index), type: structure.fields[index].type, position: at)
+                let field = structure.fields[index]
+                try requireAccess(isPrivate: field.isPrivate, in: .structure(structure), name, at: at)
+                let read = Expr(.field(base, index), type: field.type, position: at)
+                if case .stateBox(let value) = field.type, field.isStateBox {
+                    return Expr(.stateValue(read), type: value, position: at)
+                }
+                return read
             }
             if let getter = members[ObjectIdentifier(structure)]?.computed[name] {
                 try requireAccess(isPrivate: getter.isPrivate, in: .structure(structure), name, at: at)

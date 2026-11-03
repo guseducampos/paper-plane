@@ -18,8 +18,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 - A mutating call on `@State` whose callback reads the same state traps with `overlappingAccess`, while `swiftc` reads the old value.
 - Writing `@State` during `body` takes effect at once, where SwiftUI's behavior differs. Nothing rejects it yet.
-- `@State` defaults run before plain field defaults, not in source order.
-- `@State` lives in program-wide storage, which only works because `ContentView` is the one view that can hold it. Child views need storage per view identity.
+- `@State` defaults run only the first time, where Swift evaluates them on every `init`. That only shows through side effects.
 - A trap inside an action stops the program, and `ProgramView` keeps showing the last view. The host needs a way to show that failure.
 - Actions run to completion with a 50 million step limit, which can stall the main thread past 16 ms. They should run in slices.
 - Small edits to `Machine.swift` can change VM speed by about 20%, and the cause is unknown.
@@ -45,6 +44,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 ## Valid Swift still refused
 
+- Passing an initial value for `@State` as an argument, `@State` in a plain struct used by a view, and controls that take a `Binding`, such as `Toggle` and `TextField`.
 - Helper functions and computed properties that return `some View`, `if let` and `switch` in view builders, and `ForEach`.
 - `Text("\(x, specifier: "%.1f")")` and `Text("on: \(flag)")`, both common, and `Label("a", systemImage: "star")`.
 - `onTapGesture`, `onLongPressGesture`, `onSubmit`, `Menu(primaryAction:)` and other non-`Button` actions, until each has an interactive program.

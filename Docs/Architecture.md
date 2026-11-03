@@ -98,7 +98,7 @@ SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds
 
 ## Not built yet
 
-- `@State` outside `ContentView`, `@Binding`, `ForEach`, `if let`, and the Swift Charts bridge
+- `ForEach`, `if let`, controls that take a `Binding`, and the Swift Charts bridge
 - Protocols and result builders in general, generics, classes. `View` and view builders are the only cases handled so far
 - `async`/`await` coroutines; pausing and resuming already exist in the VM
 - Incremental parsing for streaming

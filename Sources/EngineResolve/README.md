@@ -46,13 +46,13 @@ Value arguments such as `.title` or `Font.title` are matched against the generat
 
 ### Child views and conditions
 
-A struct conforming to `View` can be used inside a view builder. The engine creates it and calls its `body` straight away, which gives the same tree SwiftUI would build, though SwiftUI decides when a real `body` runs. Modifiers apply to the result, and a method the view declares itself is not treated as a modifier. Recursion is possible, so the VM limits the tree it hands over.
+A struct conforming to `View` can be used inside a view builder. Each use is a site with its own number, wrapped in a `.viewScope`. The engine creates it and calls its `body` straight away, which gives the same tree SwiftUI would build, though SwiftUI decides when a real `body` runs. Modifiers apply to the result, and a method the view declares itself is not treated as a modifier. Recursion is possible, so the VM limits the tree it hands over.
 
 `if`, `else if` and `else` become a conditional node holding the branch number and that branch's views. Plain conditions only, so `if let` and `switch` are rejected.
 
 ### State and interpolation
 
-`@State` in `ContentView` becomes a hidden program-wide variable, so reads, writes and mutating calls need no special cases, and it survives each `body`. That only works for one view, so `@State` elsewhere, a `ContentView` the program creates itself, an explicit initializer, and reading state through anything but `self` are all rejected. A generated `rootSetup` function sets up state and creates `ContentView` once, after top-level code.
+`@State` and `@Binding` fields hold a reference to a box, and reading one goes through `.stateValue`, so writes work from a non-mutating `body`. `$name` is that reference itself, which is all a binding needs. A `.stateSlot` default asks the VM for the box at this view's position, and evaluates the default only the first time. A view with state can only be created in a view builder, and `@State` cannot be passed as an argument. A generated `rootSetup` function creates `ContentView` once, after top-level code.
 
 An interpolated literal for a `LocalizedStringKey` parameter becomes a view node of parts, and the bridge rebuilds a real `LocalizedStringKey.StringInterpolation`, so formatting matches Swift. Only `Int`, `Double` and `String` parts are accepted.
 

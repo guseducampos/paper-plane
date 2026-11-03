@@ -31,6 +31,8 @@ extension FunctionEmitter {
             )
         case .forceUnwrap(let value):
             return .unwrapped(preparePlace(value, stableIndices: stableIndices), base: layout(of: value))
+        case .stateValue(let box):
+            return .box(operand(box).ref)
         case .subscriptGet(let base, let index):
             let place = preparePlace(base, stableIndices: stableIndices)
             if !stableIndices {

@@ -92,6 +92,10 @@ public enum Opcode: UInt16, Sendable {
     case globalLoadNilableRef
     case globalMarkInitialized
     case globalRequireInitialized
+    case viewEnter
+    case viewExit
+    case viewStateLoad
+    case viewStateStore
     case extended
 
     case concat

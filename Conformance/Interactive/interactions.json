@@ -13,5 +13,11 @@
   {"file": "state-written-through-a-global-function.swift", "presses": [0]},
   {"file": "state-optional-without-a-default.swift", "presses": [0]},
   {"file": "if-toggled-by-state.swift", "presses": [0, 0, 0]},
-  {"file": "child-view-driven-by-state.swift", "presses": [0, 0]}
+  {"file": "child-view-driven-by-state.swift", "presses": [0, 0]},
+  {"file": "child-state-is-independent.swift", "presses": [0, 0, 1]},
+  {"file": "child-state-survives-parent-render.swift", "presses": [1, 0, 1]},
+  {"file": "child-state-resets-when-removed.swift", "presses": [1, 0, 0, 1]},
+  {"file": "binding-writes-to-the-parent.swift", "presses": [0, 0]},
+  {"file": "binding-through-two-levels.swift", "presses": [0, 0]},
+  {"file": "state-through-a-returned-self.swift", "presses": [0, 0]}
 ]

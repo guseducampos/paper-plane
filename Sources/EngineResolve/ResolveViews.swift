@@ -24,20 +24,32 @@ extension Resolver {
     }
 
     func isStateDeclaration(_ node: VariableDeclSyntax) -> Bool {
-        importsSwiftUI && node.attributes.count == 1 && text(of: node.attributes) == "@State"
-            && structs["State"] == nil && enums["State"] == nil
+        guard importsSwiftUI, node.attributes.count == 1, structs["State"] == nil, enums["State"] == nil else { return false }
+        return text(of: node.attributes) == "@State" || text(of: node.attributes) == "@Binding"
+    }
+
+    func stateSlot(_ field: StructField, in structure: StructDecl, defaultValue: Expr) -> Expr {
+        let boxes = structure.fields.filter(\.isStateBox)
+        let index = boxes.firstIndex { $0 === field } ?? 0
+        return Expr(.stateSlot(index: index, defaultValue: defaultValue), type: field.type, position: defaultValue.position)
     }
 
     func resolveStateProperty(_ node: VariableDeclSyntax, in structure: StructDecl) {
         let at = position(of: node)
-        guard structure.name == rootViewName, viewStructs[ObjectIdentifier(structure)] != nil else {
-            report(.unsupportedSyntax, at: at, item: "@State outside \(rootViewName)", alternative: "keep state in \(rootViewName)")
+        let isBinding = text(of: node.attributes) == "@Binding"
+        let wrapper = text(of: node.attributes)
+        guard viewStructs[ObjectIdentifier(structure)] != nil else {
+            report(.unsupportedSyntax, at: at, item: "\(wrapper) outside a view")
             return
         }
         guard node.bindingSpecifier.tokenKind == .keyword(.var), node.bindings.count == 1, let binding = node.bindings.first,
-              binding.accessorBlock == nil, let identifier = binding.pattern.as(IdentifierPatternSyntax.self),
-              binding.initializer != nil || binding.typeAnnotation?.type.is(OptionalTypeSyntax.self) == true else {
-            report(.unsupportedSyntax, at: at, item: "@State needs a single var with a default value")
+              binding.accessorBlock == nil, let identifier = binding.pattern.as(IdentifierPatternSyntax.self) else {
+            report(.unsupportedSyntax, at: at, item: "\(wrapper) needs a single var")
+            return
+        }
+        let isOptional = binding.typeAnnotation?.type.is(OptionalTypeSyntax.self) == true
+        if isBinding ? binding.initializer != nil || binding.typeAnnotation == nil : binding.initializer == nil && !isOptional {
+            report(.unsupportedSyntax, at: at, item: isBinding ? "@Binding needs a type and no default" : "@State needs a default value")
             return
         }
         var type: TypeRef = solver.fresh()
@@ -45,43 +57,33 @@ extension Resolver {
             type = (try? resolveType(annotation)) ?? solver.freshPoison()
         }
         let name = identifier.identifier.text
-        let states = stateVariables[ObjectIdentifier(structure)] ?? [:]
-        let isRepeated = states[name] != nil || states["_\(name)"] != nil
-            || (name.hasPrefix("_") && states[String(name.dropFirst())] != nil)
-            || structure.fields.contains { $0.name == name || $0.name == "_\(name)" }
+        let isRepeated = structure.fields.contains { field in
+            field.name == name || field.name == "_\(name)" || (field.isStateBox && "_\(field.name)" == name)
+        }
         if isRepeated {
             report(.ambiguous, at: at, item: "invalid redeclaration of '\(name)'")
             return
         }
-        let variable = Variable(name: name, isMutable: true, type: type, owner: main)
-        variable.isFileScope = true
-        variable.isGlobal = true
-        variable.isViewState = true
-        stateVariables[ObjectIdentifier(structure), default: [:]][name] = variable
+        let field = StructField(name: name, isMutable: false, type: .stateBox(type), hasDefault: !isBinding)
+        field.isStateBox = true
+        field.isPrivate = node.modifiers.contains { $0.name.text == "private" }
+        structure.fields.append(field)
+        if isBinding { return }
         if let initializer = binding.initializer?.value {
-            pendingStateDefaults.append(PendingStateDefault(owner: structure, variable: variable, value: initializer))
+            pendingFieldDefaults.append(PendingFieldDefault(owner: structure, field: field, value: initializer))
         } else {
-            stateDeclarations.append(.declare(variable, Expr(.nilLiteral, type: type, position: at)))
+            field.defaultValue = stateSlot(field, in: structure, defaultValue: Expr(.nilLiteral, type: type, position: at))
         }
     }
 
-    func resolveStateDefaults() {
-        defer { fieldDefaultOwner = nil }
-        for pending in pendingStateDefaults {
-            fieldDefaultOwner = pending.owner
-            let start = solver.variableCount
-            do {
-                let at = position(of: pending.value)
-                let value = try expression(pending.value, expected: pending.variable.type)
-                let converted = try coerce(value, to: pending.variable.type, syntax: pending.value)
-                deferredChecks.append(.inferred(pending.variable.type, item: pending.variable.name, position: at))
-                stateDeclarations.append(.declare(pending.variable, converted))
-            } catch {
-                deferredChecks.removeAll()
-            }
-            finishStatement(typeVariablesFrom: start)
+    func projectedState(_ name: String, at: Int32) throws -> Expr {
+        guard case .selfMember(let selfVariable, let type)? = lookup(name), case .structure(let structure) = solver.shallow(type),
+              let index = structure.fields.firstIndex(where: { $0.name == name && $0.isStateBox }) else {
+            throw failure(.unknownName, at: at, item: "$\(name)")
         }
-        pendingStateDefaults = []
+        recordUse(of: selfVariable)
+        let base = Expr(.variable(selfVariable), type: type, position: at)
+        return Expr(.field(base, index), type: structure.fields[index].type, position: at)
     }
 
     func makeActionInvoker() -> FunctionDecl {
@@ -109,14 +111,14 @@ extension Resolver {
     }
 
     private func isMember(_ name: String, of structure: StructDecl) -> Bool {
-        hasMember(name, on: .structure(structure)) || stateVariables[ObjectIdentifier(structure)]?[name] != nil
+        hasMember(name, on: .structure(structure)) || structure.fields.contains { $0.name == name }
             || isViewMember(name, of: structure)
     }
 
     private func isViewMember(_ name: String, of structure: StructDecl) -> Bool {
         guard viewStructs[ObjectIdentifier(structure)] != nil else { return false }
-        let states = stateVariables[ObjectIdentifier(structure)]
-        let isStateStorage = name.hasPrefix("_") && states?[String(name.dropFirst())] != nil
+        let isStateStorage = name.hasPrefix("_")
+            && structure.fields.contains { $0.isStateBox && $0.name == String(name.dropFirst()) }
         return swiftUIViewMemberNames.contains(name) || isStateStorage || name == "Body"
     }
 
@@ -162,10 +164,10 @@ extension Resolver {
             withFunctionContext(setup, scope: functionScope) {
                 let start = solver.variableCount
                 defer { finishStatement(typeVariablesFrom: start) }
-                isBuildingRootView = true
-                defer { isBuildingRootView = false }
+                isBuildingView = true
+                defer { isBuildingView = false }
                 if let root = try? structInitializer(structure, CallArguments(items: []), at: at) {
-                    setup.body = stateDeclarations + [.declare(instance, root)]
+                    setup.body = [.declare(instance, root)]
                 }
             }
         })
@@ -247,8 +249,13 @@ extension Resolver {
         guard let body = members[ObjectIdentifier(structure)]?.computed["body"], body.result == .view else {
             throw failure(.unsupportedSyntax, at: at, item: "\(structure.name) used as a view")
         }
+        let wasBuildingView = isBuildingView
+        isBuildingView = true
+        defer { isBuildingView = wasBuildingView }
         let instance = try structInitializerCall(structure, call, at: at)
-        return Expr(.call(body, [instance]), type: .view, position: at)
+        nextViewSite += 1
+        let view = Expr(.call(body, [instance]), type: .view, position: at)
+        return Expr(.viewScope(site: nextViewSite, view), type: .view, position: at)
     }
 
     private func viewExpression(_ syntax: ExprSyntax) throws -> (expression: Expr, concreteType: String?) {

@@ -16,7 +16,6 @@ extension Resolver {
         rejectInfiniteLayouts(declarations)
         declareFunctionSignatures(declarations)
         resolveFieldDefaults()
-        resolveStateDefaults()
         checkViewConformances()
     }
 
@@ -105,8 +104,8 @@ extension Resolver {
             }
             let isMutable = node.bindingSpecifier.tokenKind == .keyword(.var)
             let name = identifier.identifier.text
-            let states = stateVariables[ObjectIdentifier(structure)]
-            let clashesWithState = states?[name] != nil || (name.hasPrefix("_") && states?[String(name.dropFirst())] != nil)
+            let clashesWithState = name.hasPrefix("_")
+                && structure.fields.contains { $0.isStateBox && $0.name == String(name.dropFirst()) }
             if structure.fields.contains(where: { $0.name == name }) || clashesWithState {
                 report(.ambiguous, at: position(of: binding), item: "invalid redeclaration of '\(name)'")
                 continue
@@ -148,8 +147,15 @@ extension Resolver {
             fieldDefaultOwner = pending.owner
             let start = solver.variableCount
             do {
-                let value = try expression(pending.value, expected: pending.field.type)
-                pending.field.defaultValue = try coerce(value, to: pending.field.type, syntax: pending.value)
+                var type = pending.field.type
+                if case .stateBox(let value) = type { type = value }
+                let value = try coerce(try expression(pending.value, expected: type), to: type, syntax: pending.value)
+                pending.field.defaultValue = pending.field.isStateBox
+                    ? stateSlot(pending.field, in: pending.owner, defaultValue: value)
+                    : value
+                if pending.field.isStateBox {
+                    deferredChecks.append(.inferred(type, item: pending.field.name, position: position(of: pending.value)))
+                }
             } catch {
                 deferredChecks.removeAll()
             }
@@ -210,7 +216,10 @@ extension Resolver {
     private func storedTypes(of type: TypeRef) -> [TypeRef] {
         switch type {
         case .structure(let structure):
-            structure.fields.map(\.type) + (stateVariables[ObjectIdentifier(structure)] ?? [:]).values.map(\.type)
+            structure.fields.map { field in
+                if case .stateBox(let value) = field.type { return value }
+                return field.type
+            }
         case .enumeration(let enumeration):
             enumeration.cases.flatMap { $0.payload.map(\.type) }
         default:
@@ -326,7 +335,7 @@ extension Resolver {
         rejectUnsupportedModifiers(node.modifiers, allowing: owner == nil ? [] : ["mutating"])
         rejectFunctionFeatures(node, at: at)
         applyAccess(node.modifiers, to: function)
-        if isMutating(node.modifiers), case .structure(let structure)? = owner, stateVariables[ObjectIdentifier(structure)] != nil {
+        if isMutating(node.modifiers), case .structure(let structure)? = owner, structure.fields.contains(where: \.isStateBox) {
             report(.unsupportedSyntax, at: at, item: "mutating method in a view with @State")
         }
         allFunctions.append(function)
@@ -390,9 +399,6 @@ extension Resolver {
         function.isMutating = isMutable
         functionScope.variables["self"] = selfVariable
         functionScope.selfVariable = selfVariable
-        if case .structure(let structure) = owner {
-            functionScope.variables.merge(stateVariables[ObjectIdentifier(structure)] ?? [:]) { current, _ in current }
-        }
     }
 
     func fillSignature(
@@ -440,7 +446,7 @@ extension Resolver {
         if node.signature.effectSpecifiers != nil || !node.attributes.isEmpty || node.genericParameterClause != nil {
             report(.unsupportedSyntax, at: at, item: "initializer with effects, attributes or generics")
         }
-        if stateVariables[ObjectIdentifier(structure)] != nil {
+        if structure.fields.contains(where: \.isStateBox) {
             report(.unsupportedSyntax, at: at, item: "initializer in a view with @State")
         }
         let function = FunctionDecl(name: "init", position: at)
@@ -541,12 +547,11 @@ extension Resolver {
 
     private func clashesWithStateStorage(_ name: String, owner: TypeRef) -> Bool {
         guard case .structure(let structure) = owner, name.hasPrefix("_") else { return false }
-        return stateVariables[ObjectIdentifier(structure)]?[String(name.dropFirst())] != nil
+        return structure.fields.contains { $0.isStateBox && $0.name == String(name.dropFirst()) }
     }
 
     private func hasProperty(_ name: String, owner: TypeRef) -> Bool {
-        if case .structure(let structure) = owner,
-           structure.fields.contains(where: { $0.name == name }) || stateVariables[ObjectIdentifier(structure)]?[name] != nil {
+        if case .structure(let structure) = owner, structure.fields.contains(where: { $0.name == name }) {
             return true
         }
         return membersTable(of: owner)?.computed[name] != nil

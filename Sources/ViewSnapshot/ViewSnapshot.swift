@@ -53,15 +53,26 @@ private func draw(_ host: NSView, size: CGSize) -> Data? {
 enum RecordedActions {
     static var nextIndex = 0
     static var actions: [Int: () -> Void] = [:]
+    static var freeIndices: Set<Int> = []
 
     static func reset() {
         nextIndex = 0
         actions = [:]
+        freeIndices = []
     }
 
     static func claimIndex() -> Int {
+        if let free = freeIndices.min() {
+            freeIndices.remove(free)
+            return free
+        }
         defer { nextIndex += 1 }
         return nextIndex
+    }
+
+    static func release(_ index: Int) {
+        actions[index] = nil
+        freeIndices.insert(index)
     }
 }
 
@@ -92,6 +103,7 @@ public struct RecordingButton<Label: View>: View {
     public var body: some View {
         let _ = RecordedActions.actions[slot.claimedIndex()] = action
         SwiftUI.Button(action: action) { label }
+            .onDisappear { RecordedActions.release(slot.claimedIndex()) }
     }
 }
 

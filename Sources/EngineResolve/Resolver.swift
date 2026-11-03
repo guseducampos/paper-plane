@@ -56,12 +56,6 @@ enum DeferredCheck {
     case inferred(TypeRef, item: String, position: Int32)
 }
 
-struct PendingStateDefault {
-    let owner: StructDecl
-    let variable: Variable
-    let value: ExprSyntax
-}
-
 struct PendingFieldDefault {
     let owner: StructDecl
     let field: StructField
@@ -109,10 +103,8 @@ final class Resolver {
     var viewDepth = 0
     var isInsideButton = false
     var fieldDefaultOwner: StructDecl?
-    var stateVariables: [ObjectIdentifier: [String: Variable]] = [:]
-    var pendingStateDefaults: [PendingStateDefault] = []
-    var stateDeclarations: [Stmt] = []
-    var isBuildingRootView = false
+    var isBuildingView = false
+    var nextViewSite = 0
     var rootSetup: FunctionDecl?
     var viewStructs: [ObjectIdentifier: Int32] = [:]
     var pendingLabel: String?
@@ -214,9 +206,7 @@ final class Resolver {
         guard variable.owner !== currentFunction else { return }
         if variable.isFileScope {
             variable.isGlobal = true
-            if !variable.isViewState {
-                requireMainActorAccess(to: variable)
-            }
+            requireMainActorAccess(to: variable)
             return
         }
         if variable.name == "self", variable.isMutable {

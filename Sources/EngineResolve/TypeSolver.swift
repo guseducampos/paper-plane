@@ -59,7 +59,7 @@ final class TypeSolver {
             true
         case .array(let element):
             isUnresolved(element)
-        case .optional(let wrapped):
+        case .optional(let wrapped), .stateBox(let wrapped):
             isUnresolved(wrapped)
         case .function(let parameters, let result):
             parameters.contains(where: isUnresolved) || isUnresolved(result)
@@ -106,7 +106,7 @@ final class TypeSolver {
             return a == b || unifyVariables(a.index, b.index)
         case (.variable(let variable), let concrete), (let concrete, .variable(let variable)):
             return bindVariable(variable.index, to: concrete)
-        case (.array(let a), .array(let b)), (.optional(let a), .optional(let b)):
+        case (.array(let a), .array(let b)), (.optional(let a), .optional(let b)), (.stateBox(let a), .stateBox(let b)):
             return unify(a, b)
         case (.function(let leftParameters, let leftResult), .function(let rightParameters, let rightResult)):
             guard leftParameters.count == rightParameters.count else { return false }
@@ -151,7 +151,7 @@ final class TypeSolver {
             variable.index == index
         case .array(let element):
             occurs(index, in: element)
-        case .optional(let wrapped):
+        case .optional(let wrapped), .stateBox(let wrapped):
             occurs(index, in: wrapped)
         case .function(let parameters, let result):
             parameters.contains { occurs(index, in: $0) } || occurs(index, in: result)
@@ -168,6 +168,7 @@ final class TypeSolver {
         case .string: "String"
         case .void: "Void"
         case .view: "some View"
+        case .stateBox(let value): "Binding<\(describe(value))>"
         case .array(let element): "[\(describe(element))]"
         case .optional(let wrapped): "\(describe(wrapped))?"
         case .function(let parameters, let result):

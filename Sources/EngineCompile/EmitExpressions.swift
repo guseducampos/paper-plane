@@ -167,6 +167,21 @@ extension FunctionEmitter {
             emitOptionalChain(base, binding, body, into: target)
         case .view(let api, let arguments):
             emitView(api: api, arguments, into: target.ref)
+        case .stateValue(let box):
+            let source = operand(box).ref
+            let size = layout(of: expression)
+            for offset in 0..<size.raw {
+                emitOp(.boxLoadRaw, target.raw + offset, source, offset)
+            }
+            for offset in 0..<size.ref {
+                emitOp(.boxLoadRef, target.ref + offset, source, offset)
+            }
+        case .stateSlot(let index, let defaultValue):
+            emitStateSlot(index: index, defaultValue, into: target.ref)
+        case .viewScope(let site, let inner):
+            emitWide(.viewEnter, 0, site)
+            emit(inner, into: target)
+            emitOp(.viewExit)
         case .arrayLiteral(let values):
             emitArrayLiteral(values, type: expression.type, into: target.ref)
         case .subscriptGet:
@@ -350,6 +365,19 @@ extension FunctionEmitter {
         }
         let captures = module.captureLayout(rawSources: rawSources, refSources: refSources)
         emitOp(.makeClosure, target, module.index(of: function), captures)
+    }
+
+    private func emitStateSlot(index: Int, _ defaultValue: Expr, into target: Int) {
+        let found = allocate(.rawSlot).raw
+        emitOp(.viewStateLoad, target, found, index)
+        let existing = emitJump(.jumpIfTrue, found)
+        let size = layout(of: defaultValue)
+        let value = allocate(size)
+        emit(defaultValue, into: value)
+        emitOp(.newBox, target, size.raw, size.ref)
+        storeBox(target, from: value, layout: size)
+        emitOp(.viewStateStore, target, 0, index)
+        patch(existing)
     }
 
     private func emitView(api: Int, _ arguments: [Expr?], into target: Int) {

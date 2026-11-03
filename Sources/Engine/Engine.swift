@@ -185,6 +185,10 @@ public final class ProgramSession {
         machine.takeOutput()
     }
 
+    public var liveObjects: Int {
+        machine.heapStatistics.liveObjects
+    }
+
     public func close() -> LeakReport {
         machine.releaseAllValues()
         let statistics = machine.heapStatistics

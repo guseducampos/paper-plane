@@ -716,6 +716,91 @@ func conditionalsBuildTheSameViewWhenPaused(stepQuantum: Int) throws {
     #expect(sliced.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
+@Test func stateOfRemovedViewsIsReleased() throws {
+    let program = """
+    import SwiftUI
+
+    struct Counter: View {
+        @State private var names: [String] = ["a"]
+
+        var body: some View {
+            Text("\\(names.count)")
+        }
+    }
+
+    struct ContentView: View {
+        @State private var show = true
+
+        var body: some View {
+            VStack {
+                Button("Flip") { show = !show }
+                if show {
+                    Counter()
+                }
+            }
+        }
+    }
+    """
+    let running = try #require(session(program))
+    running.perform(action: 0)
+    running.perform(action: 0)
+    let settled = running.liveObjects
+    for _ in 0..<500 {
+        running.perform(action: 0)
+    }
+    #expect(running.liveObjects <= settled + 8)
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test(arguments: [1, 3])
+func childStateSurvivesPausing(stepQuantum: Int) throws {
+    let program = """
+    import SwiftUI
+
+    func spin() {
+        var i = 0
+        while i < 8 { i += 1 }
+    }
+
+    struct Counter: View {
+        @State private var count = 0
+
+        var body: some View {
+            Button("\\(count)") {
+                spin()
+                count += 1
+            }
+        }
+    }
+
+    struct ContentView: View {
+        var body: some View {
+            HStack {
+                Counter()
+                Counter()
+            }
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: program) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let whole = ProgramSession(compiled)
+    let sliced = ProgramSession(compiled, stepQuantum: stepQuantum)
+    for action in [0, 1, 1] {
+        whole.perform(action: action)
+        sliced.perform(action: action)
+    }
+    guard case .rendered(let expected) = whole.outcome, case .rendered(let view) = sliced.outcome else {
+        Issue.record("expected views")
+        return
+    }
+    #expect(view == expected)
+    #expect(sliced.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    _ = whole.close()
+}
+
 @Test func aVeryLongModifierChainIsRejected() {
     let chain = String(repeating: ".bold()", count: 129)
     let source = """

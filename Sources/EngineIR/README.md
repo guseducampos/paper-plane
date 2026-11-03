@@ -32,8 +32,7 @@ Types may still contain variables after resolving. `ResolvedProgram.resolved(_:)
 
 | Flag | Meaning |
 |---|---|
-| `isFileScope` | Declared at the top level of the program, or `@State` |
-| `isViewState` | `@State` in `ContentView`, stored as a hidden global |
+| `isFileScope` | Declared at the top level of the program |
 | `isGlobal` | Top-level and used from a function or closure, so it lives in global storage |
 | `isCaptured` | Used from a nested closure or function |
 | `isBoxed` | A captured `var`, so it lives in a shared heap box |
