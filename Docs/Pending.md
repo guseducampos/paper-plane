@@ -28,7 +28,9 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - The interpolation bridge has a `default: break` that the resolver makes unreachable.
 - A bridged `Binding` returns the value from the node it was built from, not a live read. Real typing could show an old value between a write and the next render, and no test types into a real field.
 - The `renderView` stack margin is tested only at 127 modifiers, on the test process's 8 MB main thread. A host with a smaller main thread stack is untested.
-- `-1`, `-2` and `-3` mark interpolation and conditional nodes, and are defined in two targets.
+- `-1`, `-2` and `-3` mark interpolation and conditional nodes. `-3` is defined in `EngineBytecode`, `EngineResolve` and `EngineSwiftUI`, and the others in two targets.
+- Action ids come from a 64-bit hash of the place in the tree. A removed place and a later new place with the same hash would share an id, so a stale closure could run the new action. The chance is about one in 2^64 per pair.
+- `ForEach` needs each element's id in the place of its actions, so identity follows the element and not its position.
 - A view tree trap reports line 0, so an agent gets no location.
 - `renderText` has a default case that is unreachable by construction, which a bug would turn into blank text.
 - Child view `body` runs immediately. A view that reaches itself through `NavigationLink` or `contextMenu` traps at the call depth limit, though Swift would run it lazily.

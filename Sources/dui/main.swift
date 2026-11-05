@@ -82,7 +82,16 @@ func benchmark(_ path: String) -> Int32 {
             runSamples.append(milliseconds(since: start))
         }
     }
-    print("\(lines) lines: compile median \(median(compileSamples)) ms, run median \(median(runSamples)) ms")
+    var viewSamples: [Double] = []
+    if let compiled {
+        for _ in 0..<5 {
+            let start = ContinuousClock.now
+            guard case .rendered = evaluateRootView(compiled).outcome else { break }
+            viewSamples.append(milliseconds(since: start))
+        }
+    }
+    let viewText = viewSamples.isEmpty ? "" : ", view median \(median(viewSamples)) ms"
+    print("\(lines) lines: compile median \(median(compileSamples)) ms, run median \(median(runSamples)) ms\(viewText)")
     return 0
 }
 

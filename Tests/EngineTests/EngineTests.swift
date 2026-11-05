@@ -341,7 +341,7 @@ private func trapReason(_ outcome: ViewOutcome) -> String? {
     }
     """
     let running = try #require(session(program, eventSteps: 1000))
-    #expect(trapReason(running.perform(action: 0))?.contains("step limit") == true)
+    #expect(trapReason(running.perform(action: firstAction(running)))?.contains("step limit") == true)
     #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
@@ -363,7 +363,7 @@ private func trapReason(_ outcome: ViewOutcome) -> String? {
     """
     let running = try #require(session(program, eventSteps: 1000))
     for _ in 0..<20 {
-        running.perform(action: 0)
+        running.perform(action: firstAction(running))
     }
     #expect(trapReason(running.outcome) == nil)
     #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
@@ -382,8 +382,8 @@ private func trapReason(_ outcome: ViewOutcome) -> String? {
     }
     """
     let running = try #require(session(program))
-    #expect(trapReason(running.perform(action: 0)) != nil)
-    #expect(trapReason(running.perform(action: 0)) != nil)
+    #expect(trapReason(running.perform(action: firstAction(running))) != nil)
+    #expect(trapReason(running.perform(action: firstAction(running))) != nil)
     #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
@@ -696,6 +696,10 @@ func aBindingWriteAndItsRebuildSurvivePausing(stepQuantum: Int) throws {
     #expect(whole.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
+private func firstAction(_ running: ProgramSession) -> Int {
+    actionIDs(running.outcome).first ?? -1
+}
+
 private func actionIDs(_ outcome: ViewOutcome) -> [Int] {
     guard case .rendered(let root) = outcome else { return [] }
     var found: [Int] = []
@@ -711,6 +715,34 @@ private func actionIDs(_ outcome: ViewOutcome) -> [Int] {
     }
     visit(root)
     return found
+}
+
+@Test func theBranchesOfAnIfNeverShareAnAction() throws {
+    let program = """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var flag = true
+
+        var body: some View {
+            VStack {
+                if flag {
+                    Button("A") { flag = false }
+                } else {
+                    Button("B") { print("B ran") }
+                }
+            }
+        }
+    }
+    """
+    let running = try #require(session(program))
+    let first = try #require(actionIDs(running.outcome).first)
+    running.perform(action: first)
+    let second = try #require(actionIDs(running.outcome).first)
+    #expect(second != first)
+    running.perform(action: first)
+    #expect(running.takeOutput() == "")
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 @Test func aStaleActionDoesNotRunAnotherButton() throws {
@@ -811,8 +843,8 @@ func anActionAndItsRebuildSurvivePausing(stepQuantum: Int) throws {
     }
     let whole = ProgramSession(compiled)
     let sliced = ProgramSession(compiled, stepQuantum: stepQuantum)
-    whole.perform(action: 0)
-    sliced.perform(action: 0)
+    whole.perform(action: firstAction(whole))
+    sliced.perform(action: firstAction(sliced))
     guard case .rendered(let expected) = whole.outcome, case .rendered(let view) = sliced.outcome else {
         Issue.record("expected views")
         return
@@ -836,7 +868,7 @@ func anActionAndItsRebuildSurvivePausing(stepQuantum: Int) throws {
     """
     let running = try #require(session(program))
     for _ in 0..<1000 {
-        running.perform(action: 0)
+        running.perform(action: firstAction(running))
     }
     #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
@@ -1115,11 +1147,11 @@ func conditionalsBuildTheSameViewWhenPaused(stepQuantum: Int) throws {
     }
     """
     let running = try #require(session(program))
-    running.perform(action: 0)
-    running.perform(action: 0)
+    running.perform(action: firstAction(running))
+    running.perform(action: firstAction(running))
     let settled = running.liveObjects
     for _ in 0..<500 {
-        running.perform(action: 0)
+        running.perform(action: firstAction(running))
     }
     #expect(running.liveObjects <= settled + 8)
     #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))

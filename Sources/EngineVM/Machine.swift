@@ -78,12 +78,13 @@ public final class Machine {
     private var finished = false
     private var stepsUsed = 0
     private var outputBytes = 0
-    private var actions: [Int: Ref] = [:]
-    private var pendingActions: [Int: Ref] = [:]
-    private var actionIDs: [[Int]: Int] = [:]
-    private var pendingActionIDs: [[Int]: Int] = [:]
-    private var nextActionID = 0
-    private var viewIdentity: [Int] = []
+    private var actions: [RecordedAction] = []
+    private var pendingActions: [RecordedAction] = []
+    private var identities: [Int: Int] = [:]
+    private var visitedIdentities: [Int: Int] = [:]
+    private var nextIdentity = 1
+    private let identityPath = UnsafeMutablePointer<UInt64>.allocate(capacity: maximumIdentityLevels)
+    private var identityCount = 0
     private var bindings: [Int: BoundState] = [:]
     private var pendingBindings: [Int: BoundState] = [:]
     private var bindingIDs: [ObjectPointer: Int] = [:]
@@ -164,6 +165,7 @@ public final class Machine {
         globalRefs.deallocate()
         globalAccess.deallocate()
         globalInitialized.deallocate()
+        identityPath.deallocate()
         rawStack.deallocate()
         refStack.deallocate()
         frames.deallocate()
@@ -223,21 +225,21 @@ public final class Machine {
         let result = refStack[0]
         refStack[0] = nil
         defer { heap.release(result) }
-        pendingActions = [:]
-        pendingActionIDs = [:]
+        pendingActions = []
         pendingBindings = [:]
         pendingBindingIDs = [:]
-        viewIdentity = []
+        visitedIdentities.removeAll(keepingCapacity: true)
+        identityCount = 0
         viewNodeCount = 0
         let node = viewNode(result, depth: 0, isInsideButton: false)
         releaseActions()
         sweepViewState()
         actions = pendingActions
-        actionIDs = pendingActionIDs
+        swap(&identities, &visitedIdentities)
+        visitedIdentities.removeAll(keepingCapacity: true)
         bindings = pendingBindings
         bindingIDs = pendingBindingIDs
-        pendingActions = [:]
-        pendingActionIDs = [:]
+        pendingActions = []
         pendingBindings = [:]
         pendingBindingIDs = [:]
         return node
@@ -287,11 +289,10 @@ public final class Machine {
     }
 
     private func releaseActions() {
-        for action in actions.values {
-            heap.release(action)
+        for action in actions {
+            heap.release(action.closure)
         }
-        actions = [:]
-        actionIDs = [:]
+        actions = []
         for binding in bindings.values {
             heap.release(binding.box)
         }
@@ -318,7 +319,10 @@ public final class Machine {
     }
 
     public func beginAction(_ index: Int, allowingSteps steps: Int) -> Bool {
-        guard let invoker = program.actionInvoker, let action = actions[index] else { return false }
+        guard let invoker = program.actionInvoker,
+              let action = actions.first(where: { $0.identity == index })?.closure else {
+            return false
+        }
         allowSteps(steps)
         beginCall(function: invoker)
         retain(action)
@@ -389,11 +393,12 @@ public final class Machine {
             return nil
         }
         let childIsInsideButton = isButton || isInsideButton
-        viewIdentity.append(layout.api)
         let isConditional = layout.api == conditionalViewAPI && layout.arguments.first == .int
+        enterIdentity(layout.api)
         if isConditional {
-            viewIdentity.append(storage.pointee.raw[0])
+            enterIdentity(storage.pointee.raw[0])
         }
+        defer { leaveIdentity(isConditional ? 2 : 1) }
         var nextRaw = 0
         var nextRef = 0
         let arguments = layout.arguments.enumerated().map { position, kind -> ViewArgument? in
@@ -403,11 +408,10 @@ public final class Machine {
                 return viewArgument(kind, raw: storage.pointee.raw[nextRaw])
             }
             defer { nextRef += 1 }
-            viewIdentity.append(position)
-            defer { viewIdentity.removeLast() }
+            enterIdentity(position)
+            defer { leaveIdentity(1) }
             return viewArgument(kind, reference: storage.pointee.refs[nextRef], depth: depth + 1, isInsideButton: childIsInsideButton)
         }
-        viewIdentity.removeLast(isConditional ? 2 : 1)
         return ViewNode(api: layout.api, arguments: arguments)
     }
 
@@ -448,21 +452,44 @@ public final class Machine {
         default:
             let array = arrayPointer(reference)
             return .views((0..<array.pointee.count).compactMap { element in
-                viewIdentity.append(element)
-                defer { viewIdentity.removeLast() }
+                enterIdentity(element)
+                defer { leaveIdentity(1) }
                 return viewNode(array.pointee.refs?[element], depth: depth, isInsideButton: isInsideButton)
             })
         }
     }
 
+    private func enterIdentity(_ step: Int) {
+        guard identityCount < maximumIdentityLevels else {
+            viewTreeProblem = .viewTreeTooLarge
+            return
+        }
+        let parent = identityCount > 0 ? identityPath[identityCount - 1] : identitySeed
+        (identityPath + identityCount).initialize(to: mixedIdentity(parent, step))
+        identityCount += 1
+    }
+
+    private func leaveIdentity(_ count: Int) {
+        identityCount = max(identityCount - count, 0)
+    }
+
+    private func currentIdentity() -> Int {
+        let key = Int(bitPattern: UInt(identityCount > 0 ? identityPath[identityCount - 1] : identitySeed))
+        guard visitedIdentities[key] == nil else {
+            defer { nextIdentity += 1 }
+            return nextIdentity
+        }
+        let identity = identities[key] ?? nextIdentity
+        if identity == nextIdentity { nextIdentity += 1 }
+        visitedIdentities[key] = identity
+        return identity
+    }
+
     private func actionID(_ closure: Ref) -> Int {
-        let id = pendingActionIDs[viewIdentity] ?? actionIDs[viewIdentity] ?? nextActionID
-        if id == nextActionID { nextActionID += 1 }
+        let identity = currentIdentity()
         retain(closure)
-        heap.release(pendingActions[id] ?? nil)
-        pendingActionIDs[viewIdentity] = id
-        pendingActions[id] = closure
-        return id
+        pendingActions.append(RecordedAction(identity: identity, closure: closure))
+        return identity
     }
 
     private func bindingID(_ box: ObjectPointer, kind: ViewArgumentKind) -> Int {
@@ -1232,3 +1259,18 @@ struct BoundState {
     let box: Ref
     let kind: ViewArgumentKind
 }
+
+private func mixedIdentity(_ parent: UInt64, _ step: Int) -> UInt64 {
+    var value = parent ^ UInt64(bitPattern: Int64(step)) &* 0x9E37_79B9_7F4A_7C15
+    value = (value ^ (value >> 30)) &* 0xBF58_476D_1CE4_E5B9
+    value = (value ^ (value >> 27)) &* 0x94D0_49BB_1331_11EB
+    return value ^ (value >> 31)
+}
+
+struct RecordedAction {
+    let identity: Int
+    let closure: Ref
+}
+
+private let maximumIdentityLevels = 4096
+private let identitySeed: UInt64 = 0x2545_F491_4F6C_DD1D
