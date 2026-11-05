@@ -9,6 +9,7 @@ The stage that runs programs. It executes bytecode, owns the program's memory, a
 - `ResourceLimits`: steps, call depth and memory.
 - `HeapStatistics`: live objects and bytes, used by leak tests.
 - `ViewNode`: a view tree copied out of the VM for the bridge.
+- `Machine.writeBinding` and `BindingWrite`: store a value from a control into a bound `@State` box, and report whether it was written, ignored or over the memory limit.
 
 ## How it works
 
@@ -71,7 +72,7 @@ A view can hold closures. Reading a view retains them in a table and gives each 
 
 ### Bindings
 
-A `Toggle` or `TextField` argument is a `@State` box. Reading a view retains each box in a second table, with its kind, and gives it an id next to its current value, as `.boolBinding` or `.stringBinding`. A box keeps its id across renders, and a new box gets an id never used before, so a stale SwiftUI `Binding` from a view that left the tree cannot reach another view's state. `writeBinding` stores a value from the host into the box with an id. It ignores an id not in the current table, a value of the wrong kind, and a box being modified, and reports the memory limit after storing a string. Reading a view also checks that each view object has a view layout, so no other object is read as a view.
+A `Toggle` or `TextField` binding argument is a `@State` box. Reading a view retains each box in a second table, with its kind, and gives it an id next to its current value, as `.boolBinding` or `.stringBinding`. A box keeps its id across renders, and a new box gets an id never used before, so a stale SwiftUI `Binding` from a view that left the tree cannot reach another view's state. `writeBinding` stores a value from the host into the box with an id. It ignores an id not in the current table, a value of the wrong kind, and a box being modified, and reports the memory limit after storing a string. A box can only be left mid-modification by a trap, which ends the session first, so that check is defensive, for when event handlers can pause. Reading a view also checks that each view object has a view layout and each binding has a box, so no other object is read as a view.
 
 ### Exclusive access
 

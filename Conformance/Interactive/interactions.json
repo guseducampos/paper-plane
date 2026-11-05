@@ -25,7 +25,7 @@
   {"file": "toggle-shows-details.swift", "steps": [{"toggle": 0, "to": true}, {"toggle": 0, "to": false}, {"toggle": 0, "to": true}]},
   {"file": "text-field-echoes.swift", "steps": [{"type": 0, "text": "Ada"}, {"type": 0, "text": "Grace"}, {"type": 0, "text": ""}]},
   {"file": "toggle-through-a-binding.swift", "steps": [{"toggle": 1, "to": true}, {"toggle": 0, "to": false}, {"toggle": 1, "to": false}]},
-  {"file": "secure-field-and-button.swift", "steps": [{"type": 0, "text": "hunter2"}, 0, {"type": 0, "text": "abc"}]},
+  {"file": "text-field-and-button.swift", "steps": [{"type": 0, "text": "hunter2"}, 0, {"type": 0, "text": "abc"}]},
   {"file": "toggle-with-a-label.swift", "steps": [{"toggle": 0, "to": true}, 0, {"toggle": 0, "to": true}]},
   {"file": "text-field-in-a-child-with-state.swift", "steps": [{"type": 1, "text": "Ada"}, {"type": 2, "text": "Bob"}, {"toggle": 0, "to": false}, {"toggle": 0, "to": true}, {"type": 2, "text": "Cy"}]},
   {"file": "text-field-with-a-vertical-axis.swift", "steps": [{"type": 0, "text": "line one\nline two"}, {"type": 1, "text": "more"}, {"type": 0, "text": "one"}]}

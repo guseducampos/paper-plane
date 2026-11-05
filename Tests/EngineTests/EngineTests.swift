@@ -577,6 +577,58 @@ private func bindingValues(_ outcome: ViewOutcome) -> [ViewArgument] {
     #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
+@Test func aMissingBindingBoxTraps() {
+    let main = handBuiltFunction("main", [Instruction(.ret)])
+    let root = handBuiltFunction("rootView", [
+        Instruction(.makeView, a: 0, b: 0, c: 1),
+        Instruction(.extended, a: 0),
+        Instruction(.ret, a: 1),
+    ])
+    let machine = Machine(program: handBuiltViewProgram([main, root], layout: ViewLayout(api: 0, arguments: [.boolBinding])))
+    guard case .completed = machine.run() else {
+        Issue.record("main did not complete")
+        return
+    }
+    machine.beginCall(function: 1)
+    guard case .completed = machine.run() else {
+        Issue.record("the root view did not complete")
+        return
+    }
+    _ = machine.takeViewResult()
+    #expect(machine.viewTreeProblem == .invalidViewArgument)
+    machine.releaseAllValues()
+    #expect(machine.heapStatistics.liveObjects == 0)
+}
+
+private func handBuiltFunction(_ name: String, _ code: [Instruction]) -> FunctionCode {
+    FunctionCode(
+        name: name,
+        code: code,
+        positions: code.map { _ in 0 },
+        rawSlots: 1,
+        refSlots: 2,
+        captureRawStart: 0,
+        captureRefStart: 0,
+        selfClosureSlot: nil
+    )
+}
+
+private func handBuiltViewProgram(_ functions: [FunctionCode], layout: ViewLayout) -> Program {
+    Program(
+        functions: functions,
+        rawConstants: [],
+        strings: [],
+        descriptors: [],
+        captureLayouts: [],
+        entry: 0,
+        globalRawSlots: 0,
+        globalRefSlots: 0,
+        globalVariables: 0,
+        rootView: 1,
+        viewLayouts: [layout]
+    )
+}
+
 @Test func aStateBoxIsNeverReadAsAView() {
     func function(_ name: String, _ code: [Instruction]) -> FunctionCode {
         FunctionCode(

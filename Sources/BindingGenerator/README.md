@@ -23,6 +23,7 @@ flowchart LR
 It keeps only `View` modifiers, `Text` methods and initializers of public view types. APIs are not listed by hand: an API appears when its declaration can be read. The exceptions are a short safety list:
 
 - `SettingsLink` and `RenameButton` act on the host outside the capability model.
+- `SecureField` would let a program collect a password into its own state, and AutoFill could offer saved ones. Secrets belong to the host, so secure entry needs a host capability.
 - Modifiers starting with `navigationBar`, `navigationTitle`, `navigationSubtitle`, `presentation`, `searchSuggestions`, `toolbar`, `touchBar`, `keyboardShortcut`, `preferredColorScheme` or `persistentSystemOverlays`, and `interactiveDismissDisabled`, can change the host's window or block a host sheet. An untrusted program must not be able to do that, even though `swiftc` accepts them.
 - `HSplitView`, `VSplitView`, `NavigationView`, `NavigationSplitView` and `ContentUnavailableView` hang the main thread when deeply nested.
 - `View.gridCellColumns` crashes SwiftUI inside a `Grid` for a count of 0 or less, and `View.containerRelativeFrame` crashes it inside a `ScrollView` for large counts.
@@ -34,7 +35,7 @@ Check new view types against `AGENTS.md` Capabilities when argument types widen.
 - **Availability:** an API must exist on macOS 14.0, the package minimum, and must not have a real deprecation. Apple's placeholder `deprecated: 100000.0` does not count. `anyAppleOS` declarations are skipped because they are newer than that minimum.
 - **Values:** static properties and payload-free enum cases whose type is the declaring type become value types, such as `Font.title` and `Edge.Set.horizontal`. A parameter of such a type takes an index into a generated switch. A `ShapeStyle` parameter accepts only colors declared in `extension ShapeStyle where Self == Color`, because `.primary` and similar styles are not `Color`.
 - **Actions:** a `() -> Void` parameter of `Button` becomes an action, which the bridge wires to `RenderContext.perform`. Other APIs with actions stay out until each has an interactive program.
-- **Bindings:** a `Binding<Bool>` or `Binding<String>` parameter of `Toggle`, `TextField` or `SecureField` becomes a binding, which the bridge builds with `RenderContext.boolBinding` or `stringBinding`. Other APIs with bindings, such as `.sheet(isPresented:)`, stay out for the same reason as actions.
+- **Bindings:** a `Binding<Bool>` or `Binding<String>` parameter of `Toggle` or `TextField` becomes a binding, which the bridge builds with `RenderContext.boolBinding` or `stringBinding`. Other APIs with bindings, such as `.sheet(isPresented:)`, stay out for the same reason as actions.
 - **Disfavored overloads:** `@_disfavoredOverload` is recorded, and the resolver ignores those entries when any other overload fits.
 - **Same-type extensions:** `where Label == Text` is callable. Any other same-type extension is kept in the table but not callable, so it can block a match.
 - **Names:** labels and method names starting with `_` are not callable.

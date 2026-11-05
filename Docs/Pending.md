@@ -49,6 +49,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 ## Valid Swift still refused
 
 - Passing an initial value for `@State` as an argument, and `@State` in a plain struct used by a view.
+- Secure text entry, which needs a host capability because `SecureField` would hand a password to the program.
 - Controls with a generic or other binding, such as `Slider`, `Stepper`, `Picker`, `DatePicker` and `TextField(value:format:)`, modifiers that take a binding, such as `.sheet(isPresented:)`, and bindings that are not `$state`, such as `.constant(true)` and `$item.done`.
 - `self.$name` is rejected as an unknown name, with no suggestion to write `$name`.
 - Helper functions and computed properties that return `some View`, `if let` and `switch` in view builders, and `ForEach`.

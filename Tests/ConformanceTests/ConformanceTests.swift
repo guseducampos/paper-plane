@@ -350,7 +350,6 @@ enum NativeCompiler {
         typealias Button<Label: View> = RecordingButton<Label>
         typealias Toggle<Label: View> = RecordingToggle<Label>
         typealias TextField<Label: View> = RecordingTextField<Label>
-        typealias SecureField<Label: View> = RecordingSecureField<Label>
         let steps: [InteractionStep] = \(literal)
         _ = writeInteractiveSnapshots(of: ContentView(), steps: steps, toDirectory: CommandLine.arguments[1])
         """
@@ -949,7 +948,7 @@ func treesNearTheLimitsDraw(program: String) throws {
     "TextField(text: $text) { Button(\"b\") { } }",
     "Toggle(isOn: $on) { TextField(\"a\", text: $text) }",
     "Menu(content: { Toggle(\"a\", isOn: $on) }, label: { Text(\"m\") })",
-    "Button(action: { }) { SecureField(\"a\", text: $text) }",
+    "Menu(content: { TextField(\"a\", text: $text) }, label: { Text(\"m\") })",
     "Toggle(isOn: $on) { Menu(content: { Text(\"a\") }, label: { Text(\"m\") }) }",
 ])
 func controlsNestedInControlsDraw(expression: String) throws {

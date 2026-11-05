@@ -78,6 +78,7 @@ private let excludedViewTypes: Set<String> = [
     "NavigationSplitView",
     "NavigationView",
     "RenameButton",
+    "SecureField",
     "SettingsLink",
     "VSplitView",
 ]
@@ -163,7 +164,7 @@ private func isSupportedVersion(_ text: Substring) -> Bool {
 
 let shapeStyleColorType = "ShapeStyleColor"
 private let actionOwner = "Button"
-private let bindingOwners: Set<String> = ["SecureField", "TextField", "Toggle"]
+private let bindingOwners: Set<String> = ["TextField", "Toggle"]
 private let scalarTypes: Set<String> = ["String", "Double", "CGFloat", "Int", "Bool", "LocalizedStringKey"]
 
 private struct GenericContext {

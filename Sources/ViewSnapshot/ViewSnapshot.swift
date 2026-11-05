@@ -225,33 +225,6 @@ extension RecordingTextField where Label == Text {
     }
 }
 
-public struct RecordingSecureField<Label: View>: View {
-    private let control: RecordedControl
-
-    public init(text: Binding<String>, @ViewBuilder label: () -> Label) {
-        control = RecordedControl(writer: textWriter(text), content: SwiftUI.SecureField(text: text, label: label))
-    }
-
-    fileprivate init(text: Binding<String>, content: some View) {
-        control = RecordedControl(writer: textWriter(text), content: content)
-    }
-
-    public var body: some View {
-        control
-    }
-}
-
-extension RecordingSecureField where Label == Text {
-    public init(_ titleKey: LocalizedStringKey, text: Binding<String>) {
-        self.init(text: text, content: SwiftUI.SecureField(titleKey, text: text))
-    }
-
-    @_disfavoredOverload
-    public init<S: StringProtocol>(_ title: S, text: Binding<String>) {
-        self.init(text: text, content: SwiftUI.SecureField(title, text: text))
-    }
-}
-
 private struct RecordedControl: View {
     let writer: (InteractionStep) -> Bool
     let content: AnyView

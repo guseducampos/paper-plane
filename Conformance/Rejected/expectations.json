@@ -1681,13 +1681,13 @@
   },
   {
     "file": "secure-field-with-a-prompt.swift",
-    "code": "unsupportedSyntax",
+    "code": "unsupportedType",
     "line": 7,
     "swiftcAccepts": true
   },
   {
     "file": "secure-field-with-on-commit.swift",
-    "code": "unsupportedMember",
+    "code": "unsupportedType",
     "line": 7,
     "swiftcAccepts": true
   },
@@ -1700,6 +1700,18 @@
   {
     "file": "disclosure-group-with-a-binding.swift",
     "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "secure-field.swift",
+    "code": "unsupportedType",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "toggle-with-a-get-set-binding.swift",
+    "code": "unknownName",
     "line": 7,
     "swiftcAccepts": true
   }

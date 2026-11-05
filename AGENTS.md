@@ -58,7 +58,7 @@ Treat every program as untrusted, since model output can be shaped by prompt inj
 
 - Programs reach the system only through capabilities the host grants. They have no file, process or dynamic-loading access.
 - Capabilities are async Swift APIs with narrow surfaces, for example `try await Location.current()`, instead of raw frameworks and delegate classes.
-- The host owns permission prompts and secrets. Secrets never enter interpreted code.
+- The host owns permission prompts and secrets. Secrets never enter interpreted code, so `SecureField` is excluded until secure entry is a host capability.
 - Grants are per program, and network grants are limited to an allowlist of domains, because location and network together can exfiltrate data.
 - Enforce limits on steps, call depth and memory. No input may crash the host or hang the main thread.
 - Paths reachable from program input do not use force unwraps, `try!` or `fatalError`. Malformed programs surface as diagnostics.

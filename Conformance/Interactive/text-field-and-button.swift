@@ -6,7 +6,7 @@ struct ContentView: View {
 
     var body: some View {
         VStack {
-            SecureField("Password", text: $password)
+            TextField("Password", text: $password)
             Button("Submit") {
                 submitted = password
                 password = ""
