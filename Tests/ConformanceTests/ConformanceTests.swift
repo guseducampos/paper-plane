@@ -697,12 +697,13 @@ func extremeViewArgumentsDoNotCrash(expression: String) throws {
     _ = snapshotPNG(of: InterpretedView(node: view), inFixedSize: CGSize(width: 400, height: 400))
 }
 
-private func bindingID(at position: Int, in root: ViewNode) -> Int? {
-    var ids: [Int] = []
+private func binding(at position: Int, in root: ViewNode) -> (id: Int, isBool: Bool)? {
+    var ids: [(id: Int, isBool: Bool)] = []
     func visit(_ node: ViewNode) {
         for argument in node.arguments {
             switch argument {
-            case .boolBinding(let id, _)?, .stringBinding(let id, _)?: ids.append(id)
+            case .boolBinding(let id, _)?: ids.append((id, true))
+            case .stringBinding(let id, _)?: ids.append((id, false))
             case .view(let child)?: visit(child)
             case .views(let children)?: children.forEach(visit)
             default: break
@@ -749,11 +750,11 @@ func interactiveProgramMatchesSwiftc(interaction: Interaction) async throws {
         case .press(let index):
             model.perform(index)
         case .toggle(let position, let value):
-            guard let id = model.node.flatMap({ bindingID(at: position, in: $0) }) else { return false }
-            model.write(id, .bool(value))
+            guard let binding = model.node.flatMap({ binding(at: position, in: $0) }), binding.isBool else { return false }
+            model.write(binding.id, .bool(value))
         case .type(let position, let text):
-            guard let id = model.node.flatMap({ bindingID(at: position, in: $0) }) else { return false }
-            model.write(id, .string(text))
+            guard let binding = model.node.flatMap({ binding(at: position, in: $0) }), !binding.isBool else { return false }
+            model.write(binding.id, .string(text))
         }
         return true
     }

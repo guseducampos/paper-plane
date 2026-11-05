@@ -1,4 +1,6 @@
 import Engine
+import EngineBytecode
+import EngineVM
 import Foundation
 import Testing
 
@@ -548,6 +550,80 @@ private func bindingValues(_ outcome: ViewOutcome) -> [ViewArgument] {
     running.write(binding: first, .string("stale"))
     #expect(bindingValues(running.outcome) == [.bool(false), .string("")])
     #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func twoControlsOnOneStateShareABinding() throws {
+    let program = """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var isOn = false
+
+        var body: some View {
+            VStack {
+                Toggle("a", isOn: $isOn)
+                Toggle("b", isOn: $isOn)
+            }
+        }
+    }
+    """
+    let running = try #require(session(program))
+    let ids = bindingIDs(running.outcome)
+    #expect(ids.count == 2)
+    #expect(Set(ids).count == 1)
+    running.write(binding: try #require(ids.first), .bool(true))
+    #expect(bindingValues(running.outcome) == [.bool(true), .bool(true)])
+    #expect(bindingIDs(running.outcome) == ids)
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func aStateBoxIsNeverReadAsAView() {
+    func function(_ name: String, _ code: [Instruction]) -> FunctionCode {
+        FunctionCode(
+            name: name,
+            code: code,
+            positions: code.map { _ in 0 },
+            rawSlots: 1,
+            refSlots: 2,
+            captureRawStart: 0,
+            captureRefStart: 0,
+            selfClosureSlot: nil
+        )
+    }
+    let main = function("main", [Instruction(.ret)])
+    let root = function("rootView", [
+        Instruction(.newBox, a: 1, b: 1, c: 0),
+        Instruction(.makeView, a: 0, b: 0, c: 1),
+        Instruction(.extended, a: 0),
+        Instruction(.ret, a: 1),
+    ])
+    let program = Program(
+        functions: [main, root],
+        rawConstants: [],
+        strings: [],
+        descriptors: [],
+        captureLayouts: [],
+        entry: 0,
+        globalRawSlots: 0,
+        globalRefSlots: 0,
+        globalVariables: 0,
+        rootView: 1,
+        viewLayouts: [ViewLayout(api: 0, arguments: [.view])]
+    )
+    let machine = Machine(program: program)
+    guard case .completed = machine.run() else {
+        Issue.record("main did not complete")
+        return
+    }
+    machine.beginCall(function: 1)
+    guard case .completed = machine.run() else {
+        Issue.record("the root view did not complete")
+        return
+    }
+    _ = machine.takeViewResult()
+    #expect(machine.viewTreeProblem == .invalidViewArgument)
+    machine.releaseAllValues()
+    #expect(machine.heapStatistics.liveObjects == 0)
 }
 
 @Test(arguments: [1, 3])

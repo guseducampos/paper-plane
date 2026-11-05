@@ -74,7 +74,7 @@ public final class ProgramModel: ObservableObject {
     public init(
         node: ViewNode?,
         perform: @escaping @MainActor (Int) -> ViewNode?,
-        write: @escaping @MainActor (Int, ViewArgument) -> ViewNode? = { _, _ in nil }
+        write: @escaping @MainActor (Int, ViewArgument) -> ViewNode?
     ) {
         self.node = node
         performAction = perform

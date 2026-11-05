@@ -22,7 +22,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Writing `@State` during `body` takes effect at once, where SwiftUI's behavior differs. Nothing rejects it yet.
 - `@State` defaults run only the first time, where Swift evaluates them on every `init`, and they can run in a different order from plain field defaults. That only shows through side effects.
 - A trap inside an action stops the program, and `ProgramView` keeps showing the last view. The host needs a way to show that failure.
-- Actions run to completion with a 50 million step limit, which can stall the main thread past 16 ms. They should run in slices.
+- Actions, and the rebuild after each binding write, run to completion with a 50 million step limit, which can stall the main thread past 16 ms. Typing rebuilds the view on every keystroke. They should run in slices.
 - Small edits to `Machine.swift` can change VM speed by about 20%, and the cause is unknown.
 - The ±1e9 view number limit is defined in both `EngineResolve` and `EngineVM`.
 - The interpolation bridge has a `default: break` that the resolver makes unreachable.
@@ -50,6 +50,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 - Passing an initial value for `@State` as an argument, and `@State` in a plain struct used by a view.
 - Controls with a generic or other binding, such as `Slider`, `Stepper`, `Picker`, `DatePicker` and `TextField(value:format:)`, modifiers that take a binding, such as `.sheet(isPresented:)`, and bindings that are not `$state`, such as `.constant(true)` and `$item.done`.
+- `self.$name` is rejected as an unknown name, with no suggestion to write `$name`.
 - Helper functions and computed properties that return `some View`, `if let` and `switch` in view builders, and `ForEach`.
 - `Text("\(x, specifier: "%.1f")")` and `Text("on: \(flag)")`, both common, and `Label("a", systemImage: "star")`.
 - `onTapGesture`, `onLongPressGesture`, `onSubmit`, `Menu(primaryAction:)` and other non-`Button` actions, until each has an interactive program.

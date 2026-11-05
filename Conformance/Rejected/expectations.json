@@ -1672,5 +1672,35 @@
     "code": "unsupportedMember",
     "line": 11,
     "swiftcAccepts": true
+  },
+  {
+    "file": "text-field-with-on-editing-changed.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "secure-field-with-a-prompt.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "secure-field-with-on-commit.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-editor-with-a-binding.swift",
+    "code": "unsupportedType",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "disclosure-group-with-a-binding.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
   }
 ]

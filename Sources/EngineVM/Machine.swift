@@ -421,10 +421,16 @@ public final class Machine {
             retain(reference)
             pendingActions.append(reference)
             return .action(pendingActions.count - 1)
-        case .boolBinding:
-            return .boolBinding(bindingID(reference, kind: kind), storagePointer(reference).pointee.raw[0] != 0)
-        case .stringBinding:
-            return .stringBinding(bindingID(reference, kind: kind), stringValue(storagePointer(reference).pointee.refs[0]))
+        case .boolBinding, .stringBinding:
+            guard let box = reference else {
+                viewTreeProblem = .invalidViewArgument
+                return nil
+            }
+            let id = bindingID(box, kind: kind)
+            if kind == .boolBinding {
+                return .boolBinding(id, storagePointer(box).pointee.raw[0] != 0)
+            }
+            return .stringBinding(id, stringValue(storagePointer(box).pointee.refs[0]))
         default:
             let array = arrayPointer(reference)
             return .views((0..<array.pointee.count).compactMap {
@@ -433,14 +439,13 @@ public final class Machine {
         }
     }
 
-    private func bindingID(_ reference: Ref, kind: ViewArgumentKind) -> Int {
-        guard let box = reference else { return -1 }
+    private func bindingID(_ box: ObjectPointer, kind: ViewArgumentKind) -> Int {
         if let id = pendingBindingIDs[box] { return id }
         let id = bindingIDs[box] ?? nextBindingID
         if id == nextBindingID { nextBindingID += 1 }
-        retain(reference)
+        retain(box)
         pendingBindingIDs[box] = id
-        pendingBindings[id] = BoundState(box: reference, kind: kind)
+        pendingBindings[id] = BoundState(box: box, kind: kind)
         return id
     }
 
