@@ -1636,5 +1636,41 @@
     "code": "unknownName",
     "line": 7,
     "swiftcAccepts": false
+  },
+  {
+    "file": "toggle-with-self-projected-state.swift",
+    "code": "unknownName",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-field-with-a-prompt.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-field-with-on-commit.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "toggle-with-a-system-image.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "searchable-with-a-binding.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "toggle-with-a-binding-to-a-field.swift",
+    "code": "unsupportedMember",
+    "line": 11,
+    "swiftcAccepts": true
   }
 ]

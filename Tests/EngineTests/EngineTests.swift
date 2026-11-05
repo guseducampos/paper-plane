@@ -419,6 +419,25 @@ private func bindings(_ outcome: ViewOutcome) -> [ViewArgument] {
     return found
 }
 
+private func bindingIDs(_ outcome: ViewOutcome) -> [Int] {
+    bindings(outcome).compactMap { argument in
+        switch argument {
+        case .boolBinding(let id, _), .stringBinding(let id, _): id
+        default: nil
+        }
+    }
+}
+
+private func bindingValues(_ outcome: ViewOutcome) -> [ViewArgument] {
+    bindings(outcome).compactMap { argument in
+        switch argument {
+        case .boolBinding(_, let value): .bool(value)
+        case .stringBinding(_, let value): .string(value)
+        default: nil
+        }
+    }
+}
+
 @Test func bindingWritesReachTheState() throws {
     let running = try #require(session(bindingProgram))
     #expect(bindings(running.outcome) == [.boolBinding(0, false), .stringBinding(1, "")])
@@ -446,6 +465,9 @@ private func bindings(_ outcome: ViewOutcome) -> [ViewArgument] {
     let running = try #require(session(bindingProgram, limits: ResourceLimits(maximumHeapBytes: 1 << 20)))
     running.write(binding: 1, .string(String(repeating: "x", count: 4 << 20)))
     #expect(trapReason(running.outcome)?.contains("memory limit") == true)
+    if case .trapped(let trap) = running.outcome {
+        #expect(trap.line == 0)
+    }
     running.write(binding: 0, .bool(true))
     #expect(trapReason(running.outcome)?.contains("memory limit") == true)
     #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
@@ -483,7 +505,48 @@ private func bindings(_ outcome: ViewOutcome) -> [ViewArgument] {
     #expect(bindings(running.outcome) == [.boolBinding(0, false)])
     running.write(binding: 1, .string("lost"))
     running.write(binding: 0, .bool(true))
-    #expect(bindings(running.outcome) == [.boolBinding(0, true), .stringBinding(1, "")])
+    #expect(bindings(running.outcome) == [.boolBinding(0, true), .stringBinding(2, "")])
+    running.write(binding: 1, .string("lost"))
+    #expect(bindings(running.outcome) == [.boolBinding(0, true), .stringBinding(2, "")])
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func aStaleBindingDoesNotWriteIntoAnotherView() throws {
+    let program = """
+    import SwiftUI
+
+    struct Field: View {
+        let label: String
+        @State private var text = ""
+
+        var body: some View {
+            VStack {
+                TextField(label, text: $text)
+                Text(text)
+            }
+        }
+    }
+
+    struct ContentView: View {
+        @State private var showsFirst = true
+
+        var body: some View {
+            VStack {
+                Toggle("First", isOn: $showsFirst)
+                if showsFirst {
+                    Field(label: "First")
+                }
+                Field(label: "Second")
+            }
+        }
+    }
+    """
+    let running = try #require(session(program))
+    let first = try #require(bindingIDs(running.outcome).dropFirst().first)
+    let toggle = try #require(bindingIDs(running.outcome).first)
+    running.write(binding: toggle, .bool(false))
+    running.write(binding: first, .string("stale"))
+    #expect(bindingValues(running.outcome) == [.bool(false), .string("")])
     #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 

@@ -80,8 +80,11 @@ public final class Machine {
     private var outputBytes = 0
     private var actions: [Ref] = []
     private var pendingActions: [Ref] = []
-    private var bindings: [BoundState] = []
-    private var pendingBindings: [BoundState] = []
+    private var bindings: [Int: BoundState] = [:]
+    private var pendingBindings: [Int: BoundState] = [:]
+    private var bindingIDs: [ObjectPointer: Int] = [:]
+    private var pendingBindingIDs: [ObjectPointer: Int] = [:]
+    private var nextBindingID = 0
     private var viewNodeCount = 0
     private var viewPaths: [ViewPathKey: Int] = [:]
     private var viewStates: [ViewStateKey: Ref] = [:]
@@ -217,15 +220,18 @@ public final class Machine {
         refStack[0] = nil
         defer { heap.release(result) }
         pendingActions = []
-        pendingBindings = []
+        pendingBindings = [:]
+        pendingBindingIDs = [:]
         viewNodeCount = 0
         let node = viewNode(result, depth: 0, isInsideButton: false)
         releaseActions()
         sweepViewState()
         actions = pendingActions
         bindings = pendingBindings
+        bindingIDs = pendingBindingIDs
         pendingActions = []
-        pendingBindings = []
+        pendingBindings = [:]
+        pendingBindingIDs = [:]
         return node
     }
 
@@ -277,17 +283,18 @@ public final class Machine {
             heap.release(action)
         }
         actions = []
-        for binding in bindings {
+        for binding in bindings.values {
             heap.release(binding.box)
         }
-        bindings = []
+        bindings = [:]
+        bindingIDs = [:]
     }
 
     public func writeBinding(_ index: Int, _ value: ViewArgument) -> BindingWrite {
-        guard bindings.indices.contains(index) else { return .ignored }
-        let storage = storagePointer(bindings[index].box)
+        guard let binding = bindings[index] else { return .ignored }
+        let storage = storagePointer(binding.box)
         guard !storage.pointee.isBeingModified else { return .ignored }
-        switch (bindings[index].kind, value) {
+        switch (binding.kind, value) {
         case (.boolBinding, .bool(let flag)):
             storage.pointee.raw[0] = flag ? 1 : 0
         case (.stringBinding, .string(let text)):
@@ -362,7 +369,12 @@ public final class Machine {
             return nil
         }
         let storage = storagePointer(reference)
-        let layout = program.viewLayouts[Int(storage.pointee.function)]
+        let layoutIndex = Int(storage.pointee.function)
+        guard program.viewLayouts.indices.contains(layoutIndex) else {
+            viewTreeProblem = .invalidViewArgument
+            return nil
+        }
+        let layout = program.viewLayouts[layoutIndex]
         let isButton = program.buttonAPIs.contains(layout.api)
         if isButton, isInsideButton {
             viewTreeProblem = .nestedButton
@@ -410,19 +422,26 @@ public final class Machine {
             pendingActions.append(reference)
             return .action(pendingActions.count - 1)
         case .boolBinding:
-            retain(reference)
-            pendingBindings.append(BoundState(box: reference, kind: kind))
-            return .boolBinding(pendingBindings.count - 1, storagePointer(reference).pointee.raw[0] != 0)
+            return .boolBinding(bindingID(reference, kind: kind), storagePointer(reference).pointee.raw[0] != 0)
         case .stringBinding:
-            retain(reference)
-            pendingBindings.append(BoundState(box: reference, kind: kind))
-            return .stringBinding(pendingBindings.count - 1, stringValue(storagePointer(reference).pointee.refs[0]))
+            return .stringBinding(bindingID(reference, kind: kind), stringValue(storagePointer(reference).pointee.refs[0]))
         default:
             let array = arrayPointer(reference)
             return .views((0..<array.pointee.count).compactMap {
                 viewNode(array.pointee.refs?[$0], depth: depth, isInsideButton: isInsideButton)
             })
         }
+    }
+
+    private func bindingID(_ reference: Ref, kind: ViewArgumentKind) -> Int {
+        guard let box = reference else { return -1 }
+        if let id = pendingBindingIDs[box] { return id }
+        let id = bindingIDs[box] ?? nextBindingID
+        if id == nextBindingID { nextBindingID += 1 }
+        retain(reference)
+        pendingBindingIDs[box] = id
+        pendingBindings[id] = BoundState(box: reference, kind: kind)
+        return id
     }
 
     private func ensureStack(raw: Int, ref: Int) {

@@ -38,7 +38,7 @@ To compare any behavior with `swiftc`, add a file and run the suite. Do not run 
 
 - Accepted or trapping: add a `.swift` file. It must compile as a single file with `-swift-version 6`.
 - Rendered: add a `.swift` file that declares `struct ContentView: View`. The harness adds the snapshot code when it compiles with `swiftc`.
-- Interactive: add a `.swift` file and an entry in `interactions.json`. A step is a number, which presses that button, `{"toggle": n, "to": true}`, or `{"type": n, "text": "abc"}`. Buttons and bindings are numbered separately, in the order they appear. A control that leaves the tree frees its number in `swiftc` builds but renumbers the rest in the engine, so remove only the last one.
+- Interactive: add a `.swift` file and an entry in `interactions.json`. A step is a number, which presses that button, `{"toggle": n, "to": true}`, or `{"type": n, "text": "abc"}`. Buttons and bindings are numbered separately, by their position in the current tree. A control that leaves the tree frees its number in `swiftc` builds, while the later ones move up in the engine, so remove only the last one.
 - Rejected: add a `.swift` file and an entry in `expectations.json`.
 
 ## Details

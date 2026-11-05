@@ -71,7 +71,7 @@ A view can hold closures. Reading a view retains them in a table and gives each 
 
 ### Bindings
 
-A `Toggle` or `TextField` argument is a `@State` box. Reading a view retains each box in a second table, with its kind, and gives it an index next to its current value, as `.boolBinding` or `.stringBinding`. `writeBinding` stores a value from the host into the box at an index. It ignores an index outside the current table, a value of the wrong kind, and a box being modified, and reports the memory limit after storing a string. The table is replaced on every render, so an index always refers to the latest tree.
+A `Toggle` or `TextField` argument is a `@State` box. Reading a view retains each box in a second table, with its kind, and gives it an id next to its current value, as `.boolBinding` or `.stringBinding`. A box keeps its id across renders, and a new box gets an id never used before, so a stale SwiftUI `Binding` from a view that left the tree cannot reach another view's state. `writeBinding` stores a value from the host into the box with an id. It ignores an id not in the current table, a value of the wrong kind, and a box being modified, and reports the memory limit after storing a string. Reading a view also checks that each view object has a view layout, so no other object is read as a view.
 
 ### Exclusive access
 

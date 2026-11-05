@@ -192,6 +192,10 @@ public struct RecordingTextField<Label: View>: View {
         control = RecordedControl(writer: textWriter(text), content: SwiftUI.TextField(text: text, label: label))
     }
 
+    public init(text: Binding<String>, axis: Axis, @ViewBuilder label: () -> Label) {
+        control = RecordedControl(writer: textWriter(text), content: SwiftUI.TextField(text: text, axis: axis, label: label))
+    }
+
     fileprivate init(text: Binding<String>, content: some View) {
         control = RecordedControl(writer: textWriter(text), content: content)
     }
@@ -209,6 +213,15 @@ extension RecordingTextField where Label == Text {
     @_disfavoredOverload
     public init<S: StringProtocol>(_ title: S, text: Binding<String>) {
         self.init(text: text, content: SwiftUI.TextField(title, text: text))
+    }
+
+    public init(_ titleKey: LocalizedStringKey, text: Binding<String>, axis: Axis) {
+        self.init(text: text, content: SwiftUI.TextField(titleKey, text: text, axis: axis))
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, text: Binding<String>, axis: Axis) {
+        self.init(text: text, content: SwiftUI.TextField(title, text: text, axis: axis))
     }
 }
 

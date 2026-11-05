@@ -697,6 +697,22 @@ func extremeViewArgumentsDoNotCrash(expression: String) throws {
     _ = snapshotPNG(of: InterpretedView(node: view), inFixedSize: CGSize(width: 400, height: 400))
 }
 
+private func bindingID(at position: Int, in root: ViewNode) -> Int? {
+    var ids: [Int] = []
+    func visit(_ node: ViewNode) {
+        for argument in node.arguments {
+            switch argument {
+            case .boolBinding(let id, _)?, .stringBinding(let id, _)?: ids.append(id)
+            case .view(let child)?: visit(child)
+            case .views(let children)?: children.forEach(visit)
+            default: break
+            }
+        }
+    }
+    visit(root)
+    return position < ids.count ? ids[position] : nil
+}
+
 @MainActor
 @Test("Interactive program matches swiftc after every step", arguments: Interaction.all)
 func interactiveProgramMatchesSwiftc(interaction: Interaction) async throws {
@@ -730,9 +746,14 @@ func interactiveProgramMatchesSwiftc(interaction: Interaction) async throws {
     )
     let live = LiveSnapshot(ProgramView(model: model)) { step in
         switch step {
-        case .press(let index): model.perform(index)
-        case .toggle(let index, let value): model.write(index, .bool(value))
-        case .type(let index, let text): model.write(index, .string(text))
+        case .press(let index):
+            model.perform(index)
+        case .toggle(let position, let value):
+            guard let id = model.node.flatMap({ bindingID(at: position, in: $0) }) else { return false }
+            model.write(id, .bool(value))
+        case .type(let position, let text):
+            guard let id = model.node.flatMap({ bindingID(at: position, in: $0) }) else { return false }
+            model.write(id, .string(text))
         }
         return true
     }
