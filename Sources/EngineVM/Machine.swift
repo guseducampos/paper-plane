@@ -394,11 +394,11 @@ public final class Machine {
         }
         let childIsInsideButton = isButton || isInsideButton
         let isConditional = layout.api == conditionalViewAPI && layout.arguments.first == .int
-        enterIdentity(layout.api)
-        if isConditional {
-            enterIdentity(storage.pointee.raw[0])
+        var entered = enterIdentity(layout.api) ? 1 : 0
+        if isConditional, enterIdentity(storage.pointee.raw[0]) {
+            entered += 1
         }
-        defer { leaveIdentity(isConditional ? 2 : 1) }
+        defer { leaveIdentity(entered) }
         var nextRaw = 0
         var nextRef = 0
         let arguments = layout.arguments.enumerated().map { position, kind -> ViewArgument? in
@@ -408,8 +408,8 @@ public final class Machine {
                 return viewArgument(kind, raw: storage.pointee.raw[nextRaw])
             }
             defer { nextRef += 1 }
-            enterIdentity(position)
-            defer { leaveIdentity(1) }
+            let entered = canHoldAction(kind) && enterIdentity(position)
+            defer { if entered { leaveIdentity(1) } }
             return viewArgument(kind, reference: storage.pointee.refs[nextRef], depth: depth + 1, isInsideButton: childIsInsideButton)
         }
         return ViewNode(api: layout.api, arguments: arguments)
@@ -452,25 +452,30 @@ public final class Machine {
         default:
             let array = arrayPointer(reference)
             return .views((0..<array.pointee.count).compactMap { element in
-                enterIdentity(element)
-                defer { leaveIdentity(1) }
+                let entered = enterIdentity(element)
+                defer { if entered { leaveIdentity(1) } }
                 return viewNode(array.pointee.refs?[element], depth: depth, isInsideButton: isInsideButton)
             })
         }
     }
 
-    private func enterIdentity(_ step: Int) {
+    private func canHoldAction(_ kind: ViewArgumentKind) -> Bool {
+        kind == .view || kind == .views || kind == .action
+    }
+
+    private func enterIdentity(_ step: Int) -> Bool {
         guard identityCount < maximumIdentityLevels else {
             viewTreeProblem = .viewTreeTooLarge
-            return
+            return false
         }
         let parent = identityCount > 0 ? identityPath[identityCount - 1] : identitySeed
         (identityPath + identityCount).initialize(to: mixedIdentity(parent, step))
         identityCount += 1
+        return true
     }
 
     private func leaveIdentity(_ count: Int) {
-        identityCount = max(identityCount - count, 0)
+        identityCount -= count
     }
 
     private func currentIdentity() -> Int {

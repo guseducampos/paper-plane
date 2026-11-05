@@ -1221,8 +1221,8 @@ func childStateSurvivesPausing(stepQuantum: Int) throws {
     let whole = ProgramSession(compiled)
     let sliced = ProgramSession(compiled, stepQuantum: stepQuantum)
     for position in [0, 1, 1] {
-        whole.perform(action: actionIDs(whole.outcome)[position])
-        sliced.perform(action: actionIDs(sliced.outcome)[position])
+        whole.perform(action: try #require(actionIDs(whole.outcome).dropFirst(position).first))
+        sliced.perform(action: try #require(actionIDs(sliced.outcome).dropFirst(position).first))
     }
     guard case .rendered(let expected) = whole.outcome, case .rendered(let view) = sliced.outcome else {
         Issue.record("expected views")
