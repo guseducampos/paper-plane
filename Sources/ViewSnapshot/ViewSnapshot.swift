@@ -50,18 +50,20 @@ private func draw(_ host: NSView, size: CGSize) -> Data? {
 }
 
 @MainActor
-enum RecordedActions {
-    static var nextIndex = 0
-    static var actions: [Int: () -> Void] = [:]
-    static var freeIndices: Set<Int> = []
+final class Recorded<Value> {
+    private var nextIndex = 0
+    private var freeIndices: Set<Int> = []
+    private(set) var values: [Int: Value] = [:]
 
-    static func reset() {
+    nonisolated init() {}
+
+    func reset() {
         nextIndex = 0
-        actions = [:]
+        values = [:]
         freeIndices = []
     }
 
-    static func claimIndex() -> Int {
+    func claimIndex() -> Int {
         if let free = freeIndices.min() {
             freeIndices.remove(free)
             return free
@@ -70,30 +72,73 @@ enum RecordedActions {
         return nextIndex
     }
 
-    static func release(_ index: Int) {
-        actions[index] = nil
+    func record(_ value: Value, at index: Int) {
+        values[index] = value
+    }
+
+    func release(_ index: Int) {
+        values[index] = nil
         freeIndices.insert(index)
     }
 }
 
 @MainActor
-final class RecordedSlot {
+let recordedActions = Recorded<() -> Void>()
+
+@MainActor
+let recordedBindings = Recorded<(InteractionStep) -> Bool>()
+
+@MainActor
+final class RecordedSlot<Value> {
     private var index: Int?
+    private let registry: Recorded<Value>
 
-    nonisolated init() {}
+    init(_ registry: Recorded<Value>) {
+        self.registry = registry
+    }
 
-    func claimedIndex() -> Int {
+    func record(_ value: Value) {
+        registry.record(value, at: claimedIndex())
+    }
+
+    func release() {
+        registry.release(claimedIndex())
+    }
+
+    private func claimedIndex() -> Int {
         if let index { return index }
-        let claimed = RecordedActions.claimIndex()
+        let claimed = registry.claimIndex()
         index = claimed
         return claimed
+    }
+}
+
+public enum InteractionStep: Sendable, Equatable {
+    case press(Int)
+    case toggle(Int, to: Bool)
+    case type(Int, text: String)
+}
+
+private func boolWriter(_ binding: Binding<Bool>) -> (InteractionStep) -> Bool {
+    { step in
+        guard case .toggle(_, let value) = step else { return false }
+        binding.wrappedValue = value
+        return true
+    }
+}
+
+private func textWriter(_ binding: Binding<String>) -> (InteractionStep) -> Bool {
+    { step in
+        guard case .type(_, let text) = step else { return false }
+        binding.wrappedValue = text
+        return true
     }
 }
 
 public struct RecordingButton<Label: View>: View {
     private let action: @MainActor () -> Void
     private let label: Label
-    @State private var slot = RecordedSlot()
+    @State private var slot = RecordedSlot(recordedActions)
 
     public init(action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label) {
         self.action = action
@@ -101,9 +146,9 @@ public struct RecordingButton<Label: View>: View {
     }
 
     public var body: some View {
-        let _ = RecordedActions.actions[slot.claimedIndex()] = action
+        let _ = slot.record(action)
         SwiftUI.Button(action: action) { label }
-            .onDisappear { RecordedActions.release(slot.claimedIndex()) }
+            .onDisappear { slot.release() }
     }
 }
 
@@ -113,31 +158,138 @@ extension RecordingButton where Label == Text {
     }
 }
 
+public struct RecordingToggle<Label: View>: View {
+    private let control: RecordedControl
+
+    public init(isOn: Binding<Bool>, @ViewBuilder label: () -> Label) {
+        control = RecordedControl(writer: boolWriter(isOn), content: SwiftUI.Toggle(isOn: isOn, label: label))
+    }
+
+    fileprivate init(isOn: Binding<Bool>, content: some View) {
+        control = RecordedControl(writer: boolWriter(isOn), content: content)
+    }
+
+    public var body: some View {
+        control
+    }
+}
+
+extension RecordingToggle where Label == Text {
+    public init(_ titleKey: LocalizedStringKey, isOn: Binding<Bool>) {
+        self.init(isOn: isOn, content: SwiftUI.Toggle(titleKey, isOn: isOn))
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, isOn: Binding<Bool>) {
+        self.init(isOn: isOn, content: SwiftUI.Toggle(title, isOn: isOn))
+    }
+}
+
+public struct RecordingTextField<Label: View>: View {
+    private let control: RecordedControl
+
+    public init(text: Binding<String>, @ViewBuilder label: () -> Label) {
+        control = RecordedControl(writer: textWriter(text), content: SwiftUI.TextField(text: text, label: label))
+    }
+
+    fileprivate init(text: Binding<String>, content: some View) {
+        control = RecordedControl(writer: textWriter(text), content: content)
+    }
+
+    public var body: some View {
+        control
+    }
+}
+
+extension RecordingTextField where Label == Text {
+    public init(_ titleKey: LocalizedStringKey, text: Binding<String>) {
+        self.init(text: text, content: SwiftUI.TextField(titleKey, text: text))
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, text: Binding<String>) {
+        self.init(text: text, content: SwiftUI.TextField(title, text: text))
+    }
+}
+
+public struct RecordingSecureField<Label: View>: View {
+    private let control: RecordedControl
+
+    public init(text: Binding<String>, @ViewBuilder label: () -> Label) {
+        control = RecordedControl(writer: textWriter(text), content: SwiftUI.SecureField(text: text, label: label))
+    }
+
+    fileprivate init(text: Binding<String>, content: some View) {
+        control = RecordedControl(writer: textWriter(text), content: content)
+    }
+
+    public var body: some View {
+        control
+    }
+}
+
+extension RecordingSecureField where Label == Text {
+    public init(_ titleKey: LocalizedStringKey, text: Binding<String>) {
+        self.init(text: text, content: SwiftUI.SecureField(titleKey, text: text))
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, text: Binding<String>) {
+        self.init(text: text, content: SwiftUI.SecureField(title, text: text))
+    }
+}
+
+private struct RecordedControl: View {
+    let writer: (InteractionStep) -> Bool
+    let content: AnyView
+    @State private var slot = RecordedSlot(recordedBindings)
+
+    init(writer: @escaping (InteractionStep) -> Bool, content: some View) {
+        self.writer = writer
+        self.content = AnyView(content)
+    }
+
+    var body: some View {
+        let _ = slot.record(writer)
+        content.onDisappear { slot.release() }
+    }
+}
+
 @MainActor
 public final class LiveSnapshot {
     private let host: NSHostingView<AnyView>
-    private let pressAction: (Int) -> Bool
+    private let performStep: (InteractionStep) -> Bool
 
-    public init(_ view: some View, press: ((Int) -> Bool)? = nil) {
+    public init(_ view: some View, perform: ((InteractionStep) -> Bool)? = nil) {
         _ = NSApplication.shared
-        RecordedActions.reset()
+        recordedActions.reset()
+        recordedBindings.reset()
         let framed = view.environment(\.colorScheme, .light).background(Color.white)
         host = NSHostingView(rootView: AnyView(framed))
         host.appearance = NSAppearance(named: .aqua)
-        pressAction = { index in
-            if let press { return press(index) }
-            guard let action = RecordedActions.actions[index] else { return false }
-            action()
-            return true
+        performStep = { step in
+            if let perform { return perform(step) }
+            switch step {
+            case .press(let index):
+                guard let action = recordedActions.values[index] else { return false }
+                action()
+                return true
+            case .toggle(let index, _), .type(let index, _):
+                return recordedBindings.values[index]?(step) == true
+            }
         }
         sharedWindow.contentView = host
         settle()
     }
 
     public func press(button index: Int) -> Bool {
-        let pressed = pressAction(index)
+        perform(.press(index))
+    }
+
+    public func perform(_ step: InteractionStep) -> Bool {
+        let performed = performStep(step)
         settle()
-        return pressed
+        return performed
     }
 
     public func image() -> Data? {
@@ -162,11 +314,11 @@ public final class LiveSnapshot {
 }
 
 @MainActor
-public func writeInteractiveSnapshots(of view: some View, presses: [Int], toDirectory path: String) -> Bool {
+public func writeInteractiveSnapshots(of view: some View, steps: [InteractionStep], toDirectory path: String) -> Bool {
     let live = LiveSnapshot(view)
     defer { live.finish() }
-    let images = [live.image()] + presses.map { index -> Data? in
-        guard live.press(button: index) else { return nil }
+    let images = [live.image()] + steps.map { step -> Data? in
+        guard live.perform(step) else { return nil }
         return live.image()
     }
     for (index, image) in images.enumerated() {

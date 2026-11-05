@@ -111,6 +111,7 @@ Generated code is brand-neutral and uses semantic values such as `.font(.title2)
 - The framework script relies on `swift build --build-system native`, which SwiftPM has deprecated. Expect to port it when that option is removed.
 - Debug-build timings are not benchmark data.
 - SwiftUI decides when and how often `body` and view closures run, so side effects there are not comparable with `swiftc`. `print` in `Menu`, `GroupBox` and `contextMenu` closures gives different output. Nothing rejects this yet, and rendered programs avoid it.
+- The bridge's `renderView` calls itself once per modifier, so its stack frame times the modifier limit must fit the main thread's stack. The generator puts each API in its own non-inlined function for this reason. With every case inline, the frame reached about 60 KB, and 127 modifiers overflowed the stack and crashed the host.
 - Keep rarely used work out of the `run` dispatch loop, in non-inlined functions. A larger `makeView` inside the loop slowed the VM by about 10%.
 - Small edits to `Machine.swift` can change VM speed by about 20% for reasons not yet understood, even removing an unused parameter. Run the VM benchmark after every change to that file. `Sources/EngineVM/README.md` lists the known cases.
 - A trapping Swift program loses buffered `print` output when stdout is not a terminal. The conformance harness turns buffering off, so compare trap output through it and not through shell redirection.

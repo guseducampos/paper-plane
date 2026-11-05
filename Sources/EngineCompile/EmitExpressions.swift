@@ -401,6 +401,8 @@ extension FunctionEmitter {
         case .string: .string
         case .array: .views
         case .function: .action
+        case .stateBox(let value) where resolved(value) == .bool: .boolBinding
+        case .stateBox(let value) where resolved(value) == .string: .stringBinding
         default: .view
         }
     }

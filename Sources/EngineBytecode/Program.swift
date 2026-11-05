@@ -72,6 +72,8 @@ public enum ViewArgumentKind: Sendable, Equatable {
     case view
     case views
     case action
+    case boolBinding
+    case stringBinding
 }
 
 public struct ViewLayout: Sendable, Equatable {

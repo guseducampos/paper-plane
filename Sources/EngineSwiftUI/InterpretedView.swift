@@ -23,6 +23,19 @@ public struct DesignTokens: Sendable {
 struct RenderContext {
     let design: DesignTokens
     let perform: @MainActor (Int) -> Void
+    let write: @MainActor (Int, ViewArgument) -> Void
+
+    func boolBinding(_ node: ViewNode, _ index: Int) -> Binding<Bool>? {
+        guard let (id, value) = node.boolBinding(index) else { return nil }
+        let write = write
+        return Binding(get: { value }, set: { newValue in MainActor.assumeIsolated { write(id, .bool(newValue)) } })
+    }
+
+    func stringBinding(_ node: ViewNode, _ index: Int) -> Binding<String>? {
+        guard let (id, value) = node.stringBinding(index) else { return nil }
+        let write = write
+        return Binding(get: { value }, set: { newValue in MainActor.assumeIsolated { write(id, .string(newValue)) } })
+    }
 
     func font(_ name: String) -> Font? {
         design.font(name)
@@ -37,9 +50,14 @@ public struct InterpretedView: View {
     let node: ViewNode
     let tokens: RenderContext
 
-    public init(node: ViewNode, tokens: DesignTokens = DesignTokens(), perform: @escaping @MainActor (Int) -> Void = { _ in }) {
+    public init(
+        node: ViewNode,
+        tokens: DesignTokens = DesignTokens(),
+        perform: @escaping @MainActor (Int) -> Void = { _ in },
+        write: @escaping @MainActor (Int, ViewArgument) -> Void = { _, _ in }
+    ) {
         self.node = node
-        self.tokens = RenderContext(design: tokens, perform: perform)
+        self.tokens = RenderContext(design: tokens, perform: perform, write: write)
     }
 
     public var body: some View {
@@ -51,14 +69,26 @@ public struct InterpretedView: View {
 public final class ProgramModel: ObservableObject {
     @Published public private(set) var node: ViewNode?
     private let performAction: @MainActor (Int) -> ViewNode?
+    private let writeBinding: @MainActor (Int, ViewArgument) -> ViewNode?
 
-    public init(node: ViewNode?, perform: @escaping @MainActor (Int) -> ViewNode?) {
+    public init(
+        node: ViewNode?,
+        perform: @escaping @MainActor (Int) -> ViewNode?,
+        write: @escaping @MainActor (Int, ViewArgument) -> ViewNode? = { _, _ in nil }
+    ) {
         self.node = node
         performAction = perform
+        writeBinding = write
     }
 
     public func perform(_ action: Int) {
         if let updated = performAction(action) {
+            node = updated
+        }
+    }
+
+    public func write(_ binding: Int, _ value: ViewArgument) {
+        if let updated = writeBinding(binding, value) {
             node = updated
         }
     }
@@ -75,7 +105,7 @@ public struct ProgramView: View {
 
     public var body: some View {
         if let node = model.node {
-            InterpretedView(node: node, tokens: tokens) { model.perform($0) }
+            InterpretedView(node: node, tokens: tokens, perform: { model.perform($0) }, write: { model.write($0, $1) })
         }
     }
 }

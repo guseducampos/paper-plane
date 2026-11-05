@@ -12,6 +12,8 @@ public enum ParameterKind: String, Sendable {
     case viewBuilder
     case value
     case action
+    case boolBinding
+    case stringBinding
     case unsupportedConcrete
     case unsupportedGeneric
     case unsupportedBuilder
@@ -161,6 +163,7 @@ private func isSupportedVersion(_ text: Substring) -> Bool {
 
 let shapeStyleColorType = "ShapeStyleColor"
 private let actionOwner = "Button"
+private let bindingOwners: Set<String> = ["SecureField", "TextField", "Toggle"]
 private let scalarTypes: Set<String> = ["String", "Double", "CGFloat", "Int", "Bool", "LocalizedStringKey"]
 
 private struct GenericContext {
@@ -230,6 +233,8 @@ private func kind(of type: String, attributes: String, context: GenericContext) 
     case "CGFloat": return (.cgFloat, false)
     case "Int": return (.int, false)
     case "Bool": return (.bool, false)
+    case "Binding<Bool>": return (.boolBinding, false)
+    case "Binding<String>": return (.stringBinding, false)
     default: return (.unsupportedConcrete, false)
     }
 }
@@ -479,10 +484,12 @@ public struct InterfaceReader {
         }
     }
 
-    private func limitingActions(_ parameters: [APIParameter], owner: String) -> [APIParameter] {
-        guard owner != actionOwner else { return parameters }
-        return parameters.map { parameter in
-            guard parameter.kind == .action else { return parameter }
+    private func limitingControls(_ parameters: [APIParameter], owner: String) -> [APIParameter] {
+        parameters.map { parameter in
+            let isAllowedAction = parameter.kind == .action && owner == actionOwner
+            let isAllowedBinding = (parameter.kind == .boolBinding || parameter.kind == .stringBinding) && bindingOwners.contains(owner)
+            let isControl = parameter.kind == .action || parameter.kind == .boolBinding || parameter.kind == .stringBinding
+            guard isControl, !isAllowedAction, !isAllowedBinding else { return parameter }
             return APIParameter(
                 label: parameter.label,
                 kind: .unsupportedConcrete,
@@ -504,7 +511,7 @@ public struct InterfaceReader {
             APIEntry(
                 owner: owner,
                 name: "init",
-                parameters: limitingActions(parameters(node.signature.parameterClause, context: local), owner: owner),
+                parameters: limitingControls(parameters(node.signature.parameterClause, context: local), owner: owner),
                 result: owner == "Text" ? .text : .view,
                 isDisfavored: isDisfavored(node.attributes)
             )
@@ -532,7 +539,7 @@ public struct InterfaceReader {
             APIEntry(
                 owner: owner,
                 name: name,
-                parameters: limitingActions(parameters(node.signature.parameterClause, context: local), owner: owner),
+                parameters: limitingControls(parameters(node.signature.parameterClause, context: local), owner: owner),
                 result: apiResult,
                 isDisfavored: isDisfavored(node.attributes)
             )

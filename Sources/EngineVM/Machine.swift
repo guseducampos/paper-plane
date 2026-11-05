@@ -80,6 +80,8 @@ public final class Machine {
     private var outputBytes = 0
     private var actions: [Ref] = []
     private var pendingActions: [Ref] = []
+    private var bindings: [BoundState] = []
+    private var pendingBindings: [BoundState] = []
     private var viewNodeCount = 0
     private var viewPaths: [ViewPathKey: Int] = [:]
     private var viewStates: [ViewStateKey: Ref] = [:]
@@ -215,12 +217,15 @@ public final class Machine {
         refStack[0] = nil
         defer { heap.release(result) }
         pendingActions = []
+        pendingBindings = []
         viewNodeCount = 0
         let node = viewNode(result, depth: 0, isInsideButton: false)
         releaseActions()
         sweepViewState()
         actions = pendingActions
+        bindings = pendingBindings
         pendingActions = []
+        pendingBindings = []
         return node
     }
 
@@ -272,6 +277,28 @@ public final class Machine {
             heap.release(action)
         }
         actions = []
+        for binding in bindings {
+            heap.release(binding.box)
+        }
+        bindings = []
+    }
+
+    public func writeBinding(_ index: Int, _ value: ViewArgument) -> BindingWrite {
+        guard bindings.indices.contains(index) else { return .ignored }
+        let storage = storagePointer(bindings[index].box)
+        guard !storage.pointee.isBeingModified else { return .ignored }
+        switch (bindings[index].kind, value) {
+        case (.boolBinding, .bool(let flag)):
+            storage.pointee.raw[0] = flag ? 1 : 0
+        case (.stringBinding, .string(let text)):
+            let string = heap.makeString(text)
+            heap.release(storage.pointee.refs[0])
+            storage.pointee.refs[0] = string
+            if heap.isOverLimit { return .exceededMemory }
+        default:
+            return .ignored
+        }
+        return .written
     }
 
     public func beginAction(_ index: Int, allowingSteps steps: Int) -> Bool {
@@ -361,7 +388,7 @@ public final class Machine {
     }
 
     private func isRefViewArgument(_ kind: ViewArgumentKind?) -> Bool {
-        kind == .string || kind == .view || kind == .views || kind == .action
+        kind == .string || kind == .view || kind == .views || kind == .action || kind == .boolBinding || kind == .stringBinding
     }
 
     private func viewArgument(_ kind: ViewArgumentKind, raw value: Int) -> ViewArgument {
@@ -382,6 +409,14 @@ public final class Machine {
             retain(reference)
             pendingActions.append(reference)
             return .action(pendingActions.count - 1)
+        case .boolBinding:
+            retain(reference)
+            pendingBindings.append(BoundState(box: reference, kind: kind))
+            return .boolBinding(pendingBindings.count - 1, storagePointer(reference).pointee.raw[0] != 0)
+        case .stringBinding:
+            retain(reference)
+            pendingBindings.append(BoundState(box: reference, kind: kind))
+            return .stringBinding(pendingBindings.count - 1, stringValue(storagePointer(reference).pointee.refs[0]))
         default:
             let array = arrayPointer(reference)
             return .views((0..<array.pointee.count).compactMap {
@@ -1141,4 +1176,9 @@ func appendDescription(
         }
         text += "]"
     }
+}
+
+struct BoundState {
+    let box: Ref
+    let kind: ViewArgumentKind
 }

@@ -2,7 +2,7 @@ import AppKit
 import BindingGenerator
 import CryptoKit
 import Engine
-import EngineSwiftUI
+@testable import EngineSwiftUI
 import Foundation
 import SwiftUI
 import Testing
@@ -19,9 +19,39 @@ struct ConformanceProgram: Sendable, CustomTestStringConvertible {
     }
 }
 
+extension InteractionStep: Decodable {
+    private enum Keys: String, CodingKey {
+        case toggle
+        case to
+        case type
+        case text
+    }
+
+    public init(from decoder: any Decoder) throws {
+        if let index = try? decoder.singleValueContainer().decode(Int.self) {
+            self = .press(index)
+            return
+        }
+        let container = try decoder.container(keyedBy: Keys.self)
+        if let index = try container.decodeIfPresent(Int.self, forKey: .toggle) {
+            self = .toggle(index, to: try container.decode(Bool.self, forKey: .to))
+        } else {
+            self = .type(try container.decode(Int.self, forKey: .type), text: try container.decode(String.self, forKey: .text))
+        }
+    }
+
+    var swiftLiteral: String {
+        switch self {
+        case .press(let index): ".press(\(index))"
+        case .toggle(let index, let value): ".toggle(\(index), to: \(value))"
+        case .type(let index, let text): ".type(\(index), text: \(text.debugDescription))"
+        }
+    }
+}
+
 struct Interaction: Decodable, Sendable, CustomTestStringConvertible {
     let file: String
-    let presses: [Int]
+    let steps: [InteractionStep]
 
     var testDescription: String { file }
 
@@ -313,17 +343,22 @@ enum NativeCompiler {
         return binary
     }
 
-    static func interactiveDriver(presses: [Int]) -> String {
-        """
+    static func interactiveDriver(steps: [InteractionStep]) -> String {
+        let literal = "[" + steps.map(\.swiftLiteral).joined(separator: ", ") + "]"
+        return """
 
         typealias Button<Label: View> = RecordingButton<Label>
-        _ = writeInteractiveSnapshots(of: ContentView(), presses: \(presses), toDirectory: CommandLine.arguments[1])
+        typealias Toggle<Label: View> = RecordingToggle<Label>
+        typealias TextField<Label: View> = RecordingTextField<Label>
+        typealias SecureField<Label: View> = RecordingSecureField<Label>
+        let steps: [InteractionStep] = \(literal)
+        _ = writeInteractiveSnapshots(of: ContentView(), steps: steps, toDirectory: CommandLine.arguments[1])
         """
     }
 
-    static func compiledInteractive(source: String, presses: [Int]) async throws -> URL {
+    static func compiledInteractive(source: String, steps: [InteractionStep]) async throws -> URL {
         let snapshotSource = try String(contentsOf: ConformanceLayout.snapshotSource, encoding: .utf8)
-        let compiledSource = source + interactiveDriver(presses: presses)
+        let compiledSource = source + interactiveDriver(steps: steps)
         let directory = cacheDirectory(flavor: "interactive", source: snapshotSource + compiledSource)
         let binary = directory.appending(path: "program")
         if FileManager.default.fileExists(atPath: binary.path) {
@@ -663,10 +698,10 @@ func extremeViewArgumentsDoNotCrash(expression: String) throws {
 }
 
 @MainActor
-@Test("Interactive program matches swiftc after every press", arguments: Interaction.all)
+@Test("Interactive program matches swiftc after every step", arguments: Interaction.all)
 func interactiveProgramMatchesSwiftc(interaction: Interaction) async throws {
     let source = try String(contentsOf: interaction.url, encoding: .utf8)
-    let binary = try await NativeCompiler.compiledInteractive(source: source, presses: interaction.presses)
+    let binary = try await NativeCompiler.compiledInteractive(source: source, steps: interaction.steps)
     let directory = FileManager.default.temporaryDirectory.appending(path: "dui-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
@@ -682,25 +717,36 @@ func interactiveProgramMatchesSwiftc(interaction: Interaction) async throws {
         Issue.record("engine did not produce a view")
         return
     }
-    let model = ProgramModel(node: first) { action in
-        if case .rendered(let view) = session.perform(action: action) { return view }
-        return nil
-    }
-    let live = LiveSnapshot(ProgramView(model: model)) { index in
-        model.perform(index)
+    let model = ProgramModel(
+        node: first,
+        perform: { action in
+            if case .rendered(let view) = session.perform(action: action) { return view }
+            return nil
+        },
+        write: { binding, value in
+            if case .rendered(let view) = session.write(binding: binding, value) { return view }
+            return nil
+        }
+    )
+    let live = LiveSnapshot(ProgramView(model: model)) { step in
+        switch step {
+        case .press(let index): model.perform(index)
+        case .toggle(let index, let value): model.write(index, .bool(value))
+        case .type(let index, let text): model.write(index, .string(text))
+        }
         return true
     }
     defer { live.finish() }
     var images = [live.image()]
-    for press in interaction.presses {
-        #expect(live.press(button: press))
+    for step in interaction.steps {
+        #expect(live.perform(step))
         images.append(live.image())
     }
     for (index, image) in images.enumerated() {
         let expected = try Data(contentsOf: directory.appending(path: "\(index).png"))
         #expect(image == expected, "image \(index) differs")
     }
-    #expect(Set(images.compactMap { $0 }).count > 1, "pressing changed nothing")
+    #expect(Set(images.compactMap { $0 }).count > 1, "the steps changed nothing")
     #expect(Data(session.takeOutput().utf8) == native.stdout)
     #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
@@ -737,6 +783,8 @@ private func argument(for parameter: APIParameter, label: ViewNode, style: Sweep
     case .int, .value: .int(1)
     case .action: .action(0)
     case .bool: .bool(style.flag)
+    case .boolBinding: .boolBinding(0, style.flag)
+    case .stringBinding: .stringBinding(0, "a")
     case .string, .localizedKey: .string("a")
     case .viewBuilder: .views([label])
     case .unsupportedConcrete, .unsupportedGeneric, .unsupportedBuilder: nil
@@ -868,6 +916,61 @@ func treesNearTheLimitsDraw(program: String) throws {
         return
     }
     #expect(snapshotPNG(of: InterpretedView(node: view), inFixedSize: CGSize(width: 400, height: 400)) != nil)
+}
+
+@MainActor
+@Test("Controls nested in controls draw", arguments: [
+    "Button(action: { }) { Toggle(\"a\", isOn: $on) }",
+    "Toggle(isOn: $on) { Button(\"b\") { } }",
+    "Toggle(isOn: $on) { Toggle(\"c\", isOn: $on) }",
+    "Button(action: { }) { TextField(\"a\", text: $text) }",
+    "TextField(text: $text) { Button(\"b\") { } }",
+    "Toggle(isOn: $on) { TextField(\"a\", text: $text) }",
+    "Menu(content: { Toggle(\"a\", isOn: $on) }, label: { Text(\"m\") })",
+    "Button(action: { }) { SecureField(\"a\", text: $text) }",
+    "Toggle(isOn: $on) { Menu(content: { Text(\"a\") }, label: { Text(\"m\") }) }",
+])
+func controlsNestedInControlsDraw(expression: String) throws {
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var on = false
+        @State private var text = ""
+
+        var body: some View {
+            \(expression)
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source),
+          case .rendered(let view) = evaluateRootView(compiled).outcome else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    #expect(snapshotPNG(of: InterpretedView(node: view)) != nil)
+}
+
+@MainActor
+@Test("Bridge bindings read the node and write back their id")
+func bridgeBindingsReadAndWrite() {
+    var writes: [String] = []
+    let context = RenderContext(design: DesignTokens(), perform: { _ in }) { id, value in
+        writes.append("\(id) \(value)")
+    }
+    let node = ViewNode(api: 0, arguments: [.boolBinding(4, true), .stringBinding(7, "Ada"), .bool(true), nil])
+    let flag = context.boolBinding(node, 0)
+    let text = context.stringBinding(node, 1)
+    #expect(flag?.wrappedValue == true)
+    #expect(text?.wrappedValue == "Ada")
+    flag?.wrappedValue = false
+    text?.wrappedValue = "Grace"
+    #expect(writes == ["4 bool(false)", "7 string(\"Grace\")"])
+    #expect(context.boolBinding(node, 1) == nil)
+    #expect(context.stringBinding(node, 0) == nil)
+    #expect(context.boolBinding(node, 2) == nil)
+    #expect(context.boolBinding(node, 3) == nil)
+    #expect(context.stringBinding(node, 9) == nil)
 }
 
 @MainActor

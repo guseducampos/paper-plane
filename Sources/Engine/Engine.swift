@@ -181,6 +181,21 @@ public final class ProgramSession {
         return outcome
     }
 
+    @discardableResult
+    public func write(binding index: Int, _ value: ViewArgument) -> ViewOutcome {
+        guard case .rendered = outcome else { return outcome }
+        switch machine.writeBinding(index, value) {
+        case .ignored:
+            return outcome
+        case .exceededMemory:
+            outcome = .trapped(RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0))
+        case .written:
+            machine.allowSteps(eventSteps)
+            evaluate()
+        }
+        return outcome
+    }
+
     public func takeOutput() -> String {
         machine.takeOutput()
     }

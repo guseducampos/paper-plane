@@ -69,6 +69,10 @@ Child views can recurse, so a program can build a tree far larger than its sourc
 
 A view can hold closures. Reading a view retains them in a table and gives each an index, and the previous table is released. `beginAction` runs one through the generated `invokeAction` function, with a fresh step allowance.
 
+### Bindings
+
+A `Toggle` or `TextField` argument is a `@State` box. Reading a view retains each box in a second table, with its kind, and gives it an index next to its current value, as `.boolBinding` or `.stringBinding`. `writeBinding` stores a value from the host into the box at an index. It ignores an index outside the current table, a value of the wrong kind, and a box being modified, and reports the memory limit after storing a string. The table is replaced on every render, so an index always refers to the latest tree.
+
 ### Exclusive access
 
 A box or global under a mutating call carries an access flag. Touching it during that call traps, matching Swift's "simultaneous accesses" failure. Without this, a closure could read a value that was moved out for the call.

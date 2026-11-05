@@ -346,6 +346,62 @@ func availableDeclarationsAreKept(attribute: String) {
     #expect(writeBridge(reader.entries).contains("{ tokens.perform(node.action("))
 }
 
+@Test func theRecursiveRenderFunctionsOnlyDispatch() {
+    let bridge = writeBridge(entries("""
+    public struct VStack<Content> : View where Content : View {
+      public init(spacing: CGFloat? = nil, @ViewBuilder content: () -> Content)
+    }
+    extension View {
+      public func padding(_ length: CGFloat) -> some View
+    }
+    public struct Text : View {
+      public init(verbatim content: String)
+    }
+    extension Text {
+      public func bold() -> Text
+    }
+    """))
+    let dispatchers = bridge.components(separatedBy: "\n}\n").filter { $0.contains("func render") }
+    #expect(dispatchers.count == 2)
+    for dispatcher in dispatchers {
+        let cases = dispatcher.split(separator: "\n").filter { $0.contains("case ") }
+        #expect(!cases.isEmpty)
+        #expect(cases.allSatisfy { $0.contains("return view") || $0.contains("return text") })
+    }
+    #expect(bridge.contains("@inline(never)\nprivate func view"))
+    #expect(bridge.contains("@inline(never)\nprivate func text"))
+}
+
+@Test func onlyControlsTakeBindings() {
+    var reader = InterfaceReader()
+    reader.read(["""
+    public struct Toggle<Label> : View where Label : View {
+      public init(isOn: Binding<Bool>, @ViewBuilder label: () -> Label)
+    }
+    public struct TextField<Label> : View where Label : View {
+    }
+    extension TextField where Label == Text {
+      public init(_ titleKey: LocalizedStringKey, text: Binding<String>)
+      public init(_ titleKey: LocalizedStringKey, text: Binding<Int>)
+    }
+    public struct Slider<Label> : View where Label : View {
+      public init<V>(value: Binding<V>, @ViewBuilder label: () -> Label) where V : BinaryFloatingPoint
+    }
+    extension View {
+      public func sheet(isPresented: Binding<Bool>, @ViewBuilder content: () -> Text) -> some View
+      public func searchable(text: Binding<String>) -> some View
+    }
+    """])
+    let kinds = reader.entries.map { entry in "\(entry.owner).\(entry.name) \(entry.parameters.map(\.kind.rawValue)) \(entry.isCallable)" }
+    #expect(kinds.contains("Toggle.init [\"boolBinding\", \"viewBuilder\"] true"))
+    #expect(kinds.contains("TextField.init [\"localizedKey\", \"stringBinding\"] true"))
+    #expect(kinds.contains("TextField.init [\"localizedKey\", \"unsupportedConcrete\"] false"))
+    #expect(!kinds.contains { $0.hasPrefix("Slider.") || $0.hasPrefix("View.") })
+    let bridge = writeBridge(reader.entries)
+    #expect(bridge.contains("isOn: (tokens.boolBinding(node, 0) ?? Binding.constant(false))"))
+    #expect(bridge.contains("text: (tokens.stringBinding(node, 1) ?? Binding.constant(\"\"))"))
+}
+
 @Test func someParametersAreTreatedAsGeneric() {
     let found = entries("""
     extension View {

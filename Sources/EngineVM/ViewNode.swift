@@ -6,6 +6,8 @@ public enum ViewArgument: Sendable, Equatable {
     case view(ViewNode)
     case views([ViewNode])
     case action(Int)
+    case boolBinding(Int, Bool)
+    case stringBinding(Int, String)
 }
 
 public struct ViewNode: Sendable, Equatable {
@@ -46,6 +48,16 @@ public struct ViewNode: Sendable, Equatable {
         return -1
     }
 
+    public func boolBinding(_ index: Int) -> (id: Int, value: Bool)? {
+        if case .boolBinding(let id, let value)? = argument(index) { return (id, value) }
+        return nil
+    }
+
+    public func stringBinding(_ index: Int) -> (id: Int, value: String)? {
+        if case .stringBinding(let id, let value)? = argument(index) { return (id, value) }
+        return nil
+    }
+
     public func view(_ index: Int) -> ViewNode {
         if case .view(let value)? = argument(index) { return value }
         return ViewNode(api: -1, arguments: [])
@@ -55,4 +67,10 @@ public struct ViewNode: Sendable, Equatable {
         if case .views(let value)? = argument(index) { return value }
         return []
     }
+}
+
+public enum BindingWrite: Sendable, Equatable {
+    case written
+    case ignored
+    case exceededMemory
 }

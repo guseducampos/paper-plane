@@ -1588,5 +1588,53 @@
     "code": "unsupportedSyntax",
     "line": 17,
     "swiftcAccepts": true
+  },
+  {
+    "file": "toggle-with-a-constant-binding.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "toggle-with-a-plain-bool.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "text-field-with-an-optional-string.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "text-field-with-a-bool-binding.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "sheet-with-a-binding.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "slider-with-a-binding.swift",
+    "code": "unsupportedType",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-field-with-a-number-format.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "toggle-with-a-global-bool-binding.swift",
+    "code": "unknownName",
+    "line": 7,
+    "swiftcAccepts": false
   }
 ]

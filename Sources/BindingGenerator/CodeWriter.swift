@@ -48,6 +48,8 @@ private func argumentExpression(_ parameter: APIParameter, index: Int) -> String
     case .cgFloat: accessor = "node.cgFloat(\(index))"
     case .int: accessor = "node.int(\(index))"
     case .bool: accessor = "node.bool(\(index))"
+    case .boolBinding: accessor = "tokens.boolBinding(node, \(index))"
+    case .stringBinding: accessor = "tokens.stringBinding(node, \(index))"
     case .viewBuilder: return "{ ChildViews(nodes: node.views(\(index)), tokens: tokens) }"
     case .value:
         guard let type = parameter.valueType else { return nil }
@@ -91,6 +93,8 @@ private func zeroValue(_ kind: ParameterKind) -> String {
     case .string: "\"\""
     case .localizedKey: "LocalizedStringKey(\"\")"
     case .bool: "false"
+    case .boolBinding: "Binding.constant(false)"
+    case .stringBinding: "Binding.constant(\"\")"
     default: "0"
     }
 }
@@ -121,13 +125,19 @@ public func writeBridge(_ entries: [APIEntry], values: [String: [String]] = [:])
     }
     output += "@MainActor\nfunc renderText(_ node: ViewNode, _ tokens: RenderContext) -> Text {\n    switch node.api {\n"
     for (index, entry) in callable where entry.result == .text {
-        output += "    case \(index): return \(expression(entry))\n"
+        output += "    case \(index): return text\(index)(node, tokens)\n"
     }
     output += "    default: return Text(verbatim: \"\")\n    }\n}\n\n"
     output += "@MainActor\nfunc renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {\n    switch node.api {\n"
     for (index, entry) in callable where entry.result == .view {
-        output += "    case \(index): return AnyView(\(expression(entry)))\n"
+        output += "    case \(index): return view\(index)(node, tokens)\n"
     }
     output += "    default: return AnyView(SpecialView(node: node, tokens: tokens))\n    }\n}\n"
+    for (index, entry) in callable {
+        let isText = entry.result == .text
+        let name = isText ? "text\(index)" : "view\(index)"
+        let body = isText ? expression(entry) : "AnyView(\(expression(entry)))"
+        output += "\n@MainActor @inline(never)\nprivate func \(name)(_ node: ViewNode, _ tokens: RenderContext) -> \(isText ? "Text" : "AnyView") {\n    \(body)\n}\n"
+    }
     return output
 }

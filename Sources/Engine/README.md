@@ -10,7 +10,7 @@ The public API. A host app imports only this target, which connects the stages. 
 - `measureLeaks(source:)`: runs a program and reports what is still allocated.
 - `evaluateRootView(_:limits:stepQuantum:)`: returns a `ViewResult` with a `ViewOutcome`. It runs a `CompiledProgram`, then builds `ContentView().body` into a `ViewNode`, and reports what is still allocated.
 - `RunResult`, `RunOutcome`, `RuntimeTrap`: what a run returns.
-- `ProgramSession`: keeps one program alive for a view. It builds the root view, runs button actions, and rebuilds the view after each one. Each action gets its own step budget, `defaultEventSteps`.
+- `ProgramSession`: keeps one program alive for a view. It builds the root view, runs button actions and binding writes, and rebuilds the view after each one. Each action gets its own step budget, `defaultEventSteps`.
 
 It also re-exports `Diagnostic`, `DiagnosticCode`, `SourceMap`, `ResourceLimits` and `ViewNode`.
 

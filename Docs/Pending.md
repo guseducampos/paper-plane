@@ -12,7 +12,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 - Most callable generated APIs have no rendered program.
 - `AnyView`'s effect on SwiftUI identity is untested below the root view.
-- Real SwiftUI clicks are not exercised, because offscreen SwiftUI does not run button internals. Tests call actions directly.
+- Real SwiftUI clicks and typing are not exercised, because offscreen SwiftUI does not run control internals. Tests call actions and set bindings directly, so the generated bridge calls that pass a binding to a control are not run by any interaction.
 
 ## Engine
 
@@ -26,7 +26,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Small edits to `Machine.swift` can change VM speed by about 20%, and the cause is unknown.
 - The ±1e9 view number limit is defined in both `EngineResolve` and `EngineVM`.
 - The interpolation bridge has a `default: break` that the resolver makes unreachable.
-- Action numbers are positions in the tree, so a stale closure could run the wrong action when `if` changes the tree's shape.
+- Action and binding numbers are positions in the tree, so a stale closure could run the wrong action, or write to the wrong state of the same type, when `if` changes the tree's shape.
 - `-1`, `-2` and `-3` mark interpolation and conditional nodes, and are defined in two targets.
 - A view tree trap reports line 0, so an agent gets no location.
 - `renderText` has a default case that is unreachable by construction, which a bug would turn into blank text.
@@ -46,7 +46,8 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 ## Valid Swift still refused
 
-- Passing an initial value for `@State` as an argument, `@State` in a plain struct used by a view, and controls that take a `Binding`, such as `Toggle` and `TextField`.
+- Passing an initial value for `@State` as an argument, and `@State` in a plain struct used by a view.
+- Controls with a generic or other binding, such as `Slider`, `Stepper`, `Picker`, `DatePicker` and `TextField(value:format:)`, modifiers that take a binding, such as `.sheet(isPresented:)`, and bindings that are not `$state`, such as `.constant(true)` and `$item.done`.
 - Helper functions and computed properties that return `some View`, `if let` and `switch` in view builders, and `ForEach`.
 - `Text("\(x, specifier: "%.1f")")` and `Text("on: \(flag)")`, both common, and `Label("a", systemImage: "star")`.
 - `onTapGesture`, `onLongPressGesture`, `onSubmit`, `Menu(primaryAction:)` and other non-`Button` actions, until each has an interactive program.

@@ -6,8 +6,9 @@ Renders any SwiftUI view to a PNG, for tests and `dui render`. It uses AppKit, s
 
 - `snapshotPNG(of:)`: returns PNG data.
 - `writeSnapshot(of:toPath:)`: writes that PNG to a file.
-- `LiveSnapshot`: keeps a view alive across presses and takes an image after each one.
+- `LiveSnapshot`: keeps a view alive across interaction steps and takes an image after each one. A step is an `InteractionStep`: a press, a toggle set to a value, or text typed into a field.
 - `RecordingButton`: stands in for `Button` in `swiftc` test builds, recording each action and rendering a real `Button`. Offscreen, SwiftUI does not run a real button's internals, so a synthetic click cannot reach it.
+- `RecordingToggle`, `RecordingTextField` and `RecordingSecureField`: stand in for the controls that take a binding, recording each binding and rendering the real control through the same initializer. Bindings are numbered apart from buttons.
 
 ## How it works
 

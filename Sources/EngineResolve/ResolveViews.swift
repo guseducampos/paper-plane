@@ -446,8 +446,15 @@ extension Resolver {
         case (.double, .resolved(let value)), (.cgFloat, .resolved(let value)): return solver.shallow(value.type) == .double ? 2 : nil
         case (.int, .resolved(let value)): return solver.shallow(value.type) == .int ? 2 : nil
         case (.bool, .resolved(let value)): return solver.shallow(value.type) == .bool ? 2 : nil
+        case (.boolBinding, .resolved(let value)): return isBinding(value, of: .bool) ? 2 : nil
+        case (.stringBinding, .resolved(let value)): return isBinding(value, of: .string) ? 2 : nil
         default: return nil
         }
+    }
+
+    private func isBinding(_ value: Expr, of type: TypeRef) -> Bool {
+        guard case .stateBox(let wrapped) = solver.shallow(value.type) else { return false }
+        return solver.shallow(wrapped) == type
     }
 
     private func match(_ api: ViewAPI, _ values: [ViewCallArgument]) -> (score: Int, isBlocked: Bool)? {

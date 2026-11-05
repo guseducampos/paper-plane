@@ -385,6 +385,126 @@ private func trapReason(_ outcome: ViewOutcome) -> String? {
     #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
+private let bindingProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var isOn = false
+    @State private var name = ""
+
+    var body: some View {
+        VStack {
+            Toggle("On", isOn: $isOn)
+            TextField("Name", text: $name)
+            Text(name)
+        }
+    }
+}
+"""
+
+private func bindings(_ outcome: ViewOutcome) -> [ViewArgument] {
+    guard case .rendered(let root) = outcome else { return [] }
+    var found: [ViewArgument] = []
+    func visit(_ node: ViewNode) {
+        for argument in node.arguments {
+            switch argument {
+            case .boolBinding?, .stringBinding?: found.append(argument!)
+            case .view(let child)?: visit(child)
+            case .views(let children)?: children.forEach(visit)
+            default: break
+            }
+        }
+    }
+    visit(root)
+    return found
+}
+
+@Test func bindingWritesReachTheState() throws {
+    let running = try #require(session(bindingProgram))
+    #expect(bindings(running.outcome) == [.boolBinding(0, false), .stringBinding(1, "")])
+    running.write(binding: 0, .bool(true))
+    running.write(binding: 1, .string("Ada"))
+    #expect(bindings(running.outcome) == [.boolBinding(0, true), .stringBinding(1, "Ada")])
+    #expect(trapReason(running.outcome) == nil)
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func bindingWritesOfTheWrongKindOrIndexAreIgnored() throws {
+    let running = try #require(session(bindingProgram))
+    let before = running.outcome
+    running.write(binding: 0, .string("not a bool"))
+    running.write(binding: 1, .bool(true))
+    running.write(binding: 1, .int(5))
+    running.write(binding: 2, .bool(true))
+    running.write(binding: -1, .bool(true))
+    #expect(bindings(running.outcome) == bindings(before))
+    #expect(trapReason(running.outcome) == nil)
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func aHugeTextWriteStopsAtTheMemoryLimit() throws {
+    let running = try #require(session(bindingProgram, limits: ResourceLimits(maximumHeapBytes: 1 << 20)))
+    running.write(binding: 1, .string(String(repeating: "x", count: 4 << 20)))
+    #expect(trapReason(running.outcome)?.contains("memory limit") == true)
+    running.write(binding: 0, .bool(true))
+    #expect(trapReason(running.outcome)?.contains("memory limit") == true)
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func aBindingToARemovedViewIsNotWritten() throws {
+    let program = """
+    import SwiftUI
+
+    struct Field: View {
+        @State private var text = ""
+
+        var body: some View {
+            TextField("Field", text: $text)
+        }
+    }
+
+    struct ContentView: View {
+        @State private var showsField = true
+
+        var body: some View {
+            VStack {
+                Toggle("Show", isOn: $showsField)
+                if showsField {
+                    Field()
+                }
+            }
+        }
+    }
+    """
+    let running = try #require(session(program))
+    running.write(binding: 1, .string("kept"))
+    #expect(bindings(running.outcome) == [.boolBinding(0, true), .stringBinding(1, "kept")])
+    running.write(binding: 0, .bool(false))
+    #expect(bindings(running.outcome) == [.boolBinding(0, false)])
+    running.write(binding: 1, .string("lost"))
+    running.write(binding: 0, .bool(true))
+    #expect(bindings(running.outcome) == [.boolBinding(0, true), .stringBinding(1, "")])
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test(arguments: [1, 3])
+func aBindingWriteAndItsRebuildSurvivePausing(stepQuantum: Int) throws {
+    guard case .compiled(let compiled) = compileProgram(source: bindingProgram) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let whole = ProgramSession(compiled)
+    let sliced = ProgramSession(compiled, stepQuantum: stepQuantum)
+    for running in [whole, sliced] {
+        running.write(binding: 1, .string("Grace"))
+        running.write(binding: 0, .bool(true))
+    }
+    #expect(bindings(sliced.outcome) == bindings(whole.outcome))
+    #expect(bindings(sliced.outcome) == [.boolBinding(0, true), .stringBinding(1, "Grace")])
+    #expect(sliced.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(whole.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
 @Test func anUnknownActionIsIgnored() throws {
     let program = """
     import SwiftUI
