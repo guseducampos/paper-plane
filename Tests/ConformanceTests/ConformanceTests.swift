@@ -696,6 +696,22 @@ func extremeViewArgumentsDoNotCrash(expression: String) throws {
     _ = snapshotPNG(of: InterpretedView(node: view), inFixedSize: CGSize(width: 400, height: 400))
 }
 
+private func actionID(at position: Int, in root: ViewNode) -> Int? {
+    var ids: [Int] = []
+    func visit(_ node: ViewNode) {
+        for argument in node.arguments {
+            switch argument {
+            case .action(let id)?: ids.append(id)
+            case .view(let child)?: visit(child)
+            case .views(let children)?: children.forEach(visit)
+            default: break
+            }
+        }
+    }
+    visit(root)
+    return position < ids.count ? ids[position] : nil
+}
+
 private func binding(at position: Int, in root: ViewNode) -> (id: Int, isBool: Bool)? {
     var ids: [(id: Int, isBool: Bool)] = []
     func visit(_ node: ViewNode) {
@@ -746,8 +762,9 @@ func interactiveProgramMatchesSwiftc(interaction: Interaction) async throws {
     )
     let live = LiveSnapshot(ProgramView(model: model)) { step in
         switch step {
-        case .press(let index):
-            model.perform(index)
+        case .press(let position):
+            guard let id = model.node.flatMap({ actionID(at: position, in: $0) }) else { return false }
+            model.perform(id)
         case .toggle(let position, let value):
             guard let binding = model.node.flatMap({ binding(at: position, in: $0) }), binding.isBool else { return false }
             model.write(binding.id, .bool(value))

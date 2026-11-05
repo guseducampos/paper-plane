@@ -696,6 +696,68 @@ func aBindingWriteAndItsRebuildSurvivePausing(stepQuantum: Int) throws {
     #expect(whole.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
+private func actionIDs(_ outcome: ViewOutcome) -> [Int] {
+    guard case .rendered(let root) = outcome else { return [] }
+    var found: [Int] = []
+    func visit(_ node: ViewNode) {
+        for argument in node.arguments {
+            switch argument {
+            case .action(let id)?: found.append(id)
+            case .view(let child)?: visit(child)
+            case .views(let children)?: children.forEach(visit)
+            default: break
+            }
+        }
+    }
+    visit(root)
+    return found
+}
+
+@Test func aStaleActionDoesNotRunAnotherButton() throws {
+    let program = """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var showsHide = true
+        @State private var count = 0
+
+        var body: some View {
+            VStack {
+                if showsHide {
+                    Button("Hide") { showsHide = false }
+                }
+                Button("Count \\(count)") {
+                    count += 1
+                    print("counted", count)
+                }
+                if !showsHide {
+                    Button("Show") { showsHide = true }
+                }
+            }
+        }
+    }
+    """
+    let running = try #require(session(program))
+    let before = actionIDs(running.outcome)
+    #expect(before.count == 2)
+    let hide = try #require(before.first)
+    let count = try #require(before.last)
+    running.perform(action: hide)
+    let after = actionIDs(running.outcome)
+    #expect(after.count == 2)
+    #expect(after.first == count)
+    #expect(after.last != hide)
+    running.perform(action: hide)
+    #expect(running.takeOutput() == "")
+    running.perform(action: count)
+    #expect(running.takeOutput() == "counted 1\n")
+    running.perform(action: try #require(after.last))
+    let shownAgain = actionIDs(running.outcome)
+    #expect(shownAgain.last == count)
+    #expect(shownAgain.first != hide)
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
 @Test func anUnknownActionIsIgnored() throws {
     let program = """
     import SwiftUI

@@ -26,7 +26,6 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Small edits to `Machine.swift` can change VM speed by about 20%, and the cause is unknown.
 - The ±1e9 view number limit is defined in both `EngineResolve` and `EngineVM`.
 - The interpolation bridge has a `default: break` that the resolver makes unreachable.
-- Action numbers are positions in the tree, so a stale closure could run the wrong action when `if` changes the tree's shape. Binding numbers already follow their state box.
 - A bridged `Binding` returns the value from the node it was built from, not a live read. Real typing could show an old value between a write and the next render, and no test types into a real field.
 - The `renderView` stack margin is tested only at 127 modifiers, on the test process's 8 MB main thread. A host with a smaller main thread stack is untested.
 - `-1`, `-2` and `-3` mark interpolation and conditional nodes, and are defined in two targets.

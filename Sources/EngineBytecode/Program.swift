@@ -76,6 +76,8 @@ public enum ViewArgumentKind: Sendable, Equatable {
     case stringBinding
 }
 
+public let conditionalViewAPI = -3
+
 public struct ViewLayout: Sendable, Equatable {
     public let api: Int
     public let arguments: [ViewArgumentKind?]

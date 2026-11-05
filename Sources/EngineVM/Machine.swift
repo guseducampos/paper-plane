@@ -78,8 +78,12 @@ public final class Machine {
     private var finished = false
     private var stepsUsed = 0
     private var outputBytes = 0
-    private var actions: [Ref] = []
-    private var pendingActions: [Ref] = []
+    private var actions: [Int: Ref] = [:]
+    private var pendingActions: [Int: Ref] = [:]
+    private var actionIDs: [[Int]: Int] = [:]
+    private var pendingActionIDs: [[Int]: Int] = [:]
+    private var nextActionID = 0
+    private var viewIdentity: [Int] = []
     private var bindings: [Int: BoundState] = [:]
     private var pendingBindings: [Int: BoundState] = [:]
     private var bindingIDs: [ObjectPointer: Int] = [:]
@@ -219,17 +223,21 @@ public final class Machine {
         let result = refStack[0]
         refStack[0] = nil
         defer { heap.release(result) }
-        pendingActions = []
+        pendingActions = [:]
+        pendingActionIDs = [:]
         pendingBindings = [:]
         pendingBindingIDs = [:]
+        viewIdentity = []
         viewNodeCount = 0
         let node = viewNode(result, depth: 0, isInsideButton: false)
         releaseActions()
         sweepViewState()
         actions = pendingActions
+        actionIDs = pendingActionIDs
         bindings = pendingBindings
         bindingIDs = pendingBindingIDs
-        pendingActions = []
+        pendingActions = [:]
+        pendingActionIDs = [:]
         pendingBindings = [:]
         pendingBindingIDs = [:]
         return node
@@ -279,10 +287,11 @@ public final class Machine {
     }
 
     private func releaseActions() {
-        for action in actions {
+        for action in actions.values {
             heap.release(action)
         }
-        actions = []
+        actions = [:]
+        actionIDs = [:]
         for binding in bindings.values {
             heap.release(binding.box)
         }
@@ -309,10 +318,9 @@ public final class Machine {
     }
 
     public func beginAction(_ index: Int, allowingSteps steps: Int) -> Bool {
-        guard let invoker = program.actionInvoker, actions.indices.contains(index) else { return false }
+        guard let invoker = program.actionInvoker, let action = actions[index] else { return false }
         allowSteps(steps)
         beginCall(function: invoker)
-        let action = actions[index]
         retain(action)
         heap.release(refStack[0])
         refStack[0] = action
@@ -381,17 +389,25 @@ public final class Machine {
             return nil
         }
         let childIsInsideButton = isButton || isInsideButton
+        viewIdentity.append(layout.api)
+        let isConditional = layout.api == conditionalViewAPI && layout.arguments.first == .int
+        if isConditional {
+            viewIdentity.append(storage.pointee.raw[0])
+        }
         var nextRaw = 0
         var nextRef = 0
-        let arguments = layout.arguments.map { kind -> ViewArgument? in
+        let arguments = layout.arguments.enumerated().map { position, kind -> ViewArgument? in
             guard let kind else { return nil }
             if isRawViewArgument(kind) {
                 defer { nextRaw += 1 }
                 return viewArgument(kind, raw: storage.pointee.raw[nextRaw])
             }
             defer { nextRef += 1 }
+            viewIdentity.append(position)
+            defer { viewIdentity.removeLast() }
             return viewArgument(kind, reference: storage.pointee.refs[nextRef], depth: depth + 1, isInsideButton: childIsInsideButton)
         }
+        viewIdentity.removeLast(isConditional ? 2 : 1)
         return ViewNode(api: layout.api, arguments: arguments)
     }
 
@@ -418,9 +434,7 @@ public final class Machine {
         case .view:
             return viewNode(reference, depth: depth, isInsideButton: isInsideButton).map { .view($0) }
         case .action:
-            retain(reference)
-            pendingActions.append(reference)
-            return .action(pendingActions.count - 1)
+            return .action(actionID(reference))
         case .boolBinding, .stringBinding:
             guard let box = reference else {
                 viewTreeProblem = .invalidViewArgument
@@ -433,10 +447,22 @@ public final class Machine {
             return .stringBinding(id, stringValue(storagePointer(box).pointee.refs[0]))
         default:
             let array = arrayPointer(reference)
-            return .views((0..<array.pointee.count).compactMap {
-                viewNode(array.pointee.refs?[$0], depth: depth, isInsideButton: isInsideButton)
+            return .views((0..<array.pointee.count).compactMap { element in
+                viewIdentity.append(element)
+                defer { viewIdentity.removeLast() }
+                return viewNode(array.pointee.refs?[element], depth: depth, isInsideButton: isInsideButton)
             })
         }
+    }
+
+    private func actionID(_ closure: Ref) -> Int {
+        let id = pendingActionIDs[viewIdentity] ?? actionIDs[viewIdentity] ?? nextActionID
+        if id == nextActionID { nextActionID += 1 }
+        retain(closure)
+        heap.release(pendingActions[id] ?? nil)
+        pendingActionIDs[viewIdentity] = id
+        pendingActions[id] = closure
+        return id
     }
 
     private func bindingID(_ box: ObjectPointer, kind: ViewArgumentKind) -> Int {

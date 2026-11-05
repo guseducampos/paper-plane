@@ -68,7 +68,7 @@ Child views can recurse, so a program can build a tree far larger than its sourc
 
 ### Actions
 
-A view can hold closures. Reading a view retains them in a table and gives each an index, and the previous table is released. `beginAction` runs one through the generated `invokeAction` function, with a fresh step allowance.
+A view can hold closures. Reading a view retains them in a table, and the previous table is released. Each closure gets an id keyed by its place in the tree: the API of every node on the way down, the argument and element positions, and the branch of each conditional, which is SwiftUI's structural identity. The same place keeps its id across renders, and a new place gets an id never used before, so a stale closure from a button that left the tree runs nothing. `beginAction` runs one through the generated `invokeAction` function, with a fresh step allowance.
 
 ### Bindings
 
