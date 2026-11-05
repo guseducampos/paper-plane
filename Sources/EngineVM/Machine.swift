@@ -1272,5 +1272,5 @@ struct RecordedAction {
     let closure: Ref
 }
 
-private let maximumIdentityLevels = 4096
+private let maximumIdentityLevels = maximumViewDepth * 4 + 4
 private let identitySeed: UInt64 = 0x2545_F491_4F6C_DD1D

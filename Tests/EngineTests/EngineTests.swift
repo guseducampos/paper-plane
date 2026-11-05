@@ -696,6 +696,33 @@ func aBindingWriteAndItsRebuildSurvivePausing(stepQuantum: Int) throws {
     #expect(whole.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
+private func texts(in root: ViewNode) -> [String] {
+    var found: [String] = []
+    func visit(_ node: ViewNode) {
+        for argument in node.arguments {
+            switch argument {
+            case .string(let text)?: found.append(text)
+            case .view(let child)?:
+                if child.api == -1 {
+                    found.append(child.arguments.map { argument -> String in
+                        switch argument {
+                        case .string(let text)?: text
+                        case .int(let value)?: String(value)
+                        default: ""
+                        }
+                    }.joined())
+                } else {
+                    visit(child)
+                }
+            case .views(let children)?: children.forEach(visit)
+            default: break
+            }
+        }
+    }
+    visit(root)
+    return found
+}
+
 private func firstAction(_ running: ProgramSession) -> Int {
     actionIDs(running.outcome).first ?? -1
 }
@@ -1193,15 +1220,16 @@ func childStateSurvivesPausing(stepQuantum: Int) throws {
     }
     let whole = ProgramSession(compiled)
     let sliced = ProgramSession(compiled, stepQuantum: stepQuantum)
-    for action in [0, 1, 1] {
-        whole.perform(action: action)
-        sliced.perform(action: action)
+    for position in [0, 1, 1] {
+        whole.perform(action: actionIDs(whole.outcome)[position])
+        sliced.perform(action: actionIDs(sliced.outcome)[position])
     }
     guard case .rendered(let expected) = whole.outcome, case .rendered(let view) = sliced.outcome else {
         Issue.record("expected views")
         return
     }
     #expect(view == expected)
+    #expect(texts(in: view) == ["1", "2"])
     #expect(sliced.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     _ = whole.close()
 }

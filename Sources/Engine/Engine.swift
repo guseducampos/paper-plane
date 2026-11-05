@@ -31,6 +31,10 @@ public struct RunResult: Sendable {
 public struct CompiledProgram: Sendable {
     let program: Program
     let map: SourceMap
+
+    public var hasRootView: Bool {
+        program.rootView != nil
+    }
 }
 
 public enum CompileResult: Sendable {

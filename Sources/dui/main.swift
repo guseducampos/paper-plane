@@ -58,6 +58,21 @@ func median(_ samples: [Double]) -> Double {
     samples.sorted()[samples.count / 2]
 }
 
+func firstAction(in node: ViewNode) -> Int? {
+    for argument in node.arguments {
+        switch argument {
+        case .action(let id)?: return id
+        case .view(let child)?: if let id = firstAction(in: child) { return id }
+        case .views(let children)?:
+            for child in children {
+                if let id = firstAction(in: child) { return id }
+            }
+        default: break
+        }
+    }
+    return nil
+}
+
 func benchmark(_ path: String) -> Int32 {
     guard let source = readSource(path) else { return 2 }
     let lines = source.split(separator: "\n", omittingEmptySubsequences: false).count
@@ -83,14 +98,24 @@ func benchmark(_ path: String) -> Int32 {
         }
     }
     var viewSamples: [Double] = []
-    if let compiled {
+    var rebuildSamples: [Double] = []
+    if let compiled, compiled.hasRootView {
         for _ in 0..<5 {
             let start = ContinuousClock.now
             guard case .rendered = evaluateRootView(compiled).outcome else { break }
             viewSamples.append(milliseconds(since: start))
         }
+        let session = ProgramSession(compiled)
+        for _ in 0..<5 {
+            guard case .rendered(let node) = session.outcome, let action = firstAction(in: node) else { break }
+            let start = ContinuousClock.now
+            session.perform(action: action)
+            rebuildSamples.append(milliseconds(since: start))
+        }
+        _ = session.close()
     }
-    let viewText = viewSamples.isEmpty ? "" : ", view median \(median(viewSamples)) ms"
+    var viewText = viewSamples.isEmpty ? "" : ", view median \(median(viewSamples)) ms"
+    viewText += rebuildSamples.isEmpty ? "" : ", rebuild median \(median(rebuildSamples)) ms"
     print("\(lines) lines: compile median \(median(compileSamples)) ms, run median \(median(runSamples)) ms\(viewText)")
     return 0
 }
