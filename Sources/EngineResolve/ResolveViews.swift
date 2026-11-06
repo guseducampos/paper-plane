@@ -374,7 +374,7 @@ extension Resolver {
         if name == "ForEach" {
             return (try forEachView(call, at: at), name)
         }
-        if name == "Chart", importsCharts, !call.arguments.isEmpty {
+        if name == "Chart", importsCharts, let first = call.arguments.first, first.label == nil {
             throw failure(.unsupportedSyntax, at: at, item: "Chart with data", alternative: "write Chart { ForEach(data, id: \\.field) { item in ... } }")
         }
         let candidates = importedAPIs("\(name).init")

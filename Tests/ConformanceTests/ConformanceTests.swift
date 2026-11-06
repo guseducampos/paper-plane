@@ -851,6 +851,7 @@ private let extremeNumbers: [ViewArgument] = [
 private let extremeIntegers: [ViewArgument] = [.int(-1), .int(0), .int(1_000_000_000), .int(-1_000_000_000)]
 private let extremePlottables: [ViewArgument] = [
     .double(-1e9), .double(1e9), .double(1e-300), .double(0), .int(1_000_000_000), .int(-1_000_000_000),
+    .string(""), .string(String(repeating: "w", count: 2_000)),
 ]
 private let drawsPerChartNumber = 2
 
@@ -904,9 +905,12 @@ private func node(
     let sweptGroup = entry.parameters.indices.contains(target) ? entry.parameters[target].group : nil
     let parameters = entry.parameters.enumerated().map { offset, parameter -> ViewArgument? in
         if offset == target { return value }
-        if let sweptGroup, parameter.group == sweptGroup, case .view(let swept)? = value,
-           case .int? = swept.arguments.last ?? nil {
-            return plotted(.int(1))
+        if let sweptGroup, parameter.group == sweptGroup, case .view(let swept)? = value {
+            switch swept.arguments.last ?? nil {
+            case .int?: return plotted(.int(1))
+            case .string?: return plotted(.string("a"))
+            default: break
+            }
         }
         return argument(for: parameter, label: label, style: style)
     }
@@ -1410,10 +1414,16 @@ private func nestedChartBranches(_ depth: Int) -> String {
         : "if flag { \(inner) }"
 }
 
+private func nestedMasks(_ depth: Int) -> String {
+    guard depth > 0 else { return "PointMark(x: .value(\"a\", 1), y: .value(\"b\", 2))" }
+    return "PointMark(x: .value(\"a\", 1), y: .value(\"b\", 2)).mask { \(nestedMasks(depth - 1)) }"
+}
+
 private let deepChartBodies = [
     "Chart { PointMark(x: .value(\"a\", 1), y: .value(\"b\", 2))" + String(repeating: ".opacity(1)", count: 125) + " }",
     nestedAnnotations(40),
     "Chart { \(nestedChartBranches(60)) }",
+    "Chart { \(nestedMasks(60)) }",
 ]
 
 @MainActor
@@ -1440,6 +1450,7 @@ func deepChartsDraw(index: Int) throws {
         return
     }
     let start = ContinuousClock.now
-    _ = snapshotPNG(of: InterpretedView(node: view), inFixedSize: CGSize(width: 300, height: 300))
+    let image = snapshotPNG(of: InterpretedView(node: view), inFixedSize: CGSize(width: 300, height: 300))
     #expect(ContinuousClock.now - start < .seconds(20))
+    #expect(image.map(showsInk) == true)
 }

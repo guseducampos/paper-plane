@@ -1960,5 +1960,47 @@
     "code": "unsupportedMember",
     "line": 6,
     "swiftcAccepts": true
+  },
+  {
+    "file": "chart-range-value.swift",
+    "code": "unsupportedType",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-text-label.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-sector-mark.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-axis-content.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-scale-domain.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-custom-content-struct.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-date-value.swift",
+    "code": "unknownName",
+    "line": 7,
+    "swiftcAccepts": true
   }
 ]

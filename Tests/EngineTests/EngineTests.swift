@@ -2178,5 +2178,6 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
         Issue.record("the chart value reached the bridge")
         return
     }
-    #expect(trap.line == 0 || trap.line == 10)
+    #expect(trap.reason == "view argument is out of range")
+    #expect(trap.line == 10)
 }
