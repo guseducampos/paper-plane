@@ -1256,6 +1256,33 @@ func forEachBuildsTheSameTreeWhenPaused(stepQuantum: Int) throws {
     #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
+@Test(arguments: [40, 65, 70])
+func deeplyNestedForEachIsRejectedOrBuilt(depth: Int) throws {
+    let nested = String(repeating: "ForEach(0..<1) { _ in ", count: depth) + "Text(\"x\")" + String(repeating: " }", count: depth)
+    let program = """
+    import SwiftUI
+
+    struct ContentView: View {
+        var body: some View {
+            VStack {
+                \(nested)
+            }
+        }
+    }
+    """
+    switch compileProgram(source: program) {
+    case .rejected(let diagnostics):
+        #expect(depth > 40)
+        #expect(diagnostics.contains { $0.item.contains("nested too deeply") })
+    case .compiled(let compiled):
+        let result = evaluateRootView(compiled)
+        guard case .rendered = result.outcome else {
+            Issue.record("depth \(depth) was accepted but did not render: \(trapReason(result.outcome) ?? "no view")")
+            return
+        }
+    }
+}
+
 @Test func forEachOverAnInvalidRangeTraps() throws {
     let program = """
     import SwiftUI

@@ -34,9 +34,10 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - The interpolation bridge has a `default: break` that the resolver makes unreachable.
 - A bridged `Binding` returns the value from the node it was built from, not a live read. Real typing could show an old value between a write and the next render, and no test types into a real field.
 - The `renderView` stack margin is tested only at 127 modifiers, on the test process's 8 MB main thread. A host with a smaller main thread stack is untested.
-- `-1` to `-5` mark interpolation, conditional and `ForEach` nodes. `-3` and `-4` are defined in `EngineBytecode` and again in the targets that use them, and `-1`, `-2` and `-5` in two targets.
+- `-1` to `-5` mark interpolation, conditional and `ForEach` nodes. `-3` and `-4` are defined in `EngineBytecode` and again in the targets that use them, `-1` and `-2` in two targets, and `-5` only in `EngineBytecode`.
 - A `ForEach` row's action identity hashes a string id byte by byte, while its view path uses Swift string equality, so two spellings of the same id that Swift treats as equal keep their state but get a new action id.
 - Action ids come from a 64-bit hash of the place in the tree. A removed place and a later new place with the same hash would share an id, so a stale closure could run the new action. The chance is about one in 2^64 per pair.
+- `ForEach` builds every row during `body`, even inside `LazyVStack`, where SwiftUI builds only rows on screen. A trap or the node limit in a hidden row stops the engine but not `swiftc`.
 - `ForEach` rows with the same id share child state and get separate action ids, where SwiftUI's behavior with duplicate ids is undefined.
 - A view tree trap reports line 0, so an agent gets no location.
 - `renderText` has a default case that is unreachable by construction, which a bug would turn into blank text.

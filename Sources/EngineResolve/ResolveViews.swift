@@ -302,6 +302,11 @@ extension Resolver {
     }
 
     private func forEachView(_ call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
+        viewDepth += 1
+        defer { viewDepth -= 1 }
+        guard viewDepth <= maximumViewDepth else {
+            throw failure(.unsupportedSyntax, at: at, item: "view expression is nested too deeply")
+        }
         if let extra = call.additionalTrailingClosures.first {
             throw failure(.unsupportedSyntax, at: position(of: extra), item: "multiple trailing closures")
         }
@@ -386,6 +391,13 @@ extension Resolver {
         return (.array(collection), element, false)
     }
 
+    private func isProgramType(_ type: TypeRef) -> Bool {
+        switch solver.shallow(type) {
+        case .structure, .enumeration: true
+        default: false
+        }
+    }
+
     private func isIntegerLiteral(_ value: Expr) -> Bool {
         if case .integerLiteral = value.kind { return true }
         return false
@@ -407,8 +419,8 @@ extension Resolver {
                   let index = structure.fields.firstIndex(where: { $0.name == name && !$0.isStateBox }) {
             try requireAccess(isPrivate: structure.fields[index].isPrivate, in: element.type, name, at: at)
             id = Expr(.field(base, index), type: structure.fields[index].type, position: at)
-        } else if hasMember(name, on: element.type) {
-            throw failure(.unsupportedSyntax, at: at, item: "ForEach id \\.\(name), which is not a stored field", alternative: "use a stored field")
+        } else if hasMember(name, on: element.type) || !isProgramType(element.type) {
+            throw failure(.unsupportedSyntax, at: at, item: "ForEach id \\.\(name), which is not a stored field", alternative: "use id: \\.self or a stored field")
         } else {
             throw failure(.unknownName, at: at, item: "\\.\(name) on \(solver.describe(element.type))")
         }

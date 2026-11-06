@@ -271,8 +271,8 @@ public final class Machine {
     }
 
     @inline(never)
-    private func enterElement(isText: Bool, number: Int, text: Ref) {
-        let element: ElementKey = isText ? .text(stringValue(text)) : .number(number)
+    private func enterElement(isText: Bool, register: Int, raw: UnsafeMutablePointer<Int>, refs: UnsafeMutablePointer<Ref>) {
+        let element: ElementKey = isText ? .text(stringValue(refs[register])) : .number(raw[register])
         viewPathStack.append(currentViewPath)
         let key = ElementPathKey(parent: currentViewPath, element: element)
         if let path = elementPaths[key] {
@@ -959,7 +959,7 @@ public final class Machine {
             case .viewEnter:
                 enterView(site: Int(instruction.wide))
             case .viewEnterKey:
-                enterElement(isText: b != 0, number: raw[a], text: refs[a])
+                enterElement(isText: b != 0, register: a, raw: raw, refs: refs)
             case .viewExit:
                 exitView()
             case .viewStateLoad:

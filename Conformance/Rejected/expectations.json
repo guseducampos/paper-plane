@@ -1822,5 +1822,17 @@
     "code": "unsupportedSyntax",
     "line": 8,
     "swiftcAccepts": true
+  },
+  {
+    "file": "foreach-over-a-string.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "foreach-id-from-a-library-member.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
   }
 ]
