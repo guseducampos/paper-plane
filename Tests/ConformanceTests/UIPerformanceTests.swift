@@ -1,5 +1,3 @@
-import Engine
-import EngineHarness
 import Foundation
 import Testing
 import ViewSnapshot
@@ -87,67 +85,69 @@ func violations(of budget: UIBudget, engine: UIMeasurement, native: UIMeasuremen
     return found
 }
 
-@MainActor
-private func measureEngine(_ compiled: CompiledProgram, steps: [InteractionStep]) async -> UIMeasurement? {
-    guard let live = LiveProgram(compiled) else {
-        Issue.record("engine did not produce a view")
-        return nil
-    }
-    defer { _ = live.finish() }
-    var measurement = UIMeasurement(firstFrame: live.firstFrame, steps: [], longestStall: .zero)
-    for step in steps {
-        let before = live.model.node
-        guard let timing = await live.measure(step) else {
-            Issue.record("engine step \(step) found no control or did not finish")
-            return nil
+private final class TestBundleMarker {}
+
+private let duiExecutable = Bundle(for: TestBundleMarker.self).bundleURL
+    .deletingLastPathComponent()
+    .appending(path: "dui")
+
+private func stepsJSON(_ steps: [InteractionStep]) -> String {
+    "[" + steps.map { step in
+        switch step {
+        case .press(let index): "\(index)"
+        case .toggle(let index, let value): "{\"toggle\": \(index), \"to\": \(value)}"
+        case .type(let index, let text): "{\"type\": \(index), \"text\": \(text.debugDescription)}"
         }
-        #expect(live.model.node != before, "engine step \(step) changed nothing")
-        measurement.steps.append(timing.total)
-        measurement.longestStall = max(measurement.longestStall, timing.longestStall)
-    }
-    return measurement
+    }.joined(separator: ", ") + "]"
 }
 
-private func measureNative(_ binary: URL, stepCount: Int) async throws -> UIMeasurement? {
-    let output = try await ProcessRunner.run(executable: binary, arguments: [], timeout: 120)
-    guard output.exit == .exited(0) else {
-        Issue.record("swiftc build ended with \(output.exit)")
-        return nil
-    }
+func parseTimings(_ output: String, stepCount: Int) -> UIMeasurement? {
+    var firstFrame: Duration?
     var measurement = UIMeasurement(firstFrame: .zero, steps: [], longestStall: .zero)
-    for line in String(decoding: output.stdout, as: UTF8.self).split(separator: "\n") {
+    for line in output.split(separator: "\n") {
         let fields = line.split(separator: " ")
-        let values = fields.dropFirst().compactMap { Double($0) }.map { Duration.microseconds(Int64($0 * 1000)) }
-        switch (fields.first, values.count) {
-        case ("first", 1): measurement.firstFrame = values[0]
-        case ("step", 2):
-            measurement.steps.append(values[0])
-            measurement.longestStall = max(measurement.longestStall, values[1])
+        let values = fields.dropFirst().compactMap { Double($0) }.filter { $0.isFinite && $0 >= 0 && $0 < 1e9 }
+        guard values.count == fields.count - 1 else { return nil }
+        let durations = values.map { Duration.microseconds(Int64($0 * 1000)) }
+        switch (fields.first, durations.count) {
+        case ("first", 1) where firstFrame == nil:
+            firstFrame = durations[0]
+        case ("step", 2) where firstFrame != nil:
+            measurement.steps.append(durations[0])
+            measurement.longestStall = max(measurement.longestStall, durations[1])
         default:
-            Issue.record("unexpected swiftc timing line: \(line)")
             return nil
         }
     }
-    guard measurement.steps.count == stepCount else {
-        Issue.record("swiftc build timed \(measurement.steps.count) of \(stepCount) steps")
+    guard let firstFrame, measurement.steps.count == stepCount else { return nil }
+    measurement.firstFrame = firstFrame
+    return measurement
+}
+
+private func measure(_ executable: URL, arguments: [String], stepCount: Int, side: String) async throws -> UIMeasurement? {
+    let output = try await ProcessRunner.run(executable: executable, arguments: arguments, timeout: 120)
+    guard output.exit == .exited(0) else {
+        Issue.record("\(side) ended with \(output.exit): \(output.stderrText)")
+        return nil
+    }
+    let text = String(decoding: output.stdout, as: UTF8.self)
+    guard let measurement = parseTimings(text, stepCount: stepCount) else {
+        Issue.record("\(side) printed unexpected timings: \(text)")
         return nil
     }
     return measurement
 }
 
-@MainActor
 func checkUIBudget(_ budget: UIBudget) async throws {
     let source = try String(contentsOf: budget.url, encoding: .utf8)
-    guard case .compiled(let compiled) = compileProgram(source: source) else {
-        Issue.record("engine rejected \(budget.file)")
-        return
-    }
     let binary = try await NativeCompiler.compiledTimed(source: source, steps: budget.steps)
+    let engineArguments = ["time", budget.url.path, stepsJSON(budget.steps)]
     var bestEngine: UIMeasurement?
     var bestNative: UIMeasurement?
     for _ in 0..<uiAttempts {
-        guard let native = try await measureNative(binary, stepCount: budget.steps.count),
-              let engine = await measureEngine(compiled, steps: budget.steps) else { return }
+        guard let native = try await measure(binary, arguments: [], stepCount: budget.steps.count, side: "swiftc build"),
+              let engine = try await measure(duiExecutable, arguments: engineArguments, stepCount: budget.steps.count, side: "dui time")
+        else { return }
         bestNative = bestNative.map { $0.fastest(with: native) } ?? native
         bestEngine = bestEngine.map { $0.fastest(with: engine) } ?? engine
         if let bestEngine, let bestNative, violations(of: budget, engine: bestEngine, native: bestNative).isEmpty {
@@ -157,4 +157,25 @@ func checkUIBudget(_ budget: UIBudget) async throws {
     guard let bestEngine, let bestNative else { return }
     let found = violations(of: budget, engine: bestEngine, native: bestNative).joined(separator: "; ")
     Issue.record("\(budget.file): \(found). Engine: \(bestEngine). swiftc: \(bestNative).")
+}
+
+@Test("Timing output is read strictly", arguments: [
+    "first 1\nstep 1 x 2",
+    "first 1\nstep nan 1",
+    "first 1e300\nstep 1 1",
+    "step 1 1\nfirst 1",
+    "first 1\nfirst 1\nstep 1 1",
+    "first 1\nstep 1 1\nstep 1 1",
+    "first 1\nstep -1 1",
+])
+func timingOutputIsReadStrictly(output: String) {
+    #expect(parseTimings(output, stepCount: 1) == nil)
+}
+
+@Test("Timing output is read")
+func timingOutputIsRead() throws {
+    let measurement = try #require(parseTimings("first 2.5\nstep 10 4\nstep 20 3", stepCount: 2))
+    #expect(measurement.firstFrame == .microseconds(2500))
+    #expect(measurement.steps == [.milliseconds(10), .milliseconds(20)])
+    #expect(measurement.longestStall == .milliseconds(4))
 }

@@ -29,7 +29,7 @@ public final class LiveProgram {
         self.session = session
         self.model = model
         live = LiveSnapshot(view) { step, frames in
-            model.node.flatMap { engineControlKey(for: step, in: $0) }.flatMap { frames.frames[$0] }
+            model.node.flatMap { EngineControls.key(for: step, in: $0) }.flatMap { frames.frames[$0] }
         }
     }
 
@@ -64,66 +64,68 @@ public final class LiveProgram {
     }
 }
 
-public func engineControlKey(for step: InteractionStep, in node: ViewNode) -> ControlKey? {
-    switch step {
-    case .press(let position):
-        return actionID(at: position, in: node).map { ControlKey(kind: .action, number: $0) }
-    case .toggle(let position, _):
-        guard let binding = binding(at: position, in: node), binding.isBool, binding.isUnique else { return nil }
-        return ControlKey(kind: .binding, number: binding.id)
-    case .type(let position, _):
-        guard let binding = binding(at: position, in: node), !binding.isBool, binding.isUnique else { return nil }
-        return ControlKey(kind: .binding, number: binding.id)
+public enum EngineControls {
+    public static func key(for step: InteractionStep, in node: ViewNode) -> ControlKey? {
+        switch step {
+        case .press(let position):
+            return actionID(at: position, in: node).map { ControlKey(kind: .action, number: $0) }
+        case .toggle(let position, _):
+            guard let binding = binding(at: position, in: node), binding.isBool, binding.isUnique else { return nil }
+            return ControlKey(kind: .binding, number: binding.id)
+        case .type(let position, _):
+            guard let binding = binding(at: position, in: node), !binding.isBool, binding.isUnique else { return nil }
+            return ControlKey(kind: .binding, number: binding.id)
+        }
     }
-}
 
-public func actionID(at position: Int, in root: ViewNode) -> Int? {
-    var ids: [Int] = []
-    func visit(_ node: ViewNode) {
-        for argument in node.arguments {
-            switch argument {
-            case .action(let id)?: ids.append(id)
-            case .view(let child)?: visit(child)
-            case .views(let children)?: children.forEach(visit)
-            default: break
+    public static func actionID(at position: Int, in root: ViewNode) -> Int? {
+        var ids: [Int] = []
+        func visit(_ node: ViewNode) {
+            for argument in node.arguments {
+                switch argument {
+                case .action(let id)?: ids.append(id)
+                case .view(let child)?: visit(child)
+                case .views(let children)?: children.forEach(visit)
+                default: break
+                }
             }
         }
+        visit(root)
+        return position < ids.count ? ids[position] : nil
     }
-    visit(root)
-    return position < ids.count ? ids[position] : nil
-}
 
-public func bindingArguments(in root: ViewNode) -> [ViewArgument] {
-    var found: [ViewArgument] = []
-    func visit(_ node: ViewNode) {
-        for argument in node.arguments {
-            switch argument {
-            case let binding? where binding.isBinding: found.append(binding)
-            case .view(let child)?: visit(child)
-            case .views(let children)?: children.forEach(visit)
-            default: break
+    public static func bindings(in root: ViewNode) -> [ViewArgument] {
+        var found: [ViewArgument] = []
+        func visit(_ node: ViewNode) {
+            for argument in node.arguments {
+                switch argument {
+                case let binding? where binding.isBinding: found.append(binding)
+                case .view(let child)?: visit(child)
+                case .views(let children)?: children.forEach(visit)
+                default: break
+                }
             }
         }
+        visit(root)
+        return found
     }
-    visit(root)
-    return found
-}
 
-public func binding(at position: Int, in root: ViewNode) -> (id: Int, isBool: Bool, isUnique: Bool)? {
-    let arguments = bindingArguments(in: root)
-    guard position < arguments.count else { return nil }
-    let ids = arguments.map { argument -> Int in
-        switch argument {
-        case .boolBinding(let id, _), .stringBinding(let id, _): id
-        default: -1
+    public static func binding(at position: Int, in root: ViewNode) -> (id: Int, isBool: Bool, isUnique: Bool)? {
+        let arguments = bindings(in: root)
+        guard position < arguments.count else { return nil }
+        let ids = arguments.map { argument -> Int in
+            switch argument {
+            case .boolBinding(let id, _), .stringBinding(let id, _): id
+            default: -1
+            }
         }
+        let id = ids[position]
+        let isUnique = ids.filter { $0 == id }.count == 1
+        if case .boolBinding = arguments[position] {
+            return (id, true, isUnique)
+        }
+        return (id, false, isUnique)
     }
-    let id = ids[position]
-    let isUnique = ids.filter { $0 == id }.count == 1
-    if case .boolBinding = arguments[position] {
-        return (id, true, isUnique)
-    }
-    return (id, false, isUnique)
 }
 
 extension ViewArgument {
@@ -133,4 +135,70 @@ extension ViewArgument {
         default: false
         }
     }
+}
+
+extension InteractionStep: Decodable {
+    private enum Keys: String, CodingKey {
+        case toggle
+        case to
+        case type
+        case text
+    }
+
+    public init(from decoder: any Decoder) throws {
+        if let index = try? decoder.singleValueContainer().decode(Int.self) {
+            self = .press(index)
+            return
+        }
+        let container = try decoder.container(keyedBy: Keys.self)
+        if let index = try container.decodeIfPresent(Int.self, forKey: .toggle) {
+            self = .toggle(index, to: try container.decode(Bool.self, forKey: .to))
+        } else {
+            self = .type(try container.decode(Int.self, forKey: .type), text: try container.decode(String.self, forKey: .text))
+        }
+    }
+}
+
+public enum TimingFailure: Error, CustomStringConvertible {
+    case noView
+    case stepFailed(InteractionStep)
+    case stepChangedNothing(InteractionStep)
+    case leaked(LeakReport)
+
+    public var description: String {
+        switch self {
+        case .noView: "the program produced no view"
+        case .stepFailed(let step): "step \(step) found no control or did not finish"
+        case .stepChangedNothing(let step): "step \(step) changed nothing"
+        case .leaked(let report): "the session leaked \(report.liveObjects) objects"
+        }
+    }
+}
+
+@MainActor
+public func timeSteps(
+    of compiled: CompiledProgram,
+    steps: [InteractionStep],
+    report: (String) -> Void
+) async -> TimingFailure? {
+    guard let live = LiveProgram(compiled) else { return .noView }
+    report(timingLine(first: live.firstFrame))
+    var failure: TimingFailure?
+    for step in steps {
+        let before = live.model.node
+        guard let timing = await live.measure(step) else {
+            failure = .stepFailed(step)
+            break
+        }
+        guard live.model.node != before else {
+            failure = .stepChangedNothing(step)
+            break
+        }
+        report(timingLine(step: timing))
+    }
+    let leftover = live.finish()
+    if failure == nil, leftover != LeakReport(liveObjects: 0, liveBytes: 0) {
+        failure = .leaked(leftover)
+    }
+    return failure
 }

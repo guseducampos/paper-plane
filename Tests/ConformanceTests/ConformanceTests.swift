@@ -20,27 +20,7 @@ struct ConformanceProgram: Sendable, CustomTestStringConvertible {
     }
 }
 
-extension InteractionStep: Decodable {
-    private enum Keys: String, CodingKey {
-        case toggle
-        case to
-        case type
-        case text
-    }
-
-    public init(from decoder: any Decoder) throws {
-        if let index = try? decoder.singleValueContainer().decode(Int.self) {
-            self = .press(index)
-            return
-        }
-        let container = try decoder.container(keyedBy: Keys.self)
-        if let index = try container.decodeIfPresent(Int.self, forKey: .toggle) {
-            self = .toggle(index, to: try container.decode(Bool.self, forKey: .to))
-        } else {
-            self = .type(try container.decode(Int.self, forKey: .type), text: try container.decode(String.self, forKey: .text))
-        }
-    }
-
+extension InteractionStep {
     var swiftLiteral: String {
         switch self {
         case .press(let index): ".press(\(index))"
@@ -756,7 +736,7 @@ private func waitUntilIdle(_ model: ProgramModel) async -> Bool {
 }
 
 private func boundValue(after step: InteractionStep, in root: ViewNode) -> Bool? {
-    let arguments = bindingArguments(in: root)
+    let arguments = EngineControls.bindings(in: root)
     switch step {
     case .press:
         return nil
@@ -777,7 +757,6 @@ struct LiveWindowTests {
         try await checkInteractiveProgram(interaction)
     }
 
-    @MainActor
     @Test("UI stays within its time budget", arguments: uiBudgets)
     func uiStaysWithinItsTimeBudget(budget: UIBudget) async throws {
         try await checkUIBudget(budget)
@@ -816,8 +795,8 @@ func checkInteractiveProgram(_ interaction: Interaction) async throws {
         images.append(live.image())
     }
     for (index, image) in images.enumerated() {
-        let expected = try Data(contentsOf: directory.appending(path: "\(index).png"))
-        #expect(image == expected, "image \(index) differs")
+        let expected = try? Data(contentsOf: directory.appending(path: "\(index).png"))
+        #expect(expected != nil && image == expected, "image \(index) differs")
     }
     #expect(Set(images.compactMap { $0 }).count > 1, "the steps changed nothing")
     #expect(Data(live.session.takeOutput().utf8) == native.stdout)
@@ -1056,7 +1035,7 @@ func anEventDuringALongActionRunsAfterIt() async throws {
     }
     let session = ProgramSession(compiled)
     guard case .rendered(let first) = session.outcome,
-          let slow = actionID(at: 0, in: first), let fast = actionID(at: 1, in: first) else {
+          let slow = EngineControls.actionID(at: 0, in: first), let fast = EngineControls.actionID(at: 1, in: first) else {
         Issue.record("engine did not produce a view")
         return
     }
@@ -1102,7 +1081,7 @@ func aPendingBindingValueShowsUntilTheViewCatchesUp() async throws {
         return
     }
     let session = ProgramSession(compiled)
-    guard case .rendered(let first) = session.outcome, let field = binding(at: 0, in: first) else {
+    guard case .rendered(let first) = session.outcome, let field = EngineControls.binding(at: 0, in: first) else {
         Issue.record("engine did not produce a view")
         return
     }
@@ -1147,9 +1126,9 @@ func aStepAtASharedBindingIsRefused() throws {
         Issue.record("engine did not produce a view")
         return
     }
-    #expect(engineControlKey(for: .toggle(0, to: true), in: view) == nil)
-    #expect(engineControlKey(for: .toggle(1, to: true), in: view) == nil)
-    #expect(engineControlKey(for: .type(2, text: "a"), in: view) != nil)
+    #expect(EngineControls.key(for: .toggle(0, to: true), in: view) == nil)
+    #expect(EngineControls.key(for: .toggle(1, to: true), in: view) == nil)
+    #expect(EngineControls.key(for: .type(2, text: "a"), in: view) != nil)
 }
 
 @MainActor

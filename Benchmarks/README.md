@@ -27,13 +27,13 @@ Run each command five times and take the middle result, because one run is not r
 |---|---|---|---|---|
 | `compile-500-lines.swift` | Parse, resolve and compile | 3.63 ms compile | 15% | 10 ms |
 | `vm-loop-and-recursion.swift` | VM speed: 100 million loop iterations plus `fib(35)` | 1,956 ms run | 5% | None yet |
-| `view-tree.swift` | Building a deep, wide view tree with 2,047 buttons, and rebuilding it after a press | 3.10 ms view, 2.89 ms rebuild | 15% | 16 ms |
-| `view-tree.swift`, UI | The same tree in a window: first frame, press to frame, longest stall | 875 ms, 757 ms, 2,765 ms | 50% | 16 ms stall |
-| `ui-rows.swift` | 200 rows, each with a toggle and an `if`, under a button and a text field | 0.98 ms view, 0.89 ms rebuild | 15% | 16 ms |
-| `ui-rows.swift`, UI | The same in a window | 113 ms, 224 ms, 454 ms | 50% | 16 ms stall |
-| `ui-long-action.swift`, UI | A button whose action runs 3 million loop steps, sliced so the window stays responsive | 1.5 ms, 55 ms, 11 ms | 50% | 16 ms stall |
+| `view-tree.swift` | Building a deep, wide view tree with 2,047 buttons, and rebuilding it after a press | 3.03 ms view, 2.85 ms rebuild | 15% | 16 ms |
+| `view-tree.swift`, UI | The same tree in a window: first frame, press to frame, longest stall | 792 ms, 737 ms, 483 ms | 50% | 16 ms stall |
+| `ui-rows.swift` | 200 rows, each with a toggle and an `if`, under a button and a text field | 0.94 ms view, 0.86 ms rebuild | 15% | 16 ms |
+| `ui-rows.swift`, UI | The same in a window | 105 ms, 208 ms, 135 ms | 50% | 16 ms stall |
+| `ui-long-action.swift`, UI | A button whose action runs 3 million loop steps, sliced so the window stays responsive | 1.9 ms, 57 ms, 10 ms | 50% | 16 ms stall |
 
-Every baseline is the middle of five runs. UI numbers move more than engine numbers, because SwiftUI, the window server and other apps share the work, so their threshold is wider. `view-tree.swift` gained a counter button at the top, so its press changes state; that moved its view baseline from 3.04 to 3.10 ms. The UI baselines were taken with a machine load of about 20. A result past its threshold is a suspected slowdown. Under heavy machine load, confirm it by building the old commit and alternating runs of both binaries, because load can move a number further than the threshold. When a round makes a real change to a number, update the baseline in the same commit and say why it moved.
+Every baseline is the middle of five runs. UI numbers move more than engine numbers, because SwiftUI, the window server and other apps share the work, so their threshold is wider. `view-tree.swift` gained a counter button at the top, so its press changes state; its view baseline stayed within noise of 3.04 ms. `bench` waits 500 ms after closing each first-frame window, because closing a large tree frees SwiftUI state on the next run-loop turn, and that teardown counted as a 1.6 to 3 s stall in the first press. A result past its threshold is a suspected slowdown. Under heavy machine load, confirm it by building the old commit and alternating runs of both binaries, because load can move a number further than the threshold. When a round makes a real change to a number, update the baseline in the same commit and say why it moved.
 
 `dui bench` does not report a program that traps, so a sudden speedup needs a check with `dui run` before you trust it. It also counts one line too many for a file ending in a newline.
 

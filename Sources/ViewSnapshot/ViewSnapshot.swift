@@ -303,6 +303,7 @@ public final class LiveSnapshot {
     public func perform(_ step: InteractionStep) -> Bool {
         guard begin(step) != nil else { return false }
         settle()
+        endEditing()
         return true
     }
 
@@ -332,9 +333,14 @@ public final class LiveSnapshot {
             for character in text {
                 press(key: String(character), code: 0)
             }
-            window.makeFirstResponder(nil)
             return start
         }
+    }
+
+    private func endEditing() {
+        guard window.firstResponder is NSTextView else { return }
+        window.makeFirstResponder(nil)
+        settle()
     }
 
     public func measure(
@@ -348,7 +354,11 @@ public final class LiveSnapshot {
         var longest = start.duration(to: last)
         var quietTicks = 0
         while quietTicks < settledTicks, last < deadline {
-            try? await Task.sleep(for: .milliseconds(1))
+            do {
+                try await Task.sleep(for: .milliseconds(1))
+            } catch {
+                return nil
+            }
             let now = ContinuousClock.now
             longest = max(longest, last.duration(to: now))
             last = now
@@ -358,6 +368,7 @@ public final class LiveSnapshot {
         fitAndDraw()
         let end = ContinuousClock.now
         longest = max(longest, last.duration(to: end))
+        endEditing()
         return InteractionTiming(total: start.duration(to: end), longestStall: longest)
     }
 
@@ -450,14 +461,22 @@ public func writeInteractiveSnapshots(of view: some View, steps: [InteractionSte
     return true
 }
 
+public func timingLine(first: Duration) -> String {
+    "first \(first / .milliseconds(1))"
+}
+
+public func timingLine(step timing: InteractionTiming) -> String {
+    "step \(timing.total / .milliseconds(1)) \(timing.longestStall / .milliseconds(1))"
+}
+
 @MainActor
 public func writeInteractionTimings(of view: some View, steps: [InteractionStep]) async -> Bool {
     let live = LiveSnapshot(view)
     defer { live.finish() }
-    print("first", live.firstDraw / .milliseconds(1))
+    print(timingLine(first: live.firstDraw))
     for step in steps {
         guard let timing = await live.measure(step) else { return false }
-        print("step", timing.total / .milliseconds(1), timing.longestStall / .milliseconds(1))
+        print(timingLine(step: timing))
     }
     return true
 }

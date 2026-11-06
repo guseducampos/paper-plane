@@ -51,8 +51,7 @@ func check(_ path: String) -> Int32 {
 }
 
 func milliseconds(since start: ContinuousClock.Instant) -> Double {
-    let elapsed = start.duration(to: .now).components
-    return Double(elapsed.seconds) * 1000 + Double(elapsed.attoseconds) / 1e15
+    milliseconds(start.duration(to: .now))
 }
 
 func milliseconds(_ duration: Duration) -> Double {
@@ -73,6 +72,7 @@ func measureUI(_ compiled: CompiledProgram) async -> UISamples {
         guard let live = LiveProgram(compiled) else { return samples }
         samples.firstFrames.append(milliseconds(live.firstFrame))
         _ = live.finish()
+        try? await Task.sleep(for: teardownPause)
     }
     guard let live = LiveProgram(compiled) else { return samples }
     for _ in 0..<5 {
@@ -84,33 +84,20 @@ func measureUI(_ compiled: CompiledProgram) async -> UISamples {
     return samples
 }
 
+private let teardownPause = Duration.milliseconds(500)
+
 @MainActor
-func waitForUI(_ compiled: CompiledProgram) -> UISamples {
-    var result: UISamples?
-    Task { result = await measureUI(compiled) }
-    while result == nil {
+func waitFor<Result>(_ work: @escaping @MainActor () async -> Result) -> Result {
+    var result: Result?
+    Task { result = await work() }
+    while true {
+        if let result { return result }
         RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.01))
     }
-    return result ?? UISamples()
 }
 
 func median(_ samples: [Double]) -> Double {
     samples.sorted()[samples.count / 2]
-}
-
-func firstAction(in node: ViewNode) -> Int? {
-    for argument in node.arguments {
-        switch argument {
-        case .action(let id)?: return id
-        case .view(let child)?: if let id = firstAction(in: child) { return id }
-        case .views(let children)?:
-            for child in children {
-                if let id = firstAction(in: child) { return id }
-            }
-        default: break
-        }
-    }
-    return nil
 }
 
 func benchmark(_ path: String) -> Int32 {
@@ -147,7 +134,7 @@ func benchmark(_ path: String) -> Int32 {
         }
         let session = ProgramSession(compiled)
         for _ in 0..<5 {
-            guard case .rendered(let node) = session.outcome, let action = firstAction(in: node) else { break }
+            guard case .rendered(let node) = session.outcome, let action = EngineControls.actionID(at: 0, in: node) else { break }
             let start = ContinuousClock.now
             session.perform(action: action)
             rebuildSamples.append(milliseconds(since: start))
@@ -157,7 +144,7 @@ func benchmark(_ path: String) -> Int32 {
     var viewText = viewSamples.isEmpty ? "" : ", view median \(median(viewSamples)) ms"
     viewText += rebuildSamples.isEmpty ? "" : ", rebuild median \(median(rebuildSamples)) ms"
     if let compiled, compiled.hasRootView {
-        let ui = MainActor.assumeIsolated { waitForUI(compiled) }
+        let ui = MainActor.assumeIsolated { waitFor { await measureUI(compiled) } }
         viewText += ui.firstFrames.isEmpty ? "" : ", first frame median \(median(ui.firstFrames)) ms"
         viewText += ui.presses.isEmpty ? "" : ", press to frame median \(median(ui.presses)) ms, longest stall \(ui.longestStall) ms"
     }
@@ -189,12 +176,33 @@ func render(_ path: String, to imagePath: String) -> Int32 {
     }
 }
 
+@MainActor
+func time(_ path: String, steps json: String) -> Int32 {
+    guard let source = readSource(path) else { return 2 }
+    guard let steps = try? JSONDecoder().decode([InteractionStep].self, from: Data(json.utf8)) else {
+        printError("cannot read the steps \(json)")
+        return 2
+    }
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        return check(path)
+    }
+    let failure = waitFor {
+        await timeSteps(of: compiled, steps: steps) { print($0) }
+    }
+    guard let failure else { return 0 }
+    printError("\(path): \(failure)")
+    return 1
+}
+
 let arguments = CommandLine.arguments
+if arguments.count == 4, arguments[1] == "time" {
+    exit(MainActor.assumeIsolated { time(arguments[2], steps: arguments[3]) })
+}
 if arguments.count == 4, arguments[1] == "render" {
     exit(MainActor.assumeIsolated { render(arguments[2], to: arguments[3]) })
 }
 guard arguments.count == 3 else {
-    printError("usage: dui run|check|bench <file.swift>, or dui render <file.swift> <image.png>")
+    printError("usage: dui run|check|bench <file.swift>, dui render <file.swift> <image.png>, or dui time <file.swift> <steps.json>")
     exit(2)
 }
 
