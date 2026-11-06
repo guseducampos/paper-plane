@@ -307,6 +307,7 @@ public final class LiveSnapshot {
             editor.isAutomaticQuoteSubstitutionEnabled = false
             editor.isAutomaticDashSubstitutionEnabled = false
             editor.isAutomaticTextCompletionEnabled = false
+            editor.inlinePredictionType = .no
             editor.selectAll(nil)
             if text.isEmpty {
                 press(key: "\u{7F}", code: deleteKeyCode)

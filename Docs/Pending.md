@@ -14,6 +14,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - `AnyView`'s effect on SwiftUI identity is untested below the root view.
 - Interactive tests type only plain characters. Return, arrow keys, paste and input methods are not exercised.
 - Interactive toggle clicks assume the default checkbox style, 7 points from the leading edge, and a control scrolled out of the window cannot be clicked.
+- In `swiftc` interactive builds, controls are numbered by when their body first runs, so steps cannot follow a control that replaces another, such as a button swapped by an `if`. Numbering both builds by layout order would lift this.
 - In the engine, two controls bound to the same state share one binding id, so an interactive step cannot pick one of them. The harness fails such a step.
 
 ## Engine

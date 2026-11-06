@@ -760,6 +760,19 @@ extension ViewArgument {
     }
 }
 
+private func engineControlKey(for step: InteractionStep, in node: ViewNode) -> ControlKey? {
+    switch step {
+    case .press(let position):
+        return actionID(at: position, in: node).map { ControlKey(kind: .action, number: $0) }
+    case .toggle(let position, _):
+        guard let binding = binding(at: position, in: node), binding.isBool, binding.isUnique else { return nil }
+        return ControlKey(kind: .binding, number: binding.id)
+    case .type(let position, _):
+        guard let binding = binding(at: position, in: node), !binding.isBool, binding.isUnique else { return nil }
+        return ControlKey(kind: .binding, number: binding.id)
+    }
+}
+
 private func bindingArguments(in root: ViewNode) -> [ViewArgument] {
     var found: [ViewArgument] = []
     func visit(_ node: ViewNode) {
@@ -835,17 +848,7 @@ func interactiveProgramMatchesSwiftc(interaction: Interaction) async throws {
         return AnyView(control.background(FrameReporter(ControlKey(kind: kind, number: identity.id))))
     }
     let live = LiveSnapshot(view) { step, frames in
-        guard let node = model.node else { return nil }
-        switch step {
-        case .press(let position):
-            return actionID(at: position, in: node).flatMap { frames.frames[ControlKey(kind: .action, number: $0)] }
-        case .toggle(let position, _):
-            guard let binding = binding(at: position, in: node), binding.isBool, binding.isUnique else { return nil }
-            return frames.frames[ControlKey(kind: .binding, number: binding.id)]
-        case .type(let position, _):
-            guard let binding = binding(at: position, in: node), !binding.isBool, binding.isUnique else { return nil }
-            return frames.frames[ControlKey(kind: .binding, number: binding.id)]
-        }
+        model.node.flatMap { engineControlKey(for: step, in: $0) }.flatMap { frames.frames[$0] }
     }
     defer { live.finish() }
     var images = [live.image()]
@@ -1192,9 +1195,9 @@ func aStepAtASharedBindingIsRefused() throws {
         Issue.record("engine did not produce a view")
         return
     }
-    #expect(binding(at: 0, in: view)?.isUnique == false)
-    #expect(binding(at: 1, in: view)?.isUnique == false)
-    #expect(binding(at: 2, in: view)?.isUnique == true)
+    #expect(engineControlKey(for: .toggle(0, to: true), in: view) == nil)
+    #expect(engineControlKey(for: .toggle(1, to: true), in: view) == nil)
+    #expect(engineControlKey(for: .type(2, text: "a"), in: view) != nil)
 }
 
 @MainActor

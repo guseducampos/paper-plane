@@ -27,7 +27,7 @@ struct RenderContext {
     var pendingValue: @MainActor (Int) -> ViewArgument? = { _ in nil }
     var decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
 
-    @MainActor
+    @MainActor @inline(never)
     func control(_ view: AnyView, _ node: ViewNode) -> AnyView {
         guard let decorateControl, let identity = node.controlIdentity else { return view }
         return decorateControl(view, identity)
