@@ -768,6 +768,11 @@ struct LiveWindowTests {
         try await checkDuiTimeFails(source: source, steps: steps, message: "found no control")
     }
 
+    @Test("A field cleared in the same batch as typing shows the cleared value")
+    func aFieldClearedInTheSameBatchShowsTheClearedValue() async throws {
+        try await checkFieldClearedInTheSameBatch()
+    }
+
     @Test("dui time fails on a step that changes nothing")
     func duiTimeFailsOnAStepThatChangesNothing() async throws {
         try await checkDuiTimeFails(source: buttonThatChangesNothing, steps: "[0]", message: "changed nothing")

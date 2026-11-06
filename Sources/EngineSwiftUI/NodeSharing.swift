@@ -75,4 +75,21 @@ extension ViewNode {
         }
         return (shared, same)
     }
+
+    func boundValue(_ id: Int) -> ViewArgument? {
+        for argument in arguments {
+            switch argument {
+            case .boolBinding(id, let value)?: return .bool(value)
+            case .stringBinding(id, let value)?: return .string(value)
+            case .view(let child)?:
+                if let value = child.boundValue(id) { return value }
+            case .views(let children)?:
+                for child in children {
+                    if let value = child.boundValue(id) { return value }
+                }
+            default: continue
+            }
+        }
+        return nil
+    }
 }

@@ -25,6 +25,7 @@ final class RenderOwner {}
 struct RenderContext: Equatable {
     let design: DesignTokens
     let owner: AnyObject
+    var epoch = 0
     let perform: @MainActor (Int) -> Void
     let write: @MainActor (Int, ViewArgument) -> Void
     var pendingValue: @MainActor (Int) -> ViewArgument? = { _ in nil }
@@ -67,7 +68,7 @@ struct RenderContext: Equatable {
     }
 
     static func == (lhs: RenderContext, rhs: RenderContext) -> Bool {
-        lhs.owner === rhs.owner && lhs.design == rhs.design
+        lhs.owner === rhs.owner && lhs.epoch == rhs.epoch && lhs.design == rhs.design
     }
 
     func font(_ name: String) -> Font? {
@@ -105,6 +106,7 @@ public struct InterpretedView: View {
     init(
         node: ViewNode,
         owner: AnyObject,
+        epoch: Int = 0,
         tokens: DesignTokens,
         perform: @escaping @MainActor (Int) -> Void,
         write: @escaping @MainActor (Int, ViewArgument) -> Void,
@@ -115,6 +117,7 @@ public struct InterpretedView: View {
         self.tokens = RenderContext(
             design: tokens,
             owner: owner,
+            epoch: epoch,
             perform: perform,
             write: write,
             pendingValue: pendingValue,
@@ -130,6 +133,7 @@ public struct InterpretedView: View {
 @MainActor
 public final class ProgramModel: ObservableObject {
     @Published public private(set) var node: ViewNode?
+    @Published public private(set) var epoch = 0
     public private(set) var isIdle = true
     private let handleEvents: @MainActor ([ProgramEvent]) async -> ViewNode?
     private var pendingEvents: [ProgramEvent] = []
@@ -179,9 +183,13 @@ public final class ProgramModel: ObservableObject {
             let lastSequenceInBatch = writeSequence
             pendingEvents = []
             let updated = await handleEvents(batch)
+            let settled = pendingWrites.filter { $0.value.sequence <= lastSequenceInBatch }
             pendingWrites = pendingWrites.filter { $0.value.sequence > lastSequenceInBatch }
             if let updated {
                 publish(updated)
+            }
+            if let node, settled.contains(where: { write in node.boundValue(write.key).map { $0 != write.value.value } ?? false }) {
+                epoch += 1
             }
         }
         isIdle = true
@@ -208,6 +216,7 @@ public struct ProgramView: View {
             InterpretedView(
                 node: node,
                 owner: model,
+                epoch: model.epoch,
                 tokens: tokens,
                 perform: { model.perform($0) },
                 write: { model.write($0, $1) },

@@ -267,6 +267,14 @@ let sharingCases: [(String, ViewNode, ViewNode)] = [
     ("duplicate ids", list([row(.string("x"), [text("a")]), row(.string("x"), [text("b")])]),
      list([row(.string("x"), [text("b")]), row(.string("x"), [text("b")])])),
     ("row content changed", list([row(.int(1), [text("a")])]), list([row(.int(1), [text("b")])])),
+    ("row inserted and a later row changed", list([row(.int(1), [text("a")]), row(.int(2), [text("b")])]),
+     list([row(.int(0), [text("z")]), row(.int(1), [text("a")]), row(.int(2), [text("c")])])),
+    ("rows without ids", list([row(.double(1), [text("a")]), row(.double(2), [text("b")])]),
+     list([row(.double(2), [text("b")]), row(.double(1), [text("a")])])),
+    ("one child becomes a list", ViewNode(api: 3, arguments: [.view(text("a"))]),
+     ViewNode(api: 3, arguments: [.views([text("a")])])),
+    ("missing argument", ViewNode(api: 3, arguments: [nil, .view(text("a"))]),
+     ViewNode(api: 3, arguments: [.int(1), .view(text("a"))])),
 ]
 
 @Test("Sharing unchanged parts keeps the new tree's value", arguments: sharingCases.indices)
@@ -288,8 +296,13 @@ func anUnchangedSubtreeReusesTheOldStorage() throws {
         Issue.record("expected children")
         return
     }
+    guard case .views(let oldChildren)? = old.arguments[1] else {
+        Issue.record("expected old children")
+        return
+    }
     #expect(storage(children[0]) == storage(kept))
-    #expect(storage(children[1]) != storage(old))
+    #expect(storage(children[1]) != storage(oldChildren[1]))
+    #expect(storage(shared) != storage(old))
     let rows = list([row(.int(1), [text("a")]), row(.int(2), [text("b")])])
     let inserted = list([row(.int(0), [text("z")]), row(.int(1), [text("a")]), row(.int(2), [text("b")])])
     guard case .views(let oldRows)? = rows.arguments[0],
@@ -337,4 +350,42 @@ func anEventThatChangesNothingDoesNotNotify() async throws {
     #expect(model.isIdle)
     #expect(notifications == 0)
     #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+let clearedFieldProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var name = ""
+
+    var body: some View {
+        VStack {
+            TextField("Name", text: $name)
+            Button("Clear") { name = "" }
+        }
+        .frame(width: 200)
+    }
+}
+"""
+
+@MainActor
+func checkFieldClearedInTheSameBatch() async throws {
+    guard case .compiled(let compiled) = compileProgram(source: clearedFieldProgram),
+          let live = LiveProgram(compiled), let reference = LiveProgram(compiled) else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    let expected = reference.image()
+    _ = reference.finish()
+    #expect(live.perform(.type(0, text: "abc")))
+    #expect(live.perform(.press(0)))
+    #expect(await live.waitUntilIdle())
+    #expect(live.model.pendingValue(EngineControls.binding(at: 0, in: first(live))?.id ?? -1) == nil)
+    #expect(live.image() == expected, "the field still shows the typed text")
+    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@MainActor
+private func first(_ live: LiveProgram) -> ViewNode {
+    live.model.node ?? ViewNode(api: 0, arguments: [])
 }
