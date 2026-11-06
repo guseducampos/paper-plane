@@ -351,7 +351,7 @@ enum NativeCompiler {
         typealias Toggle<Label: View> = RecordingToggle<Label>
         typealias TextField<Label: View> = RecordingTextField<Label>
         let steps: [InteractionStep] = \(literal)
-        _ = writeInteractiveSnapshots(of: ContentView(), steps: steps, toDirectory: CommandLine.arguments[1])
+        exit(writeInteractiveSnapshots(of: ContentView(), steps: steps, toDirectory: CommandLine.arguments[1]) ? 0 : 1)
         """
     }
 
@@ -751,12 +751,21 @@ private func actionID(at position: Int, in root: ViewNode) -> Int? {
     return position < ids.count ? ids[position] : nil
 }
 
+extension ViewArgument {
+    var isBinding: Bool {
+        switch self {
+        case .boolBinding, .stringBinding: true
+        default: false
+        }
+    }
+}
+
 private func bindingArguments(in root: ViewNode) -> [ViewArgument] {
     var found: [ViewArgument] = []
     func visit(_ node: ViewNode) {
         for argument in node.arguments {
             switch argument {
-            case .boolBinding?, .stringBinding?: found.append(argument!)
+            case let binding? where binding.isBinding: found.append(binding)
             case .view(let child)?: visit(child)
             case .views(let children)?: children.forEach(visit)
             default: break
@@ -841,6 +850,9 @@ func interactiveProgramMatchesSwiftc(interaction: Interaction) async throws {
     defer { live.finish() }
     var images = [live.image()]
     for step in interaction.steps {
+        if case .toggle(_, let value) = step, let before = model.node.flatMap({ boundValue(after: step, in: $0) }) {
+            #expect(!before, "step \(step) already had the value \(value)")
+        }
         #expect(live.perform(step), "step \(step) found no control")
         #expect(await waitUntilIdle(model))
         if let reached = model.node.flatMap({ boundValue(after: step, in: $0) }) {
@@ -1155,6 +1167,34 @@ func aPendingBindingValueShowsUntilTheViewCatchesUp() async throws {
     #expect(model.pendingValue(field.id) == nil)
     #expect(model.node.flatMap(firstStringBindingValue) == "ab")
     #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test("A step at a binding two controls share is refused")
+func aStepAtASharedBindingIsRefused() throws {
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var isOn = false
+        @State private var name = ""
+
+        var body: some View {
+            VStack {
+                Toggle("A", isOn: $isOn)
+                Toggle("B", isOn: $isOn)
+                TextField("Name", text: $name)
+            }
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source),
+          case .rendered(let view) = evaluateRootView(compiled).outcome else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    #expect(binding(at: 0, in: view)?.isUnique == false)
+    #expect(binding(at: 1, in: view)?.isUnique == false)
+    #expect(binding(at: 2, in: view)?.isUnique == true)
 }
 
 @MainActor

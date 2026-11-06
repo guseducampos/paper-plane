@@ -130,7 +130,7 @@ public func writeBridge(_ entries: [APIEntry], values: [String: [String]] = [:])
     output += "    default: return Text(verbatim: \"\")\n    }\n}\n\n"
     output += "@MainActor\nfunc renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {\n    switch node.api {\n"
     for (index, entry) in callable where entry.result == .view {
-        let isControl = entry.parameters.contains { [.action, .boolBinding, .stringBinding].contains($0.kind) }
+        let isControl = entry.parameters.contains { $0.kind.isControl }
         let call = "view\(index)(node, tokens)"
         output += "    case \(index): return \(isControl ? "tokens.control(\(call), node)" : call)\n"
     }

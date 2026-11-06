@@ -381,6 +381,9 @@ func availableDeclarationsAreKept(attribute: String) {
     public struct Toggle<Label> : View where Label : View {
       public init(isOn: Binding<Bool>, @ViewBuilder label: () -> Label)
     }
+    public struct TextField<Label> : View where Label : View {
+      public init(text: Binding<String>, @ViewBuilder label: () -> Label)
+    }
     public struct VStack<Content> : View where Content : View {
       public init(spacing: CGFloat? = nil, @ViewBuilder content: () -> Content)
     }
@@ -389,8 +392,9 @@ func availableDeclarationsAreKept(attribute: String) {
     }
     """])
     let bridge = writeBridge(reader.entries)
+    #expect(reader.entries.filter { $0.isCallable && $0.result == .view }.count == 5)
     for (index, entry) in reader.entries.enumerated() where entry.isCallable && entry.result == .view {
-        let isControl = entry.owner == "Button" || entry.owner == "Toggle"
+        let isControl = ["Button", "Toggle", "TextField"].contains(entry.owner)
         let wrapped = bridge.contains("case \(index): return tokens.control(view\(index)(node, tokens), node)")
         let plain = bridge.contains("case \(index): return view\(index)(node, tokens)")
         #expect(wrapped == isControl, "\(entry.owner).\(entry.name)")

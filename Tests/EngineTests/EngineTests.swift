@@ -463,6 +463,14 @@ private func bindingValues(_ outcome: ViewOutcome) -> [ViewArgument] {
     #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
+@Test func aWrittenNewlineReachesTheView() throws {
+    let running = try #require(session(bindingProgram))
+    let field = try #require(bindingIDs(running.outcome).last)
+    running.write(binding: field, .string("a\nb"))
+    #expect(bindingValues(running.outcome).last == .string("a\nb"))
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
 @Test func aHugeTextWriteStopsAtTheMemoryLimit() throws {
     let running = try #require(session(bindingProgram, limits: ResourceLimits(maximumHeapBytes: 1 << 20)))
     running.write(binding: 1, .string(String(repeating: "x", count: 4 << 20)))

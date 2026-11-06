@@ -17,6 +17,10 @@ public enum ParameterKind: String, Sendable {
     case unsupportedConcrete
     case unsupportedGeneric
     case unsupportedBuilder
+
+    public var isControl: Bool {
+        self == .action || self == .boolBinding || self == .stringBinding
+    }
 }
 
 public struct APIParameter: Sendable, Equatable {
@@ -489,8 +493,7 @@ public struct InterfaceReader {
         parameters.map { parameter in
             let isAllowedAction = parameter.kind == .action && owner == actionOwner
             let isAllowedBinding = (parameter.kind == .boolBinding || parameter.kind == .stringBinding) && bindingOwners.contains(owner)
-            let isControl = parameter.kind == .action || parameter.kind == .boolBinding || parameter.kind == .stringBinding
-            guard isControl, !isAllowedAction, !isAllowedBinding else { return parameter }
+            guard parameter.kind.isControl, !isAllowedAction, !isAllowedBinding else { return parameter }
             return APIParameter(
                 label: parameter.label,
                 kind: .unsupportedConcrete,

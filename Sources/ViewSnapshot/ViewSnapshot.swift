@@ -302,6 +302,11 @@ public final class LiveSnapshot {
             click(at: CGPoint(x: frame.midX, y: frame.midY))
             settle()
             guard let editor = window.firstResponder as? NSTextView else { return false }
+            editor.isAutomaticSpellingCorrectionEnabled = false
+            editor.isAutomaticTextReplacementEnabled = false
+            editor.isAutomaticQuoteSubstitutionEnabled = false
+            editor.isAutomaticDashSubstitutionEnabled = false
+            editor.isAutomaticTextCompletionEnabled = false
             editor.selectAll(nil)
             if text.isEmpty {
                 press(key: "\u{7F}", code: deleteKeyCode)
