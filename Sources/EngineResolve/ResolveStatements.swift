@@ -520,6 +520,9 @@ extension Resolver {
                 if hasDefault {
                     throw failure(.syntaxError, at: position(of: switchCase), item: "default must be the last case")
                 }
+                if let attribute = switchCase.attribute {
+                    throw failure(.unsupportedSyntax, at: position(of: attribute), item: "attribute \(text(of: attribute)) on a case", alternative: "write default")
+                }
                 if switchCase.statements.isEmpty {
                     throw failure(.syntaxError, at: position(of: switchCase), item: "case needs at least one statement")
                 }

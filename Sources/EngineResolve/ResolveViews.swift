@@ -236,12 +236,30 @@ extension Resolver {
     }
 
     private func branchPath(_ index: Int, of count: Int, _ children: [Expr], at: Int32) -> Expr {
-        let isLast = index == count - 1 && count > 1
-        var node = conditionalBranch(isLast ? 1 : 0, children, at: at)
-        for _ in 0..<(isLast ? index - 1 : index) {
-            node = conditionalBranch(1, [node], at: at)
+        let path = branchBits(index, of: count)
+        var node = conditionalBranch(path.last ?? 0, children, at: at)
+        for bit in path.dropLast().reversed() {
+            node = conditionalBranch(bit, [node], at: at)
         }
         return node
+    }
+
+    private func branchBits(_ index: Int, of count: Int) -> [Int] {
+        var bits: [Int] = []
+        var index = index
+        var count = count
+        while count > 1 {
+            let first = (count + 1) / 2
+            if index < first {
+                bits.append(0)
+                count = first
+            } else {
+                bits.append(1)
+                index -= first
+                count -= first
+            }
+        }
+        return bits
     }
 
     private func assignView(_ view: Expr, to result: Variable, at: Int32) -> Stmt {
@@ -258,11 +276,11 @@ extension Resolver {
         if syntax.conditions.contains(where: { if case .expression = $0.condition { false } else { true } }) {
             return try viewConditionalWithBindings(syntax, at: at)
         }
+        let plainConditions = syntax.conditions.compactMap { element -> ExprSyntax? in
+            if case .expression(let value) = element.condition { value } else { nil }
+        }
         var condition: Expr?
-        for element in syntax.conditions {
-            guard case .expression(let value) = element.condition else {
-                throw failure(.unsupportedSyntax, at: position(of: element), item: "condition \(text(of: element)) in a view builder", alternative: "use a plain condition")
-            }
+        for value in plainConditions {
             let test = try coerce(try expression(value, expected: .bool), to: .bool, syntax: value)
             condition = condition.map { Expr(.logicalAnd($0, test), type: .bool, position: at) } ?? test
         }

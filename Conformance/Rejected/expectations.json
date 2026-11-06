@@ -1864,5 +1864,23 @@
     "code": "typeMismatch",
     "line": 13,
     "swiftcAccepts": false
+  },
+  {
+    "file": "if-let-shorthand-names-a-view-member.swift",
+    "code": "ambiguous",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "view-switch-unknown-default.swift",
+    "code": "unsupportedSyntax",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-if-let-binding-used-by-a-sibling.swift",
+    "code": "unknownName",
+    "line": 11,
+    "swiftcAccepts": false
   }
 ]

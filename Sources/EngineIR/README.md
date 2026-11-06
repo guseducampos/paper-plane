@@ -37,7 +37,9 @@ Types may still contain variables after resolving. `ResolvedProgram.resolved(_:)
 | `isCaptured` | Used from a nested closure or function |
 | `isBoxed` | A captured `var`, so it lives in a shared heap box |
 
-`Traversal.swift` holds the walks that several stages share: `children`, `rootVariable`, `mutates(where:)` and `literalValue`.
+`Traversal.swift` holds the walks that several stages share: `children`, `rootVariable`, `mutates(where:)`, `literalValue`, and `Stmt.expressions`, `Condition.expression` and `Pattern.expressions`, which `children` uses to reach into statements.
+
+One expression holds statements: `.viewStatements(body, result:)` runs an `if` or `switch` from a view builder, whose branches assign their view to `result`, and its value is `result`.
 
 ## Files
 

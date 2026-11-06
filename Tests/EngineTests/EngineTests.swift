@@ -2087,31 +2087,68 @@ private func pickerProgram(_ choice: String) -> String {
     """
 }
 
-@Test func aSwitchBuildsTheTreeOfTheMatchingIfChain() throws {
-    let chain = pickerProgram("""
-            if mode == 0 {
-                Text("Zero")
-            } else if mode == 1 {
-                Text("One")
-            } else if mode == 2 {
-                Text("Two")
-            } else {
-                Text("Many")
-            }
-    """)
-    let choice = pickerProgram("""
+@Test(arguments: [2, 3, 4, 7])
+func everySwitchCaseHasItsOwnBranchPath(count: Int) throws {
+    let cases = (0..<(count - 1)).map { "        case \($0): Text(\"Same\")" }.joined(separator: "\n")
+    let picks = (0..<count).map { "            Pick(mode: \($0))" }.joined(separator: "\n")
+    let program = """
+    import SwiftUI
+
+    struct Pick: View {
+        let mode: Int
+
+        var body: some View {
             switch mode {
-            case 0: Text("Zero")
-            case 1: Text("One")
-            case 2: Text("Two")
-            default: Text("Many")
+    \(cases)
+            default: Text("Same")
             }
-    """)
-    let chained = try #require(session(chain))
-    let switched = try #require(session(choice))
-    let expected = renderedView(chained.outcome)
-    #expect(expected != nil)
-    #expect(renderedView(switched.outcome) == expected)
-    #expect(chained.close() == LeakReport(liveObjects: 0, liveBytes: 0))
-    #expect(switched.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+        }
+    }
+
+    struct ContentView: View {
+        var body: some View {
+            VStack {
+    \(picks)
+            }
+        }
+    }
+    """
+    let running = try #require(session(program))
+    let root = try #require(renderedView(running.outcome))
+    let rows = try #require(root.views(firstViewsIndex(in: root)))
+    #expect(rows.count == count)
+    for (index, row) in rows.enumerated() {
+        for other in rows[(index + 1)...] {
+            #expect(row != other)
+        }
+    }
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+private func firstViewsIndex(in node: ViewNode) -> Int {
+    node.arguments.firstIndex { if case .views? = $0 { true } else { false } } ?? 0
+}
+
+@Test func aSwitchWithManyCasesResolvesQuickly() throws {
+    let cases = (0..<20_000).map { "        case \($0): Text(\"\($0)\")" }.joined(separator: "\n")
+    let program = """
+    import SwiftUI
+
+    struct ContentView: View {
+        let value = 19_999
+
+        var body: some View {
+            switch value {
+    \(cases)
+            default: Text("Other")
+            }
+        }
+    }
+    """
+    let start = ContinuousClock.now
+    let running = try #require(session(program))
+    #expect(ContinuousClock.now - start < .seconds(30))
+    let root = try #require(renderedView(running.outcome))
+    #expect(texts(in: root) == ["19999"])
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
