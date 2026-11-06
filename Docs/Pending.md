@@ -12,7 +12,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 - Most callable generated APIs have no rendered program.
 - `AnyView`'s effect on SwiftUI identity is untested below the root view.
-- Real SwiftUI clicks and typing are not exercised, because offscreen SwiftUI does not run control internals. Tests call actions and set bindings directly, so the generated bridge calls that pass a binding to a control are not run by any interaction.
+- Interactive tests type only plain characters. Return, arrow keys, paste and input methods are not exercised.
 
 ## Engine
 

@@ -6,9 +6,9 @@ Renders any SwiftUI view to a PNG, for tests and `dui render`. It uses AppKit, s
 
 - `snapshotPNG(of:)`: returns PNG data.
 - `writeSnapshot(of:toPath:)`: writes that PNG to a file.
-- `LiveSnapshot`: keeps a view alive across interaction steps and takes an image after each one. A step is an `InteractionStep`: a press, a toggle set to a value, or text typed into a field. Each `LiveSnapshot` has its own window, so a test that awaits between steps cannot lose its view to other drawing, and `finish()` closes it.
-- `RecordingButton`: stands in for `Button` in `swiftc` test builds, recording each action and rendering a real `Button`. Offscreen, SwiftUI does not run a real button's internals, so a synthetic click cannot reach it.
-- `RecordingToggle` and `RecordingTextField`: stand in for the controls that take a binding, recording each binding and rendering the real control through the same initializer. Bindings are numbered apart from buttons.
+- `LiveSnapshot`: keeps a view alive across interaction steps and takes an image after each one. A step is an `InteractionStep`: a press, a toggle, or text typed into a field. Each `LiveSnapshot` has its own window, ordered front at a position off every screen, because SwiftUI only runs a control's own event handling in a window that is on screen. A press is a mouse click at the control's center, a toggle a click on its checkbox, and typing a click into the field, select all, real key events, and then ending editing so no caret is drawn. `finish()` closes the window.
+- `FrameReporter` and `ControlFrames`: an invisible background that records a control's frame, so a step knows where to click. Accessibility gives no elements in a test process, so it cannot locate controls.
+- `RecordingButton`, `RecordingToggle` and `RecordingTextField`: stand in for the controls in `swiftc` test builds. Each renders the real control through the same initializer the program used, with a `FrameReporter` numbered in the order controls appear, buttons apart from bindings.
 
 ## How it works
 

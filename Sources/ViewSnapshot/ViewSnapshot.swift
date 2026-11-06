@@ -49,67 +49,86 @@ private func draw(_ host: NSView, size: CGSize) -> Data? {
     return bitmap.representation(using: .png, properties: [:])
 }
 
-@MainActor
-final class Recorded<Value> {
-    private var nextIndex = 0
-    private var freeIndices: Set<Int> = []
-    private(set) var values: [Int: Value] = [:]
+public enum ControlKind: Sendable, Hashable {
+    case action
+    case binding
+}
 
-    nonisolated init() {}
+public struct ControlKey: Sendable, Hashable {
+    public let kind: ControlKind
+    public let number: Int
 
-    func reset() {
-        nextIndex = 0
-        values = [:]
-        freeIndices = []
-    }
-
-    func claimIndex() -> Int {
-        if let free = freeIndices.min() {
-            freeIndices.remove(free)
-            return free
-        }
-        defer { nextIndex += 1 }
-        return nextIndex
-    }
-
-    func record(_ value: Value, at index: Int) {
-        values[index] = value
-    }
-
-    func release(_ index: Int) {
-        values[index] = nil
-        freeIndices.insert(index)
+    public init(kind: ControlKind, number: Int) {
+        self.kind = kind
+        self.number = number
     }
 }
 
 @MainActor
-let recordedActions = Recorded<() -> Void>()
+public enum ControlFrames {
+    public private(set) static var frames: [ControlKey: CGRect] = [:]
+    private static var nextNumbers: [ControlKind: Int] = [:]
+    private static var freeNumbers: [ControlKind: Set<Int>] = [:]
 
-@MainActor
-let recordedBindings = Recorded<(InteractionStep) -> Bool>()
-
-@MainActor
-final class RecordedSlot<Value> {
-    private var index: Int?
-    private let registry: Recorded<Value>
-
-    init(_ registry: Recorded<Value>) {
-        self.registry = registry
+    static func reset() {
+        frames = [:]
+        nextNumbers = [:]
+        freeNumbers = [:]
     }
 
-    func record(_ value: Value) {
-        registry.record(value, at: claimedIndex())
+    static func record(_ frame: CGRect, for key: ControlKey) {
+        frames[key] = frame
+    }
+
+    static func claimNumber(_ kind: ControlKind) -> Int {
+        if let free = freeNumbers[kind]?.min() {
+            freeNumbers[kind]?.remove(free)
+            return free
+        }
+        let number = nextNumbers[kind, default: 0]
+        nextNumbers[kind] = number + 1
+        return number
+    }
+
+    static func release(_ key: ControlKey) {
+        frames[key] = nil
+        freeNumbers[key.kind, default: []].insert(key.number)
+    }
+}
+
+public struct FrameReporter: View {
+    private let key: ControlKey
+
+    public init(_ key: ControlKey) {
+        self.key = key
+    }
+
+    public var body: some View {
+        GeometryReader { proxy in
+            let _ = ControlFrames.record(proxy.frame(in: .global), for: key)
+            Color.clear
+        }
+    }
+}
+
+@MainActor
+final class RecordedSlot {
+    private let kind: ControlKind
+    private var number: Int?
+
+    init(_ kind: ControlKind) {
+        self.kind = kind
+    }
+
+    var key: ControlKey {
+        if let number { return ControlKey(kind: kind, number: number) }
+        let claimed = ControlFrames.claimNumber(kind)
+        number = claimed
+        return ControlKey(kind: kind, number: claimed)
     }
 
     func release() {
-        registry.release(claimedIndex())
-    }
-
-    private func claimedIndex() -> Int {
-        if let index { return index }
-        let claimed = registry.claimIndex()
-        index = claimed
-        return claimed
+        ControlFrames.release(key)
     }
 }
 
@@ -119,42 +138,30 @@ public enum InteractionStep: Sendable, Equatable {
     case type(Int, text: String)
 }
 
-private func boolWriter(_ binding: Binding<Bool>) -> (InteractionStep) -> Bool {
-    { step in
-        guard case .toggle(_, let value) = step else { return false }
-        binding.wrappedValue = value
-        return true
-    }
-}
-
-private func textWriter(_ binding: Binding<String>) -> (InteractionStep) -> Bool {
-    { step in
-        guard case .type(_, let text) = step else { return false }
-        binding.wrappedValue = text
-        return true
-    }
-}
-
 public struct RecordingButton<Label: View>: View {
-    private let action: @MainActor () -> Void
-    private let label: Label
-    @State private var slot = RecordedSlot(recordedActions)
+    private let control: RecordedControl
 
     public init(action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label) {
-        self.action = action
-        self.label = label()
+        control = RecordedControl(kind: .action, content: SwiftUI.Button(action: action, label: label))
+    }
+
+    fileprivate init(content: some View) {
+        control = RecordedControl(kind: .action, content: content)
     }
 
     public var body: some View {
-        let _ = slot.record(action)
-        SwiftUI.Button(action: action) { label }
-            .onDisappear { slot.release() }
+        control
     }
 }
 
 extension RecordingButton where Label == Text {
-    public init(_ title: LocalizedStringKey, action: @escaping @MainActor () -> Void) {
-        self.init(action: action) { Text(title) }
+    public init(_ titleKey: LocalizedStringKey, action: @escaping @MainActor () -> Void) {
+        self.init(content: SwiftUI.Button(titleKey, action: action))
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, action: @escaping @MainActor () -> Void) {
+        self.init(content: SwiftUI.Button(title, action: action))
     }
 }
 
@@ -162,11 +169,11 @@ public struct RecordingToggle<Label: View>: View {
     private let control: RecordedControl
 
     public init(isOn: Binding<Bool>, @ViewBuilder label: () -> Label) {
-        control = RecordedControl(writer: boolWriter(isOn), content: SwiftUI.Toggle(isOn: isOn, label: label))
+        control = RecordedControl(kind: .binding, content: SwiftUI.Toggle(isOn: isOn, label: label))
     }
 
-    fileprivate init(isOn: Binding<Bool>, content: some View) {
-        control = RecordedControl(writer: boolWriter(isOn), content: content)
+    fileprivate init(content: some View) {
+        control = RecordedControl(kind: .binding, content: content)
     }
 
     public var body: some View {
@@ -176,12 +183,12 @@ public struct RecordingToggle<Label: View>: View {
 
 extension RecordingToggle where Label == Text {
     public init(_ titleKey: LocalizedStringKey, isOn: Binding<Bool>) {
-        self.init(isOn: isOn, content: SwiftUI.Toggle(titleKey, isOn: isOn))
+        self.init(content: SwiftUI.Toggle(titleKey, isOn: isOn))
     }
 
     @_disfavoredOverload
     public init<S: StringProtocol>(_ title: S, isOn: Binding<Bool>) {
-        self.init(isOn: isOn, content: SwiftUI.Toggle(title, isOn: isOn))
+        self.init(content: SwiftUI.Toggle(title, isOn: isOn))
     }
 }
 
@@ -189,15 +196,15 @@ public struct RecordingTextField<Label: View>: View {
     private let control: RecordedControl
 
     public init(text: Binding<String>, @ViewBuilder label: () -> Label) {
-        control = RecordedControl(writer: textWriter(text), content: SwiftUI.TextField(text: text, label: label))
+        control = RecordedControl(kind: .binding, content: SwiftUI.TextField(text: text, label: label))
     }
 
     public init(text: Binding<String>, axis: Axis, @ViewBuilder label: () -> Label) {
-        control = RecordedControl(writer: textWriter(text), content: SwiftUI.TextField(text: text, axis: axis, label: label))
+        control = RecordedControl(kind: .binding, content: SwiftUI.TextField(text: text, axis: axis, label: label))
     }
 
-    fileprivate init(text: Binding<String>, content: some View) {
-        control = RecordedControl(writer: textWriter(text), content: content)
+    fileprivate init(content: some View) {
+        control = RecordedControl(kind: .binding, content: content)
     }
 
     public var body: some View {
@@ -207,67 +214,70 @@ public struct RecordingTextField<Label: View>: View {
 
 extension RecordingTextField where Label == Text {
     public init(_ titleKey: LocalizedStringKey, text: Binding<String>) {
-        self.init(text: text, content: SwiftUI.TextField(titleKey, text: text))
+        self.init(content: SwiftUI.TextField(titleKey, text: text))
     }
 
     @_disfavoredOverload
     public init<S: StringProtocol>(_ title: S, text: Binding<String>) {
-        self.init(text: text, content: SwiftUI.TextField(title, text: text))
+        self.init(content: SwiftUI.TextField(title, text: text))
     }
 
     public init(_ titleKey: LocalizedStringKey, text: Binding<String>, axis: Axis) {
-        self.init(text: text, content: SwiftUI.TextField(titleKey, text: text, axis: axis))
+        self.init(content: SwiftUI.TextField(titleKey, text: text, axis: axis))
     }
 
     @_disfavoredOverload
     public init<S: StringProtocol>(_ title: S, text: Binding<String>, axis: Axis) {
-        self.init(text: text, content: SwiftUI.TextField(title, text: text, axis: axis))
+        self.init(content: SwiftUI.TextField(title, text: text, axis: axis))
     }
 }
 
 private struct RecordedControl: View {
-    let writer: (InteractionStep) -> Bool
     let content: AnyView
-    @State private var slot = RecordedSlot(recordedBindings)
+    @State private var slot: RecordedSlot
 
-    init(writer: @escaping (InteractionStep) -> Bool, content: some View) {
-        self.writer = writer
+    init(kind: ControlKind, content: some View) {
         self.content = AnyView(content)
+        _slot = State(initialValue: RecordedSlot(kind))
     }
 
     var body: some View {
-        let _ = slot.record(writer)
-        content.onDisappear { slot.release() }
+        content
+            .background(FrameReporter(slot.key))
+            .onDisappear { slot.release() }
     }
 }
+
+private let toggleBoxInset: CGFloat = 7
+private let deleteKeyCode: UInt16 = 51
 
 @MainActor
 public final class LiveSnapshot {
     private let host: NSHostingView<AnyView>
     private let window: NSWindow
-    private let performStep: (InteractionStep) -> Bool
+    private let locate: (InteractionStep) -> CGRect?
 
-    public init(_ view: some View, perform: ((InteractionStep) -> Bool)? = nil) {
-        _ = NSApplication.shared
-        recordedActions.reset()
-        recordedBindings.reset()
+    public convenience init(_ view: some View) {
+        self.init(view) { step in
+            switch step {
+            case .press(let number): ControlFrames.frames[ControlKey(kind: .action, number: number)]
+            case .toggle(let number, _), .type(let number, _): ControlFrames.frames[ControlKey(kind: .binding, number: number)]
+            }
+        }
+    }
+
+    public init(_ view: some View, locate: @escaping (InteractionStep) -> CGRect?) {
+        let application = NSApplication.shared
+        application.setActivationPolicy(.accessory)
+        ControlFrames.reset()
         let framed = view.environment(\.colorScheme, .light).background(Color.white)
         host = NSHostingView(rootView: AnyView(framed))
         host.appearance = NSAppearance(named: .aqua)
-        performStep = { step in
-            if let perform { return perform(step) }
-            switch step {
-            case .press(let index):
-                guard let action = recordedActions.values[index] else { return false }
-                action()
-                return true
-            case .toggle(let index, _), .type(let index, _):
-                return recordedBindings.values[index]?(step) == true
-            }
-        }
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1, height: 1), styleMask: .borderless, backing: .buffered, defer: false)
+        self.locate = locate
+        window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 1, height: 1), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host
+        window.orderFrontRegardless()
         settle()
     }
 
@@ -276,9 +286,66 @@ public final class LiveSnapshot {
     }
 
     public func perform(_ step: InteractionStep) -> Bool {
-        let performed = performStep(step)
         settle()
-        return performed
+        guard let frame = locate(step) else { return false }
+        switch step {
+        case .press:
+            click(at: CGPoint(x: frame.midX, y: frame.midY))
+        case .toggle:
+            click(at: CGPoint(x: frame.minX + toggleBoxInset, y: frame.midY))
+        case .type(_, let text):
+            click(at: CGPoint(x: frame.midX, y: frame.midY))
+            settle()
+            guard let editor = window.firstResponder as? NSTextView else { return false }
+            editor.selectAll(nil)
+            if text.isEmpty {
+                press(key: "\u{7F}", code: deleteKeyCode)
+            }
+            for character in text {
+                press(key: String(character), code: 0)
+            }
+            settle()
+            window.makeFirstResponder(nil)
+        }
+        settle()
+        return true
+    }
+
+    private func click(at point: CGPoint) {
+        let location = host.convert(NSPoint(x: point.x, y: point.y), to: nil)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            settle()
+            guard let event = NSEvent.mouseEvent(
+                with: type,
+                location: location,
+                modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber,
+                context: nil,
+                eventNumber: 0,
+                clickCount: 1,
+                pressure: 1
+            ) else { continue }
+            window.sendEvent(event)
+        }
+    }
+
+    private func press(key: String, code: UInt16) {
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+            guard let event = NSEvent.keyEvent(
+                with: type,
+                location: .zero,
+                modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber,
+                context: nil,
+                characters: key,
+                charactersIgnoringModifiers: key,
+                isARepeat: false,
+                keyCode: code
+            ) else { continue }
+            window.sendEvent(event)
+        }
     }
 
     public func image() -> Data? {
@@ -288,7 +355,7 @@ public final class LiveSnapshot {
         return bitmap.representation(using: .png, properties: [:])
     }
 
-    private func settle() {
+    public func settle() {
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
         let fitting = host.fittingSize
         let size = CGSize(width: max(fitting.width.rounded(.up), 1), height: max(fitting.height.rounded(.up), 1))
@@ -298,6 +365,7 @@ public final class LiveSnapshot {
     }
 
     public func finish() {
+        window.orderOut(nil)
         window.contentView = nil
         window.close()
     }

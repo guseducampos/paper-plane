@@ -792,19 +792,22 @@ func interactiveProgramMatchesSwiftc(interaction: Interaction) async throws {
         if case .rendered(let view) = await session.handle(events) { return view }
         return nil
     }
-    let live = LiveSnapshot(ProgramView(model: model)) { step in
+    let view = ProgramView(model: model) { control, identity in
+        let kind: ControlKind = identity.isAction ? .action : .binding
+        return AnyView(control.background(FrameReporter(ControlKey(kind: kind, number: identity.id))))
+    }
+    let live = LiveSnapshot(view) { step in
+        guard let node = model.node else { return nil }
         switch step {
         case .press(let position):
-            guard let id = model.node.flatMap({ actionID(at: position, in: $0) }) else { return false }
-            model.perform(id)
-        case .toggle(let position, let value):
-            guard let binding = model.node.flatMap({ binding(at: position, in: $0) }), binding.isBool else { return false }
-            model.write(binding.id, .bool(value))
-        case .type(let position, let text):
-            guard let binding = model.node.flatMap({ binding(at: position, in: $0) }), !binding.isBool else { return false }
-            model.write(binding.id, .string(text))
+            return actionID(at: position, in: node).flatMap { ControlFrames.frames[ControlKey(kind: .action, number: $0)] }
+        case .toggle(let position, _):
+            guard let binding = binding(at: position, in: node), binding.isBool else { return nil }
+            return ControlFrames.frames[ControlKey(kind: .binding, number: binding.id)]
+        case .type(let position, _):
+            guard let binding = binding(at: position, in: node), !binding.isBool else { return nil }
+            return ControlFrames.frames[ControlKey(kind: .binding, number: binding.id)]
         }
-        return true
     }
     defer { live.finish() }
     var images = [live.image()]

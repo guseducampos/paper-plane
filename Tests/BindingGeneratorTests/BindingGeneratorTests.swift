@@ -366,7 +366,7 @@ func availableDeclarationsAreKept(attribute: String) {
     for dispatcher in dispatchers {
         let cases = dispatcher.split(separator: "\n").filter { $0.contains("case ") }
         #expect(!cases.isEmpty)
-        #expect(cases.allSatisfy { $0.contains("return view") || $0.contains("return text") })
+        #expect(cases.allSatisfy { $0.contains("return view") || $0.contains("return text") || $0.contains("return tokens.control(view") })
     }
     #expect(bridge.contains("@inline(never)\nprivate func view"))
     #expect(bridge.contains("@inline(never)\nprivate func text"))

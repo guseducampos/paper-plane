@@ -25,6 +25,13 @@ struct RenderContext {
     let perform: @MainActor (Int) -> Void
     let write: @MainActor (Int, ViewArgument) -> Void
     var pendingValue: @MainActor (Int) -> ViewArgument? = { _ in nil }
+    var decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
+
+    @MainActor
+    func control(_ view: AnyView, _ node: ViewNode) -> AnyView {
+        guard let decorateControl, let identity = node.controlIdentity else { return view }
+        return decorateControl(view, identity)
+    }
 
     func boolBinding(_ node: ViewNode, _ index: Int) -> Binding<Bool>? {
         guard let (id, value) = node.boolBinding(index) else { return nil }
@@ -74,10 +81,17 @@ public struct InterpretedView: View {
         tokens: DesignTokens = DesignTokens(),
         perform: @escaping @MainActor (Int) -> Void = { _ in },
         write: @escaping @MainActor (Int, ViewArgument) -> Void = { _, _ in },
-        pendingValue: @escaping @MainActor (Int) -> ViewArgument? = { _ in nil }
+        pendingValue: @escaping @MainActor (Int) -> ViewArgument? = { _ in nil },
+        decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil
     ) {
         self.node = node
-        self.tokens = RenderContext(design: tokens, perform: perform, write: write, pendingValue: pendingValue)
+        self.tokens = RenderContext(
+            design: tokens,
+            perform: perform,
+            write: write,
+            pendingValue: pendingValue,
+            decorateControl: decorateControl
+        )
     }
 
     public var body: some View {
@@ -138,10 +152,16 @@ public final class ProgramModel: ObservableObject {
 public struct ProgramView: View {
     @ObservedObject private var model: ProgramModel
     private let tokens: DesignTokens
+    private let decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
 
-    public init(model: ProgramModel, tokens: DesignTokens = DesignTokens()) {
+    public init(
+        model: ProgramModel,
+        tokens: DesignTokens = DesignTokens(),
+        decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil
+    ) {
         self.model = model
         self.tokens = tokens
+        self.decorateControl = decorateControl
     }
 
     public var body: some View {
@@ -151,7 +171,8 @@ public struct ProgramView: View {
                 tokens: tokens,
                 perform: { model.perform($0) },
                 write: { model.write($0, $1) },
-                pendingValue: { model.pendingValue($0) }
+                pendingValue: { model.pendingValue($0) },
+                decorateControl: decorateControl
             )
         }
     }
@@ -248,5 +269,23 @@ extension ViewNode {
             }
         }
         return LocalizedStringKey(stringInterpolation: interpolation)
+    }
+}
+
+public struct ControlIdentity: Sendable, Hashable {
+    public let isAction: Bool
+    public let id: Int
+}
+
+extension ViewNode {
+    var controlIdentity: ControlIdentity? {
+        for argument in arguments {
+            switch argument {
+            case .action(let id)?: return ControlIdentity(isAction: true, id: id)
+            case .boolBinding(let id, _)?, .stringBinding(let id, _)?: return ControlIdentity(isAction: false, id: id)
+            default: continue
+            }
+        }
+        return nil
     }
 }

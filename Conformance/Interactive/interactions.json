@@ -28,5 +28,5 @@
   {"file": "text-field-and-button.swift", "steps": [{"type": 0, "text": "hunter2"}, 0, {"type": 0, "text": "abc"}]},
   {"file": "toggle-with-a-label.swift", "steps": [{"toggle": 0, "to": true}, 0, {"toggle": 0, "to": true}]},
   {"file": "text-field-in-a-child-with-state.swift", "steps": [{"type": 1, "text": "Ada"}, {"type": 2, "text": "Bob"}, {"toggle": 0, "to": false}, {"toggle": 0, "to": true}, {"type": 2, "text": "Cy"}]},
-  {"file": "text-field-with-a-vertical-axis.swift", "steps": [{"type": 0, "text": "line one\nline two"}, {"type": 1, "text": "more"}, {"type": 0, "text": "one"}]}
+  {"file": "text-field-with-a-vertical-axis.swift", "steps": [{"type": 0, "text": "line one and then a longer line two that wraps"}, {"type": 1, "text": "more"}, {"type": 0, "text": "one"}]}
 ]
