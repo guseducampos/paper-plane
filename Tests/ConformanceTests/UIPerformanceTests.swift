@@ -51,6 +51,9 @@ private func milliseconds(_ duration: Duration) -> Int {
 private let uiSlack = Duration.milliseconds(20)
 private let uiAttempts = 3
 
+let dashboardSteps: [InteractionStep] = [.press(0), .press(1), .press(0), .toggle(0, to: false), .type(1, text: "co")]
+let settingsSteps: [InteractionStep] = [.type(0, text: "Ada"), .press(0), .toggle(2, to: true), .press(1)]
+
 let uiBudgets = [
     UIBudget(
         file: "ui-rows.swift",
@@ -68,17 +71,17 @@ let uiBudgets = [
     ),
     UIBudget(
         file: "ui-dashboard.swift",
-        steps: [.press(1), .press(3), .press(2), .toggle(0, to: false), .type(1, text: "co")],
+        steps: dashboardSteps,
         frameRatio: 3,
         stepRatio: 6,
-        stall: .milliseconds(600)
+        stall: .milliseconds(150)
     ),
     UIBudget(
         file: "ui-settings-form.swift",
-        steps: [.type(0, text: "Ada"), .press(2), .toggle(2, to: true), .press(3)],
+        steps: settingsSteps,
         frameRatio: 3,
         stepRatio: 6,
-        stall: .milliseconds(600)
+        stall: .milliseconds(150)
     ),
     UIBudget(
         file: "ui-long-action.swift",

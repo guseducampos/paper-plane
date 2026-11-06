@@ -131,9 +131,19 @@ struct ContentView: View {
                     .font(.largeTitle)
                     .bold()
                 Spacer()
-                Button("Week") { period = .week }
-                Button("Month") { period = .month }
-                Button("Year") { period = .year }
+                Button("Next period") {
+                    switch period {
+                    case .week:
+                        period = .month
+                        selected = "month"
+                    case .month:
+                        period = .year
+                        selected = "year"
+                    case .year:
+                        period = .week
+                        selected = nil
+                    }
+                }
             }
             HStack {
                 StatCard(title: "Total", value: sum(totals(for: period)), icon: "sum")

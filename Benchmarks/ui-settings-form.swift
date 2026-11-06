@@ -70,10 +70,12 @@ struct ContentView: View {
                 } else {
                     Text("Hello, \(displayName)")
                 }
-                HStack {
-                    Button("Free") { plan = .free }
-                    Button("Pro") { plan = .pro }
-                    Button("Team") { plan = .team }
+                Button("Next plan") {
+                    switch plan {
+                    case .free: plan = .pro
+                    case .pro: plan = .team
+                    case .team: plan = .free
+                    }
                 }
                 switch plan {
                 case .free:
