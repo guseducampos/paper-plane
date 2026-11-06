@@ -114,8 +114,7 @@ public struct ViewResult: Sendable {
 public let defaultEventSteps = 50_000_000
 public let defaultSlice = Duration.milliseconds(8)
 private let sliceSteps = 10_000
-private let sliceRestSeconds = DispatchTimeInterval.milliseconds(1)
-private let sliceRest = Duration.milliseconds(1)
+private let sliceRestMilliseconds = 1
 private let closedTrap = RuntimeTrap(reason: "the session was closed", line: 0)
 
 public final class ProgramSession {
@@ -127,7 +126,6 @@ public final class ProgramSession {
     private var isHandling = false
     private var isClosed = false
     private var sliceStart = ContinuousClock.now
-    private var lastHandled = ContinuousClock.now
 
     public init(
         _ compiled: CompiledProgram,
@@ -174,7 +172,7 @@ public final class ProgramSession {
     private func restIfDue(_ slice: Duration) async {
         guard ContinuousClock.now - sliceStart >= slice else { return }
         await withCheckedContinuation { (resumed: CheckedContinuation<Void, Never>) in
-            DispatchQueue.main.asyncAfter(deadline: .now() + sliceRestSeconds) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(sliceRestMilliseconds)) {
                 resumed.resume()
             }
         }
@@ -199,9 +197,6 @@ public final class ProgramSession {
     @MainActor
     public func handle(_ events: [ProgramEvent], slice: Duration = defaultSlice) async -> ViewOutcome {
         guard case .rendered = outcome, !isHandling, !isClosed else { return outcome }
-        if ContinuousClock.now - lastHandled > sliceRest {
-            sliceStart = ContinuousClock.now
-        }
         isHandling = true
         defer { finishHandling() }
         var changed = false
@@ -240,7 +235,6 @@ public final class ProgramSession {
 
     private func finishHandling() {
         isHandling = false
-        lastHandled = ContinuousClock.now
         if isClosed {
             machine.releaseAllValues()
         }
@@ -304,6 +298,7 @@ public final class ProgramSession {
 
     public func close() -> LeakReport {
         isClosed = true
+        outcome = .trapped(closedTrap)
         if !isHandling {
             machine.releaseAllValues()
         }

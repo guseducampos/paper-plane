@@ -9,6 +9,7 @@ The stage that runs programs. It executes bytecode, owns the program's memory, a
 - `ResourceLimits`: steps, call depth and memory.
 - `HeapStatistics`: live objects and bytes, used by leak tests.
 - `ViewNode`: a view tree copied out of the VM for the bridge.
+- `ProgramEvent`: an action press or a binding write, the unit a host hands to `ProgramSession.handle`.
 - `Machine.writeBinding` and `BindingWrite`: store a value from a control into a bound `@State` box, and report whether it was written, ignored or over the memory limit.
 
 ## How it works

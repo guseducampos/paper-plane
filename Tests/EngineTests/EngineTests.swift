@@ -879,123 +879,160 @@ struct ContentView: View {
 }
 """
 
-@MainActor
-@Test func aLongActionLeavesTheMainThreadFree() async throws {
-    let running = try #require(session(spinningProgram))
-    let id = try #require(actionIDs(running.outcome).first)
-    var outcome = running.outcome
-    let start = ContinuousClock.now
-    let gap = await longestMainThreadGap {
-        outcome = await running.handle([.action(id)])
-    }
-    #expect(ContinuousClock.now - start > .milliseconds(150))
-    #expect(gap < longGapLimit)
-    guard case .rendered(let view) = outcome else {
-        Issue.record("expected a view")
-        return
-    }
-    #expect(texts(in: view).first == "Long 1")
-    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+private func renderedView(_ outcome: ViewOutcome) -> ViewNode? {
+    if case .rendered(let view) = outcome { return view }
+    return nil
 }
 
 @MainActor
-@Test func manyShortActionsShareTheSliceBudget() async throws {
-    let running = try #require(session(spinningProgram))
-    let id = try #require(actionIDs(running.outcome).dropFirst().first)
-    var outcome = running.outcome
-    let gap = await longestMainThreadGap {
-        outcome = await running.handle(Array(repeating: .action(id), count: 200))
+@Suite(.serialized)
+struct MainThreadTests {
+    @Test func aLongActionLeavesTheMainThreadFree() async throws {
+        let running = try #require(session(spinningProgram))
+        let id = try #require(actionIDs(running.outcome).first)
+        var outcome = running.outcome
+        let start = ContinuousClock.now
+        let gap = await longestMainThreadGap {
+            outcome = await running.handle([.action(id)])
+        }
+        #expect(ContinuousClock.now - start > .milliseconds(150))
+        #expect(gap < longGapLimit)
+        guard case .rendered(let view) = outcome else {
+            Issue.record("expected a view")
+            return
+        }
+        #expect(texts(in: view).first == "Long 1")
+        #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
-    #expect(gap < longGapLimit)
-    guard case .rendered(let view) = outcome else {
-        Issue.record("expected a view")
-        return
-    }
-    #expect(texts(in: view).dropFirst().first == "Short 200")
-    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
-}
 
-@MainActor
-@Test func aSlowRebuildLeavesTheMainThreadFree() async throws {
-    let running = try #require(session(spinningProgram))
-    let id = try #require(actionIDs(running.outcome).last)
-    var outcome = running.outcome
-    let gap = await longestMainThreadGap {
-        outcome = await running.handle([.action(id)])
+    @Test func manyShortActionsShareTheSliceBudget() async throws {
+        let running = try #require(session(spinningProgram))
+        let id = try #require(actionIDs(running.outcome).dropFirst().first)
+        var outcome = running.outcome
+        let gap = await longestMainThreadGap {
+            outcome = await running.handle(Array(repeating: .action(id), count: 200))
+        }
+        #expect(gap < longGapLimit)
+        guard case .rendered(let view) = outcome else {
+            Issue.record("expected a view")
+            return
+        }
+        #expect(texts(in: view).dropFirst().first == "Short 200")
+        #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
-    #expect(gap < longGapLimit)
-    guard case .rendered(let view) = outcome else {
-        Issue.record("expected a view")
-        return
-    }
-    #expect(texts(in: view).last == "3000000")
-    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
-}
 
-@MainActor
-@Test func aCancelledCallerStillYields() async throws {
-    let running = try #require(session(spinningProgram))
-    let id = try #require(actionIDs(running.outcome).first)
-    let gap = await longestMainThreadGap {
+    @Test func aSlowRebuildLeavesTheMainThreadFree() async throws {
+        let running = try #require(session(spinningProgram))
+        let id = try #require(actionIDs(running.outcome).last)
+        var outcome = running.outcome
+        let gap = await longestMainThreadGap {
+            outcome = await running.handle([.action(id)])
+        }
+        #expect(gap < longGapLimit)
+        guard case .rendered(let view) = outcome else {
+            Issue.record("expected a view")
+            return
+        }
+        #expect(texts(in: view).last == "3000000")
+        #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aCancelledCallerStillYields() async throws {
+        let running = try #require(session(spinningProgram))
+        let id = try #require(actionIDs(running.outcome).first)
+        let gap = await longestMainThreadGap {
+            let task = Task { @MainActor in await running.handle([.action(id)]) }
+            task.cancel()
+            _ = await task.value
+        }
+        #expect(gap < longGapLimit)
+        #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func closingDuringAnActionStopsItSafely() async throws {
+        let running = try #require(session(spinningProgram))
+        let id = try #require(actionIDs(running.outcome).first)
         let task = Task { @MainActor in await running.handle([.action(id)]) }
-        task.cancel()
-        _ = await task.value
-    }
-    #expect(gap < longGapLimit)
-    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
-}
-
-@MainActor
-@Test func closingDuringAnActionStopsItSafely() async throws {
-    let running = try #require(session(spinningProgram))
-    let id = try #require(actionIDs(running.outcome).first)
-    let task = Task { @MainActor in await running.handle([.action(id)]) }
-    try await Task.sleep(for: .milliseconds(20))
-    let early = running.close()
-    let outcome = await task.value
-    #expect(early.liveObjects > 0)
-    #expect(trapReason(outcome)?.contains("closed") == true)
-    #expect(running.liveObjects == 0)
-    #expect(trapReason(await running.handle([.action(id)])) != nil)
-    #expect(trapReason(running.perform(action: id)) != nil)
-}
-
-@MainActor
-@Test func eventsAreHandledInOrderWithOneRebuild() async throws {
-    let program = """
-    import SwiftUI
-
-    func rendered(_ log: String) -> String {
-        print("render")
-        return log
+        try await Task.sleep(for: .milliseconds(20))
+        let early = running.close()
+        let outcome = await task.value
+        #expect(early.liveObjects > 0)
+        #expect(trapReason(outcome)?.contains("closed") == true)
+        #expect(running.liveObjects == 0)
+        #expect(trapReason(await running.handle([.action(id)])) != nil)
+        #expect(trapReason(running.perform(action: id)) != nil)
     }
 
-    struct ContentView: View {
-        @State private var log = ""
-        @State private var name = ""
+    @Test func callsDuringABatchDoNotTouchTheMachine() async throws {
+        let running = try #require(session(spinningProgram))
+        let ids = actionIDs(running.outcome)
+        let long = try #require(ids.first)
+        let short = try #require(ids.dropFirst().first)
+        let before = running.outcome
+        let task = Task { @MainActor in await running.handle([.action(long)]) }
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(renderedView(running.perform(action: short)) == renderedView(before))
+        #expect(renderedView(running.write(binding: 0, .bool(true))) == renderedView(before))
+        #expect(renderedView(await running.handle([.action(short)])) == renderedView(before))
+        #expect(renderedView(before) != nil)
+        guard case .rendered(let view) = await task.value else {
+            Issue.record("expected a view")
+            return
+        }
+        #expect(texts(in: view).prefix(2) == ["Long 1", "Short 1"])
+        #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
 
-        var body: some View {
-            VStack {
-                Button("A") { log += "a" }
-                Button("B") { log += "b" + name }
-                TextField("Name", text: $name)
-                Text(rendered(log))
+    @Test func busyWorkBetweenBatchesDoesNotResetTheBudget() async throws {
+        let running = try #require(session(spinningProgram))
+        let short = try #require(actionIDs(running.outcome).dropFirst().first)
+        let gap = await longestMainThreadGap {
+            for _ in 0..<10 {
+                _ = await running.handle(Array(repeating: .action(short), count: 6))
+                let busyUntil = ContinuousClock.now + .milliseconds(5)
+                while ContinuousClock.now < busyUntil {}
             }
         }
+        #expect(gap < longGapLimit)
+        #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
-    """
-    let running = try #require(session(program))
-    let ids = actionIDs(running.outcome)
-    let field = try #require(bindingIDs(running.outcome).first)
-    _ = running.takeOutput()
-    let outcome = await running.handle([.action(ids[0]), .write(field, .string("x")), .action(ids[1]), .action(ids[0])])
-    guard case .rendered(let view) = outcome else {
-        Issue.record("expected a view")
-        return
+
+    @Test func eventsAreHandledInOrderWithOneRebuild() async throws {
+        let program = """
+        import SwiftUI
+
+        func rendered(_ log: String) -> String {
+            print("render")
+            return log
+        }
+
+        struct ContentView: View {
+            @State private var log = ""
+            @State private var name = ""
+
+            var body: some View {
+                VStack {
+                    Button("A") { log += "a" }
+                    Button("B") { log += "b" + name }
+                    TextField("Name", text: $name)
+                    Text(rendered(log))
+                }
+            }
+        }
+        """
+        let running = try #require(session(program))
+        let ids = actionIDs(running.outcome)
+        let field = try #require(bindingIDs(running.outcome).first)
+        _ = running.takeOutput()
+        let outcome = await running.handle([.action(ids[0]), .write(field, .string("x")), .action(ids[1]), .action(ids[0])])
+        guard case .rendered(let view) = outcome else {
+            Issue.record("expected a view")
+            return
+        }
+        #expect(texts(in: view).last == "abxa")
+        #expect(running.takeOutput() == "render\n")
+        #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
-    #expect(texts(in: view).last == "abxa")
-    #expect(running.takeOutput() == "render\n")
-    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 @MainActor
