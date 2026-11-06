@@ -11,6 +11,7 @@ import EngineVM
 @_exported import struct EngineVM.ResourceLimits
 @_exported import struct EngineVM.ViewNode
 @_exported import enum EngineVM.ViewArgument
+@_exported import enum EngineVM.ProgramEvent
 
 public struct RuntimeTrap: Sendable {
     public let reason: String
@@ -111,6 +112,9 @@ public struct ViewResult: Sendable {
 }
 
 public let defaultEventSteps = 50_000_000
+public let defaultSlice = Duration.milliseconds(8)
+private let sliceSteps = 100_000
+private let sliceRest = Duration.milliseconds(1)
 
 public final class ProgramSession {
     private let machine: Machine
@@ -118,6 +122,7 @@ public final class ProgramSession {
     private let eventSteps: Int
     private let stepQuantum: Int
     public private(set) var outcome: ViewOutcome = .noRootView
+    private var isHandling = false
 
     public init(
         _ compiled: CompiledProgram,
@@ -150,10 +155,67 @@ public final class ProgramSession {
             case .completed:
                 return nil
             case .trapped(let trap):
-                let position = map.position(atUTF8Offset: trap.position)
-                return RuntimeTrap(reason: trap.reason.message, line: position.line)
+                return runtimeTrap(trap)
             }
         }
+    }
+
+    private func runtimeTrap(_ trap: MachineTrap) -> RuntimeTrap {
+        let position = map.position(atUTF8Offset: trap.position)
+        return RuntimeTrap(reason: trap.reason.message, line: position.line)
+    }
+
+    @MainActor
+    private func runInSlices(_ slice: Duration) async -> RuntimeTrap? {
+        let clock = ContinuousClock()
+        var deadline = clock.now + slice
+        while true {
+            switch machine.run(stepQuantum: min(stepQuantum, sliceSteps)) {
+            case .paused:
+                if clock.now >= deadline {
+                    try? await Task.sleep(for: sliceRest)
+                    deadline = clock.now + slice
+                }
+            case .completed:
+                return nil
+            case .trapped(let trap):
+                return runtimeTrap(trap)
+            }
+        }
+    }
+
+    @MainActor
+    public func handle(_ events: [ProgramEvent], slice: Duration = defaultSlice) async -> ViewOutcome {
+        guard case .rendered = outcome, !isHandling else { return outcome }
+        isHandling = true
+        defer { isHandling = false }
+        var changed = false
+        for event in events {
+            switch event {
+            case .action(let index):
+                guard machine.beginAction(index, allowingSteps: eventSteps) else { continue }
+                changed = true
+                if let trap = await runInSlices(slice) {
+                    outcome = .trapped(trap)
+                    return outcome
+                }
+            case .write(let index, let value):
+                switch machine.writeBinding(index, value) {
+                case .ignored:
+                    continue
+                case .exceededMemory:
+                    outcome = .trapped(RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0))
+                    return outcome
+                case .written:
+                    changed = true
+                }
+            }
+        }
+        guard changed, let function = machine.rootViewFunction else { return outcome }
+        machine.allowSteps(eventSteps)
+        machine.beginCall(function: function)
+        finishEvaluation(await runInSlices(slice))
+        return outcome
     }
 
     private func evaluate() {
@@ -162,7 +224,11 @@ public final class ProgramSession {
             return
         }
         machine.beginCall(function: function)
-        if let trap = runToEnd() {
+        finishEvaluation(runToEnd())
+    }
+
+    private func finishEvaluation(_ trap: RuntimeTrap?) {
+        if let trap {
             outcome = .trapped(trap)
         } else if let view = machine.takeViewResult(), machine.viewTreeProblem == nil {
             outcome = .rendered(view)
@@ -175,7 +241,7 @@ public final class ProgramSession {
 
     @discardableResult
     public func perform(action index: Int) -> ViewOutcome {
-        guard case .rendered = outcome, machine.beginAction(index, allowingSteps: eventSteps) else { return outcome }
+        guard case .rendered = outcome, !isHandling, machine.beginAction(index, allowingSteps: eventSteps) else { return outcome }
         if let trap = runToEnd() {
             outcome = .trapped(trap)
         } else {
@@ -187,7 +253,7 @@ public final class ProgramSession {
 
     @discardableResult
     public func write(binding index: Int, _ value: ViewArgument) -> ViewOutcome {
-        guard case .rendered = outcome else { return outcome }
+        guard case .rendered = outcome, !isHandling else { return outcome }
         switch machine.writeBinding(index, value) {
         case .ignored:
             return outcome

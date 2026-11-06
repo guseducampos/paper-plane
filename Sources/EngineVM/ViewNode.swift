@@ -74,3 +74,8 @@ public enum BindingWrite: Sendable, Equatable {
     case ignored
     case exceededMemory
 }
+
+public enum ProgramEvent: Sendable, Equatable {
+    case action(Int)
+    case write(Int, ViewArgument)
+}

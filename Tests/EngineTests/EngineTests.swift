@@ -817,6 +817,109 @@ private func actionIDs(_ outcome: ViewOutcome) -> [Int] {
     #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
+@MainActor
+final class MainThreadGaps {
+    var longest = Duration.zero
+    var ticks = 0
+    var isFinished = false
+}
+
+@MainActor
+@Test func aLongActionLeavesTheMainThreadFree() async throws {
+    let program = """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var count = 0
+
+        var body: some View {
+            Button("Spin \\(count)") {
+                var i = 0
+                while i < 3000000 { i += 1 }
+                count += 1
+            }
+        }
+    }
+    """
+    let running = try #require(session(program))
+    let id = firstAction(running)
+    let gaps = MainThreadGaps()
+    let watcher = Task { @MainActor in
+        var last = ContinuousClock.now
+        while !gaps.isFinished {
+            try? await Task.sleep(for: .milliseconds(2))
+            let now = ContinuousClock.now
+            gaps.longest = max(gaps.longest, now - last)
+            gaps.ticks += 1
+            last = now
+        }
+    }
+    while gaps.ticks < 2 {
+        try await Task.sleep(for: .milliseconds(1))
+    }
+    gaps.longest = .zero
+    let start = ContinuousClock.now
+    let outcome = await running.handle([.action(id)])
+    let total = ContinuousClock.now - start
+    gaps.isFinished = true
+    await watcher.value
+    #expect(total > .milliseconds(150))
+    #expect(gaps.longest < .milliseconds(100))
+    guard case .rendered(let view) = outcome else {
+        Issue.record("expected a view")
+        return
+    }
+    #expect(texts(in: view) == ["Spin 1"])
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@MainActor
+@Test func eventsAreHandledInOrderWithOneRebuild() async throws {
+    let program = """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var log = ""
+        @State private var name = ""
+
+        var body: some View {
+            VStack {
+                Button("A") { log += "a" }
+                Button("B") { log += "b" + name }
+                TextField("Name", text: $name)
+                Text(log)
+            }
+        }
+    }
+    """
+    let running = try #require(session(program))
+    let ids = actionIDs(running.outcome)
+    let field = try #require(bindingIDs(running.outcome).first)
+    let outcome = await running.handle([.action(ids[0]), .write(field, .string("x")), .action(ids[1]), .action(ids[0])])
+    guard case .rendered(let view) = outcome else {
+        Issue.record("expected a view")
+        return
+    }
+    #expect(texts(in: view).last == "abxa")
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@MainActor
+@Test(arguments: [1, 3])
+func handledEventsMatchUnslicedOnes(stepQuantum: Int) async throws {
+    guard case .compiled(let compiled) = compileProgram(source: bindingProgram) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let whole = ProgramSession(compiled)
+    let sliced = ProgramSession(compiled, stepQuantum: stepQuantum)
+    whole.write(binding: try #require(bindingIDs(whole.outcome).last), .string("Ada"))
+    _ = await sliced.handle([.write(try #require(bindingIDs(sliced.outcome).last), .string("Ada"))])
+    #expect(bindings(sliced.outcome) == bindings(whole.outcome))
+    #expect(sliced.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    _ = whole.close()
+}
+
 @Test func anUnknownActionIsIgnored() throws {
     let program = """
     import SwiftUI

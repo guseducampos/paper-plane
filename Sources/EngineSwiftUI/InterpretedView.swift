@@ -68,29 +68,39 @@ public struct InterpretedView: View {
 @MainActor
 public final class ProgramModel: ObservableObject {
     @Published public private(set) var node: ViewNode?
-    private let performAction: @MainActor (Int) -> ViewNode?
-    private let writeBinding: @MainActor (Int, ViewArgument) -> ViewNode?
+    public private(set) var isIdle = true
+    private let handleEvents: @MainActor ([ProgramEvent]) async -> ViewNode?
+    private var pendingEvents: [ProgramEvent] = []
 
-    public init(
-        node: ViewNode?,
-        perform: @escaping @MainActor (Int) -> ViewNode?,
-        write: @escaping @MainActor (Int, ViewArgument) -> ViewNode?
-    ) {
+    public init(node: ViewNode?, handle: @escaping @MainActor ([ProgramEvent]) async -> ViewNode?) {
         self.node = node
-        performAction = perform
-        writeBinding = write
+        handleEvents = handle
     }
 
     public func perform(_ action: Int) {
-        if let updated = performAction(action) {
-            node = updated
-        }
+        enqueue(.action(action))
     }
 
     public func write(_ binding: Int, _ value: ViewArgument) {
-        if let updated = writeBinding(binding, value) {
-            node = updated
+        enqueue(.write(binding, value))
+    }
+
+    private func enqueue(_ event: ProgramEvent) {
+        pendingEvents.append(event)
+        guard isIdle else { return }
+        isIdle = false
+        Task { await drain() }
+    }
+
+    private func drain() async {
+        while !pendingEvents.isEmpty {
+            let batch = pendingEvents
+            pendingEvents = []
+            if let updated = await handleEvents(batch) {
+                node = updated
+            }
         }
+        isIdle = true
     }
 }
 

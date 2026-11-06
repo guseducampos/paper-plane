@@ -6,7 +6,7 @@ The bridge stage. It turns a `ViewNode` from the VM into real SwiftUI views. It 
 
 - `InterpretedView`: a SwiftUI `View` that renders one `ViewNode`.
 - `DesignTokens`: the host's fonts and colors.
-- `ProgramModel` and `ProgramView`: a live view that runs actions and binding writes through closures from the host and re-renders. It takes closures because `Engine` depends on SwiftSyntax and this target must not.
+- `ProgramModel` and `ProgramView`: a live view that sends actions and binding writes through an async closure from the host and re-renders. Events that arrive while a batch runs are queued and handled in order as the next batch, so the view rebuilds once per batch, as SwiftUI evaluates `body` once per frame. `isIdle` says whether anything is still running. It takes closures because `Engine` depends on SwiftSyntax and this target must not.
 - `SandboxedContent`: discards URL opens for everything inside it.
 
 ## How it works

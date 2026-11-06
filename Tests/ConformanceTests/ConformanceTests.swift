@@ -696,6 +696,15 @@ func extremeViewArgumentsDoNotCrash(expression: String) throws {
     _ = snapshotPNG(of: InterpretedView(node: view), inFixedSize: CGSize(width: 400, height: 400))
 }
 
+@MainActor
+private func waitUntilIdle(_ model: ProgramModel) async -> Bool {
+    let deadline = ContinuousClock.now + .seconds(30)
+    while !model.isIdle, ContinuousClock.now < deadline {
+        try? await Task.sleep(for: .milliseconds(5))
+    }
+    return model.isIdle
+}
+
 private func actionID(at position: Int, in root: ViewNode) -> Int? {
     var ids: [Int] = []
     func visit(_ node: ViewNode) {
@@ -730,7 +739,7 @@ private func binding(at position: Int, in root: ViewNode) -> (id: Int, isBool: B
 }
 
 @MainActor
-@Test("Interactive program matches swiftc after every step", arguments: Interaction.all)
+@Test("Interactive program matches swiftc after every step", .serialized, arguments: Interaction.all)
 func interactiveProgramMatchesSwiftc(interaction: Interaction) async throws {
     let source = try String(contentsOf: interaction.url, encoding: .utf8)
     let binary = try await NativeCompiler.compiledInteractive(source: source, steps: interaction.steps)
@@ -749,17 +758,10 @@ func interactiveProgramMatchesSwiftc(interaction: Interaction) async throws {
         Issue.record("engine did not produce a view")
         return
     }
-    let model = ProgramModel(
-        node: first,
-        perform: { action in
-            if case .rendered(let view) = session.perform(action: action) { return view }
-            return nil
-        },
-        write: { binding, value in
-            if case .rendered(let view) = session.write(binding: binding, value) { return view }
-            return nil
-        }
-    )
+    let model = ProgramModel(node: first) { events in
+        if case .rendered(let view) = await session.handle(events) { return view }
+        return nil
+    }
     let live = LiveSnapshot(ProgramView(model: model)) { step in
         switch step {
         case .press(let position):
@@ -778,6 +780,7 @@ func interactiveProgramMatchesSwiftc(interaction: Interaction) async throws {
     var images = [live.image()]
     for step in interaction.steps {
         #expect(live.perform(step))
+        #expect(await waitUntilIdle(model))
         images.append(live.image())
     }
     for (index, image) in images.enumerated() {
@@ -987,6 +990,58 @@ func controlsNestedInControlsDraw(expression: String) throws {
         return
     }
     #expect(snapshotPNG(of: InterpretedView(node: view)) != nil)
+}
+
+@MainActor
+@Test("An event that arrives during a long action runs after it")
+func anEventDuringALongActionRunsAfterIt() async throws {
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var log = ""
+
+        var body: some View {
+            VStack {
+                Button("Slow") {
+                    var i = 0
+                    while i < 2000000 { i += 1 }
+                    log += "s"
+                    print("slow")
+                }
+                Button("Fast") {
+                    log += "f"
+                    print("fast")
+                }
+                Text(log)
+            }
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let session = ProgramSession(compiled)
+    guard case .rendered(let first) = session.outcome,
+          let slow = actionID(at: 0, in: first), let fast = actionID(at: 1, in: first) else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    let model = ProgramModel(node: first) { events in
+        if case .rendered(let view) = await session.handle(events) { return view }
+        return nil
+    }
+    model.perform(slow)
+    try await Task.sleep(for: .milliseconds(30))
+    #expect(!model.isIdle)
+    model.perform(fast)
+    while !model.isIdle {
+        try await Task.sleep(for: .milliseconds(5))
+    }
+    #expect(session.takeOutput() == "slow\nfast\n")
+    #expect(model.node != first)
+    #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 @MainActor

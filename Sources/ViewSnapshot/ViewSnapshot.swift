@@ -36,6 +36,14 @@ private let sharedWindow: NSWindow = {
 }()
 
 @MainActor
+private let liveWindow: NSWindow = {
+    let frame = NSRect(x: 0, y: 0, width: 1, height: 1)
+    let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    return window
+}()
+
+@MainActor
 private func draw(_ host: NSView, size: CGSize) -> Data? {
     host.frame = NSRect(origin: .zero, size: size)
     sharedWindow.setContentSize(size)
@@ -264,7 +272,7 @@ public final class LiveSnapshot {
                 return recordedBindings.values[index]?(step) == true
             }
         }
-        sharedWindow.contentView = host
+        liveWindow.contentView = host
         settle()
     }
 
@@ -289,13 +297,13 @@ public final class LiveSnapshot {
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
         let fitting = host.fittingSize
         let size = CGSize(width: max(fitting.width.rounded(.up), 1), height: max(fitting.height.rounded(.up), 1))
-        sharedWindow.setContentSize(size)
+        liveWindow.setContentSize(size)
         host.frame = NSRect(origin: .zero, size: size)
         host.layoutSubtreeIfNeeded()
     }
 
     public func finish() {
-        sharedWindow.contentView = nil
+        liveWindow.contentView = nil
     }
 }
 
