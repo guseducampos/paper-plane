@@ -29,7 +29,12 @@ struct Chain: View {
 }
 
 struct ContentView: View {
+    @State private var presses = 0
+
     var body: some View {
-        Chain(depth: 40)
+        VStack {
+            Button("Pressed \(presses)") { presses += 1 }
+            Chain(depth: 40)
+        }
     }
 }

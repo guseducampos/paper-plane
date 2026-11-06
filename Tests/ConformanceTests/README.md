@@ -30,6 +30,8 @@ flowchart TD
 
 `Rejected/expectations.json` lists one entry per program with `file`, `code`, `line` and `swiftcAccepts`. It must match the files on disk exactly. `swiftcAccepts` is checked too, so the suite separates valid Swift outside the engine's scope from invalid Swift, and neither can go stale.
 
+A UI performance test runs each program in `uiBudgets` from `Benchmarks/` both ways, with real clicks and key events, and times the first frame, each step until its frame is drawn, and the longest main-thread stall. The engine may be slower than `swiftc` by each budget's ratio plus 20 ms, and its longest stall has a fixed cap, so a freeze fails even when `swiftc` is fast. Each side gets three tries and keeps its fastest time for each measure, because another test using the main thread can stall a single try. It shares the serialized "Live windows" suite with the interactive test, so the two never take turns on the main thread.
+
 A separate test sweeps the generated APIs within a budget of 5,000 draws, and fails if the budget runs out or a draw produces no image. Each number parameter gets extreme values, with both `Bool` values, with defaults left out, alone and inside a `Grid`, in a fixed 400 by 400 window. Each value parameter gets a sample of three values, drawn once at 100 by 100. A crash in SwiftUI takes the whole test run down, which is the failure: it means the API needs a limit or a place on the generator's safety list.
 
 ## Adding a check
@@ -40,6 +42,7 @@ To compare any behavior with `swiftc`, add a file and run the suite. Do not run 
 - Rendered: add a `.swift` file that declares `struct ContentView: View`. The harness adds the snapshot code when it compiles with `swiftc`.
 - Interactive: add a `.swift` file and an entry in `interactions.json`. A step is a number, which clicks that button, `{"toggle": n, "to": true}`, which clicks that toggle and records the value it should reach, or `{"type": n, "text": "abc"}`, which replaces the field's text by typing. Both builds get real mouse and key events, so the engine side goes through the generated bridge, the model's queue and sliced handling. Buttons and bindings are numbered separately, by their position in the current tree. In `swiftc` builds a control takes its number when its body first runs and keeps it, while the engine numbers by current position. So remove only the last control, never insert one before an existing one, and never replace a control with another in one step, because the new one claims a number before the old one frees its own. Spelling correction, text replacement and smart punctuation are turned off while typing.
 - Rejected: add a `.swift` file and an entry in `expectations.json`.
+- UI performance: add a program to `Benchmarks/` and a `UIBudget` in `UIPerformanceTests.swift`. Every step must change the view. Set ratios from measured runs with room for a busy machine, because the check is for large slowdowns and freezes, not small ones.
 
 ## Details
 
@@ -51,3 +54,4 @@ To compare any behavior with `swiftc`, add a file and run the suite. Do not run 
 ## Files
 
 - `ConformanceTests.swift`: the harness. Programs live in `Conformance/` at the repo root.
+- `UIPerformanceTests.swift`: the UI budgets and their check.

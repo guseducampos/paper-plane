@@ -2,6 +2,7 @@ import AppKit
 import BindingGenerator
 import CryptoKit
 import Engine
+import EngineHarness
 @testable import EngineSwiftUI
 import Foundation
 import SwiftUI
@@ -344,6 +345,18 @@ enum NativeCompiler {
     }
 
     static func interactiveDriver(steps: [InteractionStep]) -> String {
+        recordingControls(steps: steps) + """
+        exit(writeInteractiveSnapshots(of: ContentView(), steps: steps, toDirectory: CommandLine.arguments[1]) ? 0 : 1)
+        """
+    }
+
+    static func timingDriver(steps: [InteractionStep]) -> String {
+        recordingControls(steps: steps) + """
+        exit(await writeInteractionTimings(of: ContentView(), steps: steps) ? 0 : 1)
+        """
+    }
+
+    private static func recordingControls(steps: [InteractionStep]) -> String {
         let literal = "[" + steps.map(\.swiftLiteral).joined(separator: ", ") + "]"
         return """
 
@@ -351,14 +364,21 @@ enum NativeCompiler {
         typealias Toggle<Label: View> = RecordingToggle<Label>
         typealias TextField<Label: View> = RecordingTextField<Label>
         let steps: [InteractionStep] = \(literal)
-        exit(writeInteractiveSnapshots(of: ContentView(), steps: steps, toDirectory: CommandLine.arguments[1]) ? 0 : 1)
+
         """
     }
 
     static func compiledInteractive(source: String, steps: [InteractionStep]) async throws -> URL {
+        try await compiledWithSnapshots(source: source + interactiveDriver(steps: steps), flavor: "interactive")
+    }
+
+    static func compiledTimed(source: String, steps: [InteractionStep]) async throws -> URL {
+        try await compiledWithSnapshots(source: source + timingDriver(steps: steps), flavor: "timed")
+    }
+
+    private static func compiledWithSnapshots(source compiledSource: String, flavor: String) async throws -> URL {
         let snapshotSource = try String(contentsOf: ConformanceLayout.snapshotSource, encoding: .utf8)
-        let compiledSource = source + interactiveDriver(steps: steps)
-        let directory = cacheDirectory(flavor: "interactive", source: snapshotSource + compiledSource)
+        let directory = cacheDirectory(flavor: flavor, source: snapshotSource + compiledSource)
         let binary = directory.appending(path: "program")
         if FileManager.default.fileExists(atPath: binary.path) {
             return binary
@@ -735,76 +755,6 @@ private func waitUntilIdle(_ model: ProgramModel) async -> Bool {
     return model.isIdle
 }
 
-private func actionID(at position: Int, in root: ViewNode) -> Int? {
-    var ids: [Int] = []
-    func visit(_ node: ViewNode) {
-        for argument in node.arguments {
-            switch argument {
-            case .action(let id)?: ids.append(id)
-            case .view(let child)?: visit(child)
-            case .views(let children)?: children.forEach(visit)
-            default: break
-            }
-        }
-    }
-    visit(root)
-    return position < ids.count ? ids[position] : nil
-}
-
-extension ViewArgument {
-    var isBinding: Bool {
-        switch self {
-        case .boolBinding, .stringBinding: true
-        default: false
-        }
-    }
-}
-
-private func engineControlKey(for step: InteractionStep, in node: ViewNode) -> ControlKey? {
-    switch step {
-    case .press(let position):
-        return actionID(at: position, in: node).map { ControlKey(kind: .action, number: $0) }
-    case .toggle(let position, _):
-        guard let binding = binding(at: position, in: node), binding.isBool, binding.isUnique else { return nil }
-        return ControlKey(kind: .binding, number: binding.id)
-    case .type(let position, _):
-        guard let binding = binding(at: position, in: node), !binding.isBool, binding.isUnique else { return nil }
-        return ControlKey(kind: .binding, number: binding.id)
-    }
-}
-
-private func bindingArguments(in root: ViewNode) -> [ViewArgument] {
-    var found: [ViewArgument] = []
-    func visit(_ node: ViewNode) {
-        for argument in node.arguments {
-            switch argument {
-            case let binding? where binding.isBinding: found.append(binding)
-            case .view(let child)?: visit(child)
-            case .views(let children)?: children.forEach(visit)
-            default: break
-            }
-        }
-    }
-    visit(root)
-    return found
-}
-
-private func binding(at position: Int, in root: ViewNode) -> (id: Int, isBool: Bool, isUnique: Bool)? {
-    let arguments = bindingArguments(in: root)
-    guard position < arguments.count else { return nil }
-    let ids = arguments.map { argument -> Int in
-        switch argument {
-        case .boolBinding(let id, _), .stringBinding(let id, _): id
-        default: -1
-        }
-    }
-    let id = ids[position]
-    if case .boolBinding = arguments[position] {
-        return (id, true, ids.filter { $0 == id }.count == 1)
-    }
-    return (id, false, ids.filter { $0 == id }.count == 1)
-}
-
 private func boundValue(after step: InteractionStep, in root: ViewNode) -> Bool? {
     let arguments = bindingArguments(in: root)
     switch step {
@@ -819,9 +769,23 @@ private func boundValue(after step: InteractionStep, in root: ViewNode) -> Bool?
     }
 }
 
+@Suite("Live windows", .serialized)
+struct LiveWindowTests {
+    @MainActor
+    @Test("Interactive program matches swiftc after every step", arguments: Interaction.all)
+    func interactiveProgramMatchesSwiftc(interaction: Interaction) async throws {
+        try await checkInteractiveProgram(interaction)
+    }
+
+    @MainActor
+    @Test("UI stays within its time budget", arguments: uiBudgets)
+    func uiStaysWithinItsTimeBudget(budget: UIBudget) async throws {
+        try await checkUIBudget(budget)
+    }
+}
+
 @MainActor
-@Test("Interactive program matches swiftc after every step", .serialized, arguments: Interaction.all)
-func interactiveProgramMatchesSwiftc(interaction: Interaction) async throws {
+func checkInteractiveProgram(_ interaction: Interaction) async throws {
     let source = try String(contentsOf: interaction.url, encoding: .utf8)
     let binary = try await NativeCompiler.compiledInteractive(source: source, steps: interaction.steps)
     let directory = FileManager.default.temporaryDirectory.appending(path: "dui-\(UUID().uuidString)")
@@ -834,30 +798,18 @@ func interactiveProgramMatchesSwiftc(interaction: Interaction) async throws {
         Issue.record("engine rejected the program: \(runProgram(source: source).outcome.summary)")
         return
     }
-    let session = ProgramSession(compiled)
-    guard case .rendered(let first) = session.outcome else {
+    guard let live = LiveProgram(compiled) else {
         Issue.record("engine did not produce a view")
         return
     }
-    let model = ProgramModel(node: first) { events in
-        if case .rendered(let view) = await session.handle(events) { return view }
-        return nil
-    }
-    let view = ProgramView(model: model) { control, identity in
-        let kind: ControlKind = identity.isAction ? .action : .binding
-        return AnyView(control.background(FrameReporter(ControlKey(kind: kind, number: identity.id))))
-    }
-    let live = LiveSnapshot(view) { step, frames in
-        model.node.flatMap { engineControlKey(for: step, in: $0) }.flatMap { frames.frames[$0] }
-    }
-    defer { live.finish() }
+    let model = live.model
     var images = [live.image()]
     for step in interaction.steps {
         if case .toggle(_, let value) = step, let before = model.node.flatMap({ boundValue(after: step, in: $0) }) {
             #expect(!before, "step \(step) already had the value \(value)")
         }
         #expect(live.perform(step), "step \(step) found no control")
-        #expect(await waitUntilIdle(model))
+        #expect(await live.waitUntilIdle())
         if let reached = model.node.flatMap({ boundValue(after: step, in: $0) }) {
             #expect(reached, "step \(step) did not reach its value")
         }
@@ -868,8 +820,8 @@ func interactiveProgramMatchesSwiftc(interaction: Interaction) async throws {
         #expect(image == expected, "image \(index) differs")
     }
     #expect(Set(images.compactMap { $0 }).count > 1, "the steps changed nothing")
-    #expect(Data(session.takeOutput().utf8) == native.stdout)
-    #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(Data(live.session.takeOutput().utf8) == native.stdout)
+    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 private func xcrunSDKPath() throws -> String {

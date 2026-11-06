@@ -250,6 +250,12 @@ private struct RecordedControl: View {
     }
 }
 
+public struct InteractionTiming: Sendable {
+    public let total: Duration
+    public let longestStall: Duration
+}
+
+private let settledTicks = 2
 private let toggleBoxInset: CGFloat = 7
 private let deleteKeyCode: UInt16 = 51
 
@@ -259,6 +265,7 @@ public final class LiveSnapshot {
     private let window: NSWindow
     private let frames = ControlFrames()
     private let locate: (InteractionStep, ControlFrames) -> CGRect?
+    public private(set) var firstDraw: Duration = .zero
 
     public convenience init(_ view: some View) {
         self.init(view) { step, frames in
@@ -283,6 +290,9 @@ public final class LiveSnapshot {
         window.isReleasedWhenClosed = false
         window.contentView = host
         window.orderFrontRegardless()
+        let drawStart = ContinuousClock.now
+        fitAndDraw()
+        firstDraw = drawStart.duration(to: .now)
         settle()
     }
 
@@ -291,17 +301,23 @@ public final class LiveSnapshot {
     }
 
     public func perform(_ step: InteractionStep) -> Bool {
+        guard begin(step) != nil else { return false }
         settle()
-        guard let frame = locate(step, frames) else { return false }
+        return true
+    }
+
+    public func begin(_ step: InteractionStep) -> ContinuousClock.Instant? {
+        settle()
+        guard let frame = locate(step, frames) else { return nil }
         switch step {
         case .press:
-            click(at: CGPoint(x: frame.midX, y: frame.midY))
+            return click(at: CGPoint(x: frame.midX, y: frame.midY))
         case .toggle:
-            click(at: CGPoint(x: frame.minX + toggleBoxInset, y: frame.midY))
+            return click(at: CGPoint(x: frame.minX + toggleBoxInset, y: frame.midY))
         case .type(_, let text):
             click(at: CGPoint(x: frame.midX, y: frame.midY))
             settle()
-            guard let editor = window.firstResponder as? NSTextView else { return false }
+            guard let editor = window.firstResponder as? NSTextView else { return nil }
             editor.isAutomaticSpellingCorrectionEnabled = false
             editor.isAutomaticTextReplacementEnabled = false
             editor.isAutomaticQuoteSubstitutionEnabled = false
@@ -309,23 +325,49 @@ public final class LiveSnapshot {
             editor.isAutomaticTextCompletionEnabled = false
             editor.inlinePredictionType = .no
             editor.selectAll(nil)
+            let start = ContinuousClock.now
             if text.isEmpty {
                 press(key: "\u{7F}", code: deleteKeyCode)
             }
             for character in text {
                 press(key: String(character), code: 0)
             }
-            settle()
             window.makeFirstResponder(nil)
+            return start
         }
-        settle()
-        return true
     }
 
-    private func click(at point: CGPoint) {
+    public func measure(
+        _ step: InteractionStep,
+        limit: Duration = .seconds(30),
+        isBusy: @MainActor () -> Bool = { false }
+    ) async -> InteractionTiming? {
+        guard let start = begin(step) else { return nil }
+        let deadline = start + limit
+        var last = ContinuousClock.now
+        var longest = start.duration(to: last)
+        var quietTicks = 0
+        while quietTicks < settledTicks, last < deadline {
+            try? await Task.sleep(for: .milliseconds(1))
+            let now = ContinuousClock.now
+            longest = max(longest, last.duration(to: now))
+            last = now
+            quietTicks = isBusy() ? 0 : quietTicks + 1
+        }
+        guard !isBusy() else { return nil }
+        fitAndDraw()
+        let end = ContinuousClock.now
+        longest = max(longest, last.duration(to: end))
+        return InteractionTiming(total: start.duration(to: end), longestStall: longest)
+    }
+
+    @discardableResult
+    private func click(at point: CGPoint) -> ContinuousClock.Instant {
         let location = host.convert(NSPoint(x: point.x, y: point.y), to: nil)
+        var lastSent = ContinuousClock.now
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             settle()
+            lastSent = .now
             guard let event = NSEvent.mouseEvent(
                 with: type,
                 location: location,
@@ -339,6 +381,7 @@ public final class LiveSnapshot {
             ) else { continue }
             window.sendEvent(event)
         }
+        return lastSent
     }
 
     private func press(key: String, code: UInt16) {
@@ -368,11 +411,20 @@ public final class LiveSnapshot {
 
     private func settle() {
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
+        fit()
+    }
+
+    private func fit() {
         let fitting = host.fittingSize
         let size = CGSize(width: max(fitting.width.rounded(.up), 1), height: max(fitting.height.rounded(.up), 1))
         window.setContentSize(size)
         host.frame = NSRect(origin: .zero, size: size)
         host.layoutSubtreeIfNeeded()
+    }
+
+    private func fitAndDraw() {
+        fit()
+        host.display()
     }
 
     public func finish() {
@@ -394,6 +446,18 @@ public func writeInteractiveSnapshots(of view: some View, steps: [InteractionSte
         guard let image, FileManager.default.createFile(atPath: "\(path)/\(index).png", contents: image) else {
             return false
         }
+    }
+    return true
+}
+
+@MainActor
+public func writeInteractionTimings(of view: some View, steps: [InteractionStep]) async -> Bool {
+    let live = LiveSnapshot(view)
+    defer { live.finish() }
+    print("first", live.firstDraw / .milliseconds(1))
+    for step in steps {
+        guard let timing = await live.measure(step) else { return false }
+        print("step", timing.total / .milliseconds(1), timing.longestStall / .milliseconds(1))
     }
     return true
 }

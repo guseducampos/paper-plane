@@ -52,10 +52,11 @@ let package = Package(
         .target(name: "BindingGenerator", dependencies: syntaxDependencies, exclude: documentation),
         .executableTarget(name: "bindgen", dependencies: ["BindingGenerator"], exclude: documentation),
         .target(name: "ViewSnapshot", exclude: documentation),
-        .executableTarget(name: "dui", dependencies: ["Engine", "EngineSwiftUI", "ViewSnapshot"], exclude: documentation),
+        .target(name: "EngineHarness", dependencies: ["Engine", "EngineSwiftUI", "ViewSnapshot"], exclude: documentation),
+        .executableTarget(name: "dui", dependencies: ["Engine", "EngineSwiftUI", "EngineHarness", "ViewSnapshot"], exclude: documentation),
         .testTarget(name: "BindingGeneratorTests", dependencies: ["BindingGenerator"], exclude: documentation),
         .testTarget(name: "EngineTests", dependencies: ["Engine", "EngineBytecode", "EngineVM"], exclude: documentation),
-        .testTarget(name: "ConformanceTests", dependencies: ["Engine", "EngineSwiftUI", "ViewSnapshot", "BindingGenerator"], exclude: documentation),
+        .testTarget(name: "ConformanceTests", dependencies: ["Engine", "EngineSwiftUI", "EngineHarness", "ViewSnapshot", "BindingGenerator"], exclude: documentation),
     ],
     swiftLanguageModes: [.v6]
 )

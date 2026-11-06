@@ -10,7 +10,7 @@ The `dui` executable:
 |---|---|
 | `dui run <file.swift>` | Compiles and runs a program, printing its output |
 | `dui check <file.swift>` | Compiles only, printing diagnostics |
-| `dui bench <file.swift>` | Reports median compile time over 50 runs and median run time over 5 |
+| `dui bench <file.swift>` | Reports median compile time over 50 runs and median run time over 5. For a program with `ContentView`, it also reports building and rebuilding the view, and real UI timings: the first frame, the time from a click on the first button to the drawn frame, and the longest main-thread stall |
 | `dui render <file.swift> <image.png>` | Runs the program, builds `ContentView`, and writes a PNG of it |
 
 Benchmark numbers only mean something from a release build: run `swift build -c release`, then `.build/release/dui bench <file.swift>`.

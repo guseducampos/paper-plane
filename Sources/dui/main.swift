@@ -1,3 +1,4 @@
+import EngineHarness
 import EngineSwiftUI
 import ViewSnapshot
 import Engine
@@ -52,6 +53,45 @@ func check(_ path: String) -> Int32 {
 func milliseconds(since start: ContinuousClock.Instant) -> Double {
     let elapsed = start.duration(to: .now).components
     return Double(elapsed.seconds) * 1000 + Double(elapsed.attoseconds) / 1e15
+}
+
+func milliseconds(_ duration: Duration) -> Double {
+    let components = duration.components
+    return Double(components.seconds) * 1000 + Double(components.attoseconds) / 1e15
+}
+
+struct UISamples {
+    var firstFrames: [Double] = []
+    var presses: [Double] = []
+    var longestStall: Double = 0
+}
+
+@MainActor
+func measureUI(_ compiled: CompiledProgram) async -> UISamples {
+    var samples = UISamples()
+    for _ in 0..<5 {
+        guard let live = LiveProgram(compiled) else { return samples }
+        samples.firstFrames.append(milliseconds(live.firstFrame))
+        _ = live.finish()
+    }
+    guard let live = LiveProgram(compiled) else { return samples }
+    for _ in 0..<5 {
+        guard let timing = await live.measure(.press(0)) else { break }
+        samples.presses.append(milliseconds(timing.total))
+        samples.longestStall = max(samples.longestStall, milliseconds(timing.longestStall))
+    }
+    _ = live.finish()
+    return samples
+}
+
+@MainActor
+func waitForUI(_ compiled: CompiledProgram) -> UISamples {
+    var result: UISamples?
+    Task { result = await measureUI(compiled) }
+    while result == nil {
+        RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.01))
+    }
+    return result ?? UISamples()
 }
 
 func median(_ samples: [Double]) -> Double {
@@ -116,6 +156,11 @@ func benchmark(_ path: String) -> Int32 {
     }
     var viewText = viewSamples.isEmpty ? "" : ", view median \(median(viewSamples)) ms"
     viewText += rebuildSamples.isEmpty ? "" : ", rebuild median \(median(rebuildSamples)) ms"
+    if let compiled, compiled.hasRootView {
+        let ui = MainActor.assumeIsolated { waitForUI(compiled) }
+        viewText += ui.firstFrames.isEmpty ? "" : ", first frame median \(median(ui.firstFrames)) ms"
+        viewText += ui.presses.isEmpty ? "" : ", press to frame median \(median(ui.presses)) ms, longest stall \(ui.longestStall) ms"
+    }
     print("\(lines) lines: compile median \(median(compileSamples)) ms, run median \(median(runSamples)) ms\(viewText)")
     return 0
 }
