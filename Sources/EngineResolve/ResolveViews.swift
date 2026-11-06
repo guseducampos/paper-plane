@@ -374,6 +374,9 @@ extension Resolver {
         if name == "ForEach" {
             return (try forEachView(call, at: at), name)
         }
+        if name == "Chart", importsCharts, !call.arguments.isEmpty {
+            throw failure(.unsupportedSyntax, at: at, item: "Chart with data", alternative: "write Chart { ForEach(data, id: \\.field) { item in ... } }")
+        }
         let candidates = importedAPIs("\(name).init")
         if candidates.contains(where: \.isChartContent) {
             throw failure(.unsupportedSyntax, at: at, item: "chart content \(name) outside a Chart", alternative: "put it inside Chart { }")
@@ -725,16 +728,18 @@ extension Resolver {
 
     private func view(_ api: ViewAPI, receiver: Expr?, _ values: [ViewCallArgument], at: Int32) throws -> Expr {
         var arguments: [Expr?] = receiver.map { [$0] } ?? []
+        var groupOrder: [String] = []
         var groups: [String: [(label: String?, value: Expr)]] = [:]
         for (parameter, argument) in zip(api.parameters, bound(api, values) ?? []) {
             let value = try argument.map { try viewArgument($0, parameter: parameter, at: at) }
             if let group = parameter.group, let value {
+                if groups[group] == nil { groupOrder.append(group) }
                 groups[group, default: []].append((parameter.label, value))
             }
             arguments.append(value)
         }
-        for (group, members) in groups {
-            try unifyPlotted(members, group: group, at: at)
+        for group in groupOrder {
+            try unifyPlotted(groups[group] ?? [], group: group, at: at)
         }
         return Expr(.view(api: api.id, arguments: arguments), type: .view, position: at)
     }
@@ -789,12 +794,16 @@ extension Resolver {
             labelKind = 0
             labelValue = try expression(label, expected: .string)
         } else {
+            guard isPlainStringValue(label) else {
+                throw failure(.unsupportedSyntax, at: labelAt, item: "chart label \(text(of: label))", alternative: "use a string literal or a String variable")
+            }
             labelKind = 1
             labelValue = try coerce(try expression(label, expected: .string), to: .string, syntax: label)
         }
+        let firstVariable = solver.variableCount
         let plotted = try expression(value)
         if solver.isLiteralVariable(plotted.type) {
-            solver.applyLiteralDefaults(from: 0)
+            solver.applyLiteralDefaults(from: firstVariable)
         }
         switch solver.shallow(plotted.type) {
         case .int, .double, .string:

@@ -1,7 +1,8 @@
 public let apiTablePath = "Sources/EngineResolve/Generated/SwiftUIAPI.swift"
 public let bridgePath = "Sources/EngineSwiftUI/Generated/SwiftUIBridge.swift"
 
-private let frameworks = ["SwiftUICore", "SwiftUI", "Charts"]
+public let bindingFrameworks = ["SwiftUICore", "SwiftUI", "Charts"]
+private let frameworks = bindingFrameworks
 
 public func frameworkInterfaces(sdk: String) -> [String] {
     frameworks.map { name in

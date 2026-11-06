@@ -76,8 +76,10 @@ struct SpecialChartContent: ChartContent {
             }
         } else if node.api == conditionalChartAPI, node.int(0) == 0 {
             ChartChildren(nodes: node.views(1), tokens: tokens)
-        } else {
+        } else if node.api == conditionalChartAPI {
             ChartChildren(nodes: node.views(1), tokens: tokens)
+        } else {
+            ChartChildren(nodes: [], tokens: tokens)
         }
     }
 }

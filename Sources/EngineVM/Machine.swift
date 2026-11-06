@@ -364,7 +364,8 @@ public final class Machine {
         refs: UnsafeMutablePointer<Ref>
     ) -> Bool {
         let kinds = program.viewLayouts[layoutIndex].arguments
-        let isChecked = program.viewLayouts[layoutIndex].api >= 0
+        let api = program.viewLayouts[layoutIndex].api
+        let isChecked = api >= 0 || api == plottableViewAPI
         var isValid = true
         var nextRaw = 0
         for kind in kinds where isRawViewArgument(kind) {

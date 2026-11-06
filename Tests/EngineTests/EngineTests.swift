@@ -2152,3 +2152,31 @@ private func firstViewsIndex(in node: ViewNode) -> Int {
     #expect(texts(in: root) == ["19999"])
     #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
+
+@Test(arguments: ["scale * scale", "-scale * scale", "zero / zero", "1 / zero"])
+func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
+    let program = """
+    import Charts
+    import SwiftUI
+
+    struct ContentView: View {
+        let scale = 100_000.0
+        let zero = 0.0
+
+        var body: some View {
+            Chart {
+                BarMark(x: .value("A", "a"), y: .value("B", \(value)))
+            }
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: program) else {
+        Issue.record("the program was rejected")
+        return
+    }
+    guard case .trapped(let trap) = evaluateRootView(compiled).outcome else {
+        Issue.record("the chart value reached the bridge")
+        return
+    }
+    #expect(trap.line == 0 || trap.line == 10)
+}

@@ -868,6 +868,7 @@ private let sweepStyles = [
 private struct SweepLabels {
     let view: ViewNode
     let mark: ViewNode
+    var chart: ViewNode? = nil
 }
 
 private func plotted(_ value: ViewArgument) -> ViewArgument {
@@ -900,10 +901,17 @@ private func node(
     with value: ViewArgument?,
     style: SweepStyle = sweepStyles[0]
 ) -> ViewNode {
-    let parameters = entry.parameters.enumerated().map { offset, parameter in
-        offset == target ? value : argument(for: parameter, label: label, style: style)
+    let sweptGroup = entry.parameters.indices.contains(target) ? entry.parameters[target].group : nil
+    let parameters = entry.parameters.enumerated().map { offset, parameter -> ViewArgument? in
+        if offset == target { return value }
+        if let sweptGroup, parameter.group == sweptGroup, case .view(let swept)? = value,
+           case .int? = swept.arguments.last ?? nil {
+            return plotted(.int(1))
+        }
+        return argument(for: parameter, label: label, style: style)
     }
-    let receiver = entry.result == .chartContent ? label.mark : label.view
+    let isChartsViewModifier = entry.module == "Charts" && entry.result == .view && !entry.isInitializer
+    let receiver = entry.result == .chartContent ? label.mark : isChartsViewModifier ? (label.chart ?? label.view) : label.view
     return ViewNode(api: index, arguments: (entry.isInitializer ? [] : [.view(receiver)]) + parameters)
 }
 
@@ -913,7 +921,7 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
     var remainingDraws = maximumSweepDraws
     let sdk = try xcrunSDKPath()
     var reader = InterfaceReader()
-    reader.read(frameworkInterfaces(sdk: sdk).compactMap { try? String(contentsOfFile: $0, encoding: .utf8) })
+    reader.read(frameworkInterfaces(sdk: sdk).compactMap { try? String(contentsOfFile: $0, encoding: .utf8) }, modules: bindingFrameworks)
     let entries = reader.entries
     let verbatim = try #require(entries.firstIndex { $0.owner == "Text" && $0.parameters.first?.label == "verbatim" })
     let gridIndex = try #require(entries.firstIndex { $0.owner == "Grid" && $0.isCallable })
@@ -924,10 +932,18 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
     })
     let text = ViewNode(api: verbatim, arguments: [.string("a")])
     let point = ViewNode(api: pointIndex, arguments: [plotted(.double(1)), plotted(.double(2))])
-    let label = SweepLabels(view: text, mark: point)
     func wrapped(_ content: ViewNode, in container: Int) -> ViewNode {
         node(container, entries[container], label: SweepLabels(view: content, mark: content), replacing: -1, with: nil)
     }
+    func mark(_ owner: String) throws -> ViewNode {
+        let index = try #require(entries.firstIndex { entry in
+            entry.owner == owner && entry.isCallable && Array(entry.parameters.map(\.label).prefix(2)) == ["x", "y"]
+        })
+        return node(index, entries[index], label: SweepLabels(view: text, mark: point), replacing: -1, with: nil)
+    }
+    let marks = [point, try mark("BarMark"), try mark("LineMark")]
+    let label = SweepLabels(view: text, mark: point, chart: wrapped(point, in: chartIndex))
+    var sweptValues = 0
     func grid(_ content: ViewNode) -> ViewNode {
         wrapped(wrapped(content, in: rowIndex), in: gridIndex)
     }
@@ -962,8 +978,10 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
                     continue
                 }
                 if isChart {
+                    sweptValues += 1
+                    let rotated = SweepLabels(view: text, mark: marks[sweptValues % marks.count], chart: label.chart)
                     autoreleasepool {
-                        let swept = drawable(node(index, entry, label: label, replacing: position, with: value), entry)
+                        let swept = drawable(node(index, entry, label: rotated, replacing: position, with: value), entry)
                         _ = snapshotPNG(of: InterpretedView(node: swept))
                         let image = snapshotPNG(of: InterpretedView(node: swept), inFixedSize: CGSize(width: 400, height: 400))
                         #expect(image != nil, "\(entry.owner).\(entry.name) drew nothing")
@@ -1377,4 +1395,51 @@ func rejectedProgramIsRefused(expectation: RejectedExpectation) async throws {
         "expected \(code.rawValue) at line \(expectation.line), engine reported: \(reported)"
     )
     #expect(engine.output.isEmpty, "a rejected program must not run, but it printed \(engine.output.debugDescription)")
+}
+
+private func nestedAnnotations(_ depth: Int) -> String {
+    guard depth > 0 else { return "Text(\"end\")" }
+    return "Chart { RuleMark(y: .value(\"a\", 1)).annotation { \(nestedAnnotations(depth - 1)) } }"
+}
+
+private func nestedChartBranches(_ depth: Int) -> String {
+    guard depth > 0 else { return "PointMark(x: .value(\"a\", 1), y: .value(\"b\", 2))" }
+    let inner = nestedChartBranches(depth - 1)
+    return depth.isMultiple(of: 2)
+        ? "ForEach([1], id: \\.self) { _ in \(inner) }"
+        : "if flag { \(inner) }"
+}
+
+private let deepChartBodies = [
+    "Chart { PointMark(x: .value(\"a\", 1), y: .value(\"b\", 2))" + String(repeating: ".opacity(1)", count: 125) + " }",
+    nestedAnnotations(40),
+    "Chart { \(nestedChartBranches(60)) }",
+]
+
+@MainActor
+@Test("Deep charts draw without crashing or hanging", arguments: deepChartBodies.indices)
+func deepChartsDraw(index: Int) throws {
+    let source = """
+    import Charts
+    import SwiftUI
+
+    struct ContentView: View {
+        let flag = true
+
+        var body: some View {
+            \(deepChartBodies[index])
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("engine rejected chart \(index): \(runProgram(source: source).outcome.summary)")
+        return
+    }
+    guard case .rendered(let view) = evaluateRootView(compiled).outcome else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    let start = ContinuousClock.now
+    _ = snapshotPNG(of: InterpretedView(node: view), inFixedSize: CGSize(width: 300, height: 300))
+    #expect(ContinuousClock.now - start < .seconds(20))
 }

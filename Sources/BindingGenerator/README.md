@@ -27,6 +27,7 @@ It keeps only `View` modifiers, `Text` methods, initializers of public view type
 - `SecureField` would let a program collect a password into its own state, and AutoFill could offer saved ones. Secrets belong to the host, so secure entry needs a host capability.
 - Modifiers starting with `navigationBar`, `navigationTitle`, `navigationSubtitle`, `presentation`, `searchSuggestions`, `toolbar`, `touchBar`, `keyboardShortcut`, `preferredColorScheme` or `persistentSystemOverlays`, and `interactiveDismissDisabled`, can change the host's window or block a host sheet. An untrusted program must not be able to do that, even though `swiftc` accepts them.
 - `HSplitView`, `VSplitView`, `NavigationView`, `NavigationSplitView` and `ContentUnavailableView` hang the main thread when deeply nested.
+- `chartXScale`, `chartYScale`, `chartForegroundStyleScale` and `chartSymbolSizeScale` take a `ScaleType` that must suit the plotted data. A mismatch, such as `.date` over numbers, is a fatal error inside Charts, which the API sweep found.
 - `View.gridCellColumns` crashes SwiftUI inside a `Grid` for a count of 0 or less, and `View.containerRelativeFrame` crashes it inside a `ScrollView` for large counts.
 
 `Image("name")`, `Color("name")` and `Text("key", tableName:)` stay available and read the host bundle's assets and strings. That only displays them, but check it again before programs get network access.

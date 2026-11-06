@@ -1948,5 +1948,17 @@
     "code": "unknownName",
     "line": 5,
     "swiftcAccepts": false
+  },
+  {
+    "file": "chart-label-from-a-ternary.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-scale-type.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
   }
 ]

@@ -92,6 +92,10 @@ private let excludedViewTypes: Set<String> = [
     "VSplitView",
 ]
 private let excludedModifierPrefixes = [
+    "chartForegroundStyleScale",
+    "chartSymbolSizeScale",
+    "chartXScale",
+    "chartYScale",
     "containerRelativeFrame",
     "gridCellColumns",
     "interactiveDismissDisabled",
