@@ -100,6 +100,8 @@ final class Resolver {
     var typeDepth = 0
     var currentCasePosition: Int32 = 0
     var importsSwiftUI = false
+    var importsCharts = false
+    var isBuildingChart = false
     var viewDepth = 0
     var isInsideButton = false
     var fieldDefaultOwner: StructDecl?

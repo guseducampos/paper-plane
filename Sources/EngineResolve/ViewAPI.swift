@@ -10,6 +10,8 @@ enum ViewParameterKind {
     case action
     case boolBinding
     case stringBinding
+    case chartBuilder
+    case plottable
     case unsupportedConcrete
     case unsupportedGeneric
     case unsupportedBuilder
@@ -20,17 +22,22 @@ struct ViewAPIParameter {
     let kind: ViewParameterKind
     let hasDefault: Bool
     let valueType: String?
+    let group: String?
 }
 
 struct ViewAPI {
     let id: Int
     let owner: String
     let name: String
+    let module: String
     let isCallable: Bool
     let isText: Bool
+    let isChartContent: Bool
     let isDisfavored: Bool
     let parameters: [ViewAPIParameter]
 }
 
 let swiftUIAPIsByName = Dictionary(grouping: swiftUIEntries) { "\($0.owner).\($0.name)" }
-let swiftUIViewNames = Set(swiftUIEntries.map(\.owner)).subtracting(["View"])
+let swiftUIViewNames = Set(swiftUIEntries.filter { $0.module != chartsModule }.map(\.owner)).subtracting(["View"])
+let chartsTypeNames = Set(swiftUIEntries.filter { $0.module == chartsModule }.map(\.owner)).subtracting(["View", "ChartContent"])
+let chartsModule = "Charts"

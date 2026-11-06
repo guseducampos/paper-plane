@@ -52,7 +52,7 @@ extension Resolver {
         case .extensionDecl(let node):
             throw failure(.unsupportedSyntax, at: position(of: node), item: "extension declaration")
         case .importDecl(let node):
-            let isPlainSwiftUIImport = isTopLevel && text(of: node.path) == "SwiftUI"
+            let isPlainSwiftUIImport = isTopLevel && ["SwiftUI", chartsModule].contains(text(of: node.path))
                 && node.importKindSpecifier == nil && node.attributes.isEmpty && node.modifiers.isEmpty
             if isPlainSwiftUIImport { return }
             throw failure(.unsupportedSyntax, at: position(of: node), item: "import \(text(of: node.path))")

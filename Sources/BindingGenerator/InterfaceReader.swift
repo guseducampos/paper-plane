@@ -14,6 +14,8 @@ public enum ParameterKind: String, Sendable {
     case action
     case boolBinding
     case stringBinding
+    case chartBuilder
+    case plottable
     case unsupportedConcrete
     case unsupportedGeneric
     case unsupportedBuilder
@@ -29,6 +31,7 @@ public struct APIParameter: Sendable, Equatable {
     public let isOptional: Bool
     public let defaultText: String?
     public var valueType: String? = nil
+    public var group: String? = nil
 
     public var isSupported: Bool {
         kind != .unsupportedConcrete && kind != .unsupportedGeneric && kind != .unsupportedBuilder
@@ -38,6 +41,7 @@ public struct APIParameter: Sendable, Equatable {
 public enum APIResult: String, Sendable {
     case text
     case view
+    case chartContent
 }
 
 public struct APIEntry: Sendable, Equatable {
@@ -47,6 +51,7 @@ public struct APIEntry: Sendable, Equatable {
     public let result: APIResult
     public var isUnderSameTypeRequirement = false
     public var isDisfavored = false
+    public var module = ""
 
     public init(owner: String, name: String, parameters: [APIParameter], result: APIResult, isDisfavored: Bool = false) {
         self.owner = owner
@@ -68,7 +73,7 @@ public struct APIEntry: Sendable, Equatable {
 
     var signature: String {
         let shape = parameters.map {
-            "\($0.label ?? "_"):\($0.kind.rawValue):\($0.valueType ?? ""):\($0.isOptional):\($0.defaultText ?? "")"
+            "\($0.label ?? "_"):\($0.kind.rawValue):\($0.valueType ?? ""):\($0.group ?? ""):\($0.isOptional):\($0.defaultText ?? "")"
         }
         return "\(owner).\(name)(\(shape.joined(separator: ","))) \(isUnderSameTypeRequirement)"
     }
@@ -104,7 +109,7 @@ private let excludedModifierPrefixes = [
 
 func cleanedInterface(_ text: String) -> String {
     var result = text.replacingOccurrences(of: "[A-Za-z_][A-Za-z0-9_]*::", with: "", options: .regularExpression)
-    for module in ["SwiftUICore", "SwiftUI", "Swift", "CoreFoundation", "Foundation", "_Concurrency"] {
+    for module in ["SwiftUICore", "SwiftUI", "Charts", "Swift", "CoreFoundation", "Foundation", "_Concurrency"] {
         result = result.replacingOccurrences(of: "\\b\(module)\\.(?=[A-Z])", with: "", options: .regularExpression)
     }
     return result
@@ -224,12 +229,16 @@ private func kind(of type: String, attributes: String, context: GenericContext) 
         let result = bareType.components(separatedBy: "->").last?.trimmingCharacters(in: .whitespaces) ?? ""
         let isBuilder = attributes.contains("Builder")
         if isBuilder {
-            return (context.requires(result, "View") ? .viewBuilder : .unsupportedBuilder, false)
+            if context.requires(result, "View") { return (.viewBuilder, false) }
+            return (context.requires(result, "ChartContent") ? .chartBuilder : .unsupportedBuilder, false)
         }
         return (result == "Void" || result == "()" ? .action : .unsupportedConcrete, false)
     }
     if context.isGeneric(type) {
         return (context.requires(type, "StringProtocol") ? .string : .unsupportedGeneric, false)
+    }
+    if let group = plottableGroup(of: type, context: context) {
+        return (group.isEmpty ? .unsupportedGeneric : .plottable, false)
     }
     switch type {
     case "String": return (.string, false)
@@ -244,6 +253,12 @@ private func kind(of type: String, attributes: String, context: GenericContext) 
     }
 }
 
+private func plottableGroup(of type: String, context: GenericContext) -> String? {
+    guard type.hasPrefix("PlottableValue<"), type.hasSuffix(">") else { return nil }
+    let argument = String(type.dropFirst("PlottableValue<".count).dropLast())
+    return context.requires(argument, "Plottable") ? argument : ""
+}
+
 private func parameters(_ clause: FunctionParameterClauseSyntax, context: GenericContext) -> [APIParameter] {
     clause.parameters.map { parameter in
         let (parameterKind, isOptional) = kind(
@@ -252,12 +267,14 @@ private func parameters(_ clause: FunctionParameterClauseSyntax, context: Generi
             context: context
         )
         let label = parameter.firstName.text == "_" ? nil : parameter.firstName.text
+        let type = trimmed(parameter.type)
         return APIParameter(
             label: label,
             kind: parameterKind,
             isOptional: isOptional,
             defaultText: parameter.defaultValue.map { trimmed($0.value) },
-            valueType: valueType(of: trimmed(parameter.type), context: context)
+            valueType: valueType(of: type, context: context),
+            group: parameterKind == .plottable ? plottableGroup(of: type, context: context) : nil
         )
     }
 }
@@ -281,6 +298,8 @@ private struct ViewType {
 
 public struct InterfaceReader {
     private var viewTypes: [String: ViewType] = [:]
+    private var chartContentTypes: Set<String> = []
+    private var modules: [SyntaxIdentifier: String] = [:]
     private var pendingStructs: [StructDeclSyntax] = []
     private var pendingExtensions: [ExtensionDeclSyntax] = []
     private var pendingProtocols: [ProtocolDeclSyntax] = []
@@ -293,10 +312,12 @@ public struct InterfaceReader {
 
     public init() {}
 
-    public mutating func read(_ interfaces: [String]) {
-        for interface in interfaces {
+    public mutating func read(_ interfaces: [String], modules names: [String] = []) {
+        for (index, interface) in interfaces.enumerated() {
             let tree = Parser.parse(source: cleanedInterface(interface))
+            let module = index < names.count ? names[index] : ""
             for declaration in flattened(tree.statements) {
+                modules[declaration.id] = module
                 if let node = declaration.as(StructDeclSyntax.self) {
                     pendingStructs.append(node)
                 } else if let node = declaration.as(ExtensionDeclSyntax.self) {
@@ -318,6 +339,7 @@ public struct InterfaceReader {
             collectValues(in: DeclSyntax(node), prefix: "")
         }
         findViewTypes()
+        findChartContentTypes()
         collectEntries()
         collectConcreteMethods()
         collectViewMemberNames()
@@ -385,16 +407,35 @@ public struct InterfaceReader {
         }
     }
 
+    private mutating func findChartContentTypes() {
+        var conforming = Set<String>()
+        for node in pendingExtensions where inherits(node.inheritanceClause, "ChartContent") && node.genericWhereClause == nil {
+            conforming.insert(trimmed(node.extendedType))
+        }
+        for node in pendingStructs where !node.name.text.hasPrefix("_") && isPublic(node.modifiers) && node.genericParameterClause == nil {
+            if conforming.contains(node.name.text) || inherits(node.inheritanceClause, "ChartContent") {
+                chartContentTypes.insert(node.name.text)
+            }
+        }
+    }
+
     private func inherits(_ clause: InheritanceClauseSyntax?, _ name: String) -> Bool {
         clause?.inheritedTypes.contains { trimmed($0.type) == name } == true
     }
 
     private mutating func collectEntries() {
         for node in pendingStructs {
-            guard let type = viewTypes[node.name.text], isAvailable(node.attributes) else { continue }
-            var context = type.constraints
-            context.valueTypes = Set(declaredValues.keys)
-            collectMembers(flattenedMembers(node.memberBlock), owner: node.name.text, context: context)
+            guard isAvailable(node.attributes) else { continue }
+            let module = modules[DeclSyntax(node).id] ?? ""
+            if let type = viewTypes[node.name.text] {
+                var context = type.constraints
+                context.valueTypes = Set(declaredValues.keys)
+                collectMembers(flattenedMembers(node.memberBlock), owner: node.name.text, context: context, module: module)
+            } else if chartContentTypes.contains(node.name.text) {
+                var context = GenericContext()
+                context.valueTypes = Set(declaredValues.keys)
+                collectMembers(flattenedMembers(node.memberBlock), owner: node.name.text, context: context, module: module, result: .chartContent)
+            }
         }
         for node in pendingExtensions where isAvailable(node.attributes) {
             let owner = trimmed(node.extendedType)
@@ -405,9 +446,15 @@ public struct InterfaceReader {
                 if case .conformanceRequirement = requirement.requirement { return false }
                 return trimmed(requirement.requirement).replacingOccurrences(of: " ", with: "") != "Label==Text"
             } == true
-            guard owner == "View" || viewTypes[owner] != nil else { continue }
+            let module = modules[DeclSyntax(node).id] ?? ""
             let firstNew = entries.count
-            collectMembers(flattenedMembers(node.memberBlock), owner: owner, context: context)
+            if owner == "ChartContent" || chartContentTypes.contains(owner) {
+                guard node.genericWhereClause == nil else { continue }
+                collectMembers(flattenedMembers(node.memberBlock), owner: owner, context: context, module: module, result: .chartContent)
+            } else {
+                guard owner == "View" || viewTypes[owner] != nil else { continue }
+                collectMembers(flattenedMembers(node.memberBlock), owner: owner, context: context, module: module)
+            }
             if hasSameTypeRequirement {
                 for index in firstNew..<entries.count {
                     entries[index].isUnderSameTypeRequirement = true
@@ -416,12 +463,22 @@ public struct InterfaceReader {
         }
     }
 
-    private mutating func collectMembers(_ members: [DeclSyntax], owner: String, context: GenericContext) {
+    private mutating func collectMembers(
+        _ members: [DeclSyntax],
+        owner: String,
+        context: GenericContext,
+        module: String,
+        result: APIResult? = nil
+    ) {
         for member in members {
-            if let node = member.as(InitializerDeclSyntax.self), owner != "View" {
-                collectInitializer(node, owner: owner, context: context)
-            } else if let node = member.as(FunctionDeclSyntax.self), owner == "View" || owner == "Text" {
+            let firstNew = entries.count
+            if let node = member.as(InitializerDeclSyntax.self), owner != "View", owner != "ChartContent" {
+                collectInitializer(node, owner: owner, context: context, result: result ?? (owner == "Text" ? .text : .view))
+            } else if let node = member.as(FunctionDeclSyntax.self), owner == "View" || owner == "Text" || owner == "ChartContent" {
                 collectMethod(node, owner: owner, context: context)
+            }
+            for index in firstNew..<entries.count {
+                entries[index].module = module
             }
         }
     }
@@ -503,7 +560,7 @@ public struct InterfaceReader {
         }
     }
 
-    private mutating func collectInitializer(_ node: InitializerDeclSyntax, owner: String, context: GenericContext) {
+    private mutating func collectInitializer(_ node: InitializerDeclSyntax, owner: String, context: GenericContext, result: APIResult) {
         guard isPublic(node.modifiers), isAvailable(node.attributes), node.optionalMark == nil,
               !hasEffects(node.signature.effectSpecifiers) else {
             return
@@ -516,7 +573,7 @@ public struct InterfaceReader {
                 owner: owner,
                 name: "init",
                 parameters: limitingControls(parameters(node.signature.parameterClause, context: local), owner: owner),
-                result: owner == "Text" ? .text : .view,
+                result: result,
                 isDisfavored: isDisfavored(node.attributes)
             )
         )
@@ -531,9 +588,10 @@ public struct InterfaceReader {
             return
         }
         let apiResult: APIResult
-        switch result {
-        case "Text": apiResult = .text
-        case "some View": apiResult = .view
+        switch (result, owner == "ChartContent") {
+        case ("Text", false): apiResult = .text
+        case ("some View", false): apiResult = .view
+        case ("some ChartContent", true): apiResult = .chartContent
         default: return
         }
         var local = context

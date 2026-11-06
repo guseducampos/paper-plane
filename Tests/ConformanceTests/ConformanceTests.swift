@@ -585,6 +585,22 @@ func showsInk(_ image: Data) -> Bool {
     return false
 }
 
+private let frameworkLogPrefixes = ["Charts: "]
+
+func withoutFrameworkLogs(_ output: Data) -> Data {
+    let text = String(decoding: output, as: UTF8.self)
+    var lines = text.components(separatedBy: "\n")
+    lines.removeAll { line in frameworkLogPrefixes.contains { line.hasPrefix($0) } }
+    return Data(lines.joined(separator: "\n").utf8)
+}
+
+@Test("Framework log lines are dropped from swiftc output and nothing else is")
+func frameworkLogLinesAreDropped() {
+    let output = Data("a\nCharts: Custom UnitPoint values are not supported\nb\n Charts: kept\n".utf8)
+    #expect(withoutFrameworkLogs(output) == Data("a\nb\n Charts: kept\n".utf8))
+    #expect(withoutFrameworkLogs(Data("x\n".utf8)) == Data("x\n".utf8))
+}
+
 @MainActor
 @Test("Rendered program matches swiftc pixel for pixel", arguments: ConformanceLayout.renderedPrograms)
 func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
@@ -602,7 +618,8 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
         return
     }
     let result = evaluateRootView(compiled)
-    #expect(Data(result.output.utf8) == native.stdout, "\(OutputComparison.difference(native: native.stdout, engine: Data(result.output.utf8)))")
+    let nativeOutput = withoutFrameworkLogs(native.stdout)
+    #expect(Data(result.output.utf8) == nativeOutput, "\(OutputComparison.difference(native: nativeOutput, engine: Data(result.output.utf8)))")
     guard case .rendered(let view) = result.outcome else {
         Issue.record("engine did not produce a view")
         return
@@ -614,7 +631,7 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
     #expect(engineImage == nativeImage, "images differ: swiftc \(nativeImage.count) bytes, engine \(engineImage.count) bytes")
 }
 
-private let maximumSweepDraws = 5000
+private let maximumSweepDraws = 7000
 private let drawsPerValue = 1
 private let drawsPerNumberStyle = 3
 
@@ -832,6 +849,10 @@ private let extremeNumbers: [ViewArgument] = [
     .double(-1), .double(0), .double(0.001), .double(1e-300), .double(-1e9), .double(1e9),
 ]
 private let extremeIntegers: [ViewArgument] = [.int(-1), .int(0), .int(1_000_000_000), .int(-1_000_000_000)]
+private let extremePlottables: [ViewArgument] = [
+    .double(-1e9), .double(1e9), .double(1e-300), .double(0), .int(1_000_000_000), .int(-1_000_000_000),
+]
+private let drawsPerChartNumber = 2
 
 private struct SweepStyle {
     let flag: Bool
@@ -844,8 +865,18 @@ private let sweepStyles = [
     SweepStyle(flag: true, fillsDefaults: false),
 ]
 
-private func argument(for parameter: APIParameter, label: ViewNode, style: SweepStyle) -> ViewArgument? {
-    if parameter.defaultText != nil, !style.fillsDefaults, parameter.kind != .viewBuilder { return nil }
+private struct SweepLabels {
+    let view: ViewNode
+    let mark: ViewNode
+}
+
+private func plotted(_ value: ViewArgument) -> ViewArgument {
+    .view(ViewNode(api: -6, arguments: [.int(0), .string("a"), value]))
+}
+
+private func argument(for parameter: APIParameter, label: SweepLabels, style: SweepStyle) -> ViewArgument? {
+    let isBuilder = parameter.kind == .viewBuilder || parameter.kind == .chartBuilder
+    if parameter.defaultText != nil, !style.fillsDefaults, !isBuilder { return nil }
     return switch parameter.kind {
     case .double, .cgFloat: .double(1)
     case .int, .value: .int(1)
@@ -854,7 +885,9 @@ private func argument(for parameter: APIParameter, label: ViewNode, style: Sweep
     case .boolBinding: .boolBinding(0, style.flag)
     case .stringBinding: .stringBinding(0, "a")
     case .string, .localizedKey: .string("a")
-    case .viewBuilder: .views([label])
+    case .viewBuilder: .views([label.view])
+    case .chartBuilder: .views([label.mark])
+    case .plottable: plotted(.double(1))
     case .unsupportedConcrete, .unsupportedGeneric, .unsupportedBuilder: nil
     }
 }
@@ -862,7 +895,7 @@ private func argument(for parameter: APIParameter, label: ViewNode, style: Sweep
 private func node(
     _ index: Int,
     _ entry: APIEntry,
-    label: ViewNode,
+    label: SweepLabels,
     replacing target: Int,
     with value: ViewArgument?,
     style: SweepStyle = sweepStyles[0]
@@ -870,7 +903,8 @@ private func node(
     let parameters = entry.parameters.enumerated().map { offset, parameter in
         offset == target ? value : argument(for: parameter, label: label, style: style)
     }
-    return ViewNode(api: index, arguments: (entry.isInitializer ? [] : [.view(label)]) + parameters)
+    let receiver = entry.result == .chartContent ? label.mark : label.view
+    return ViewNode(api: index, arguments: (entry.isInitializer ? [] : [.view(receiver)]) + parameters)
 }
 
 @MainActor
@@ -884,10 +918,21 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
     let verbatim = try #require(entries.firstIndex { $0.owner == "Text" && $0.parameters.first?.label == "verbatim" })
     let gridIndex = try #require(entries.firstIndex { $0.owner == "Grid" && $0.isCallable })
     let rowIndex = try #require(entries.firstIndex { $0.owner == "GridRow" && $0.isCallable })
-    let label = ViewNode(api: verbatim, arguments: [.string("a")])
+    let chartIndex = try #require(entries.firstIndex { $0.owner == "Chart" && $0.isCallable })
+    let pointIndex = try #require(entries.firstIndex { entry in
+        entry.owner == "PointMark" && entry.isCallable && entry.parameters.map(\.label) == ["x", "y"]
+    })
+    let text = ViewNode(api: verbatim, arguments: [.string("a")])
+    let point = ViewNode(api: pointIndex, arguments: [plotted(.double(1)), plotted(.double(2))])
+    let label = SweepLabels(view: text, mark: point)
+    func wrapped(_ content: ViewNode, in container: Int) -> ViewNode {
+        node(container, entries[container], label: SweepLabels(view: content, mark: content), replacing: -1, with: nil)
+    }
     func grid(_ content: ViewNode) -> ViewNode {
-        let row = node(rowIndex, entries[rowIndex], label: content, replacing: -1, with: nil)
-        return node(gridIndex, entries[gridIndex], label: row, replacing: -1, with: nil)
+        wrapped(wrapped(content, in: rowIndex), in: gridIndex)
+    }
+    func drawable(_ swept: ViewNode, _ entry: APIEntry) -> ViewNode {
+        entry.result == .chartContent ? wrapped(swept, in: chartIndex) : swept
     }
     for (index, entry) in entries.enumerated() where entry.isCallable {
         for (position, parameter) in entry.parameters.enumerated() {
@@ -896,26 +941,38 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
             case .double, .cgFloat: values = extremeNumbers
             case .int: values = extremeIntegers
             case .value: values = sampledValues(reader.values[parameter.valueType ?? ""] ?? [])
+            case .plottable: values = extremePlottables.map(plotted)
             default: values = []
             }
             for value in values {
-                let cost = parameter.kind == .value ? drawsPerValue : drawsPerNumberStyle * sweepStyles.count
+                let isSampled = parameter.kind == .value || parameter.kind == .plottable
+                let isChart = entry.result == .chartContent
+                let cost = isSampled ? drawsPerValue : isChart ? drawsPerChartNumber : drawsPerNumberStyle * sweepStyles.count
                 guard remainingDraws >= cost else {
                     Issue.record("the sweep ran out of draws at \(entry.owner).\(entry.name)")
                     return
                 }
                 remainingDraws -= cost
-                if parameter.kind == .value {
+                if isSampled {
                     autoreleasepool {
-                        let swept = node(index, entry, label: label, replacing: position, with: value)
+                        let swept = drawable(node(index, entry, label: label, replacing: position, with: value), entry)
                         let image = snapshotPNG(of: InterpretedView(node: swept), inFixedSize: CGSize(width: 100, height: 100))
+                        #expect(image != nil, "\(entry.owner).\(entry.name) drew nothing")
+                    }
+                    continue
+                }
+                if isChart {
+                    autoreleasepool {
+                        let swept = drawable(node(index, entry, label: label, replacing: position, with: value), entry)
+                        _ = snapshotPNG(of: InterpretedView(node: swept))
+                        let image = snapshotPNG(of: InterpretedView(node: swept), inFixedSize: CGSize(width: 400, height: 400))
                         #expect(image != nil, "\(entry.owner).\(entry.name) drew nothing")
                     }
                     continue
                 }
                 for style in sweepStyles {
                     autoreleasepool {
-                        let swept = node(index, entry, label: label, replacing: position, with: value, style: style)
+                        let swept = drawable(node(index, entry, label: label, replacing: position, with: value, style: style), entry)
                         _ = snapshotPNG(of: InterpretedView(node: swept))
                         let fixedSize = CGSize(width: 400, height: 400)
                         let alone = snapshotPNG(of: InterpretedView(node: swept), inFixedSize: fixedSize)

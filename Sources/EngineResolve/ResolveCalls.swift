@@ -86,7 +86,7 @@ extension Resolver {
         if enums[name] != nil {
             throw failure(.unsupportedSyntax, at: at, item: "enum initializer \(name)(...)")
         }
-        if importsSwiftUI, swiftUIViewNames.contains(name) {
+        if (importsSwiftUI && swiftUIViewNames.contains(name)) || (importsCharts && chartsTypeNames.contains(name)) {
             throw failure(.unsupportedSyntax, at: at, item: "view \(name) outside a view builder", alternative: "write it inside var body")
         }
         return try builtinFunction(name, callArguments, at: at)

@@ -1,7 +1,7 @@
 public let apiTablePath = "Sources/EngineResolve/Generated/SwiftUIAPI.swift"
 public let bridgePath = "Sources/EngineSwiftUI/Generated/SwiftUIBridge.swift"
 
-private let frameworks = ["SwiftUICore", "SwiftUI"]
+private let frameworks = ["SwiftUICore", "SwiftUI", "Charts"]
 
 public func frameworkInterfaces(sdk: String) -> [String] {
     frameworks.map { name in
@@ -18,7 +18,7 @@ public struct BindingOutputs {
 public func bindingOutputs(interfaces: [String]) -> BindingOutputs? {
     guard interfaces.count == frameworks.count else { return nil }
     var reader = InterfaceReader()
-    reader.read(interfaces)
+    reader.read(interfaces, modules: frameworks)
     return BindingOutputs(
         files: [(apiTablePath, writeAPITable(reader.entries, concreteMethods: reader.concreteMethods, viewMemberNames: reader.viewMemberNames, values: reader.values)), (bridgePath, writeBridge(reader.entries, values: reader.values))],
         entryCount: reader.entries.count,

@@ -24,7 +24,7 @@ flowchart TD
 |---|---|
 | `Accepted/<area>/` | `swiftc` exits 0, the engine completes, and stdout is byte-identical |
 | `Trapping/` | Both trap, with identical stdout before the trap |
-| `Rendered/` | Both build `ContentView`, print the same output, and their PNGs are byte-identical. Every image except `vstack-empty.swift` must show visible ink |
+| `Rendered/` | Both build `ContentView`, print the same output, and their PNGs are byte-identical. Lines that Apple's Charts framework logs to stdout while drawing, starting with `Charts: `, are dropped from the `swiftc` output first, because the engine draws in the test process and its copy of them is never compared. Every image except `vstack-empty.swift` must show visible ink |
 | `Interactive/` | After each step in `interactions.json`, images are byte-identical, a toggle or typing step reached its value in the engine, and at the end output matches, nothing leaks, and the view has changed |
 | `Rejected/` | The engine refuses it with the expected code and line, and prints nothing |
 
@@ -32,7 +32,7 @@ flowchart TD
 
 A UI performance test runs each program in `uiBudgets` from `Benchmarks/` both ways, each in its own process (`dui time` for the engine), with real clicks and key events, and times the first frame, each step until its frame is drawn, and the longest main-thread stall. The engine may be slower than `swiftc` by each budget's ratio plus 20 ms, and its longest stall has a fixed cap, so a freeze fails even when `swiftc` is fast. Each side gets up to three tries, stopping at the first that passes, and keeps its fastest time for each measure, because parallel `swiftc` builds and other apps load the machine. Running both sides as child processes keeps other tests' main-thread work out of the timings. A typing step sends all its keys in one run-loop turn on both sides, so its first gap adds up every key's handling and its stall is stricter than one key's. Under `swift test` both sides are unoptimized: `dui` is a debug build and the `swiftc` build has no `-O`. The ratios are set for those builds, so they absorb debug overhead in the VM and bridge, and a slowdown that only shows in release can stay inside them. `dui bench` gives the release numbers. It shares the serialized "Live windows" suite with the interactive test, so the two never open windows at the same time.
 
-A separate test sweeps the generated APIs within a budget of 5,000 draws, and fails if the budget runs out or a draw produces no image. Each number parameter gets extreme values, with both `Bool` values, with defaults left out, alone and inside a `Grid`, in a fixed 400 by 400 window. Each value parameter gets a sample of three values, drawn once at 100 by 100. A crash in SwiftUI takes the whole test run down, which is the failure: it means the API needs a limit or a place on the generator's safety list.
+A separate test sweeps the generated APIs within a budget of 7,000 draws, and fails if the budget runs out or a draw produces no image. Each number parameter gets extreme values, with both `Bool` values, with defaults left out, alone and inside a `Grid`, in a fixed 400 by 400 window. Each value parameter gets a sample of three values, drawn once at 100 by 100. Chart content is drawn inside a `Chart`, with a `PointMark` as the receiver of a modifier: each number gets two draws, and each plottable gets six extreme values, drawn once. A crash in SwiftUI takes the whole test run down, which is the failure: it means the API needs a limit or a place on the generator's safety list.
 
 ## Adding a check
 

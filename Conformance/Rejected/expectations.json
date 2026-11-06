@@ -1900,5 +1900,53 @@
     "code": "unsupportedSyntax",
     "line": 7,
     "swiftcAccepts": true
+  },
+  {
+    "file": "chart-bool-value.swift",
+    "code": "unsupportedType",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-child-view-as-content.swift",
+    "code": "unsupportedSyntax",
+    "line": 13,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-interpolated-label.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-mark-outside-a-chart.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-range-of-mixed-types.swift",
+    "code": "typeMismatch",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-view-inside-a-chart.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-with-data-and-a-closure.swift",
+    "code": "unsupportedSyntax",
+    "line": 13,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-without-importing-charts.swift",
+    "code": "unknownName",
+    "line": 5,
+    "swiftcAccepts": false
   }
 ]

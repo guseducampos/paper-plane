@@ -7,12 +7,18 @@ private let rootViewName = "ContentView"
 
 extension Resolver {
     func findSwiftUIImport(in tree: SourceFileSyntax) {
-        importsSwiftUI = tree.statements.contains { item in
+        let imported = tree.statements.compactMap { item -> String? in
             guard case .decl(let declaration) = item.item, let node = declaration.as(ImportDeclSyntax.self) else {
-                return false
+                return nil
             }
-            return text(of: node.path) == "SwiftUI"
+            return text(of: node.path)
         }
+        importsSwiftUI = imported.contains("SwiftUI")
+        importsCharts = imported.contains(chartsModule)
+    }
+
+    func importedAPIs(_ key: String) -> [ViewAPI] {
+        (swiftUIAPIsByName[key] ?? []).filter { $0.module != chartsModule || importsCharts }
     }
 
     func isViewConformance(_ inheritance: InheritanceClauseSyntax?, declaredTypes: Set<String>) -> Bool {
@@ -211,7 +217,7 @@ extension Resolver {
             if let choice = value.as(SwitchExprSyntax.self) {
                 return try viewSwitch(choice)
             }
-            return try viewExpression(value).expression
+            return isBuildingChart ? try chartContentExpression(value) : try viewExpression(value).expression
         }
     }
 
@@ -368,7 +374,14 @@ extension Resolver {
         if name == "ForEach" {
             return (try forEachView(call, at: at), name)
         }
-        guard let candidates = swiftUIAPIsByName["\(name).init"] else {
+        let candidates = importedAPIs("\(name).init")
+        if candidates.contains(where: \.isChartContent) {
+            throw failure(.unsupportedSyntax, at: at, item: "chart content \(name) outside a Chart", alternative: "put it inside Chart { }")
+        }
+        guard !candidates.isEmpty else {
+            if chartsTypeNames.contains(name) {
+                throw failure(.unknownName, at: at, item: name, alternative: "import Charts")
+            }
             throw failure(.unsupportedType, at: at, item: "view \(name)")
         }
         if name == "Button", isInsideButton {
@@ -526,8 +539,8 @@ extension Resolver {
         }
         let base = try viewExpression(baseSyntax)
         let isText = base.concreteType == "Text"
-        let textCandidates = isText ? swiftUIAPIsByName["Text.\(name)"] ?? [] : []
-        let viewCandidates = swiftUIAPIsByName["View.\(name)"] ?? []
+        let textCandidates = isText ? importedAPIs("Text.\(name)") : []
+        let viewCandidates = importedAPIs("View.\(name)")
         let isOwnMember = base.concreteType
             .flatMap { $0.hasPrefix(childViewTypePrefix) ? structs[String($0.dropFirst(childViewTypePrefix.count))] : nil }
             .map { hasMember(name, on: .structure($0)) } == true
@@ -578,6 +591,11 @@ extension Resolver {
         if syntax.is(NilLiteralExprSyntax.self) { return .unbridged }
         if let call = syntax.as(FunctionCallExprSyntax.self), let callee = call.calledExpression.as(MemberAccessExprSyntax.self),
            callee.base == nil {
+            if callee.declName.baseName.text == "value", callee.declName.argumentNames == nil, call.trailingClosure == nil,
+               call.arguments.count == 2, call.arguments.allSatisfy({ $0.label == nil }),
+               let label = call.arguments.first?.expression, let value = call.arguments.last?.expression {
+                return .plottable(label: label, value: value)
+            }
             return .unbridged
         }
         if let closure = syntax.as(ClosureExprSyntax.self) { return .closure(closure) }
@@ -619,7 +637,8 @@ extension Resolver {
         for parameter in api.parameters {
             let next = remaining.first
             if let next, next.isTrailing,
-               parameter.kind == .viewBuilder || parameter.kind == .unsupportedBuilder || parameter.kind == .action {
+               parameter.kind == .viewBuilder || parameter.kind == .chartBuilder || parameter.kind == .unsupportedBuilder
+                || parameter.kind == .action {
                 result.append(next)
                 remaining = remaining.dropFirst()
             } else if let next, !next.isTrailing, next.label == parameter.label {
@@ -655,7 +674,8 @@ extension Resolver {
         case (.int, .integerLiteral): return 3
         case (.double, .integerLiteral), (.cgFloat, .integerLiteral), (.double, .floatLiteral), (.cgFloat, .floatLiteral): return 2
         case (.bool, .booleanLiteral): return 2
-        case (.viewBuilder, .closure(let closure)): return closure.signature == nil ? 2 : nil
+        case (.viewBuilder, .closure(let closure)), (.chartBuilder, .closure(let closure)): return closure.signature == nil ? 2 : nil
+        case (.plottable, .plottable): return 2
         case (.string, .resolved(let value)): return solver.shallow(value.type) == .string ? 2 : nil
         case (.double, .resolved(let value)), (.cgFloat, .resolved(let value)): return solver.shallow(value.type) == .double ? 2 : nil
         case (.int, .resolved(let value)): return solver.shallow(value.type) == .int ? 2 : nil
@@ -705,10 +725,137 @@ extension Resolver {
 
     private func view(_ api: ViewAPI, receiver: Expr?, _ values: [ViewCallArgument], at: Int32) throws -> Expr {
         var arguments: [Expr?] = receiver.map { [$0] } ?? []
+        var groups: [String: [(label: String?, value: Expr)]] = [:]
         for (parameter, argument) in zip(api.parameters, bound(api, values) ?? []) {
-            arguments.append(try argument.map { try viewArgument($0, parameter: parameter, at: at) })
+            let value = try argument.map { try viewArgument($0, parameter: parameter, at: at) }
+            if let group = parameter.group, let value {
+                groups[group, default: []].append((parameter.label, value))
+            }
+            arguments.append(value)
+        }
+        for (group, members) in groups {
+            try unifyPlotted(members, group: group, at: at)
         }
         return Expr(.view(api: api.id, arguments: arguments), type: .view, position: at)
+    }
+
+    private func unifyPlotted(_ members: [(label: String?, value: Expr)], group: String, at: Int32) throws {
+        let types = members.compactMap { plottedType($0.value) }
+        guard let first = types.first, types.contains(where: { $0 != first }) else { return }
+        let promotable = members.allSatisfy { member in
+            plottedType(member.value) == .double || plottedLiteral(member.value) != nil
+        }
+        if promotable {
+            for member in members {
+                promotePlottedLiteral(member.value)
+            }
+            return
+        }
+        let mismatched = members.first { plottedType($0.value) != first }?.label ?? "value"
+        throw failure(
+            .typeMismatch,
+            at: at,
+            item: "\(mismatched) must have the same type as the other \(group) values",
+            alternative: "plot \(solver.describe(first)) values"
+        )
+    }
+
+    private func plottedLiteral(_ value: Expr) -> Expr? {
+        guard case .view(plottableAPI, let parts) = value.kind, parts.count == 3, let plotted = parts[2] else { return nil }
+        if case .integerLiteral = plotted.kind { return plotted }
+        if case .negate(let operand) = plotted.kind, case .integerLiteral = operand.kind { return plotted }
+        return nil
+    }
+
+    private func promotePlottedLiteral(_ value: Expr) {
+        guard let plotted = plottedLiteral(value), let number = literalNumber(plotted) else { return }
+        plotted.kind = .floatLiteral(number)
+        plotted.type = .double
+    }
+
+    private func plottedType(_ value: Expr) -> TypeRef? {
+        guard case .view(plottableAPI, let parts) = value.kind, parts.count == 3, let plotted = parts[2] else { return nil }
+        return solver.shallow(plotted.type)
+    }
+
+    private func plottableArgument(label: ExprSyntax, value: ExprSyntax, at: Int32) throws -> Expr {
+        let labelAt = position(of: label)
+        let labelKind: Int
+        let labelValue: Expr
+        if let literal = label.as(StringLiteralExprSyntax.self) {
+            if literal.segments.contains(where: { $0.is(ExpressionSegmentSyntax.self) }) {
+                throw failure(.unsupportedSyntax, at: labelAt, item: "interpolated chart label", alternative: "use a string literal or a String variable")
+            }
+            labelKind = 0
+            labelValue = try expression(label, expected: .string)
+        } else {
+            labelKind = 1
+            labelValue = try coerce(try expression(label, expected: .string), to: .string, syntax: label)
+        }
+        let plotted = try expression(value)
+        if solver.isLiteralVariable(plotted.type) {
+            solver.applyLiteralDefaults(from: 0)
+        }
+        switch solver.shallow(plotted.type) {
+        case .int, .double, .string:
+            break
+        default:
+            if solver.isPoisoned(plotted.type) { throw ResolveAbort() }
+            throw failure(
+                .unsupportedType,
+                at: position(of: value),
+                item: "chart value of type \(solver.describe(plotted.type))",
+                alternative: "plot an Int, Double or String"
+            )
+        }
+        if let number = literalNumber(plotted), !(abs(number) <= maximumViewNumber) {
+            throw failure(.wrongArguments, at: position(of: value), item: "view number \(text(of: value)) is beyond the limit of 1e9")
+        }
+        let kind = Expr(.integerLiteral(labelKind, Double(labelKind)), type: .int, position: labelAt)
+        return Expr(.view(api: plottableAPI, arguments: [kind, labelValue, plotted]), type: .view, position: at)
+    }
+
+    private func chartContentExpression(_ syntax: ExprSyntax) throws -> Expr {
+        viewDepth += 1
+        defer { viewDepth -= 1 }
+        let at = position(of: syntax)
+        guard viewDepth <= maximumViewDepth else {
+            throw failure(.unsupportedSyntax, at: at, item: "view expression is nested too deeply")
+        }
+        guard let call = syntax.as(FunctionCallExprSyntax.self) else {
+            throw failure(.unsupportedSyntax, at: at, item: "expression \(text(of: syntax)) in a Chart")
+        }
+        if let member = call.calledExpression.as(MemberAccessExprSyntax.self) {
+            let name = member.declName.baseName.text
+            guard member.declName.argumentNames == nil, let baseSyntax = member.base else {
+                throw failure(.unsupportedSyntax, at: at, item: "chart modifier \(text(of: member))")
+            }
+            let base = try chartContentExpression(baseSyntax)
+            let candidates = importedAPIs("ChartContent.\(name)")
+            guard !candidates.isEmpty else {
+                throw failure(.unsupportedMember, at: at, item: "chart modifier \(name)")
+            }
+            let values = try viewArguments(call, candidates: candidates)
+            let api = try select(candidates, values, item: "\(name) arguments", at: at)
+            return try view(api, receiver: base, values, at: at)
+        }
+        guard let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), callee.argumentNames == nil else {
+            throw failure(.unsupportedSyntax, at: at, item: "expression \(text(of: syntax)) in a Chart")
+        }
+        let name = callee.baseName.text
+        if lookup(name) != nil || globalFunctions[name] != nil || structs[name] != nil || enums[name] != nil {
+            throw failure(.unsupportedSyntax, at: at, item: "\(name) used as chart content", alternative: "use a mark such as BarMark")
+        }
+        if name == "ForEach" {
+            return try forEachView(call, at: at)
+        }
+        let candidates = importedAPIs("\(name).init").filter(\.isChartContent)
+        guard !candidates.isEmpty else {
+            throw failure(.unsupportedSyntax, at: at, item: "\(name) inside a Chart", alternative: "use a mark such as BarMark")
+        }
+        let values = try viewArguments(call, candidates: candidates)
+        let api = try select(candidates, values, item: "\(name) arguments", at: at)
+        return try view(api, receiver: nil, values, at: at)
     }
 
     private func viewArgument(_ argument: ViewCallArgument, parameter: ViewAPIParameter, at: Int32) throws -> Expr {
@@ -724,7 +871,12 @@ extension Resolver {
         case .interpolatedLiteral where kind == .localizedKey:
             return try interpolatedKey(argument.syntax, at: at)
         case .closure(let closure):
+            let wasBuildingChart = isBuildingChart
+            isBuildingChart = kind == .chartBuilder
+            defer { isBuildingChart = wasBuildingChart }
             return Expr(.arrayLiteral(try viewBuilderChildren(closure.statements)), type: .array(.view), position: at)
+        case .plottable(let label, let value):
+            return try plottableArgument(label: label, value: value, at: at)
         case .resolved(let value):
             return value
         default:
@@ -792,6 +944,7 @@ private let maximumViewDepth = 128
 private let interpolationAPI = -1
 private let stringPartAPI = -2
 private let conditionalAPI = -3
+private let plottableAPI = -6
 private let maximumConditions = 64
 private let childViewTypePrefix = "struct:"
 private let shapeStyleColorType = "ShapeStyleColor"
@@ -806,6 +959,7 @@ enum ViewCallValue {
     case closure(ClosureExprSyntax)
     case resolved(Expr)
     case valueMember(base: String?, name: String)
+    case plottable(label: ExprSyntax, value: ExprSyntax)
     case unbridged
 }
 

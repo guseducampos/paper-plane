@@ -360,16 +360,83 @@ func availableDeclarationsAreKept(attribute: String) {
     extension Text {
       public func bold() -> Text
     }
+    public struct PointMark {
+      public init<X, Y>(x: PlottableValue<X>, y: PlottableValue<Y>) where X : Plottable, Y : Plottable
+    }
+    extension PointMark : ChartContent {}
+    extension ChartContent {
+      public func opacity(_ value: Double) -> some ChartContent
+    }
     """))
     let dispatchers = bridge.components(separatedBy: "\n}\n").filter { $0.contains("func render") }
-    #expect(dispatchers.count == 2)
+    #expect(dispatchers.count == 3)
     for dispatcher in dispatchers {
         let cases = dispatcher.split(separator: "\n").filter { $0.contains("case ") }
         #expect(!cases.isEmpty)
-        #expect(cases.allSatisfy { $0.contains("return view") || $0.contains("return text") || $0.contains("return tokens.control(view") })
+        #expect(cases.allSatisfy {
+            $0.contains("return view") || $0.contains("return text") || $0.contains("return tokens.control(view")
+                || $0.contains("return chart")
+        })
     }
     #expect(bridge.contains("@inline(never)\nprivate func view"))
     #expect(bridge.contains("@inline(never)\nprivate func text"))
+    #expect(bridge.contains("@inline(never)\nprivate func chart"))
+}
+
+private let chartInterface = """
+public struct Chart<Content> : View where Content : ChartContent {
+  public init(@ChartContentBuilder content: () -> Content)
+}
+public struct BarMark {
+  public init<X, Y>(xStart: PlottableValue<X>, xEnd: PlottableValue<X>, y: PlottableValue<Y>) where X : Plottable, Y : Plottable
+  public init(x: PlottableValue<some Plottable>, y: Double)
+}
+extension BarMark : ChartContent {}
+public struct BarPlot<Content> {
+  public init(content: () -> Content)
+}
+extension BarPlot : ChartContent where Content : ChartContent {}
+extension ChartContent {
+  public func foregroundStyle<D>(by value: PlottableValue<D>) -> some ChartContent where D : Plottable
+  public func opacity(_ value: Double) -> some View
+}
+extension ChartContent where Self : VectorizedChartContent {
+  public func symbolSize(_ size: CGFloat) -> some ChartContent
+}
+"""
+
+@Test func chartContentIsReadWithItsPlottableGroups() throws {
+    var reader = InterfaceReader()
+    reader.read([chartInterface], modules: ["Charts"])
+    let found = reader.entries
+    #expect(found.allSatisfy { $0.module == "Charts" })
+    let chart = try #require(found.first { $0.owner == "Chart" })
+    #expect(chart.result == .view)
+    #expect(chart.parameters.map(\.kind) == [.chartBuilder])
+    let range = try #require(found.first { $0.owner == "BarMark" && $0.parameters.count == 3 })
+    #expect(range.result == .chartContent)
+    #expect(range.parameters.map(\.kind) == [.plottable, .plottable, .plottable])
+    #expect(range.parameters.map(\.group) == ["X", "X", "Y"])
+    let opaque = try #require(found.first { $0.owner == "BarMark" && $0.parameters.count == 2 })
+    #expect(opaque.parameters.first?.kind == .unsupportedGeneric)
+    #expect(!opaque.isCallable)
+    let byValue = try #require(found.first { $0.owner == "ChartContent" && $0.name == "foregroundStyle" })
+    #expect(byValue.result == .chartContent)
+    #expect(byValue.parameters.first?.group == "D")
+    #expect(!found.contains { $0.owner == "BarPlot" })
+    #expect(!found.contains { $0.name == "opacity" || $0.name == "symbolSize" })
+}
+
+@Test func chartContentOpensEveryPlottableGroupInTheBridge() {
+    var reader = InterfaceReader()
+    reader.read([chartInterface], modules: ["Charts"])
+    let bridge = writeBridge(reader.entries)
+    #expect(bridge.hasPrefix("import Charts\n"))
+    let rangeFunction = bridge.components(separatedBy: "\n}\n").first { $0.contains("BarMark(xStart:") } ?? ""
+    #expect(rangeFunction.components(separatedBy: "return AnyChartContent(").count - 1 == 9)
+    #expect(rangeFunction.contains("xStart: node.plottable(0, as: Int.self), xEnd: node.plottable(1, as: Int.self), y: node.plottable(2, as: Double.self)"))
+    #expect(!rangeFunction.contains("xStart: node.plottable(0, as: Int.self), xEnd: node.plottable(1, as: Double.self)"))
+    #expect(bridge.contains("{ ChartChildren(nodes: node.views(0), tokens: tokens) }"))
 }
 
 @Test func exactlyTheControlsAreDispatchedForDecoration() {

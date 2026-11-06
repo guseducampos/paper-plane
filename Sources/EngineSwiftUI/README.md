@@ -8,6 +8,7 @@ The bridge stage. It turns a `ViewNode` from the VM into real SwiftUI views. It 
 - `DesignTokens`: the host's fonts and colors.
 - `ControlIdentity` and `decorateControl`: a test hook that wraps each control, a view with an action or a binding, so a harness can find it on screen. Without it the bridge returns the control unchanged.
 - `ProgramModel` and `ProgramView`: a live view that sends actions and binding writes through an async closure from the host and re-renders. Events that arrive while a batch runs are queued and handled in order as the next batch, so the view rebuilds once per batch, as SwiftUI evaluates `body` once per frame. `isIdle` says whether anything is still running. It is not published, because a change to it would make SwiftUI walk the whole tree twice per event. A bridged binding shows the latest value written to it until a rebuilt view includes it, so typing during a long rebuild is not lost. It takes closures because `Engine` depends on SwiftSyntax and this target must not.
+- Charts: `renderChartContent`, generated, returns `AnyChartContent` for a chart content node. `ChartChildren` and `SpecialChartContent` draw a chart builder's children, a `ForEach` over rows and conditional branches as chart content, the same way `ChildViews` and `SpecialView` do for views. A plottable node holds whether its label is a localized key or a `String`, the label, and an `Int`, `Double` or `String` value, and `node.plottable(_:as:)` turns it into a `PlottableValue`.
 - `SandboxedContent`: discards URL opens for everything inside it. Without a handler it uses one shared `OpenURLAction`, because a new one on each update counts as an environment change for the whole tree.
 - `ViewNode.sharingUnchangedParts(of:)`: merges a new tree with the old one, reusing every unchanged subtree's storage. The result equals the new tree. `ForEach` rows are matched by id, so inserting a row keeps the rows after it shared.
 
@@ -38,4 +39,5 @@ A bridged control can show a value its node no longer holds: typed text that a l
 
 - `InterpretedView.swift`: the hand-written entry point, `DesignTokens`, `SandboxedContent` and `ChildViews`.
 - `NodeSharing.swift`: reusing unchanged subtrees between renders.
+- `ChartContent.swift`: hand-written chart content: plottable values, `ChartChildren` and `SpecialChartContent`.
 - `Generated/SwiftUIBridge.swift`: generated calls into SwiftUI.

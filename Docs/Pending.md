@@ -51,6 +51,8 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - `.animation` on `Text` uses the `View` overload, where Swift uses the `Equatable` one. They differ in when they animate, so check it once programs have state.
 - `.frame(maxWidth: .infinity)` needs an exception once `.infinity` is bridged.
 
+- Chart series colors from `foregroundStyle(by:)` use Charts' default palette, not `DesignTokens`. A host cannot rebrand them yet, which the design-system rule in `AGENTS.md` asks for.
+
 ## Tools
 
 - `dui bench` ignores how the run ended, and counts one line too many.
@@ -69,6 +71,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - `self.$name` is rejected as an unknown name, with no suggestion to write `$name`.
 - Helper functions and computed properties that return `some View`, `if case` in view builders, and declarations such as `let` inside a view builder.
 - `@unknown default`, which behaves like `default` for the program's own enums.
+- Charts: `Date` and other plottable types besides `Int`, `Double` and `String`, `Chart(data) { item in }` and other content closures with a parameter, `Identifiable` data, interpolated `.value` labels, `chartXScale(domain:)` and other generic chart modifiers, axis content builders, `SectorMark`, and custom `ChartContent` structs.
 - `nil` as a branch of a ternary, as in `flag ? "a" : nil`.
 - `ForEach` over `Identifiable` data, with `$0`, over bindings such as `ForEach($items)`, with ids other than `Int` or `String`, with a key path longer than one step, over a non-literal range without `id:`, and `onDelete` or `onMove`.
 - `Text("\(x, specifier: "%.1f")")` and `Text("on: \(flag)")`, both common, and `Label("a", systemImage: "star")`.

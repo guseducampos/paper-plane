@@ -1,6 +1,6 @@
 # BindingGenerator
 
-Reads Apple's `.swiftinterface` files and writes the engine's SwiftUI API table and bridge. `bindgen` runs it. See the [architecture overview](../../Docs/Architecture.md).
+Reads Apple's `.swiftinterface` files for SwiftUICore, SwiftUI and Charts, and writes the engine's API table and bridge. `bindgen` runs it. See the [architecture overview](../../Docs/Architecture.md).
 
 ## What it builds
 
@@ -15,12 +15,13 @@ Reads Apple's `.swiftinterface` files and writes the engine's SwiftUI API table 
 flowchart LR
     core["SwiftUICore.swiftinterface"] --> reader["InterfaceReader"]
     ui["SwiftUI.swiftinterface"] --> reader
+    charts["Charts.swiftinterface"] --> reader
     reader --> entries["APIEntry list"]
     entries --> table["EngineResolve/Generated/SwiftUIAPI.swift"]
     entries --> bridge["EngineSwiftUI/Generated/SwiftUIBridge.swift"]
 ```
 
-It keeps only `View` modifiers, `Text` methods and initializers of public view types. APIs are not listed by hand: an API appears when its declaration can be read. The exceptions are a short safety list:
+It keeps only `View` modifiers, `Text` methods, initializers of public view types, initializers of non-generic chart content types such as `BarMark`, and `ChartContent` methods that return `some ChartContent`. Each entry records its module, so the resolver can require `import Charts` for Charts APIs. APIs are not listed by hand: an API appears when its declaration can be read. The exceptions are a short safety list:
 
 - `SettingsLink` and `RenameButton` act on the host outside the capability model.
 - `SecureField` would let a program collect a password into its own state, and AutoFill could offer saved ones. Secrets belong to the host, so secure entry needs a host capability.
@@ -36,6 +37,7 @@ Check new view types against `AGENTS.md` Capabilities when argument types widen.
 - **Values:** static properties and payload-free enum cases whose type is the declaring type become value types, such as `Font.title` and `Edge.Set.horizontal`. A parameter of such a type takes an index into a generated switch. A `ShapeStyle` parameter accepts only colors declared in `extension ShapeStyle where Self == Color`, because `.primary` and similar styles are not `Color`.
 - **Actions:** a `() -> Void` parameter of `Button` becomes an action, which the bridge wires to `RenderContext.perform`. Other APIs with actions stay out until each has an interactive program.
 - **Bindings:** a `Binding<Bool>` or `Binding<String>` parameter of `Toggle` or `TextField` becomes a binding, which the bridge builds with `RenderContext.boolBinding` or `stringBinding`. An API with an action or a binding is dispatched through `RenderContext.control`, so a test can decorate it. Other APIs with bindings, such as `.sheet(isPresented:)`, stay out for the same reason as actions.
+- **Charts:** a `@ChartContentBuilder` closure becomes a chart builder, which the bridge fills with `ChartChildren`. A `PlottableValue<X>` parameter whose `X` is a `Plottable` generic becomes a plottable, recording `X` as its group, because Swift requires every value in one group to have the same type. The bridge opens each group at run time: it switches over `String`, `Int` and `Double` for every group and calls the initializer with those types, so an entry with two groups has nine cases. `PlottableValue<some Plottable>` and extensions of `ChartContent` with a `where` clause stay out.
 - **Disfavored overloads:** `@_disfavoredOverload` is recorded, and the resolver ignores those entries when any other overload fits.
 - **Same-type extensions:** `where Label == Text` is callable. Any other same-type extension is kept in the table but not callable, so it can block a match.
 - **Names:** labels and method names starting with `_` are not callable.
