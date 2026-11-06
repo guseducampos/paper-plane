@@ -1100,7 +1100,7 @@ func aPendingBindingValueShowsUntilTheViewCatchesUp() async throws {
         if case .rendered(let view) = await session.handle(events) { return view }
         return nil
     }
-    let context = RenderContext(design: DesignTokens(), perform: { _ in }, write: { model.write($0, $1) }, pendingValue: { model.pendingValue($0) })
+    let context = RenderContext(design: DesignTokens(), owner: RenderOwner(), perform: { _ in }, write: { model.write($0, $1) }, pendingValue: { model.pendingValue($0) })
     let (fieldNode, fieldIndex) = try #require(nodeHoldingStringBinding(first))
     let text = try #require(context.stringBinding(fieldNode, fieldIndex))
     text.wrappedValue = "a"
@@ -1146,7 +1146,7 @@ func aStepAtASharedBindingIsRefused() throws {
 @Test("Bridge bindings read the node and write back their id")
 func bridgeBindingsReadAndWrite() {
     var writes: [String] = []
-    let context = RenderContext(design: DesignTokens(), perform: { _ in }) { id, value in
+    let context = RenderContext(design: DesignTokens(), owner: RenderOwner(), perform: { _ in }) { id, value in
         writes.append("\(id) \(value)")
     }
     let node = ViewNode(api: 0, arguments: [.boolBinding(4, true), .stringBinding(7, "Ada"), .bool(true), nil])

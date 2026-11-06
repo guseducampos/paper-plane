@@ -19,7 +19,7 @@ It then shows the program in a real window off screen, as a host would, and repo
 - **Press to frame median:** a real click on the first button, then the queued event, the sliced run, the rebuild, SwiftUI's update, and a forced draw.
 - **Longest stall:** the longest time the main thread did not return to the run loop over those presses. A person sees this as a freeze.
 
-A view-tree press takes far longer than the engine's rebuild, so most of a UI update is spent in SwiftUI and the bridge. `swift test` also checks these programs against `swiftc` builds of the same source, as `Tests/ConformanceTests/README.md` describes.
+A view-tree press takes far longer than the engine's rebuild, so most of a UI update is spent in SwiftUI and the bridge. Sharing unchanged subtrees between renders, and no longer publishing `isIdle`, took a view-tree press from 737 to 273 ms and its longest stall from 483 to 237 ms; `ui-rows` went from 208 to 127 ms. The view-tree first frame moved from 792 to 874 ms with no first-frame change in this round, which is within the UI noise. `swift test` also checks these programs against `swiftc` builds of the same source, as `Tests/ConformanceTests/README.md` describes.
 
 Run each command five times and take the middle result, because one run is not reliable. Single compile runs moved about 15%, from 3.28 to 3.80 ms, and the middle of five runs about 9%, from 3.33 to 3.63 ms. VM time moved about 4%. Thresholds apply to the middle of five runs.
 
@@ -27,11 +27,11 @@ Run each command five times and take the middle result, because one run is not r
 |---|---|---|---|---|
 | `compile-500-lines.swift` | Parse, resolve and compile | 3.63 ms compile | 15% | 10 ms |
 | `vm-loop-and-recursion.swift` | VM speed: 100 million loop iterations plus `fib(35)` | 1,956 ms run | 5% | None yet |
-| `view-tree.swift` | Building a deep, wide view tree with 2,048 buttons, and rebuilding it after a press | 3.03 ms view, 2.85 ms rebuild | 15% | 16 ms |
-| `view-tree.swift`, UI | The same tree in a window: first frame, press to frame, longest stall | 792 ms, 737 ms, 483 ms | 50% | 16 ms stall |
-| `ui-rows.swift` | 200 rows, each with a toggle and an `if`, under a button and a text field | 0.94 ms view, 0.86 ms rebuild | 15% | 16 ms |
-| `ui-rows.swift`, UI | The same in a window | 105 ms, 208 ms, 135 ms | 50% | 16 ms stall |
-| `ui-long-action.swift`, UI | A button whose action runs 3 million loop steps, sliced so the window stays responsive | 1.9 ms, 57 ms, 10 ms | 50% | 16 ms stall |
+| `view-tree.swift` | Building a deep, wide view tree with 2,048 buttons, and rebuilding it after a press | 3.16 ms view, 2.99 ms rebuild | 15% | 16 ms |
+| `view-tree.swift`, UI | The same tree in a window: first frame, press to frame, longest stall | 874 ms, 273 ms, 237 ms | 50% | 16 ms stall |
+| `ui-rows.swift` | 200 rows, each with a toggle and an `if`, under a button and a text field | 0.97 ms view, 0.86 ms rebuild | 15% | 16 ms |
+| `ui-rows.swift`, UI | The same in a window | 65 ms, 127 ms, 104 ms | 50% | 16 ms stall |
+| `ui-long-action.swift`, UI | A button whose action runs 3 million loop steps, sliced so the window stays responsive | 1.7 ms, 53 ms, 10 ms | 50% | 16 ms stall |
 
 Every baseline is the middle of five runs. UI numbers move more than engine numbers, because SwiftUI, the window server and other apps share the work, so their threshold is wider. `view-tree.swift` gained a counter button at the top, so its press changes state; its view baseline stayed within noise of 3.04 ms. `bench` waits 500 ms after closing each first-frame window, because closing a large tree frees SwiftUI state on the next run-loop turn, and that teardown counted as a 1.6 to 3 s stall in the first press. A result past its threshold is a suspected slowdown. Under heavy machine load, confirm it by building the old commit and alternating runs of both binaries, because load can move a number further than the threshold. When a round makes a real change to a number, update the baseline in the same commit and say why it moved.
 

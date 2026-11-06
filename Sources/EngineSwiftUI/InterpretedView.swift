@@ -2,7 +2,7 @@ import EngineVM
 import Foundation
 import SwiftUI
 
-public struct DesignTokens: Sendable {
+public struct DesignTokens: Sendable, Equatable {
     public var fonts: [String: Font]
     public var colors: [String: Color]
 
@@ -20,8 +20,11 @@ public struct DesignTokens: Sendable {
     }
 }
 
-struct RenderContext {
+final class RenderOwner {}
+
+struct RenderContext: Equatable {
     let design: DesignTokens
+    let owner: AnyObject
     let perform: @MainActor (Int) -> Void
     let write: @MainActor (Int, ViewArgument) -> Void
     var pendingValue: @MainActor (Int) -> ViewArgument? = { _ in nil }
@@ -63,6 +66,10 @@ struct RenderContext {
         )
     }
 
+    static func == (lhs: RenderContext, rhs: RenderContext) -> Bool {
+        lhs.owner === rhs.owner && lhs.design == rhs.design
+    }
+
     func font(_ name: String) -> Font? {
         design.font(name)
     }
@@ -84,9 +91,30 @@ public struct InterpretedView: View {
         pendingValue: @escaping @MainActor (Int) -> ViewArgument? = { _ in nil },
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil
     ) {
+        self.init(
+            node: node,
+            owner: RenderOwner(),
+            tokens: tokens,
+            perform: perform,
+            write: write,
+            pendingValue: pendingValue,
+            decorateControl: decorateControl
+        )
+    }
+
+    init(
+        node: ViewNode,
+        owner: AnyObject,
+        tokens: DesignTokens,
+        perform: @escaping @MainActor (Int) -> Void,
+        write: @escaping @MainActor (Int, ViewArgument) -> Void,
+        pendingValue: @escaping @MainActor (Int) -> ViewArgument?,
+        decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
+    ) {
         self.node = node
         self.tokens = RenderContext(
             design: tokens,
+            owner: owner,
             perform: perform,
             write: write,
             pendingValue: pendingValue,
@@ -102,7 +130,7 @@ public struct InterpretedView: View {
 @MainActor
 public final class ProgramModel: ObservableObject {
     @Published public private(set) var node: ViewNode?
-    @Published public private(set) var isIdle = true
+    public private(set) var isIdle = true
     private let handleEvents: @MainActor ([ProgramEvent]) async -> ViewNode?
     private var pendingEvents: [ProgramEvent] = []
     private var pendingWrites: [Int: (value: ViewArgument, sequence: Int)] = [:]
@@ -123,6 +151,17 @@ public final class ProgramModel: ObservableObject {
         enqueue(.write(binding, value))
     }
 
+    private func publish(_ updated: ViewNode) {
+        guard let node else {
+            node = updated
+            return
+        }
+        let (shared, isUnchanged) = updated.sharingUnchangedParts(of: node)
+        if !isUnchanged {
+            self.node = shared
+        }
+    }
+
     public func pendingValue(_ binding: Int) -> ViewArgument? {
         pendingWrites[binding]?.value
     }
@@ -141,8 +180,8 @@ public final class ProgramModel: ObservableObject {
             pendingEvents = []
             let updated = await handleEvents(batch)
             pendingWrites = pendingWrites.filter { $0.value.sequence > lastSequenceInBatch }
-            if let updated, updated != node {
-                node = updated
+            if let updated {
+                publish(updated)
             }
         }
         isIdle = true
@@ -168,6 +207,7 @@ public struct ProgramView: View {
         if let node = model.node {
             InterpretedView(
                 node: node,
+                owner: model,
                 tokens: tokens,
                 perform: { model.perform($0) },
                 write: { model.write($0, $1) },
@@ -179,23 +219,31 @@ public struct ProgramView: View {
 }
 
 public struct SandboxedContent<Content: View>: View {
-    private let onBlockedLink: @MainActor (URL) -> Void
+    private let openURL: OpenURLAction
     private let content: Content
 
-    public init(onBlockedLink: @escaping @MainActor (URL) -> Void = { _ in }, @ViewBuilder content: () -> Content) {
-        self.onBlockedLink = onBlockedLink
+    public init(@ViewBuilder content: () -> Content) {
+        openURL = discardingOpenURL
+        self.content = content()
+    }
+
+    public init(onBlockedLink: @escaping @MainActor (URL) -> Void, @ViewBuilder content: () -> Content) {
+        openURL = OpenURLAction { url in
+            onBlockedLink(url)
+            return .discarded
+        }
         self.content = content()
     }
 
     public var body: some View {
-        content.environment(\.openURL, OpenURLAction { url in
-            onBlockedLink(url)
-            return .discarded
-        })
+        content.environment(\.openURL, openURL)
     }
 }
 
-struct NodeView: View {
+@MainActor
+private let discardingOpenURL = OpenURLAction { _ in .discarded }
+
+struct NodeView: View, Equatable {
     let node: ViewNode
     let tokens: RenderContext
 

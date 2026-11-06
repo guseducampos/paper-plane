@@ -1,4 +1,8 @@
+import Combine
+import Engine
+import EngineBytecode
 import EngineHarness
+import EngineSwiftUI
 import Foundation
 import Testing
 import ViewSnapshot
@@ -52,15 +56,15 @@ let uiBudgets = [
         file: "ui-rows.swift",
         steps: [.press(0), .type(0, text: "hello"), .toggle(1, to: true)],
         frameRatio: 3,
-        stepRatio: 10,
+        stepRatio: 5,
         stall: .milliseconds(400)
     ),
     UIBudget(
         file: "view-tree.swift",
         steps: [.press(0), .press(0)],
         frameRatio: 3,
-        stepRatio: 30,
-        stall: .milliseconds(1500)
+        stepRatio: 6,
+        stall: .milliseconds(600)
     ),
     UIBudget(
         file: "ui-long-action.swift",
@@ -228,4 +232,109 @@ func stepJSONEscapesControlCharacters() throws {
     let json = stepsJSON([.type(0, text: "a\u{7F}\n\"")])
     let decoded = try JSONDecoder().decode([InteractionStep].self, from: Data(json.utf8))
     #expect(decoded == [.type(0, text: "a\u{7F}\n\"")])
+}
+
+private func text(_ value: String) -> ViewNode {
+    ViewNode(api: 1, arguments: [.string(value)])
+}
+
+private func row(_ id: ViewArgument, _ content: [ViewNode]) -> ViewNode {
+    ViewNode(api: forEachElementAPI, arguments: [id, .views(content)])
+}
+
+private func list(_ rows: [ViewNode]) -> ViewNode {
+    ViewNode(api: forEachViewAPI, arguments: [.views(rows)])
+}
+
+private func stack(_ children: [ViewNode]) -> ViewNode {
+    ViewNode(api: 2, arguments: [.int(0), .views(children)])
+}
+
+private func storage(_ node: ViewNode) -> UnsafeRawPointer? {
+    node.arguments.withUnsafeBufferPointer { $0.baseAddress.map(UnsafeRawPointer.init) }
+}
+
+let sharingCases: [(String, ViewNode, ViewNode)] = [
+    ("same tree", stack([text("a"), text("b")]), stack([text("a"), text("b")])),
+    ("changed leaf", stack([text("a"), text("b")]), stack([text("a"), text("c")])),
+    ("added child", stack([text("a")]), stack([text("a"), text("b")])),
+    ("removed child", stack([text("a"), text("b")]), stack([text("b")])),
+    ("different api", stack([text("a")]), text("a")),
+    ("row inserted first", list([row(.int(1), [text("a")]), row(.int(2), [text("b")])]),
+     list([row(.int(0), [text("z")]), row(.int(1), [text("a")]), row(.int(2), [text("b")])])),
+    ("rows swapped", list([row(.int(1), [text("a")]), row(.int(2), [text("b")])]),
+     list([row(.int(2), [text("b")]), row(.int(1), [text("a")])])),
+    ("duplicate ids", list([row(.string("x"), [text("a")]), row(.string("x"), [text("b")])]),
+     list([row(.string("x"), [text("b")]), row(.string("x"), [text("b")])])),
+    ("row content changed", list([row(.int(1), [text("a")])]), list([row(.int(1), [text("b")])])),
+]
+
+@Test("Sharing unchanged parts keeps the new tree's value", arguments: sharingCases.indices)
+func sharingKeepsTheNewValue(index: Int) {
+    let (_, old, new) = sharingCases[index]
+    let (shared, isUnchanged) = new.sharingUnchangedParts(of: old)
+    #expect(shared == new)
+    #expect(isUnchanged == (new == old))
+}
+
+@Test("An unchanged subtree reuses the old storage")
+func anUnchangedSubtreeReusesTheOldStorage() throws {
+    let kept = stack([text("a"), text("b")])
+    let old = stack([kept, text("old")])
+    let new = stack([stack([text("a"), text("b")]), text("new")])
+    let (shared, isUnchanged) = new.sharingUnchangedParts(of: old)
+    #expect(!isUnchanged)
+    guard case .views(let children)? = shared.arguments[1] else {
+        Issue.record("expected children")
+        return
+    }
+    #expect(storage(children[0]) == storage(kept))
+    #expect(storage(children[1]) != storage(old))
+    let rows = list([row(.int(1), [text("a")]), row(.int(2), [text("b")])])
+    let inserted = list([row(.int(0), [text("z")]), row(.int(1), [text("a")]), row(.int(2), [text("b")])])
+    guard case .views(let oldRows)? = rows.arguments[0],
+          case .views(let newRows)? = inserted.sharingUnchangedParts(of: rows).node.arguments[0] else {
+        Issue.record("expected rows")
+        return
+    }
+    #expect(storage(newRows[1]) == storage(oldRows[0]))
+    #expect(storage(newRows[2]) == storage(oldRows[1]))
+}
+
+@MainActor
+@Test("An event that changes nothing does not notify the view")
+func anEventThatChangesNothingDoesNotNotify() async throws {
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        var body: some View {
+            Button("Nothing") {}
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("engine rejected the program")
+        return
+    }
+    let session = ProgramSession(compiled)
+    guard case .rendered(let first) = session.outcome, let action = EngineControls.actionID(at: 0, in: first) else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    let model = ProgramModel(node: first) { events in
+        if case .rendered(let view) = await session.handle(events) { return view }
+        return nil
+    }
+    var notifications = 0
+    let subscription = model.objectWillChange.sink { notifications += 1 }
+    model.perform(action)
+    let deadline = ContinuousClock.now + .seconds(60)
+    while !model.isIdle, ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(5))
+    }
+    subscription.cancel()
+    #expect(model.isIdle)
+    #expect(notifications == 0)
+    #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }

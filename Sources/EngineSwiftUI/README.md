@@ -7,8 +7,9 @@ The bridge stage. It turns a `ViewNode` from the VM into real SwiftUI views. It 
 - `InterpretedView`: a SwiftUI `View` that renders one `ViewNode`.
 - `DesignTokens`: the host's fonts and colors.
 - `ControlIdentity` and `decorateControl`: a test hook that wraps each control, a view with an action or a binding, so a harness can find it on screen. Without it the bridge returns the control unchanged.
-- `ProgramModel` and `ProgramView`: a live view that sends actions and binding writes through an async closure from the host and re-renders. Events that arrive while a batch runs are queued and handled in order as the next batch, so the view rebuilds once per batch, as SwiftUI evaluates `body` once per frame. `isIdle`, which is published, says whether anything is still running. A bridged binding shows the latest value written to it until a rebuilt view includes it, so typing during a long rebuild is not lost. It takes closures because `Engine` depends on SwiftSyntax and this target must not.
-- `SandboxedContent`: discards URL opens for everything inside it.
+- `ProgramModel` and `ProgramView`: a live view that sends actions and binding writes through an async closure from the host and re-renders. Events that arrive while a batch runs are queued and handled in order as the next batch, so the view rebuilds once per batch, as SwiftUI evaluates `body` once per frame. `isIdle` says whether anything is still running. It is not published, because a change to it would make SwiftUI walk the whole tree twice per event. A bridged binding shows the latest value written to it until a rebuilt view includes it, so typing during a long rebuild is not lost. It takes closures because `Engine` depends on SwiftSyntax and this target must not.
+- `SandboxedContent`: discards URL opens for everything inside it. Without a handler it uses one shared `OpenURLAction`, because a new one on each update counts as an environment change for the whole tree.
+- `ViewNode.sharingUnchangedParts(of:)`: merges a new tree with the old one, reusing every unchanged subtree's storage. The result equals the new tree. `ForEach` rows are matched by id, so inserting a row keeps the rows after it shared.
 
 ## How it works
 
@@ -29,9 +30,10 @@ Generated views pass through `AnyView`, which is simpler than a type with hundre
 
 Fonts and colors go through `DesignTokens`, so a host can pass its brand to `InterpretedView` and a generated program stays brand-neutral. A token replaces the SDK value of the same name, such as `title` or `red`, and a missing token leaves that value unchanged.
 
-SwiftUI still does all layout and drawing. `ProgramModel` replaces the whole tree after each batch, and SwiftUI diffs it.
+SwiftUI still does all layout and drawing. After each batch, `ProgramModel` merges the new tree with the old one and publishes it only if something changed. Each child is a `NodeView`, whose fields are `Equatable`, so SwiftUI compares them with `==`. A shared subtree compares equal in constant time, because arrays with the same storage are equal without a walk, so SwiftUI skips its `body`. Do not wrap children in `.equatable()`: `EquatableView` hides a child's structure from its container, which changed `Grid` rows and empty children in rendered programs. Two render contexts are equal when they come from the same owner, the `ProgramModel` for `ProgramView` and a fresh object for each `InterpretedView` built by hand, and have equal design tokens.
 
 ## Files
 
 - `InterpretedView.swift`: the hand-written entry point, `DesignTokens`, `SandboxedContent` and `ChildViews`.
+- `NodeSharing.swift`: reusing unchanged subtrees between renders.
 - `Generated/SwiftUIBridge.swift`: generated calls into SwiftUI.
