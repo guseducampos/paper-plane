@@ -76,7 +76,7 @@ extension ViewNode {
         return (shared, same)
     }
 
-    func boundValue(_ id: Int) -> ViewArgument? {
+    public func boundValue(_ id: Int) -> ViewArgument? {
         for argument in arguments {
             switch argument {
             case .boolBinding(id, let value)?: return .bool(value)

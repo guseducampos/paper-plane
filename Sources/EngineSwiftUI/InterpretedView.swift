@@ -166,6 +166,11 @@ public final class ProgramModel: ObservableObject {
         }
     }
 
+    private func isStale(_ binding: Int, written: ViewArgument, before previous: ViewNode?) -> Bool {
+        guard let bound = node?.boundValue(binding), bound != written else { return false }
+        return previous?.boundValue(binding) == bound
+    }
+
     public func pendingValue(_ binding: Int) -> ViewArgument? {
         pendingWrites[binding]?.value
     }
@@ -185,10 +190,11 @@ public final class ProgramModel: ObservableObject {
             let updated = await handleEvents(batch)
             let settled = pendingWrites.filter { $0.value.sequence <= lastSequenceInBatch }
             pendingWrites = pendingWrites.filter { $0.value.sequence > lastSequenceInBatch }
+            let previous = node
             if let updated {
                 publish(updated)
             }
-            if let node, settled.contains(where: { write in node.boundValue(write.key).map { $0 != write.value.value } ?? false }) {
+            if settled.contains(where: { isStale($0.key, written: $0.value.value, before: previous) }) {
                 epoch += 1
             }
         }

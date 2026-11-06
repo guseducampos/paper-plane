@@ -8,6 +8,22 @@ public enum ViewArgument: Sendable, Equatable {
     case action(Int)
     case boolBinding(Int, Bool)
     case stringBinding(Int, String)
+
+    public static func == (lhs: ViewArgument, rhs: ViewArgument) -> Bool {
+        switch (lhs, rhs) {
+        case (.double(let left), .double(let right)): left.bitPattern == right.bitPattern
+        case (.int(let left), .int(let right)): left == right
+        case (.bool(let left), .bool(let right)): left == right
+        case (.string(let left), .string(let right)): left.utf8.elementsEqual(right.utf8)
+        case (.view(let left), .view(let right)): left == right
+        case (.views(let left), .views(let right)): left == right
+        case (.action(let left), .action(let right)): left == right
+        case (.boolBinding(let leftID, let left), .boolBinding(let rightID, let right)): leftID == rightID && left == right
+        case (.stringBinding(let leftID, let left), .stringBinding(let rightID, let right)):
+            leftID == rightID && left.utf8.elementsEqual(right.utf8)
+        default: false
+        }
+    }
 }
 
 public struct ViewNode: Sendable, Equatable {

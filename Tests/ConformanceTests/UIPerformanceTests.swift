@@ -389,3 +389,62 @@ func checkFieldClearedInTheSameBatch() async throws {
 private func first(_ live: LiveProgram) -> ViewNode {
     live.model.node ?? ViewNode(api: 0, arguments: [])
 }
+
+@MainActor
+private func clearedFieldModel() throws -> (ProgramSession, ProgramModel, field: Int, clear: Int)? {
+    guard case .compiled(let compiled) = compileProgram(source: clearedFieldProgram) else { return nil }
+    let session = ProgramSession(compiled)
+    guard case .rendered(let first) = session.outcome,
+          let field = EngineControls.binding(at: 0, in: first)?.id,
+          let clear = EngineControls.actionID(at: 0, in: first) else { return nil }
+    let model = ProgramModel(node: first) { events in
+        if case .rendered(let view) = await session.handle(events) { return view }
+        return nil
+    }
+    return (session, model, field, clear)
+}
+
+@MainActor
+private func waitForIdle(_ model: ProgramModel) async throws {
+    let deadline = ContinuousClock.now + .seconds(60)
+    while !model.isIdle, ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(5))
+    }
+}
+
+@MainActor
+@Test("A write reset in the same batch redraws once, and a kept write does not")
+func aWriteResetInTheSameBatchRedraws() async throws {
+    let (session, model, field, clear) = try #require(try clearedFieldModel())
+    model.write(field, .string("abc"))
+    try await waitForIdle(model)
+    #expect(model.epoch == 0)
+    #expect(model.node.flatMap { $0.boundValue(field) } == .string("abc"))
+    model.write(field, .string("abcd"))
+    model.perform(clear)
+    try await waitForIdle(model)
+    #expect(model.epoch == 0, "the field's node changed, so it redraws without the epoch")
+    model.write(field, .string("x"))
+    model.perform(clear)
+    try await waitForIdle(model)
+    #expect(model.epoch == 1)
+    #expect(model.node.flatMap { $0.boundValue(field) } == .string(""))
+    #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test("A value Swift calls equal but draws differently is never merged away", arguments: [
+    (ViewArgument.double(0.0), ViewArgument.double(-0.0)),
+    (.string("e\u{301}"), .string("\u{e9}")),
+    (.stringBinding(1, "e\u{301}"), .stringBinding(1, "\u{e9}")),
+])
+func aValueThatDrawsDifferentlyIsNeverMergedAway(old: ViewArgument, new: ViewArgument) {
+    let before = stack([ViewNode(api: 1, arguments: [old]), text("same")])
+    let after = stack([ViewNode(api: 1, arguments: [new]), text("other")])
+    let (shared, _) = after.sharingUnchangedParts(of: before)
+    guard case .views(let children)? = shared.arguments[1] else {
+        Issue.record("expected children")
+        return
+    }
+    let kept = children[0].arguments[0].map { Array("\($0)".utf8) }
+    #expect(kept == Array("\(new)".utf8))
+}
