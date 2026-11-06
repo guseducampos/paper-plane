@@ -32,5 +32,6 @@
   {"file": "foreach-rows-keep-their-state.swift", "steps": [3, 3, 0, 1]},
   {"file": "foreach-buttons-capture-the-element.swift", "steps": [1, 2, 0]},
   {"file": "switch-case-change-resets-child-state.swift", "steps": [1, 1, 0, 0, 1]},
-  {"file": "if-let-keeps-child-state-when-the-value-changes.swift", "steps": [1, 1, 0, 0, 0, 1]}
+  {"file": "if-let-keeps-child-state-when-the-value-changes.swift", "steps": [1, 1, 0, 0, 0, 1]},
+  {"file": "actions-capture-branch-bindings.swift", "steps": [0, 1]}
 ]

@@ -1886,7 +1886,7 @@
   {
     "file": "view-switches-nested-past-the-depth-limit.swift",
     "code": "unsupportedSyntax",
-    "line": 432,
+    "line": 535,
     "swiftcAccepts": true
   },
   {

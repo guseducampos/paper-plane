@@ -68,6 +68,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Controls with a generic or other binding, such as `Slider`, `Stepper`, `Picker`, `DatePicker` and `TextField(value:format:)`, modifiers that take a binding, such as `.sheet(isPresented:)`, and bindings that are not `$state`, such as `.constant(true)` and `$item.done`.
 - `self.$name` is rejected as an unknown name, with no suggestion to write `$name`.
 - Helper functions and computed properties that return `some View`, `if case` in view builders, and declarations such as `let` inside a view builder.
+- `@unknown default`, which behaves like `default` for the program's own enums.
 - `nil` as a branch of a ternary, as in `flag ? "a" : nil`.
 - `ForEach` over `Identifiable` data, with `$0`, over bindings such as `ForEach($items)`, with ids other than `Int` or `String`, with a key path longer than one step, over a non-literal range without `id:`, and `onDelete` or `onMove`.
 - `Text("\(x, specifier: "%.1f")")` and `Text("on: \(flag)")`, both common, and `Label("a", systemImage: "star")`.

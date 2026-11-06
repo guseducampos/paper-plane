@@ -228,7 +228,7 @@ extension Resolver {
         guard count > 0 else {
             throw failure(.unsupportedSyntax, at: at, item: "switch with no cases in a view builder")
         }
-        let depth = 1 + branchBits(0, of: count).count
+        let depth = max(1, branchBits(0, of: count).count)
         defer { viewDepth -= depth }
         viewDepth += depth - 1
         try enterNestedView(at: at)
