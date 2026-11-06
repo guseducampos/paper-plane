@@ -65,22 +65,18 @@ public struct ControlKey: Sendable, Hashable {
 }
 
 @MainActor
-public enum ControlFrames {
-    public private(set) static var frames: [ControlKey: CGRect] = [:]
-    private static var nextNumbers: [ControlKind: Int] = [:]
-    private static var freeNumbers: [ControlKind: Set<Int>] = [:]
+public final class ControlFrames {
+    public private(set) var frames: [ControlKey: CGRect] = [:]
+    private var nextNumbers: [ControlKind: Int] = [:]
+    private var freeNumbers: [ControlKind: Set<Int>] = [:]
 
-    static func reset() {
-        frames = [:]
-        nextNumbers = [:]
-        freeNumbers = [:]
-    }
+    public init() {}
 
-    static func record(_ frame: CGRect, for key: ControlKey) {
+    func record(_ frame: CGRect, for key: ControlKey) {
         frames[key] = frame
     }
 
-    static func claimNumber(_ kind: ControlKind) -> Int {
+    func claimNumber(_ kind: ControlKind) -> Int {
         if let free = freeNumbers[kind]?.min() {
             freeNumbers[kind]?.remove(free)
             return free
@@ -90,14 +86,19 @@ public enum ControlFrames {
         return number
     }
 
-    static func release(_ key: ControlKey) {
+    func release(_ key: ControlKey) {
         frames[key] = nil
         freeNumbers[key.kind, default: []].insert(key.number)
     }
 }
 
+extension EnvironmentValues {
+    @Entry public var controlFrames: ControlFrames? = nil
+}
+
 public struct FrameReporter: View {
     private let key: ControlKey
+    @Environment(\.controlFrames) private var frames
 
     public init(_ key: ControlKey) {
         self.key = key
@@ -105,7 +106,7 @@ public struct FrameReporter: View {
 
     public var body: some View {
         GeometryReader { proxy in
-            let _ = ControlFrames.record(proxy.frame(in: .global), for: key)
+            let _ = frames?.record(proxy.frame(in: .global), for: key)
             Color.clear
         }
     }
@@ -120,15 +121,15 @@ final class RecordedSlot {
         self.kind = kind
     }
 
-    var key: ControlKey {
+    func key(in frames: ControlFrames?) -> ControlKey {
         if let number { return ControlKey(kind: kind, number: number) }
-        let claimed = ControlFrames.claimNumber(kind)
+        let claimed = frames?.claimNumber(kind) ?? 0
         number = claimed
         return ControlKey(kind: kind, number: claimed)
     }
 
-    func release() {
-        ControlFrames.release(key)
+    func release(from frames: ControlFrames?) {
+        frames?.release(key(in: frames))
     }
 }
 
@@ -235,6 +236,7 @@ extension RecordingTextField where Label == Text {
 private struct RecordedControl: View {
     let content: AnyView
     @State private var slot: RecordedSlot
+    @Environment(\.controlFrames) private var frames
 
     init(kind: ControlKind, content: some View) {
         self.content = AnyView(content)
@@ -243,8 +245,8 @@ private struct RecordedControl: View {
 
     var body: some View {
         content
-            .background(FrameReporter(slot.key))
-            .onDisappear { slot.release() }
+            .background(FrameReporter(slot.key(in: frames)))
+            .onDisappear { slot.release(from: frames) }
     }
 }
 
@@ -255,22 +257,25 @@ private let deleteKeyCode: UInt16 = 51
 public final class LiveSnapshot {
     private let host: NSHostingView<AnyView>
     private let window: NSWindow
-    private let locate: (InteractionStep) -> CGRect?
+    private let frames = ControlFrames()
+    private let locate: (InteractionStep, ControlFrames) -> CGRect?
 
     public convenience init(_ view: some View) {
-        self.init(view) { step in
+        self.init(view) { step, frames in
             switch step {
-            case .press(let number): ControlFrames.frames[ControlKey(kind: .action, number: number)]
-            case .toggle(let number, _), .type(let number, _): ControlFrames.frames[ControlKey(kind: .binding, number: number)]
+            case .press(let number): frames.frames[ControlKey(kind: .action, number: number)]
+            case .toggle(let number, _), .type(let number, _): frames.frames[ControlKey(kind: .binding, number: number)]
             }
         }
     }
 
-    public init(_ view: some View, locate: @escaping (InteractionStep) -> CGRect?) {
+    public init(_ view: some View, locate: @escaping (InteractionStep, ControlFrames) -> CGRect?) {
         let application = NSApplication.shared
         application.setActivationPolicy(.accessory)
-        ControlFrames.reset()
-        let framed = view.environment(\.colorScheme, .light).background(Color.white)
+        let framed = view
+            .environment(\.controlFrames, frames)
+            .environment(\.colorScheme, .light)
+            .background(Color.white)
         host = NSHostingView(rootView: AnyView(framed))
         host.appearance = NSAppearance(named: .aqua)
         self.locate = locate
@@ -287,7 +292,7 @@ public final class LiveSnapshot {
 
     public func perform(_ step: InteractionStep) -> Bool {
         settle()
-        guard let frame = locate(step) else { return false }
+        guard let frame = locate(step, frames) else { return false }
         switch step {
         case .press:
             click(at: CGPoint(x: frame.midX, y: frame.midY))
@@ -355,7 +360,7 @@ public final class LiveSnapshot {
         return bitmap.representation(using: .png, properties: [:])
     }
 
-    public func settle() {
+    private func settle() {
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
         let fitting = host.fittingSize
         let size = CGSize(width: max(fitting.width.rounded(.up), 1), height: max(fitting.height.rounded(.up), 1))

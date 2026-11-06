@@ -372,6 +372,32 @@ func availableDeclarationsAreKept(attribute: String) {
     #expect(bridge.contains("@inline(never)\nprivate func text"))
 }
 
+@Test func exactlyTheControlsAreDispatchedForDecoration() {
+    var reader = InterfaceReader()
+    reader.read(["""
+    public struct Button<Label> : View where Label : View {
+      public init(action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label)
+    }
+    public struct Toggle<Label> : View where Label : View {
+      public init(isOn: Binding<Bool>, @ViewBuilder label: () -> Label)
+    }
+    public struct VStack<Content> : View where Content : View {
+      public init(spacing: CGFloat? = nil, @ViewBuilder content: () -> Content)
+    }
+    extension View {
+      public func padding(_ length: CGFloat) -> some View
+    }
+    """])
+    let bridge = writeBridge(reader.entries)
+    for (index, entry) in reader.entries.enumerated() where entry.isCallable && entry.result == .view {
+        let isControl = entry.owner == "Button" || entry.owner == "Toggle"
+        let wrapped = bridge.contains("case \(index): return tokens.control(view\(index)(node, tokens), node)")
+        let plain = bridge.contains("case \(index): return view\(index)(node, tokens)")
+        #expect(wrapped == isControl, "\(entry.owner).\(entry.name)")
+        #expect(plain == !isControl, "\(entry.owner).\(entry.name)")
+    }
+}
+
 @Test func onlyControlsTakeBindings() {
     var reader = InterfaceReader()
     reader.read(["""

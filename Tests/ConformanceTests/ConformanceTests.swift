@@ -751,13 +751,12 @@ private func actionID(at position: Int, in root: ViewNode) -> Int? {
     return position < ids.count ? ids[position] : nil
 }
 
-private func binding(at position: Int, in root: ViewNode) -> (id: Int, isBool: Bool)? {
-    var ids: [(id: Int, isBool: Bool)] = []
+private func bindingArguments(in root: ViewNode) -> [ViewArgument] {
+    var found: [ViewArgument] = []
     func visit(_ node: ViewNode) {
         for argument in node.arguments {
             switch argument {
-            case .boolBinding(let id, _)?: ids.append((id, true))
-            case .stringBinding(let id, _)?: ids.append((id, false))
+            case .boolBinding?, .stringBinding?: found.append(argument!)
             case .view(let child)?: visit(child)
             case .views(let children)?: children.forEach(visit)
             default: break
@@ -765,7 +764,37 @@ private func binding(at position: Int, in root: ViewNode) -> (id: Int, isBool: B
         }
     }
     visit(root)
-    return position < ids.count ? ids[position] : nil
+    return found
+}
+
+private func binding(at position: Int, in root: ViewNode) -> (id: Int, isBool: Bool, isUnique: Bool)? {
+    let arguments = bindingArguments(in: root)
+    guard position < arguments.count else { return nil }
+    let ids = arguments.map { argument -> Int in
+        switch argument {
+        case .boolBinding(let id, _), .stringBinding(let id, _): id
+        default: -1
+        }
+    }
+    let id = ids[position]
+    if case .boolBinding = arguments[position] {
+        return (id, true, ids.filter { $0 == id }.count == 1)
+    }
+    return (id, false, ids.filter { $0 == id }.count == 1)
+}
+
+private func boundValue(after step: InteractionStep, in root: ViewNode) -> Bool? {
+    let arguments = bindingArguments(in: root)
+    switch step {
+    case .press:
+        return nil
+    case .toggle(let position, let value):
+        guard position < arguments.count, case .boolBinding(_, let current) = arguments[position] else { return false }
+        return current == value
+    case .type(let position, let text):
+        guard position < arguments.count, case .stringBinding(_, let current) = arguments[position] else { return false }
+        return current == text
+    }
 }
 
 @MainActor
@@ -796,24 +825,27 @@ func interactiveProgramMatchesSwiftc(interaction: Interaction) async throws {
         let kind: ControlKind = identity.isAction ? .action : .binding
         return AnyView(control.background(FrameReporter(ControlKey(kind: kind, number: identity.id))))
     }
-    let live = LiveSnapshot(view) { step in
+    let live = LiveSnapshot(view) { step, frames in
         guard let node = model.node else { return nil }
         switch step {
         case .press(let position):
-            return actionID(at: position, in: node).flatMap { ControlFrames.frames[ControlKey(kind: .action, number: $0)] }
+            return actionID(at: position, in: node).flatMap { frames.frames[ControlKey(kind: .action, number: $0)] }
         case .toggle(let position, _):
-            guard let binding = binding(at: position, in: node), binding.isBool else { return nil }
-            return ControlFrames.frames[ControlKey(kind: .binding, number: binding.id)]
+            guard let binding = binding(at: position, in: node), binding.isBool, binding.isUnique else { return nil }
+            return frames.frames[ControlKey(kind: .binding, number: binding.id)]
         case .type(let position, _):
-            guard let binding = binding(at: position, in: node), !binding.isBool else { return nil }
-            return ControlFrames.frames[ControlKey(kind: .binding, number: binding.id)]
+            guard let binding = binding(at: position, in: node), !binding.isBool, binding.isUnique else { return nil }
+            return frames.frames[ControlKey(kind: .binding, number: binding.id)]
         }
     }
     defer { live.finish() }
     var images = [live.image()]
     for step in interaction.steps {
-        #expect(live.perform(step))
+        #expect(live.perform(step), "step \(step) found no control")
         #expect(await waitUntilIdle(model))
+        if let reached = model.node.flatMap({ boundValue(after: step, in: $0) }) {
+            #expect(reached, "step \(step) did not reach its value")
+        }
         images.append(live.image())
     }
     for (index, image) in images.enumerated() {
