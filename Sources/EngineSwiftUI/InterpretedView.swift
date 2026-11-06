@@ -205,13 +205,18 @@ struct NodeView: View {
 }
 
 private let conditionalAPI = -3
+private let forEachAPI = -4
 
 struct SpecialView: View {
     let node: ViewNode
     let tokens: RenderContext
 
     var body: some View {
-        if node.api != conditionalAPI {
+        if node.api == forEachAPI {
+            ForEach(node.views(0), id: \.elementID) { row in
+                ChildViews(nodes: row.views(1), tokens: tokens)
+            }
+        } else if node.api != conditionalAPI {
             renderText(node, tokens)
         } else if node.int(0) == 0 {
             ChildViews(nodes: node.views(1), tokens: tokens)
@@ -287,5 +292,19 @@ extension ViewNode {
             }
         }
         return nil
+    }
+}
+
+enum ElementID: Hashable {
+    case number(Int)
+    case text(String)
+    case missing
+}
+
+extension ViewNode {
+    var elementID: ElementID {
+        if let number = int(0) { return .number(number) }
+        if let text = string(0) { return .text(text) }
+        return .missing
     }
 }

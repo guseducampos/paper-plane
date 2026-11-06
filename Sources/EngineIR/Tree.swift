@@ -133,6 +133,19 @@ public indirect enum ExprKind {
     case stateValue(Expr)
     case stateSlot(index: Int, defaultValue: Expr)
     case viewScope(site: Int, Expr)
+    case forEachViews(element: Variable, source: ForEachSource, id: Expr, body: [Expr])
+}
+
+public enum ForEachSource {
+    case array(Expr)
+    case range(lower: Expr, upper: Expr, inclusive: Bool)
+
+    public var expressions: [Expr] {
+        switch self {
+        case .array(let value): [value]
+        case .range(let lower, let upper, _): [lower, upper]
+        }
+    }
 }
 
 public final class Expr {

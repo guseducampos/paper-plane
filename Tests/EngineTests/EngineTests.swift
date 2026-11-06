@@ -1133,6 +1133,158 @@ func handledEventsMatchUnslicedOnes(stepQuantum: Int) async throws {
     _ = whole.close()
 }
 
+private let forEachProgram = """
+import SwiftUI
+
+struct Row: View {
+    let name: String
+    @State private var taps = 0
+
+    var body: some View {
+        Button("\\(name) \\(taps)") {
+            taps += 1
+            print("tapped", name)
+        }
+    }
+}
+
+struct ContentView: View {
+    @State private var names = ["A", "B", "C"]
+
+    var body: some View {
+        VStack {
+            Button("Remove first") {
+                var rest: [String] = []
+                for index in 1..<names.count {
+                    rest.append(names[index])
+                }
+                names = rest
+            }
+            ForEach(names, id: \\.self) { name in
+                Row(name: name)
+            }
+        }
+    }
+}
+"""
+
+@Test func forEachRowsKeepTheirIdentityWhenAnEarlierRowGoes() throws {
+    let running = try #require(session(forEachProgram))
+    let ids = actionIDs(running.outcome)
+    #expect(ids.count == 4)
+    running.perform(action: ids[2])
+    running.perform(action: ids[2])
+    #expect(running.takeOutput() == "tapped B\ntapped B\n")
+    running.perform(action: ids[0])
+    let after = actionIDs(running.outcome)
+    #expect(after == [ids[0], ids[2], ids[3]])
+    guard case .rendered(let view) = running.outcome else {
+        Issue.record("expected a view")
+        return
+    }
+    #expect(texts(in: view) == ["Remove first", "B", " 2", "C", " 0"])
+    running.perform(action: ids[1])
+    #expect(running.takeOutput() == "")
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test(arguments: [1, 3])
+func forEachBuildsTheSameTreeWhenPaused(stepQuantum: Int) throws {
+    guard case .compiled(let compiled) = compileProgram(source: forEachProgram) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let whole = evaluateRootView(compiled)
+    let sliced = evaluateRootView(compiled, stepQuantum: stepQuantum)
+    guard case .rendered(let expected) = whole.outcome, case .rendered(let view) = sliced.outcome else {
+        Issue.record("expected views")
+        return
+    }
+    #expect(view == expected)
+    #expect(sliced.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func forEachRowsKeyedByNumbersKeepTheirState() throws {
+    let program = forEachProgram
+        .replacingOccurrences(of: "@State private var names = [\"A\", \"B\", \"C\"]", with: "@State private var names = [10, 20, 30]")
+        .replacingOccurrences(of: "let name: String", with: "let name: Int")
+        .replacingOccurrences(of: "var rest: [String] = []", with: "var rest: [Int] = []")
+    let running = try #require(session(program))
+    let ids = actionIDs(running.outcome)
+    #expect(ids.count == 4)
+    running.perform(action: ids[2])
+    running.perform(action: ids[0])
+    #expect(actionIDs(running.outcome) == [ids[0], ids[2], ids[3]])
+    guard case .rendered(let view) = running.outcome else {
+        Issue.record("expected a view, got \(trapReason(running.outcome) ?? "nothing")")
+        return
+    }
+    #expect(texts(in: view) == ["Remove first", "20 1", "30 0"])
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func forEachWithDuplicateOrNoElementsBuilds() throws {
+    let program = """
+    import SwiftUI
+
+    let empty: [Int] = []
+    let repeated = [1, 1, 2]
+
+    struct ContentView: View {
+        var body: some View {
+            VStack {
+                ForEach(empty, id: \\.self) { value in
+                    Text("\\(value)")
+                }
+                ForEach(repeated, id: \\.self) { value in
+                    Text("v\\(value)")
+                }
+            }
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: program) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let result = evaluateRootView(compiled)
+    guard case .rendered(let view) = result.outcome else {
+        Issue.record("expected a view")
+        return
+    }
+    #expect(texts(in: view) == ["v1", "v1", "v2"])
+    #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func forEachOverAnInvalidRangeTraps() throws {
+    let program = """
+    import SwiftUI
+
+    struct ContentView: View {
+        let low = 3
+
+        var body: some View {
+            VStack {
+                ForEach(low..<1, id: \\.self) { value in
+                    Text("\\(value)")
+                }
+            }
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: program) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let result = evaluateRootView(compiled)
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected a trap")
+        return
+    }
+    #expect(trap.reason.contains("lowerBound"))
+    #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
 @Test func anUnknownActionIsIgnored() throws {
     let program = """
     import SwiftUI

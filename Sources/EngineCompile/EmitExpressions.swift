@@ -182,6 +182,8 @@ extension FunctionEmitter {
             emitWide(.viewEnter, 0, site)
             emit(inner, into: target)
             emitOp(.viewExit)
+        case .forEachViews(let element, let source, let id, let body):
+            emitForEachViews(element, source, id: id, body: body, into: target.ref)
         case .arrayLiteral(let values):
             emitArrayLiteral(values, type: expression.type, into: target.ref)
         case .subscriptGet:
@@ -423,6 +425,75 @@ extension FunctionEmitter {
         let source = operand(value)
         emitOp(.describe, target, source.raw, source.ref)
         emitOp(.extended, module.descriptor(for: value.type))
+    }
+
+    private func emitForEachViews(_ element: Variable, _ source: ForEachSource, id: Expr, body: [Expr], into target: Int) {
+        let rawMark = rawTop
+        let refMark = refTop
+        let rows = allocate(.refSlot).ref
+        emitOp(.newArray, rows, 0, 1)
+        let isText = resolved(id.type) == .string
+        let rowKinds: [ViewArgumentKind?] = [isText ? .string : .int, .views]
+        let rowLayout = module.viewLayout(api: forEachElementAPI, arguments: rowKinds)
+        emitForEachLoop(element, source) {
+            let rowRawMark = rawTop
+            let rowRefMark = refTop
+            let base = allocate(isText ? Layout(raw: 0, ref: 2) : Layout(raw: 1, ref: 1))
+            emit(id, into: base)
+            emitOp(.viewEnterKey, isText ? base.ref : base.raw, isText ? 1 : 0)
+            emitArrayLiteral(body, type: .array(.view), into: isText ? base.ref + 1 : base.ref)
+            emitOp(.viewExit)
+            let row = allocate(.refSlot)
+            emitOp(.makeView, row.ref, base.raw, base.ref)
+            emitOp(.extended, rowLayout)
+            emitOp(.arrayAppend, rows, row.raw, row.ref)
+            release(rawMark: rowRawMark, refMark: rowRefMark)
+        }
+        emitOp(.makeView, target, rawTop, rows)
+        emitOp(.extended, module.viewLayout(api: forEachViewAPI, arguments: [.views]))
+        release(rawMark: rawMark, refMark: refMark)
+    }
+
+    private func emitForEachLoop(_ element: Variable, _ source: ForEachSource, body: () -> Void) {
+        let index = allocate(.rawSlot).raw
+        let limit = allocate(.rawSlot).raw
+        let flag = allocate(.rawSlot).raw
+        switch source {
+        case .array(let array):
+            let sequence = allocate(.refSlot)
+            emit(array, into: sequence)
+            emitWide(.loadInt, index, 0)
+            emitOp(.arrayCount, limit, sequence.ref)
+            let layout = module.layouts.layout(of: element.type)
+            let value = allocate(layout)
+            bind(element, to: value)
+            let start = code.count
+            emitOp(.ltInt, flag, index, limit)
+            let exit = emitJump(.jumpIfFalse, flag)
+            emitArrayRead(array: sequence.ref, index: index, into: value, layout: layout, taking: false)
+            body()
+            append(Instruction(.addIntImmediate, a: register(index), b: register(index), c: 1))
+            emitJumpBack(.jump, to: start)
+            patch(exit)
+        case .range(let lower, let upper, let inclusive):
+            emit(lower, into: Slots(raw: index, ref: refTop))
+            emit(upper, into: Slots(raw: limit, ref: refTop))
+            emitOp(.leInt, flag, index, limit)
+            let isValid = emitJump(.jumpIfTrue, flag)
+            emitOp(.trap, Int(TrapReason.invalidRange.rawValue))
+            patch(isValid)
+            if inclusive {
+                append(Instruction(.addIntImmediate, a: register(limit), b: register(limit), c: 1))
+            }
+            bind(element, to: Slots(raw: index, ref: refTop))
+            let start = code.count
+            emitOp(.ltInt, flag, index, limit)
+            let exit = emitJump(.jumpIfFalse, flag)
+            body()
+            append(Instruction(.addIntImmediate, a: register(index), b: register(index), c: 1))
+            emitJumpBack(.jump, to: start)
+            patch(exit)
+        }
     }
 
     private func emitArrayLiteral(_ values: [Expr], type: TypeRef, into target: Int) {

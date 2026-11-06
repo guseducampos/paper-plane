@@ -37,6 +37,8 @@ extension Expr {
             return [condition, then, otherwise]
         case .optionalChain(let base, _, let body):
             return [base, body]
+        case .forEachViews(_, let source, let id, let body):
+            return source.expressions + [id] + body
         }
     }
 

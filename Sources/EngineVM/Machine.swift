@@ -92,6 +92,7 @@ public final class Machine {
     private var nextBindingID = 0
     private var viewNodeCount = 0
     private var viewPaths: [ViewPathKey: Int] = [:]
+    private var elementPaths: [ElementPathKey: Int] = [:]
     private var viewStates: [ViewStateKey: Ref] = [:]
     private var visitedViewPaths: Set<Int> = []
     private var viewPathStack: [Int] = []
@@ -251,6 +252,7 @@ public final class Machine {
             viewStates[key] = nil
         }
         viewPaths = viewPaths.filter { visitedViewPaths.contains($0.value) }
+        elementPaths = elementPaths.filter { visitedViewPaths.contains($0.value) }
         visitedViewPaths = []
     }
 
@@ -262,6 +264,20 @@ public final class Machine {
             currentViewPath = path
         } else {
             viewPaths[key] = nextViewPath
+            currentViewPath = nextViewPath
+            nextViewPath += 1
+        }
+        visitedViewPaths.insert(currentViewPath)
+    }
+
+    @inline(never)
+    private func enterElement(_ element: ElementKey) {
+        viewPathStack.append(currentViewPath)
+        let key = ElementPathKey(parent: currentViewPath, element: element)
+        if let path = elementPaths[key] {
+            currentViewPath = path
+        } else {
+            elementPaths[key] = nextViewPath
             currentViewPath = nextViewPath
             nextViewPath += 1
         }
@@ -398,6 +414,10 @@ public final class Machine {
         if isConditional, enterIdentity(storage.pointee.raw[0]) {
             entered += 1
         }
+        if layout.api == forEachElementAPI, let key = layout.arguments.first, enterIdentity(elementStep(key, storage)) {
+            entered += 1
+        }
+        let keyedRows = layout.api == forEachViewAPI
         defer { leaveIdentity(entered) }
         var nextRaw = 0
         var nextRef = 0
@@ -410,7 +430,7 @@ public final class Machine {
             defer { nextRef += 1 }
             let entered = canHoldAction(kind) && enterIdentity(position)
             defer { if entered { leaveIdentity(1) } }
-            return viewArgument(kind, reference: storage.pointee.refs[nextRef], depth: depth + 1, isInsideButton: childIsInsideButton)
+            return viewArgument(kind, reference: storage.pointee.refs[nextRef], depth: depth + 1, isInsideButton: childIsInsideButton, keyedRows: keyedRows)
         }
         return ViewNode(api: layout.api, arguments: arguments)
     }
@@ -431,7 +451,16 @@ public final class Machine {
         }
     }
 
-    private func viewArgument(_ kind: ViewArgumentKind, reference: Ref, depth: Int, isInsideButton: Bool) -> ViewArgument? {
+    private func elementStep(_ kind: ViewArgumentKind?, _ storage: UnsafeMutablePointer<StorageObject>) -> Int {
+        if kind == .int { return storage.pointee.raw[0] }
+        var hash: UInt64 = 0xCBF2_9CE4_8422_2325
+        for byte in stringValue(storage.pointee.refs[0]).utf8 {
+            hash = (hash ^ UInt64(byte)) &* 0x0000_0100_0000_01B3
+        }
+        return Int(bitPattern: UInt(hash))
+    }
+
+    private func viewArgument(_ kind: ViewArgumentKind, reference: Ref, depth: Int, isInsideButton: Bool, keyedRows: Bool) -> ViewArgument? {
         switch kind {
         case .string:
             return .string(stringValue(reference))
@@ -452,7 +481,7 @@ public final class Machine {
         default:
             let array = arrayPointer(reference)
             return .views((0..<array.pointee.count).compactMap { element in
-                let entered = enterIdentity(element)
+                let entered = !keyedRows && enterIdentity(element)
                 defer { if entered { leaveIdentity(1) } }
                 return viewNode(array.pointee.refs?[element], depth: depth, isInsideButton: isInsideButton)
             })
@@ -928,6 +957,8 @@ public final class Machine {
                 refs[a] = value
             case .viewEnter:
                 enterView(site: Int(instruction.wide))
+            case .viewEnterKey:
+                enterElement(b == 0 ? .number(raw[a]) : .text(stringValue(refs[a])))
             case .viewExit:
                 exitView()
             case .viewStateLoad:
@@ -1279,3 +1310,13 @@ struct RecordedAction {
 
 private let maximumIdentityLevels = maximumViewDepth * 4 + 4
 private let identitySeed: UInt64 = 0x2545_F491_4F6C_DD1D
+
+enum ElementKey: Hashable {
+    case number(Int)
+    case text(String)
+}
+
+struct ElementPathKey: Hashable {
+    let parent: Int
+    let element: ElementKey
+}

@@ -77,6 +77,8 @@ public enum ViewArgumentKind: Sendable, Equatable {
 }
 
 public let conditionalViewAPI = -3
+public let forEachViewAPI = -4
+public let forEachElementAPI = -5
 
 public struct ViewLayout: Sendable, Equatable {
     public let api: Int

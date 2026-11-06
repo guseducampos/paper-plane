@@ -50,6 +50,8 @@ A struct conforming to `View` can be used inside a view builder. Each use is a s
 
 `if`, `else if` and `else` become a conditional node holding the branch number and that branch's views. Plain conditions only, so `if let` and `switch` are rejected.
 
+`ForEach` is handled here rather than through the generated table, because its initializers are generic over the data and the id, which the table cannot express. It becomes a `.forEachViews` expression: the data is an array, a range, or `items.indices`, the id is `\.self` or one stored field of type `Int` or `String`, and the content is a closure with one named parameter, resolved as a view builder. A range with two integer literal bounds may leave out `id:`, as SwiftUI's constant-range form. A computed range without `id:` is rejected, because SwiftUI reads it only once.
+
 ### State and interpolation
 
 `@State` and `@Binding` fields hold a reference to a box, and reading one goes through `.stateValue`, so writes work from a non-mutating `body`. `$name` is that reference itself, which is all a binding needs. A `Binding<Bool>` or `Binding<String>` parameter of `Toggle` or `TextField` accepts only such a reference whose value type is exactly `Bool` or `String`, so `.constant(true)`, `$item.done` and optional strings are rejected. A `.stateSlot` default asks the VM for the box at this view's position, and evaluates the default only the first time. A view with state can only be created directly in a view builder, not inside another view's arguments, because each view position needs its own site, and `@State` cannot be passed as an argument. A generated `rootSetup` function creates `ContentView` once, after top-level code.

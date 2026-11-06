@@ -36,7 +36,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - The `renderView` stack margin is tested only at 127 modifiers, on the test process's 8 MB main thread. A host with a smaller main thread stack is untested.
 - `-1`, `-2` and `-3` mark interpolation and conditional nodes. `-3` is defined in `EngineBytecode`, `EngineResolve` and `EngineSwiftUI`, and the others in two targets.
 - Action ids come from a 64-bit hash of the place in the tree. A removed place and a later new place with the same hash would share an id, so a stale closure could run the new action. The chance is about one in 2^64 per pair.
-- `ForEach` needs each element's id in the place of its actions, so identity follows the element and not its position.
+- `ForEach` rows with the same id share child state and get separate action ids, where SwiftUI's behavior with duplicate ids is undefined.
 - A view tree trap reports line 0, so an agent gets no location.
 - `renderText` has a default case that is unreachable by construction, which a bug would turn into blank text.
 - Child view `body` runs immediately. A view that reaches itself through `NavigationLink` or `contextMenu` traps at the call depth limit, though Swift would run it lazily.
@@ -59,7 +59,8 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Secure text entry, which needs a host capability because `SecureField` would hand a password to the program.
 - Controls with a generic or other binding, such as `Slider`, `Stepper`, `Picker`, `DatePicker` and `TextField(value:format:)`, modifiers that take a binding, such as `.sheet(isPresented:)`, and bindings that are not `$state`, such as `.constant(true)` and `$item.done`.
 - `self.$name` is rejected as an unknown name, with no suggestion to write `$name`.
-- Helper functions and computed properties that return `some View`, `if let` and `switch` in view builders, and `ForEach`.
+- Helper functions and computed properties that return `some View`, and `if let` and `switch` in view builders.
+- `ForEach` over `Identifiable` data, with `$0`, over bindings such as `ForEach($items)`, with ids other than `Int` or `String`, with a key path longer than one step, over a non-literal range without `id:`, and `onDelete` or `onMove`.
 - `Text("\(x, specifier: "%.1f")")` and `Text("on: \(flag)")`, both common, and `Label("a", systemImage: "star")`.
 - `onTapGesture`, `onLongPressGesture`, `onSubmit`, `Menu(primaryAction:)` and other non-`Button` actions, until each has an interactive program.
 - `Button { } label: { }`, literal parts such as `Text("\(5)")`, `Button("a", action: run)`, and `@State var value = seed` where the default reads a top-level variable.

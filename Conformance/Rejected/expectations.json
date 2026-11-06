@@ -1714,5 +1714,41 @@
     "code": "unknownName",
     "line": 7,
     "swiftcAccepts": true
+  },
+  {
+    "file": "foreach-dynamic-range-without-id.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "foreach-array-without-id.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "foreach-nested-key-path.swift",
+    "code": "unsupportedSyntax",
+    "line": 16,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "foreach-double-id.swift",
+    "code": "unsupportedType",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "foreach-shorthand-argument.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "foreach-over-a-binding.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
   }
 ]

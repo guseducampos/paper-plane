@@ -284,6 +284,9 @@ extension Resolver {
         if lookup(name) != nil || globalFunctions[name] != nil || structs[name] != nil || enums[name] != nil {
             throw failure(.unsupportedSyntax, at: at, item: "\(name) used as a view", alternative: "use a SwiftUI view")
         }
+        if name == "ForEach" {
+            return (try forEachView(call, at: at), name)
+        }
         guard let candidates = swiftUIAPIsByName["\(name).init"] else {
             throw failure(.unsupportedType, at: at, item: "view \(name)")
         }
@@ -296,6 +299,120 @@ extension Resolver {
         isInsideButton = isInsideButton || name == "Button"
         defer { isInsideButton = wasInsideButton }
         return (try view(api, receiver: nil, values, at: at), name)
+    }
+
+    private func forEachView(_ call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
+        if let extra = call.additionalTrailingClosures.first {
+            throw failure(.unsupportedSyntax, at: position(of: extra), item: "multiple trailing closures")
+        }
+        var arguments = Array(call.arguments)
+        var content = call.trailingClosure
+        if content == nil, let last = arguments.last, last.label?.text == "content",
+           let closure = last.expression.as(ClosureExprSyntax.self) {
+            content = closure
+            arguments.removeLast()
+        }
+        guard let content else {
+            throw failure(.unsupportedSyntax, at: at, item: "ForEach without a content closure")
+        }
+        guard let data = arguments.first, data.label == nil, arguments.count <= 2 else {
+            throw failure(.unsupportedSyntax, at: at, item: "ForEach arguments", alternative: "write ForEach(items, id: \\.self) { item in ... }")
+        }
+        let idArgument = arguments.dropFirst().first
+        if let idArgument, idArgument.label?.text != "id" {
+            throw failure(.unsupportedSyntax, at: at, item: "ForEach argument \(idArgument.label?.text ?? "_")")
+        }
+        let parameter = try forEachParameter(content, at: at)
+        let (source, elementType, isConstantRange) = try forEachSource(data.expression, at: at)
+        if solver.isLiteralVariable(elementType) {
+            solver.applyLiteralDefaults(from: 0)
+        }
+        return try withScope {
+            let element = Variable(name: parameter ?? "_", isMutable: false, type: elementType, owner: currentFunction)
+            if parameter != nil {
+                scope.variables[element.name] = element
+            }
+            let id: Expr
+            if let idArgument {
+                id = try forEachID(idArgument.expression, element: element, at: at)
+            } else if isConstantRange {
+                id = Expr(.variable(element), type: .int, position: at)
+            } else {
+                throw failure(.unsupportedSyntax, at: at, item: "ForEach without id:", alternative: "add id: \\.self")
+            }
+            let body = try viewBuilderChildren(content.statements)
+            return Expr(.forEachViews(element: element, source: source, id: id, body: body), type: .view, position: at)
+        }
+    }
+
+    private func forEachParameter(_ content: ClosureExprSyntax, at: Int32) throws -> String? {
+        guard let signature = content.signature else {
+            throw failure(.unsupportedSyntax, at: at, item: "ForEach content without a named parameter", alternative: "write { item in ... }")
+        }
+        guard signature.attributes.isEmpty, signature.capture == nil, signature.effectSpecifiers == nil, signature.returnClause == nil,
+              case .simpleInput(let names)? = signature.parameterClause, names.count == 1, let name = names.first else {
+            throw failure(.unsupportedSyntax, at: at, item: "ForEach content signature \(text(of: signature))", alternative: "write { item in ... }")
+        }
+        switch name.name.tokenKind {
+        case .identifier(let text): return text
+        case .wildcard: return nil
+        default: throw failure(.unsupportedSyntax, at: at, item: "ForEach parameter \(text(of: name))", alternative: "write { item in ... }")
+        }
+    }
+
+    private func forEachSource(_ syntax: ExprSyntax, at: Int32) throws -> (ForEachSource, TypeRef, Bool) {
+        if let range = try rangeBounds(syntax) {
+            let lower = try coerceResolved(range.lower, to: .int, at: at)
+            let upper = try coerceResolved(range.upper, to: .int, at: at)
+            let isConstant = isIntegerLiteral(lower) && isIntegerLiteral(upper) && !range.inclusive
+            return (.range(lower: lower, upper: upper, inclusive: range.inclusive), .int, isConstant)
+        }
+        if let member = syntax.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "indices",
+           member.declName.argumentNames == nil, let baseSyntax = member.base {
+            let base = try expression(baseSyntax)
+            guard case .array = solver.shallow(base.type) else {
+                throw failure(.unsupportedType, at: at, item: "ForEach over \(text(of: syntax))")
+            }
+            let zero = Expr(.integerLiteral(0, 0), type: .int, position: at)
+            let count = Expr(.builtin(.arrayCount, [base]), type: .int, position: at)
+            return (.range(lower: zero, upper: count, inclusive: false), .int, false)
+        }
+        let collection = try expression(syntax)
+        guard case .array(let element) = solver.shallow(collection.type) else {
+            if solver.isPoisoned(collection.type) { throw ResolveAbort() }
+            throw failure(.unsupportedSyntax, at: at, item: "ForEach over \(solver.describe(collection.type))", alternative: "pass an array or a range")
+        }
+        return (.array(collection), element, false)
+    }
+
+    private func isIntegerLiteral(_ value: Expr) -> Bool {
+        if case .integerLiteral = value.kind { return true }
+        return false
+    }
+
+    private func forEachID(_ syntax: ExprSyntax, element: Variable, at: Int32) throws -> Expr {
+        guard let path = syntax.as(KeyPathExprSyntax.self), path.root == nil, path.components.count == 1,
+              let component = path.components.first, path.components.first?.period != nil,
+              case .property(let property) = component.component, property.declName.argumentNames == nil,
+              property.genericArgumentClause == nil else {
+            throw failure(.unsupportedSyntax, at: at, item: "ForEach id \(text(of: syntax))", alternative: "use id: \\.self or id: \\.field")
+        }
+        let base = Expr(.variable(element), type: element.type, position: at)
+        let name = property.declName.baseName.text
+        let id: Expr
+        if name == "self" {
+            id = base
+        } else if case .structure(let structure) = solver.shallow(element.type),
+                  let index = structure.fields.firstIndex(where: { $0.name == name && !$0.isStateBox }) {
+            id = Expr(.field(base, index), type: structure.fields[index].type, position: at)
+        } else {
+            throw failure(.unknownName, at: at, item: "\\.\(name) on \(solver.describe(element.type))")
+        }
+        let type = solver.shallow(id.type)
+        guard type == .int || type == .string else {
+            throw failure(.unsupportedType, at: at, item: "ForEach id of type \(solver.describe(id.type))", alternative: "use an Int or String id")
+        }
+        return id
     }
 
     private func modifier(
