@@ -224,10 +224,15 @@ extension Resolver {
 
     private func viewSwitch(_ syntax: SwitchExprSyntax) throws -> Expr {
         let at = position(of: syntax)
-        defer { viewDepth -= 1 }
+        let count = syntax.cases.count
+        guard count > 0 else {
+            throw failure(.unsupportedSyntax, at: at, item: "switch with no cases in a view builder")
+        }
+        let depth = 1 + branchBits(0, of: count).count
+        defer { viewDepth -= depth }
+        viewDepth += depth - 1
         try enterNestedView(at: at)
         let result = Variable(name: "", isMutable: true, type: .view, owner: currentFunction)
-        let count = syntax.cases.count
         let statement = try switchOver(syntax) { body, index in
             let children = try viewBuilderChildren(body)
             return [assignView(branchPath(index, of: count, children, at: at), to: result, at: at)]

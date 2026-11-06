@@ -336,7 +336,7 @@ extension Resolver {
             case .optionalBinding(let binding):
                 return try optionalBinding(binding)
             default:
-                throw failure(.unsupportedSyntax, at: position(of: element), item: "condition \(text(of: element))")
+                throw failure(.unsupportedSyntax, at: position(of: element), item: "condition \(text(of: element))", alternative: "use if let or a Bool condition")
             }
         }
     }

@@ -1882,5 +1882,23 @@
     "code": "unknownName",
     "line": 11,
     "swiftcAccepts": false
+  },
+  {
+    "file": "view-switches-nested-past-the-depth-limit.swift",
+    "code": "unsupportedSyntax",
+    "line": 432,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-switch-with-no-cases.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "switch-unknown-default-in-a-function.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
   }
 ]
