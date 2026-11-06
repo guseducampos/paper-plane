@@ -40,6 +40,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - `ForEach` builds every row during `body`, even inside `LazyVStack`, where SwiftUI builds only rows on screen. A trap or the node limit in a hidden row stops the engine but not `swiftc`.
 - `ForEach` rows with the same id share child state and get separate action ids, where SwiftUI's behavior with duplicate ids is undefined.
 - A view tree trap reports line 0, so an agent gets no location.
+- The bridge gives a `ForEach` row without an id `ElementID.missing`, which the compiler never produces, so a bug there would make such rows share one SwiftUI id silently.
 - `renderText` has a default case that is unreachable by construction, which a bug would turn into blank text.
 - Child view `body` runs immediately. A view that reaches itself through `NavigationLink` or `contextMenu` traps at the call depth limit, though Swift would run it lazily.
 - `dui check` passes programs that always trap: trees over the view limits, and a `Button` inside a child of a `Button`.

@@ -61,7 +61,7 @@ A global that can legitimately hold a nil reference, such as an optional or an e
 
 ### View state
 
-`viewEnter` and `viewExit` track a view's position as a parent position plus a call site. `@State` boxes are kept in a table keyed by position, so a view keeps its state when its parent renders again. After each render, positions that were not visited are released, which is what happens to state when a view leaves the tree.
+`viewEnter` and `viewExit` track a view's position as a parent position plus a call site, and `viewEnterKey` as a parent position plus a `ForEach` element's id, so the state of views inside a row follows its element. A render that enters more positions than the 20,000-node limit traps at once, because every position becomes at least one node, which keeps the uncharged position tables bounded. `@State` boxes are kept in a table keyed by position, so a view keeps its state when its parent renders again. After each render, positions that were not visited are released, which is what happens to state when a view leaves the tree.
 
 ### View tree limits
 

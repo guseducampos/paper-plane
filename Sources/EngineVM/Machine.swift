@@ -257,7 +257,8 @@ public final class Machine {
     }
 
     @inline(never)
-    private func enterView(site: Int) {
+    private func enterView(site: Int) -> Bool {
+        guard visitedViewPaths.count < maximumViewNodes else { return false }
         viewPathStack.append(currentViewPath)
         let key = ViewPathKey(parent: currentViewPath, site: site)
         if let path = viewPaths[key] {
@@ -268,10 +269,12 @@ public final class Machine {
             nextViewPath += 1
         }
         visitedViewPaths.insert(currentViewPath)
+        return true
     }
 
     @inline(never)
-    private func enterElement(isText: Bool, register: Int, raw: UnsafeMutablePointer<Int>, refs: UnsafeMutablePointer<Ref>) {
+    private func enterElement(isText: Bool, register: Int, raw: UnsafeMutablePointer<Int>, refs: UnsafeMutablePointer<Ref>) -> Bool {
+        guard visitedViewPaths.count < maximumViewNodes else { return false }
         let element: ElementKey = isText ? .text(stringValue(refs[register])) : .number(raw[register])
         viewPathStack.append(currentViewPath)
         let key = ElementPathKey(parent: currentViewPath, element: element)
@@ -283,6 +286,7 @@ public final class Machine {
             nextViewPath += 1
         }
         visitedViewPaths.insert(currentViewPath)
+        return true
     }
 
     @inline(never)
@@ -957,9 +961,13 @@ public final class Machine {
                 heap.release(refs[a])
                 refs[a] = value
             case .viewEnter:
-                enterView(site: Int(instruction.wide))
+                if !enterView(site: Int(instruction.wide)) {
+                    return trapped(.viewTreeTooLarge, function: function, offset: pc - codeBase - 1)
+                }
             case .viewEnterKey:
-                enterElement(isText: b != 0, register: a, raw: raw, refs: refs)
+                if !enterElement(isText: b != 0, register: a, raw: raw, refs: refs) {
+                    return trapped(.viewTreeTooLarge, function: function, offset: pc - codeBase - 1)
+                }
             case .viewExit:
                 exitView()
             case .viewStateLoad:

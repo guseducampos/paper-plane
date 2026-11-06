@@ -1283,6 +1283,38 @@ func deeplyNestedForEachIsRejectedOrBuilt(depth: Int) throws {
     }
 }
 
+@Test func aHugeForEachTrapsWhileBuilding() throws {
+    let program = """
+    import SwiftUI
+
+    struct ContentView: View {
+        let count = 5000000
+
+        var body: some View {
+            VStack {
+                ForEach(0..<count, id: \\.self) { value in
+                    Text("x")
+                }
+            }
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: program) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let start = ContinuousClock.now
+    let result = evaluateRootView(compiled)
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected a trap")
+        return
+    }
+    #expect(trap.reason.contains("too large"))
+    #expect(trap.line == 8)
+    #expect(ContinuousClock.now - start < .seconds(5))
+    #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
 @Test func forEachOverAnInvalidRangeTraps() throws {
     let program = """
     import SwiftUI

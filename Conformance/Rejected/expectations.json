@@ -1834,5 +1834,11 @@
     "code": "unsupportedSyntax",
     "line": 8,
     "swiftcAccepts": true
+  },
+  {
+    "file": "foreach-over-a-double-range.swift",
+    "code": "typeMismatch",
+    "line": 6,
+    "swiftcAccepts": false
   }
 ]
