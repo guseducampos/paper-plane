@@ -67,6 +67,20 @@ let uiBudgets = [
         stall: .milliseconds(600)
     ),
     UIBudget(
+        file: "ui-dashboard.swift",
+        steps: [.press(1), .press(3), .press(2), .toggle(0, to: false), .type(1, text: "co")],
+        frameRatio: 3,
+        stepRatio: 6,
+        stall: .milliseconds(600)
+    ),
+    UIBudget(
+        file: "ui-settings-form.swift",
+        steps: [.type(0, text: "Ada"), .press(2), .toggle(2, to: true), .press(3)],
+        frameRatio: 3,
+        stepRatio: 6,
+        stall: .milliseconds(600)
+    ),
+    UIBudget(
         file: "ui-long-action.swift",
         steps: [.press(0), .press(0)],
         frameRatio: 10,
