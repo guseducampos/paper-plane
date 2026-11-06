@@ -24,7 +24,8 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - A trap inside an action stops the program, and `ProgramView` keeps showing the last view. The host needs a way to show that failure.
 - Turning a finished view into a `ViewNode` and drawing it still happens in one go, up to the 20,000 node limit. Only running program code is sliced.
 - Slices are counted in steps, which are calls and backward jumps. A step that copies a large string or array takes longer, so 10,000 steps can still run past 16 ms.
-- No release measurement shows the main-thread gaps during a long action, or what the 1 ms rests cost a long action in throughput.
+- No release measurement shows the main-thread gaps during a long action, or what the 1 ms rests cost a long action in throughput. Idle time counts toward the slice budget, so the first click after a pause can rest 1 ms before its rebuild.
+- A batch of queued presses runs against the closures of the tree before the batch, and `body` runs once at the end. Whether compiled SwiftUI evaluates `body` between two clicks that arrive during a busy main thread is unchecked.
 - Small edits to `Machine.swift` can change VM speed by about 20%, and the cause is unknown.
 - The ±1e9 view number limit is defined in both `EngineResolve` and `EngineVM`.
 - The interpolation bridge has a `default: break` that the resolver makes unreachable.

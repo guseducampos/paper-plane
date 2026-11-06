@@ -28,7 +28,7 @@ Generated views pass through `AnyView`, which is simpler than a type with hundre
 
 Fonts and colors go through `DesignTokens`, so a host can pass its brand to `InterpretedView` and a generated program stays brand-neutral. A token replaces the SDK value of the same name, such as `title` or `red`, and a missing token leaves that value unchanged.
 
-SwiftUI still does all layout and drawing. The tree is rebuilt only once for now.
+SwiftUI still does all layout and drawing. `ProgramModel` replaces the whole tree after each batch, and SwiftUI diffs it.
 
 ## Files
 

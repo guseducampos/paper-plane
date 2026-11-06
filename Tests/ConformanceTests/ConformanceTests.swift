@@ -1035,7 +1035,7 @@ func anEventDuringALongActionRunsAfterIt() async throws {
             VStack {
                 Button("Slow") {
                     var i = 0
-                    while i < 2000000 { i += 1 }
+                    while i < 6000000 { i += 1 }
                     log += "s"
                     print("slow")
                 }
@@ -1080,7 +1080,7 @@ func aPendingBindingValueShowsUntilTheViewCatchesUp() async throws {
 
     func spin() -> Int {
         var i = 0
-        while i < 2000000 { i += 1 }
+        while i < 6000000 { i += 1 }
         return i
     }
 

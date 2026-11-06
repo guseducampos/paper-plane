@@ -983,6 +983,37 @@ struct MainThreadTests {
         #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
+    @Test func aRealWriteDuringABatchIsRefused() async throws {
+        let program = """
+        import SwiftUI
+
+        struct ContentView: View {
+            @State private var isOn = false
+            @State private var count = 0
+
+            var body: some View {
+                VStack {
+                    Toggle("On", isOn: $isOn)
+                    Button("Spin \\(count)") {
+                        var i = 0
+                        while i < 3000000 { i += 1 }
+                        count += 1
+                    }
+                }
+            }
+        }
+        """
+        let running = try #require(session(program))
+        let toggle = try #require(bindingIDs(running.outcome).first)
+        let spin = try #require(actionIDs(running.outcome).first)
+        let task = Task { @MainActor in await running.handle([.action(spin)]) }
+        try await Task.sleep(for: .milliseconds(20))
+        running.write(binding: toggle, .bool(true))
+        _ = await task.value
+        #expect(bindingValues(running.outcome) == [.bool(false)])
+        #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
     @Test func busyWorkBetweenBatchesDoesNotResetTheBudget() async throws {
         let running = try #require(session(spinningProgram))
         let short = try #require(actionIDs(running.outcome).dropFirst().first)
@@ -1033,6 +1064,43 @@ struct MainThreadTests {
         #expect(running.takeOutput() == "render\n")
         #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
+}
+
+@MainActor
+@Test func eachActionInABatchGetsItsOwnStepBudget() async throws {
+    let running = try #require(session(spinningProgram, eventSteps: 100_000))
+    let short = try #require(actionIDs(running.outcome).dropFirst().first)
+    let outcome = await running.handle(Array(repeating: .action(short), count: 20))
+    guard case .rendered(let view) = outcome else {
+        Issue.record("expected a view, got \(trapReason(outcome) ?? "nothing")")
+        return
+    }
+    #expect(texts(in: view).dropFirst().first == "Short 20")
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@MainActor
+@Test func aTrapStopsTheRestOfTheBatch() async throws {
+    let program = """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var items: [Int] = []
+
+        var body: some View {
+            VStack {
+                Button("Trap") { items[3] = 1 }
+                Button("After") { print("after") }
+            }
+        }
+    }
+    """
+    let running = try #require(session(program))
+    let ids = actionIDs(running.outcome)
+    let outcome = await running.handle([.action(ids[0]), .action(ids[1])])
+    #expect(trapReason(outcome) != nil)
+    #expect(!running.takeOutput().contains("after"))
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 @MainActor

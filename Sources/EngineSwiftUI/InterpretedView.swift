@@ -91,7 +91,8 @@ public final class ProgramModel: ObservableObject {
     @Published public private(set) var isIdle = true
     private let handleEvents: @MainActor ([ProgramEvent]) async -> ViewNode?
     private var pendingEvents: [ProgramEvent] = []
-    private var pendingWrites: [Int: ViewArgument] = [:]
+    private var pendingWrites: [Int: (value: ViewArgument, sequence: Int)] = [:]
+    private var writeSequence = 0
 
     public init(node: ViewNode?, handle: @escaping @MainActor ([ProgramEvent]) async -> ViewNode?) {
         self.node = node
@@ -103,12 +104,13 @@ public final class ProgramModel: ObservableObject {
     }
 
     public func write(_ binding: Int, _ value: ViewArgument) {
-        pendingWrites[binding] = value
+        writeSequence += 1
+        pendingWrites[binding] = (value, writeSequence)
         enqueue(.write(binding, value))
     }
 
     public func pendingValue(_ binding: Int) -> ViewArgument? {
-        pendingWrites[binding]
+        pendingWrites[binding]?.value
     }
 
     private func enqueue(_ event: ProgramEvent) {
@@ -121,11 +123,10 @@ public final class ProgramModel: ObservableObject {
     private func drain() async {
         while !pendingEvents.isEmpty {
             let batch = pendingEvents
+            let lastSequenceInBatch = writeSequence
             pendingEvents = []
             let updated = await handleEvents(batch)
-            for case .write(let binding, let value) in batch where pendingWrites[binding] == value {
-                pendingWrites[binding] = nil
-            }
+            pendingWrites = pendingWrites.filter { $0.value.sequence > lastSequenceInBatch }
             if let updated, updated != node {
                 node = updated
             }
