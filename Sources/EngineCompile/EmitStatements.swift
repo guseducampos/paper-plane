@@ -284,7 +284,7 @@ extension FunctionEmitter {
         release(rawMark: rawMark, refMark: refMark)
     }
 
-    private func emitLoopBranch(counter: Int, limit: Int, start: Int, flag: Int) {
+    func emitLoopBranch(counter: Int, limit: Int, start: Int, flag: Int) {
         let distance = start - code.count - 1
         if let short = Int16(exactly: distance) {
             append(Instruction(.jumpIfLessInt, a: register(counter), b: register(limit), c: UInt16(bitPattern: short)))

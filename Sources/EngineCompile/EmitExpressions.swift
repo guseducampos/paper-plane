@@ -482,17 +482,25 @@ extension FunctionEmitter {
             let isValid = emitJump(.jumpIfTrue, flag)
             emitOp(.trap, Int(TrapReason.invalidRange.rawValue))
             patch(isValid)
-            if inclusive {
-                append(Instruction(.addIntImmediate, a: register(limit), b: register(limit), c: 1))
-            }
             bind(element, to: Slots(raw: index, ref: refTop))
+            var entry: Int?
+            if !inclusive {
+                emitOp(.ltInt, flag, index, limit)
+                entry = emitJump(.jumpIfFalse, flag)
+            }
             let start = code.count
-            emitOp(.ltInt, flag, index, limit)
-            let exit = emitJump(.jumpIfFalse, flag)
             body()
-            append(Instruction(.addIntImmediate, a: register(index), b: register(index), c: 1))
-            emitJumpBack(.jump, to: start)
-            patch(exit)
+            if inclusive {
+                emitOp(.eqInt, flag, index, limit)
+                let finished = emitJump(.jumpIfTrue, flag)
+                append(Instruction(.addIntImmediate, a: register(index), b: register(index), c: 1))
+                emitJumpBack(.jump, to: start)
+                patch(finished)
+            } else {
+                append(Instruction(.addIntImmediate, a: register(index), b: register(index), c: 1))
+                emitLoopBranch(counter: index, limit: limit, start: start, flag: flag)
+            }
+            if let entry { patch(entry) }
         }
     }
 

@@ -323,9 +323,10 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: at, item: "ForEach argument \(idArgument.label?.text ?? "_")")
         }
         let parameter = try forEachParameter(content, at: at)
+        let firstVariable = solver.variableCount
         let (source, elementType, isConstantRange) = try forEachSource(data.expression, at: at)
         if solver.isLiteralVariable(elementType) {
-            solver.applyLiteralDefaults(from: 0)
+            solver.applyLiteralDefaults(from: firstVariable)
         }
         return try withScope {
             let element = Variable(name: parameter ?? "_", isMutable: false, type: elementType, owner: currentFunction)
@@ -404,7 +405,10 @@ extension Resolver {
             id = base
         } else if case .structure(let structure) = solver.shallow(element.type),
                   let index = structure.fields.firstIndex(where: { $0.name == name && !$0.isStateBox }) {
+            try requireAccess(isPrivate: structure.fields[index].isPrivate, in: element.type, name, at: at)
             id = Expr(.field(base, index), type: structure.fields[index].type, position: at)
+        } else if hasMember(name, on: element.type) {
+            throw failure(.unsupportedSyntax, at: at, item: "ForEach id \\.\(name), which is not a stored field", alternative: "use a stored field")
         } else {
             throw failure(.unknownName, at: at, item: "\\.\(name) on \(solver.describe(element.type))")
         }

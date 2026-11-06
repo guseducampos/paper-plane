@@ -1750,5 +1750,77 @@
     "code": "unsupportedSyntax",
     "line": 8,
     "swiftcAccepts": true
+  },
+  {
+    "file": "foreach-private-field-id.swift",
+    "code": "unsupportedMember",
+    "line": 13,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "foreach-computed-id.swift",
+    "code": "unsupportedSyntax",
+    "line": 13,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "foreach-literal-closed-range-without-id.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "foreach-typed-parameter.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "foreach-labeled-data.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "foreach-wrong-id-label.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "foreach-indices-of-a-string.swift",
+    "code": "unsupportedType",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "foreach-self-id-on-a-struct.swift",
+    "code": "unsupportedType",
+    "line": 12,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "foreach-unknown-field-id.swift",
+    "code": "unknownName",
+    "line": 12,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "foreach-two-trailing-closures.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "foreach-content-without-a-closure.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "foreach-parenthesized-parameter.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
   }
 ]
