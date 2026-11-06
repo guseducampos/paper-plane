@@ -741,10 +741,10 @@ private func boundValue(after step: InteractionStep, in root: ViewNode) -> Bool?
     case .press:
         return nil
     case .toggle(let position, let value):
-        guard position < arguments.count, case .boolBinding(_, let current) = arguments[position] else { return false }
+        guard arguments.indices.contains(position), case .boolBinding(_, let current) = arguments[position] else { return false }
         return current == value
     case .type(let position, let text):
-        guard position < arguments.count, case .stringBinding(_, let current) = arguments[position] else { return false }
+        guard arguments.indices.contains(position), case .stringBinding(_, let current) = arguments[position] else { return false }
         return current == text
     }
 }
@@ -760,6 +760,17 @@ struct LiveWindowTests {
     @Test("UI stays within its time budget", arguments: uiBudgets)
     func uiStaysWithinItsTimeBudget(budget: UIBudget) async throws {
         try await checkUIBudget(budget)
+    }
+
+    @Test("dui time fails on a step with no control", arguments: missingControlSteps)
+    func duiTimeFailsOnAMissingControl(steps: String) async throws {
+        let source = try String(contentsOf: ConformanceLayout.repositoryRoot.appending(path: "Benchmarks/ui-rows.swift"), encoding: .utf8)
+        try await checkDuiTimeFails(source: source, steps: steps, message: "found no control")
+    }
+
+    @Test("dui time fails on a step that changes nothing")
+    func duiTimeFailsOnAStepThatChangesNothing() async throws {
+        try await checkDuiTimeFails(source: buttonThatChangesNothing, steps: "[0]", message: "changed nothing")
     }
 }
 

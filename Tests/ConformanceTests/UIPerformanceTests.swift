@@ -200,13 +200,28 @@ func budgetsAllowRatioPlusSlack() {
     #expect(measurement(5, [9, 1], 7).fastest(with: measurement(6, [2, 3], 4)).description == measurement(5, [2, 1], 4).description)
 }
 
-@Test("dui time fails on a step with no control", arguments: ["[-1]", "[99]", "[{\"toggle\": -1, \"to\": true}]", "[{\"type\": 5, \"text\": \"a\"}]"])
-func duiTimeFailsOnAMissingControl(steps: String) async throws {
-    let program = ConformanceLayout.repositoryRoot.appending(path: "Benchmarks/ui-rows.swift")
+let missingControlSteps = ["[-1]", "[99]", "[{\"toggle\": -1, \"to\": true}]", "[{\"type\": 5, \"text\": \"a\"}]"]
+
+func checkDuiTimeFails(source: String, steps: String, message: String) async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: "dui-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let program = directory.appending(path: "program.swift")
+    try source.write(to: program, atomically: true, encoding: .utf8)
     let output = try await ProcessRunner.run(executable: duiExecutable, arguments: ["time", program.path, steps], timeout: 120)
     #expect(output.exit == .exited(1), "\(output.stderrText)")
-    #expect(output.stderrText.contains("found no control"))
+    #expect(output.stderrText.contains(message), "\(output.stderrText)")
 }
+
+let buttonThatChangesNothing = """
+import SwiftUI
+
+struct ContentView: View {
+    var body: some View {
+        Button("Nothing") {}
+    }
+}
+"""
 
 @Test("Step JSON escapes control characters")
 func stepJSONEscapesControlCharacters() throws {

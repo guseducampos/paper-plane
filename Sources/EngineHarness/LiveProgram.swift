@@ -55,7 +55,9 @@ public final class LiveProgram {
 
     public func measure(_ step: InteractionStep, limit: Duration = .seconds(30)) async -> InteractionTiming? {
         let model = model
-        return await live.measure(step, limit: limit) { !model.isIdle }
+        let timing = await live.measure(step, limit: limit) { !model.isIdle }
+        _ = await waitUntilIdle(limit: limit)
+        return timing
     }
 
     public func finish() -> LeakReport {
