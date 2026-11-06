@@ -10,20 +10,37 @@ public enum ViewArgument: Sendable, Equatable {
     case stringBinding(Int, String)
 
     public static func == (lhs: ViewArgument, rhs: ViewArgument) -> Bool {
-        switch (lhs, rhs) {
-        case (.double(let left), .double(let right)): left.bitPattern == right.bitPattern
-        case (.int(let left), .int(let right)): left == right
-        case (.bool(let left), .bool(let right)): left == right
-        case (.string(let left), .string(let right)): left.utf8.elementsEqual(right.utf8)
-        case (.view(let left), .view(let right)): left == right
-        case (.views(let left), .views(let right)): left == right
-        case (.action(let left), .action(let right)): left == right
-        case (.boolBinding(let leftID, let left), .boolBinding(let rightID, let right)): leftID == rightID && left == right
-        case (.stringBinding(let leftID, let left), .stringBinding(let rightID, let right)):
-            leftID == rightID && left.utf8.elementsEqual(right.utf8)
-        default: false
+        switch lhs {
+        case .double(let left):
+            guard case .double(let right) = rhs else { return false }
+            return left.bitPattern == right.bitPattern
+        case .int(let left):
+            guard case .int(let right) = rhs else { return false }
+            return left == right
+        case .bool(let left):
+            guard case .bool(let right) = rhs else { return false }
+            return left == right
+        case .string(let left):
+            guard case .string(let right) = rhs else { return false }
+            return left.utf8.elementsEqual(right.utf8)
+        case .view(let left):
+            guard case .view(let right) = rhs else { return false }
+            return left == right
+        case .views(let left):
+            guard case .views(let right) = rhs else { return false }
+            return left == right
+        case .action(let left):
+            guard case .action(let right) = rhs else { return false }
+            return left == right
+        case .boolBinding(let leftID, let left):
+            guard case .boolBinding(let rightID, let right) = rhs else { return false }
+            return leftID == rightID && left == right
+        case .stringBinding(let leftID, let left):
+            guard case .stringBinding(let rightID, let right) = rhs else { return false }
+            return leftID == rightID && left.utf8.elementsEqual(right.utf8)
         }
     }
+
 }
 
 public struct ViewNode: Sendable, Equatable {

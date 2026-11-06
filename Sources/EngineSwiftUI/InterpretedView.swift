@@ -243,10 +243,7 @@ public struct SandboxedContent<Content: View>: View {
     }
 
     public init(onBlockedLink: @escaping @MainActor (URL) -> Void, @ViewBuilder content: () -> Content) {
-        openURL = OpenURLAction { url in
-            onBlockedLink(url)
-            return .discarded
-        }
+        openURL = makeDiscardingOpenURL(reporting: onBlockedLink)
         self.content = content()
     }
 
@@ -256,7 +253,15 @@ public struct SandboxedContent<Content: View>: View {
 }
 
 @MainActor
-private let discardingOpenURL = OpenURLAction { _ in .discarded }
+private func makeDiscardingOpenURL(reporting onBlockedLink: @escaping @MainActor (URL) -> Void) -> OpenURLAction {
+    OpenURLAction { url in
+        onBlockedLink(url)
+        return .discarded
+    }
+}
+
+@MainActor
+private let discardingOpenURL = makeDiscardingOpenURL(reporting: { _ in })
 
 struct NodeView: View, Equatable {
     let node: ViewNode
