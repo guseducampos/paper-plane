@@ -233,6 +233,10 @@ extension Resolver {
         if name.hasPrefix("$"), name.dropFirst().first?.isNumber == false {
             return try projectedState(String(name.dropFirst()), at: at)
         }
+        return try reference(to: name, at: at)
+    }
+
+    func reference(to name: String, at: Int32) throws -> Expr {
         let found = lookup(name)
         if isFileScopeOrMissing(found) {
             try rejectGlobalShadowedByViewMember(name, at: at)

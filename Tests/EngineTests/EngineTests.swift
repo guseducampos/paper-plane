@@ -1993,3 +1993,125 @@ func childStateSurvivesPausing(stepQuantum: Int) throws {
     #expect(diagnostics.first?.code == .syntaxError)
     #expect(diagnostics.first?.line == 1)
 }
+
+private func visibleTexts(_ outcome: ViewOutcome) -> [String] {
+    renderedView(outcome).map { texts(in: $0) } ?? []
+}
+
+@Test(arguments: ["switch", "if let"])
+func eachConditionalBranchKeepsItsOwnState(form: String) throws {
+    let choice = form == "switch" ? """
+            switch mode {
+            case 0: Counter(name: "First")
+            case 1: Counter(name: "Second")
+            default: Counter(name: "Third")
+            }
+    """ : """
+            if let named = name(mode, 0, "First") {
+                Counter(name: named)
+            } else if let named = name(mode, 1, "Second") {
+                Counter(name: named)
+            } else {
+                Counter(name: "Third")
+            }
+    """
+    let program = """
+    import SwiftUI
+
+    func name(_ mode: Int, _ wanted: Int, _ text: String) -> String? {
+        if mode == wanted { return text }
+        return nil
+    }
+
+    struct Counter: View {
+        let name: String
+        @State private var taps = 0
+
+        var body: some View {
+            HStack {
+                Text(name)
+                Button("\\(taps)") { taps += 1 }
+            }
+        }
+    }
+
+    struct ContentView: View {
+        @State private var mode = 0
+
+        var body: some View {
+            VStack {
+                Button("Next") { mode = (mode + 1) % 3 }
+    \(choice)
+            }
+        }
+    }
+    """
+    let running = try #require(session(program))
+    var outcome = running.outcome
+    for _ in 0..<2 {
+        outcome = running.perform(action: actionIDs(outcome)[1])
+    }
+    #expect(visibleTexts(outcome) == ["Next", "First", "2"])
+    outcome = running.perform(action: actionIDs(outcome)[0])
+    #expect(visibleTexts(outcome) == ["Next", "Second", "0"])
+    outcome = running.perform(action: actionIDs(outcome)[1])
+    outcome = running.perform(action: actionIDs(outcome)[0])
+    #expect(visibleTexts(outcome) == ["Next", "Third", "0"])
+    outcome = running.perform(action: actionIDs(outcome)[0])
+    #expect(visibleTexts(outcome) == ["Next", "First", "0"])
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+private func pickerProgram(_ choice: String) -> String {
+    """
+    import SwiftUI
+
+    struct Pick: View {
+        let mode: Int
+
+        var body: some View {
+    \(choice)
+        }
+    }
+
+    struct ContentView: View {
+        var body: some View {
+            VStack {
+                Pick(mode: 0)
+                Pick(mode: 1)
+                Pick(mode: 2)
+                Pick(mode: 3)
+            }
+        }
+    }
+    """
+}
+
+@Test func aSwitchBuildsTheTreeOfTheMatchingIfChain() throws {
+    let chain = pickerProgram("""
+            if mode == 0 {
+                Text("Zero")
+            } else if mode == 1 {
+                Text("One")
+            } else if mode == 2 {
+                Text("Two")
+            } else {
+                Text("Many")
+            }
+    """)
+    let choice = pickerProgram("""
+            switch mode {
+            case 0: Text("Zero")
+            case 1: Text("One")
+            case 2: Text("Two")
+            default: Text("Many")
+            }
+    """)
+    let chained = try #require(session(chain))
+    let switched = try #require(session(choice))
+    let expected = renderedView(chained.outcome)
+    #expect(expected != nil)
+    #expect(renderedView(switched.outcome) == expected)
+    #expect(chained.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(switched.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}

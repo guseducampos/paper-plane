@@ -39,6 +39,8 @@ extension Expr {
             return [base, body]
         case .forEachViews(_, let source, let id, let body):
             return source.expressions + [id] + body
+        case .viewStatements(let body, _):
+            return body.flatMap(\.expressions)
         }
     }
 
@@ -65,5 +67,61 @@ extension Expr {
             break
         }
         return children.contains { $0.mutates(where: isTarget) }
+    }
+}
+
+extension Condition {
+    public var expression: Expr {
+        switch self {
+        case .boolean(let value), .optionalBinding(_, let value): value
+        }
+    }
+}
+
+extension Pattern {
+    public var expressions: [Expr] {
+        switch self {
+        case .wildcard, .binding: []
+        case .value(let value): [value]
+        case .range(let lower, let upper, _): [lower, upper]
+        case .enumCase(_, let payload): payload.flatMap(\.expressions)
+        }
+    }
+}
+
+extension Stmt {
+    public var expressions: [Expr] {
+        switch self {
+        case .expression(let value), .declare(_, let value):
+            return [value]
+        case .assign(let target, let value, _), .delegateInitialization(let target, let value, _),
+             .compoundAssign(_, let target, let value, _):
+            return [target, value]
+        case .ifElse(let conditions, let then, let otherwise):
+            return conditions.map(\.expression) + then.flatMap(\.expressions) + otherwise.flatMap(\.expressions)
+        case .guardElse(let conditions, let otherwise):
+            return conditions.map(\.expression) + otherwise.flatMap(\.expressions)
+        case .whileLoop(let conditions, let body, _):
+            return conditions.map(\.expression) + body.flatMap(\.expressions)
+        case .repeatWhile(let body, let condition, _):
+            return body.flatMap(\.expressions) + [condition]
+        case .forRange(_, let lower, let upper, _, let body, _, _):
+            return [lower, upper] + body.flatMap(\.expressions)
+        case .forArray(_, let array, let body, _):
+            return [array] + body.flatMap(\.expressions)
+        case .switchOver(let subject, let cases, _):
+            return [subject] + cases.flatMap { switchCase in
+                switchCase.patterns.flatMap(\.expressions) + (switchCase.guardCondition.map { [$0] } ?? [])
+                    + switchCase.body.flatMap(\.expressions)
+            }
+        case .breakTo, .continueTo, .localFunction:
+            return []
+        case .returnValue(let value, _):
+            return value.map { [$0] } ?? []
+        case .block(let body):
+            return body.flatMap(\.expressions)
+        case .optionalChained(let base, _, let body):
+            return [base] + body.flatMap(\.expressions)
+        }
     }
 }

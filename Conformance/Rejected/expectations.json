@@ -1446,18 +1446,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "if-let-in-a-view-builder.swift",
-    "code": "unsupportedSyntax",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "switch-in-a-view-builder.swift",
-    "code": "unsupportedSyntax",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
     "file": "child-view-method-named-like-a-modifier.swift",
     "code": "unsupportedMember",
     "line": 13,
@@ -1839,6 +1827,42 @@
     "file": "foreach-over-a-double-range.swift",
     "code": "typeMismatch",
     "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "view-switch-not-exhaustive.swift",
+    "code": "nonExhaustiveSwitch",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "view-switch-case-with-break.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "view-switch-case-with-a-declaration.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-if-let-of-a-non-optional.swift",
+    "code": "typeMismatch",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "view-if-let-binding-used-in-else.swift",
+    "code": "unknownName",
+    "line": 10,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "view-switch-binding-in-one-pattern-only.swift",
+    "code": "typeMismatch",
+    "line": 13,
     "swiftcAccepts": false
   }
 ]

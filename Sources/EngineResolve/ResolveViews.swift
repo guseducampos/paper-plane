@@ -194,9 +194,13 @@ extension Resolver {
 
     private func viewBuilderChildren(_ syntax: CodeBlockItemListSyntax) throws -> [Expr] {
         try syntax.map { item in
-            if case .stmt(let statement) = item.item,
-               let conditional = statement.as(ExpressionStmtSyntax.self)?.expression.as(IfExprSyntax.self) {
-                return try viewConditional(conditional)
+            if case .stmt(let statement) = item.item, let value = statement.as(ExpressionStmtSyntax.self)?.expression {
+                if let conditional = value.as(IfExprSyntax.self) {
+                    return try viewConditional(conditional)
+                }
+                if let choice = value.as(SwitchExprSyntax.self) {
+                    return try viewSwitch(choice)
+                }
             }
             guard case .expr(let value) = item.item else {
                 throw failure(.unsupportedSyntax, at: position(of: item), item: "statement in a view builder", alternative: "use only view expressions")
@@ -204,19 +208,55 @@ extension Resolver {
             if let conditional = value.as(IfExprSyntax.self) {
                 return try viewConditional(conditional)
             }
+            if let choice = value.as(SwitchExprSyntax.self) {
+                return try viewSwitch(choice)
+            }
             return try viewExpression(value).expression
         }
     }
 
-    private func viewConditional(_ syntax: IfExprSyntax) throws -> Expr {
-        let at = position(of: syntax)
+    private func enterNestedView(at: Int32) throws {
         viewDepth += 1
-        defer { viewDepth -= 1 }
         guard viewDepth <= maximumViewDepth else {
             throw failure(.unsupportedSyntax, at: at, item: "view expression is nested too deeply")
         }
+    }
+
+    private func viewSwitch(_ syntax: SwitchExprSyntax) throws -> Expr {
+        let at = position(of: syntax)
+        defer { viewDepth -= 1 }
+        try enterNestedView(at: at)
+        let result = Variable(name: "", isMutable: true, type: .view, owner: currentFunction)
+        let count = syntax.cases.count
+        let statement = try switchOver(syntax) { body, index in
+            let children = try viewBuilderChildren(body)
+            return [assignView(branchPath(index, of: count, children, at: at), to: result, at: at)]
+        }
+        return Expr(.viewStatements([statement], result: result), type: .view, position: at)
+    }
+
+    private func branchPath(_ index: Int, of count: Int, _ children: [Expr], at: Int32) -> Expr {
+        let isLast = index == count - 1 && count > 1
+        var node = conditionalBranch(isLast ? 1 : 0, children, at: at)
+        for _ in 0..<(isLast ? index - 1 : index) {
+            node = conditionalBranch(1, [node], at: at)
+        }
+        return node
+    }
+
+    private func assignView(_ view: Expr, to result: Variable, at: Int32) -> Stmt {
+        .assign(target: Expr(.variable(result), type: .view, position: at), value: view, position: at)
+    }
+
+    private func viewConditional(_ syntax: IfExprSyntax) throws -> Expr {
+        let at = position(of: syntax)
+        defer { viewDepth -= 1 }
+        try enterNestedView(at: at)
         guard syntax.conditions.count <= maximumConditions else {
             throw failure(.unsupportedSyntax, at: at, item: "too many conditions in an if")
+        }
+        if syntax.conditions.contains(where: { if case .expression = $0.condition { false } else { true } }) {
+            return try viewConditionalWithBindings(syntax, at: at)
         }
         var condition: Expr?
         for element in syntax.conditions {
@@ -238,6 +278,24 @@ extension Resolver {
         let first = conditionalBranch(0, try viewBuilderChildren(syntax.body.statements), at: at)
         let second = conditionalBranch(1, otherwise, at: at)
         return Expr(.ternary(condition, first, second), type: .view, position: at)
+    }
+
+    private func viewConditionalWithBindings(_ syntax: IfExprSyntax, at: Int32) throws -> Expr {
+        let result = Variable(name: "", isMutable: true, type: .view, owner: currentFunction)
+        let statement: Stmt = try withScope {
+            let resolved = try conditions(syntax.conditions)
+            let first = conditionalBranch(0, try viewBuilderChildren(syntax.body.statements), at: at)
+            let otherwise: [Expr] = try outerScoped {
+                switch syntax.elseBody {
+                case .codeBlock(let block): try viewBuilderChildren(block.statements)
+                case .ifExpr(let next): [try viewConditional(next)]
+                case nil: []
+                }
+            }
+            let second = conditionalBranch(1, otherwise, at: at)
+            return .ifElse(resolved, then: [assignView(first, to: result, at: at)], otherwise: [assignView(second, to: result, at: at)])
+        }
+        return Expr(.viewStatements([statement], result: result), type: .view, position: at)
     }
 
     private func conditionalBranch(_ index: Int, _ children: [Expr], at: Int32) -> Expr {

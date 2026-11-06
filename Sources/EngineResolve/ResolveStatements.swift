@@ -355,11 +355,7 @@ extension Resolver {
         if let initializer = node.initializer?.value {
             value = try expression(initializer)
         } else {
-            guard let lookupResult = lookup(name), case .variable(let variable) = lookupResult else {
-                throw failure(.unknownName, at: at, item: name)
-            }
-            recordUse(of: variable)
-            value = Expr(.variable(variable), type: variable.type, position: at)
+            value = try reference(to: name, at: at)
         }
         guard case .optional(let wrapped) = solver.shallow(value.type) else {
             if solver.isPoisoned(value.type) { throw ResolveAbort() }
@@ -402,7 +398,7 @@ extension Resolver {
         }
     }
 
-    private func outerScoped<T>(_ body: () throws -> T) rethrows -> T {
+    func outerScoped<T>(_ body: () throws -> T) rethrows -> T {
         let current = scope
         if let parent = scope.parent { scope = parent }
         defer { scope = current }
@@ -505,6 +501,10 @@ extension Resolver {
     }
 
     private func switchStatement(_ node: SwitchExprSyntax) throws -> Stmt {
+        try switchOver(node) { body, _ in statements(body, isTopLevel: false) }
+    }
+
+    func switchOver(_ node: SwitchExprSyntax, caseBody: (CodeBlockItemListSyntax, Int) throws -> [Stmt]) throws -> Stmt {
         let subject = try expression(node.subject)
         if solver.isLiteralVariable(subject.type) {
             solver.applyLiteralDefaults(from: 0)
@@ -526,6 +526,7 @@ extension Resolver {
                 if containsFallthrough(switchCase) {
                     throw failure(.unsupportedSyntax, at: position(of: switchCase), item: "fallthrough")
                 }
+                let index = cases.count
                 cases.append(try withScope {
                     switch switchCase.label {
                     case .default:
@@ -533,10 +534,11 @@ extension Resolver {
                         return SwitchCase(
                             patterns: [.wildcard],
                             guardCondition: nil,
-                            body: statements(switchCase.statements, isTopLevel: false)
+                            body: try caseBody(switchCase.statements, index)
                         )
                     case .case(let label):
-                        return try resolveCaseLabel(label, subject: subject, body: switchCase.statements)
+                        let (patterns, guardCondition) = try resolveCaseLabel(label, subject: subject)
+                        return SwitchCase(patterns: patterns, guardCondition: guardCondition, body: try caseBody(switchCase.statements, index))
                     }
                 })
             }
@@ -554,7 +556,7 @@ extension Resolver {
         }
     }
 
-    private func resolveCaseLabel(_ label: SwitchCaseLabelSyntax, subject: Expr, body: CodeBlockItemListSyntax) throws -> SwitchCase {
+    private func resolveCaseLabel(_ label: SwitchCaseLabelSyntax, subject: Expr) throws -> ([Pattern], Expr?) {
         var patterns: [Pattern] = []
         var guardSyntax: ExprSyntax?
         var firstBindings: Set<String>?
@@ -574,7 +576,7 @@ extension Resolver {
             }
         }
         let guardCondition = try guardSyntax.map { try coerce(try expression($0, expected: .bool), to: .bool, syntax: $0) }
-        return SwitchCase(patterns: patterns, guardCondition: guardCondition, body: statements(body, isTopLevel: false))
+        return (patterns, guardCondition)
     }
 
     private func checkExhaustive(_ cases: [SwitchCase], subject: Expr, at position: Int32) throws {

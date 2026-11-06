@@ -58,7 +58,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 ## Invalid Swift still accepted
 
-- `if let name` shorthand and an enum used as a member base skip the check that a `View` member or `@State` storage shadows a global.
+- An enum used as a member base skips the check that a `View` member or `@State` storage shadows a global.
 - A parameter default can use a member declared later in the struct, where the member is not known yet.
 
 ## Valid Swift still refused
@@ -67,7 +67,8 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Secure text entry, which needs a host capability because `SecureField` would hand a password to the program.
 - Controls with a generic or other binding, such as `Slider`, `Stepper`, `Picker`, `DatePicker` and `TextField(value:format:)`, modifiers that take a binding, such as `.sheet(isPresented:)`, and bindings that are not `$state`, such as `.constant(true)` and `$item.done`.
 - `self.$name` is rejected as an unknown name, with no suggestion to write `$name`.
-- Helper functions and computed properties that return `some View`, and `if let` and `switch` in view builders.
+- Helper functions and computed properties that return `some View`, `if case` in view builders, and declarations such as `let` inside a view builder.
+- `nil` as a branch of a ternary, as in `flag ? "a" : nil`.
 - `ForEach` over `Identifiable` data, with `$0`, over bindings such as `ForEach($items)`, with ids other than `Int` or `String`, with a key path longer than one step, over a non-literal range without `id:`, and `onDelete` or `onMove`.
 - `Text("\(x, specifier: "%.1f")")` and `Text("on: \(flag)")`, both common, and `Label("a", systemImage: "star")`.
 - `onTapGesture`, `onLongPressGesture`, `onSubmit`, `Menu(primaryAction:)` and other non-`Button` actions, until each has an interactive program.

@@ -184,6 +184,9 @@ extension FunctionEmitter {
             emitOp(.viewExit)
         case .forEachViews(let element, let source, let id, let body):
             emitForEachViews(element, source, id: id, body: body, into: target.ref)
+        case .viewStatements(let body, let result):
+            bind(result, to: target)
+            emitBlock(body)
         case .arrayLiteral(let values):
             emitArrayLiteral(values, type: expression.type, into: target.ref)
         case .subscriptGet:
