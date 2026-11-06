@@ -696,6 +696,36 @@ func extremeViewArgumentsDoNotCrash(expression: String) throws {
     _ = snapshotPNG(of: InterpretedView(node: view), inFixedSize: CGSize(width: 400, height: 400))
 }
 
+private func nodeHoldingStringBinding(_ root: ViewNode) -> (ViewNode, Int)? {
+    for (index, argument) in root.arguments.enumerated() {
+        switch argument {
+        case .stringBinding?: return (root, index)
+        case .view(let child)?: if let found = nodeHoldingStringBinding(child) { return found }
+        case .views(let children)?:
+            for child in children {
+                if let found = nodeHoldingStringBinding(child) { return found }
+            }
+        default: break
+        }
+    }
+    return nil
+}
+
+private func firstStringBindingValue(_ root: ViewNode) -> String? {
+    for argument in root.arguments {
+        switch argument {
+        case .stringBinding(_, let value)?: return value
+        case .view(let child)?: if let value = firstStringBindingValue(child) { return value }
+        case .views(let children)?:
+            for child in children {
+                if let value = firstStringBindingValue(child) { return value }
+            }
+        default: break
+        }
+    }
+    return nil
+}
+
 @MainActor
 private func waitUntilIdle(_ model: ProgramModel) async -> Bool {
     let deadline = ContinuousClock.now + .seconds(30)
@@ -1036,11 +1066,59 @@ func anEventDuringALongActionRunsAfterIt() async throws {
     try await Task.sleep(for: .milliseconds(30))
     #expect(!model.isIdle)
     model.perform(fast)
-    while !model.isIdle {
-        try await Task.sleep(for: .milliseconds(5))
-    }
+    #expect(await waitUntilIdle(model))
     #expect(session.takeOutput() == "slow\nfast\n")
     #expect(model.node != first)
+    #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@MainActor
+@Test("A pending binding value shows until the view catches up")
+func aPendingBindingValueShowsUntilTheViewCatchesUp() async throws {
+    let source = """
+    import SwiftUI
+
+    func spin() -> Int {
+        var i = 0
+        while i < 2000000 { i += 1 }
+        return i
+    }
+
+    struct ContentView: View {
+        @State private var name = ""
+
+        var body: some View {
+            VStack {
+                TextField("Name", text: $name)
+                Text("\\(spin())")
+            }
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let session = ProgramSession(compiled)
+    guard case .rendered(let first) = session.outcome, let field = binding(at: 0, in: first) else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    let model = ProgramModel(node: first) { events in
+        if case .rendered(let view) = await session.handle(events) { return view }
+        return nil
+    }
+    let context = RenderContext(design: DesignTokens(), perform: { _ in }, write: { model.write($0, $1) }, pendingValue: { model.pendingValue($0) })
+    let (fieldNode, fieldIndex) = try #require(nodeHoldingStringBinding(first))
+    let text = try #require(context.stringBinding(fieldNode, fieldIndex))
+    text.wrappedValue = "a"
+    try await Task.sleep(for: .milliseconds(20))
+    #expect(!model.isIdle)
+    text.wrappedValue = "ab"
+    #expect(text.wrappedValue == "ab")
+    #expect(await waitUntilIdle(model))
+    #expect(model.pendingValue(field.id) == nil)
+    #expect(model.node.flatMap(firstStringBindingValue) == "ab")
     #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 

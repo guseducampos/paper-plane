@@ -825,24 +825,7 @@ final class MainThreadGaps {
 }
 
 @MainActor
-@Test func aLongActionLeavesTheMainThreadFree() async throws {
-    let program = """
-    import SwiftUI
-
-    struct ContentView: View {
-        @State private var count = 0
-
-        var body: some View {
-            Button("Spin \\(count)") {
-                var i = 0
-                while i < 3000000 { i += 1 }
-                count += 1
-            }
-        }
-    }
-    """
-    let running = try #require(session(program))
-    let id = firstAction(running)
+private func longestMainThreadGap(during work: () async -> Void) async -> Duration {
     let gaps = MainThreadGaps()
     let watcher = Task { @MainActor in
         var last = ContinuousClock.now
@@ -855,28 +838,137 @@ final class MainThreadGaps {
         }
     }
     while gaps.ticks < 2 {
-        try await Task.sleep(for: .milliseconds(1))
+        try? await Task.sleep(for: .milliseconds(1))
     }
     gaps.longest = .zero
-    let start = ContinuousClock.now
-    let outcome = await running.handle([.action(id)])
-    let total = ContinuousClock.now - start
+    await work()
     gaps.isFinished = true
     await watcher.value
-    #expect(total > .milliseconds(150))
-    #expect(gaps.longest < .milliseconds(100))
+    return gaps.longest
+}
+
+private let longGapLimit = Duration.milliseconds(40)
+
+private let spinningProgram = """
+import SwiftUI
+
+func spin(_ count: Int) -> Int {
+    var i = 0
+    while i < count { i += 1 }
+    return i
+}
+
+struct ContentView: View {
+    @State private var count = 0
+    @State private var cost = 0
+
+    var body: some View {
+        VStack {
+            Button("Long \\(count)") {
+                count += spin(3000000) - 2999999
+            }
+            Button("Short \\(count)") {
+                count += spin(9000) - 8999
+            }
+            Button("Slow body") {
+                cost = 3000000
+            }
+            Text("\\(spin(cost))")
+        }
+    }
+}
+"""
+
+@MainActor
+@Test func aLongActionLeavesTheMainThreadFree() async throws {
+    let running = try #require(session(spinningProgram))
+    let id = try #require(actionIDs(running.outcome).first)
+    var outcome = running.outcome
+    let start = ContinuousClock.now
+    let gap = await longestMainThreadGap {
+        outcome = await running.handle([.action(id)])
+    }
+    #expect(ContinuousClock.now - start > .milliseconds(150))
+    #expect(gap < longGapLimit)
     guard case .rendered(let view) = outcome else {
         Issue.record("expected a view")
         return
     }
-    #expect(texts(in: view) == ["Spin 1"])
+    #expect(texts(in: view).first == "Long 1")
     #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@MainActor
+@Test func manyShortActionsShareTheSliceBudget() async throws {
+    let running = try #require(session(spinningProgram))
+    let id = try #require(actionIDs(running.outcome).dropFirst().first)
+    var outcome = running.outcome
+    let gap = await longestMainThreadGap {
+        outcome = await running.handle(Array(repeating: .action(id), count: 200))
+    }
+    #expect(gap < longGapLimit)
+    guard case .rendered(let view) = outcome else {
+        Issue.record("expected a view")
+        return
+    }
+    #expect(texts(in: view).dropFirst().first == "Short 200")
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@MainActor
+@Test func aSlowRebuildLeavesTheMainThreadFree() async throws {
+    let running = try #require(session(spinningProgram))
+    let id = try #require(actionIDs(running.outcome).last)
+    var outcome = running.outcome
+    let gap = await longestMainThreadGap {
+        outcome = await running.handle([.action(id)])
+    }
+    #expect(gap < longGapLimit)
+    guard case .rendered(let view) = outcome else {
+        Issue.record("expected a view")
+        return
+    }
+    #expect(texts(in: view).last == "3000000")
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@MainActor
+@Test func aCancelledCallerStillYields() async throws {
+    let running = try #require(session(spinningProgram))
+    let id = try #require(actionIDs(running.outcome).first)
+    let gap = await longestMainThreadGap {
+        let task = Task { @MainActor in await running.handle([.action(id)]) }
+        task.cancel()
+        _ = await task.value
+    }
+    #expect(gap < longGapLimit)
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@MainActor
+@Test func closingDuringAnActionStopsItSafely() async throws {
+    let running = try #require(session(spinningProgram))
+    let id = try #require(actionIDs(running.outcome).first)
+    let task = Task { @MainActor in await running.handle([.action(id)]) }
+    try await Task.sleep(for: .milliseconds(20))
+    let early = running.close()
+    let outcome = await task.value
+    #expect(early.liveObjects > 0)
+    #expect(trapReason(outcome)?.contains("closed") == true)
+    #expect(running.liveObjects == 0)
+    #expect(trapReason(await running.handle([.action(id)])) != nil)
+    #expect(trapReason(running.perform(action: id)) != nil)
 }
 
 @MainActor
 @Test func eventsAreHandledInOrderWithOneRebuild() async throws {
     let program = """
     import SwiftUI
+
+    func rendered(_ log: String) -> String {
+        print("render")
+        return log
+    }
 
     struct ContentView: View {
         @State private var log = ""
@@ -887,7 +979,7 @@ final class MainThreadGaps {
                 Button("A") { log += "a" }
                 Button("B") { log += "b" + name }
                 TextField("Name", text: $name)
-                Text(log)
+                Text(rendered(log))
             }
         }
     }
@@ -895,27 +987,35 @@ final class MainThreadGaps {
     let running = try #require(session(program))
     let ids = actionIDs(running.outcome)
     let field = try #require(bindingIDs(running.outcome).first)
+    _ = running.takeOutput()
     let outcome = await running.handle([.action(ids[0]), .write(field, .string("x")), .action(ids[1]), .action(ids[0])])
     guard case .rendered(let view) = outcome else {
         Issue.record("expected a view")
         return
     }
     #expect(texts(in: view).last == "abxa")
+    #expect(running.takeOutput() == "render\n")
     #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 @MainActor
 @Test(arguments: [1, 3])
 func handledEventsMatchUnslicedOnes(stepQuantum: Int) async throws {
-    guard case .compiled(let compiled) = compileProgram(source: bindingProgram) else {
+    guard case .compiled(let compiled) = compileProgram(source: spinningProgram) else {
         Issue.record("program was rejected")
         return
     }
     let whole = ProgramSession(compiled)
     let sliced = ProgramSession(compiled, stepQuantum: stepQuantum)
-    whole.write(binding: try #require(bindingIDs(whole.outcome).last), .string("Ada"))
-    _ = await sliced.handle([.write(try #require(bindingIDs(sliced.outcome).last), .string("Ada"))])
-    #expect(bindings(sliced.outcome) == bindings(whole.outcome))
+    let short = try #require(actionIDs(whole.outcome).dropFirst().first)
+    whole.perform(action: short)
+    whole.perform(action: short)
+    _ = await sliced.handle([.action(short), .action(short)])
+    guard case .rendered(let expected) = whole.outcome, case .rendered(let view) = sliced.outcome else {
+        Issue.record("expected views")
+        return
+    }
+    #expect(view == expected)
     #expect(sliced.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     _ = whole.close()
 }

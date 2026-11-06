@@ -23,6 +23,8 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - `@State` defaults run only the first time, where Swift evaluates them on every `init`, and they can run in a different order from plain field defaults. That only shows through side effects.
 - A trap inside an action stops the program, and `ProgramView` keeps showing the last view. The host needs a way to show that failure.
 - Turning a finished view into a `ViewNode` and drawing it still happens in one go, up to the 20,000 node limit. Only running program code is sliced.
+- Slices are counted in steps, which are calls and backward jumps. A step that copies a large string or array takes longer, so 10,000 steps can still run past 16 ms.
+- No release measurement shows the main-thread gaps during a long action, or what the 1 ms rests cost a long action in throughput.
 - Small edits to `Machine.swift` can change VM speed by about 20%, and the cause is unknown.
 - The ±1e9 view number limit is defined in both `EngineResolve` and `EngineVM`.
 - The interpolation bridge has a `default: break` that the resolver makes unreachable.

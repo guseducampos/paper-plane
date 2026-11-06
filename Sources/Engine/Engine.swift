@@ -113,8 +113,10 @@ public struct ViewResult: Sendable {
 
 public let defaultEventSteps = 50_000_000
 public let defaultSlice = Duration.milliseconds(8)
-private let sliceSteps = 100_000
+private let sliceSteps = 10_000
+private let sliceRestSeconds = DispatchTimeInterval.milliseconds(1)
 private let sliceRest = Duration.milliseconds(1)
+private let closedTrap = RuntimeTrap(reason: "the session was closed", line: 0)
 
 public final class ProgramSession {
     private let machine: Machine
@@ -123,6 +125,9 @@ public final class ProgramSession {
     private let stepQuantum: Int
     public private(set) var outcome: ViewOutcome = .noRootView
     private var isHandling = false
+    private var isClosed = false
+    private var sliceStart = ContinuousClock.now
+    private var lastHandled = ContinuousClock.now
 
     public init(
         _ compiled: CompiledProgram,
@@ -166,16 +171,23 @@ public final class ProgramSession {
     }
 
     @MainActor
+    private func restIfDue(_ slice: Duration) async {
+        guard ContinuousClock.now - sliceStart >= slice else { return }
+        await withCheckedContinuation { (resumed: CheckedContinuation<Void, Never>) in
+            DispatchQueue.main.asyncAfter(deadline: .now() + sliceRestSeconds) {
+                resumed.resume()
+            }
+        }
+        sliceStart = ContinuousClock.now
+    }
+
+    @MainActor
     private func runInSlices(_ slice: Duration) async -> RuntimeTrap? {
-        let clock = ContinuousClock()
-        var deadline = clock.now + slice
         while true {
             switch machine.run(stepQuantum: min(stepQuantum, sliceSteps)) {
             case .paused:
-                if clock.now >= deadline {
-                    try? await Task.sleep(for: sliceRest)
-                    deadline = clock.now + slice
-                }
+                await restIfDue(slice)
+                if isClosed { return closedTrap }
             case .completed:
                 return nil
             case .trapped(let trap):
@@ -186,9 +198,12 @@ public final class ProgramSession {
 
     @MainActor
     public func handle(_ events: [ProgramEvent], slice: Duration = defaultSlice) async -> ViewOutcome {
-        guard case .rendered = outcome, !isHandling else { return outcome }
+        guard case .rendered = outcome, !isHandling, !isClosed else { return outcome }
+        if ContinuousClock.now - lastHandled > sliceRest {
+            sliceStart = ContinuousClock.now
+        }
         isHandling = true
-        defer { isHandling = false }
+        defer { finishHandling() }
         var changed = false
         for event in events {
             switch event {
@@ -210,12 +225,25 @@ public final class ProgramSession {
                     changed = true
                 }
             }
+            await restIfDue(slice)
+            if isClosed {
+                outcome = .trapped(closedTrap)
+                return outcome
+            }
         }
         guard changed, let function = machine.rootViewFunction else { return outcome }
         machine.allowSteps(eventSteps)
         machine.beginCall(function: function)
         finishEvaluation(await runInSlices(slice))
         return outcome
+    }
+
+    private func finishHandling() {
+        isHandling = false
+        lastHandled = ContinuousClock.now
+        if isClosed {
+            machine.releaseAllValues()
+        }
     }
 
     private func evaluate() {
@@ -241,7 +269,7 @@ public final class ProgramSession {
 
     @discardableResult
     public func perform(action index: Int) -> ViewOutcome {
-        guard case .rendered = outcome, !isHandling, machine.beginAction(index, allowingSteps: eventSteps) else { return outcome }
+        guard case .rendered = outcome, !isHandling, !isClosed, machine.beginAction(index, allowingSteps: eventSteps) else { return outcome }
         if let trap = runToEnd() {
             outcome = .trapped(trap)
         } else {
@@ -253,7 +281,7 @@ public final class ProgramSession {
 
     @discardableResult
     public func write(binding index: Int, _ value: ViewArgument) -> ViewOutcome {
-        guard case .rendered = outcome, !isHandling else { return outcome }
+        guard case .rendered = outcome, !isHandling, !isClosed else { return outcome }
         switch machine.writeBinding(index, value) {
         case .ignored:
             return outcome
@@ -275,7 +303,10 @@ public final class ProgramSession {
     }
 
     public func close() -> LeakReport {
-        machine.releaseAllValues()
+        isClosed = true
+        if !isHandling {
+            machine.releaseAllValues()
+        }
         let statistics = machine.heapStatistics
         return LeakReport(liveObjects: statistics.liveObjects, liveBytes: statistics.liveBytes)
     }

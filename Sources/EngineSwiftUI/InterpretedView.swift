@@ -24,17 +24,36 @@ struct RenderContext {
     let design: DesignTokens
     let perform: @MainActor (Int) -> Void
     let write: @MainActor (Int, ViewArgument) -> Void
+    var pendingValue: @MainActor (Int) -> ViewArgument? = { _ in nil }
 
     func boolBinding(_ node: ViewNode, _ index: Int) -> Binding<Bool>? {
         guard let (id, value) = node.boolBinding(index) else { return nil }
         let write = write
-        return Binding(get: { value }, set: { newValue in MainActor.assumeIsolated { write(id, .bool(newValue)) } })
+        let pendingValue = pendingValue
+        return Binding(
+            get: {
+                MainActor.assumeIsolated {
+                    if case .bool(let pending)? = pendingValue(id) { return pending }
+                    return value
+                }
+            },
+            set: { newValue in MainActor.assumeIsolated { write(id, .bool(newValue)) } }
+        )
     }
 
     func stringBinding(_ node: ViewNode, _ index: Int) -> Binding<String>? {
         guard let (id, value) = node.stringBinding(index) else { return nil }
         let write = write
-        return Binding(get: { value }, set: { newValue in MainActor.assumeIsolated { write(id, .string(newValue)) } })
+        let pendingValue = pendingValue
+        return Binding(
+            get: {
+                MainActor.assumeIsolated {
+                    if case .string(let pending)? = pendingValue(id) { return pending }
+                    return value
+                }
+            },
+            set: { newValue in MainActor.assumeIsolated { write(id, .string(newValue)) } }
+        )
     }
 
     func font(_ name: String) -> Font? {
@@ -54,10 +73,11 @@ public struct InterpretedView: View {
         node: ViewNode,
         tokens: DesignTokens = DesignTokens(),
         perform: @escaping @MainActor (Int) -> Void = { _ in },
-        write: @escaping @MainActor (Int, ViewArgument) -> Void = { _, _ in }
+        write: @escaping @MainActor (Int, ViewArgument) -> Void = { _, _ in },
+        pendingValue: @escaping @MainActor (Int) -> ViewArgument? = { _ in nil }
     ) {
         self.node = node
-        self.tokens = RenderContext(design: tokens, perform: perform, write: write)
+        self.tokens = RenderContext(design: tokens, perform: perform, write: write, pendingValue: pendingValue)
     }
 
     public var body: some View {
@@ -68,9 +88,10 @@ public struct InterpretedView: View {
 @MainActor
 public final class ProgramModel: ObservableObject {
     @Published public private(set) var node: ViewNode?
-    public private(set) var isIdle = true
+    @Published public private(set) var isIdle = true
     private let handleEvents: @MainActor ([ProgramEvent]) async -> ViewNode?
     private var pendingEvents: [ProgramEvent] = []
+    private var pendingWrites: [Int: ViewArgument] = [:]
 
     public init(node: ViewNode?, handle: @escaping @MainActor ([ProgramEvent]) async -> ViewNode?) {
         self.node = node
@@ -82,7 +103,12 @@ public final class ProgramModel: ObservableObject {
     }
 
     public func write(_ binding: Int, _ value: ViewArgument) {
+        pendingWrites[binding] = value
         enqueue(.write(binding, value))
+    }
+
+    public func pendingValue(_ binding: Int) -> ViewArgument? {
+        pendingWrites[binding]
     }
 
     private func enqueue(_ event: ProgramEvent) {
@@ -96,7 +122,11 @@ public final class ProgramModel: ObservableObject {
         while !pendingEvents.isEmpty {
             let batch = pendingEvents
             pendingEvents = []
-            if let updated = await handleEvents(batch) {
+            let updated = await handleEvents(batch)
+            for case .write(let binding, let value) in batch where pendingWrites[binding] == value {
+                pendingWrites[binding] = nil
+            }
+            if let updated, updated != node {
                 node = updated
             }
         }
@@ -115,7 +145,13 @@ public struct ProgramView: View {
 
     public var body: some View {
         if let node = model.node {
-            InterpretedView(node: node, tokens: tokens, perform: { model.perform($0) }, write: { model.write($0, $1) })
+            InterpretedView(
+                node: node,
+                tokens: tokens,
+                perform: { model.perform($0) },
+                write: { model.write($0, $1) },
+                pendingValue: { model.pendingValue($0) }
+            )
         }
     }
 }
