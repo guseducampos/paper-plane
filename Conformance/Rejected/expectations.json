@@ -2002,5 +2002,29 @@
     "code": "unknownName",
     "line": 7,
     "swiftcAccepts": true
+  },
+  {
+    "file": "chart-value-beyond-the-limit.swift",
+    "code": "wrongArguments",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-view-modifier-on-a-mark.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-literal-in-content.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-integer-arithmetic-beside-a-double.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
   }
 ]

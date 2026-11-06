@@ -126,7 +126,8 @@ extension Resolver {
         guard viewStructs[ObjectIdentifier(structure)] != nil else { return false }
         let isStateStorage = name.hasPrefix("_")
             && structure.fields.contains { $0.isStateBox && $0.name == String(name.dropFirst()) }
-        return swiftUIViewMemberNames.contains(name) || isStateStorage || name == "Body"
+        let isChartsMember = importsCharts && chartsViewMemberNames.contains(name)
+        return swiftUIViewMemberNames.contains(name) || isChartsMember || isStateStorage || name == "Body"
     }
 
     func checkViewConformances() {
@@ -750,6 +751,15 @@ extension Resolver {
         let promotable = members.allSatisfy { member in
             plottedType(member.value) == .double || plottedLiteral(member.value) != nil
         }
+        if let computed = members.first(where: { plottedType($0.value) == .int && isLiteralArithmetic($0.value) && plottedLiteral($0.value) == nil }),
+           members.contains(where: { plottedType($0.value) == .double }) {
+            throw failure(
+                .unsupportedSyntax,
+                at: at,
+                item: "\(computed.label ?? "value") computed from integer literals beside a Double",
+                alternative: "write it as a Double literal"
+            )
+        }
         if promotable {
             for member in members {
                 promotePlottedLiteral(member.value)
@@ -763,6 +773,20 @@ extension Resolver {
             item: "\(mismatched) must have the same type as the other \(group) values",
             alternative: "plot \(solver.describe(first)) values"
         )
+    }
+
+    private func isLiteralArithmetic(_ value: Expr) -> Bool {
+        guard case .view(plottableAPI, let parts) = value.kind, parts.count == 3, let plotted = parts[2] else { return false }
+        return isBuiltFromLiterals(plotted)
+    }
+
+    private func isBuiltFromLiterals(_ value: Expr) -> Bool {
+        switch value.kind {
+        case .integerLiteral, .floatLiteral: true
+        case .negate(let operand): isBuiltFromLiterals(operand)
+        case .arithmetic(_, let left, let right): isBuiltFromLiterals(left) && isBuiltFromLiterals(right)
+        default: false
+        }
     }
 
     private func plottedLiteral(_ value: Expr) -> Expr? {

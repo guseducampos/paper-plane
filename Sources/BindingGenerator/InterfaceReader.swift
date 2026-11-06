@@ -311,6 +311,7 @@ public struct InterfaceReader {
     public private(set) var entries: [APIEntry] = []
     public private(set) var concreteMethods: [String: [String]] = [:]
     public private(set) var viewMemberNames: [String] = []
+    public private(set) var chartsViewMemberNames: [String] = []
     public private(set) var values: [String: [String]] = [:]
     private var declaredValues: [String: Set<String>] = [:]
 
@@ -505,16 +506,25 @@ public struct InterfaceReader {
 
     private mutating func collectViewMemberNames() {
         var names = Set<String>()
+        var chartsNames = Set<String>()
         for node in pendingExtensions where trimmed(node.extendedType) == "View" {
+            let isCharts = modules[DeclSyntax(node).id] == "Charts"
             for member in flattenedMembers(node.memberBlock) {
+                var found: [String] = []
                 if let method = member.as(FunctionDeclSyntax.self), isPublic(method.modifiers) {
-                    names.insert(method.name.text)
+                    found = [method.name.text]
                 } else if let property = member.as(VariableDeclSyntax.self), isPublic(property.modifiers) {
-                    names.formUnion(property.bindings.map { trimmed($0.pattern) })
+                    found = property.bindings.map { trimmed($0.pattern) }
+                }
+                if isCharts {
+                    chartsNames.formUnion(found)
+                } else {
+                    names.formUnion(found)
                 }
             }
         }
         viewMemberNames = names.sorted()
+        chartsViewMemberNames = chartsNames.subtracting(names).sorted()
     }
 
     private mutating func collectConcreteMethods() {

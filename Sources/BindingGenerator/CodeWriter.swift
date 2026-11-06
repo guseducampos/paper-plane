@@ -10,10 +10,13 @@ public func writeAPITable(
     _ entries: [APIEntry],
     concreteMethods: [String: [String]],
     viewMemberNames: [String] = [],
+    chartsViewMemberNames: [String] = [],
     values: [String: [String]] = [:]
 ) -> String {
     let members = viewMemberNames.map { "\"\($0)\"" }.joined(separator: ", ")
+    let chartsMembers = chartsViewMemberNames.map { "\"\($0)\"" }.joined(separator: ", ")
     var output = "let swiftUIViewMemberNames: Set<String> = [\(members)]\n\n"
+    output += "let chartsViewMemberNames: Set<String> = [\(chartsMembers)]\n\n"
     output += "let swiftUIConcreteMethods: [String: Set<String>] = [\n"
     for type in concreteMethods.keys.sorted() {
         let names = (concreteMethods[type] ?? []).map { "\"\($0)\"" }.joined(separator: ", ")
