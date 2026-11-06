@@ -32,7 +32,7 @@ Diagnostics print as `file:line:column: code: item`, followed by an alternative 
 | Exit code | Meaning |
 |---|---|
 | 0 | Success |
-| 1 | Rejected or trapped |
+| 1 | Rejected or trapped, or for `time`, a step found no control, changed nothing, or the session leaked |
 | 2 | Bad usage or unreadable file |
 
 ## Files

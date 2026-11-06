@@ -66,10 +66,10 @@ flowchart TD
 | `Engine` | Public API over all stages | [README](../Sources/Engine/README.md) |
 | `EngineSwiftUI` | `InterpretedView`, which turns a `ViewNode` into SwiftUI | [README](../Sources/EngineSwiftUI/README.md) |
 | `ViewSnapshot` | PNGs of SwiftUI views for tests and `dui render` | [README](../Sources/ViewSnapshot/README.md) |
-| `EngineHarness` | `LiveProgram`, which shows a running program in a live window and times real interactions, for tests and `dui bench` | [README](../Sources/EngineHarness/README.md) |
+| `EngineHarness` | `LiveProgram`, which shows a running program in a live window and times real interactions, for tests, `dui bench` and `dui time` | [README](../Sources/EngineHarness/README.md) |
 | `BindingGenerator` | Reads `.swiftinterface` files and writes the API table and bridge | [README](../Sources/BindingGenerator/README.md) |
 | `bindgen` | The command that regenerates the bindings | [README](../Sources/bindgen/README.md) |
-| `dui` | Command-line tool: `run`, `check`, `bench`, `render` | [README](../Sources/dui/README.md) |
+| `dui` | Command-line tool: `run`, `check`, `bench`, `render`, `time` | [README](../Sources/dui/README.md) |
 | `BindingGeneratorTests` | Generator rules, and drift from the SDK | [README](../Tests/BindingGeneratorTests/README.md) |
 | `EngineTests` | Heap, resume, limit and hostile-input tests | [README](../Tests/EngineTests/README.md) |
 | `ConformanceTests` | Differential tests against `swiftc` | [README](../Tests/ConformanceTests/README.md) |

@@ -27,7 +27,7 @@ Run each command five times and take the middle result, because one run is not r
 |---|---|---|---|---|
 | `compile-500-lines.swift` | Parse, resolve and compile | 3.63 ms compile | 15% | 10 ms |
 | `vm-loop-and-recursion.swift` | VM speed: 100 million loop iterations plus `fib(35)` | 1,956 ms run | 5% | None yet |
-| `view-tree.swift` | Building a deep, wide view tree with 2,047 buttons, and rebuilding it after a press | 3.03 ms view, 2.85 ms rebuild | 15% | 16 ms |
+| `view-tree.swift` | Building a deep, wide view tree with 2,048 buttons, and rebuilding it after a press | 3.03 ms view, 2.85 ms rebuild | 15% | 16 ms |
 | `view-tree.swift`, UI | The same tree in a window: first frame, press to frame, longest stall | 792 ms, 737 ms, 483 ms | 50% | 16 ms stall |
 | `ui-rows.swift` | 200 rows, each with a toggle and an `if`, under a button and a text field | 0.94 ms view, 0.86 ms rebuild | 15% | 16 ms |
 | `ui-rows.swift`, UI | The same in a window | 105 ms, 208 ms, 135 ms | 50% | 16 ms stall |

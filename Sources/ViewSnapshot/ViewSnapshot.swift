@@ -471,6 +471,8 @@ public func timingLine(step timing: InteractionTiming) -> String {
 
 @MainActor
 public func writeInteractionTimings(of view: some View, steps: [InteractionStep]) async -> Bool {
+    let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "timing")
+    defer { ProcessInfo.processInfo.endActivity(activity) }
     let live = LiveSnapshot(view)
     defer { live.finish() }
     print(timingLine(first: live.firstDraw))

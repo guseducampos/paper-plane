@@ -91,7 +91,7 @@ public enum EngineControls {
             }
         }
         visit(root)
-        return position < ids.count ? ids[position] : nil
+        return ids.indices.contains(position) ? ids[position] : nil
     }
 
     public static func bindings(in root: ViewNode) -> [ViewArgument] {
@@ -112,7 +112,7 @@ public enum EngineControls {
 
     public static func binding(at position: Int, in root: ViewNode) -> (id: Int, isBool: Bool, isUnique: Bool)? {
         let arguments = bindings(in: root)
-        guard position < arguments.count else { return nil }
+        guard arguments.indices.contains(position) else { return nil }
         let ids = arguments.map { argument -> Int in
             switch argument {
             case .boolBinding(let id, _), .stringBinding(let id, _): id
@@ -181,6 +181,8 @@ public func timeSteps(
     steps: [InteractionStep],
     report: (String) -> Void
 ) async -> TimingFailure? {
+    let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "timing")
+    defer { ProcessInfo.processInfo.endActivity(activity) }
     guard let live = LiveProgram(compiled) else { return .noView }
     report(timingLine(first: live.firstFrame))
     var failure: TimingFailure?
@@ -196,6 +198,7 @@ public func timeSteps(
         }
         report(timingLine(step: timing))
     }
+    _ = await live.waitUntilIdle()
     let leftover = live.finish()
     if failure == nil, leftover != LeakReport(liveObjects: 0, liveBytes: 0) {
         failure = .leaked(leftover)

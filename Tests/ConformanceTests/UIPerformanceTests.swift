@@ -1,3 +1,4 @@
+import EngineHarness
 import Foundation
 import Testing
 import ViewSnapshot
@@ -87,16 +88,20 @@ func violations(of budget: UIBudget, engine: UIMeasurement, native: UIMeasuremen
 
 private final class TestBundleMarker {}
 
-private let duiExecutable = Bundle(for: TestBundleMarker.self).bundleURL
+let duiExecutable = Bundle(for: TestBundleMarker.self).bundleURL
     .deletingLastPathComponent()
     .appending(path: "dui")
 
-private func stepsJSON(_ steps: [InteractionStep]) -> String {
+private func jsonString(_ text: String) -> String {
+    (try? JSONEncoder().encode(text)).map { String(decoding: $0, as: UTF8.self) } ?? "\"\""
+}
+
+func stepsJSON(_ steps: [InteractionStep]) -> String {
     "[" + steps.map { step in
         switch step {
         case .press(let index): "\(index)"
         case .toggle(let index, let value): "{\"toggle\": \(index), \"to\": \(value)}"
-        case .type(let index, let text): "{\"type\": \(index), \"text\": \(text.debugDescription)}"
+        case .type(let index, let text): "{\"type\": \(index), \"text\": \(jsonString(text))}"
         }
     }.joined(separator: ", ") + "]"
 }
@@ -178,4 +183,34 @@ func timingOutputIsRead() throws {
     #expect(measurement.firstFrame == .microseconds(2500))
     #expect(measurement.steps == [.milliseconds(10), .milliseconds(20)])
     #expect(measurement.longestStall == .milliseconds(4))
+}
+
+private func measurement(_ first: Int, _ steps: [Int], _ stall: Int) -> UIMeasurement {
+    UIMeasurement(firstFrame: .milliseconds(first), steps: steps.map { .milliseconds($0) }, longestStall: .milliseconds(stall))
+}
+
+@Test("Budgets allow the native time times the ratio plus slack, and cap the stall")
+func budgetsAllowRatioPlusSlack() {
+    let budget = UIBudget(file: "x.swift", steps: [.press(0)], frameRatio: 2, stepRatio: 3, stall: .milliseconds(50))
+    let native = measurement(10, [10], 5)
+    #expect(violations(of: budget, engine: measurement(40, [50], 50), native: native).isEmpty)
+    #expect(violations(of: budget, engine: measurement(41, [50], 50), native: native).count == 1)
+    #expect(violations(of: budget, engine: measurement(40, [51], 50), native: native).count == 1)
+    #expect(violations(of: budget, engine: measurement(40, [50], 51), native: native).count == 1)
+    #expect(measurement(5, [9, 1], 7).fastest(with: measurement(6, [2, 3], 4)).description == measurement(5, [2, 1], 4).description)
+}
+
+@Test("dui time fails on a step with no control", arguments: ["[-1]", "[99]", "[{\"toggle\": -1, \"to\": true}]", "[{\"type\": 5, \"text\": \"a\"}]"])
+func duiTimeFailsOnAMissingControl(steps: String) async throws {
+    let program = ConformanceLayout.repositoryRoot.appending(path: "Benchmarks/ui-rows.swift")
+    let output = try await ProcessRunner.run(executable: duiExecutable, arguments: ["time", program.path, steps], timeout: 120)
+    #expect(output.exit == .exited(1), "\(output.stderrText)")
+    #expect(output.stderrText.contains("found no control"))
+}
+
+@Test("Step JSON escapes control characters")
+func stepJSONEscapesControlCharacters() throws {
+    let json = stepsJSON([.type(0, text: "a\u{7F}\n\"")])
+    let decoded = try JSONDecoder().decode([InteractionStep].self, from: Data(json.utf8))
+    #expect(decoded == [.type(0, text: "a\u{7F}\n\"")])
 }
