@@ -352,15 +352,18 @@ extension Resolver {
         if solver.isLiteralVariable(subject.type) {
             solver.applyLiteralDefaults(from: 0)
         }
-        if node.pattern.tokens(viewMode: .sourceAccurate).contains(where: { token in
-            token.tokenKind == .postfixQuestionMark && token.parent?.as(OptionalChainingExprSyntax.self)?.expression.is(PatternExprSyntax.self) == true
-        }) {
+        if node.pattern.tokens(viewMode: .sourceAccurate).contains(where: isOptionalPatternMark) {
             throw failure(.unsupportedSyntax, at: position(of: node.pattern), item: "optional pattern \(text(of: node.pattern))", alternative: "use if let")
         }
         let (pattern, bindings) = try resolveCasePattern(node.pattern, type: subject.type)
         _ = try boundNames(of: pattern, at: at)
         scope.variables.merge(bindings) { _, new in new }
         return .pattern(pattern, subject)
+    }
+
+    private func isOptionalPatternMark(_ token: TokenSyntax) -> Bool {
+        guard token.tokenKind == .postfixQuestionMark, let chain = token.parent?.as(OptionalChainingExprSyntax.self) else { return false }
+        return !(chain.parent?.is(MemberAccessExprSyntax.self) == true || chain.parent?.is(FunctionCallExprSyntax.self) == true)
     }
 
     private func optionalBinding(_ node: OptionalBindingConditionSyntax) throws -> Condition {

@@ -525,6 +525,16 @@ struct ConformanceCatalogTests {
         #expect(Set(listed) == Set(onDisk))
     }
 
+    @Test("interactive screen copies match their benchmarks", arguments: [
+        ("screen-dashboard.swift", "ui-dashboard.swift"),
+        ("screen-settings-form.swift", "ui-settings-form.swift"),
+    ])
+    func interactiveScreenCopiesMatchTheirBenchmarks(copy: String, benchmark: String) throws {
+        let copied = try Data(contentsOf: ConformanceLayout.interactiveDirectory.appending(path: copy))
+        let original = try Data(contentsOf: ConformanceLayout.repositoryRoot.appending(path: "Benchmarks/\(benchmark)"))
+        #expect(copied == original)
+    }
+
     @Test("rendered programs exist")
     func renderedProgramsExist() {
         #expect(!ConformanceLayout.renderedPrograms.isEmpty)

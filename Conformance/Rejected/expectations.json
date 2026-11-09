@@ -2080,5 +2080,23 @@
     "code": "unsupportedSyntax",
     "line": 6,
     "swiftcAccepts": true
+  },
+  {
+    "file": "global-named-like-a-charts-modifier-with-charts.swift",
+    "code": "ambiguous",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-remainder-beside-a-double.swift",
+    "code": "typeMismatch",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "if-case-optional-enum-pattern.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
   }
 ]

@@ -784,6 +784,7 @@ extension Resolver {
         switch value.kind {
         case .integerLiteral, .floatLiteral: true
         case .negate(let operand): isBuiltFromLiterals(operand)
+        case .arithmetic(.remainder, _, _): false
         case .arithmetic(_, let left, let right): isBuiltFromLiterals(left) && isBuiltFromLiterals(right)
         default: false
         }
