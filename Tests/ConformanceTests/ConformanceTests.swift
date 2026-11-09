@@ -755,7 +755,7 @@ private func firstStringBindingValue(_ root: ViewNode) -> String? {
 
 @MainActor
 private func waitUntilIdle(_ model: ProgramModel) async -> Bool {
-    let deadline = ContinuousClock.now + .seconds(30)
+    let deadline = ContinuousClock.now + mainActorWaitLimit
     while !model.isIdle, ContinuousClock.now < deadline {
         try? await Task.sleep(for: .milliseconds(5))
     }

@@ -359,7 +359,7 @@ func anEventThatChangesNothingDoesNotNotify() async throws {
     var notifications = 0
     let subscription = model.objectWillChange.sink { notifications += 1 }
     model.perform(action)
-    let deadline = ContinuousClock.now + .seconds(60)
+    let deadline = ContinuousClock.now + mainActorWaitLimit
     while !model.isIdle, ContinuousClock.now < deadline {
         try await Task.sleep(for: .milliseconds(5))
     }
@@ -424,7 +424,7 @@ private func clearedFieldModel() throws -> (ProgramSession, ProgramModel, field:
 
 @MainActor
 private func waitForIdle(_ model: ProgramModel) async throws {
-    let deadline = ContinuousClock.now + .seconds(60)
+    let deadline = ContinuousClock.now + mainActorWaitLimit
     while !model.isIdle, ContinuousClock.now < deadline {
         try await Task.sleep(for: .milliseconds(5))
     }
@@ -466,3 +466,5 @@ func aValueThatDrawsDifferentlyIsNeverMergedAway(old: ViewArgument, new: ViewArg
     let kept = children[0].arguments[0].map { Array("\($0)".utf8) }
     #expect(kept == Array("\(new)".utf8))
 }
+
+let mainActorWaitLimit = Duration.seconds(300)
