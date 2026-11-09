@@ -352,11 +352,16 @@ extension Resolver {
         if solver.isLiteralVariable(subject.type) {
             solver.applyLiteralDefaults(from: 0)
         }
-        if node.pattern.trimmedDescription.hasSuffix("?") {
+        if node.pattern.tokens(viewMode: .sourceAccurate).contains(where: { $0.tokenKind == .postfixQuestionMark }) {
             throw failure(.unsupportedSyntax, at: position(of: node.pattern), item: "optional pattern \(text(of: node.pattern))", alternative: "use if let")
         }
-        let pattern = try resolvePattern(node.pattern, type: subject.type, isBinding: false)
+        let pattern = try withScope {
+            try resolvePattern(node.pattern, type: subject.type, isBinding: false)
+        }
         _ = try boundNames(of: pattern, at: at)
+        for variable in pattern.boundVariables {
+            scope.variables[variable.name] = variable
+        }
         return .pattern(pattern, subject)
     }
 

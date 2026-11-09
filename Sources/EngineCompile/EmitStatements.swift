@@ -157,7 +157,8 @@ extension FunctionEmitter {
         }
         let rawMark = rawTop
         let refMark = refTop
-        let value = operand(subject)
+        let value = allocate(module.layouts.layout(of: subject.type))
+        emit(subject, into: value)
         var mismatches: [Int] = []
         emitPattern(pattern, value: value, type: subject.type, failures: &mismatches)
         let passed = emitJump(.jump)

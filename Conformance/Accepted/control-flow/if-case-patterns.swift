@@ -53,3 +53,8 @@ if case .done("y", _) = pair {
 }
 queue.append(.idle)
 print(queue.count)
+if case .done(let name, 8) = pair {
+    print("eight", name)
+} else if case .done(let name, let count) = pair {
+    print("other", name, count)
+}

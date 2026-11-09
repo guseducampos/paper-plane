@@ -11,6 +11,9 @@ extension Resolver {
             currentCasePosition = position(of: node)
             return .binding(try bindingVariable(node.identifier.text, type: type, isMutable: false))
         case .valueBindingPattern(let node):
+            if node.bindingSpecifier.tokenKind == .keyword(.var) {
+                throw failure(.unsupportedSyntax, at: position(of: node), item: "var in a pattern", alternative: "bind with let and copy into a var")
+            }
             return try resolvePattern(node.pattern, type: type, isBinding: true)
         case .expressionPattern(let node):
             return try expressionPattern(node.expression, type: type, isBinding: isBinding)

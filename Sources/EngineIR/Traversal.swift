@@ -79,6 +79,13 @@ extension Condition {
 }
 
 extension Condition {
+    public var expressions: [Expr] {
+        switch self {
+        case .boolean(let value), .optionalBinding(_, let value): [value]
+        case .pattern(let pattern, let value): [value] + pattern.expressions
+        }
+    }
+
     public var boundVariables: [Variable] {
         switch self {
         case .boolean: []
@@ -116,11 +123,11 @@ extension Stmt {
              .compoundAssign(_, let target, let value, _):
             return [target, value]
         case .ifElse(let conditions, let then, let otherwise):
-            return conditions.map(\.expression) + then.flatMap(\.expressions) + otherwise.flatMap(\.expressions)
+            return conditions.flatMap(\.expressions) + then.flatMap(\.expressions) + otherwise.flatMap(\.expressions)
         case .guardElse(let conditions, let otherwise):
-            return conditions.map(\.expression) + otherwise.flatMap(\.expressions)
+            return conditions.flatMap(\.expressions) + otherwise.flatMap(\.expressions)
         case .whileLoop(let conditions, let body, _):
-            return conditions.map(\.expression) + body.flatMap(\.expressions)
+            return conditions.flatMap(\.expressions) + body.flatMap(\.expressions)
         case .repeatWhile(let body, let condition, _):
             return body.flatMap(\.expressions) + [condition]
         case .forRange(_, let lower, let upper, _, let body, _, _):

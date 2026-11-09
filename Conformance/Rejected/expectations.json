@@ -2050,5 +2050,17 @@
     "code": "unknownName",
     "line": 8,
     "swiftcAccepts": false
+  },
+  {
+    "file": "if-case-nested-optional-pattern.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "case-pattern-with-var.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
   }
 ]

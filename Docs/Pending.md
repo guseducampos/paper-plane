@@ -62,6 +62,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 - An enum used as a member base skips the check that a `View` member or `@State` storage shadows a global.
 - A parameter default can use a member declared later in the struct, where the member is not known yet.
+- `guard let` and `guard case` accept a binding that redeclares a name already declared in the same scope, where Swift reports an invalid redeclaration.
 
 ## Valid Swift still refused
 
@@ -70,7 +71,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Controls with a generic or other binding, such as `Slider`, `Stepper`, `Picker`, `DatePicker` and `TextField(value:format:)`, modifiers that take a binding, such as `.sheet(isPresented:)`, and bindings that are not `$state`, such as `.constant(true)` and `$item.done`.
 - `self.$name` is rejected as an unknown name, with no suggestion to write `$name`.
 - Helper functions and computed properties that return `some View`, and declarations such as `let` inside a view builder.
-- Optional patterns such as `if case let x? = value`, tuple patterns, and type annotations in case patterns.
+- Optional patterns such as `if case let x? = value`, tuple patterns, `var` bindings in patterns, and type annotations in case patterns.
 - `@unknown default`, which behaves like `default` for the program's own enums.
 - Charts: `Date` and other plottable types besides `Int`, `Double` and `String`, `Chart(data) { item in }` and other content closures with a parameter, `Identifiable` data, interpolated `.value` labels, `chartXScale(domain:)` and other generic chart modifiers, axis content builders, `SectorMark`, and custom `ChartContent` structs.
 - `nil` as a branch of a ternary, as in `flag ? "a" : nil`.
