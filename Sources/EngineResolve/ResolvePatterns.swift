@@ -45,8 +45,19 @@ extension Resolver {
         }
     }
 
+    func resolveCasePattern(_ syntax: PatternSyntax, type: TypeRef) throws -> Pattern {
+        let outer = pendingPatternBindings
+        pendingPatternBindings = [:]
+        defer { pendingPatternBindings = outer }
+        let pattern = try resolvePattern(syntax, type: type, isBinding: false)
+        for (name, variable) in pendingPatternBindings ?? [:] {
+            scope.variables[name] = variable
+        }
+        return pattern
+    }
+
     private func bindingVariable(_ name: String, type: TypeRef, isMutable: Bool) throws -> Variable {
-        if let existing = scope.variables[name] {
+        if let existing = scope.variables[name] ?? pendingPatternBindings?[name] {
             guard solver.unify(existing.type, type) else {
                 throw failure(
                     .typeMismatch,
@@ -57,7 +68,11 @@ extension Resolver {
             return existing
         }
         let variable = Variable(name: name, isMutable: isMutable, type: type, owner: currentFunction)
-        scope.variables[name] = variable
+        if pendingPatternBindings != nil {
+            pendingPatternBindings?[name] = variable
+        } else {
+            scope.variables[name] = variable
+        }
         return variable
     }
 

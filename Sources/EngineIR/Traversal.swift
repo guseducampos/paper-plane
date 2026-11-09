@@ -70,13 +70,6 @@ extension Expr {
     }
 }
 
-extension Condition {
-    public var expression: Expr {
-        switch self {
-        case .boolean(let value), .optionalBinding(_, let value), .pattern(_, let value): value
-        }
-    }
-}
 
 extension Condition {
     public var expressions: [Expr] {

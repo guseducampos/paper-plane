@@ -356,7 +356,7 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: position(of: node.pattern), item: "optional pattern \(text(of: node.pattern))", alternative: "use if let")
         }
         let pattern = try withScope {
-            try resolvePattern(node.pattern, type: subject.type, isBinding: false)
+            try resolveCasePattern(node.pattern, type: subject.type)
         }
         _ = try boundNames(of: pattern, at: at)
         for variable in pattern.boundVariables {
@@ -588,7 +588,7 @@ extension Resolver {
         var guardSyntax: ExprSyntax?
         var firstBindings: Set<String>?
         for item in label.caseItems {
-            let pattern = try resolvePattern(item.pattern, type: subject.type, isBinding: false)
+            let pattern = try resolveCasePattern(item.pattern, type: subject.type)
             patterns.append(pattern)
             let bindings = try boundNames(of: pattern, at: position(of: item))
             if let firstBindings, firstBindings != bindings {

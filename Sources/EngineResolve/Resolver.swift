@@ -101,6 +101,7 @@ final class Resolver {
     var currentCasePosition: Int32 = 0
     var importsSwiftUI = false
     var importsCharts = false
+    var pendingPatternBindings: [String: Variable]?
     var isBuildingChart = false
     var viewDepth = 0
     var isInsideButton = false

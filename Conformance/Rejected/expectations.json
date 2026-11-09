@@ -2062,5 +2062,23 @@
     "code": "unsupportedSyntax",
     "line": 7,
     "swiftcAccepts": true
+  },
+  {
+    "file": "if-case-tuple-subject.swift",
+    "code": "unsupportedType",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "if-case-name-bound-twice.swift",
+    "code": "ambiguous",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "switch-case-with-var.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
   }
 ]

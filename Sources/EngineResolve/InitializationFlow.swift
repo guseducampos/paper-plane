@@ -135,13 +135,7 @@ final class InitializationFlow {
 
     private func read(_ conditions: [Condition], _ state: FlowState) {
         for condition in conditions {
-            switch condition {
-            case .boolean(let value), .optionalBinding(_, let value):
-                read(value, state)
-            case .pattern(let pattern, let value):
-                read(value, state)
-                pattern.expressions.forEach { read($0, state) }
-            }
+            condition.expressions.forEach { read($0, state) }
         }
     }
 
