@@ -156,7 +156,7 @@ private func measure(_ executable: URL, arguments: [String], stepCount: Int, sid
         Issue.record("\(side) ended with \(output.exit): \(output.stderrText)")
         return nil
     }
-    let text = String(decoding: output.stdout, as: UTF8.self)
+    let text = String(decoding: withoutFrameworkLogs(output.stdout), as: UTF8.self)
     guard let measurement = parseTimings(text, stepCount: stepCount) else {
         Issue.record("\(side) printed unexpected timings: \(text)")
         return nil

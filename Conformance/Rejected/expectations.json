@@ -1464,12 +1464,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "if-case-in-a-view-builder.swift",
-    "code": "unsupportedSyntax",
-    "line": 8,
-    "swiftcAccepts": true
-  },
-  {
     "file": "struct-named-body.swift",
     "code": "ambiguous",
     "line": 8,
@@ -2026,5 +2020,35 @@
     "code": "unsupportedSyntax",
     "line": 7,
     "swiftcAccepts": true
+  },
+  {
+    "file": "if-case-optional-pattern.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "if-case-with-a-type-annotation.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "if-case-tuple-pattern.swift",
+    "code": "unsupportedType",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "if-case-binding-used-in-else.swift",
+    "code": "unknownName",
+    "line": 10,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "guard-case-binding-used-in-else.swift",
+    "code": "unknownName",
+    "line": 8,
+    "swiftcAccepts": false
   }
 ]

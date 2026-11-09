@@ -832,7 +832,7 @@ func checkInteractiveProgram(_ interaction: Interaction) async throws {
         #expect(expected != nil && image == expected, "image \(index) differs")
     }
     #expect(Set(images.compactMap { $0 }).count > 1, "the steps changed nothing")
-    #expect(Data(live.session.takeOutput().utf8) == native.stdout)
+    #expect(Data(live.session.takeOutput().utf8) == withoutFrameworkLogs(native.stdout))
     #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 

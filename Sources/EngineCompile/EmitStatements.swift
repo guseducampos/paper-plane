@@ -144,8 +144,31 @@ extension FunctionEmitter {
                 failures.append(emitJump(.jump))
                 patch(passed)
                 release(rawMark: rawMark, refMark: refMark)
+            case .pattern(let pattern, let subject):
+                emitPatternCondition(pattern, subject, failures: &failures)
             }
         }
+    }
+
+    private func emitPatternCondition(_ pattern: Pattern, _ subject: Expr, failures: inout [Int]) {
+        currentPosition = subject.position
+        for variable in pattern.boundVariables {
+            _ = allocateVariable(variable, layout: module.layouts.layout(of: variable.type))
+        }
+        let rawMark = rawTop
+        let refMark = refTop
+        let value = operand(subject)
+        var mismatches: [Int] = []
+        emitPattern(pattern, value: value, type: subject.type, failures: &mismatches)
+        let passed = emitJump(.jump)
+        mismatches.forEach(patch)
+        let clearCount = refTop - refMark
+        if clearCount > 0 {
+            emitOp(.clearRefRange, refMark, clearCount)
+        }
+        failures.append(emitJump(.jump))
+        patch(passed)
+        release(rawMark: rawMark, refMark: refMark)
     }
 
     private func allocateVariable(_ variable: Variable, layout: Layout) -> Slots {

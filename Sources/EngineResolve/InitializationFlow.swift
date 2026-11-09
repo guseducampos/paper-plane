@@ -138,6 +138,9 @@ final class InitializationFlow {
             switch condition {
             case .boolean(let value), .optionalBinding(_, let value):
                 read(value, state)
+            case .pattern(let pattern, let value):
+                read(value, state)
+                pattern.expressions.forEach { read($0, state) }
             }
         }
     }

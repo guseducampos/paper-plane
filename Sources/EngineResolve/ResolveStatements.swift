@@ -335,10 +335,29 @@ extension Resolver {
                 return .boolean(try coerce(try expression(value, expected: .bool), to: .bool, syntax: value))
             case .optionalBinding(let binding):
                 return try optionalBinding(binding)
+            case .matchingPattern(let matching):
+                return try patternCondition(matching)
             default:
                 throw failure(.unsupportedSyntax, at: position(of: element), item: "condition \(text(of: element))", alternative: "use if let or a Bool condition")
             }
         }
+    }
+
+    private func patternCondition(_ node: MatchingPatternConditionSyntax) throws -> Condition {
+        let at = position(of: node)
+        if let annotation = node.typeAnnotation {
+            throw failure(.unsupportedSyntax, at: position(of: annotation), item: "type annotation in a case pattern")
+        }
+        let subject = try expression(node.initializer.value)
+        if solver.isLiteralVariable(subject.type) {
+            solver.applyLiteralDefaults(from: 0)
+        }
+        if node.pattern.trimmedDescription.hasSuffix("?") {
+            throw failure(.unsupportedSyntax, at: position(of: node.pattern), item: "optional pattern \(text(of: node.pattern))", alternative: "use if let")
+        }
+        let pattern = try resolvePattern(node.pattern, type: subject.type, isBinding: false)
+        _ = try boundNames(of: pattern, at: at)
+        return .pattern(pattern, subject)
     }
 
     private func optionalBinding(_ node: OptionalBindingConditionSyntax) throws -> Condition {
@@ -423,7 +442,7 @@ extension Resolver {
     private func hiddenBindings(of resolved: [Condition]) -> [(String, Variable)] {
         var hidden: [(String, Variable)] = []
         for condition in resolved {
-            if case .optionalBinding(let variable, _) = condition {
+            for variable in condition.boundVariables {
                 hidden.append((variable.name, variable))
                 scope.variables[variable.name] = nil
             }

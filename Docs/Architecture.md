@@ -103,7 +103,7 @@ SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds
 
 ## Not built yet
 
-- `if case`, `Slider`, `Stepper`, `Picker`, and Swift Charts beyond marks over `Int`, `Double` and `String` values
+- `Slider`, `Stepper`, `Picker`, and Swift Charts beyond marks over `Int`, `Double` and `String` values
 - Protocols and result builders in general, generics, classes. `View` and view builders are the only cases handled so far
 - `async`/`await` coroutines; pausing and resuming already exist in the VM
 - Incremental parsing for streaming

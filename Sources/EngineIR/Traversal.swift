@@ -73,12 +73,30 @@ extension Expr {
 extension Condition {
     public var expression: Expr {
         switch self {
-        case .boolean(let value), .optionalBinding(_, let value): value
+        case .boolean(let value), .optionalBinding(_, let value), .pattern(_, let value): value
+        }
+    }
+}
+
+extension Condition {
+    public var boundVariables: [Variable] {
+        switch self {
+        case .boolean: []
+        case .optionalBinding(let variable, _): [variable]
+        case .pattern(let pattern, _): pattern.boundVariables
         }
     }
 }
 
 extension Pattern {
+    public var boundVariables: [Variable] {
+        switch self {
+        case .binding(let variable): [variable]
+        case .enumCase(_, let payload): payload.flatMap(\.boundVariables)
+        case .wildcard, .value, .range: []
+        }
+    }
+
     public var expressions: [Expr] {
         switch self {
         case .wildcard, .binding: []

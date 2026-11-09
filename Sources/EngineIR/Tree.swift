@@ -164,6 +164,7 @@ public final class Expr {
 public enum Condition {
     case boolean(Expr)
     case optionalBinding(Variable, Expr)
+    case pattern(Pattern, Expr)
 }
 
 public enum Pattern {
