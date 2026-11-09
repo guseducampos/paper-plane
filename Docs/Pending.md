@@ -52,7 +52,6 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - `.animation` on `Text` uses the `View` overload, where Swift uses the `Equatable` one. They differ in when they animate, so check it once programs have state.
 - `.frame(maxWidth: .infinity)` needs an exception once `.infinity` is bridged.
 
-- Chart series colors from `foregroundStyle(by:)` use Charts' default palette, not `DesignTokens`. A host cannot rebrand them yet, which the design-system rule in `AGENTS.md` asks for.
 
 ## Tools
 

@@ -375,7 +375,7 @@ func availableDeclarationsAreKept(attribute: String) {
         #expect(!cases.isEmpty)
         #expect(cases.allSatisfy {
             $0.contains("return view") || $0.contains("return text") || $0.contains("return tokens.control(view")
-                || $0.contains("return chart")
+                || $0.contains("return chart") || $0.contains("return tokens.chart(view")
         })
     }
     #expect(bridge.contains("@inline(never)\nprivate func view"))
@@ -437,6 +437,9 @@ extension ChartContent where Self : VectorizedChartContent {
     #expect(rangeFunction.contains("xStart: node.plottable(0, as: Int.self), xEnd: node.plottable(1, as: Int.self), y: node.plottable(2, as: Double.self)"))
     #expect(!rangeFunction.contains("xStart: node.plottable(0, as: Int.self), xEnd: node.plottable(1, as: Double.self)"))
     #expect(bridge.contains("{ ChartChildren(nodes: node.views(0), tokens: tokens) }"))
+    let chartIndex = reader.entries.firstIndex { $0.owner == "Chart" } ?? -1
+    #expect(bridge.contains("case \(chartIndex): return tokens.chart(view\(chartIndex)(node, tokens))"))
+    #expect(bridge.components(separatedBy: "tokens.chart(").count == 2)
 }
 
 @Test func exactlyTheControlsAreDispatchedForDecoration() {

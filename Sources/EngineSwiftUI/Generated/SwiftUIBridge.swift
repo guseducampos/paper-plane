@@ -809,7 +809,7 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 22: return tokens.control(view22(node, tokens), node)
     case 32: return tokens.control(view32(node, tokens), node)
     case 33: return tokens.control(view33(node, tokens), node)
-    case 36: return view36(node, tokens)
+    case 36: return tokens.chart(view36(node, tokens))
     case 75: return view75(node, tokens)
     case 77: return view77(node, tokens)
     case 78: return view78(node, tokens)

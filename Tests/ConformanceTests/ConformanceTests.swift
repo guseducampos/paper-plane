@@ -1454,3 +1454,58 @@ func deepChartsDraw(index: Int) throws {
     #expect(ContinuousClock.now - start < .seconds(20))
     #expect(image.map(showsInk) == true)
 }
+
+private func countsPixels(near target: (red: Int, green: Int, blue: Int), in png: Data?) -> Int {
+    guard let png, let bitmap = NSBitmapImageRep(data: png), bitmap.samplesPerPixel >= 3, bitmap.bitsPerSample == 8 else { return 0 }
+    var count = 0
+    var pixel = [Int](repeating: 0, count: bitmap.samplesPerPixel)
+    for y in stride(from: 0, to: bitmap.pixelsHigh, by: 2) {
+        for x in stride(from: 0, to: bitmap.pixelsWide, by: 2) {
+            bitmap.getPixel(&pixel, atX: x, y: y)
+            if abs(pixel[0] - target.red) < 60, abs(pixel[1] - target.green) < 60, abs(pixel[2] - target.blue) < 60 {
+                count += 1
+            }
+        }
+    }
+    return count
+}
+
+@MainActor
+@Test("A chart palette token colors the chart's series")
+func aChartPaletteTokenColorsTheSeries() throws {
+    let source = """
+    import Charts
+    import SwiftUI
+
+    struct ContentView: View {
+        var body: some View {
+            Chart {
+                BarMark(x: .value("Name", "a"), y: .value("Value", 3))
+                    .foregroundStyle(by: .value("Kind", "first"))
+                BarMark(x: .value("Name", "b"), y: .value("Value", 5))
+                    .foregroundStyle(by: .value("Kind", "second"))
+            }
+            .frame(width: 200, height: 150)
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source),
+          case .rendered(let view) = evaluateRootView(compiled).outcome else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    let magenta = (red: 255, green: 0, blue: 255)
+    let teal = (red: 0, green: 128, blue: 128)
+    let plain = snapshotPNG(of: InterpretedView(node: view))
+    let branded = snapshotPNG(of: InterpretedView(
+        node: view,
+        tokens: DesignTokens(chartPalette: [Color(red: 1, green: 0, blue: 1), Color(red: 0, green: 0.5, blue: 0.5)])
+    ))
+    #expect(plain != nil)
+    #expect(branded != plain)
+    #expect(countsPixels(near: magenta, in: plain) == 0)
+    #expect(countsPixels(near: teal, in: plain) == 0)
+    #expect(countsPixels(near: magenta, in: branded) > 100)
+    #expect(countsPixels(near: teal, in: branded) > 100)
+    #expect(snapshotPNG(of: InterpretedView(node: view, tokens: DesignTokens(colors: ["blue": .green]))) == plain)
+}

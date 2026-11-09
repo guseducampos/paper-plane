@@ -88,3 +88,11 @@ struct SpecialChartContent: ChartContent {
 func specialChartContent(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     AnyChartContent(SpecialChartContent(node: node, tokens: tokens))
 }
+
+extension RenderContext {
+    @MainActor @inline(never)
+    func chart(_ view: AnyView) -> AnyView {
+        guard !design.chartPalette.isEmpty else { return view }
+        return AnyView(view.chartForegroundStyleScale(range: design.chartPalette))
+    }
+}

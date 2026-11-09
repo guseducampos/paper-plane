@@ -5,10 +5,12 @@ import SwiftUI
 public struct DesignTokens: Sendable, Equatable {
     public var fonts: [String: Font]
     public var colors: [String: Color]
+    public var chartPalette: [Color]
 
-    public init(fonts: [String: Font] = [:], colors: [String: Color] = [:]) {
+    public init(fonts: [String: Font] = [:], colors: [String: Color] = [:], chartPalette: [Color] = []) {
         self.fonts = fonts
         self.colors = colors
+        self.chartPalette = chartPalette
     }
 
     func font(_ name: String) -> Font? {
