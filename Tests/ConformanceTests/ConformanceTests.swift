@@ -800,6 +800,20 @@ struct LiveWindowTests {
         try await checkFieldClearedInTheSameBatch()
     }
 
+    @MainActor
+    @Test("A step that stays busy past its limit has no timing")
+    func aStepThatStaysBusyHasNoTiming() async throws {
+        let source = try String(contentsOf: ConformanceLayout.repositoryRoot.appending(path: "Benchmarks/ui-long-action.swift"), encoding: .utf8)
+        guard case .compiled(let compiled) = compileProgram(source: source), let live = LiveProgram(compiled) else {
+            Issue.record("engine did not produce a view")
+            return
+        }
+        let timing = await live.measure(.press(0), limit: .milliseconds(30))
+        #expect(timing == nil)
+        _ = await live.waitUntilIdle()
+        #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
     @Test("dui time fails on a step that changes nothing")
     func duiTimeFailsOnAStepThatChangesNothing() async throws {
         try await checkDuiTimeFails(source: buttonThatChangesNothing, steps: "[0]", message: "changed nothing")

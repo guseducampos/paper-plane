@@ -2098,5 +2098,11 @@
     "code": "unsupportedSyntax",
     "line": 7,
     "swiftcAccepts": true
+  },
+  {
+    "file": "if-case-subscript-chain-value.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": true
   }
 ]
