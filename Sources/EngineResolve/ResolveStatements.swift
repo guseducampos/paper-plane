@@ -346,22 +346,20 @@ extension Resolver {
     private func patternCondition(_ node: MatchingPatternConditionSyntax) throws -> Condition {
         let at = position(of: node)
         if let annotation = node.typeAnnotation {
-            throw failure(.unsupportedSyntax, at: position(of: annotation), item: "type annotation in a case pattern")
+            throw failure(.unsupportedSyntax, at: position(of: annotation), item: "type annotation in a case pattern", alternative: "drop the annotation")
         }
         let subject = try expression(node.initializer.value)
         if solver.isLiteralVariable(subject.type) {
             solver.applyLiteralDefaults(from: 0)
         }
-        if node.pattern.tokens(viewMode: .sourceAccurate).contains(where: { $0.tokenKind == .postfixQuestionMark }) {
+        if node.pattern.tokens(viewMode: .sourceAccurate).contains(where: { token in
+            token.tokenKind == .postfixQuestionMark && token.parent?.as(OptionalChainingExprSyntax.self)?.expression.is(PatternExprSyntax.self) == true
+        }) {
             throw failure(.unsupportedSyntax, at: position(of: node.pattern), item: "optional pattern \(text(of: node.pattern))", alternative: "use if let")
         }
-        let pattern = try withScope {
-            try resolveCasePattern(node.pattern, type: subject.type)
-        }
+        let (pattern, bindings) = try resolveCasePattern(node.pattern, type: subject.type)
         _ = try boundNames(of: pattern, at: at)
-        for variable in pattern.boundVariables {
-            scope.variables[variable.name] = variable
-        }
+        scope.variables.merge(bindings) { _, new in new }
         return .pattern(pattern, subject)
     }
 
@@ -587,8 +585,10 @@ extension Resolver {
         var patterns: [Pattern] = []
         var guardSyntax: ExprSyntax?
         var firstBindings: Set<String>?
+        var shared: [String: Variable] = [:]
         for item in label.caseItems {
-            let pattern = try resolveCasePattern(item.pattern, type: subject.type)
+            let (pattern, itemBindings) = try resolveCasePattern(item.pattern, type: subject.type, sharing: shared)
+            shared.merge(itemBindings) { _, new in new }
             patterns.append(pattern)
             let bindings = try boundNames(of: pattern, at: position(of: item))
             if let firstBindings, firstBindings != bindings {
@@ -602,6 +602,7 @@ extension Resolver {
                 guardSyntax = clause.condition
             }
         }
+        scope.variables.merge(shared) { _, new in new }
         let guardCondition = try guardSyntax.map { try coerce(try expression($0, expected: .bool), to: .bool, syntax: $0) }
         return (patterns, guardCondition)
     }

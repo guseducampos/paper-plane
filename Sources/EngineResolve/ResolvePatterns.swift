@@ -45,19 +45,25 @@ extension Resolver {
         }
     }
 
-    func resolveCasePattern(_ syntax: PatternSyntax, type: TypeRef) throws -> Pattern {
-        let outer = pendingPatternBindings
+    func resolveCasePattern(
+        _ syntax: PatternSyntax,
+        type: TypeRef,
+        sharing earlier: [String: Variable] = [:]
+    ) throws -> (pattern: Pattern, bindings: [String: Variable]) {
+        let outerPending = pendingPatternBindings
+        let outerLabel = labelPatternBindings
         pendingPatternBindings = [:]
-        defer { pendingPatternBindings = outer }
-        let pattern = try resolvePattern(syntax, type: type, isBinding: false)
-        for (name, variable) in pendingPatternBindings ?? [:] {
-            scope.variables[name] = variable
+        labelPatternBindings = earlier
+        defer {
+            pendingPatternBindings = outerPending
+            labelPatternBindings = outerLabel
         }
-        return pattern
+        let pattern = try resolvePattern(syntax, type: type, isBinding: false)
+        return (pattern, pendingPatternBindings)
     }
 
     private func bindingVariable(_ name: String, type: TypeRef, isMutable: Bool) throws -> Variable {
-        if let existing = scope.variables[name] ?? pendingPatternBindings?[name] {
+        if let existing = pendingPatternBindings[name] ?? labelPatternBindings[name] {
             guard solver.unify(existing.type, type) else {
                 throw failure(
                     .typeMismatch,
@@ -68,11 +74,7 @@ extension Resolver {
             return existing
         }
         let variable = Variable(name: name, isMutable: isMutable, type: type, owner: currentFunction)
-        if pendingPatternBindings != nil {
-            pendingPatternBindings?[name] = variable
-        } else {
-            scope.variables[name] = variable
-        }
+        pendingPatternBindings[name] = variable
         return variable
     }
 

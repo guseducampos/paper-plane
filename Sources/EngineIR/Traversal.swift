@@ -70,7 +70,6 @@ extension Expr {
     }
 }
 
-
 extension Condition {
     public var expressions: [Expr] {
         switch self {
