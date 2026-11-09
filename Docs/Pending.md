@@ -51,7 +51,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - `dui check` passes programs that always trap: trees over the view limits, and a `Button` inside a child of a `Button`.
 - `.animation` on `Text` uses the `View` overload, where Swift uses the `Equatable` one. They differ in when they animate, so check it once programs have state.
 - `.frame(maxWidth: .infinity)` needs an exception once `.infinity` is bridged.
-
+- `DesignTokens.chartPalette` colors series only. A single-series chart uses the accent color, and symbol shapes and line styles by series have no tokens.
 
 ## Tools
 

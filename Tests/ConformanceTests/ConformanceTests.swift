@@ -1509,3 +1509,84 @@ func aChartPaletteTokenColorsTheSeries() throws {
     #expect(countsPixels(near: teal, in: branded) > 100)
     #expect(snapshotPNG(of: InterpretedView(node: view, tokens: DesignTokens(colors: ["blue": .green]))) == plain)
 }
+
+private let paletteKeyPrograms = [
+    "BarMark(x: .value(\"N\", \"a\"), y: .value(\"V\", 3)).foregroundStyle(by: .value(\"K\", 1))\nBarMark(x: .value(\"N\", \"b\"), y: .value(\"V\", 5)).foregroundStyle(by: .value(\"K\", 2))",
+    "BarMark(x: .value(\"N\", \"a\"), y: .value(\"V\", 3)).foregroundStyle(by: .value(\"K\", 1.5))\nBarMark(x: .value(\"N\", \"b\"), y: .value(\"V\", 5)).foregroundStyle(by: .value(\"K\", 2.5))",
+    (0..<5).map { "BarMark(x: .value(\"N\", \"\($0)\"), y: .value(\"V\", \($0 + 1))).foregroundStyle(by: .value(\"K\", \"s\($0)\"))" }.joined(separator: "\n"),
+]
+
+@MainActor
+@Test("A chart palette draws numeric keys and more series than colors", arguments: paletteKeyPrograms.indices)
+func aChartPaletteDrawsAnyKeys(index: Int) throws {
+    let source = """
+    import Charts
+    import SwiftUI
+
+    struct ContentView: View {
+        var body: some View {
+            Chart {
+                \(paletteKeyPrograms[index])
+            }
+            .frame(width: 200, height: 150)
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source),
+          case .rendered(let view) = evaluateRootView(compiled).outcome else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    let tokens = DesignTokens(chartPalette: [Color(red: 1, green: 0, blue: 1), Color(red: 0, green: 0.5, blue: 0.5)])
+    let image = snapshotPNG(of: InterpretedView(node: view, tokens: tokens))
+    #expect(image.map(showsInk) == true)
+}
+
+@MainActor
+@Test("A chart palette keeps its order and explicit mark colors")
+func aChartPaletteKeepsOrderAndExplicitColors() throws {
+    let source = """
+    import Charts
+    import SwiftUI
+
+    struct ContentView: View {
+        var body: some View {
+            Chart {
+                BarMark(x: .value("Name", "a"), y: .value("Value", 5))
+                    .foregroundStyle(by: .value("Kind", "first"))
+                BarMark(x: .value("Name", "b"), y: .value("Value", 5))
+                    .foregroundStyle(by: .value("Kind", "second"))
+                RuleMark(y: .value("Goal", 2))
+                    .foregroundStyle(.red)
+            }
+            .chartLegend(.hidden)
+            .frame(width: 200, height: 150)
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source),
+          case .rendered(let view) = evaluateRootView(compiled).outcome else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    let tokens = DesignTokens(chartPalette: [Color(red: 1, green: 0, blue: 1), Color(red: 0, green: 0.5, blue: 0.5)])
+    let image = try #require(snapshotPNG(of: InterpretedView(node: view, tokens: tokens)))
+    let bitmap = try #require(NSBitmapImageRep(data: image))
+    let half = bitmap.pixelsWide / 2
+    let left = try #require(bitmap.cropped(x: 0, width: half))
+    let right = try #require(bitmap.cropped(x: half, width: bitmap.pixelsWide - half))
+    let magenta = (red: 255, green: 0, blue: 255)
+    let teal = (red: 0, green: 128, blue: 128)
+    #expect(countsPixels(near: magenta, in: left) > 100)
+    #expect(countsPixels(near: teal, in: left) == 0)
+    #expect(countsPixels(near: teal, in: right) > 100)
+    #expect(countsPixels(near: magenta, in: right) == 0)
+    #expect(countsPixels(near: (red: 255, green: 59, blue: 48), in: image) > 20)
+}
+
+extension NSBitmapImageRep {
+    fileprivate func cropped(x: Int, width: Int) -> Data? {
+        guard let image = cgImage?.cropping(to: CGRect(x: x, y: 0, width: width, height: pixelsHigh)) else { return nil }
+        return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+    }
+}
