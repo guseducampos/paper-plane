@@ -124,6 +124,7 @@ extension Resolver {
         isBinding: Bool
     ) throws -> Pattern? {
         guard case .enumeration(let enumeration) = solver.shallow(type) else { return nil }
+        if let base = node.base, !base.is(DeclReferenceExprSyntax.self) { return nil }
         let at = position(of: node.declName)
         let name = node.declName.baseName.text
         if let base = node.base?.as(DeclReferenceExprSyntax.self), base.baseName.text != enumeration.name {

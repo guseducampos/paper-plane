@@ -2104,5 +2104,23 @@
     "code": "typeMismatch",
     "line": 3,
     "swiftcAccepts": true
+  },
+  {
+    "file": "if-case-chain-names-an-enum-case.swift",
+    "code": "typeMismatch",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "if-case-force-unwrap-chain-value.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "if-case-member-chain-value.swift",
+    "code": "typeMismatch",
+    "line": 4,
+    "swiftcAccepts": true
   }
 ]

@@ -396,7 +396,7 @@ func checkFieldClearedInTheSameBatch() async throws {
     _ = reference.finish()
     #expect(live.perform(.type(0, text: "abc")))
     #expect(live.perform(.press(0)))
-    #expect(await live.waitUntilIdle())
+    #expect(await live.waitUntilIdle(limit: mainActorWaitLimit))
     #expect(live.model.pendingValue(EngineControls.binding(at: 0, in: first(live))?.id ?? -1) == nil)
     #expect(live.model.epoch == 1, "the typing and the clear did not land in one batch")
     #expect(live.image() == expected, "the field still shows the typed text")

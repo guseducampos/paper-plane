@@ -808,9 +808,11 @@ struct LiveWindowTests {
             Issue.record("engine did not produce a view")
             return
         }
+        let before = live.image()
         let timing = await live.measure(.press(0), limit: .milliseconds(30))
         #expect(timing == nil)
-        _ = await live.waitUntilIdle()
+        #expect(await live.waitUntilIdle(limit: mainActorWaitLimit))
+        #expect(live.image() != before, "the press never ran")
         #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
@@ -845,7 +847,7 @@ func checkInteractiveProgram(_ interaction: Interaction) async throws {
             #expect(!before, "step \(step) already had the value \(value)")
         }
         #expect(live.perform(step), "step \(step) found no control")
-        #expect(await live.waitUntilIdle())
+        #expect(await live.waitUntilIdle(limit: mainActorWaitLimit))
         if let reached = model.node.flatMap({ boundValue(after: step, in: $0) }) {
             #expect(reached, "step \(step) did not reach its value")
         }
