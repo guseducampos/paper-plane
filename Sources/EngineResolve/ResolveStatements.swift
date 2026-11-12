@@ -363,13 +363,12 @@ extension Resolver {
 
     private func isOptionalPatternMark(_ token: TokenSyntax) -> Bool {
         guard token.tokenKind == .postfixQuestionMark, let chain = token.parent?.as(OptionalChainingExprSyntax.self) else { return false }
-        let continuesChain = [
-            chain.parent?.is(MemberAccessExprSyntax.self),
-            chain.parent?.is(FunctionCallExprSyntax.self),
-            chain.parent?.is(SubscriptCallExprSyntax.self),
-            chain.parent?.is(ForceUnwrapExprSyntax.self),
-        ].contains(true)
-        return !continuesChain
+        switch chain.parent?.kind {
+        case .memberAccessExpr, .functionCallExpr, .subscriptCallExpr, .forceUnwrapExpr:
+            return false
+        default:
+            return true
+        }
     }
 
     private func optionalBinding(_ node: OptionalBindingConditionSyntax) throws -> Condition {
