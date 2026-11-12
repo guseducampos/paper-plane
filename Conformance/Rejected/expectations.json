@@ -2134,5 +2134,11 @@
     "code": "typeMismatch",
     "line": 5,
     "swiftcAccepts": false
+  },
+  {
+    "file": "chain-in-an-argument-needs-unwrapping.swift",
+    "code": "typeMismatch",
+    "line": 5,
+    "swiftcAccepts": false
   }
 ]

@@ -69,7 +69,12 @@ struct LabeledJump {
 }
 
 final class OptionalChainContext {
+    let root: ExprSyntax?
     var links: [(base: Expr, binding: Variable)] = []
+
+    init(root: ExprSyntax?) {
+        self.root = root
+    }
 }
 
 final class Resolver {

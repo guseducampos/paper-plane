@@ -42,6 +42,11 @@ extension Resolver {
     }
 
     private func dispatchExpression(_ syntax: ExprSyntax, expected: TypeRef?) throws -> Expr {
+        if let context = chain, let root = context.root, !isOnSpine(syntax, of: root) {
+            chain = nil
+            defer { chain = context }
+            return try dispatchExpression(syntax, expected: expected)
+        }
         if chain == nil, spineHasOptionalChain(syntax) {
             return try withOptionalChain(syntax, expected: expected)
         }
@@ -620,31 +625,47 @@ extension Resolver {
         return Expr(.forceUnwrap(value), type: wrapped, position: at)
     }
 
+    func spineChild(of node: ExprSyntax) -> ExprSyntax? {
+        switch node.as(ExprSyntaxEnum.self) {
+        case .optionalChainingExpr(let link):
+            return link.expression
+        case .memberAccessExpr(let member):
+            return member.base
+        case .functionCallExpr(let call):
+            return call.calledExpression
+        case .subscriptCallExpr(let subscriptCall):
+            return subscriptCall.calledExpression
+        case .forceUnwrapExpr(let unwrap):
+            return unwrap.expression
+        default:
+            return nil
+        }
+    }
+
     private func spineHasOptionalChain(_ syntax: ExprSyntax) -> Bool {
         var current: ExprSyntax? = syntax
         var remaining = maximumExpressionDepth
         while let node = current, remaining > 0 {
             remaining -= 1
-            switch node.as(ExprSyntaxEnum.self) {
-            case .optionalChainingExpr:
-                return true
-            case .memberAccessExpr(let member):
-                current = member.base
-            case .functionCallExpr(let call):
-                current = call.calledExpression
-            case .subscriptCallExpr(let subscriptCall):
-                current = subscriptCall.calledExpression
-            case .forceUnwrapExpr(let unwrap):
-                current = unwrap.expression
-            default:
-                return false
-            }
+            if node.is(OptionalChainingExprSyntax.self) { return true }
+            current = spineChild(of: node)
         }
         return false
     }
 
+    private func isOnSpine(_ syntax: ExprSyntax, of root: ExprSyntax) -> Bool {
+        var current = syntax
+        var remaining = maximumExpressionDepth
+        while current.id != root.id, remaining > 0 {
+            remaining -= 1
+            guard let parent = current.parent?.as(ExprSyntax.self), spineChild(of: parent)?.id == current.id else { return false }
+            current = parent
+        }
+        return current.id == root.id
+    }
+
     private func withOptionalChain(_ syntax: ExprSyntax, expected: TypeRef?) throws -> Expr {
-        let context = OptionalChainContext()
+        let context = OptionalChainContext(root: syntax)
         chain = context
         defer { chain = nil }
         let body = try expression(syntax)

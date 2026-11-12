@@ -179,7 +179,8 @@ extension Resolver {
         if case .leaf(let leaf) = target, leaf.is(DiscardAssignmentExprSyntax.self) {
             return .expression(try resolveFolded(value, expected: nil))
         }
-        let context = OptionalChainContext()
+        let root: ExprSyntax? = if case .leaf(let leaf) = target { leaf } else { nil }
+        let context = OptionalChainContext(root: root)
         chain = context
         let resolvedTarget = Result { try resolveFolded(target, expected: nil) }
         chain = nil
@@ -363,12 +364,8 @@ extension Resolver {
 
     private func isOptionalPatternMark(_ token: TokenSyntax) -> Bool {
         guard token.tokenKind == .postfixQuestionMark, let chain = token.parent?.as(OptionalChainingExprSyntax.self) else { return false }
-        switch chain.parent?.kind {
-        case .memberAccessExpr, .functionCallExpr, .subscriptCallExpr, .forceUnwrapExpr:
-            return false
-        default:
-            return true
-        }
+        guard let parent = chain.parent?.as(ExprSyntax.self) else { return true }
+        return spineChild(of: parent)?.id != chain.id
     }
 
     private func optionalBinding(_ node: OptionalBindingConditionSyntax) throws -> Condition {
