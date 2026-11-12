@@ -10,6 +10,16 @@ indirect enum Place {
     case unwrapped(Place, base: Layout)
 }
 
+extension Place {
+    var isRegisters: Bool {
+        switch self {
+        case .registers: true
+        case .box, .global: false
+        case .member(let base, _, _), .element(let base, _), .unwrapped(let base, _): base.isRegisters
+        }
+    }
+}
+
 extension FunctionEmitter {
     func preparePlace(_ expression: Expr, stableIndices: Bool) -> Place {
         switch expression.kind {
@@ -44,6 +54,17 @@ extension FunctionEmitter {
         default:
             return .registers(operand(expression))
         }
+    }
+
+    @inline(never)
+    func reportOverlappingAccess(to base: Expr, in place: Place, from body: [Expr]) {
+        guard place.isRegisters, let root = base.rootVariable, body.contains(where: { $0.refers(to: root) }) else { return }
+        module.report(
+            .overlappingAccess,
+            at: base.position,
+            item: "'\(root.name)' is read while an optional chain modifies it",
+            alternative: "copy the value into a let before the chain"
+        )
     }
 
     func withRead(_ place: Place, layout: Layout, _ body: (Slots) -> Void) {

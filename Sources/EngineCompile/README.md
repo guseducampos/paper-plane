@@ -54,7 +54,7 @@ A mutating call moves `self` into the window and moves it back afterwards, which
 
 Assignment targets are described by a `Place`, because a write has two phases. Indexes are evaluated first, then the right-hand side, then the access happens. `withAccess` handles writing through locals, fields, array elements, unwrapped optionals, boxes and globals. `withRead` is the read-only version.
 
-A mutating access to a box or global that can run user code sets an access flag, so a conflicting read traps as compiled Swift does.
+A mutating access to a box or global that can run user code sets an access flag, so a conflicting read traps as compiled Swift does. A local in registers has no flag, so an optional chain that modifies a local while its body reads that local, such as `values?[0] = values!.count`, is rejected with `overlappingAccess`, as `swiftc` rejects it statically.
 
 ### Evaluation order
 

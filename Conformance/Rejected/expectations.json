@@ -2140,5 +2140,23 @@
     "code": "typeMismatch",
     "line": 5,
     "swiftcAccepts": false
+  },
+  {
+    "file": "chain-argument-overlaps-a-mutating-call.swift",
+    "code": "overlappingAccess",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "parenthesized-chain-assignment.swift",
+    "code": "immutableAssignment",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chain-assignment-reads-its-own-base.swift",
+    "code": "overlappingAccess",
+    "line": 3,
+    "swiftcAccepts": false
   }
 ]

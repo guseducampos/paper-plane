@@ -55,6 +55,11 @@ extension Expr {
         }
     }
 
+    public func refers(to variable: Variable) -> Bool {
+        if case .variable(let found) = kind, found === variable { return true }
+        return children.contains { $0.refers(to: variable) }
+    }
+
     public func mutates(where isTarget: (Expr) -> Bool) -> Bool {
         switch kind {
         case .mutatingCall(_, let target, _):

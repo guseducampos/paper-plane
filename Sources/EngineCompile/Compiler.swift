@@ -82,8 +82,8 @@ final class ModuleCompiler {
         emittedExpressions += 1
     }
 
-    func report(_ code: DiagnosticCode, at position: Int32, item: String) {
-        diagnostics.append(Diagnostic(code: code, position: map.position(atUTF8Offset: position), item: item))
+    func report(_ code: DiagnosticCode, at position: Int32, item: String, alternative: String? = nil) {
+        diagnostics.append(Diagnostic(code: code, position: map.position(atUTF8Offset: position), item: item, alternative: alternative))
     }
 
     func index(of function: FunctionDecl) -> Int {

@@ -12,6 +12,7 @@ public enum DiagnosticCode: String, Sendable, CaseIterable {
     case nonExhaustiveSwitch
     case actorIsolation
     case invalidConstant
+    case overlappingAccess
 }
 
 public struct SourcePosition: Sendable, Hashable {
