@@ -1,0 +1,9 @@
+let box: [Int]? = [3]
+let empty: [Int]? = nil
+let x: Int?? = nil
+let y: Int?? = 3
+let n = 3
+if case box?[0] ?? 0 = n { print("a") } else { print("b") }
+if case empty?[0] ?? 3 = n { print("c") } else { print("d") }
+if case x?! ?? 3 = n { print("e") } else { print("f") }
+if case y?! ?? 0 = n { print("g") } else { print("h") }
