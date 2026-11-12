@@ -2170,5 +2170,41 @@
     "code": "overlappingAccess",
     "line": 3,
     "swiftcAccepts": false
+  },
+  {
+    "file": "chain-modifies-an-element-field-and-reads-another-element.swift",
+    "code": "overlappingAccess",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chain-modifies-an-unwrapped-field-and-reads-another.swift",
+    "code": "overlappingAccess",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chain-modifies-an-element-and-reads-its-string.swift",
+    "code": "overlappingAccess",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "nested-chain-reads-its-root.swift",
+    "code": "overlappingAccess",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chain-modifies-a-top-level-struct-field-and-reads-another.swift",
+    "code": "overlappingAccess",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chain-modifies-a-global-struct-field-and-reads-another.swift",
+    "code": "overlappingAccess",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

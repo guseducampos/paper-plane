@@ -1466,6 +1466,18 @@ func aGlobalReadBeforeItsInitializationTraps(source: String) {
     #expect(ContinuousClock.now - start < .seconds(3))
 }
 
+@Test(arguments: ["values?[0] = f40()", "var x = 1; x = 1 + f40(); values = [x]"])
+func walksSkipSharedDefaultArguments(statement: String) {
+    var source = "func f0() -> Int { 0 }\n"
+    for level in 1...40 {
+        source += "func f\(level)(_ a: Int = f\(level - 1)(), _ b: Int = f\(level - 1)()) -> Int { a + b }\n"
+    }
+    source += "func run() {\n    var values: [Int]? = [0]\n    \(statement)\n    print(values ?? [])\n}\nrun()\n"
+    let start = ContinuousClock.now
+    _ = compileProgram(source: source)
+    #expect(ContinuousClock.now - start < .seconds(3))
+}
+
 private func rootOutcome(_ body: String) -> ViewOutcome? {
     let source = """
     import SwiftUI

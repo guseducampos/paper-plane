@@ -37,7 +37,7 @@ Types may still contain variables after resolving. `ResolvedProgram.resolved(_:)
 | `isCaptured` | Used from a nested closure or function |
 | `isBoxed` | A captured `var`, so it lives in a shared heap box |
 
-`Traversal.swift` holds the walks that several stages share: `children`, `rootVariable`, `mutates(where:)`, `literalValue`, and `Stmt.expressions`, `Condition.expressions` and `Pattern.expressions`, which `children` uses to reach into statements, and `Condition.boundVariables` and `Pattern.boundVariables`, the variables a condition binds.
+`Traversal.swift` holds the walks that several stages share: `children`, `rootVariable`, `mutates(where:)`, `literalValue`, and `Stmt.expressions`, `Condition.expressions` and `Pattern.expressions`, which `children` uses to reach into statements, and `Condition.boundVariables` and `Pattern.boundVariables`, the variables a condition binds. `children` stops at a default argument, because its value is shared by every call that uses it and walking into it repeats work exponentially through nested defaults, and a default value cannot name the caller's variables.
 
 One expression holds statements: `.viewStatements(body, result:)` runs an `if` or `switch` from a view builder, whose branches assign their view to `result`, and its value is `result`.
 

@@ -12,8 +12,28 @@ indirect enum Place {
 
 struct StoragePath {
     let root: Variable
-    let fields: [Int]
-    let indices: [Expr]
+    var fields: [Int]
+    var indices: [Expr]
+    var isSealed = false
+
+    func extended(by field: Int) -> StoragePath {
+        guard !isSealed else { return self }
+        var path = self
+        path.fields.append(field)
+        return path
+    }
+
+    func sealed(adding index: Expr? = nil) -> StoragePath {
+        var path = self
+        path.isSealed = true
+        if let index { path.indices.append(index) }
+        return path
+    }
+
+    func overlaps(_ other: StoragePath) -> Bool {
+        if root.isGlobal || root.isFileScope { return true }
+        return other.fields.starts(with: fields) || fields.starts(with: other.fields)
+    }
 }
 
 extension FunctionEmitter {
@@ -69,7 +89,7 @@ extension FunctionEmitter {
         guard let found = storagePath(of: expression) else {
             return expression.children.contains { touches(access, in: $0) }
         }
-        if found.root === access.root, found.fields.starts(with: access.fields) || access.fields.starts(with: found.fields) {
+        if found.root === access.root, access.overlaps(found) {
             return true
         }
         return found.indices.contains { touches(access, in: $0) }
@@ -81,12 +101,11 @@ extension FunctionEmitter {
             return StoragePath(root: variable, fields: [], indices: [])
         case .field(let base, let index):
             guard case .structure = resolved(base.type), let path = storagePath(of: base) else { return nil }
-            return StoragePath(root: path.root, fields: path.fields + [index], indices: path.indices)
+            return path.extended(by: index)
         case .forceUnwrap(let base):
-            return storagePath(of: base)
+            return storagePath(of: base)?.sealed()
         case .subscriptGet(let base, let index):
-            guard let path = storagePath(of: base) else { return nil }
-            return StoragePath(root: path.root, fields: path.fields, indices: path.indices + [index])
+            return storagePath(of: base)?.sealed(adding: index)
         default:
             return nil
         }

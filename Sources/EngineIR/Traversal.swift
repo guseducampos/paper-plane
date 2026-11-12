@@ -14,7 +14,7 @@ extension Expr {
     public var children: [Expr] {
         switch kind {
         case .integerLiteral, .floatLiteral, .boolLiteral, .stringLiteral, .nilLiteral, .variable, .closure,
-             .functionReference, .fieldDefault:
+             .functionReference, .fieldDefault, .defaultArgument:
             return []
         case .interpolation(let parts), .arrayLiteral(let parts), .structInit(_, let parts), .enumCase(_, _, let parts),
              .call(_, let parts), .localCall(_, _, let parts), .builtin(_, let parts):
@@ -26,7 +26,7 @@ extension Expr {
         case .closureCall(let callee, let parts):
             return [callee] + parts
         case .field(let value, _), .isNil(let value, _), .negate(let value), .logicalNot(let value), .forceUnwrap(let value),
-             .optionalWrap(let value), .defaultArgument(let value), .stateValue(let value),
+             .optionalWrap(let value), .stateValue(let value),
              .stateSlot(_, let value), .viewScope(_, let value):
             return [value]
         case .arithmetic(_, let left, let right), .comparison(_, let left, let right), .logicalAnd(let left, let right),
