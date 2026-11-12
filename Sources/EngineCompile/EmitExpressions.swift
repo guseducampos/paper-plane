@@ -238,9 +238,8 @@ extension FunctionEmitter {
             patch(end)
         }
         if body.mutates(where: { $0.rootVariable === binding }) {
-            let place = preparePlace(base, stableIndices: true)
-            reportOverlappingAccess(to: base, in: place, from: [body])
-            withAccess(place, layout: layout(of: base), spansUserCode: true, emitBranches)
+            reportOverlappingAccess(to: base, from: [.expression(body)])
+            withAccess(preparePlace(base, stableIndices: true), layout: layout(of: base), spansUserCode: true, emitBranches)
         } else {
             emitBranches(stableOperand(base, before: [body]))
         }

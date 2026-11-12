@@ -10,14 +10,10 @@ indirect enum Place {
     case unwrapped(Place, base: Layout)
 }
 
-extension Place {
-    var isRegisters: Bool {
-        switch self {
-        case .registers: true
-        case .box, .global: false
-        case .member(let base, _, _), .element(let base, _), .unwrapped(let base, _): base.isRegisters
-        }
-    }
+struct StoragePath {
+    let root: Variable
+    let fields: [Int]
+    let indices: [Expr]
 }
 
 extension FunctionEmitter {
@@ -57,14 +53,43 @@ extension FunctionEmitter {
     }
 
     @inline(never)
-    func reportOverlappingAccess(to base: Expr, in place: Place, from body: [Expr]) {
-        guard place.isRegisters, let root = base.rootVariable, body.contains(where: { $0.refers(to: root) }) else { return }
+    func reportOverlappingAccess(to base: Expr, from body: [Stmt]) {
+        guard let access = storagePath(of: base) else { return }
+        let expressions = body.flatMap(\.expressions)
+        guard expressions.contains(where: { touches(access, in: $0) }) else { return }
         module.report(
             .overlappingAccess,
             at: base.position,
-            item: "'\(root.name)' is read while an optional chain modifies it",
+            item: "'\(access.root.name)' is read while an optional chain modifies it",
             alternative: "copy the value into a let before the chain"
         )
+    }
+
+    private func touches(_ access: StoragePath, in expression: Expr) -> Bool {
+        guard let found = storagePath(of: expression) else {
+            return expression.children.contains { touches(access, in: $0) }
+        }
+        if found.root === access.root, found.fields.starts(with: access.fields) || access.fields.starts(with: found.fields) {
+            return true
+        }
+        return found.indices.contains { touches(access, in: $0) }
+    }
+
+    private func storagePath(of expression: Expr) -> StoragePath? {
+        switch expression.kind {
+        case .variable(let variable):
+            return StoragePath(root: variable, fields: [], indices: [])
+        case .field(let base, let index):
+            guard case .structure = resolved(base.type), let path = storagePath(of: base) else { return nil }
+            return StoragePath(root: path.root, fields: path.fields + [index], indices: path.indices)
+        case .forceUnwrap(let base):
+            return storagePath(of: base)
+        case .subscriptGet(let base, let index):
+            guard let path = storagePath(of: base) else { return nil }
+            return StoragePath(root: path.root, fields: path.fields, indices: path.indices + [index])
+        default:
+            return nil
+        }
     }
 
     func withRead(_ place: Place, layout: Layout, _ body: (Slots) -> Void) {

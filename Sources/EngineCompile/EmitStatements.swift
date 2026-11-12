@@ -52,7 +52,7 @@ extension FunctionEmitter {
     private func emitOptionalChained(_ base: Expr, _ binding: Variable, _ body: [Stmt]) {
         withTemporaries {
             let place = preparePlace(base, stableIndices: true)
-            reportOverlappingAccess(to: base, in: place, from: body.flatMap(\.expressions))
+            reportOverlappingAccess(to: base, from: body)
             withAccess(place, layout: layout(of: base), spansUserCode: true) { optional in
                 let isNil = emitJump(.jumpIfFalse, optional.raw)
                 bind(binding, to: optional.advanced(by: .rawSlot))

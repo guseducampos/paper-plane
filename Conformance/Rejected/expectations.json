@@ -2158,5 +2158,17 @@
     "code": "overlappingAccess",
     "line": 3,
     "swiftcAccepts": false
+  },
+  {
+    "file": "chain-modifies-a-field-it-reads.swift",
+    "code": "overlappingAccess",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chain-modifies-a-top-level-variable-it-reads.swift",
+    "code": "overlappingAccess",
+    "line": 3,
+    "swiftcAccepts": false
   }
 ]
