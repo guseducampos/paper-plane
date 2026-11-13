@@ -424,7 +424,7 @@ extension Resolver {
                 let start = solver.variableCount
                 defaultValue = try coerce(try expression(value, expected: type), to: type, syntax: value)
                 finishStatement(typeVariablesFrom: start)
-                if let local = defaultValue.flatMap(localVariable(namedIn:)) {
+                if let local = defaultValue.flatMap({ variableUsed(in: $0, isLocalFunction: function.parent != nil, ignoring: []) }) {
                     throw failure(
                         .unsupportedSyntax,
                         at: position(of: value),
@@ -641,17 +641,37 @@ extension Resolver {
         return fallback
     }
 
-    private func localVariable(namedIn value: Expr) -> Variable? {
+    private func variableUsed(in value: Expr, isLocalFunction: Bool, ignoring bindings: [Variable]) -> Variable? {
+        let search = DefaultValueSearch(isLocalFunction: isLocalFunction)
+        return search.variable(in: value, ignoring: bindings)
+    }
+}
+
+private struct DefaultValueSearch {
+    let isLocalFunction: Bool
+
+    func counts(_ variable: Variable, ignoring bindings: [Variable]) -> Bool {
+        if bindings.contains(where: { $0 === variable }) { return false }
+        if isLocalFunction { return true }
+        return !variable.isFileScope
+    }
+
+    func variable(in value: Expr, ignoring bindings: [Variable]) -> Variable? {
         switch value.kind {
         case .variable(let variable), .localCall(let variable, _, _):
-            if !variable.isFileScope { return variable }
+            if counts(variable, ignoring: bindings) { return variable }
         case .closure(let function):
-            if let captured = function.captures.first(where: { !$0.isFileScope }) { return captured }
+            for captured in function.captures where counts(captured, ignoring: bindings) {
+                return captured
+            }
+        case .optionalChain(let base, let binding, let body):
+            if let found = variable(in: base, ignoring: bindings) { return found }
+            return variable(in: body, ignoring: bindings + [binding])
         default:
             break
         }
         for child in value.children {
-            if let found = localVariable(namedIn: child) { return found }
+            if let found = variable(in: child, ignoring: bindings) { return found }
         }
         return nil
     }

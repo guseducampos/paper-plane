@@ -31,7 +31,7 @@ struct StoragePath {
     }
 
     func overlaps(_ other: StoragePath) -> Bool {
-        if root.isFileScope, !root.isGlobal { return true }
+        if root.isFileScope ? !root.isGlobal : root.isCaptured { return true }
         return other.fields.starts(with: fields) || fields.starts(with: other.fields)
     }
 }

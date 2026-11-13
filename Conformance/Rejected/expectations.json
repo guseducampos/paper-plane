@@ -2230,5 +2230,23 @@
     "code": "unsupportedSyntax",
     "line": 3,
     "swiftcAccepts": true
+  },
+  {
+    "file": "top-level-block-local-default-reads-a-top-level-variable.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "top-level-block-local-default-mutates-a-top-level-variable.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chain-modifies-a-captured-field-and-reads-another.swift",
+    "code": "overlappingAccess",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]
