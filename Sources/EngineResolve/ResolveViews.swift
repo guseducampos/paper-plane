@@ -548,7 +548,7 @@ extension Resolver {
         let isOwnMember = base.concreteType
             .flatMap { $0.hasPrefix(childViewTypePrefix) ? structs[String($0.dropFirst(childViewTypePrefix.count))] : nil }
             .map { hasMember(name, on: .structure($0)) } == true
-        let shapeCandidates = base.concreteType.flatMap(shapeMemberCandidates(name)) ?? []
+        let shapeCandidates = shapeMemberCandidates(name, receiver: base.concreteType)
         if !shapeCandidates.isEmpty {
             let values = try viewArguments(call, candidates: shapeCandidates)
             let api = try select(shapeCandidates, values, item: "\(name) arguments", at: at)
@@ -568,11 +568,9 @@ extension Resolver {
         return (try view(api, receiver: base.expression, values, at: at), api.isText ? "Text" : nil)
     }
 
-    private func shapeMemberCandidates(_ name: String) -> (String) -> [ViewAPI]? {
-        { receiver in
-            guard let isInsettable = swiftUIShapeTypes[receiver] else { return nil }
-            return self.importedAPIs("Shape.\(name)") + (isInsettable ? self.importedAPIs("InsettableShape.\(name)") : [])
-        }
+    private func shapeMemberCandidates(_ name: String, receiver: String?) -> [ViewAPI] {
+        guard let receiver, let isInsettable = swiftUIShapeTypes[receiver] else { return [] }
+        return importedAPIs("Shape.\(name)") + (isInsettable ? importedAPIs("InsettableShape.\(name)") : [])
     }
 
     private func isShapeExpression(_ syntax: ExprSyntax) -> Bool {
