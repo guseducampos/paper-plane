@@ -47,7 +47,7 @@ public enum APIResult: String, Sendable {
 public struct APIEntry: Sendable, Equatable {
     public let owner: String
     public let name: String
-    public let parameters: [APIParameter]
+    public var parameters: [APIParameter]
     public let result: APIResult
     public var isUnderSameTypeRequirement = false
     public var isDisfavored = false
@@ -179,6 +179,8 @@ private func isSupportedVersion(_ text: Substring) -> Bool {
 
 let shapeStyleColorType = "ShapeStyleColor"
 let shapeStyleType = "AnyShapeStyleValue"
+let colorStyleType = "ColorStyleValue"
+private let colorOnlyStyleMembers: Set<String> = ["tint"]
 private let shapeStyleRequirementPrefix = "whereSelf=="
 private let actionOwner = "Button"
 private let bindingOwners: Set<String> = ["TextField", "Toggle"]
@@ -358,7 +360,7 @@ public struct InterfaceReader {
         collectEntries()
         collectConcreteMethods()
         collectViewMemberNames()
-        entries = uniqueSortedEntries()
+        entries = uniqueSortedEntries().map(restrictingStylesToColors)
         let used = Set(entries.filter(\.isCallable).flatMap(\.parameters).compactMap(\.valueType))
         values = declaredValues
             .filter { used.contains($0.key) }
@@ -403,6 +405,17 @@ public struct InterfaceReader {
         }
     }
 
+    private func restrictingStylesToColors(_ entry: APIEntry) -> APIEntry {
+        guard colorOnlyStyleMembers.contains(entry.name), !entry.isInitializer else { return entry }
+        var restricted = entry
+        restricted.parameters = entry.parameters.map { parameter in
+            var copy = parameter
+            if copy.valueType == shapeStyleType { copy.valueType = colorStyleType }
+            return copy
+        }
+        return restricted
+    }
+
     private mutating func addQualifiedColorStyles() {
         for name in ambiguousShapeStyles {
             declaredValues[shapeStyleType]?.remove(name)
@@ -412,6 +425,10 @@ public struct InterfaceReader {
         let colorStyles = shapeStyleTypes.filter { $0.value == "Color" }.keys
         for name in (declaredValues["Color"] ?? []).union(colorStyles) {
             declaredValues[shapeStyleType, default: []].insert("Color.\(name)")
+            declaredValues[colorStyleType, default: []].insert("Color.\(name)")
+        }
+        for name in colorStyles where !ambiguousShapeStyles.contains(name) {
+            declaredValues[colorStyleType, default: []].insert(name)
         }
     }
 

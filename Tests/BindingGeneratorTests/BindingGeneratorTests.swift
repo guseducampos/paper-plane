@@ -298,6 +298,29 @@ func availableDeclarationsAreKept(attribute: String) {
     #expect(bridge.contains("func value_ShapeStyleColor(_ id: Int, _ tokens: RenderContext) -> Color {"))
 }
 
+@Test func aStyleNameDeclaredForTwoTypesIsLeftOut() {
+    var reader = InterfaceReader()
+    reader.read(["""
+    extension ShapeStyle where Self == Color {
+      public static var glow: Color { get }
+      public static var red: Color { get }
+    }
+    extension ShapeStyle where Self == HierarchicalShapeStyle {
+      public static var glow: HierarchicalShapeStyle { get }
+    }
+    extension View {
+      public func paint<S>(_ style: S) -> some View where S : ShapeStyle
+      public func tone<T>(_ color: T) -> some View where T : Hashable, T : ShapeStyle
+      public func tint<S>(_ tint: S?) -> some View where S : ShapeStyle
+    }
+    """])
+    #expect(reader.values["AnyShapeStyleValue"] == ["Color.red", "red"])
+    #expect(reader.values["ShapeStyleColor"] == ["red"])
+    #expect(reader.values["ColorStyleValue"] == ["Color.red", "red"])
+    #expect(reader.shapeStyleTypes["glow"] == nil)
+    #expect(reader.entries.first { $0.name == "tint" }?.parameters.first?.valueType == "ColorStyleValue")
+}
+
 @Test func unavailableEnumCasesAreNotValues() {
     var reader = InterfaceReader()
     reader.read(["""

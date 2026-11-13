@@ -659,7 +659,7 @@ extension Resolver {
 
     private func valueIndex(_ parameter: ViewAPIParameter, base: String?, name: String) -> Int? {
         guard let type = parameter.valueType, let names = swiftUIValues[type] else { return nil }
-        if type == shapeStyleType {
+        if type == shapeStyleType || type == colorStyleType {
             switch base {
             case nil: return names.firstIndex(of: name)
             case "Color": return names.firstIndex(of: "Color.\(name)")
@@ -675,7 +675,10 @@ extension Resolver {
         switch (parameter.kind, value) {
         case (.value, .valueMember(let base, let name)):
             if valueIndex(parameter, base: base, name: name) != nil { return 3 }
-            return isShapeStyle(parameter.valueType) && base == nil ? 0 : nil
+            if base == nil, parameter.valueType == shapeStyleColorType || parameter.valueType == colorStyleType {
+                return swiftUIValues[shapeStyleType]?.contains(name) == true ? 0 : nil
+            }
+            return nil
         case (.unsupportedBuilder, .closure): return 0
         case (.unsupportedGeneric, .closure): return nil
         case (.unsupportedGeneric, _): return 0
@@ -1006,9 +1009,10 @@ private let maximumConditions = 64
 private let childViewTypePrefix = "struct:"
 private let shapeStyleColorType = "ShapeStyleColor"
 private let shapeStyleType = "AnyShapeStyleValue"
+private let colorStyleType = "ColorStyleValue"
 
 private func isShapeStyle(_ valueType: String?) -> Bool {
-    valueType == shapeStyleColorType || valueType == shapeStyleType
+    valueType == shapeStyleColorType || valueType == shapeStyleType || valueType == colorStyleType
 }
 private let maximumViewNumber = 1e9
 

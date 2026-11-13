@@ -88,7 +88,7 @@ private func valueExpression(_ type: String, result: String, name: String) -> St
 }
 
 private func valueSwitch(_ type: String, names: [String], shapeStyleTypes: [String: String]) -> String {
-    let isShapeStyle = type == shapeStyleType
+    let isShapeStyle = type == shapeStyleType || type == colorStyleType
     let result = isShapeStyle ? "AnyShapeStyle" : type == shapeStyleColorType ? "Color" : type
     func expression(_ name: String) -> String {
         guard isShapeStyle else { return valueExpression(type, result: result, name: name) }
@@ -106,7 +106,6 @@ private func valueSwitch(_ type: String, names: [String], shapeStyleTypes: [Stri
 }
 
 private let colorQualifier = "Color."
-
 
 private func zeroValue(_ kind: ParameterKind) -> String {
     switch kind {

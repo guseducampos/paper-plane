@@ -2386,5 +2386,47 @@
     "code": "unsupportedSyntax",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "shape-style-written-with-its-own-type.swift",
+    "code": "unknownName",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "shape-style-material-with-its-own-type.swift",
+    "code": "unknownName",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "shape-style-internal-table-name.swift",
+    "code": "unknownName",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "tint-with-a-hierarchical-style.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "tint-on-a-toggle-with-a-hierarchical-style.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "tint-with-the-tint-style.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "tint-with-a-material.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": false
   }
 ]
