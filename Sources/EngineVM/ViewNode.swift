@@ -1,3 +1,5 @@
+import EngineBytecode
+
 public enum ViewArgument: Sendable, Equatable {
     case double(Double)
     case int(Int)
@@ -62,8 +64,11 @@ public struct ViewNode: Sendable, Equatable {
     }
 
     public func double(_ index: Int) -> Double? {
-        if case .double(let value)? = argument(index) { return value }
-        return nil
+        switch argument(index) {
+        case .double(let value)?: return value
+        case .view(let node)? where node.api == unboundedNumberViewAPI: return .infinity
+        default: return nil
+        }
     }
 
     public func int(_ index: Int) -> Int? {

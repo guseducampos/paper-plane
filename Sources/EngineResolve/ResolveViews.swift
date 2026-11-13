@@ -603,6 +603,7 @@ extension Resolver {
             return .unbridged
         }
         if let closure = syntax.as(ClosureExprSyntax.self) { return .closure(closure) }
+        if let member = syntax.as(MemberAccessExprSyntax.self), isInfinity(member) { return .unboundedNumber }
         if let member = syntax.as(MemberAccessExprSyntax.self), let value = valueMember(member) { return value }
         if let choice = try valueChoice(syntax) { return choice }
         if hasLocalizedOverload, !isPlainStringValue(syntax) {
@@ -622,6 +623,13 @@ extension Resolver {
             return nil
         }
         return .valueMember(base: baseName, name: name)
+    }
+
+    private func isInfinity(_ member: MemberAccessExprSyntax) -> Bool {
+        guard member.declName.baseName.text == "infinity", member.declName.argumentNames == nil else { return false }
+        guard let base = member.base else { return true }
+        let name = text(of: base)
+        return (name == "CGFloat" || name == "Double") && lookup(name) == nil && structs[name] == nil
     }
 
     private func valueChoice(_ syntax: ExprSyntax) throws -> ViewCallValue? {
@@ -714,6 +722,8 @@ extension Resolver {
         case (.value, .valueMember(let base, let name)):
             if valueIndex(parameter, base: base, name: name) != nil { return 3 }
             return parameter.valueType == shapeStyleColorType && base == nil ? 0 : nil
+        case (.cgFloat, .unboundedNumber), (.double, .unboundedNumber):
+            return parameter.label.map(unboundedParameterLabels.contains) == true ? 2 : nil
         case (.unsupportedBuilder, .closure): return 0
         case (.unsupportedGeneric, .closure): return nil
         case (.unsupportedGeneric, _): return 0
@@ -941,6 +951,8 @@ extension Resolver {
     private func viewArgument(_ argument: ViewCallArgument, parameter: ViewAPIParameter, at: Int32) throws -> Expr {
         let kind = parameter.kind
         switch argument.value {
+        case .unboundedNumber:
+            return Expr(.view(api: unboundedNumberAPI, arguments: []), type: .view, position: at)
         case .valueMember, .valueChoice:
             return try valueIndexExpression(try commonStyle(argument.value, parameter: parameter, at: at), parameter: parameter, at: at)
         case .closure where kind == .action:
@@ -1116,6 +1128,8 @@ private let interpolationAPI = -1
 private let stringPartAPI = -2
 private let conditionalAPI = -3
 private let plottableAPI = -6
+private let unboundedNumberAPI = -8
+private let unboundedParameterLabels: Set<String> = ["maxWidth", "maxHeight"]
 private let maximumConditions = 64
 private let childViewTypePrefix = "struct:"
 private let shapeStyleColorType = "ShapeStyleColor"
@@ -1141,6 +1155,7 @@ enum ViewCallValue {
     case resolved(Expr)
     case valueMember(base: String?, name: String)
     indirect case valueChoice(condition: FoldedExpr, ViewCallValue, ViewCallValue)
+    case unboundedNumber
     case plottable(label: ExprSyntax, value: ExprSyntax)
     case unbridged
 }

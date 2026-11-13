@@ -53,7 +53,7 @@ flowchart LR
 
 ### Views
 
-`makeView` builds a view as a storage object whose `function` field holds the index of its `ViewLayout`, which names the API and each argument's kind. Views use the same reference counts and limits as everything else. A numeric argument beyond ±1e9 traps, except inside text interpolation, as do infinity and NaN, because SwiftUI can crash on extreme values and a program can compute one at runtime. The sweep test covers each number parameter up to 1e9. `.frame(maxWidth: .infinity)` will need an exception when `.infinity` is bridged. `beginCall` runs another function after the program finishes, sharing the same step limit, and `takeViewResult` copies the returned view into a `ViewNode` and releases it.
+`makeView` builds a view as a storage object whose `function` field holds the index of its `ViewLayout`, which names the API and each argument's kind. Views use the same reference counts and limits as everything else. A numeric argument beyond ±1e9 traps, except inside text interpolation, as do infinity and NaN, because SwiftUI can crash on extreme values and a program can compute one at runtime. The sweep test covers each number parameter up to 1e9. A literal `.infinity` for `frame`'s `maxWidth` or `maxHeight` reaches the VM as a marker view with API `unboundedNumberViewAPI`, which is not a number and is not checked, and `ViewNode.double` reads it as `.infinity`. A computed infinity still traps. `beginCall` runs another function after the program finishes, sharing the same step limit, and `takeViewResult` copies the returned view into a `ViewNode` and releases it.
 
 ### Globals
 
