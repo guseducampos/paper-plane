@@ -1,39 +1,369 @@
 [
-  {"file": "counter.swift", "steps": [0, 0, 0]},
-  {"file": "two-buttons.swift", "steps": [0, 1, 1]},
-  {"file": "state-array.swift", "steps": [0, 0]},
-  {"file": "state-from-a-method.swift", "steps": [0, 0]},
-  {"file": "state-through-self.swift", "steps": [0, 0]},
-  {"file": "action-prints.swift", "steps": [0, 0]},
-  {"file": "button-title-interpolation.swift", "steps": [0, 0]},
-  {"file": "button-with-a-label.swift", "steps": [0, 0]},
-  {"file": "text-interpolation-kinds.swift", "steps": [0]},
-  {"file": "action-in-a-modifier-chain.swift", "steps": [0]},
-  {"file": "field-defaults-run-once.swift", "steps": [0, 0]},
-  {"file": "state-written-through-a-global-function.swift", "steps": [0]},
-  {"file": "state-optional-without-a-default.swift", "steps": [0]},
-  {"file": "if-toggled-by-state.swift", "steps": [0, 0, 0]},
-  {"file": "child-view-driven-by-state.swift", "steps": [0, 0]},
-  {"file": "child-state-is-independent.swift", "steps": [0, 0, 1]},
-  {"file": "child-state-survives-parent-render.swift", "steps": [1, 0, 1]},
-  {"file": "child-state-resets-when-removed.swift", "steps": [1, 0, 0, 1]},
-  {"file": "binding-writes-to-the-parent.swift", "steps": [0, 0]},
-  {"file": "binding-through-two-levels.swift", "steps": [0, 0]},
-  {"file": "state-through-a-returned-self.swift", "steps": [0, 0]},
-  {"file": "binding-with-mutating-calls.swift", "steps": [0, 0]},
-  {"file": "state-written-through-a-returned-self.swift", "steps": [0]},
-  {"file": "toggle-shows-details.swift", "steps": [{"toggle": 0, "to": true}, {"toggle": 0, "to": false}, {"toggle": 0, "to": true}]},
-  {"file": "text-field-echoes.swift", "steps": [{"type": 0, "text": "Ada"}, {"type": 0, "text": "Grace"}, {"type": 0, "text": ""}]},
-  {"file": "toggle-through-a-binding.swift", "steps": [{"toggle": 1, "to": true}, {"toggle": 0, "to": false}, {"toggle": 1, "to": false}]},
-  {"file": "text-field-and-button.swift", "steps": [{"type": 0, "text": "hunter2"}, 0, {"type": 0, "text": "abc"}]},
-  {"file": "toggle-with-a-label.swift", "steps": [{"toggle": 0, "to": true}, 0, {"toggle": 0, "to": true}]},
-  {"file": "text-field-in-a-child-with-state.swift", "steps": [{"type": 1, "text": "Ada"}, {"type": 2, "text": "Bob"}, {"toggle": 0, "to": false}, {"toggle": 0, "to": true}, {"type": 2, "text": "Cy"}]},
-  {"file": "text-field-with-a-vertical-axis.swift", "steps": [{"type": 0, "text": "line one and then a longer line two that wraps"}, {"type": 1, "text": "more"}, {"type": 0, "text": "one"}]},
-  {"file": "foreach-rows-keep-their-state.swift", "steps": [3, 3, 0, 1]},
-  {"file": "foreach-buttons-capture-the-element.swift", "steps": [1, 2, 0]},
-  {"file": "switch-case-change-resets-child-state.swift", "steps": [1, 1, 0, 0, 1]},
-  {"file": "if-let-keeps-child-state-when-the-value-changes.swift", "steps": [1, 1, 0, 0, 0, 1]},
-  {"file": "actions-capture-branch-bindings.swift", "steps": [0, 1]},
-  {"file": "screen-dashboard.swift", "steps": [0, 1, 0, {"toggle": 0, "to": false}, {"type": 1, "text": "co"}]},
-  {"file": "screen-settings-form.swift", "steps": [{"type": 0, "text": "Ada"}, 0, {"toggle": 2, "to": true}, 1]}
+  {
+    "file": "counter.swift",
+    "steps": [
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "file": "two-buttons.swift",
+    "steps": [
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "file": "state-array.swift",
+    "steps": [
+      0,
+      0
+    ]
+  },
+  {
+    "file": "state-from-a-method.swift",
+    "steps": [
+      0,
+      0
+    ]
+  },
+  {
+    "file": "state-through-self.swift",
+    "steps": [
+      0,
+      0
+    ]
+  },
+  {
+    "file": "action-prints.swift",
+    "steps": [
+      0,
+      0
+    ]
+  },
+  {
+    "file": "button-title-interpolation.swift",
+    "steps": [
+      0,
+      0
+    ]
+  },
+  {
+    "file": "button-with-a-label.swift",
+    "steps": [
+      0,
+      0
+    ]
+  },
+  {
+    "file": "text-interpolation-kinds.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "action-in-a-modifier-chain.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "field-defaults-run-once.swift",
+    "steps": [
+      0,
+      0
+    ]
+  },
+  {
+    "file": "state-written-through-a-global-function.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "state-optional-without-a-default.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "if-toggled-by-state.swift",
+    "steps": [
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "file": "child-view-driven-by-state.swift",
+    "steps": [
+      0,
+      0
+    ]
+  },
+  {
+    "file": "child-state-is-independent.swift",
+    "steps": [
+      0,
+      0,
+      1
+    ]
+  },
+  {
+    "file": "child-state-survives-parent-render.swift",
+    "steps": [
+      1,
+      0,
+      1
+    ]
+  },
+  {
+    "file": "child-state-resets-when-removed.swift",
+    "steps": [
+      1,
+      0,
+      0,
+      1
+    ]
+  },
+  {
+    "file": "binding-writes-to-the-parent.swift",
+    "steps": [
+      0,
+      0
+    ]
+  },
+  {
+    "file": "binding-through-two-levels.swift",
+    "steps": [
+      0,
+      0
+    ]
+  },
+  {
+    "file": "state-through-a-returned-self.swift",
+    "steps": [
+      0,
+      0
+    ]
+  },
+  {
+    "file": "binding-with-mutating-calls.swift",
+    "steps": [
+      0,
+      0
+    ]
+  },
+  {
+    "file": "state-written-through-a-returned-self.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "toggle-shows-details.swift",
+    "steps": [
+      {
+        "toggle": 0,
+        "to": true
+      },
+      {
+        "toggle": 0,
+        "to": false
+      },
+      {
+        "toggle": 0,
+        "to": true
+      }
+    ]
+  },
+  {
+    "file": "text-field-echoes.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "Ada"
+      },
+      {
+        "type": 0,
+        "text": "Grace"
+      },
+      {
+        "type": 0,
+        "text": ""
+      }
+    ]
+  },
+  {
+    "file": "toggle-through-a-binding.swift",
+    "steps": [
+      {
+        "toggle": 1,
+        "to": true
+      },
+      {
+        "toggle": 0,
+        "to": false
+      },
+      {
+        "toggle": 1,
+        "to": false
+      }
+    ]
+  },
+  {
+    "file": "text-field-and-button.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "hunter2"
+      },
+      0,
+      {
+        "type": 0,
+        "text": "abc"
+      }
+    ]
+  },
+  {
+    "file": "toggle-with-a-label.swift",
+    "steps": [
+      {
+        "toggle": 0,
+        "to": true
+      },
+      0,
+      {
+        "toggle": 0,
+        "to": true
+      }
+    ]
+  },
+  {
+    "file": "text-field-in-a-child-with-state.swift",
+    "steps": [
+      {
+        "type": 1,
+        "text": "Ada"
+      },
+      {
+        "type": 2,
+        "text": "Bob"
+      },
+      {
+        "toggle": 0,
+        "to": false
+      },
+      {
+        "toggle": 0,
+        "to": true
+      },
+      {
+        "type": 2,
+        "text": "Cy"
+      }
+    ]
+  },
+  {
+    "file": "text-field-with-a-vertical-axis.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "line one and then a longer line two that wraps"
+      },
+      {
+        "type": 1,
+        "text": "more"
+      },
+      {
+        "type": 0,
+        "text": "one"
+      }
+    ]
+  },
+  {
+    "file": "foreach-rows-keep-their-state.swift",
+    "steps": [
+      3,
+      3,
+      0,
+      1
+    ]
+  },
+  {
+    "file": "foreach-buttons-capture-the-element.swift",
+    "steps": [
+      1,
+      2,
+      0
+    ]
+  },
+  {
+    "file": "switch-case-change-resets-child-state.swift",
+    "steps": [
+      1,
+      1,
+      0,
+      0,
+      1
+    ]
+  },
+  {
+    "file": "if-let-keeps-child-state-when-the-value-changes.swift",
+    "steps": [
+      1,
+      1,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  {
+    "file": "actions-capture-branch-bindings.swift",
+    "steps": [
+      0,
+      1
+    ]
+  },
+  {
+    "file": "screen-dashboard.swift",
+    "steps": [
+      0,
+      1,
+      0,
+      {
+        "toggle": 0,
+        "to": false
+      },
+      {
+        "type": 1,
+        "text": "co"
+      }
+    ]
+  },
+  {
+    "file": "screen-settings-form.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "Ada"
+      },
+      0,
+      {
+        "toggle": 2,
+        "to": true
+      },
+      1
+    ]
+  },
+  {
+    "file": "value-ternaries-change-after-a-click.swift",
+    "steps": [
+      0,
+      0
+    ]
+  }
 ]

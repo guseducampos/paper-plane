@@ -2239,3 +2239,24 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
     }
     #expect(ContinuousClock.now - start < .seconds(3))
 }
+
+@Test func nestedChainsOfValueTernariesDoNotOverflowTheStack() {
+    var chain = ".blue"
+    for _ in 0..<100 {
+        chain = String(repeating: "flag ? .red : ", count: 510) + "flag ? " + chain + " : .red"
+    }
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        let flag = false
+        var body: some View {
+            Text("a").foregroundStyle(\(chain))
+        }
+    }
+    """
+    guard case .compiled = compileProgram(source: source) else {
+        Issue.record("the nested chains were rejected")
+        return
+    }
+}
