@@ -2198,3 +2198,19 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
     #expect(trap.reason == "view argument is out of range")
     #expect(trap.line == 10)
 }
+
+@Test func aDeepTernaryOfValuesResolvesWithoutOverflowing() {
+    let depth = 300
+    let chain = (0..<depth).map { _ in "flag ? .red : " }.joined() + ".blue"
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        let flag = false
+        var body: some View {
+            Text("a").foregroundStyle(\(chain))
+        }
+    }
+    """
+    _ = compileProgram(source: source)
+}

@@ -17,6 +17,7 @@ struct ContentView: View {
                 Text("Hierarchical").foregroundStyle(quiet ? .primary : .secondary)
                 Text("Mixed means colors").foregroundStyle(quiet ? .red : .secondary)
                 Text("Mixed nested").foregroundStyle(urgent ? .orange : quiet ? .blue : .secondary)
+                Text("Mixed nested taken").foregroundStyle(quiet ? .orange : quiet ? .blue : .secondary)
             }
             .foregroundStyle(.red)
             Text("Font").font(urgent ? .title : .body)

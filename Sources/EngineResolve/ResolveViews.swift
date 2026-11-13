@@ -625,6 +625,9 @@ extension Resolver {
     }
 
     private func valueChoice(_ syntax: ExprSyntax) throws -> ViewCallValue? {
+        if let tuple = syntax.as(TupleExprSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first, only.label == nil {
+            return try valueChoice(only.expression)
+        }
         guard let sequence = syntax.as(SequenceExprSyntax.self),
               sequence.elements.contains(where: { $0.is(UnresolvedTernaryExprSyntax.self) }),
               case .ternary(let condition, let then, let otherwise) = try fold(sequence) else {
@@ -706,8 +709,10 @@ extension Resolver {
 
     private func score(_ parameter: ViewAPIParameter, _ value: ViewCallValue) -> Int? {
         switch (parameter.kind, value) {
-        case (.value, .valueChoice(_, let first, let second)):
-            guard let left = score(parameter, first), let right = score(parameter, second) else { return nil }
+        case (.value, .valueChoice):
+            let choice = parameter.valueType == shapeStyleType ? unifiedStyle(value) ?? value : value
+            guard case .valueChoice(_, let first, let second) = choice,
+                  let left = score(parameter, first), let right = score(parameter, second) else { return nil }
             return min(left, right)
         case (.value, .valueMember(let base, let name)):
             if valueIndex(parameter, base: base, name: name) != nil { return 3 }
@@ -981,42 +986,33 @@ extension Resolver {
         }
     }
 
-    private func styleType(_ value: ViewCallValue) -> String? {
-        switch value {
-        case .valueMember(let base, let name):
-            return base == "Color" ? "Color" : swiftUIShapeStyleTypes[name]
-        case .valueChoice(_, let first, let second):
-            let left = styleType(first)
-            return left == styleType(second) ? left : nil
-        default:
-            return nil
-        }
-    }
-
     private func commonStyle(_ value: ViewCallValue, parameter: ViewAPIParameter, at: Int32) throws -> ViewCallValue {
-        guard parameter.valueType == shapeStyleType, case .valueChoice = value, styleType(value) == nil else { return value }
-        guard firstStyleType(value) == "Color", allColors(value) else {
+        guard parameter.valueType == shapeStyleType, case .valueChoice = value else { return value }
+        guard let unified = unifiedStyle(value) else {
             throw failure(.typeMismatch, at: at, item: "style branches of different types", alternative: "use styles of one type in every branch")
         }
-        return asColors(value)
+        return unified
     }
 
-    private func firstStyleType(_ value: ViewCallValue) -> String? {
-        switch value {
-        case .valueMember: styleType(value)
-        case .valueChoice(_, let first, _): firstStyleType(first)
-        default: nil
+    private func unifiedStyle(_ value: ViewCallValue) -> ViewCallValue? {
+        let leaves = styleLeaves(value)
+        let implicitTypes = leaves.map { $0.base == "Color" ? "Color" : swiftUIShapeStyleTypes[$0.name] }
+        if let first = implicitTypes.first, let type = first, implicitTypes.allSatisfy({ $0 == type }) { return value }
+        let common = leaves.contains { $0.base == "Color" } ? "Color" : implicitTypes.compactMap { $0 }.first
+        guard let common else { return nil }
+        if common == "Color" {
+            let colors = swiftUIValues[shapeStyleType] ?? []
+            guard leaves.allSatisfy({ colors.contains("Color.\($0.name)") }) else { return nil }
+            return asColors(value)
         }
+        return implicitTypes.allSatisfy({ $0 == common }) ? value : nil
     }
 
-    private func allColors(_ value: ViewCallValue) -> Bool {
+    private func styleLeaves(_ value: ViewCallValue) -> [(base: String?, name: String)] {
         switch value {
-        case .valueMember(let base, let name):
-            return (base == nil || base == "Color") && swiftUIValues[shapeStyleType]?.contains("Color.\(name)") == true
-        case .valueChoice(_, let first, let second):
-            return allColors(first) && allColors(second)
-        default:
-            return false
+        case .valueMember(let base, let name): [(base, name)]
+        case .valueChoice(_, let first, let second): styleLeaves(first) + styleLeaves(second)
+        default: []
         }
     }
 
