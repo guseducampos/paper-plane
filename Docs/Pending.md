@@ -39,7 +39,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - The interpolation bridge has two `default: break` cases, for a part and for a formatted value, that the resolver makes unreachable.
 - A bridged `Binding` returns the value from the node it was built from, not a live read. Real typing could show an old value between a write and the next render, and no test types into a real field.
 - The `renderView` stack margin is tested only at 127 modifiers, on the test process's 8 MB main thread. A host with a smaller main thread stack is untested.
-- `-1` to `-8` mark interpolation, conditional, `ForEach`, plottable, formatted text and unbounded number nodes. `-3`, `-4` and `-8` are defined in `EngineBytecode` and again in the targets that use them, `-1`, `-2` and `-7` in two targets, and `-5` and `-6` in `EngineBytecode`.
+- `-1` to `-9` mark interpolation, conditional, `ForEach`, plottable, formatted text, unbounded number and color view nodes. `-3`, `-4` and `-8` are defined in `EngineBytecode` and again in the targets that use them, `-1`, `-2`, `-7` and `-9` in two targets, and `-5` and `-6` in `EngineBytecode`.
 - A `ForEach` row's action identity hashes a string id byte by byte, while its view path uses Swift string equality, so two spellings of the same id that Swift treats as equal keep their state but get a new action id.
 - Action ids come from a 64-bit hash of the place in the tree. A removed place and a later new place with the same hash would share an id, so a stale closure could run the new action. The chance is about one in 2^64 per pair.
 - `ForEach` builds every row during `body`, even inside `LazyVStack`, where SwiftUI builds only rows on screen. A trap or the node limit in a hidden row stops the engine but not `swiftc`.
@@ -89,5 +89,4 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - A computed style that starts from a non-color style, such as `.secondary.opacity(0.5)`, is rejected, because Swift reads it as the style's own `opacity`, which the engine does not bridge.
 - Shape styles written with their own type, such as `HierarchicalShapeStyle.secondary` or `Material.thin`, and styles built by a function, such as `.shadow(.drop(radius: 2))` or `.blendMode(.multiply)`.
 - `.dynamicTypeSize(.large)` and `.transition(.opacity)`, where a generic overload blocks the match.
-- `Color` written directly as a view.
 - `private(set)`, `var` globals read from `body`, and private members in parameter defaults.

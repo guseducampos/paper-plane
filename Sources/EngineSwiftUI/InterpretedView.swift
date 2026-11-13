@@ -286,6 +286,8 @@ struct SpecialView: View {
             ForEach(node.views(0), id: \.elementID) { row in
                 ChildViews(nodes: row.views(1), tokens: tokens)
             }
+        } else if node.api == colorViewAPI {
+            valueArgument_Color(node.argumentValue(0), tokens) ?? Color.clear
         } else if node.api != conditionalAPI {
             renderText(node, tokens)
         } else if node.int(0) == 0 {
@@ -310,6 +312,7 @@ struct ChildViews: View {
 private let interpolationAPI = -1
 private let stringPartAPI = -2
 private let formattedTextPartAPI = -7
+private let colorViewAPI = -9
 
 extension ViewNode {
     func cgFloat(_ index: Int) -> CGFloat? {

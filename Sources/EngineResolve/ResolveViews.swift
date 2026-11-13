@@ -354,6 +354,10 @@ extension Resolver {
         guard viewDepth <= maximumViewDepth else {
             throw failure(.unsupportedSyntax, at: at, item: "view expression is nested too deeply")
         }
+        if isColorViewValue(syntax) {
+            let color = try valueExpressionNode(syntax, type: "Color", root: .qualified)
+            return (Expr(.view(api: colorViewAPI, arguments: [color]), type: .view, position: at), "Color")
+        }
         guard let call = syntax.as(FunctionCallExprSyntax.self) else {
             throw failure(.unsupportedSyntax, at: at, item: "expression \(text(of: syntax)) in a view builder")
         }
@@ -679,6 +683,21 @@ extension Resolver {
             return nil
         }
         return .valueMember(base: baseName, name: name)
+    }
+
+    private func isColorViewValue(_ syntax: ExprSyntax) -> Bool {
+        guard computedValueTypes.contains("Color"), isUnshadowedTypeName("Color") else { return false }
+        if let member = syntax.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
+           member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "Color" {
+            return true
+        }
+        guard let call = syntax.as(FunctionCallExprSyntax.self), let callee = call.calledExpression.as(MemberAccessExprSyntax.self),
+              let base = callee.base, !base.is(DeclReferenceExprSyntax.self), isValueExpressionShape(syntax) else {
+            return false
+        }
+        let name = callee.declName.baseName.text
+        guard importedAPIs("Color.\(name)").contains(where: { $0.hasReceiver }) else { return false }
+        return probeValueExpression(syntax, parameter: ViewAPIParameter(label: nil, kind: .value, hasDefault: false, valueType: colorStyleType, group: nil))
     }
 
     private func isUnshadowedTypeName(_ name: String) -> Bool {
@@ -1327,6 +1346,7 @@ private let stringPartAPI = -2
 private let conditionalAPI = -3
 private let plottableAPI = -6
 private let unboundedNumberAPI = -8
+private let colorViewAPI = -9
 private let computedValueTypes = Set(swiftUIEntries.compactMap(\.valueType))
 
 struct ValueProbeKey: Hashable {

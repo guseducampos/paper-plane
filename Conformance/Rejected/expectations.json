@@ -1008,12 +1008,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "modifier-declared-on-the-concrete-type.swift",
-    "code": "unsupportedMember",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
     "file": "compound-name-on-a-modifier.swift",
     "code": "unsupportedSyntax",
     "line": 5,
