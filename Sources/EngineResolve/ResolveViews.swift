@@ -600,12 +600,15 @@ extension Resolver {
         let checkCount = deferredChecks.count
         let functionCount = allFunctions.count
         let captures = currentFunction.captures
+        let wasProbing = isProbingValues
+        isProbingValues = true
         defer {
             solver.rollback(to: solverMark)
             diagnostics.removeSubrange(diagnosticCount...)
             deferredChecks.removeSubrange(checkCount...)
             allFunctions.removeSubrange(functionCount...)
             currentFunction.captures = captures
+            isProbingValues = wasProbing
         }
         let result = (try? shapeArgument(syntax, at: position(of: syntax))) != nil
         valueProbeResults[key] = result
