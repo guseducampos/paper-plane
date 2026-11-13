@@ -81,7 +81,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Interpolating an enum or struct value into `Text`, as in `Text("\(plan)")`, because the engine cannot describe those types yet.
 - `onTapGesture`, `onLongPressGesture`, `onSubmit`, `Menu(primaryAction:)` and other non-`Button` actions, until each has an interactive program.
 - `Button { } label: { }`, `Button("a", action: run)`, and `@State var value = seed` where the default reads a top-level variable.
-- Static functions such as `.system(size:)`, chained values such as `Color.red.opacity(0.5)`, values stored in variables, `nil`, arrays such as `[.top, .bottom]`, ternaries, and backticked names.
+- Static functions such as `.system(size:)`, chained values such as `Color.red.opacity(0.5)`, values stored in variables, `nil`, arrays such as `[.top, .bottom]`, `if` and `switch` expressions of values, and backticked names.
 - Shape styles written with their own type, such as `HierarchicalShapeStyle.secondary` or `Material.thin`, and styles built by a function, such as `.shadow(.drop(radius: 2))` or `.blendMode(.multiply)`.
 - `.dynamicTypeSize(.large)` and `.transition(.opacity)`, where a generic overload blocks the match.
 - `Color` written directly as a view.

@@ -11,7 +11,8 @@ public func writeAPITable(
     concreteMethods: [String: [String]],
     viewMemberNames: [String] = [],
     chartsViewMemberNames: [String] = [],
-    values: [String: [String]] = [:]
+    values: [String: [String]] = [:],
+    shapeStyleTypes: [String: String] = [:]
 ) -> String {
     let members = viewMemberNames.map { "\"\($0)\"" }.joined(separator: ", ")
     let chartsMembers = chartsViewMemberNames.map { "\"\($0)\"" }.joined(separator: ", ")
@@ -26,6 +27,10 @@ public func writeAPITable(
     for type in values.keys.sorted() {
         let names = (values[type] ?? []).map { "\"\(unescaped($0))\"" }.joined(separator: ", ")
         output += "    \"\(type)\": [\(names)],\n"
+    }
+    output += "]\n\nlet swiftUIShapeStyleTypes: [String: String] = [\n"
+    for name in shapeStyleTypes.keys.sorted() {
+        output += "    \"\(unescaped(name))\": \"\(shapeStyleTypes[name] ?? "")\",\n"
     }
     output += "]\n\nlet swiftUIEntries: [ViewAPI] = [\n"
     for (index, entry) in entries.enumerated() {

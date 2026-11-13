@@ -604,6 +604,7 @@ extension Resolver {
         }
         if let closure = syntax.as(ClosureExprSyntax.self) { return .closure(closure) }
         if let member = syntax.as(MemberAccessExprSyntax.self), let value = valueMember(member) { return value }
+        if let choice = try valueChoice(syntax) { return choice }
         if hasLocalizedOverload, !isPlainStringValue(syntax) {
             throw failure(.unsupportedSyntax, at: at, item: "view argument \(text(of: syntax))", alternative: "pass a string literal or a variable")
         }
@@ -621,6 +622,38 @@ extension Resolver {
             return nil
         }
         return .valueMember(base: baseName, name: name)
+    }
+
+    private func valueChoice(_ syntax: ExprSyntax) throws -> ViewCallValue? {
+        guard let sequence = syntax.as(SequenceExprSyntax.self),
+              sequence.elements.contains(where: { $0.is(UnresolvedTernaryExprSyntax.self) }),
+              case .ternary(let condition, let then, let otherwise) = try fold(sequence) else {
+            return nil
+        }
+        return try valueChoice(condition: condition, then: .leaf(then), otherwise: otherwise)
+    }
+
+    private func valueChoice(condition: FoldedExpr, then: FoldedExpr, otherwise: FoldedExpr) throws -> ViewCallValue? {
+        guard let first = try choiceBranch(then), let second = try choiceBranch(otherwise) else { return nil }
+        return .valueChoice(condition: condition, first, second)
+    }
+
+    private func choiceBranch(_ branch: FoldedExpr) throws -> ViewCallValue? {
+        switch branch {
+        case .leaf(let syntax):
+            var inner = syntax
+            while let tuple = inner.as(TupleExprSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first, only.label == nil {
+                inner = only.expression
+            }
+            if let member = inner.as(MemberAccessExprSyntax.self), let value = valueMember(member), case .valueMember = value {
+                return value
+            }
+            return try valueChoice(inner)
+        case .ternary(let condition, let then, let otherwise):
+            return try valueChoice(condition: condition, then: .leaf(then), otherwise: otherwise)
+        default:
+            return nil
+        }
     }
 
     private func negatedOperand(of syntax: ExprSyntax) -> ExprSyntax? {
@@ -673,6 +706,9 @@ extension Resolver {
 
     private func score(_ parameter: ViewAPIParameter, _ value: ViewCallValue) -> Int? {
         switch (parameter.kind, value) {
+        case (.value, .valueChoice(_, let first, let second)):
+            guard let left = score(parameter, first), let right = score(parameter, second) else { return nil }
+            return min(left, right)
         case (.value, .valueMember(let base, let name)):
             if valueIndex(parameter, base: base, name: name) != nil { return 3 }
             return parameter.valueType == shapeStyleColorType && base == nil ? 0 : nil
@@ -903,11 +939,8 @@ extension Resolver {
     private func viewArgument(_ argument: ViewCallArgument, parameter: ViewAPIParameter, at: Int32) throws -> Expr {
         let kind = parameter.kind
         switch argument.value {
-        case .valueMember(let base, let name):
-            guard let index = valueIndex(parameter, base: base, name: name) else {
-                throw failure(.unsupportedMember, at: at, item: "value \(name)")
-            }
-            return Expr(.integerLiteral(index, Double(index)), type: .int, position: at)
+        case .valueMember, .valueChoice:
+            return try valueIndexExpression(try commonStyle(argument.value, parameter: parameter, at: at), parameter: parameter, at: at)
         case .closure where kind == .action:
             return try expression(argument.syntax, expected: .function(parameters: [], result: .void))
         case .interpolatedLiteral where kind == .localizedKey:
@@ -927,6 +960,73 @@ extension Resolver {
             if type == .double || type == .int, let number = literalNumber(value), !(abs(number) <= maximumViewNumber) {
                 throw failure(.wrongArguments, at: at, item: "view number \(text(of: argument.syntax)) is beyond the limit of 1e9")
             }
+            return value
+        }
+    }
+
+    private func valueIndexExpression(_ value: ViewCallValue, parameter: ViewAPIParameter, at: Int32) throws -> Expr {
+        switch value {
+        case .valueMember(let base, let name):
+            guard let index = valueIndex(parameter, base: base, name: name) else {
+                throw failure(.unsupportedMember, at: at, item: "value \(name)")
+            }
+            return Expr(.integerLiteral(index, Double(index)), type: .int, position: at)
+        case .valueChoice(let condition, let first, let second):
+            let test = try coerceResolved(try resolveFolded(condition, expected: .bool), to: .bool, at: condition.position(using: self))
+            let then = try valueIndexExpression(first, parameter: parameter, at: at)
+            let otherwise = try valueIndexExpression(second, parameter: parameter, at: at)
+            return Expr(.ternary(test, then, otherwise), type: .int, position: at)
+        default:
+            throw failure(.unsupportedMember, at: at, item: "value argument")
+        }
+    }
+
+    private func styleType(_ value: ViewCallValue) -> String? {
+        switch value {
+        case .valueMember(let base, let name):
+            return base == "Color" ? "Color" : swiftUIShapeStyleTypes[name]
+        case .valueChoice(_, let first, let second):
+            let left = styleType(first)
+            return left == styleType(second) ? left : nil
+        default:
+            return nil
+        }
+    }
+
+    private func commonStyle(_ value: ViewCallValue, parameter: ViewAPIParameter, at: Int32) throws -> ViewCallValue {
+        guard parameter.valueType == shapeStyleType, case .valueChoice = value, styleType(value) == nil else { return value }
+        guard firstStyleType(value) == "Color", allColors(value) else {
+            throw failure(.typeMismatch, at: at, item: "style branches of different types", alternative: "use styles of one type in every branch")
+        }
+        return asColors(value)
+    }
+
+    private func firstStyleType(_ value: ViewCallValue) -> String? {
+        switch value {
+        case .valueMember: styleType(value)
+        case .valueChoice(_, let first, _): firstStyleType(first)
+        default: nil
+        }
+    }
+
+    private func allColors(_ value: ViewCallValue) -> Bool {
+        switch value {
+        case .valueMember(let base, let name):
+            return (base == nil || base == "Color") && swiftUIValues[shapeStyleType]?.contains("Color.\(name)") == true
+        case .valueChoice(_, let first, let second):
+            return allColors(first) && allColors(second)
+        default:
+            return false
+        }
+    }
+
+    private func asColors(_ value: ViewCallValue) -> ViewCallValue {
+        switch value {
+        case .valueMember(_, let name):
+            return .valueMember(base: "Color", name: name)
+        case .valueChoice(let condition, let first, let second):
+            return .valueChoice(condition: condition, asColors(first), asColors(second))
+        default:
             return value
         }
     }
@@ -1022,6 +1122,7 @@ enum ViewCallValue {
     case closure(ClosureExprSyntax)
     case resolved(Expr)
     case valueMember(base: String?, name: String)
+    indirect case valueChoice(condition: FoldedExpr, ViewCallValue, ViewCallValue)
     case plottable(label: ExprSyntax, value: ExprSyntax)
     case unbridged
 }
