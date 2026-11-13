@@ -8,7 +8,7 @@ enum FormattedValue {
     case integer
     case floating
 
-    var conversions: Set<Character> {
+    var conversions: Set<Unicode.Scalar> {
         switch self {
         case .integer: ["d", "i", "o", "u", "x", "X"]
         case .floating: ["f", "F", "e", "E", "g", "G", "a", "A"]
@@ -62,12 +62,12 @@ extension Resolver {
 }
 
 func isSafeFormatSpecifier(_ specifier: String, for value: FormattedValue) -> Bool {
-    let characters = Array(specifier)
+    let characters = Array(specifier.unicodeScalars)
     var index = 0
     var conversions = 0
     func digits(upTo limit: Int) -> Bool {
         var count = 0
-        while index < characters.count, characters[index].isASCII, characters[index].isNumber {
+        while index < characters.count, ("0"..."9").contains(characters[index]) {
             count += 1
             index += 1
         }
@@ -86,7 +86,7 @@ func isSafeFormatSpecifier(_ specifier: String, for value: FormattedValue) -> Bo
         }
         conversions += 1
         var flags = 0
-        while index < characters.count, "-+ 0#'".contains(characters[index]) {
+        while index < characters.count, "-+ 0#'".unicodeScalars.contains(characters[index]) {
             flags += 1
             index += 1
         }
@@ -103,8 +103,8 @@ func isSafeFormatSpecifier(_ specifier: String, for value: FormattedValue) -> Bo
     return conversions == 1
 }
 
-private func matches(_ text: String, in characters: [Character], at index: Int) -> Bool {
-    let expected = Array(text)
+private func matches(_ text: String, in characters: [Unicode.Scalar], at index: Int) -> Bool {
+    let expected = Array(text.unicodeScalars)
     guard index + expected.count <= characters.count else { return false }
     return Array(characters[index..<index + expected.count]) == expected
 }

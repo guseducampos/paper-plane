@@ -970,7 +970,7 @@ extension Resolver {
                 return part
             case .string:
                 return Expr(.view(api: stringPartAPI, arguments: [part]), type: .view, position: at)
-            case .view, .function, .void, .stateBox:
+            case .view, .function, .void, .stateBox, .variable:
                 throw failure(.unsupportedSyntax, at: at, item: "interpolation of \(solver.describe(part.type)) in a view", alternative: "use String(value)")
             default:
                 let described = Expr(.interpolation([part]), type: .string, position: part.position)

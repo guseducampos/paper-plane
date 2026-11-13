@@ -2320,5 +2320,41 @@
     "code": "unsupportedType",
     "line": 11,
     "swiftcAccepts": true
+  },
+  {
+    "file": "text-specifier-hidden-behind-a-prepend-character.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-specifier-prepend-character-after-the-conversion.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-specifier-long-precision.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-specifier-six-flags.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-specifier-raw-string.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-specifier-in-a-plain-string.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": false
   }
 ]
