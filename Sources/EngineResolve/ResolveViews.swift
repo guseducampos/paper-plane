@@ -661,7 +661,7 @@ extension Resolver {
         guard let type = parameter.valueType, let names = swiftUIValues[type] else { return nil }
         if type == shapeStyleType || type == colorStyleType {
             switch base {
-            case nil: return names.firstIndex(of: name)
+            case nil: return type == shapeStyleType ? names.firstIndex(of: name) : nil
             case "Color": return names.firstIndex(of: "Color.\(name)")
             default: return nil
             }
@@ -675,10 +675,7 @@ extension Resolver {
         switch (parameter.kind, value) {
         case (.value, .valueMember(let base, let name)):
             if valueIndex(parameter, base: base, name: name) != nil { return 3 }
-            if base == nil, parameter.valueType == shapeStyleColorType || parameter.valueType == colorStyleType {
-                return swiftUIValues[shapeStyleType]?.contains(name) == true ? 0 : nil
-            }
-            return nil
+            return parameter.valueType == shapeStyleColorType && base == nil ? 0 : nil
         case (.unsupportedBuilder, .closure): return 0
         case (.unsupportedGeneric, .closure): return nil
         case (.unsupportedGeneric, _): return 0

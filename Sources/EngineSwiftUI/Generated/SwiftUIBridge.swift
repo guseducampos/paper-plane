@@ -338,22 +338,6 @@ func value_ColorStyleValue(_ id: Int, _ tokens: RenderContext) -> AnyShapeStyle 
     case 16: return AnyShapeStyle(tokens.color("teal") ?? Color.teal)
     case 17: return AnyShapeStyle(tokens.color("white") ?? Color.white)
     case 18: return AnyShapeStyle(tokens.color("yellow") ?? Color.yellow)
-    case 19: return AnyShapeStyle(tokens.color("black") ?? Color.black)
-    case 20: return AnyShapeStyle(tokens.color("blue") ?? Color.blue)
-    case 21: return AnyShapeStyle(tokens.color("brown") ?? Color.brown)
-    case 22: return AnyShapeStyle(tokens.color("clear") ?? Color.clear)
-    case 23: return AnyShapeStyle(tokens.color("cyan") ?? Color.cyan)
-    case 24: return AnyShapeStyle(tokens.color("gray") ?? Color.gray)
-    case 25: return AnyShapeStyle(tokens.color("green") ?? Color.green)
-    case 26: return AnyShapeStyle(tokens.color("indigo") ?? Color.indigo)
-    case 27: return AnyShapeStyle(tokens.color("mint") ?? Color.mint)
-    case 28: return AnyShapeStyle(tokens.color("orange") ?? Color.orange)
-    case 29: return AnyShapeStyle(tokens.color("pink") ?? Color.pink)
-    case 30: return AnyShapeStyle(tokens.color("purple") ?? Color.purple)
-    case 31: return AnyShapeStyle(tokens.color("red") ?? Color.red)
-    case 32: return AnyShapeStyle(tokens.color("teal") ?? Color.teal)
-    case 33: return AnyShapeStyle(tokens.color("white") ?? Color.white)
-    case 34: return AnyShapeStyle(tokens.color("yellow") ?? Color.yellow)
     default: return AnyShapeStyle(tokens.color("accentColor") ?? Color.accentColor)
     }
 }
@@ -3321,12 +3305,12 @@ private func view525(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view526(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).tint(node.int(1).map { value_ColorStyleValue($0, tokens) }))
+    AnyView(renderView(node.view(0), tokens).tint(node.int(1).map { value_Color($0, tokens) }))
 }
 
 @MainActor @inline(never)
 private func view527(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).tint(node.int(1).map { value_Color($0, tokens) }))
+    AnyView(renderView(node.view(0), tokens).tint(node.int(1).map { value_ColorStyleValue($0, tokens) }))
 }
 
 @MainActor @inline(never)

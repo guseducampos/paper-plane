@@ -2406,18 +2406,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "tint-with-a-hierarchical-style.swift",
-    "code": "unsupportedMember",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "tint-on-a-toggle-with-a-hierarchical-style.swift",
-    "code": "unsupportedMember",
-    "line": 6,
-    "swiftcAccepts": true
-  },
-  {
     "file": "tint-with-the-tint-style.swift",
     "code": "unsupportedMember",
     "line": 6,
@@ -2427,6 +2415,12 @@
     "file": "tint-with-a-material.swift",
     "code": "unsupportedMember",
     "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "shape-style-internal-color-table-name.swift",
+    "code": "unknownName",
+    "line": 5,
     "swiftcAccepts": false
   }
 ]

@@ -316,7 +316,7 @@ func availableDeclarationsAreKept(attribute: String) {
     """])
     #expect(reader.values["AnyShapeStyleValue"] == ["Color.red", "red"])
     #expect(reader.values["ShapeStyleColor"] == ["red"])
-    #expect(reader.values["ColorStyleValue"] == ["Color.red", "red"])
+    #expect(reader.values["ColorStyleValue"] == ["Color.red"])
     #expect(reader.shapeStyleTypes["glow"] == nil)
     #expect(reader.entries.first { $0.name == "tint" }?.parameters.first?.valueType == "ColorStyleValue")
 }
