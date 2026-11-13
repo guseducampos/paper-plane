@@ -2263,3 +2263,23 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
         return
     }
 }
+
+@Test func nestedComputedValuesResolveQuickly() {
+    let levels = 60
+    let value = String(repeating: "Color(", count: levels) + ".red" + String(repeating: ")", count: levels)
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        var body: some View {
+            Text("a").foregroundStyle(\(value))
+        }
+    }
+    """
+    let start = ContinuousClock.now
+    guard case .compiled = compileProgram(source: source) else {
+        Issue.record("the nested values were rejected")
+        return
+    }
+    #expect(ContinuousClock.now - start < .seconds(1))
+}

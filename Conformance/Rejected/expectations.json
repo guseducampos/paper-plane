@@ -2542,5 +2542,17 @@
     "code": "wrongArguments",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "computed-implicit-initializer-as-a-style.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "computed-value-chain-too-deep.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

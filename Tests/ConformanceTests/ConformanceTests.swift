@@ -984,7 +984,12 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
         wrapped(wrapped(content, in: rowIndex), in: gridIndex)
     }
     var carriers: [String: (index: Int, position: Int)] = [:]
-    for (index, entry) in entries.enumerated() where entry.isCallable && entry.result == .view && entry.owner == "View" {
+    let visibleCarriers = ["foregroundColor", "rotationEffect", "font"]
+    let orderedEntries = entries.enumerated().sorted { first, second in
+        (visibleCarriers.firstIndex(of: first.element.name) ?? visibleCarriers.count, first.offset)
+            < (visibleCarriers.firstIndex(of: second.element.name) ?? visibleCarriers.count, second.offset)
+    }
+    for (index, entry) in orderedEntries where entry.isCallable && entry.result == .view && entry.owner == "View" {
         for (position, parameter) in entry.parameters.enumerated() {
             if let type = parameter.valueType, carriers[type] == nil {
                 carriers[type] = (index, position)

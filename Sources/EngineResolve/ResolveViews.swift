@@ -665,6 +665,14 @@ extension Resolver {
 
     private func probeValueExpression(_ syntax: ExprSyntax, parameter: ViewAPIParameter) -> Bool {
         guard let rule = computedValueRule(parameter) else { return false }
+        let key = ValueProbeKey(id: syntax.id, type: rule.type, root: rule.root)
+        if let known = valueProbeResults[key] { return known }
+        let result = runValueProbe(syntax, rule: rule)
+        valueProbeResults[key] = result
+        return result
+    }
+
+    private func runValueProbe(_ syntax: ExprSyntax, rule: (type: String, root: ComputedRoot)) -> Bool {
         let solverMark = solver.mark()
         let diagnosticCount = diagnostics.count
         let checkCount = deferredChecks.count
@@ -685,6 +693,11 @@ extension Resolver {
 
     private func valueExpressionNode(_ syntax: ExprSyntax, type: String, root: ComputedRoot) throws -> Expr {
         let at = position(of: syntax)
+        viewDepth += 1
+        defer { viewDepth -= 1 }
+        guard viewDepth <= maximumViewDepth else {
+            throw failure(.unsupportedSyntax, at: at, item: "view expression is nested too deeply")
+        }
         if let member = syntax.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil {
             let name = member.declName.baseName.text
             if let base = member.base {
@@ -718,7 +731,7 @@ extension Resolver {
             let candidates = importedAPIs("\(type).\(name)").filter { $0.valueType == type && $0.hasReceiver }
             return try valueCall(call, candidates, receiver: receiver, item: item)
         }
-        if callee.base == nil, root == .qualified {
+        if callee.base == nil, root != .any {
             throw failure(.unsupportedMember, at: at, item: "value .\(name) here", alternative: "write \(type).\(name)")
         }
         let candidates = importedAPIs("\(type).\(name)").filter { $0.valueType == type && !$0.hasReceiver }
@@ -1253,7 +1266,13 @@ private let plottableAPI = -6
 private let unboundedNumberAPI = -8
 private let computedValueTypes = Set(swiftUIEntries.compactMap(\.valueType))
 
-enum ComputedRoot {
+struct ValueProbeKey: Hashable {
+    let id: SyntaxIdentifier
+    let type: String
+    let root: ComputedRoot
+}
+
+enum ComputedRoot: Hashable {
     case any
     case colorStyle
     case qualified

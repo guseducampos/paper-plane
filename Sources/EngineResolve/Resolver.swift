@@ -111,6 +111,7 @@ final class Resolver {
     var isBuildingChart = false
     var formattedKeyLiteral: SyntaxIdentifier?
     var isProbingValues = false
+    var valueProbeResults: [ValueProbeKey: Bool] = [:]
     var viewDepth = 0
     var isInsideButton = false
     var fieldDefaultOwner: StructDecl?
