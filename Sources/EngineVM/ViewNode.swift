@@ -58,6 +58,10 @@ public struct ViewNode: Sendable, Equatable {
         index < arguments.count ? arguments[index] : nil
     }
 
+    public func argumentValue(_ index: Int) -> ViewArgument? {
+        argument(index)
+    }
+
     public func string(_ index: Int) -> String? {
         if case .string(let value)? = argument(index) { return value }
         return nil

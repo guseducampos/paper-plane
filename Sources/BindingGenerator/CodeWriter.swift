@@ -40,7 +40,11 @@ public func writeAPITable(
         }
         output += "    ViewAPI(id: \(index), owner: \"\(entry.owner)\", name: \"\(entry.name)\", module: \"\(entry.module)\", "
         output += "isCallable: \(entry.isCallable), isText: \(entry.result == .text), isChartContent: \(entry.result == .chartContent), "
-        output += "isDisfavored: \(entry.isDisfavored), parameters: [\(parameters.joined(separator: ", "))]),\n"
+        output += "isDisfavored: \(entry.isDisfavored), parameters: [\(parameters.joined(separator: ", "))]"
+        if let valueType = entry.valueType {
+            output += ", valueType: \"\(valueType)\", hasReceiver: \(entry.hasReceiver), isValueOnly: \(entry.result == .value)"
+        }
+        output += "),\n"
     }
     output += "]\n"
     return output
@@ -68,7 +72,7 @@ private func argumentExpression(_ parameter: APIParameter, index: Int, plottable
     case .viewBuilder: return "{ ChildViews(nodes: node.views(\(index)), tokens: tokens) }"
     case .value:
         guard let type = parameter.valueType else { return nil }
-        accessor = "node.int(\(index)).map { \(valueFunction(type))($0, tokens) }"
+        accessor = "\(valueArgumentFunction(type))(node.argumentValue(\(index)), tokens)"
     case .unsupportedConcrete, .unsupportedGeneric, .unsupportedBuilder: return nil
     }
     if parameter.isOptional { return accessor }
@@ -78,6 +82,45 @@ private func argumentExpression(_ parameter: APIParameter, index: Int, plottable
 
 private func valueFunction(_ type: String) -> String {
     "value_\(type.replacingOccurrences(of: ".", with: "_"))"
+}
+
+private func valueArgumentFunction(_ type: String) -> String {
+    "valueArgument_\(type.replacingOccurrences(of: ".", with: "_"))"
+}
+
+private func valueNodeFunction(_ type: String) -> String {
+    "valueNode_\(type.replacingOccurrences(of: ".", with: "_"))"
+}
+
+private func valueResultType(_ type: String) -> String {
+    switch type {
+    case shapeStyleType, colorStyleType: "AnyShapeStyle"
+    case shapeStyleColorType: "Color"
+    default: type
+    }
+}
+
+private func valueArgumentSwitch(_ type: String, hasStatics: Bool, computedType: String?) -> String {
+    var output = "@MainActor\nfunc \(valueArgumentFunction(type))(_ argument: ViewArgument?, _ tokens: RenderContext) -> \(valueResultType(type))? {\n    switch argument {\n"
+    if hasStatics {
+        output += "    case .int(let id)?: return \(valueFunction(type))(id, tokens)\n"
+    }
+    if let computedType {
+        let wrap = valueResultType(type) == "AnyShapeStyle" ? ".map(AnyShapeStyle.init)" : ""
+        output += "    case .view(let node)?: return \(valueNodeFunction(computedType))(node, tokens)\(wrap)\n"
+    }
+    output += "    default: return nil\n    }\n}\n\n"
+    return output
+}
+
+private func valueCall(_ entry: APIEntry) -> String {
+    if entry.isInitializer {
+        return "\(entry.owner)\(call(entry, firstIndex: 0))"
+    }
+    if entry.hasReceiver {
+        return "\(valueArgumentFunction(entry.owner))(node.argumentValue(0), tokens)?.\(entry.name)\(call(entry, firstIndex: 1))"
+    }
+    return "\(entry.owner).\(entry.name)\(call(entry, firstIndex: 0))"
 }
 
 private func unescaped(_ name: String) -> String {
@@ -138,6 +181,7 @@ private func receiver(_ entry: APIEntry) -> String {
     case .text: "renderText(node.view(0), tokens)"
     case .view: "renderView(node.view(0), tokens)"
     case .chartContent: "renderChartContent(node.view(0), tokens)"
+    case .value: "node"
     }
 }
 
@@ -183,6 +227,19 @@ public func writeBridge(_ entries: [APIEntry], values: [String: [String]] = [:],
     for type in values.keys.sorted() {
         output += valueSwitch(type, names: values[type] ?? [], shapeStyleTypes: shapeStyleTypes)
     }
+    let computed = Dictionary(grouping: callable.filter { $0.element.valueType != nil }) { $0.element.valueType ?? "" }
+    for type in Set(values.keys).union(computed.keys).sorted() {
+        let isStyle = [shapeStyleType, colorStyleType, shapeStyleColorType].contains(type)
+        let computedType = isStyle ? (computed["Color"] == nil ? nil : "Color") : (computed[type] == nil ? nil : type)
+        output += valueArgumentSwitch(type, hasStatics: values[type] != nil, computedType: computedType)
+    }
+    for type in computed.keys.sorted() {
+        output += "@MainActor\nfunc \(valueNodeFunction(type))(_ node: ViewNode, _ tokens: RenderContext) -> \(type)? {\n    switch node.api {\n"
+        for (index, _) in computed[type] ?? [] {
+            output += "    case \(index): return value\(index)(node, tokens)\n"
+        }
+        output += "    default: return nil\n    }\n}\n\n"
+    }
     output += "@MainActor\nfunc renderText(_ node: ViewNode, _ tokens: RenderContext) -> Text {\n    switch node.api {\n"
     for (index, entry) in callable where entry.result == .text {
         output += "    case \(index): return text\(index)(node, tokens)\n"
@@ -210,8 +267,12 @@ public func writeBridge(_ entries: [APIEntry], values: [String: [String]] = [:],
         case .text: (name, type, body) = ("text\(index)", "Text", expression(entry))
         case .view: (name, type, body) = ("view\(index)", "AnyView", "AnyView(\(expression(entry)))")
         case .chartContent: (name, type, body) = ("chart\(index)", "AnyChartContent", chartContentBody(entry))
+        case .value: (name, type, body) = ("value\(index)", "\(entry.valueType ?? entry.owner)?", valueCall(entry))
         }
         output += "\n@MainActor @inline(never)\nprivate func \(name)(_ node: ViewNode, _ tokens: RenderContext) -> \(type) {\n    \(body)\n}\n"
+        if entry.result == .view, let valueType = entry.valueType {
+            output += "\n@MainActor @inline(never)\nprivate func value\(index)(_ node: ViewNode, _ tokens: RenderContext) -> \(valueType)? {\n    \(valueCall(entry))\n}\n"
+        }
     }
     return output
 }

@@ -945,6 +945,9 @@ private func node(
     }
     let isChartsViewModifier = entry.module == "Charts" && entry.result == .view && !entry.isInitializer
     let receiver = entry.result == .chartContent ? label.mark : isChartsViewModifier ? (label.chart ?? label.view) : label.view
+    if entry.result == .value {
+        return ViewNode(api: index, arguments: (entry.hasReceiver ? [.int(1)] : []) + parameters)
+    }
     return ViewNode(api: index, arguments: (entry.isInitializer ? [] : [.view(receiver)]) + parameters)
 }
 
@@ -980,8 +983,21 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
     func grid(_ content: ViewNode) -> ViewNode {
         wrapped(wrapped(content, in: rowIndex), in: gridIndex)
     }
-    func drawable(_ swept: ViewNode, _ entry: APIEntry) -> ViewNode {
-        entry.result == .chartContent ? wrapped(swept, in: chartIndex) : swept
+    var carriers: [String: (index: Int, position: Int)] = [:]
+    for (index, entry) in entries.enumerated() where entry.isCallable && entry.result == .view && entry.owner == "View" {
+        for (position, parameter) in entry.parameters.enumerated() {
+            if let type = parameter.valueType, carriers[type] == nil {
+                carriers[type] = (index, position)
+            }
+        }
+    }
+    func carried(_ value: ViewNode, of type: String) throws -> ViewNode {
+        let carrier = try #require(carriers[type], "no view modifier takes a \(type)")
+        return node(carrier.index, entries[carrier.index], label: label, replacing: carrier.position, with: .view(value))
+    }
+    func drawable(_ swept: ViewNode, _ entry: APIEntry) throws -> ViewNode {
+        if entry.result == .value { return try carried(swept, of: entry.valueType ?? entry.owner) }
+        return entry.result == .chartContent ? wrapped(swept, in: chartIndex) : swept
     }
     for (index, entry) in entries.enumerated() where entry.isCallable {
         for (position, parameter) in entry.parameters.enumerated() {
@@ -1003,8 +1019,8 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
                 }
                 remainingDraws -= cost
                 if isSampled {
-                    autoreleasepool {
-                        let swept = drawable(node(index, entry, label: label, replacing: position, with: value), entry)
+                    try autoreleasepool {
+                        let swept = try drawable(node(index, entry, label: label, replacing: position, with: value), entry)
                         let image = snapshotPNG(of: InterpretedView(node: swept), inFixedSize: CGSize(width: 100, height: 100))
                         #expect(image != nil, "\(entry.owner).\(entry.name) drew nothing")
                     }
@@ -1013,8 +1029,8 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
                 if isChart {
                     sweptValues += 1
                     let rotated = SweepLabels(view: text, mark: marks[sweptValues % marks.count], chart: label.chart)
-                    autoreleasepool {
-                        let swept = drawable(node(index, entry, label: rotated, replacing: position, with: value), entry)
+                    try autoreleasepool {
+                        let swept = try drawable(node(index, entry, label: rotated, replacing: position, with: value), entry)
                         _ = snapshotPNG(of: InterpretedView(node: swept))
                         let image = snapshotPNG(of: InterpretedView(node: swept), inFixedSize: CGSize(width: 400, height: 400))
                         #expect(image != nil, "\(entry.owner).\(entry.name) drew nothing")
@@ -1022,8 +1038,8 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
                     continue
                 }
                 for style in sweepStyles {
-                    autoreleasepool {
-                        let swept = drawable(node(index, entry, label: label, replacing: position, with: value, style: style), entry)
+                    try autoreleasepool {
+                        let swept = try drawable(node(index, entry, label: label, replacing: position, with: value, style: style), entry)
                         _ = snapshotPNG(of: InterpretedView(node: swept))
                         let fixedSize = CGSize(width: 400, height: 400)
                         let alone = snapshotPNG(of: InterpretedView(node: swept), inFixedSize: fixedSize)

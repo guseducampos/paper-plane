@@ -600,12 +600,13 @@ extension Resolver {
                let label = call.arguments.first?.expression, let value = call.arguments.last?.expression {
                 return .plottable(label: label, value: value)
             }
-            return .unbridged
+            return isValueExpressionShape(syntax) ? .valueExpression(syntax) : .unbridged
         }
         if let closure = syntax.as(ClosureExprSyntax.self) { return .closure(closure) }
         if let member = syntax.as(MemberAccessExprSyntax.self), isInfinity(member) { return .unboundedNumber }
         if let member = syntax.as(MemberAccessExprSyntax.self), let value = valueMember(member) { return value }
         if let choice = try valueChoice(syntax) { return choice }
+        if isValueExpressionShape(syntax) { return .valueExpression(syntax) }
         if hasLocalizedOverload, !isPlainStringValue(syntax) {
             throw failure(.unsupportedSyntax, at: at, item: "view argument \(text(of: syntax))", alternative: "pass a string literal or a variable")
         }
@@ -623,6 +624,115 @@ extension Resolver {
             return nil
         }
         return .valueMember(base: baseName, name: name)
+    }
+
+    private func isUnshadowedTypeName(_ name: String) -> Bool {
+        lookup(name) == nil && structs[name] == nil && enums[name] == nil && globalFunctions[name] == nil
+    }
+
+    private func isValueExpressionShape(_ syntax: ExprSyntax) -> Bool {
+        guard let call = syntax.as(FunctionCallExprSyntax.self), call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
+            return false
+        }
+        if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self) {
+            return isComputedValueTypeName(reference.baseName.text)
+        }
+        guard let callee = call.calledExpression.as(MemberAccessExprSyntax.self) else { return false }
+        guard let base = callee.base else { return true }
+        if let reference = base.as(DeclReferenceExprSyntax.self) {
+            return isComputedValueTypeName(reference.baseName.text)
+        }
+        if let member = base.as(MemberAccessExprSyntax.self) {
+            guard let root = member.base else { return true }
+            return root.as(DeclReferenceExprSyntax.self).map { isComputedValueTypeName($0.baseName.text) } == true
+        }
+        return isValueExpressionShape(base)
+    }
+
+    private func isComputedValueTypeName(_ name: String) -> Bool {
+        computedValueTypes.contains(name) && isUnshadowedTypeName(name)
+    }
+
+    private func computedValueRule(_ parameter: ViewAPIParameter) -> (type: String, root: ComputedRoot)? {
+        guard let valueType = parameter.valueType else { return nil }
+        if computedValueTypes.contains(valueType) { return (valueType, .any) }
+        switch valueType {
+        case shapeStyleType, shapeStyleColorType: return ("Color", .colorStyle)
+        case colorStyleType: return ("Color", .qualified)
+        default: return nil
+        }
+    }
+
+    private func probeValueExpression(_ syntax: ExprSyntax, parameter: ViewAPIParameter) -> Bool {
+        guard let rule = computedValueRule(parameter) else { return false }
+        let solverMark = solver.mark()
+        let diagnosticCount = diagnostics.count
+        let checkCount = deferredChecks.count
+        let functionCount = allFunctions.count
+        let captures = currentFunction.captures
+        let wasProbing = isProbingValues
+        isProbingValues = true
+        defer {
+            solver.rollback(to: solverMark)
+            diagnostics.removeSubrange(diagnosticCount...)
+            deferredChecks.removeSubrange(checkCount...)
+            allFunctions.removeSubrange(functionCount...)
+            currentFunction.captures = captures
+            isProbingValues = wasProbing
+        }
+        return (try? valueExpressionNode(syntax, type: rule.type, root: rule.root)) != nil
+    }
+
+    private func valueExpressionNode(_ syntax: ExprSyntax, type: String, root: ComputedRoot) throws -> Expr {
+        let at = position(of: syntax)
+        if let member = syntax.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil {
+            let name = member.declName.baseName.text
+            if let base = member.base {
+                guard text(of: base) == type, isUnshadowedTypeName(type) else {
+                    throw failure(.unsupportedMember, at: at, item: "value \(text(of: member))")
+                }
+            } else {
+                guard root.allowsImplicit(name) else {
+                    throw failure(.unsupportedMember, at: at, item: "value .\(name) here", alternative: "write \(type).\(name)")
+                }
+            }
+            guard let index = swiftUIValues[type]?.firstIndex(of: name) else {
+                throw failure(.unsupportedMember, at: at, item: "value \(type).\(name)")
+            }
+            return Expr(.integerLiteral(index, Double(index)), type: .int, position: at)
+        }
+        guard let call = syntax.as(FunctionCallExprSyntax.self) else {
+            throw failure(.unsupportedMember, at: at, item: "value \(text(of: syntax))")
+        }
+        if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self), reference.baseName.text == type {
+            let candidates = importedAPIs("\(type).init").filter { $0.valueType == type }
+            return try valueCall(call, candidates, receiver: nil, item: "\(type) arguments")
+        }
+        guard let callee = call.calledExpression.as(MemberAccessExprSyntax.self) else {
+            throw failure(.unsupportedMember, at: at, item: "value \(text(of: syntax))")
+        }
+        let name = callee.declName.baseName.text
+        let item = "\(type).\(name) arguments"
+        if let base = callee.base, !(base.as(DeclReferenceExprSyntax.self)?.baseName.text == type && isUnshadowedTypeName(type)) {
+            let receiver = try valueExpressionNode(base, type: type, root: root)
+            let candidates = importedAPIs("\(type).\(name)").filter { $0.valueType == type && $0.hasReceiver }
+            return try valueCall(call, candidates, receiver: receiver, item: item)
+        }
+        if callee.base == nil, root == .qualified {
+            throw failure(.unsupportedMember, at: at, item: "value .\(name) here", alternative: "write \(type).\(name)")
+        }
+        let candidates = importedAPIs("\(type).\(name)").filter { $0.valueType == type && !$0.hasReceiver }
+        return try valueCall(call, candidates, receiver: nil, item: item)
+    }
+
+    private func valueCall(_ call: FunctionCallExprSyntax, _ candidates: [ViewAPI], receiver: Expr?, item: String) throws -> Expr {
+        let at = position(of: call)
+        guard !candidates.isEmpty else {
+            throw failure(.unsupportedMember, at: at, item: item)
+        }
+        let values = try viewArguments(call, candidates: candidates)
+        let api = try select(candidates, values, item: item, at: at)
+        return try view(api, receiver: receiver, values, at: at)
     }
 
     private func isInfinity(_ member: MemberAccessExprSyntax) -> Bool {
@@ -723,6 +833,8 @@ extension Resolver {
         case (.value, .valueMember(let base, let name)):
             if valueIndex(parameter, base: base, name: name) != nil { return 3 }
             return parameter.valueType == shapeStyleColorType && base == nil ? 0 : nil
+        case (.value, .valueExpression(let syntax)):
+            return probeValueExpression(syntax, parameter: parameter) ? 2 : nil
         case (.cgFloat, .unboundedNumber), (.double, .unboundedNumber):
             return parameter.label.map(unboundedParameterLabels.contains) == true ? 2 : nil
         case (.unsupportedBuilder, .closure): return 0
@@ -958,6 +1070,11 @@ extension Resolver {
         switch argument.value {
         case .unboundedNumber:
             return Expr(.view(api: unboundedNumberAPI, arguments: []), type: .view, position: at)
+        case .valueExpression(let syntax):
+            guard let rule = computedValueRule(parameter) else {
+                throw failure(.unsupportedMember, at: at, item: "computed value \(text(of: syntax))")
+            }
+            return try valueExpressionNode(syntax, type: rule.type, root: rule.root)
         case .valueMember, .valueChoice:
             return try valueIndexExpression(try commonStyle(argument.value, parameter: parameter, at: at), parameter: parameter, at: at)
         case .closure where kind == .action:
@@ -976,7 +1093,7 @@ extension Resolver {
         default:
             let type = scalarType(kind)
             let value = try coerce(try expression(argument.syntax, expected: type), to: type, syntax: argument.syntax)
-            if type == .double || type == .int, let number = literalNumber(value), !(abs(number) <= maximumViewNumber) {
+            if !isProbingValues, type == .double || type == .int, let number = literalNumber(value), !(abs(number) <= maximumViewNumber) {
                 throw failure(.wrongArguments, at: at, item: "view number \(text(of: argument.syntax)) is beyond the limit of 1e9")
             }
             return value
@@ -1134,6 +1251,21 @@ private let stringPartAPI = -2
 private let conditionalAPI = -3
 private let plottableAPI = -6
 private let unboundedNumberAPI = -8
+private let computedValueTypes = Set(swiftUIEntries.compactMap(\.valueType))
+
+enum ComputedRoot {
+    case any
+    case colorStyle
+    case qualified
+
+    func allowsImplicit(_ name: String) -> Bool {
+        switch self {
+        case .any: true
+        case .colorStyle: swiftUIShapeStyleTypes[name] == "Color"
+        case .qualified: false
+        }
+    }
+}
 private let unboundedParameterLabels: Set<String> = ["maxWidth", "maxHeight"]
 private let maximumConditions = 64
 private let childViewTypePrefix = "struct:"
@@ -1161,6 +1293,7 @@ enum ViewCallValue {
     case valueMember(base: String?, name: String)
     indirect case valueChoice(condition: FoldedExpr, ViewCallValue, ViewCallValue)
     case unboundedNumber
+    case valueExpression(ExprSyntax)
     case plottable(label: ExprSyntax, value: ExprSyntax)
     case unbridged
 }

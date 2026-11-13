@@ -42,6 +42,7 @@ public enum APIResult: String, Sendable {
     case text
     case view
     case chartContent
+    case value
 }
 
 public struct APIEntry: Sendable, Equatable {
@@ -52,6 +53,8 @@ public struct APIEntry: Sendable, Equatable {
     public var isUnderSameTypeRequirement = false
     public var isDisfavored = false
     public var module = ""
+    public var valueType: String?
+    public var hasReceiver = false
 
     public init(owner: String, name: String, parameters: [APIParameter], result: APIResult, isDisfavored: Bool = false) {
         self.owner = owner
@@ -75,7 +78,7 @@ public struct APIEntry: Sendable, Equatable {
         let shape = parameters.map {
             "\($0.label ?? "_"):\($0.kind.rawValue):\($0.valueType ?? ""):\($0.group ?? ""):\($0.isOptional):\($0.defaultText ?? "")"
         }
-        return "\(owner).\(name)(\(shape.joined(separator: ","))) \(isUnderSameTypeRequirement)"
+        return "\(owner).\(name)(\(shape.joined(separator: ","))) \(isUnderSameTypeRequirement) \(hasReceiver)"
     }
 }
 
@@ -180,6 +183,7 @@ private func isSupportedVersion(_ text: Substring) -> Bool {
 let shapeStyleColorType = "ShapeStyleColor"
 let shapeStyleType = "AnyShapeStyleValue"
 let colorStyleType = "ColorStyleValue"
+private let computedValueTypes: Set<String> = ["Font", "Color", "Angle"]
 private let shapeStyleRequirementPrefix = "whereSelf=="
 private let actionOwner = "Button"
 private let bindingOwners: Set<String> = ["TextField", "Toggle"]
@@ -358,6 +362,7 @@ public struct InterfaceReader {
         findViewTypes()
         findChartContentTypes()
         collectEntries()
+        collectValueEntries()
         collectConcreteMethods()
         collectViewMemberNames()
         entries = uniqueSortedEntries()
@@ -623,6 +628,62 @@ public struct InterfaceReader {
                 defaultText: parameter.defaultText
             )
         }
+    }
+
+    private mutating func collectValueEntries() {
+        var context = GenericContext()
+        context.valueTypes = Set(declaredValues.keys)
+        let styleTables: Set<String> = [shapeStyleColorType, shapeStyleType, colorStyleType]
+        var used = Set(entries.filter(\.isCallable).flatMap(\.parameters).compactMap(\.valueType))
+        if !used.isDisjoint(with: styleTables) { used.insert("Color") }
+        let valueTypes = used.intersection(declaredValues.keys).intersection(computedValueTypes)
+        for index in entries.indices where entries[index].result == .view && entries[index].isInitializer {
+            if valueTypes.contains(entries[index].owner) {
+                entries[index].valueType = entries[index].owner
+            }
+        }
+        var blocks: [(owner: String, members: [DeclSyntax], module: String, isViewType: Bool)] = []
+        for node in pendingStructs where valueTypes.contains(node.name.text) && isAvailable(node.attributes) {
+            blocks.append((node.name.text, flattenedMembers(node.memberBlock), modules[DeclSyntax(node).id] ?? "", viewTypes[node.name.text] != nil))
+        }
+        for node in pendingExtensions where node.genericWhereClause == nil && isAvailable(node.attributes) {
+            let owner = trimmed(node.extendedType)
+            guard valueTypes.contains(owner) else { continue }
+            blocks.append((owner, flattenedMembers(node.memberBlock), modules[DeclSyntax(node).id] ?? "", viewTypes[owner] != nil))
+        }
+        for block in blocks {
+            for member in block.members {
+                let firstNew = entries.count
+                if let node = member.as(FunctionDeclSyntax.self) {
+                    collectValueFunction(node, owner: block.owner, context: context)
+                } else if let node = member.as(InitializerDeclSyntax.self), !block.isViewType, node.genericParameterClause == nil {
+                    collectInitializer(node, owner: block.owner, context: context, result: .value)
+                    if entries.count > firstNew { entries[entries.count - 1].valueType = block.owner }
+                }
+                for index in firstNew..<entries.count {
+                    entries[index].module = block.module
+                }
+            }
+        }
+    }
+
+    private mutating func collectValueFunction(_ node: FunctionDeclSyntax, owner: String, context: GenericContext) {
+        let name = node.name.text
+        guard isPublic(node.modifiers), isAvailable(node.attributes), !name.hasPrefix("_"), node.genericParameterClause == nil,
+              !hasEffects(node.signature.effectSpecifiers),
+              let result = node.signature.returnClause.map({ trimmed($0.type) }), result == owner || result == "Self" else {
+            return
+        }
+        var entry = APIEntry(
+            owner: owner,
+            name: name,
+            parameters: parameters(node.signature.parameterClause, context: context),
+            result: .value,
+            isDisfavored: isDisfavored(node.attributes)
+        )
+        entry.valueType = owner
+        entry.hasReceiver = !node.modifiers.contains { $0.name.text == "static" }
+        entries.append(entry)
     }
 
     private mutating func collectInitializer(_ node: InitializerDeclSyntax, owner: String, context: GenericContext, result: APIResult) {

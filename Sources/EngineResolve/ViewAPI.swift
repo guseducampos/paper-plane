@@ -35,9 +35,12 @@ struct ViewAPI {
     let isChartContent: Bool
     let isDisfavored: Bool
     let parameters: [ViewAPIParameter]
+    var valueType: String? = nil
+    var hasReceiver = false
+    var isValueOnly = false
 }
 
 let swiftUIAPIsByName = Dictionary(grouping: swiftUIEntries) { "\($0.owner).\($0.name)" }
-let swiftUIViewNames = Set(swiftUIEntries.filter { $0.module != chartsModule }.map(\.owner)).subtracting(["View"])
-let chartsTypeNames = Set(swiftUIEntries.filter { $0.module == chartsModule }.map(\.owner)).subtracting(["View", "ChartContent"])
+let swiftUIViewNames = Set(swiftUIEntries.filter { $0.module != chartsModule && !$0.isValueOnly }.map(\.owner)).subtracting(["View"])
+let chartsTypeNames = Set(swiftUIEntries.filter { $0.module == chartsModule && !$0.isValueOnly }.map(\.owner)).subtracting(["View", "ChartContent"])
 let chartsModule = "Charts"
