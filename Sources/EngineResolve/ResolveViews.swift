@@ -614,8 +614,8 @@ extension Resolver {
     }
 
     private func viewArguments(_ call: FunctionCallExprSyntax, candidates: [ViewAPI]) throws -> [ViewCallArgument] {
-        if let extra = call.additionalTrailingClosures.first {
-            throw failure(.unsupportedSyntax, at: position(of: extra), item: "multiple trailing closures")
+        if !call.additionalTrailingClosures.isEmpty, call.trailingClosure == nil {
+            throw failure(.unsupportedSyntax, at: position(of: call), item: "labeled trailing closures without a first one")
         }
         let hasLocalizedOverload = candidates.contains { api in api.parameters.contains { $0.kind == .localizedKey } }
         var values = try call.arguments.map { argument in
@@ -627,6 +627,9 @@ extension Resolver {
         }
         if let closure = call.trailingClosure {
             values.append(ViewCallArgument(label: nil, syntax: ExprSyntax(closure), value: .closure(closure), isTrailing: true))
+        }
+        for extra in call.additionalTrailingClosures {
+            values.append(ViewCallArgument(label: extra.label.text, syntax: ExprSyntax(extra.closure), value: .closure(extra.closure)))
         }
         return values
     }
@@ -911,6 +914,9 @@ extension Resolver {
         case (.localizedKey, .stringLiteral), (.localizedKey, .interpolatedLiteral): return 3
         case (.string, .interpolatedLiteral): return 2
         case (.action, .closure(let closure)): return closure.signature == nil ? 2 : nil
+        case (.action, .resolved(let value)):
+            guard case .function(let parameters, let result) = solver.shallow(value.type), parameters.isEmpty else { return nil }
+            return solver.shallow(result) == .void ? 2 : nil
         case (.string, .stringLiteral): return 2
         case (.int, .integerLiteral): return 3
         case (.double, .integerLiteral), (.cgFloat, .integerLiteral), (.double, .floatLiteral), (.cgFloat, .floatLiteral): return 2

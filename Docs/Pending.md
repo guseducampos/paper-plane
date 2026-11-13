@@ -82,7 +82,9 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - `ForEach` over `Identifiable` data, with `$0`, over bindings such as `ForEach($items)`, with ids other than `Int` or `String`, with a key path longer than one step, over a non-literal range without `id:`, and `onDelete` or `onMove`.
 - Interpolating an enum or struct value into `Text`, as in `Text("\(plan)")`, because the engine cannot describe those types yet.
 - `onTapGesture`, `onLongPressGesture`, `onSubmit`, `Menu(primaryAction:)` and other non-`Button` actions, until each has an interactive program.
-- `Button { } label: { }`, `Button("a", action: run)`, and `@State var value = seed` where the default reads a top-level variable.
+- `@State var value = seed` where the default reads a top-level variable.
+- `Array.map`, `filter`, `reduce`, `sorted` and other higher-order collection methods.
+- A method used as a value on anything but an immutable `self`, such as `item.describe` or a method of a `var`.
 - Computed values of types other than `Font`, `Color` and `Angle`, such as `.easeInOut(duration:)` or `UnitPoint(x:y:)`, computed values inside a ternary, values stored in variables, `nil`, arrays such as `[.top, .bottom]`, `if` and `switch` expressions of values, and backticked names.
 - A computed style that starts from a non-color style, such as `.secondary.opacity(0.5)`, is rejected, because Swift reads it as the style's own `opacity`, which the engine does not bridge.
 - Shape styles written with their own type, such as `HierarchicalShapeStyle.secondary` or `Material.thin`, and styles built by a function, such as `.shadow(.drop(radius: 2))` or `.blendMode(.multiply)`.

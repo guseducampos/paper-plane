@@ -1326,12 +1326,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "action-from-a-function-name.swift",
-    "code": "unsupportedMember",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
     "file": "state-containing-its-view.swift",
     "code": "unsupportedType",
     "line": 3,
@@ -2632,5 +2626,11 @@
     "code": "wrongArguments",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "mutating-method-used-as-a-value.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": false
   }
 ]

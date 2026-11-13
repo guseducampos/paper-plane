@@ -337,7 +337,8 @@ extension Resolver {
                 }
                 return Expr(.call(getter, [base]), type: getter.result, position: at)
             }
-            if members[ObjectIdentifier(structure)]?.methods[name] != nil {
+            if let methods = members[ObjectIdentifier(structure)]?.methods[name] {
+                if let value = try methodValue(methods, base: base, name: name, at: at) { return value }
                 throw failure(.unsupportedSyntax, at: at, item: "method \(name) used as a value")
             }
             throw failure(.unknownName, at: at, item: "\(structure.name).\(name)")
@@ -737,5 +738,34 @@ extension Resolver {
             return nil
         }
         return element.expression.as(SequenceExprSyntax.self)
+    }
+
+    private func methodValue(_ methods: [FunctionDecl], base: Expr, name: String, at: Int32) throws -> Expr? {
+        guard case .variable(let receiver) = base.kind, receiver.name == "self", !receiver.isMutable else { return nil }
+        guard methods.count == 1, let method = methods.first else {
+            throw failure(.ambiguous, at: at, item: "ambiguous use of method \(name)")
+        }
+        guard !method.isMutating else {
+            throw failure(.unsupportedSyntax, at: at, item: "mutating method \(name) used as a value")
+        }
+        let function = FunctionDecl(name: "closure", position: at)
+        function.parent = currentFunction
+        allFunctions.append(function)
+        function.parameters = method.parameters.map { parameter in
+            Parameter(
+                label: nil,
+                variable: Variable(name: parameter.variable.name, isMutable: false, type: parameter.variable.type, owner: function),
+                defaultValue: nil
+            )
+        }
+        function.result = method.result
+        let outerFunction = currentFunction
+        currentFunction = function
+        defer { currentFunction = outerFunction }
+        recordUse(of: receiver)
+        let arguments = function.parameters.map { Expr(.variable($0.variable), type: $0.variable.type, position: at) }
+        let call = Expr(.call(method, [base] + arguments), type: method.result, position: at)
+        function.body = method.result == .void ? [.expression(call)] : [.returnValue(call, position: at)]
+        return Expr(.closure(function), type: function.functionType, position: at)
     }
 }
