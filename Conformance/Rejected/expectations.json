@@ -1140,12 +1140,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "value-hierarchical-style.swift",
-    "code": "unsupportedMember",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
     "file": "value-nil.swift",
     "code": "unsupportedMember",
     "line": 5,
@@ -1168,12 +1162,6 @@
     "code": "unsupportedMember",
     "line": 5,
     "swiftcAccepts": false
-  },
-  {
-    "file": "value-style-through-a-color-overload.swift",
-    "code": "unsupportedMember",
-    "line": 5,
-    "swiftcAccepts": true
   },
   {
     "file": "value-internal-type-name.swift",
@@ -1221,12 +1209,6 @@
     "file": "value-base-shadowed-by-a-function.swift",
     "code": "unsupportedMember",
     "line": 7,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "value-color-style-with-its-type.swift",
-    "code": "unsupportedMember",
-    "line": 5,
     "swiftcAccepts": true
   },
   {

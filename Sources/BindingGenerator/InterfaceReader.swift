@@ -178,6 +178,8 @@ private func isSupportedVersion(_ text: Substring) -> Bool {
 }
 
 let shapeStyleColorType = "ShapeStyleColor"
+let shapeStyleType = "AnyShapeStyleValue"
+private let shapeStyleRequirementPrefix = "whereSelf=="
 private let actionOwner = "Button"
 private let bindingOwners: Set<String> = ["TextField", "Toggle"]
 private let scalarTypes: Set<String> = ["String", "Double", "CGFloat", "Int", "Bool", "LocalizedStringKey"]
@@ -212,7 +214,10 @@ private struct GenericContext {
 
 private func valueType(of type: String, context: GenericContext) -> String? {
     let wrapped = type.hasSuffix("?") ? String(type.dropLast()) : type
-    if wrapped == "some ShapeStyle" || context.requires(wrapped, "ShapeStyle") { return shapeStyleColorType }
+    if wrapped == "some ShapeStyle" { return shapeStyleType }
+    if context.requires(wrapped, "ShapeStyle") {
+        return context.requires(wrapped, "Hashable") ? shapeStyleColorType : shapeStyleType
+    }
     return context.valueTypes.contains(wrapped) && !scalarTypes.contains(wrapped) ? wrapped : nil
 }
 
@@ -315,7 +320,9 @@ public struct InterfaceReader {
     public private(set) var viewMemberNames: [String] = []
     public private(set) var chartsViewMemberNames: [String] = []
     public private(set) var values: [String: [String]] = [:]
+    public private(set) var shapeStyleTypes: [String: String] = [:]
     private var declaredValues: [String: Set<String>] = [:]
+    private var ambiguousShapeStyles: Set<String> = []
 
     public init() {}
 
@@ -345,6 +352,7 @@ public struct InterfaceReader {
         for node in pendingExtensions {
             collectValues(in: DeclSyntax(node), prefix: "")
         }
+        addQualifiedColorStyles()
         findViewTypes()
         findChartContentTypes()
         collectEntries()
@@ -367,11 +375,43 @@ public struct InterfaceReader {
         } else if let node = declaration.as(ExtensionDeclSyntax.self), isAvailable(node.attributes) {
             let owner = trimmed(node.extendedType)
             let requirement = node.genericWhereClause.map(trimmed) ?? ""
-            if owner == "ShapeStyle", requirement.replacingOccurrences(of: " ", with: "") == "whereSelf==Color" {
-                collectValueMembers(node.memberBlock, type: shapeStyleColorType, resultType: "Color")
+            let compact = requirement.replacingOccurrences(of: " ", with: "")
+            if owner == "ShapeStyle", compact.hasPrefix(shapeStyleRequirementPrefix) {
+                collectShapeStyles(node.memberBlock, concreteType: String(compact.dropFirst(shapeStyleRequirementPrefix.count)))
             } else if requirement.isEmpty {
                 collectValueMembers(node.memberBlock, type: owner)
             }
+        }
+    }
+
+    private mutating func collectShapeStyles(_ block: MemberBlockSyntax, concreteType: String) {
+        for member in flattenedMembers(block) {
+            guard let node = member.as(VariableDeclSyntax.self), isPublic(node.modifiers), isAvailable(node.attributes),
+                  node.modifiers.contains(where: { $0.name.text == "static" }) else { continue }
+            for binding in node.bindings where binding.typeAnnotation.map({ trimmed($0.type) }) == concreteType {
+                let name = trimmed(binding.pattern)
+                guard !name.hasPrefix("_") else { continue }
+                if let existing = shapeStyleTypes[name], existing != concreteType {
+                    ambiguousShapeStyles.insert(name)
+                }
+                shapeStyleTypes[name] = concreteType
+                declaredValues[shapeStyleType, default: []].insert(name)
+                if concreteType == "Color" {
+                    declaredValues[shapeStyleColorType, default: []].insert(name)
+                }
+            }
+        }
+    }
+
+    private mutating func addQualifiedColorStyles() {
+        for name in ambiguousShapeStyles {
+            declaredValues[shapeStyleType]?.remove(name)
+            declaredValues[shapeStyleColorType]?.remove(name)
+            shapeStyleTypes[name] = nil
+        }
+        let colorStyles = shapeStyleTypes.filter { $0.value == "Color" }.keys
+        for name in (declaredValues["Color"] ?? []).union(colorStyles) {
+            declaredValues[shapeStyleType, default: []].insert("Color.\(name)")
         }
     }
 

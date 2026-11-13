@@ -117,6 +117,67 @@ func value_AnnotationPosition(_ id: Int, _ tokens: RenderContext) -> AnnotationP
 }
 
 @MainActor
+func value_AnyShapeStyleValue(_ id: Int, _ tokens: RenderContext) -> AnyShapeStyle {
+    switch id {
+    case 1: return AnyShapeStyle(tokens.color("black") ?? Color.black)
+    case 2: return AnyShapeStyle(tokens.color("blue") ?? Color.blue)
+    case 3: return AnyShapeStyle(tokens.color("brown") ?? Color.brown)
+    case 4: return AnyShapeStyle(tokens.color("clear") ?? Color.clear)
+    case 5: return AnyShapeStyle(tokens.color("cyan") ?? Color.cyan)
+    case 6: return AnyShapeStyle(tokens.color("gray") ?? Color.gray)
+    case 7: return AnyShapeStyle(tokens.color("green") ?? Color.green)
+    case 8: return AnyShapeStyle(tokens.color("indigo") ?? Color.indigo)
+    case 9: return AnyShapeStyle(tokens.color("mint") ?? Color.mint)
+    case 10: return AnyShapeStyle(tokens.color("orange") ?? Color.orange)
+    case 11: return AnyShapeStyle(tokens.color("pink") ?? Color.pink)
+    case 12: return AnyShapeStyle(tokens.color("primary") ?? Color.primary)
+    case 13: return AnyShapeStyle(tokens.color("purple") ?? Color.purple)
+    case 14: return AnyShapeStyle(tokens.color("red") ?? Color.red)
+    case 15: return AnyShapeStyle(tokens.color("secondary") ?? Color.secondary)
+    case 16: return AnyShapeStyle(tokens.color("teal") ?? Color.teal)
+    case 17: return AnyShapeStyle(tokens.color("white") ?? Color.white)
+    case 18: return AnyShapeStyle(tokens.color("yellow") ?? Color.yellow)
+    case 19: return AnyShapeStyle(BackgroundStyle.background)
+    case 20: return AnyShapeStyle(Material.bar)
+    case 21: return AnyShapeStyle(tokens.color("black") ?? Color.black)
+    case 22: return AnyShapeStyle(tokens.color("blue") ?? Color.blue)
+    case 23: return AnyShapeStyle(tokens.color("brown") ?? Color.brown)
+    case 24: return AnyShapeStyle(tokens.color("clear") ?? Color.clear)
+    case 25: return AnyShapeStyle(tokens.color("cyan") ?? Color.cyan)
+    case 26: return AnyShapeStyle(FillShapeStyle.fill)
+    case 27: return AnyShapeStyle(ForegroundStyle.foreground)
+    case 28: return AnyShapeStyle(tokens.color("gray") ?? Color.gray)
+    case 29: return AnyShapeStyle(tokens.color("green") ?? Color.green)
+    case 30: return AnyShapeStyle(tokens.color("indigo") ?? Color.indigo)
+    case 31: return AnyShapeStyle(LinkShapeStyle.link)
+    case 32: return AnyShapeStyle(tokens.color("mint") ?? Color.mint)
+    case 33: return AnyShapeStyle(tokens.color("orange") ?? Color.orange)
+    case 34: return AnyShapeStyle(tokens.color("pink") ?? Color.pink)
+    case 35: return AnyShapeStyle(PlaceholderTextShapeStyle.placeholder)
+    case 36: return AnyShapeStyle(HierarchicalShapeStyle.primary)
+    case 37: return AnyShapeStyle(tokens.color("purple") ?? Color.purple)
+    case 38: return AnyShapeStyle(HierarchicalShapeStyle.quaternary)
+    case 39: return AnyShapeStyle(HierarchicalShapeStyle.quinary)
+    case 40: return AnyShapeStyle(tokens.color("red") ?? Color.red)
+    case 41: return AnyShapeStyle(Material.regularMaterial)
+    case 42: return AnyShapeStyle(HierarchicalShapeStyle.secondary)
+    case 43: return AnyShapeStyle(SelectionShapeStyle.selection)
+    case 44: return AnyShapeStyle(SeparatorShapeStyle.separator)
+    case 45: return AnyShapeStyle(tokens.color("teal") ?? Color.teal)
+    case 46: return AnyShapeStyle(HierarchicalShapeStyle.tertiary)
+    case 47: return AnyShapeStyle(Material.thickMaterial)
+    case 48: return AnyShapeStyle(Material.thinMaterial)
+    case 49: return AnyShapeStyle(TintShapeStyle.tint)
+    case 50: return AnyShapeStyle(Material.ultraThickMaterial)
+    case 51: return AnyShapeStyle(Material.ultraThinMaterial)
+    case 52: return AnyShapeStyle(tokens.color("white") ?? Color.white)
+    case 53: return AnyShapeStyle(WindowBackgroundShapeStyle.windowBackground)
+    case 54: return AnyShapeStyle(tokens.color("yellow") ?? Color.yellow)
+    default: return AnyShapeStyle(tokens.color("accentColor") ?? Color.accentColor)
+    }
+}
+
+@MainActor
 func value_AnyTransition(_ id: Int, _ tokens: RenderContext) -> AnyTransition {
     switch id {
     case 1: return AnyTransition.opacity
@@ -1466,7 +1527,7 @@ private func chart53(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartConte
 
 @MainActor @inline(never)
 private func chart54(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
-    AnyChartContent(renderChartContent(node.view(0), tokens).foregroundStyle((node.int(1).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens))))
+    AnyChartContent(renderChartContent(node.view(0), tokens).foregroundStyle((node.int(1).map { value_AnyShapeStyleValue($0, tokens) } ?? value_AnyShapeStyleValue(0, tokens))))
 }
 
 @MainActor @inline(never)
@@ -2144,7 +2205,7 @@ private func text223(_ node: ViewNode, _ tokens: RenderContext) -> Text {
 
 @MainActor @inline(never)
 private func text224(_ node: ViewNode, _ tokens: RenderContext) -> Text {
-    renderText(node.view(0), tokens).foregroundStyle((node.int(1).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens)))
+    renderText(node.view(0), tokens).foregroundStyle((node.int(1).map { value_AnyShapeStyleValue($0, tokens) } ?? value_AnyShapeStyleValue(0, tokens)))
 }
 
 @MainActor @inline(never)
@@ -2369,7 +2430,7 @@ private func view325(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view327(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).background((node.int(1).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens)), ignoresSafeAreaEdges: (node.int(2).map { value_Edge_Set($0, tokens) } ?? .all)))
+    AnyView(renderView(node.view(0), tokens).background((node.int(1).map { value_AnyShapeStyleValue($0, tokens) } ?? value_AnyShapeStyleValue(0, tokens)), ignoresSafeAreaEdges: (node.int(2).map { value_Edge_Set($0, tokens) } ?? .all)))
 }
 
 @MainActor @inline(never)
@@ -2384,7 +2445,7 @@ private func view330(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view332(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).backgroundStyle((node.int(1).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens))))
+    AnyView(renderView(node.view(0), tokens).backgroundStyle((node.int(1).map { value_AnyShapeStyleValue($0, tokens) } ?? value_AnyShapeStyleValue(0, tokens))))
 }
 
 @MainActor @inline(never)
@@ -2429,7 +2490,7 @@ private func view341(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view342(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).border((node.int(1).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens)), width: (node.cgFloat(2) ?? 1)))
+    AnyView(renderView(node.view(0), tokens).border((node.int(1).map { value_AnyShapeStyleValue($0, tokens) } ?? value_AnyShapeStyleValue(0, tokens)), width: (node.cgFloat(2) ?? 1)))
 }
 
 @MainActor @inline(never)
@@ -2719,17 +2780,17 @@ private func view413(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view414(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).foregroundStyle((node.int(1).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens))))
+    AnyView(renderView(node.view(0), tokens).foregroundStyle((node.int(1).map { value_AnyShapeStyleValue($0, tokens) } ?? value_AnyShapeStyleValue(0, tokens))))
 }
 
 @MainActor @inline(never)
 private func view415(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).foregroundStyle((node.int(1).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens)), (node.int(2).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens))))
+    AnyView(renderView(node.view(0), tokens).foregroundStyle((node.int(1).map { value_AnyShapeStyleValue($0, tokens) } ?? value_AnyShapeStyleValue(0, tokens)), (node.int(2).map { value_AnyShapeStyleValue($0, tokens) } ?? value_AnyShapeStyleValue(0, tokens))))
 }
 
 @MainActor @inline(never)
 private func view416(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).foregroundStyle((node.int(1).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens)), (node.int(2).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens)), (node.int(3).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens))))
+    AnyView(renderView(node.view(0), tokens).foregroundStyle((node.int(1).map { value_AnyShapeStyleValue($0, tokens) } ?? value_AnyShapeStyleValue(0, tokens)), (node.int(2).map { value_AnyShapeStyleValue($0, tokens) } ?? value_AnyShapeStyleValue(0, tokens)), (node.int(3).map { value_AnyShapeStyleValue($0, tokens) } ?? value_AnyShapeStyleValue(0, tokens))))
 }
 
 @MainActor @inline(never)
@@ -2984,7 +3045,7 @@ private func view470(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view472(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).overlay((node.int(1).map { value_ShapeStyleColor($0, tokens) } ?? value_ShapeStyleColor(0, tokens)), ignoresSafeAreaEdges: (node.int(2).map { value_Edge_Set($0, tokens) } ?? .all)))
+    AnyView(renderView(node.view(0), tokens).overlay((node.int(1).map { value_AnyShapeStyleValue($0, tokens) } ?? value_AnyShapeStyleValue(0, tokens)), ignoresSafeAreaEdges: (node.int(2).map { value_Edge_Set($0, tokens) } ?? .all)))
 }
 
 @MainActor @inline(never)
@@ -3219,12 +3280,12 @@ private func view525(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view526(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).tint(node.int(1).map { value_Color($0, tokens) }))
+    AnyView(renderView(node.view(0), tokens).tint(node.int(1).map { value_AnyShapeStyleValue($0, tokens) }))
 }
 
 @MainActor @inline(never)
 private func view527(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).tint(node.int(1).map { value_ShapeStyleColor($0, tokens) }))
+    AnyView(renderView(node.view(0), tokens).tint(node.int(1).map { value_Color($0, tokens) }))
 }
 
 @MainActor @inline(never)

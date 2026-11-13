@@ -616,7 +616,7 @@ extension Resolver {
         guard let base = member.base else { return .valueMember(base: nil, name: name) }
         let baseName = text(of: base)
         let root = baseName.split(separator: ".").first.map(String.init) ?? baseName
-        guard swiftUIValues[baseName] != nil, baseName != shapeStyleColorType, structs[root] == nil, enums[root] == nil,
+        guard swiftUIValues[baseName] != nil, !isShapeStyle(baseName), structs[root] == nil, enums[root] == nil,
               globalFunctions[root] == nil, lookup(root) == nil else {
             return nil
         }
@@ -658,7 +658,15 @@ extension Resolver {
     }
 
     private func valueIndex(_ parameter: ViewAPIParameter, base: String?, name: String) -> Int? {
-        guard let type = parameter.valueType, let index = swiftUIValues[type]?.firstIndex(of: name) else { return nil }
+        guard let type = parameter.valueType, let names = swiftUIValues[type] else { return nil }
+        if type == shapeStyleType {
+            switch base {
+            case nil: return names.firstIndex(of: name)
+            case "Color": return names.firstIndex(of: "Color.\(name)")
+            default: return nil
+            }
+        }
+        guard let index = names.firstIndex(of: name) else { return nil }
         guard let base else { return index }
         return base == type || (type == shapeStyleColorType && base == "Color") ? index : nil
     }
@@ -667,7 +675,7 @@ extension Resolver {
         switch (parameter.kind, value) {
         case (.value, .valueMember(let base, let name)):
             if valueIndex(parameter, base: base, name: name) != nil { return 3 }
-            return parameter.valueType == shapeStyleColorType && base == nil ? 0 : nil
+            return isShapeStyle(parameter.valueType) && base == nil ? 0 : nil
         case (.unsupportedBuilder, .closure): return 0
         case (.unsupportedGeneric, .closure): return nil
         case (.unsupportedGeneric, _): return 0
@@ -997,6 +1005,11 @@ private let plottableAPI = -6
 private let maximumConditions = 64
 private let childViewTypePrefix = "struct:"
 private let shapeStyleColorType = "ShapeStyleColor"
+private let shapeStyleType = "AnyShapeStyleValue"
+
+private func isShapeStyle(_ valueType: String?) -> Bool {
+    valueType == shapeStyleColorType || valueType == shapeStyleType
+}
 private let maximumViewNumber = 1e9
 
 enum ViewCallValue {

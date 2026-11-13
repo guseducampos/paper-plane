@@ -87,16 +87,26 @@ private func valueExpression(_ type: String, result: String, name: String) -> St
     }
 }
 
-private func valueSwitch(_ type: String, names: [String]) -> String {
-    let result = type == shapeStyleColorType ? "Color" : type
+private func valueSwitch(_ type: String, names: [String], shapeStyleTypes: [String: String]) -> String {
+    let isShapeStyle = type == shapeStyleType
+    let result = isShapeStyle ? "AnyShapeStyle" : type == shapeStyleColorType ? "Color" : type
+    func expression(_ name: String) -> String {
+        guard isShapeStyle else { return valueExpression(type, result: result, name: name) }
+        let qualifiedColor = name.hasPrefix(colorQualifier) ? String(name.dropFirst(colorQualifier.count)) : nil
+        let concrete = qualifiedColor == nil ? shapeStyleTypes[name] ?? "Color" : "Color"
+        return "AnyShapeStyle(\(valueExpression(type, result: concrete, name: qualifiedColor ?? name)))"
+    }
     var output = "@MainActor\nfunc \(valueFunction(type))(_ id: Int, _ tokens: RenderContext) -> \(result) {\n    switch id {\n"
     for (index, name) in names.enumerated().dropFirst() {
-        output += "    case \(index): return \(valueExpression(type, result: result, name: name))\n"
+        output += "    case \(index): return \(expression(name))\n"
     }
-    let first = names.first.map { valueExpression(type, result: result, name: $0) } ?? "\(result).init()"
+    let first = names.first.map(expression) ?? "\(result).init()"
     output += "    default: return \(first)\n    }\n}\n\n"
     return output
 }
+
+private let colorQualifier = "Color."
+
 
 private func zeroValue(_ kind: ParameterKind) -> String {
     switch kind {
@@ -163,11 +173,11 @@ private func chartContentBody(_ entry: APIEntry) -> String {
     return output + "    }"
 }
 
-public func writeBridge(_ entries: [APIEntry], values: [String: [String]] = [:]) -> String {
+public func writeBridge(_ entries: [APIEntry], values: [String: [String]] = [:], shapeStyleTypes: [String: String] = [:]) -> String {
     let callable = entries.enumerated().filter { $0.element.isCallable }
     var output = "import Charts\nimport EngineVM\nimport Foundation\nimport SwiftUI\n\n"
     for type in values.keys.sorted() {
-        output += valueSwitch(type, names: values[type] ?? [])
+        output += valueSwitch(type, names: values[type] ?? [], shapeStyleTypes: shapeStyleTypes)
     }
     output += "@MainActor\nfunc renderText(_ node: ViewNode, _ tokens: RenderContext) -> Text {\n    switch node.api {\n"
     for (index, entry) in callable where entry.result == .text {

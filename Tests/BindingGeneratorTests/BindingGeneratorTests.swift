@@ -271,9 +271,14 @@ func availableDeclarationsAreKept(attribute: String) {
     #expect(bridge.contains("?? .left"))
 }
 
-@Test func onlyColorsDeclaredAsShapeStylesAreStyleValues() {
+@Test func shapeStyleValuesKeepTheirTypeAndColorsCanBeQualified() {
     var reader = InterfaceReader()
     reader.read(["""
+    public struct Color : ShapeStyle {
+    }
+    extension Color {
+      public static let secondary: Color
+    }
     extension ShapeStyle where Self == Color {
       public static var red: Color { get }
     }
@@ -282,9 +287,15 @@ func availableDeclarationsAreKept(attribute: String) {
     }
     extension View {
       public func paint<S>(_ style: S) -> some View where S : ShapeStyle
+      public func tone<T>(_ color: T) -> some View where T : Hashable, T : ShapeStyle
     }
     """])
-    #expect(reader.values == ["ShapeStyleColor": ["red"]])
+    #expect(reader.values["AnyShapeStyleValue"] == ["Color.red", "Color.secondary", "primary", "red"])
+    #expect(reader.values["ShapeStyleColor"] == ["red"])
+    let bridge = writeBridge(reader.entries, values: reader.values, shapeStyleTypes: reader.shapeStyleTypes)
+    #expect(bridge.contains("return AnyShapeStyle(HierarchicalShapeStyle.primary)"))
+    #expect(bridge.contains("return AnyShapeStyle(tokens.color(\"secondary\") ?? Color.secondary)"))
+    #expect(bridge.contains("func value_ShapeStyleColor(_ id: Int, _ tokens: RenderContext) -> Color {"))
 }
 
 @Test func unavailableEnumCasesAreNotValues() {
