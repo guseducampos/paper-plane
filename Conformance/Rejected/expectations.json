@@ -2452,5 +2452,17 @@
     "code": "typeMismatch",
     "line": 6,
     "swiftcAccepts": false
+  },
+  {
+    "file": "value-ternary-with-a-value-of-another-type.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "value-ternary-accent-color-then-hierarchical.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": false
   }
 ]

@@ -710,10 +710,7 @@ extension Resolver {
     private func score(_ parameter: ViewAPIParameter, _ value: ViewCallValue) -> Int? {
         switch (parameter.kind, value) {
         case (.value, .valueChoice):
-            let choice = parameter.valueType == shapeStyleType ? unifiedStyle(value) ?? value : value
-            guard case .valueChoice(_, let first, let second) = choice,
-                  let left = score(parameter, first), let right = score(parameter, second) else { return nil }
-            return min(left, right)
+            return scoreChoice(parameter, unifiedStyle(value, valueType: parameter.valueType) ?? value)
         case (.value, .valueMember(let base, let name)):
             if valueIndex(parameter, base: base, name: name) != nil { return 3 }
             return parameter.valueType == shapeStyleColorType && base == nil ? 0 : nil
@@ -987,32 +984,53 @@ extension Resolver {
     }
 
     private func commonStyle(_ value: ViewCallValue, parameter: ViewAPIParameter, at: Int32) throws -> ViewCallValue {
-        guard parameter.valueType == shapeStyleType, case .valueChoice = value else { return value }
-        guard let unified = unifiedStyle(value) else {
+        guard case .valueChoice = value else { return value }
+        guard let unified = unifiedStyle(value, valueType: parameter.valueType) else {
             throw failure(.typeMismatch, at: at, item: "style branches of different types", alternative: "use styles of one type in every branch")
         }
         return unified
     }
 
-    private func unifiedStyle(_ value: ViewCallValue) -> ViewCallValue? {
-        let leaves = styleLeaves(value)
+    private func unifiedStyle(_ value: ViewCallValue, valueType: String?) -> ViewCallValue? {
+        guard valueType == shapeStyleType || valueType == colorStyleType else { return value }
+        var leaves: [(base: String?, name: String)] = []
+        collectStyleLeaves(value, into: &leaves)
+        guard leaves.allSatisfy({ $0.base == nil || $0.base == "Color" }) else { return nil }
+        let hasQualifiedColor = leaves.contains { $0.base == "Color" }
+        if valueType == colorStyleType {
+            guard hasQualifiedColor else { return value }
+            return leaves.allSatisfy({ isColorMember($0.name) }) ? asColors(value) : nil
+        }
         let implicitTypes = leaves.map { $0.base == "Color" ? "Color" : swiftUIShapeStyleTypes[$0.name] }
         if let first = implicitTypes.first, let type = first, implicitTypes.allSatisfy({ $0 == type }) { return value }
-        let common = leaves.contains { $0.base == "Color" } ? "Color" : implicitTypes.compactMap { $0 }.first
-        guard let common else { return nil }
-        if common == "Color" {
-            let colors = swiftUIValues[shapeStyleType] ?? []
-            guard leaves.allSatisfy({ colors.contains("Color.\($0.name)") }) else { return nil }
-            return asColors(value)
-        }
-        return implicitTypes.allSatisfy({ $0 == common }) ? value : nil
+        let common = hasQualifiedColor ? "Color" : implicitTypes.compactMap { $0 }.first
+        guard common == "Color", leaves.allSatisfy({ isColorMember($0.name) }) else { return nil }
+        return asColors(value)
     }
 
-    private func styleLeaves(_ value: ViewCallValue) -> [(base: String?, name: String)] {
+    private func isColorMember(_ name: String) -> Bool {
+        swiftUIColorMembers.contains(name)
+    }
+
+    private func collectStyleLeaves(_ value: ViewCallValue, into leaves: inout [(base: String?, name: String)]) {
         switch value {
-        case .valueMember(let base, let name): [(base, name)]
-        case .valueChoice(_, let first, let second): styleLeaves(first) + styleLeaves(second)
-        default: []
+        case .valueMember(let base, let name):
+            leaves.append((base, name))
+        case .valueChoice(_, let first, let second):
+            collectStyleLeaves(first, into: &leaves)
+            collectStyleLeaves(second, into: &leaves)
+        default:
+            break
+        }
+    }
+
+    private func scoreChoice(_ parameter: ViewAPIParameter, _ value: ViewCallValue) -> Int? {
+        switch value {
+        case .valueChoice(_, let first, let second):
+            guard let left = scoreChoice(parameter, first), let right = scoreChoice(parameter, second) else { return nil }
+            return min(left, right)
+        default:
+            return score(parameter, value)
         }
     }
 
@@ -1103,6 +1121,10 @@ private let childViewTypePrefix = "struct:"
 private let shapeStyleColorType = "ShapeStyleColor"
 private let shapeStyleType = "AnyShapeStyleValue"
 private let colorStyleType = "ColorStyleValue"
+
+private let swiftUIColorMembers: Set<String> = Set(
+    (swiftUIValues[shapeStyleType] ?? []).filter { $0.hasPrefix("Color.") }.map { String($0.dropFirst("Color.".count)) }
+)
 
 private func isShapeStyle(_ valueType: String?) -> Bool {
     valueType == shapeStyleColorType || valueType == shapeStyleType || valueType == colorStyleType

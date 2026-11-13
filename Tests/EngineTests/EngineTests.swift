@@ -2200,8 +2200,7 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
 }
 
 @Test func aDeepTernaryOfValuesResolvesWithoutOverflowing() {
-    let depth = 300
-    let chain = (0..<depth).map { _ in "flag ? .red : " }.joined() + ".blue"
+    let chain = (0..<511).map { _ in "flag ? .red : " }.joined() + ".blue"
     let source = """
     import SwiftUI
 
@@ -2212,5 +2211,31 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
         }
     }
     """
-    _ = compileProgram(source: source)
+    guard case .compiled = compileProgram(source: source) else {
+        Issue.record("the deepest allowed ternary chain was rejected")
+        return
+    }
+}
+
+@Test func manyDeepTernariesOfValuesResolveQuickly() {
+    let chain = (0..<511).map { _ in "flag ? .red : " }.joined() + ".secondary"
+    let lines = (0..<4).map { _ in "            Text(\"a\").foregroundStyle(\(chain))" }.joined(separator: "\n")
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        let flag = false
+        var body: some View {
+            VStack {
+    \(lines)
+            }
+        }
+    }
+    """
+    let start = ContinuousClock.now
+    guard case .compiled = compileProgram(source: source) else {
+        Issue.record("the chains were rejected")
+        return
+    }
+    #expect(ContinuousClock.now - start < .seconds(3))
 }
