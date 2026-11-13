@@ -393,6 +393,7 @@ extension Resolver {
         }
         deferredBodies.append(DeferredBody { [unowned self] in
             if returnsView {
+                viewHelpers.append(function)
                 resolveViewBody(of: function, statementsOf: body.statements, scope: functionScope, isBuilder: isBuilder)
             } else {
                 resolveBody(of: function, statementsOf: body.statements, scope: functionScope)
@@ -571,6 +572,7 @@ extension Resolver {
         }
         deferredBodies.append(DeferredBody { [unowned self] in
             if isViewBody {
+                if function.name != "body" { viewHelpers.append(function) }
                 resolveViewBody(of: function, statementsOf: statements, scope: functionScope, isBuilder: isBuilderBody)
             } else {
                 resolveBody(of: function, statementsOf: statements, scope: functionScope)

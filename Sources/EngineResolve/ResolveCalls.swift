@@ -482,15 +482,18 @@ extension Resolver {
         let outerFunction = currentFunction
         let outerJumps = jumps
         let outerChain = chain
+        let outerReading = isReadingViewHelper
         scope = Scope(parent: closureScope)
         currentFunction = function
         jumps = []
         chain = nil
+        isReadingViewHelper = false
         defer {
             scope = outerScope
             currentFunction = outerFunction
             jumps = outerJumps
             chain = outerChain
+            isReadingViewHelper = outerReading
         }
         function.body = closureBody(node, function: function)
         for parameter in function.parameters {

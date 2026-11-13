@@ -2686,5 +2686,59 @@
     "code": "unsupportedSyntax",
     "line": 6,
     "swiftcAccepts": true
+  },
+  {
+    "file": "view-helper-recursive-method.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "view-helper-mutual-recursion.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "view-helper-method-value.swift",
+    "code": "unsupportedMember",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-helper-read-in-a-closure-argument.swift",
+    "code": "unsupportedMember",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-helper-mutating.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-builder-on-a-number.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-builder-with-a-second-attribute.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-helper-switch-without-a-view-builder.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-builder-helper-with-two-roots.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
   }
 ]

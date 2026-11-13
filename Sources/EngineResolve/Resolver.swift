@@ -112,6 +112,7 @@ final class Resolver {
     var formattedKeyLiteral: SyntaxIdentifier?
     var isProbingValues = false
     var isReadingViewHelper = false
+    var viewHelpers: [FunctionDecl] = []
     var valueProbeResults: [ValueProbeKey: Bool] = [:]
     var viewDepth = 0
     var isInsideButton = false
@@ -141,6 +142,7 @@ final class Resolver {
             deferredBodies[index].run()
             index += 1
         }
+        rejectRecursiveViewHelpers()
         return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []))
     }
 

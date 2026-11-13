@@ -130,6 +130,55 @@ extension Resolver {
         return swiftUIViewMemberNames.contains(name) || isChartsMember || isStateStorage || name == "Body"
     }
 
+    func rejectRecursiveViewHelpers() {
+        let helpers = Set(viewHelpers.map(ObjectIdentifier.init))
+        var calls: [ObjectIdentifier: [FunctionDecl]] = [:]
+        for helper in viewHelpers {
+            var found: [FunctionDecl] = []
+            for statement in helper.body {
+                for expression in statement.expressions {
+                    collectHelperCalls(expression, helpers: helpers, into: &found)
+                }
+            }
+            calls[ObjectIdentifier(helper)] = found
+        }
+        var finished = Set<ObjectIdentifier>()
+        for helper in viewHelpers {
+            var visiting = Set<ObjectIdentifier>()
+            var stack: [(FunctionDecl, Int)] = [(helper, 0)]
+            visiting.insert(ObjectIdentifier(helper))
+            while let (current, next) = stack.last {
+                let callees = calls[ObjectIdentifier(current)] ?? []
+                guard next < callees.count else {
+                    finished.insert(ObjectIdentifier(current))
+                    visiting.remove(ObjectIdentifier(current))
+                    stack.removeLast()
+                    continue
+                }
+                stack[stack.count - 1].1 += 1
+                let callee = callees[next]
+                if callee === helper {
+                    report(.unsupportedSyntax, at: helper.position, item: "view helper \(helper.name) that reaches itself", alternative: "use a child view struct for recursion")
+                    stack.removeAll()
+                    break
+                }
+                let key = ObjectIdentifier(callee)
+                guard !visiting.contains(key), !finished.contains(key) else { continue }
+                visiting.insert(key)
+                stack.append((callee, 0))
+            }
+        }
+    }
+
+    private func collectHelperCalls(_ expression: Expr, helpers: Set<ObjectIdentifier>, into found: inout [FunctionDecl]) {
+        if case .call(let function, _) = expression.kind, helpers.contains(ObjectIdentifier(function)) {
+            found.append(function)
+        }
+        for child in expression.children {
+            collectHelperCalls(child, helpers: helpers, into: &found)
+        }
+    }
+
     func checkViewConformances() {
         for (identifier, at) in viewStructs {
             guard let table = members[identifier] else { continue }
@@ -190,7 +239,7 @@ extension Resolver {
                 let views = isBuilder ? try viewBuilderChildren(syntax) : [try singleViewExpression(syntax, at: function.position)]
                 guard views.count == 1, let root = views.first else {
                     let at = syntax.dropFirst().first.map { position(of: $0) } ?? function.position
-                    throw failure(.unsupportedSyntax, at: at, item: "body must contain exactly one view", alternative: "wrap the views in a VStack")
+                    throw failure(.unsupportedSyntax, at: at, item: "\(function.name) must contain exactly one view", alternative: "wrap the views in a VStack")
                 }
                 function.body = [.returnValue(root, position: function.position)]
             } catch {

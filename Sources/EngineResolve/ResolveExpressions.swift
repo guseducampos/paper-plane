@@ -333,7 +333,7 @@ extension Resolver {
             if let getter = members[ObjectIdentifier(structure)]?.computed[name] {
                 try requireAccess(isPrivate: getter.isPrivate, in: .structure(structure), name, at: at)
                 if getter.result == .view, !isReadingViewHelper || name == "body" {
-                    throw failure(.unsupportedMember, at: at, item: "reading body as a value", alternative: "use the view directly in a view builder")
+                    throw failure(.unsupportedMember, at: at, item: "reading \(name) as a value", alternative: "use the view directly in a view builder")
                 }
                 return Expr(.call(getter, [base]), type: getter.result, position: at)
             }
@@ -747,6 +747,9 @@ extension Resolver {
         }
         guard !method.isMutating else {
             throw failure(.unsupportedSyntax, at: at, item: "mutating method \(name) used as a value")
+        }
+        guard method.result != .view else {
+            throw failure(.unsupportedMember, at: at, item: "view helper \(name) used as a value", alternative: "use it directly in a view builder")
         }
         let function = FunctionDecl(name: "closure", position: at)
         function.parent = currentFunction
