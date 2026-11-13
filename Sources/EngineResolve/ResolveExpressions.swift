@@ -332,7 +332,7 @@ extension Resolver {
             }
             if let getter = members[ObjectIdentifier(structure)]?.computed[name] {
                 try requireAccess(isPrivate: getter.isPrivate, in: .structure(structure), name, at: at)
-                if getter.result == .view {
+                if getter.result == .view, !isReadingViewHelper || name == "body" {
                     throw failure(.unsupportedMember, at: at, item: "reading body as a value", alternative: "use the view directly in a view builder")
                 }
                 return Expr(.call(getter, [base]), type: getter.result, position: at)

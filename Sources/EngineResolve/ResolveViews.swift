@@ -182,12 +182,12 @@ extension Resolver {
         return function
     }
 
-    func resolveViewBody(of function: FunctionDecl, statementsOf syntax: CodeBlockItemListSyntax, scope functionScope: Scope) {
+    func resolveViewBody(of function: FunctionDecl, statementsOf syntax: CodeBlockItemListSyntax, scope functionScope: Scope, isBuilder: Bool) {
         withFunctionContext(function, scope: functionScope) {
             let start = solver.variableCount
             defer { finishStatement(typeVariablesFrom: start) }
             do {
-                let views = try viewBuilderChildren(syntax)
+                let views = isBuilder ? try viewBuilderChildren(syntax) : [try singleViewExpression(syntax, at: function.position)]
                 guard views.count == 1, let root = views.first else {
                     let at = syntax.dropFirst().first.map { position(of: $0) } ?? function.position
                     throw failure(.unsupportedSyntax, at: at, item: "body must contain exactly one view", alternative: "wrap the views in a VStack")
@@ -197,6 +197,62 @@ extension Resolver {
                 function.body = []
             }
         }
+    }
+
+    private func singleViewExpression(_ syntax: CodeBlockItemListSyntax, at: Int32) throws -> Expr {
+        guard syntax.count == 1, let item = syntax.first else {
+            throw failure(.unsupportedSyntax, at: syntax.first.map { position(of: $0) } ?? at, item: "view helper with several statements", alternative: "mark it @ViewBuilder or return one view")
+        }
+        var expression: ExprSyntax?
+        if case .expr(let value) = item.item {
+            expression = value
+        } else if case .stmt(let statement) = item.item, let returned = statement.as(ReturnStmtSyntax.self)?.expression {
+            expression = returned
+        }
+        guard let expression, !expression.is(IfExprSyntax.self), !expression.is(SwitchExprSyntax.self) else {
+            throw failure(.unsupportedSyntax, at: position(of: item), item: "view helper that is not a single view expression", alternative: "mark it @ViewBuilder")
+        }
+        return try viewExpression(expression).expression
+    }
+
+    private func viewHelperCall(_ syntax: ExprSyntax) throws -> Expr? {
+        let wasReading = isReadingViewHelper
+        isReadingViewHelper = true
+        defer { isReadingViewHelper = wasReading }
+        let value = try expression(syntax)
+        return solver.shallow(value.type) == .view ? value : nil
+    }
+
+    private func isViewHelperReference(_ syntax: ExprSyntax) -> Bool {
+        if let reference = syntax.as(DeclReferenceExprSyntax.self), reference.argumentNames == nil {
+            return isViewHelperName(reference.baseName.text, method: false) && lookup(reference.baseName.text).map(isSelfMember) != false
+        }
+        if let member = syntax.as(MemberAccessExprSyntax.self), member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
+            return isViewHelperName(member.declName.baseName.text, method: false)
+        }
+        guard let call = syntax.as(FunctionCallExprSyntax.self) else { return false }
+        if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self), reference.argumentNames == nil {
+            return isViewHelperName(reference.baseName.text, method: true) && lookup(reference.baseName.text).map(isSelfMember) != false
+        }
+        if let member = call.calledExpression.as(MemberAccessExprSyntax.self), member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
+            return isViewHelperName(member.declName.baseName.text, method: true)
+        }
+        return false
+    }
+
+    private func isViewHelperName(_ name: String, method: Bool) -> Bool {
+        guard name != "body", case .variable(let selfVariable)? = lookup("self"),
+              case .structure(let structure) = solver.shallow(selfVariable.type),
+              let table = members[ObjectIdentifier(structure)] else {
+            return false
+        }
+        if method { return table.methods[name]?.contains { $0.result == .view } == true }
+        return table.computed[name]?.result == .view
+    }
+
+    private func isSelfMember(_ resolution: NameLookup) -> Bool {
+        if case .selfMember = resolution { return true }
+        return false
     }
 
     private func viewBuilderChildren(_ syntax: CodeBlockItemListSyntax) throws -> [Expr] {
@@ -357,6 +413,10 @@ extension Resolver {
         if isColorViewValue(syntax) {
             let color = try valueExpressionNode(syntax, type: "Color", root: .qualified)
             return (Expr(.view(api: colorViewAPI, arguments: [color]), type: .view, position: at), "Color")
+        }
+        if isViewHelperReference(syntax), let helper = try viewHelperCall(syntax) {
+            nextViewSite += 1
+            return (Expr(.viewScope(site: nextViewSite, helper), type: .view, position: at), nil)
         }
         guard let call = syntax.as(FunctionCallExprSyntax.self) else {
             throw failure(.unsupportedSyntax, at: at, item: "expression \(text(of: syntax)) in a view builder")

@@ -50,6 +50,19 @@ extension Resolver {
         }
     }
 
+    func isViewBuilderAttribute(_ attributes: AttributeListSyntax) -> Bool {
+        attributes.count == 1 && text(of: attributes) == "@ViewBuilder"
+    }
+
+    private func isViewBuilderHelper(_ node: VariableDeclSyntax, in structure: StructDecl) -> Bool {
+        guard isViewBuilderAttribute(node.attributes), viewStructs[ObjectIdentifier(structure)] != nil,
+              node.bindings.count == 1, let binding = node.bindings.first, binding.accessorBlock != nil,
+              let annotation = binding.typeAnnotation?.type else {
+            return false
+        }
+        return text(of: annotation) == "some View"
+    }
+
     private func rejectDuplicateType(_ name: String, at position: Int32) {
         if structs[name] != nil || enums[name] != nil {
             report(.ambiguous, at: position, item: "invalid redeclaration of '\(name)'")
@@ -94,7 +107,7 @@ extension Resolver {
             resolveStateProperty(node, in: structure)
             return
         }
-        if !node.attributes.isEmpty {
+        if !node.attributes.isEmpty, !isViewBuilderHelper(node, in: structure) {
             report(.unsupportedSyntax, at: position(of: node), item: "attribute \(text(of: node.attributes))")
         }
         for binding in node.bindings where binding.accessorBlock == nil {
@@ -317,7 +330,13 @@ extension Resolver {
         }
         for binding in node.bindings {
             if let accessors = binding.accessorBlock {
-                declareComputedProperty(binding, accessors: accessors, owner: owner, modifiers: node.modifiers)
+                declareComputedProperty(
+                    binding,
+                    accessors: accessors,
+                    owner: owner,
+                    modifiers: node.modifiers,
+                    isBuilder: isViewBuilderAttribute(node.attributes)
+                )
             } else if isEnum {
                 report(.unsupportedSyntax, at: position(of: binding), item: "stored property in an enum")
             }
@@ -333,7 +352,12 @@ extension Resolver {
         let function = FunctionDecl(name: node.name.text, position: at)
         function.parent = nil
         rejectUnsupportedModifiers(node.modifiers, allowing: owner == nil ? [] : ["mutating"])
-        rejectFunctionFeatures(node, at: at)
+        let returnsView = node.signature.returnClause.map { isViewHelper($0.type, owner: owner) } == true
+        let isBuilder = returnsView && isViewBuilderAttribute(node.attributes)
+        rejectFunctionFeatures(node, at: at, allowsViewBuilder: isBuilder)
+        if returnsView, isMutating(node.modifiers) {
+            report(.unsupportedSyntax, at: at, item: "mutating method that returns a view")
+        }
         applyAccess(node.modifiers, to: function)
         if isMutating(node.modifiers), case .structure(let structure)? = owner, structure.fields.contains(where: \.isStateBox) {
             report(.unsupportedSyntax, at: at, item: "mutating method in a view with @State")
@@ -346,7 +370,8 @@ extension Resolver {
         }
         defer { fieldDefaultOwner = nil }
         do {
-            try fillSignature(of: function, node.signature.parameterClause, node.signature.returnClause, scope: functionScope)
+            try fillSignature(of: function, node.signature.parameterClause, returnsView ? nil : node.signature.returnClause, scope: functionScope)
+            if returnsView { function.result = .view }
         } catch {
             function.result = solver.freshPoison()
         }
@@ -367,7 +392,11 @@ extension Resolver {
             return
         }
         deferredBodies.append(DeferredBody { [unowned self] in
-            resolveBody(of: function, statementsOf: body.statements, scope: functionScope)
+            if returnsView {
+                resolveViewBody(of: function, statementsOf: body.statements, scope: functionScope, isBuilder: isBuilder)
+            } else {
+                resolveBody(of: function, statementsOf: body.statements, scope: functionScope)
+            }
         })
     }
 
@@ -381,14 +410,14 @@ extension Resolver {
         }
     }
 
-    private func rejectFunctionFeatures(_ node: FunctionDeclSyntax, at position: Int32) {
+    private func rejectFunctionFeatures(_ node: FunctionDeclSyntax, at position: Int32, allowsViewBuilder: Bool = false) {
         if node.genericParameterClause != nil || node.genericWhereClause != nil {
             report(.unsupportedSyntax, at: position, item: "generic function")
         }
         if let effects = node.signature.effectSpecifiers, effects.asyncSpecifier != nil || effects.throwsClause != nil {
             report(.unsupportedSyntax, at: position, item: "effect specifier \(text(of: effects))")
         }
-        if !node.attributes.isEmpty {
+        if !node.attributes.isEmpty, !allowsViewBuilder {
             report(.unsupportedSyntax, at: position, item: "attribute \(text(of: node.attributes))")
         }
     }
@@ -499,7 +528,8 @@ extension Resolver {
         _ binding: PatternBindingSyntax,
         accessors: AccessorBlockSyntax,
         owner: TypeRef,
-        modifiers: DeclModifierListSyntax
+        modifiers: DeclModifierListSyntax,
+        isBuilder: Bool
     ) {
         let at = position(of: binding)
         guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self), let annotation = binding.typeAnnotation?.type else {
@@ -513,7 +543,8 @@ extension Resolver {
             report(.unsupportedSyntax, at: at, item: "computed property with an initial value")
         }
         let functionScope = Scope(parent: mainScope)
-        let isViewBody = isViewBody(function.name, annotation: annotation, owner: owner)
+        let isViewBody = isViewHelper(annotation, owner: owner)
+        let isBuilderBody = function.name == "body" || isBuilder
         do {
             function.result = isViewBody ? .view : try resolveType(annotation)
         } catch {
@@ -540,7 +571,7 @@ extension Resolver {
         }
         deferredBodies.append(DeferredBody { [unowned self] in
             if isViewBody {
-                resolveViewBody(of: function, statementsOf: statements, scope: functionScope)
+                resolveViewBody(of: function, statementsOf: statements, scope: functionScope, isBuilder: isBuilderBody)
             } else {
                 resolveBody(of: function, statementsOf: statements, scope: functionScope)
             }
@@ -566,10 +597,8 @@ extension Resolver {
         return membersTable(of: owner)?.computed[name] != nil
     }
 
-    private func isViewBody(_ name: String, annotation: TypeSyntax, owner: TypeRef) -> Bool {
-        guard name == "body", text(of: annotation) == "some View", case .structure(let structure) = owner else {
-            return false
-        }
+    private func isViewHelper(_ annotation: TypeSyntax, owner: TypeRef?) -> Bool {
+        guard text(of: annotation) == "some View", case .structure(let structure)? = owner else { return false }
         return viewStructs[ObjectIdentifier(structure)] != nil
     }
 

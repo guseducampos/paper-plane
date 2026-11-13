@@ -384,5 +384,13 @@
       0,
       2
     ]
+  },
+  {
+    "file": "view-helper-with-stateful-children-used-twice.swift",
+    "steps": [
+      0,
+      0,
+      1
+    ]
   }
 ]
