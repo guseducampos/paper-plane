@@ -33,3 +33,22 @@ func run() {
 }
 
 run()
+
+var globalFlag = false
+let flipGlobal = { globalFlag.toggle() }
+flipGlobal()
+print(globalFlag)
+
+func boxed() {
+    var captured = false
+    let flip = { captured.toggle() }
+    flip()
+    flip()
+    flip()
+    print(captured)
+    var flags = [false, true]
+    flags[1].toggle()
+    print(flags)
+}
+
+boxed()

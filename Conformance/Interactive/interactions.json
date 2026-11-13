@@ -365,5 +365,14 @@
       0,
       0
     ]
+  },
+  {
+    "file": "toggle-state-from-buttons.swift",
+    "steps": [
+      0,
+      1,
+      0,
+      1
+    ]
   }
 ]
