@@ -686,13 +686,13 @@ extension Resolver {
     }
 
     private func isColorViewValue(_ syntax: ExprSyntax) -> Bool {
-        guard computedValueTypes.contains("Color"), isUnshadowedTypeName("Color") else { return false }
         if let member = syntax.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
            member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "Color" {
-            return true
+            return isUnshadowedTypeName("Color")
         }
         guard let call = syntax.as(FunctionCallExprSyntax.self), let callee = call.calledExpression.as(MemberAccessExprSyntax.self),
-              let base = callee.base, !base.is(DeclReferenceExprSyntax.self), isValueExpressionShape(syntax) else {
+              let base = callee.base, !base.is(DeclReferenceExprSyntax.self), isUnshadowedTypeName("Color"),
+              isValueExpressionShape(syntax) else {
             return false
         }
         let name = callee.declName.baseName.text

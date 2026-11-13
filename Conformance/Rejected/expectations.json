@@ -2644,5 +2644,23 @@
     "code": "ambiguous",
     "line": 5,
     "swiftcAccepts": false
+  },
+  {
+    "file": "color-view-unknown-member.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "color-view-ternary.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "color-view-in-parentheses.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]
