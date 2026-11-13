@@ -2248,5 +2248,23 @@
     "code": "overlappingAccess",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "local-default-calls-a-capturing-closure.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "local-default-calls-a-local-function.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chain-reads-a-captured-field-through-a-closure.swift",
+    "code": "overlappingAccess",
+    "line": 4,
+    "swiftcAccepts": true
   }
 ]

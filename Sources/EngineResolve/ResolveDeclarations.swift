@@ -424,11 +424,12 @@ extension Resolver {
                 let start = solver.variableCount
                 defaultValue = try coerce(try expression(value, expected: type), to: type, syntax: value)
                 finishStatement(typeVariablesFrom: start)
-                if let local = defaultValue.flatMap({ variableUsed(in: $0, isLocalFunction: function.parent != nil, ignoring: []) }) {
+                let search = DefaultValueSearch(isLocalFunction: function.parent != nil)
+                if let local = defaultValue.flatMap({ search.variable(in: $0) }) {
                     throw failure(
                         .unsupportedSyntax,
                         at: position(of: value),
-                        item: "default value that uses the local '\(local.name)'",
+                        item: "default value that uses '\(local.name)'",
                         alternative: "pass it as an argument at each call"
                     )
                 }
@@ -641,10 +642,6 @@ extension Resolver {
         return fallback
     }
 
-    private func variableUsed(in value: Expr, isLocalFunction: Bool, ignoring bindings: [Variable]) -> Variable? {
-        let search = DefaultValueSearch(isLocalFunction: isLocalFunction)
-        return search.variable(in: value, ignoring: bindings)
-    }
 }
 
 private struct DefaultValueSearch {
@@ -656,7 +653,7 @@ private struct DefaultValueSearch {
         return !variable.isFileScope
     }
 
-    func variable(in value: Expr, ignoring bindings: [Variable]) -> Variable? {
+    func variable(in value: Expr, ignoring bindings: [Variable] = []) -> Variable? {
         switch value.kind {
         case .variable(let variable), .localCall(let variable, _, _):
             if counts(variable, ignoring: bindings) { return variable }

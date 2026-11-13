@@ -86,6 +86,9 @@ extension FunctionEmitter {
     }
 
     private func touches(_ access: StoragePath, in expression: Expr) -> Bool {
+        if case .closure(let function) = expression.kind, access.root.isCaptured {
+            return function.captures.contains { $0 === access.root }
+        }
         guard let found = storagePath(of: expression) else {
             return expression.children.contains { touches(access, in: $0) }
         }
