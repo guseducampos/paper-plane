@@ -2512,5 +2512,11 @@
     "code": "unknownName",
     "line": 9,
     "swiftcAccepts": false
+  },
+  {
+    "file": "frame-infinity-of-a-local-named-like-a-type.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": false
   }
 ]
