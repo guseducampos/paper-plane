@@ -641,7 +641,7 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
     #expect(engineImage == nativeImage, "images differ: swiftc \(nativeImage.count) bytes, engine \(engineImage.count) bytes")
 }
 
-private let maximumSweepDraws = 7000
+private let maximumSweepDraws = 8000
 private let drawsPerValue = 1
 private let drawsPerNumberStyle = 3
 
@@ -905,6 +905,7 @@ private struct SweepLabels {
     let view: ViewNode
     let mark: ViewNode
     var chart: ViewNode? = nil
+    var shape: ViewNode? = nil
 }
 
 private func plotted(_ value: ViewArgument) -> ViewArgument {
@@ -925,6 +926,7 @@ private func argument(for parameter: APIParameter, label: SweepLabels, style: Sw
     case .viewBuilder: .views([label.view])
     case .chartBuilder: .views([label.mark])
     case .plottable: plotted(.double(1))
+    case .shape: label.shape.map { .view($0) }
     case .unsupportedConcrete, .unsupportedGeneric, .unsupportedBuilder: nil
     }
 }
@@ -950,7 +952,8 @@ private func node(
         return argument(for: parameter, label: label, style: style)
     }
     let isChartsViewModifier = entry.module == "Charts" && entry.result == .view && !entry.isInitializer
-    let receiver = entry.result == .chartContent ? label.mark : isChartsViewModifier ? (label.chart ?? label.view) : label.view
+    let isShapeMethod = shapeProtocols.contains(entry.owner)
+    let receiver = entry.result == .chartContent ? label.mark : isChartsViewModifier ? (label.chart ?? label.view) : isShapeMethod ? (label.shape ?? label.view) : label.view
     if entry.result == .value {
         return ViewNode(api: index, arguments: (entry.hasReceiver ? [.int(1)] : []) + parameters)
     }
@@ -984,7 +987,8 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
         return node(index, entries[index], label: SweepLabels(view: text, mark: point), replacing: -1, with: nil)
     }
     let marks = [point, try mark("BarMark"), try mark("LineMark")]
-    let label = SweepLabels(view: text, mark: point, chart: wrapped(point, in: chartIndex))
+    let circleIndex = try #require(entries.firstIndex { $0.owner == "Circle" && $0.isInitializer && $0.isCallable })
+    let label = SweepLabels(view: text, mark: point, chart: wrapped(point, in: chartIndex), shape: ViewNode(api: circleIndex, arguments: []))
     var sweptValues = 0
     func grid(_ content: ViewNode) -> ViewNode {
         wrapped(wrapped(content, in: rowIndex), in: gridIndex)
@@ -1039,7 +1043,7 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
                 }
                 if isChart {
                     sweptValues += 1
-                    let rotated = SweepLabels(view: text, mark: marks[sweptValues % marks.count], chart: label.chart)
+                    let rotated = SweepLabels(view: text, mark: marks[sweptValues % marks.count], chart: label.chart, shape: label.shape)
                     try autoreleasepool {
                         let swept = try drawable(node(index, entry, label: rotated, replacing: position, with: value), entry)
                         _ = snapshotPNG(of: InterpretedView(node: swept))

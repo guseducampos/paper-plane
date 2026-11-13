@@ -12,7 +12,8 @@ public func writeAPITable(
     viewMemberNames: [String] = [],
     chartsViewMemberNames: [String] = [],
     values: [String: [String]] = [:],
-    shapeStyleTypes: [String: String] = [:]
+    shapeStyleTypes: [String: String] = [:],
+    shapeTypes: [String: Bool] = [:]
 ) -> String {
     let members = viewMemberNames.map { "\"\($0)\"" }.joined(separator: ", ")
     let chartsMembers = chartsViewMemberNames.map { "\"\($0)\"" }.joined(separator: ", ")
@@ -31,6 +32,10 @@ public func writeAPITable(
     output += "]\n\nlet swiftUIShapeStyleTypes: [String: String] = [\n"
     for name in shapeStyleTypes.keys.sorted() {
         output += "    \"\(unescaped(name))\": \"\(shapeStyleTypes[name] ?? "")\",\n"
+    }
+    output += "]\n\nlet swiftUIShapeTypes: [String: Bool] = [\n"
+    for name in shapeTypes.keys.sorted() {
+        output += "    \"\(name)\": \(shapeTypes[name] ?? false),\n"
     }
     output += "]\n\nlet swiftUIEntries: [ViewAPI] = [\n"
     for (index, entry) in entries.enumerated() {
@@ -60,6 +65,7 @@ private func argumentExpression(_ parameter: APIParameter, index: Int, plottable
     case .plottable:
         guard let group = parameter.group, let type = plottables[group] else { return nil }
         return "node.plottable(\(index), as: \(type).self)"
+    case .shape: return "shapeArgument(node.view(\(index)), tokens)"
     case .string: accessor = "node.string(\(index))"
     case .localizedKey: accessor = "node.key(\(index))"
     case .action: return "{ tokens.perform(node.action(\(index))) }"
@@ -77,7 +83,9 @@ private func argumentExpression(_ parameter: APIParameter, index: Int, plottable
     }
     if parameter.isOptional { return accessor }
     let fallback = parameter.valueType.map { "\(valueFunction($0))(0, tokens)" } ?? zeroValue(parameter.kind)
-    return "(\(accessor) ?? \(parameter.defaultText ?? fallback))"
+    let isStyle = parameter.valueType == shapeStyleType || parameter.valueType == colorStyleType
+    let defaultValue = parameter.defaultText.map { isStyle && $0.hasPrefix(".") ? "AnyShapeStyle(\($0))" : $0 }
+    return "(\(accessor) ?? \(defaultValue ?? fallback))"
 }
 
 private func valueFunction(_ type: String) -> String {
@@ -221,8 +229,14 @@ private func chartContentBody(_ entry: APIEntry) -> String {
     return output + "    }"
 }
 
-public func writeBridge(_ entries: [APIEntry], values: [String: [String]] = [:], shapeStyleTypes: [String: String] = [:]) -> String {
+public func writeBridge(
+    _ entries: [APIEntry],
+    values: [String: [String]] = [:],
+    shapeStyleTypes: [String: String] = [:],
+    shapeTypes: [String: Bool] = [:]
+) -> String {
     let callable = entries.enumerated().filter { $0.element.isCallable }
+    let shapeInits = callable.filter { $0.element.isInitializer && shapeTypes[$0.element.owner] != nil }
     var output = "import Charts\nimport EngineVM\nimport Foundation\nimport SwiftUI\n\n"
     for type in values.keys.sorted() {
         output += valueSwitch(type, names: values[type] ?? [], shapeStyleTypes: shapeStyleTypes)
@@ -259,12 +273,28 @@ public func writeBridge(_ entries: [APIEntry], values: [String: [String]] = [:],
         output += "    case \(index): return chart\(index)(node, tokens)\n"
     }
     output += "    default: return specialChartContent(node, tokens)\n    }\n}\n"
+    output += "\n@MainActor\nfunc shapeArgument(_ node: ViewNode, _ tokens: RenderContext) -> AnyShape {\n    switch node.api {\n"
+    for (index, _) in shapeInits {
+        output += "    case \(index): return AnyShape(shape\(index)(node, tokens))\n"
+    }
+    output += "    default: return AnyShape(Rectangle())\n    }\n}\n"
+    for (index, entry) in shapeInits {
+        output += "\n@MainActor @inline(never)\nprivate func shape\(index)(_ node: ViewNode, _ tokens: RenderContext) -> \(entry.owner) {\n    \(entry.owner)\(call(entry, firstIndex: 0))\n}\n"
+    }
     for (index, entry) in callable {
         let name: String
         let type: String
         let body: String
         switch entry.result {
         case .text: (name, type, body) = ("text\(index)", "Text", expression(entry))
+        case .view where shapeProtocols.contains(entry.owner):
+            let receivers = shapeInits.filter { entry.owner != "InsettableShape" || shapeTypes[$0.element.owner] == true }
+            var cases = "let shape = node.view(0)\n    switch shape.api {\n"
+            for (shapeIndex, _) in receivers {
+                cases += "    case \(shapeIndex): return AnyView(shape\(shapeIndex)(shape, tokens).\(entry.name)\(call(entry, firstIndex: 1)))\n"
+            }
+            cases += "    default: return AnyView(EmptyView())\n    }"
+            (name, type, body) = ("view\(index)", "AnyView", cases)
         case .view: (name, type, body) = ("view\(index)", "AnyView", "AnyView(\(expression(entry)))")
         case .chartContent: (name, type, body) = ("chart\(index)", "AnyChartContent", chartContentBody(entry))
         case .value: (name, type, body) = ("value\(index)", "\(entry.valueType ?? entry.owner)?", valueCall(entry))

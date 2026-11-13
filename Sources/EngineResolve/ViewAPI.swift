@@ -12,6 +12,7 @@ enum ViewParameterKind {
     case stringBinding
     case chartBuilder
     case plottable
+    case shape
     case unsupportedConcrete
     case unsupportedGeneric
     case unsupportedBuilder

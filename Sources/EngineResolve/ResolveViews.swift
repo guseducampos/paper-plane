@@ -548,6 +548,12 @@ extension Resolver {
         let isOwnMember = base.concreteType
             .flatMap { $0.hasPrefix(childViewTypePrefix) ? structs[String($0.dropFirst(childViewTypePrefix.count))] : nil }
             .map { hasMember(name, on: .structure($0)) } == true
+        let shapeCandidates = base.concreteType.flatMap(shapeMemberCandidates(name)) ?? []
+        if !shapeCandidates.isEmpty {
+            let values = try viewArguments(call, candidates: shapeCandidates)
+            let api = try select(shapeCandidates, values, item: "\(name) arguments", at: at)
+            return (try view(api, receiver: base.expression, values, at: at), nil)
+        }
         let isDeclaredOnReceiver = isOwnMember || base.concreteType.flatMap { swiftUIConcreteMethods[$0] }?.contains(name) == true
         guard !textCandidates.isEmpty || !viewCandidates.isEmpty, name != "init", !isDeclaredOnReceiver else {
             throw failure(.unsupportedMember, at: at, item: "view modifier \(name)")
@@ -560,6 +566,50 @@ extension Resolver {
             api = try select(viewCandidates, values, item: "\(name) arguments", at: at)
         }
         return (try view(api, receiver: base.expression, values, at: at), api.isText ? "Text" : nil)
+    }
+
+    private func shapeMemberCandidates(_ name: String) -> (String) -> [ViewAPI]? {
+        { receiver in
+            guard let isInsettable = swiftUIShapeTypes[receiver] else { return nil }
+            return self.importedAPIs("Shape.\(name)") + (isInsettable ? self.importedAPIs("InsettableShape.\(name)") : [])
+        }
+    }
+
+    private func isShapeExpression(_ syntax: ExprSyntax) -> Bool {
+        guard let call = syntax.as(FunctionCallExprSyntax.self), let reference = call.calledExpression.as(DeclReferenceExprSyntax.self),
+              reference.argumentNames == nil else {
+            return false
+        }
+        let name = reference.baseName.text
+        return swiftUIShapeTypes[name] != nil && isUnshadowedTypeName(name)
+    }
+
+    private func shapeArgument(_ syntax: ExprSyntax, at: Int32) throws -> Expr {
+        let resolved = try viewExpression(syntax)
+        guard let type = resolved.concreteType, swiftUIShapeTypes[type] != nil else {
+            throw failure(.unsupportedMember, at: at, item: "shape \(text(of: syntax))", alternative: "pass a shape such as Circle() or RoundedRectangle(cornerRadius: 8)")
+        }
+        return resolved.expression
+    }
+
+    private func probeShape(_ syntax: ExprSyntax) -> Bool {
+        let key = ValueProbeKey(id: syntax.id, type: "Shape", root: .any)
+        if let known = valueProbeResults[key] { return known }
+        let solverMark = solver.mark()
+        let diagnosticCount = diagnostics.count
+        let checkCount = deferredChecks.count
+        let functionCount = allFunctions.count
+        let captures = currentFunction.captures
+        defer {
+            solver.rollback(to: solverMark)
+            diagnostics.removeSubrange(diagnosticCount...)
+            deferredChecks.removeSubrange(checkCount...)
+            allFunctions.removeSubrange(functionCount...)
+            currentFunction.captures = captures
+        }
+        let result = (try? shapeArgument(syntax, at: position(of: syntax))) != nil
+        valueProbeResults[key] = result
+        return result
     }
 
     private func viewArguments(_ call: FunctionCallExprSyntax, candidates: [ViewAPI]) throws -> [ViewCallArgument] {
@@ -606,6 +656,7 @@ extension Resolver {
         if let member = syntax.as(MemberAccessExprSyntax.self), isInfinity(member) { return .unboundedNumber }
         if let member = syntax.as(MemberAccessExprSyntax.self), let value = valueMember(member) { return value }
         if let choice = try valueChoice(syntax) { return choice }
+        if isShapeExpression(syntax) { return .shapeExpression(syntax) }
         if isValueExpressionShape(syntax) { return .valueExpression(syntax) }
         if hasLocalizedOverload, !isPlainStringValue(syntax) {
             throw failure(.unsupportedSyntax, at: at, item: "view argument \(text(of: syntax))", alternative: "pass a string literal or a variable")
@@ -847,6 +898,8 @@ extension Resolver {
         case (.value, .valueMember(let base, let name)):
             if valueIndex(parameter, base: base, name: name) != nil { return 3 }
             return parameter.valueType == shapeStyleColorType && base == nil ? 0 : nil
+        case (.shape, .shapeExpression(let syntax)):
+            return probeShape(syntax) ? 2 : nil
         case (.value, .valueExpression(let syntax)):
             return probeValueExpression(syntax, parameter: parameter) ? 2 : nil
         case (.cgFloat, .unboundedNumber), (.double, .unboundedNumber):
@@ -1084,6 +1137,8 @@ extension Resolver {
         switch argument.value {
         case .unboundedNumber:
             return Expr(.view(api: unboundedNumberAPI, arguments: []), type: .view, position: at)
+        case .shapeExpression(let syntax):
+            return try shapeArgument(syntax, at: at)
         case .valueExpression(let syntax):
             guard let rule = computedValueRule(parameter) else {
                 throw failure(.unsupportedMember, at: at, item: "computed value \(text(of: syntax))")
@@ -1314,6 +1369,7 @@ enum ViewCallValue {
     indirect case valueChoice(condition: FoldedExpr, ViewCallValue, ViewCallValue)
     case unboundedNumber
     case valueExpression(ExprSyntax)
+    case shapeExpression(ExprSyntax)
     case plottable(label: ExprSyntax, value: ExprSyntax)
     case unbridged
 }

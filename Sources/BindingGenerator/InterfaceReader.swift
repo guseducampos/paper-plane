@@ -16,6 +16,7 @@ public enum ParameterKind: String, Sendable {
     case stringBinding
     case chartBuilder
     case plottable
+    case shape
     case unsupportedConcrete
     case unsupportedGeneric
     case unsupportedBuilder
@@ -184,6 +185,8 @@ let shapeStyleColorType = "ShapeStyleColor"
 let shapeStyleType = "AnyShapeStyleValue"
 let colorStyleType = "ColorStyleValue"
 private let computedValueTypes: Set<String> = ["Font", "Color", "Angle"]
+public let shapeProtocols: Set<String> = ["Shape", "InsettableShape"]
+private let shapeViewResults = ["_ShapeView<", "StrokeShapeView<", "StrokeBorderShapeView<"]
 private let shapeStyleRequirementPrefix = "whereSelf=="
 private let actionOwner = "Button"
 private let bindingOwners: Set<String> = ["TextField", "Toggle"]
@@ -230,6 +233,9 @@ private func valueType(of type: String, context: GenericContext) -> String? {
 private func kind(of type: String, attributes: String, context: GenericContext) -> (ParameterKind, Bool) {
     if valueType(of: type, context: context) != nil {
         return (.value, type.hasSuffix("?"))
+    }
+    if type == "some Shape" || context.requires(type, "Shape") {
+        return (.shape, false)
     }
     if type.hasPrefix("some ") {
         return (.unsupportedGeneric, false)
@@ -327,6 +333,7 @@ public struct InterfaceReader {
     public private(set) var chartsViewMemberNames: [String] = []
     public private(set) var values: [String: [String]] = [:]
     public private(set) var shapeStyleTypes: [String: String] = [:]
+    public private(set) var shapeTypes: [String: Bool] = [:]
     private var declaredValues: [String: Set<String>] = [:]
     private var ambiguousShapeStyles: Set<String> = []
 
@@ -444,8 +451,28 @@ public struct InterfaceReader {
         }
     }
 
+    private mutating func findShapeTypes() {
+        var insettable = Set<String>()
+        var shapes = Set<String>()
+        for node in pendingExtensions where node.genericWhereClause == nil {
+            let owner = trimmed(node.extendedType)
+            if inherits(node.inheritanceClause, "InsettableShape") { insettable.insert(owner) }
+            if inherits(node.inheritanceClause, "Shape") { shapes.insert(owner) }
+        }
+        for node in pendingStructs where !node.name.text.hasPrefix("_") && isPublic(node.modifiers) && node.genericParameterClause == nil {
+            let name = node.name.text
+            let isInsettable = insettable.contains(name) || inherits(node.inheritanceClause, "InsettableShape")
+            guard isInsettable || shapes.contains(name) || inherits(node.inheritanceClause, "Shape"),
+                  !excludedViewTypes.contains(name), isAvailable(node.attributes) else {
+                continue
+            }
+            shapeTypes[name] = isInsettable
+        }
+    }
+
     private mutating func findViewTypes() {
-        var conforming = Set<String>()
+        findShapeTypes()
+        var conforming = Set(shapeTypes.keys)
         for node in pendingExtensions where inherits(node.inheritanceClause, "View") {
             conforming.insert(trimmed(node.extendedType))
         }
@@ -512,6 +539,9 @@ public struct InterfaceReader {
             if owner == "ChartContent" || chartContentTypes.contains(owner) {
                 guard node.genericWhereClause == nil else { continue }
                 collectMembers(flattenedMembers(node.memberBlock), owner: owner, context: context, module: module, result: .chartContent)
+            } else if shapeProtocols.contains(owner) {
+                guard node.genericWhereClause == nil else { continue }
+                collectMembers(flattenedMembers(node.memberBlock), owner: owner, context: context, module: module)
             } else {
                 guard owner == "View" || viewTypes[owner] != nil else { continue }
                 collectMembers(flattenedMembers(node.memberBlock), owner: owner, context: context, module: module)
@@ -533,9 +563,9 @@ public struct InterfaceReader {
     ) {
         for member in members {
             let firstNew = entries.count
-            if let node = member.as(InitializerDeclSyntax.self), owner != "View", owner != "ChartContent" {
+            if let node = member.as(InitializerDeclSyntax.self), owner != "View", owner != "ChartContent", !shapeProtocols.contains(owner) {
                 collectInitializer(node, owner: owner, context: context, result: result ?? (owner == "Text" ? .text : .view))
-            } else if let node = member.as(FunctionDeclSyntax.self), owner == "View" || owner == "Text" || owner == "ChartContent" {
+            } else if let node = member.as(FunctionDeclSyntax.self), owner == "View" || owner == "Text" || owner == "ChartContent" || shapeProtocols.contains(owner) {
                 collectMethod(node, owner: owner, context: context)
             }
             for index in firstNew..<entries.count {
@@ -718,6 +748,8 @@ public struct InterfaceReader {
         case ("Text", false): apiResult = .text
         case ("some View", false): apiResult = .view
         case ("some ChartContent", true): apiResult = .chartContent
+        case (let shapeView, false) where shapeProtocols.contains(owner) && shapeViewResults.contains(where: shapeView.hasPrefix):
+            apiResult = .view
         default: return
         }
         var local = context
