@@ -290,7 +290,10 @@ func aPausedBodyStillBuildsTheSameView(stepQuantum: Int) throws {
     #expect(trapReason(evaluateRootView(compiled).outcome) != nil)
 }
 
-@Test(arguments: ["zero / zero", "1.0 / zero", "-1.0 / zero", "1e300 + zero", "-1e39 + zero", "1000000001.0 + zero"])
+@Test(arguments: [
+    "opacity(zero / zero)", "opacity(1.0 / zero)", "opacity(-1.0 / zero)", "opacity(1e300 + zero)", "opacity(-1e39 + zero)",
+    "opacity(1000000001.0 + zero)", "frame(maxWidth: 1.0 / zero)", "frame(maxHeight: 1.0 / zero)",
+])
 func aComputedViewNumberOutOfRangeTraps(value: String) throws {
     let source = """
     import SwiftUI
@@ -299,7 +302,7 @@ func aComputedViewNumberOutOfRangeTraps(value: String) throws {
 
     struct ContentView: View {
         var body: some View {
-            Text("a").opacity(\(value))
+            Text("a").\(value)
         }
     }
     """

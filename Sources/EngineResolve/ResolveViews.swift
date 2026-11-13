@@ -630,6 +630,7 @@ extension Resolver {
         guard let base = member.base else { return true }
         let name = text(of: base)
         return (name == "CGFloat" || name == "Double") && lookup(name) == nil && structs[name] == nil
+            && enums[name] == nil && globalFunctions[name] == nil
     }
 
     private func valueChoice(_ syntax: ExprSyntax) throws -> ViewCallValue? {
@@ -753,6 +754,10 @@ extension Resolver {
 
     private func match(_ api: ViewAPI, _ values: [ViewCallArgument]) -> (score: Int, isBlocked: Bool)? {
         guard let arguments = bound(api, values) else { return nil }
+        let takesUnboundedNumbers = api.owner == "View" && api.name == "frame"
+        if !takesUnboundedNumbers, arguments.contains(where: { if case .unboundedNumber? = $0?.value { true } else { false } }) {
+            return nil
+        }
         var total = 0
         var isBlocked = false
         for (parameter, argument) in zip(api.parameters, arguments) {

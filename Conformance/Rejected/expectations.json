@@ -2486,25 +2486,31 @@
   {
     "file": "frame-width-infinity.swift",
     "code": "unsupportedMember",
-    "line": 6,
+    "line": 5,
     "swiftcAccepts": true
   },
   {
     "file": "frame-min-width-infinity.swift",
     "code": "unsupportedMember",
-    "line": 6,
+    "line": 5,
     "swiftcAccepts": true
   },
   {
     "file": "padding-infinity.swift",
     "code": "unsupportedMember",
-    "line": 6,
+    "line": 5,
     "swiftcAccepts": true
   },
   {
     "file": "frame-max-width-negative-infinity.swift",
     "code": "ambiguous",
-    "line": 6,
+    "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "frame-infinity-of-a-user-type.swift",
+    "code": "unknownName",
+    "line": 9,
+    "swiftcAccepts": false
   }
 ]
