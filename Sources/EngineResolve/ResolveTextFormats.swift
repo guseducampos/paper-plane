@@ -1,0 +1,110 @@
+import EngineDiagnostics
+import EngineIR
+import SwiftSyntax
+
+let formattedTextPartAPI = -7
+
+enum FormattedValue {
+    case integer
+    case floating
+
+    var conversions: Set<Character> {
+        switch self {
+        case .integer: ["d", "i", "o", "u", "x", "X"]
+        case .floating: ["f", "F", "e", "E", "g", "G", "a", "A"]
+        }
+    }
+
+    var lengths: [String] {
+        switch self {
+        case .integer: ["ll", "l", ""]
+        case .floating: ["l", ""]
+        }
+    }
+}
+
+extension Resolver {
+    func formattedPart(_ interpolation: ExpressionSegmentSyntax) throws -> Expr? {
+        let elements = Array(interpolation.expressions)
+        guard elements.count == 2, elements[0].label == nil, elements[1].label?.text == "specifier" else { return nil }
+        let at = position(of: interpolation)
+        let start = solver.variableCount
+        let value = try expression(elements[0].expression)
+        solver.applyLiteralDefaults(from: start)
+        let kind: FormattedValue
+        switch solver.shallow(value.type) {
+        case .int: kind = .integer
+        case .double: kind = .floating
+        default:
+            throw failure(.typeMismatch, at: at, item: "specifier on \(solver.describe(value.type))", alternative: "format an Int or a Double")
+        }
+        let specifierSyntax = elements[1].expression
+        guard let literal = specifierSyntax.as(StringLiteralExprSyntax.self), literal.openingPounds == nil,
+              let specifier = literal.representedLiteralValue else {
+            throw failure(
+                .unsupportedSyntax,
+                at: at,
+                item: "format specifier that is not a string literal",
+                alternative: "write the specifier as a literal, such as \"%.1f\""
+            )
+        }
+        guard isSafeFormatSpecifier(specifier, for: kind) else {
+            throw failure(
+                .unsupportedSyntax,
+                at: at,
+                item: "format specifier \"\(specifier)\"",
+                alternative: kind == .integer ? "use one integer conversion, such as %d or %05lld" : "use one floating-point conversion, such as %.2f"
+            )
+        }
+        let specifierValue = Expr(.stringLiteral(specifier), type: .string, position: at)
+        return Expr(.view(api: formattedTextPartAPI, arguments: [value, specifierValue]), type: .view, position: at)
+    }
+}
+
+func isSafeFormatSpecifier(_ specifier: String, for value: FormattedValue) -> Bool {
+    let characters = Array(specifier)
+    var index = 0
+    var conversions = 0
+    func digits(upTo limit: Int) -> Bool {
+        var count = 0
+        while index < characters.count, characters[index].isASCII, characters[index].isNumber {
+            count += 1
+            index += 1
+        }
+        return count <= limit
+    }
+    while index < characters.count {
+        guard characters[index] == "%" else {
+            index += 1
+            continue
+        }
+        index += 1
+        guard index < characters.count else { return false }
+        if characters[index] == "%" {
+            index += 1
+            continue
+        }
+        conversions += 1
+        var flags = 0
+        while index < characters.count, "-+ 0#'".contains(characters[index]) {
+            flags += 1
+            index += 1
+        }
+        guard flags <= 5, digits(upTo: 2) else { return false }
+        if index < characters.count, characters[index] == "." {
+            index += 1
+            guard digits(upTo: 2) else { return false }
+        }
+        guard let length = value.lengths.first(where: { matches($0, in: characters, at: index) }) else { return false }
+        index += length.count
+        guard index < characters.count, value.conversions.contains(characters[index]) else { return false }
+        index += 1
+    }
+    return conversions == 1
+}
+
+private func matches(_ text: String, in characters: [Character], at index: Int) -> Bool {
+    let expected = Array(text)
+    guard index + expected.count <= characters.count else { return false }
+    return Array(characters[index..<index + expected.count]) == expected
+}

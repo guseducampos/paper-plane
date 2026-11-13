@@ -161,6 +161,10 @@ extension Resolver {
                     parts.append(Expr(.stringLiteral(pending), type: .string, position: at))
                     pending = ""
                 }
+                if node.id == formattedKeyLiteral, let formatted = try formattedPart(interpolation) {
+                    parts.append(formatted)
+                    continue
+                }
                 guard interpolation.expressions.count == 1, let element = interpolation.expressions.first, element.label == nil else {
                     throw failure(.unsupportedSyntax, at: position(of: interpolation), item: "interpolation arguments")
                 }

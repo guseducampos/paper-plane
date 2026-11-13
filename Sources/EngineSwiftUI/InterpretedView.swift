@@ -309,6 +309,7 @@ struct ChildViews: View {
 
 private let interpolationAPI = -1
 private let stringPartAPI = -2
+private let formattedTextPartAPI = -7
 
 extension ViewNode {
     func cgFloat(_ index: Int) -> CGFloat? {
@@ -339,11 +340,25 @@ extension ViewNode {
                 interpolation.appendInterpolation(value)
             case .view(let part)? where part.api == stringPartAPI:
                 interpolation.appendInterpolation(part.string(0) ?? "")
+            case .view(let part)? where part.api == formattedTextPartAPI:
+                part.appendFormatted(to: &interpolation)
             default:
                 break
             }
         }
         return LocalizedStringKey(stringInterpolation: interpolation)
+    }
+
+    private func appendFormatted(to interpolation: inout LocalizedStringKey.StringInterpolation) {
+        let specifier = string(1) ?? ""
+        switch arguments.first {
+        case .int(let value)??:
+            interpolation.appendInterpolation(value, specifier: specifier)
+        case .double(let value)??:
+            interpolation.appendInterpolation(value, specifier: specifier)
+        default:
+            break
+        }
     }
 }
 

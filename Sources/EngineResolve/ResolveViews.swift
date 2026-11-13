@@ -946,19 +946,35 @@ extension Resolver {
                 }
             }
         }
+        let start = solver.variableCount
+        let outerLiteral = formattedKeyLiteral
+        formattedKeyLiteral = syntax.as(StringLiteralExprSyntax.self)?.id
+        defer { formattedKeyLiteral = outerLiteral }
         let value = try expression(syntax, expected: .string)
+        formattedKeyLiteral = outerLiteral
+        solver.applyLiteralDefaults(from: start)
         guard case .interpolation(let parts) = value.kind else {
             throw failure(.unsupportedSyntax, at: at, item: "interpolation in a view argument")
         }
         let arguments = try parts.map { part -> Expr? in
-            if case .stringLiteral = part.kind { return part }
+            switch part.kind {
+            case .stringLiteral:
+                return part
+            case .view(let api, _) where api == formattedTextPartAPI:
+                return part
+            default:
+                break
+            }
             switch solver.shallow(part.type) {
             case .int, .double:
                 return part
             case .string:
                 return Expr(.view(api: stringPartAPI, arguments: [part]), type: .view, position: at)
-            default:
+            case .view, .function, .void, .stateBox:
                 throw failure(.unsupportedSyntax, at: at, item: "interpolation of \(solver.describe(part.type)) in a view", alternative: "use String(value)")
+            default:
+                let described = Expr(.interpolation([part]), type: .string, position: part.position)
+                return Expr(.view(api: stringPartAPI, arguments: [described]), type: .view, position: at)
             }
         }
         return Expr(.view(api: interpolationAPI, arguments: arguments), type: .view, position: at)

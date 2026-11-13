@@ -78,9 +78,9 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Charts: `Date` and other plottable types besides `Int`, `Double` and `String`, `Chart(data) { item in }` and other content closures with a parameter, `Identifiable` data, interpolated `.value` labels, `chartXScale(domain:)` and other generic chart modifiers, axis content builders, `SectorMark`, and custom `ChartContent` structs.
 - `nil` as a branch of a ternary, as in `flag ? "a" : nil`.
 - `ForEach` over `Identifiable` data, with `$0`, over bindings such as `ForEach($items)`, with ids other than `Int` or `String`, with a key path longer than one step, over a non-literal range without `id:`, and `onDelete` or `onMove`.
-- `Text("\(x, specifier: "%.1f")")` and `Text("on: \(flag)")`, both common, and `Label("a", systemImage: "star")`.
+- Interpolating an enum or struct value into `Text`, as in `Text("\(plan)")`, because the engine cannot describe those types yet.
 - `onTapGesture`, `onLongPressGesture`, `onSubmit`, `Menu(primaryAction:)` and other non-`Button` actions, until each has an interactive program.
-- `Button { } label: { }`, literal parts such as `Text("\(5)")`, `Button("a", action: run)`, and `@State var value = seed` where the default reads a top-level variable.
+- `Button { } label: { }`, `Button("a", action: run)`, and `@State var value = seed` where the default reads a top-level variable.
 - Static functions such as `.system(size:)`, chained values such as `Color.red.opacity(0.5)`, values stored in variables, `nil`, arrays such as `[.top, .bottom]`, ternaries, and backticked names.
 - `Color.primary`, `Color.secondary` and `Color.accentColor` on `ShapeStyle` parameters, while `.tint(Color.primary)` is accepted through the `Color?` overload.
 - Implicit styles that are not colors, such as `.foregroundStyle(.secondary)`, which is common.

@@ -839,9 +839,15 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 126: return view126(node, tokens)
     case 130: return view130(node, tokens)
     case 131: return view131(node, tokens)
+    case 132: return view132(node, tokens)
+    case 134: return view134(node, tokens)
+    case 135: return view135(node, tokens)
+    case 137: return view137(node, tokens)
     case 142: return view142(node, tokens)
     case 143: return view143(node, tokens)
+    case 144: return view144(node, tokens)
     case 146: return view146(node, tokens)
+    case 147: return view147(node, tokens)
     case 150: return view150(node, tokens)
     case 151: return view151(node, tokens)
     case 152: return view152(node, tokens)
@@ -1709,6 +1715,26 @@ private func view131(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
+private func view132(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Label((node.key(0) ?? LocalizedStringKey("")), image: (node.string(1) ?? "")))
+}
+
+@MainActor @inline(never)
+private func view134(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Label((node.key(0) ?? LocalizedStringKey("")), systemImage: (node.string(1) ?? "")))
+}
+
+@MainActor @inline(never)
+private func view135(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Label((node.string(0) ?? ""), image: (node.string(1) ?? "")))
+}
+
+@MainActor @inline(never)
+private func view137(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Label((node.string(0) ?? ""), systemImage: (node.string(1) ?? "")))
+}
+
+@MainActor @inline(never)
 private func view142(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Label(title: { ChildViews(nodes: node.views(0), tokens: tokens) }, icon: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
@@ -1719,8 +1745,18 @@ private func view143(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
+private func view144(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(LabeledContent((node.key(0) ?? LocalizedStringKey("")), value: (node.string(1) ?? "")))
+}
+
+@MainActor @inline(never)
 private func view146(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(LabeledContent((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+}
+
+@MainActor @inline(never)
+private func view147(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(LabeledContent((node.string(0) ?? ""), value: (node.string(1) ?? "")))
 }
 
 @MainActor @inline(never)

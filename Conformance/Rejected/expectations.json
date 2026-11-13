@@ -1098,12 +1098,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "same-type-overload-blocks-a-call.swift",
-    "code": "unsupportedMember",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
     "file": "huge-radix-literal.swift",
     "code": "unsupportedSyntax",
     "line": 1,
@@ -1260,12 +1254,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "text-interpolation-of-a-bool.swift",
-    "code": "unsupportedSyntax",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
     "file": "action-with-parameters.swift",
     "code": "unsupportedMember",
     "line": 5,
@@ -1333,12 +1321,6 @@
   },
   {
     "file": "interpolated-parenthesized-string-literal.swift",
-    "code": "unsupportedSyntax",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "interpolation-with-a-specifier.swift",
     "code": "unsupportedSyntax",
     "line": 5,
     "swiftcAccepts": true
@@ -2265,6 +2247,78 @@
     "file": "chain-reads-a-captured-field-through-a-closure.swift",
     "code": "overlappingAccess",
     "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-specifier-from-a-variable.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-specifier-object.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-specifier-string-conversion.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-specifier-integer-on-a-double.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-specifier-double-on-an-integer.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-specifier-star-width.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-specifier-wide-field.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-specifier-two-conversions.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-specifier-positional.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-specifier-long-double.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-specifier-on-a-bool.swift",
+    "code": "typeMismatch",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "text-interpolation-of-an-enum.swift",
+    "code": "unsupportedType",
+    "line": 11,
     "swiftcAccepts": true
   }
 ]

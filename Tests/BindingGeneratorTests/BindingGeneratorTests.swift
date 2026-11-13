@@ -178,7 +178,7 @@ func availableDeclarationsAreKept(attribute: String) {
     #expect(found.contains { $0.parameters.first?.kind == .unsupportedBuilder })
 }
 
-@Test func aSameTypeExtensionIsKeptButNotCallable() {
+@Test func aSameTypeExtensionIsCallableOnlyForTextAndImageInitializers() {
     let found = entries("""
     public struct Tile<Content> : View where Content : View {
       public init(@ViewBuilder content: () -> Content)
@@ -186,9 +186,19 @@ func availableDeclarationsAreKept(attribute: String) {
     extension Tile where Content == Text {
       public init(_ title: String)
     }
+    extension Tile where Content == EmptyView {
+      public init(empty: String)
+    }
+    public struct Badge<Title, Icon> : View where Title : View, Icon : View {
+      public init(@ViewBuilder title: () -> Title, @ViewBuilder icon: () -> Icon)
+    }
+    extension Badge where Title == Text, Icon == Image {
+      public init(_ title: String, systemImage: String)
+    }
     """)
-    #expect(found.count == 2)
-    #expect(found.filter(\.isCallable).count == 1)
+    let callable = found.filter(\.isCallable).map { "\($0.owner).\($0.name)(\($0.parameters.map { $0.label ?? "_" }.joined(separator: ",")))" }
+    #expect(callable.sorted() == ["Badge.init(_,systemImage)", "Badge.init(title,icon)", "Tile.init(_)", "Tile.init(content)"])
+    #expect(found.contains { $0.parameters.first?.label == "empty" && !$0.isCallable })
 }
 
 @Test func hostSurfaceModifiersAreLeftOut() {
@@ -342,7 +352,7 @@ func availableDeclarationsAreKept(attribute: String) {
       public func tapped(perform: @escaping () -> Void) -> some View
     }
     """])
-    #expect(reader.entries.filter(\.isCallable).count == 2)
+    #expect(reader.entries.filter(\.isCallable).count == 3)
     #expect(writeBridge(reader.entries).contains("{ tokens.perform(node.action("))
 }
 

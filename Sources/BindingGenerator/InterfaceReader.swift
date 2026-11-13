@@ -140,6 +140,8 @@ private func flattenedMembers(_ block: MemberBlockSyntax) -> [DeclSyntax] {
     }
 }
 
+private let concreteTextOrImage: Set<String> = ["Text", "Image"]
+
 private func trimmed(_ node: some SyntaxProtocol) -> String {
     node.trimmedDescription
 }
@@ -447,10 +449,16 @@ public struct InterfaceReader {
             var context = viewTypes[owner]?.constraints ?? GenericContext()
             context.valueTypes = Set(declaredValues.keys)
             context.add(node.genericWhereClause)
-            let hasSameTypeRequirement = node.genericWhereClause?.requirements.contains { requirement in
+            let sameTypeRequirements = (node.genericWhereClause?.requirements ?? []).filter { requirement in
                 if case .conformanceRequirement = requirement.requirement { return false }
-                return trimmed(requirement.requirement).replacingOccurrences(of: " ", with: "") != "Label==Text"
-            } == true
+                return true
+            }
+            let fixesOnlyTextAndImage = sameTypeRequirements.allSatisfy { requirement in
+                guard case .sameTypeRequirement(let sameType) = requirement.requirement else { return false }
+                return concreteTextOrImage.contains(trimmed(sameType.rightType))
+            }
+            let isClassicTextLabel = sameTypeRequirements.count == 1
+                && sameTypeRequirements.first.map { trimmed($0.requirement).replacingOccurrences(of: " ", with: "") } == "Label==Text"
             let module = modules[DeclSyntax(node).id] ?? ""
             let firstNew = entries.count
             if owner == "ChartContent" || chartContentTypes.contains(owner) {
@@ -460,8 +468,8 @@ public struct InterfaceReader {
                 guard owner == "View" || viewTypes[owner] != nil else { continue }
                 collectMembers(flattenedMembers(node.memberBlock), owner: owner, context: context, module: module)
             }
-            if hasSameTypeRequirement {
-                for index in firstNew..<entries.count {
+            if !sameTypeRequirements.isEmpty, !isClassicTextLabel {
+                for index in firstNew..<entries.count where !fixesOnlyTextAndImage || !entries[index].isInitializer {
                     entries[index].isUnderSameTypeRequirement = true
                 }
             }

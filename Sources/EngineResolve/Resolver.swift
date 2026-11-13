@@ -109,6 +109,7 @@ final class Resolver {
     var pendingPatternBindings: [String: Variable] = [:]
     var labelPatternBindings: [String: Variable] = [:]
     var isBuildingChart = false
+    var formattedKeyLiteral: SyntaxIdentifier?
     var viewDepth = 0
     var isInsideButton = false
     var fieldDefaultOwner: StructDecl?
