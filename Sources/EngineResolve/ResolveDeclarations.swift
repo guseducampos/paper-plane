@@ -424,6 +424,14 @@ extension Resolver {
                 let start = solver.variableCount
                 defaultValue = try coerce(try expression(value, expected: type), to: type, syntax: value)
                 finishStatement(typeVariablesFrom: start)
+                if let local = defaultValue.flatMap(localVariable(namedIn:)) {
+                    throw failure(
+                        .unsupportedSyntax,
+                        at: position(of: value),
+                        item: "default value that uses the local '\(local.name)'",
+                        alternative: "pass it as an argument at each call"
+                    )
+                }
             }
             function.parameters.append(Parameter(label: label, variable: variable, defaultValue: defaultValue))
             functionScope.variables[internalName] = variable
@@ -631,5 +639,20 @@ extension Resolver {
             return position(of: closure.rightBrace)
         }
         return fallback
+    }
+
+    private func localVariable(namedIn value: Expr) -> Variable? {
+        switch value.kind {
+        case .variable(let variable), .localCall(let variable, _, _):
+            if !variable.isFileScope { return variable }
+        case .closure(let function):
+            if let captured = function.captures.first(where: { !$0.isFileScope }) { return captured }
+        default:
+            break
+        }
+        for child in value.children {
+            if let found = localVariable(namedIn: child) { return found }
+        }
+        return nil
     }
 }

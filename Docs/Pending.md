@@ -73,7 +73,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Helper functions and computed properties that return `some View`, and declarations such as `let` inside a view builder.
 - A value pattern compared with an optional, such as `if case box?[0] = n` or `if case s?.a = e`, is reported as a `typeMismatch` though Swift accepts it by promoting the value. A value pattern on a payload-free enum, such as `case t.x.a:`, is rejected as `unsupportedType` though Swift matches it through `Equatable`.
 - Optional patterns such as `if case let x? = value`, tuple patterns, `var` bindings in patterns, and type annotations in case patterns.
-- An optional chain that modifies one stored field of a top-level struct while reading another, such as `s.values?[0] = s.n` at top level, is rejected with `overlappingAccess`, though `swiftc` compiles it and traps at run time.
+- An optional chain that modifies one stored field of a top-level struct while reading another, such as `s.values?[0] = s.n` at top level, is rejected with `overlappingAccess`, though `swiftc` compiles it and traps at run time when the optional is not nil. A default value that uses a local variable, such as `func g(_ a: Int = x)` inside a function, is rejected, though `swiftc` accepts it.
 - `@unknown default`, which behaves like `default` for the program's own enums.
 - Charts: `Date` and other plottable types besides `Int`, `Double` and `String`, `Chart(data) { item in }` and other content closures with a parameter, `Identifiable` data, interpolated `.value` labels, `chartXScale(domain:)` and other generic chart modifiers, axis content builders, `SectorMark`, and custom `ChartContent` structs.
 - `nil` as a branch of a ternary, as in `flag ? "a" : nil`.
