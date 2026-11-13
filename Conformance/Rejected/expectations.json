@@ -2464,5 +2464,23 @@
     "code": "unsupportedMember",
     "line": 6,
     "swiftcAccepts": false
+  },
+  {
+    "file": "bool-toggle-on-a-constant.swift",
+    "code": "immutableAssignment",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "bool-toggle-with-an-argument.swift",
+    "code": "wrongArguments",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "toggle-on-an-int.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": false
   }
 ]

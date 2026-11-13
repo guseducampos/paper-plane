@@ -299,6 +299,11 @@ extension FunctionEmitter {
             withAccess(place, layout: .refSlot) { array in
                 emitOp(.arrayRemoveLast, array.ref, target.raw, target.ref)
             }
+        case .boolToggle:
+            let place = preparePlace(arguments[0], stableIndices: true)
+            withAccess(place, layout: .rawSlot) { flag in
+                emitOp(.notBool, flag.raw, flag.raw)
+            }
         case .arrayFirst, .arrayLast:
             emitEndElement(arguments[0], isFirst: builtinIsFirst(builtin), type: type, into: target)
         case .arrayContains:

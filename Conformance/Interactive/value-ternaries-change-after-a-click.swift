@@ -6,7 +6,7 @@ struct ContentView: View {
     var body: some View {
         VStack(alignment: .leading) {
             Button("Flip") {
-                flag = !flag
+                flag.toggle()
             }
             Text("Styled")
                 .foregroundStyle(flag ? .red : .secondary)

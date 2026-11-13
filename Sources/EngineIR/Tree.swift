@@ -83,6 +83,7 @@ public enum Builtin {
     case arrayIsEmpty
     case arrayAppend
     case arrayRemoveLast
+    case boolToggle
     case arrayFirst
     case arrayLast
     case arrayContains

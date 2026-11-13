@@ -247,6 +247,12 @@ extension Resolver {
             return try arrayMethod(name, base: base, element: element, callArguments, at: at)
         case .string:
             return try stringMethod(name, base: base, callArguments, at: at)
+        case .bool where name == "toggle":
+            guard callArguments.items.isEmpty else {
+                throw failure(.wrongArguments, at: at, item: "toggle takes no arguments")
+            }
+            try requireMutable(base, at: at, item: "toggle on an immutable value")
+            return Expr(.builtin(.boolToggle, [base]), type: .void, position: at)
         case .variable where solver.isPoisoned(base.type):
             throw ResolveAbort()
         case .variable:
