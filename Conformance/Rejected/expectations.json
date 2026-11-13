@@ -2356,5 +2356,35 @@
     "code": "unsupportedSyntax",
     "line": 7,
     "swiftcAccepts": false
+  },
+  {
+    "file": "text-specifier-without-a-conversion.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-specifier-only-a-percent-sign.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-specifier-with-a-trailing-percent.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-specifier-count-conversion.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-specifier-short-length.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
   }
 ]
