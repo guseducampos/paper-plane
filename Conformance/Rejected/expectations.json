@@ -2554,5 +2554,29 @@
     "code": "unsupportedMember",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "angle-written-as-a-view.swift",
+    "code": "unsupportedType",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "computed-value-with-a-compound-name.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "computed-value-of-an-unsupported-type.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "computed-value-in-a-ternary.swift",
+    "code": "unknownName",
+    "line": 6,
+    "swiftcAccepts": true
   }
 ]

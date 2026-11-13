@@ -378,7 +378,7 @@ extension Resolver {
         if name == "Chart", importsCharts, let first = call.arguments.first, first.label == nil {
             throw failure(.unsupportedSyntax, at: at, item: "Chart with data", alternative: "write Chart { ForEach(data, id: \\.field) { item in ... } }")
         }
-        let candidates = importedAPIs("\(name).init")
+        let candidates = importedAPIs("\(name).init").filter { !$0.isValueOnly }
         if candidates.contains(where: \.isChartContent) {
             throw failure(.unsupportedSyntax, at: at, item: "chart content \(name) outside a Chart", alternative: "put it inside Chart { }")
         }
@@ -717,11 +717,12 @@ extension Resolver {
         guard let call = syntax.as(FunctionCallExprSyntax.self) else {
             throw failure(.unsupportedMember, at: at, item: "value \(text(of: syntax))")
         }
-        if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self), reference.baseName.text == type {
+        if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self), reference.baseName.text == type,
+           reference.argumentNames == nil {
             let candidates = importedAPIs("\(type).init").filter { $0.valueType == type }
             return try valueCall(call, candidates, receiver: nil, item: "\(type) arguments")
         }
-        guard let callee = call.calledExpression.as(MemberAccessExprSyntax.self) else {
+        guard let callee = call.calledExpression.as(MemberAccessExprSyntax.self), callee.declName.argumentNames == nil else {
             throw failure(.unsupportedMember, at: at, item: "value \(text(of: syntax))")
         }
         let name = callee.declName.baseName.text

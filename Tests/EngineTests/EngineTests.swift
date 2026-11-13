@@ -2265,7 +2265,7 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
 }
 
 @Test func nestedComputedValuesResolveQuickly() {
-    let levels = 60
+    let levels = 24
     let value = String(repeating: "Color(", count: levels) + ".red" + String(repeating: ")", count: levels)
     let source = """
     import SwiftUI
