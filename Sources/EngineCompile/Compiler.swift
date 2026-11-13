@@ -23,7 +23,7 @@ final class ModuleCompiler {
 
     private var functionIndices: [ObjectIdentifier: Int] = [:]
     private var rawConstantIndices: [Int: Int] = [:]
-    private var stringIndices: [String: Int] = [:]
+    private var stringIndices: [[UInt8]: Int] = [:]
     private var descriptorIndices: [ValueDescriptorKey: Int] = [:]
     private var globals: [ObjectIdentifier: Slots] = [:]
     private var globalAccessIndices: [ObjectIdentifier: Int] = [:]
@@ -99,10 +99,11 @@ final class ModuleCompiler {
     }
 
     func string(_ value: String) -> Int {
-        if let existing = stringIndices[value] { return existing }
+        let bytes = Array(value.utf8)
+        if let existing = stringIndices[bytes] { return existing }
         let index = strings.count
         strings.append(value)
-        stringIndices[value] = index
+        stringIndices[bytes] = index
         return index
     }
 

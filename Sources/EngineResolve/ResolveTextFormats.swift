@@ -31,6 +31,7 @@ extension Resolver {
         let start = solver.variableCount
         let value = try expression(elements[0].expression)
         solver.applyLiteralDefaults(from: start)
+        if solver.isPoisoned(value.type) { throw ResolveAbort() }
         let kind: FormattedValue
         switch solver.shallow(value.type) {
         case .int: kind = .integer

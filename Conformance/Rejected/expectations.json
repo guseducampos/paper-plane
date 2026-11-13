@@ -2386,5 +2386,23 @@
     "code": "unsupportedSyntax",
     "line": 6,
     "swiftcAccepts": true
+  },
+  {
+    "file": "text-interpolation-of-a-binding.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-interpolation-of-a-closure.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-interpolation-of-void.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

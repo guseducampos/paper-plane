@@ -951,7 +951,6 @@ extension Resolver {
         formattedKeyLiteral = syntax.as(StringLiteralExprSyntax.self)?.id
         defer { formattedKeyLiteral = outerLiteral }
         let value = try expression(syntax, expected: .string)
-        formattedKeyLiteral = outerLiteral
         solver.applyLiteralDefaults(from: start)
         guard case .interpolation(let parts) = value.kind else {
             throw failure(.unsupportedSyntax, at: at, item: "interpolation in a view argument")
