@@ -409,5 +409,14 @@
       0,
       1
     ]
+  },
+  {
+    "file": "let-captured-by-an-action.swift",
+    "steps": [
+      0,
+      0,
+      0,
+      0
+    ]
   }
 ]

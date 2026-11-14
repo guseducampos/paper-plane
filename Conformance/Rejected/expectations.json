@@ -654,12 +654,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "let-in-view-builder.swift",
-    "code": "unsupportedSyntax",
-    "line": 6,
-    "swiftcAccepts": true
-  },
-  {
     "file": "text-ternary.swift",
     "code": "unsupportedSyntax",
     "line": 7,
@@ -1764,12 +1758,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "view-switch-case-with-a-declaration.swift",
-    "code": "unsupportedSyntax",
-    "line": 9,
-    "swiftcAccepts": true
-  },
-  {
     "file": "view-if-let-of-a-non-optional.swift",
     "code": "typeMismatch",
     "line": 7,
@@ -2485,8 +2473,8 @@
   },
   {
     "file": "frame-infinity-of-a-local-named-like-a-type.swift",
-    "code": "unsupportedSyntax",
-    "line": 5,
+    "code": "ambiguous",
+    "line": 6,
     "swiftcAccepts": false
   },
   {
@@ -2823,6 +2811,30 @@
     "file": "default-value-maps-with-a-local.swift",
     "code": "unsupportedSyntax",
     "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "var-in-a-view-builder.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "let-in-foreach-content.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "let-in-chart-content.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "let-without-a-value-in-a-view-builder.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
     "swiftcAccepts": true
   }
 ]

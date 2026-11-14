@@ -61,7 +61,7 @@ extension Resolver {
         }
     }
 
-    private func variableDeclaration(_ node: VariableDeclSyntax, into resolved: inout [Stmt]) throws {
+    func variableDeclaration(_ node: VariableDeclSyntax, into resolved: inout [Stmt]) throws {
         if !node.attributes.isEmpty {
             throw failure(.unsupportedSyntax, at: position(of: node), item: "attribute \(text(of: node.attributes))")
         }

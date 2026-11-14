@@ -290,6 +290,10 @@ extension Resolver {
             let start = solver.variableCount
             defer { finishStatement(typeVariablesFrom: start) }
             do {
+                if isBuilder, hasBuilderDeclarations(syntax) {
+                    function.body = [.returnValue(try rootWithDeclarations(syntax, name: function.name, at: function.position), position: function.position)]
+                    return
+                }
                 let views = isBuilder ? try viewBuilderChildren(syntax) : [try singleViewExpression(syntax, at: function.position)]
                 guard views.count == 1, let root = views.first else {
                     let at = syntax.dropFirst().first.map { position(of: $0) } ?? function.position
@@ -367,26 +371,91 @@ extension Resolver {
     }
 
     private func viewBuilderChildren(_ syntax: CodeBlockItemListSyntax) throws -> [Expr] {
-        try syntax.map { item in
-            if case .stmt(let statement) = item.item, let value = statement.as(ExpressionStmtSyntax.self)?.expression {
-                if let conditional = value.as(IfExprSyntax.self) {
-                    return try viewConditional(conditional)
-                }
-                if let choice = value.as(SwitchExprSyntax.self) {
-                    return try viewSwitch(choice)
-                }
-            }
-            guard case .expr(let value) = item.item else {
-                throw failure(.unsupportedSyntax, at: position(of: item), item: "statement in a view builder", alternative: "use only view expressions")
-            }
+        if hasBuilderDeclarations(syntax) {
+            return [try declarationBuilder(syntax)]
+        }
+        return try syntax.map(viewBuilderItem)
+    }
+
+    private func viewBuilderItem(_ item: CodeBlockItemSyntax) throws -> Expr {
+        if case .stmt(let statement) = item.item, let value = statement.as(ExpressionStmtSyntax.self)?.expression {
             if let conditional = value.as(IfExprSyntax.self) {
                 return try viewConditional(conditional)
             }
             if let choice = value.as(SwitchExprSyntax.self) {
                 return try viewSwitch(choice)
             }
-            return isBuildingChart ? try chartContentExpression(value) : try viewExpression(value).expression
         }
+        guard case .expr(let value) = item.item else {
+            throw failure(.unsupportedSyntax, at: position(of: item), item: "statement in a view builder", alternative: "use only view expressions")
+        }
+        if let conditional = value.as(IfExprSyntax.self) {
+            return try viewConditional(conditional)
+        }
+        if let choice = value.as(SwitchExprSyntax.self) {
+            return try viewSwitch(choice)
+        }
+        return isBuildingChart ? try chartContentExpression(value) : try viewExpression(value).expression
+    }
+
+    private func hasBuilderDeclarations(_ syntax: CodeBlockItemListSyntax) -> Bool {
+        syntax.contains { item in
+            if case .decl(let declaration) = item.item { return declaration.is(VariableDeclSyntax.self) }
+            return false
+        }
+    }
+
+    private func builderDeclaration(_ item: CodeBlockItemSyntax, into statements: inout [Stmt]) throws -> Bool {
+        guard case .decl(let declaration) = item.item, let node = declaration.as(VariableDeclSyntax.self) else { return false }
+        guard node.bindingSpecifier.tokenKind == .keyword(.let) else {
+            throw failure(.unsupportedSyntax, at: position(of: node), item: "var in a view builder", alternative: "use let")
+        }
+        if isBuildingChart {
+            throw failure(.unsupportedSyntax, at: position(of: node), item: "declaration in chart content")
+        }
+        try variableDeclaration(node, into: &statements)
+        return true
+    }
+
+    private func declarationBuilder(_ syntax: CodeBlockItemListSyntax) throws -> Expr {
+        let at = syntax.first.map { position(of: $0) } ?? 0
+        return try withScope {
+            let result = Variable(name: "", isMutable: true, type: .array(.view), owner: currentFunction)
+            let resultExpr = Expr(.variable(result), type: .array(.view), position: at)
+            var statements: [Stmt] = [.assign(target: resultExpr, value: Expr(.arrayLiteral([]), type: .array(.view), position: at), position: at)]
+            for item in syntax {
+                if try builderDeclaration(item, into: &statements) { continue }
+                let view = try viewBuilderItem(item)
+                statements.append(.expression(Expr(.builtin(.arrayAppend, [resultExpr, view]), type: .void, position: at)))
+            }
+            return Expr(.viewStatements(statements, result: result), type: .array(.view), position: at)
+        }
+    }
+
+    private func rootWithDeclarations(_ syntax: CodeBlockItemListSyntax, name: String, at: Int32) throws -> Expr {
+        try withScope {
+            let result = Variable(name: "", isMutable: true, type: .view, owner: currentFunction)
+            var statements: [Stmt] = []
+            var roots = 0
+            for item in syntax {
+                if try builderDeclaration(item, into: &statements) { continue }
+                roots += 1
+                guard roots == 1 else {
+                    throw failure(.unsupportedSyntax, at: position(of: item), item: "\(name) must contain exactly one view", alternative: "wrap the views in a VStack")
+                }
+                let view = try viewBuilderItem(item)
+                statements.append(.assign(target: Expr(.variable(result), type: .view, position: at), value: view, position: at))
+            }
+            guard roots == 1 else {
+                throw failure(.unsupportedSyntax, at: at, item: "\(name) must contain exactly one view", alternative: "wrap the views in a VStack")
+            }
+            return Expr(.viewStatements(statements, result: result), type: .view, position: at)
+        }
+    }
+
+    private func childrenList(_ children: [Expr], at: Int32) -> Expr {
+        if children.count == 1, case .array = solver.shallow(children[0].type) { return children[0] }
+        return Expr(.arrayLiteral(children), type: .array(.view), position: at)
     }
 
     private func enterNestedView(at: Int32) throws {
@@ -497,7 +566,7 @@ extension Resolver {
 
     private func conditionalBranch(_ index: Int, _ children: [Expr], at: Int32) -> Expr {
         let branch = Expr(.integerLiteral(index, Double(index)), type: .int, position: at)
-        let list = Expr(.arrayLiteral(children), type: .array(.view), position: at)
+        let list = childrenList(children, at: at)
         return Expr(.view(api: conditionalAPI, arguments: [branch, list]), type: .view, position: at)
     }
 
@@ -621,6 +690,9 @@ extension Resolver {
                 id = Expr(.variable(element), type: .int, position: at)
             } else {
                 throw failure(.unsupportedSyntax, at: at, item: "ForEach without id:", alternative: "add id: \\.self")
+            }
+            if hasBuilderDeclarations(content.statements) {
+                throw failure(.unsupportedSyntax, at: at, item: "declaration in ForEach content", alternative: "compute the value in a view helper or the row's child view")
             }
             let body = try viewBuilderChildren(content.statements)
             return Expr(.forEachViews(element: element, source: source, id: id, body: body), type: .view, position: at)
@@ -1355,7 +1427,7 @@ extension Resolver {
             let wasBuildingChart = isBuildingChart
             isBuildingChart = kind == .chartBuilder
             defer { isBuildingChart = wasBuildingChart }
-            return Expr(.arrayLiteral(try viewBuilderChildren(closure.statements)), type: .array(.view), position: at)
+            return childrenList(try viewBuilderChildren(closure.statements), at: at)
         case .plottable(let label, let value):
             return try plottableArgument(label: label, value: value, at: at)
         case .resolved(let value):
