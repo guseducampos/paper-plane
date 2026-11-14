@@ -11,7 +11,7 @@ public struct Resolution {
 }
 
 public func resolve(_ parsed: ParsedSource) -> Resolution {
-    let resolver = Resolver(map: parsed.map)
+    let resolver = Resolver(map: parsed.map, source: parsed.source)
     let program = resolver.run(parsed.tree)
     let diagnostics = resolver.diagnostics.sorted { ($0.line, $0.column) < ($1.line, $1.column) }
     return Resolution(program: diagnostics.isEmpty ? program : nil, diagnostics: diagnostics)
@@ -95,6 +95,7 @@ final class OptionalChainContext {
 
 final class Resolver {
     let map: SourceMap
+    let source: String.UTF8View
     let solver = TypeSolver()
     var diagnostics: [Diagnostic] = []
 
@@ -160,8 +161,9 @@ final class Resolver {
     var enumDeclarations: [ObjectIdentifier: EnumDeclaration] = [:]
     var pendingLabel: String?
 
-    init(map: SourceMap) {
+    init(map: SourceMap, source: String) {
         self.map = map
+        self.source = source.utf8
         main = FunctionDecl(name: "main", position: 0)
         scope = mainScope
         currentFunction = main
@@ -200,7 +202,11 @@ final class Resolver {
     }
 
     func text(of node: some SyntaxProtocol) -> String {
-        node.trimmedDescription
+        let start = node.positionAfterSkippingLeadingTrivia.utf8Offset
+        let end = node.endPositionBeforeTrailingTrivia.utf8Offset
+        guard start <= end, end <= source.count else { return node.trimmedDescription }
+        let range = source.index(source.startIndex, offsetBy: start)..<source.index(source.startIndex, offsetBy: end)
+        return String(source[range]) ?? node.trimmedDescription
     }
 
     func withScope<T>(_ body: () throws -> T) rethrows -> T {

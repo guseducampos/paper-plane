@@ -5,6 +5,7 @@ import SwiftParserDiagnostics
 @_spi(RawSyntax) import SwiftSyntax
 
 public struct ParsedSource {
+    public let source: String
     public let tree: SourceFileSyntax
     public let map: SourceMap
     public let diagnostics: [EngineDiagnostics.Diagnostic]
@@ -58,36 +59,48 @@ private func rejection(of source: String, map: SourceMap) -> EngineDiagnostics.D
     return nil
 }
 
-private func firstNodeBeyondDepthLimit(in root: Syntax) -> Syntax? {
-    var pending: [(node: Syntax, depth: Int)] = [(root, 0)]
-    while let (node, depth) = pending.popLast() {
-        if depth > maximumSyntaxDepth {
-            return node
+private func offsetBeyondDepthLimit(in root: RawSyntax) -> Int? {
+    var pending: [(node: RawSyntax, depth: Int, offset: Int)] = [(root, 0, 0)]
+    while let (node, depth, offset) = pending.popLast() {
+        guard let layout = node.layoutView else { continue }
+        var childOffset = offset
+        var lastChildOffset: Int?
+        for child in layout.children {
+            guard let child else { continue }
+            if SyntaxTreeViewMode.sourceAccurate.shouldTraverse(node: child) {
+                lastChildOffset = childOffset
+                if depth < maximumSyntaxDepth, !child.isToken {
+                    pending.append((child, depth + 1, childOffset))
+                }
+            }
+            childOffset += child.byteLength
         }
-        for child in node.children(viewMode: .sourceAccurate) {
-            pending.append((child, depth + 1))
+        if depth == maximumSyntaxDepth, let lastChildOffset {
+            return lastChildOffset
         }
     }
     return nil
 }
 
-public func parse(source: String) -> ParsedSource {
+public func parse(source original: String) -> ParsedSource {
+    var source = original
+    source.makeContiguousUTF8()
     let map = SourceMap(source: source)
     if let rejected = rejection(of: source, map: map) {
-        return ParsedSource(tree: Parser.parse(source: ""), map: map, diagnostics: [rejected])
+        return ParsedSource(source: "", tree: Parser.parse(source: ""), map: map, diagnostics: [rejected])
     }
     var utf8Source = source
     let tree = utf8Source.withUTF8 { Parser.parse(source: $0, maximumNestingLevel: maximumNestingLevel) }
-    if let tooDeep = firstNodeBeyondDepthLimit(in: Syntax(tree)) {
+    if let tooDeep = offsetBeyondDepthLimit(in: Syntax(tree).raw) {
         let diagnostic = EngineDiagnostics.Diagnostic(
             code: .unsupportedSyntax,
-            position: map.position(atUTF8Offset: Int32(tooDeep.position.utf8Offset)),
+            position: map.position(atUTF8Offset: Int32(tooDeep)),
             item: "source is nested too deeply"
         )
-        return ParsedSource(tree: tree, map: map, diagnostics: [diagnostic])
+        return ParsedSource(source: source, tree: tree, map: map, diagnostics: [diagnostic])
     }
     guard tree.hasError else {
-        return ParsedSource(tree: tree, map: map, diagnostics: [])
+        return ParsedSource(source: source, tree: tree, map: map, diagnostics: [])
     }
     let diagnostics = ParseDiagnosticsGenerator.diagnostics(for: tree).map { diagnostic in
         EngineDiagnostics.Diagnostic(
@@ -96,5 +109,5 @@ public func parse(source: String) -> ParsedSource {
             item: diagnostic.message
         )
     }
-    return ParsedSource(tree: tree, map: map, diagnostics: diagnostics)
+    return ParsedSource(source: source, tree: tree, map: map, diagnostics: diagnostics)
 }

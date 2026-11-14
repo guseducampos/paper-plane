@@ -1023,7 +1023,7 @@ extension Resolver {
         let outerContext = viewArgumentContext
         defer { viewArgumentContext = outerContext }
         let owner = call.calledExpression.as(MemberAccessExprSyntax.self).map { ".\($0.declName.baseName.text)" }
-            ?? call.calledExpression.trimmedDescription
+            ?? text(of: call.calledExpression)
         var values = try call.arguments.map { argument in
             viewArgumentContext = (owner, argument.label?.text)
             return ViewCallArgument(
