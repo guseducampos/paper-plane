@@ -835,8 +835,8 @@ extension Resolver {
         let base = Expr(.variable(element), type: element.type, position: at)
         let name = property.declName.baseName.text
         let id: Expr
-        if name == "self", case .enumeration(let enumeration) = solver.shallow(element.type), !enumeration.hasPayloads {
-            id = caseIndex(of: base, in: enumeration)
+        if name == "self", case .enumeration(let enumeration) = solver.shallow(element.type), let index = caseIndex(of: base, in: enumeration) {
+            id = index
         } else if name == "self" {
             id = base
         } else if case .enumeration(let enumeration) = solver.shallow(element.type), let getter = enumKeyPathGetter(name, of: enumeration) {

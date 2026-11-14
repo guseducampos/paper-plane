@@ -30,7 +30,7 @@ extension Resolver {
                 let conformsToView = conformances.view
                 let conformsToIdentifiable = conformances.identifiable
                 rejectUnsupportedModifiers(node.modifiers, allowing: [])
-                rejectNominalFeatures(node.genericParameterClause, node.attributes, position(of: node))
+                rejectNominalFeatures(node.genericParameterClause, node.genericWhereClause, node.attributes, position(of: node))
                 reportUnsupportedConformances(conformances, at: position(of: node))
                 rejectDuplicateType(name, at: position(of: node))
                 let structure = StructDecl(name: name)
@@ -48,7 +48,7 @@ extension Resolver {
                 let name = node.name.text
                 let conformances = declaredConformances(node.inheritanceClause, declaredTypes: declaredTypes, isEnum: true)
                 rejectUnsupportedModifiers(node.modifiers, allowing: [])
-                rejectNominalFeatures(node.genericParameterClause, node.attributes, position(of: node))
+                rejectNominalFeatures(node.genericParameterClause, node.genericWhereClause, node.attributes, position(of: node))
                 reportUnsupportedConformances(conformances, at: position(of: node))
                 rejectDuplicateType(name, at: position(of: node))
                 let enumeration = EnumDecl(name: name)
@@ -80,11 +80,15 @@ extension Resolver {
 
     private func rejectNominalFeatures(
         _ generics: GenericParameterClauseSyntax?,
+        _ whereClause: GenericWhereClauseSyntax?,
         _ attributes: AttributeListSyntax,
         _ position: Int32
     ) {
         if generics != nil {
             report(.unsupportedSyntax, at: position, item: "generic type declaration")
+        }
+        if let whereClause {
+            report(.unsupportedSyntax, at: position, item: "where clause \(text(of: whereClause))")
         }
         if !attributes.isEmpty {
             report(.unsupportedSyntax, at: position, item: "attribute \(text(of: attributes))")
@@ -103,6 +107,7 @@ extension Resolver {
                     elements += resolveEnumCases(member.decl, in: enumeration)
                 }
                 synthesizeRawValues(of: enumeration, from: elements)
+                synthesizeCaseFunctions(of: enumeration)
             }
         }
     }

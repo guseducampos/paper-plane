@@ -3274,5 +3274,35 @@
     "code": "unsupportedMember",
     "line": 2,
     "swiftcAccepts": true
+  },
+  {
+    "file": "enum-raw-values-collide-in-hex.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "enum-raw-value-declared-private.swift",
+    "code": "typeMismatch",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "enum-raw-type-without-cases.swift",
+    "code": "typeMismatch",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "public-identifiable-enum-with-an-internal-id.swift",
+    "code": "typeMismatch",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "struct-with-a-where-clause.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": false
   }
 ]

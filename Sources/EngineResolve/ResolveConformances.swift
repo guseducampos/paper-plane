@@ -20,6 +20,11 @@ enum RawValue: Hashable {
     case string(String)
 }
 
+struct EnumDeclaration {
+    let position: Int32
+    let access: AccessRank
+}
+
 struct EquatableDeclaration {
     let position: Int32
     let requiresHashable: Bool
@@ -80,6 +85,7 @@ extension Resolver {
         if conformances.firstIsUnsupported || conformances.misplacedRawType != nil {
             enumsWithUnreadRawType.insert(identifier)
         }
+        enumDeclarations[identifier] = EnumDeclaration(position: position, access: topLevelAccessRank(modifiers))
         if conformances.caseIterable {
             caseIterableEnums[identifier] = position
         }
@@ -98,9 +104,28 @@ extension Resolver {
         }
     }
 
+    func synthesizeCaseFunctions(of enumeration: EnumDecl) {
+        guard !enumeration.hasPayloads, !enumeration.cases.isEmpty else { return }
+        let identifier = ObjectIdentifier(enumeration)
+        let position = enumDeclarations[identifier]?.position ?? 0
+        let indexes = enumeration.cases.map { Expr(.integerLiteral($0.index, Double($0.index)), type: .int, position: position) }
+        caseIndexFunctions[identifier] = caseSwitchFunction(named: "caseIndex", of: enumeration, result: .int, values: indexes)
+        guard caseIterableEnums[identifier] != nil else { return }
+        let type = TypeRef.enumeration(enumeration)
+        let values = enumeration.cases.map { Expr(.enumCase(enumeration, $0.index, []), type: type, position: position) }
+        let function = FunctionDecl(name: "allCases", position: position)
+        function.result = .array(type)
+        function.body = [.returnValue(Expr(.arrayLiteral(values), type: .array(type), position: position), position: position)]
+        allFunctions.append(function)
+        allCasesFunctions[identifier] = function
+    }
+
     func synthesizeRawValues(of enumeration: EnumDecl, from elements: [(EnumCaseElementSyntax, EnumCaseDecl)]) {
         guard let rawType = enumRawTypes[ObjectIdentifier(enumeration)] else {
-            if enumsWithUnreadRawType.contains(ObjectIdentifier(enumeration)) { return }
+            if enumsWithUnreadRawType.contains(ObjectIdentifier(enumeration)) {
+                registerPoisonedRawValue(of: enumeration)
+                return
+            }
             for (element, _) in elements where element.rawValue != nil {
                 report(.typeMismatch, at: position(of: element), item: "enum case \(element.name.text) has a raw value but \(enumeration.name) has no raw type")
             }
@@ -113,6 +138,7 @@ extension Resolver {
             let at = position(of: element)
             if !enumCase.payload.isEmpty {
                 report(.typeMismatch, at: at, item: "enum with raw type cannot have cases with arguments")
+                registerPoisonedRawValue(of: enumeration)
                 return
             }
             guard let value = rawValue(of: element, type: rawType, next: nextInteger, at: at) else {
@@ -137,6 +163,14 @@ extension Resolver {
         members[ObjectIdentifier(enumeration)]?.computed["rawValue"] = getter
     }
 
+    private func registerPoisonedRawValue(of enumeration: EnumDecl) {
+        let getter = FunctionDecl(name: "rawValue", position: 0)
+        getter.result = solver.freshPoison()
+        getter.selfVariable = Variable(name: "self", isMutable: false, type: .enumeration(enumeration), owner: getter)
+        synthesizedRawValues.insert(ObjectIdentifier(getter))
+        members[ObjectIdentifier(enumeration)]?.computed["rawValue"] = getter
+    }
+
     private func registerPlaceholderRawValues(of enumeration: EnumDecl, type: TypeRef) {
         let placeholder = Expr(type == .string ? .stringLiteral("") : .integerLiteral(0, 0), type: type, position: 0)
         let values = enumeration.cases.map { _ in placeholder }
@@ -154,8 +188,11 @@ extension Resolver {
             }
             return .integer(next)
         }
+        let reported = diagnostics.count
         guard isRawValueLiteral(syntax), let literal = try? expression(syntax, expected: type) else {
-            report(.typeMismatch, at: position(of: syntax), item: "raw value \(text(of: syntax)) must be \(type == .int ? "an Int" : "a String") literal")
+            if diagnostics.count == reported {
+                report(.typeMismatch, at: position(of: syntax), item: "raw value \(text(of: syntax)) must be \(type == .int ? "an Int" : "a String") literal")
+            }
             return nil
         }
         switch (literal.kind, type) {
@@ -197,22 +234,17 @@ extension Resolver {
         return function
     }
 
-    func caseIndex(of value: Expr, in enumeration: EnumDecl) -> Expr {
-        let identifier = ObjectIdentifier(enumeration)
-        let function = caseIndexFunctions[identifier] ?? {
-            let indexes = enumeration.cases.map { Expr(.integerLiteral($0.index, Double($0.index)), type: .int, position: value.position) }
-            let made = caseSwitchFunction(named: "caseIndex", of: enumeration, result: .int, values: indexes)
-            caseIndexFunctions[identifier] = made
-            return made
-        }()
+    func caseIndex(of value: Expr, in enumeration: EnumDecl) -> Expr? {
+        guard let function = caseIndexFunctions[ObjectIdentifier(enumeration)] else { return nil }
         return Expr(.call(function, [value]), type: .int, position: value.position)
     }
 
     func allCases(of enumeration: EnumDecl, at: Int32) throws -> Expr? {
-        guard caseIterableEnums[ObjectIdentifier(enumeration)] != nil else { return nil }
-        let type = TypeRef.enumeration(enumeration)
-        let values = enumeration.cases.map { Expr(.enumCase(enumeration, $0.index, []), type: type, position: at) }
-        return Expr(.arrayLiteral(values), type: .array(type), position: at)
+        guard let function = allCasesFunctions[ObjectIdentifier(enumeration)] else {
+            if caseIterableEnums[ObjectIdentifier(enumeration)] != nil { throw ResolveAbort() }
+            return nil
+        }
+        return Expr(.call(function, []), type: function.result, position: at)
     }
 
     func checkEnumConformances() {
@@ -225,22 +257,31 @@ extension Resolver {
                 checkIdentifiableEnum(enumeration, at: at)
             }
             checkDeclaredRawValue(of: enumeration)
+            if enumRawTypes[identifier] != nil, enumeration.cases.isEmpty, let declaration = enumDeclarations[identifier] {
+                report(.typeMismatch, at: declaration.position, item: "an enum with no cases cannot declare a raw type")
+            }
         }
     }
 
     private func checkDeclaredRawValue(of enumeration: EnumDecl) {
         let identifier = ObjectIdentifier(enumeration)
         guard let rawType = enumRawTypes[identifier], let getter = members[identifier]?.computed["rawValue"],
-              !synthesizedRawValues.contains(ObjectIdentifier(getter)), !solver.isPoisoned(getter.result),
-              solver.shallow(getter.result) != rawType else {
+              !synthesizedRawValues.contains(ObjectIdentifier(getter)), !solver.isPoisoned(getter.result) else {
             return
         }
-        report(
-            .unsupportedSyntax,
-            at: getter.position,
-            item: "rawValue of type \(solver.describe(getter.result)) beside the raw type \(solver.describe(rawType))",
-            alternative: "declare rawValue as \(solver.describe(rawType)), or give the property another name"
-        )
+        if solver.shallow(getter.result) != rawType {
+            report(
+                .unsupportedSyntax,
+                at: getter.position,
+                item: "rawValue of type \(solver.describe(getter.result)) beside the raw type \(solver.describe(rawType))",
+                alternative: "declare rawValue as \(solver.describe(rawType)), or give the property another name"
+            )
+            return
+        }
+        let required = enumDeclarations[identifier]?.access ?? .internal
+        if getterAccessRank(getter) < required {
+            report(.typeMismatch, at: getter.position, item: "property 'rawValue' must be declared \(required) to satisfy 'RawRepresentable'")
+        }
     }
 
     private func checkIdentifiableEnum(_ enumeration: EnumDecl, at: Int32) {

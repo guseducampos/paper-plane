@@ -134,6 +134,8 @@ final class Resolver {
     var caseIndexFunctions: [ObjectIdentifier: FunctionDecl] = [:]
     var computedAccess: [ObjectIdentifier: AccessRank] = [:]
     var synthesizedRawValues: Set<ObjectIdentifier> = []
+    var allCasesFunctions: [ObjectIdentifier: FunctionDecl] = [:]
+    var enumDeclarations: [ObjectIdentifier: EnumDeclaration] = [:]
     var pendingLabel: String?
 
     init(map: SourceMap) {

@@ -2748,3 +2748,32 @@ func listOverDataNamesListInEveryDiagnostic(view: String, item: String) {
     }
     #expect(ContinuousClock.now - start < .seconds(1))
 }
+
+@Test(arguments: [
+    "enum E: String {\n    case a(Int)\n}\nprint(E.a(1).rawValue)",
+    "enum E: Int {\n    case a = (1)\n}\nprint(E.a.rawValue)",
+    "enum E: Int {\n    case a = 1\n    case b = 1\n}\nprint(E.a.rawValue)",
+    "enum E: Int {\n    case a = 9223372036854775807, b\n}\nprint(E.a.rawValue)",
+    "enum E: Int {\n    case a = 0x1_0000_0000_0000_0000_0000\n}\nprint(E.a.rawValue)",
+    "enum E: Double {\n    case a\n}\nprint(E.a.rawValue)",
+    "import SwiftUI\nenum Tab: Identifiable {\n    case home\n}\nstruct ContentView: View {\n    var body: some View {\n        ForEach([Tab.home]) { tab in Text(\"t\") }\n    }\n}",
+])
+func aFailedEnumConformanceGivesOneDiagnostic(source: String) {
+    guard case .rejected(let diagnostics) = compileProgram(source: source) else {
+        Issue.record("expected a rejection")
+        return
+    }
+    #expect(diagnostics.count == 1, "\(diagnostics)")
+}
+
+@Test func manyUsesOfAllCasesStayCheap() {
+    let cases = (0..<2000).map { "case c\($0)" }.joined(separator: "\n    ")
+    let uses = String(repeating: "_ = E.allCases.count\n", count: 2000)
+    let source = "enum E: CaseIterable {\n    \(cases)\n}\n\(uses)"
+    let start = ContinuousClock.now
+    guard case .compiled = compileProgram(source: source) else {
+        Issue.record("the program was rejected")
+        return
+    }
+    #expect(ContinuousClock.now - start < .seconds(2))
+}
