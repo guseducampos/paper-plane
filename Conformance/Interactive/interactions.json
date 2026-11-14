@@ -401,5 +401,13 @@
       1,
       0
     ]
+  },
+  {
+    "file": "view-helper-with-an-escaping-action.swift",
+    "steps": [
+      0,
+      0,
+      1
+    ]
   }
 ]

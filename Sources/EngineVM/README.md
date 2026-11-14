@@ -65,7 +65,7 @@ A global that can legitimately hold a nil reference, such as an optional or an e
 
 ### View tree limits
 
-Child views can recurse, so a program can build a tree far larger than its source. A `Button` inside a view helper or child view that ends up in another `Button`'s label passes the check and traps here, because helper and child bodies are resolved on their own. Reading a view stops at 130 levels or 20,000 nodes and becomes a trap, because `ViewNode` and SwiftUI both recurse over the tree on the host's stack, and a thread other than the main one has only 512 KiB. 130 is just above the deepest modifier chain the resolver allows. A `Button` inside a `Button`, reached through a child view, traps here too, because the resolver can only see direct nesting.
+Child views can recurse, so a program can build a tree far larger than its source. Reading a view stops at 130 levels or 20,000 nodes and becomes a trap, because `ViewNode` and SwiftUI both recurse over the tree on the host's stack, and a thread other than the main one has only 512 KiB. 130 is just above the deepest modifier chain the resolver allows. A `Button` inside a `Button`, reached through a child view, traps here too, because the resolver can only see direct nesting.
 
 ### Actions
 

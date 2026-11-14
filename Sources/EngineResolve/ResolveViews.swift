@@ -142,20 +142,86 @@ extension Resolver {
             }
             calls[ObjectIdentifier(helper)] = found
         }
-        for helper in viewHelpers where reaches(helper, from: helper, calls: calls) {
-            report(.unsupportedSyntax, at: helper.position, item: "view helper \(helper.name) that reaches itself", alternative: "use a child view struct for recursion")
+        for component in stronglyConnectedHelpers(calls) {
+            let isCycle = component.count > 1 || component.contains { helper in
+                calls[ObjectIdentifier(helper)]?.contains { $0 === helper } == true
+            }
+            guard isCycle else { continue }
+            for helper in component {
+                report(.unsupportedSyntax, at: helper.position, item: "view helper \(helper.name) that reaches itself", alternative: "use a child view struct for recursion")
+            }
+        }
+        rejectButtonsInsideButtonLabels(calls)
+    }
+
+    private func rejectButtonsInsideButtonLabels(_ calls: [ObjectIdentifier: [FunctionDecl]]) {
+        let buttons = Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? [])
+        for (helper, at) in helpersInsideButtons {
+            var seen = Set<ObjectIdentifier>()
+            var pending = [helper]
+            while let next = pending.popLast() {
+                guard seen.insert(ObjectIdentifier(next)).inserted else { continue }
+                if next.body.contains(where: { $0.expressions.contains { buildsView(in: $0, apis: buttons) } }) {
+                    report(.unsupportedSyntax, at: at, item: "Button inside a Button, through view helper \(helper.name)", alternative: "put the buttons side by side")
+                    break
+                }
+                pending.append(contentsOf: calls[ObjectIdentifier(next)] ?? [])
+            }
         }
     }
 
-    private func reaches(_ target: FunctionDecl, from start: FunctionDecl, calls: [ObjectIdentifier: [FunctionDecl]]) -> Bool {
-        var seen = Set<ObjectIdentifier>()
-        var pending = calls[ObjectIdentifier(start)] ?? []
-        while let next = pending.popLast() {
-            if next === target { return true }
-            guard seen.insert(ObjectIdentifier(next)).inserted else { continue }
-            pending.append(contentsOf: calls[ObjectIdentifier(next)] ?? [])
+    private func buildsView(in expression: Expr, apis: Set<Int>) -> Bool {
+        if case .view(let api, _) = expression.kind, apis.contains(api) { return true }
+        return expression.children.contains { buildsView(in: $0, apis: apis) }
+    }
+
+    private func stronglyConnectedHelpers(_ calls: [ObjectIdentifier: [FunctionDecl]]) -> [[FunctionDecl]] {
+        var index: [ObjectIdentifier: Int] = [:]
+        var low: [ObjectIdentifier: Int] = [:]
+        var onStack = Set<ObjectIdentifier>()
+        var stack: [FunctionDecl] = []
+        var components: [[FunctionDecl]] = []
+        var counter = 0
+        for root in viewHelpers where index[ObjectIdentifier(root)] == nil {
+            var work: [(FunctionDecl, Int)] = [(root, 0)]
+            while let (current, next) = work.last {
+                let key = ObjectIdentifier(current)
+                if next == 0 {
+                    index[key] = counter
+                    low[key] = counter
+                    counter += 1
+                    stack.append(current)
+                    onStack.insert(key)
+                }
+                let callees = calls[key] ?? []
+                if next < callees.count {
+                    work[work.count - 1].1 += 1
+                    let callee = callees[next]
+                    let calleeKey = ObjectIdentifier(callee)
+                    if index[calleeKey] == nil {
+                        work.append((callee, 0))
+                    } else if onStack.contains(calleeKey) {
+                        low[key] = min(low[key] ?? 0, index[calleeKey] ?? 0)
+                    }
+                    continue
+                }
+                work.removeLast()
+                if let parent = work.last {
+                    let parentKey = ObjectIdentifier(parent.0)
+                    low[parentKey] = min(low[parentKey] ?? 0, low[key] ?? 0)
+                }
+                if low[key] == index[key] {
+                    var component: [FunctionDecl] = []
+                    while let member = stack.popLast() {
+                        onStack.remove(ObjectIdentifier(member))
+                        component.append(member)
+                        if member === current { break }
+                    }
+                    components.append(component)
+                }
+            }
         }
-        return false
+        return components
     }
 
     private func collectHelperCalls(_ expression: Expr, helpers: Set<ObjectIdentifier>, into found: inout [FunctionDecl]) {
@@ -278,6 +344,11 @@ extension Resolver {
             return isViewHelperName(member.declName.baseName.text, method: true)
         }
         return false
+    }
+
+    private func helperFunction(of call: Expr) -> FunctionDecl? {
+        if case .call(let function, _) = call.kind { return function }
+        return nil
     }
 
     private func isViewHelperName(_ name: String, method: Bool) -> Bool {
@@ -455,6 +526,9 @@ extension Resolver {
             return (Expr(.view(api: colorViewAPI, arguments: [color]), type: .view, position: at), "Color")
         }
         if isViewHelperReference(syntax), let helper = try viewHelperCall(syntax) {
+            if isInsideButton, let function = helperFunction(of: helper) {
+                helpersInsideButtons.append((function, at))
+            }
             nextViewSite += 1
             return (Expr(.viewScope(site: nextViewSite, helper), type: .view, position: at), nil)
         }
@@ -1034,6 +1108,7 @@ extension Resolver {
         case (.string, .interpolatedLiteral): return 2
         case (.action, .closure(let closure)): return closure.signature == nil ? 2 : nil
         case (.action, .resolved(let value)):
+            if case .variable(let variable) = value.kind, nonEscapingParameters.contains(ObjectIdentifier(variable)) { return nil }
             guard case .function(let parameters, let result) = solver.shallow(value.type), parameters.isEmpty else { return nil }
             return solver.shallow(result) == .void ? 2 : nil
         case (.string, .stringLiteral): return 2

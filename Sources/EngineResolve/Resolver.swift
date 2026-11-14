@@ -113,6 +113,8 @@ final class Resolver {
     var isProbingValues = false
     var isReadingViewHelper = false
     var viewHelpers: [FunctionDecl] = []
+    var nonEscapingParameters: Set<ObjectIdentifier> = []
+    var helpersInsideButtons: [(helper: FunctionDecl, position: Int32)] = []
     var valueProbeResults: [ValueProbeKey: Bool] = [:]
     var viewDepth = 0
     var isInsideButton = false

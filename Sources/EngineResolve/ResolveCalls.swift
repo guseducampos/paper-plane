@@ -270,14 +270,14 @@ extension Resolver {
            case .function = solver.shallow(field.type) {
             throw failure(.unsupportedSyntax, at: at, item: "call to \(name), which is both a closure property and a method")
         }
-        let function = try selectOverload(visibleOverloads(overloads, in: base.type), callArguments, name: name, at: at)
-        try requireAccess(isPrivate: function.isPrivate, in: base.type, name, at: at)
-        if function.result == .view, !isReadingViewHelper {
-            throw failure(.unsupportedMember, at: at, item: "view helper \(name) used as a value", alternative: "use it directly in a view builder")
-        }
         let outerReading = isReadingViewHelper
         isReadingViewHelper = false
         defer { isReadingViewHelper = outerReading }
+        let function = try selectOverload(visibleOverloads(overloads, in: base.type), callArguments, name: name, at: at)
+        try requireAccess(isPrivate: function.isPrivate, in: base.type, name, at: at)
+        if function.result == .view, !outerReading {
+            throw failure(.unsupportedMember, at: at, item: "view helper \(name) used as a value", alternative: "use it directly in a view builder")
+        }
         let values = try applied(function, callArguments, at: at)
         if function.isMutating {
             try requireMutable(base, at: at, item: "\(name) on an immutable value")

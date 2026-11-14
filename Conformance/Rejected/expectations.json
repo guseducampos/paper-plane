@@ -2752,5 +2752,29 @@
     "code": "unsupportedMember",
     "line": 7,
     "swiftcAccepts": true
+  },
+  {
+    "file": "view-helper-passes-a-non-escaping-closure-to-a-button.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "view-helper-button-inside-a-button-label.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-helper-empty.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "view-helper-method-with-another-attribute.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
   }
 ]

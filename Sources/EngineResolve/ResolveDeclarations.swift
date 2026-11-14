@@ -321,7 +321,7 @@ extension Resolver {
                 report(.unsupportedSyntax, at: position(of: node), item: "attribute \(text(of: node.attributes))")
             }
         }
-        let computed = node.bindings.filter { $0.accessorBlock != nil }
+        let computed = Array(node.bindings).filter { $0.accessorBlock != nil }
         if !computed.isEmpty, node.bindings.count > 1 {
             report(.unsupportedSyntax, at: position(of: node), item: "computed property in a list of variables")
         }
@@ -449,6 +449,9 @@ extension Resolver {
                 report(.ambiguous, at: position(of: parameter), item: "invalid redeclaration of '\(internalName)'")
             }
             let variable = Variable(name: internalName, isMutable: false, type: type, owner: function)
+            if parameter.type.is(FunctionTypeSyntax.self) {
+                nonEscapingParameters.insert(ObjectIdentifier(variable))
+            }
             var defaultValue: Expr?
             if let value = parameter.defaultValue?.value {
                 let start = solver.variableCount

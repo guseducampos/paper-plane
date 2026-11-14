@@ -2283,3 +2283,23 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
     }
     #expect(ContinuousClock.now - start < .seconds(1))
 }
+
+@Test func aLongChainOfViewHelpersResolvesQuickly() {
+    let count = 20_000
+    var helpers = ""
+    for index in 0..<count {
+        let next = index + 1 < count ? "h\(index + 1)" : "Text(\"x\")"
+        helpers += "    var h\(index): some View { \(next) }\n"
+    }
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+    \(helpers)
+        var body: some View { h0 }
+    }
+    """
+    let start = ContinuousClock.now
+    _ = compileProgram(source: source)
+    #expect(ContinuousClock.now - start < .seconds(5))
+}
