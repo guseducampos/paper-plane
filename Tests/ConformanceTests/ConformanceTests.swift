@@ -654,6 +654,8 @@ private func nested(_ name: String, _ depth: Int) -> String {
     String(repeating: "\(name) { ", count: depth) + "Text(\"deep\")" + String(repeating: " }", count: depth)
 }
 
+private let extremeDrawLimit = Duration.seconds(3)
+
 private let extremeViewExpressions: [String] = [
     "Text(\"a\").lineLimit(1000000000, reservesSpace: true)",
     "Text(\"a\").frame(width: 1e9, height: 1e9)",
@@ -745,8 +747,10 @@ func extremeViewArgumentsDoNotCrash(expression: String) throws {
         Issue.record("engine did not produce a view")
         return
     }
+    let start = ContinuousClock.now
     _ = snapshotPNG(of: InterpretedView(node: view))
     _ = snapshotPNG(of: InterpretedView(node: view), inFixedSize: CGSize(width: 400, height: 400))
+    #expect(ContinuousClock.now - start < extremeDrawLimit, "drawing took too long, so this view may lay out in exponential time")
 }
 
 private func nodeHoldingStringBinding(_ root: ViewNode) -> (ViewNode, Int)? {

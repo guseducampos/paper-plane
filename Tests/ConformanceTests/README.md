@@ -34,6 +34,8 @@ A UI performance test runs each program in `uiBudgets` from `Benchmarks/` both w
 
 A separate test sweeps the generated APIs within a budget of 9,000 draws, and fails if the budget runs out or a draw produces no image. Each number parameter gets extreme values, with both `Bool` values, with defaults left out, alone and inside a `Grid`, in a fixed 400 by 400 window. Each value parameter gets a sample of three values, drawn once at 100 by 100. Chart content is drawn inside a `Chart`; a chart modifier's receiver rotates between a `PointMark`, a `BarMark` and a `LineMark`, and a Charts view modifier gets a `Chart`. Each number gets two draws, and each plottable gets eight extreme values, numbers and strings, drawn once, with the rest of its group set to the same type. A crash in SwiftUI takes the whole test run down, which is the failure: it means the API needs a limit or a place on the generator's safety list.
 
+The extreme view test draws fixed programs with extreme arguments and deeply nested containers, and fails when one takes over 3 seconds to draw, because some AppKit-backed containers lay out in exponential time when nested.
+
 ## Adding a check
 
 To compare any behavior with `swiftc`, add a file and run the suite. Do not run `swiftc` by hand.

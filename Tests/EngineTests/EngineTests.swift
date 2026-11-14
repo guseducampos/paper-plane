@@ -2368,27 +2368,30 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
         Issue.record("expected a rejection")
         return
     }
-    #expect(diagnostics.contains { $0.item == "view Text passed as an argument" && $0.alternative?.contains("header: {") == true })
+    #expect(diagnostics.contains { $0.item == "view Text passed as an argument" && $0.alternative?.contains("Section { ... } header: { Text(...) }") == true })
 }
 
 @Test func aViewOutsideAViewBuilderStillSuggestsTheBody() {
     let source = """
     import SwiftUI
 
+    struct ContentView: View {
+        var body: some View {
+            List {
+                Section(header: Text("H")) { Text("a") }
+            }
+        }
+    }
+
     func make() -> Int {
         let t = Text("a")
         return 1
-    }
-
-    struct ContentView: View {
-        var body: some View {
-            Text("\\(make())")
-        }
     }
     """
     guard case .rejected(let diagnostics) = compileProgram(source: source) else {
         Issue.record("expected a rejection")
         return
     }
-    #expect(diagnostics.contains { $0.item == "view Text outside a view builder" })
+    #expect(diagnostics.contains { $0.item == "view Text passed as an argument" && $0.line == 6 })
+    #expect(diagnostics.contains { $0.item == "view Text outside a view builder" && $0.line == 12 })
 }

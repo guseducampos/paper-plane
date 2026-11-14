@@ -87,17 +87,19 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: at, item: "enum initializer \(name)(...)")
         }
         if (importsSwiftUI && swiftUIViewNames.contains(name)) || (importsCharts && chartsTypeNames.contains(name)) {
-            if let label = viewArgumentLabel {
-                throw failure(
-                    .unsupportedSyntax,
-                    at: at,
-                    item: "view \(name) passed as an argument",
-                    alternative: "pass it in a closure, as in \(label ?? "content"): { \(name)(...) }, or a trailing closure"
-                )
+            if let context = viewArgumentContext {
+                throw failure(.unsupportedSyntax, at: at, item: "view \(name) passed as an argument", alternative: closureSpelling(of: context, view: name))
             }
             throw failure(.unsupportedSyntax, at: at, item: "view \(name) outside a view builder", alternative: "write it inside var body")
         }
         return try builtinFunction(name, callArguments, at: at)
+    }
+
+    private func closureSpelling(of context: (owner: String, label: String?), view: String) -> String {
+        guard let label = context.label else {
+            return "write it inside a trailing closure, as in \(context.owner) { \(view)(...) }"
+        }
+        return "use a labeled trailing closure, as in \(context.owner) { ... } \(label): { \(view)(...) }"
     }
 
     func isFileScopeOrMissing(_ found: NameLookup?) -> Bool {

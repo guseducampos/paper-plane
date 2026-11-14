@@ -879,17 +879,18 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: position(of: call), item: "labeled trailing closures without a first one")
         }
         let hasLocalizedOverload = candidates.contains { api in api.parameters.contains { $0.kind == .localizedKey } }
-        let outerLabel = viewArgumentLabel
-        defer { viewArgumentLabel = outerLabel }
+        let outerContext = viewArgumentContext
+        defer { viewArgumentContext = outerContext }
+        let owner = call.calledExpression.as(MemberAccessExprSyntax.self).map { ".\($0.declName.baseName.text)" }
+            ?? call.calledExpression.trimmedDescription
         var values = try call.arguments.map { argument in
-            viewArgumentLabel = .some(argument.label?.text)
+            viewArgumentContext = (owner, argument.label?.text)
             return ViewCallArgument(
                 label: argument.label?.text,
                 syntax: argument.expression,
                 value: try classify(argument.expression, hasLocalizedOverload: hasLocalizedOverload)
             )
         }
-        viewArgumentLabel = outerLabel
         if let closure = call.trailingClosure {
             values.append(ViewCallArgument(label: nil, syntax: ExprSyntax(closure), value: .closure(closure), isTrailing: true))
         }

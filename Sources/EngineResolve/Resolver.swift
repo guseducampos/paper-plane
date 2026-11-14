@@ -112,7 +112,7 @@ final class Resolver {
     var formattedKeyLiteral: SyntaxIdentifier?
     var isProbingValues = false
     var isReadingViewHelper = false
-    var viewArgumentLabel: String?? = nil
+    var viewArgumentContext: (owner: String, label: String?)? = nil
     var viewHelpers: [FunctionDecl] = []
     var nonEscapingParameters: Set<ObjectIdentifier> = []
     var helpersInsideButtons: [(helper: FunctionDecl, position: Int32)] = []

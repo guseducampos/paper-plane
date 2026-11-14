@@ -657,3 +657,20 @@ extension ChartContent where Self : VectorizedChartContent {
     #expect(found.count == 2)
     #expect(found.filter(\.isCallable).count == 2)
 }
+
+@Test func theCallableViewTypesAreReviewedOnEachRegeneration() throws {
+    let sdk = try #require(sdkPath())
+    var reader = InterfaceReader()
+    reader.read(frameworkInterfaces(sdk: sdk).compactMap { try? String(contentsOfFile: $0, encoding: .utf8) }, modules: bindingFrameworks)
+    let owners = Set(reader.entries.filter { $0.isCallable && $0.isInitializer }.map(\.owner))
+    let reviewed: Set<String> = [
+        "Angle", "AnyShape", "AreaMark", "BarMark", "Button", "Capsule", "Chart", "Circle", "Color", "ContainerRelativeShape",
+        "ControlGroup", "DisclosureGroup", "Divider", "Ellipse", "EmptyView", "Form", "Gauge", "Grid", "GridRow", "Group",
+        "GroupBox", "HStack", "Image", "Label", "LabeledContent", "LazyHStack", "LazyVStack", "LineMark", "List", "Menu",
+        "MenuButton", "NavigationLink", "NavigationStack", "Path", "PointMark", "ProgressView", "Rectangle", "RectangleMark",
+        "RoundedRectangle", "RuleMark", "ScrollView", "Section", "Spacer", "Text", "TextField", "Toggle",
+        "UnevenRoundedRectangle", "VStack", "ViewThatFits", "ZStack",
+    ]
+    #expect(owners.subtracting(reviewed).isEmpty, "check these new types against AGENTS.md Capabilities, then add them: \(owners.subtracting(reviewed).sorted())")
+    #expect(reviewed.subtracting(owners).isEmpty, "these types are no longer callable: \(reviewed.subtracting(owners).sorted())")
+}
