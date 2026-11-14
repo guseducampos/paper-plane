@@ -681,6 +681,15 @@ extension Resolver {
 private struct DefaultValueSearch {
     let isLocalFunction: Bool
 
+    func declaredVariables(_ statement: Stmt) -> [Variable] {
+        switch statement {
+        case .declare(let variable, _): [variable]
+        case .forArray(let variable, _, let body, _): [variable] + body.flatMap(declaredVariables)
+        case .ifElse(_, let then, let otherwise): (then + otherwise).flatMap(declaredVariables)
+        default: []
+        }
+    }
+
     func counts(_ variable: Variable, ignoring bindings: [Variable]) -> Bool {
         if bindings.contains(where: { $0 === variable }) { return false }
         if isLocalFunction { return true }
@@ -698,6 +707,12 @@ private struct DefaultValueSearch {
         case .optionalChain(let base, let binding, let body):
             if let found = variable(in: base, ignoring: bindings) { return found }
             return variable(in: body, ignoring: bindings + [binding])
+        case .viewStatements(let body, let result):
+            let declared = bindings + [result] + body.flatMap(declaredVariables)
+            for expression in body.flatMap(\.expressions) {
+                if let found = variable(in: expression, ignoring: declared) { return found }
+            }
+            return nil
         default:
             break
         }

@@ -1,3 +1,17 @@
+func base() -> [Int] {
+    print("base")
+    return [1, 2]
+}
+
+func seed() -> Int {
+    print("seed")
+    return 10
+}
+
+func show(_ values: [Int] = [1, 2].map { $0 * 2 }) {
+    print(values)
+}
+
 func double(_ value: Int) -> Int {
     value * 2
 }
@@ -52,3 +66,5 @@ func run() {
 }
 
 run()
+print(base().reduce(seed()) { $0 + $1 })
+show()

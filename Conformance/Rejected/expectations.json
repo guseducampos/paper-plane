@@ -2776,5 +2776,35 @@
     "code": "typeMismatch",
     "line": 2,
     "swiftcAccepts": false
+  },
+  {
+    "file": "contains-with-an-unlabeled-closure-in-parentheses.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "first-with-an-unlabeled-closure-in-parentheses.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "reduce-into.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "filter-with-a-where-label.swift",
+    "code": "wrongArguments",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "map-with-an-uninferred-result.swift",
+    "code": "ambiguous",
+    "line": 2,
+    "swiftcAccepts": false
   }
 ]

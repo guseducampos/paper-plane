@@ -12,11 +12,12 @@ enum PredicateLoop {
 extension Resolver {
     func isPredicateCall(_ callArguments: CallArguments) -> Bool {
         guard callArguments.items.count == 1, let argument = callArguments.items.first else { return false }
-        return argument.label == "where" || argument.value.is(ClosureExprSyntax.self)
+        return argument.label == "where" || argument.isTrailingClosure
     }
 
     private func functionArgument(_ callArguments: CallArguments, labels: Set<String?>, type: TypeRef, name: String, at: Int32) throws -> Expr {
-        guard callArguments.items.count == 1, let argument = callArguments.items.first, labels.contains(argument.label) else {
+        guard callArguments.items.count == 1, let argument = callArguments.items.first, labels.contains(argument.label),
+              argument.label != nil || argument.isTrailingClosure || !labels.contains("where") else {
             throw failure(.wrongArguments, at: at, item: "\(name) takes one closure")
         }
         return try coerce(try expression(argument.value, expected: type), to: type, syntax: argument.value)
@@ -91,6 +92,7 @@ extension Resolver {
         let mapped = solver.fresh()
         let function = try functionArgument(callArguments, labels: [nil], type: .function(parameters: [element], result: mapped), name: "map", at: at)
         let resultType = TypeRef.array(mapped)
+        deferredChecks.append(.inferred(resultType, item: "map result", position: at))
         let result = Variable(name: "", isMutable: true, type: resultType, owner: currentFunction)
         let resultExpr = Expr(.variable(result), type: resultType, position: at)
         let initial = Expr(.arrayLiteral([]), type: resultType, position: at)
@@ -100,6 +102,9 @@ extension Resolver {
     }
 
     func reduceLoop(base: Expr, element: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        if callArguments.items.first?.label == "into" {
+            throw failure(.unsupportedMember, at: at, item: "reduce(into:_:)", alternative: "use reduce(_:_:) with a closure that returns the new value")
+        }
         guard callArguments.items.count == 2, callArguments.items.allSatisfy({ $0.label == nil }) else {
             throw failure(.wrongArguments, at: at, item: "reduce takes an initial value and a closure")
         }
