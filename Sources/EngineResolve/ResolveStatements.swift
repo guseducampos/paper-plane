@@ -379,11 +379,13 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: at, item: "pattern \(text(of: node.pattern))")
         }
         let value: Expr
+        let start = solver.variableCount
         if let initializer = node.initializer?.value {
             value = try expression(initializer)
         } else {
             value = try reference(to: name, at: at)
         }
+        solver.applyLiteralDefaults(from: start)
         guard case .optional(let wrapped) = solver.shallow(value.type) else {
             if solver.isPoisoned(value.type) { throw ResolveAbort() }
             throw failure(.typeMismatch, at: at, item: "initializer for conditional binding must be optional, got \(solver.describe(value.type))")

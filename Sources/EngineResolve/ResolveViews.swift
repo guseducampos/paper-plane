@@ -413,9 +413,12 @@ extension Resolver {
         if isBuildingChart {
             throw failure(.unsupportedSyntax, at: position(of: node), item: "declaration in chart content")
         }
-        let outerChecks = deferredChecks
+        var outerChecks = deferredChecks
         deferredChecks = []
-        defer { deferredChecks = outerChecks + deferredChecks }
+        defer {
+            outerChecks.append(contentsOf: deferredChecks)
+            deferredChecks = outerChecks
+        }
         let start = solver.variableCount
         try variableDeclaration(node, into: &statements)
         finishStatement(typeVariablesFrom: start)
@@ -850,7 +853,7 @@ extension Resolver {
         if let known = valueProbeResults[key] { return known }
         let solverMark = solver.mark()
         let diagnosticCount = diagnostics.count
-        let savedChecks = deferredChecks
+        let checkCount = deferredChecks.count
         let functionCount = allFunctions.count
         let captures = currentFunction.captures
         let wasProbing = isProbingValues
@@ -858,7 +861,7 @@ extension Resolver {
         defer {
             solver.rollback(to: solverMark)
             diagnostics.removeSubrange(diagnosticCount...)
-            deferredChecks = savedChecks
+            deferredChecks.removeSubrange(min(checkCount, deferredChecks.count)...)
             allFunctions.removeSubrange(functionCount...)
             currentFunction.captures = captures
             isProbingValues = wasProbing
@@ -1000,7 +1003,7 @@ extension Resolver {
     private func runValueProbe(_ syntax: ExprSyntax, rule: (type: String, root: ComputedRoot)) -> Bool {
         let solverMark = solver.mark()
         let diagnosticCount = diagnostics.count
-        let savedChecks = deferredChecks
+        let checkCount = deferredChecks.count
         let functionCount = allFunctions.count
         let captures = currentFunction.captures
         let wasProbing = isProbingValues
@@ -1008,7 +1011,7 @@ extension Resolver {
         defer {
             solver.rollback(to: solverMark)
             diagnostics.removeSubrange(diagnosticCount...)
-            deferredChecks = savedChecks
+            deferredChecks.removeSubrange(min(checkCount, deferredChecks.count)...)
             allFunctions.removeSubrange(functionCount...)
             currentFunction.captures = captures
             isProbingValues = wasProbing

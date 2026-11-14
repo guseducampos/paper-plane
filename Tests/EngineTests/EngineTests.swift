@@ -2321,3 +2321,23 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
     """
     _ = compileProgram(source: source)
 }
+
+@Test func manyClosuresAndLetsInOneBuilderResolveQuickly() {
+    let items = (0..<6_000).map { index in
+        index % 2 == 0 ? "let value\(index) = \(index)\n        Text(String(value\(index) + 1))" : "Button(\"b\") { }"
+    }.joined(separator: "\n        ")
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        var body: some View {
+            VStack {
+            \(items)
+            }
+        }
+    }
+    """
+    let start = ContinuousClock.now
+    _ = compileProgram(source: source)
+    #expect(ContinuousClock.now - start < .seconds(5))
+}
