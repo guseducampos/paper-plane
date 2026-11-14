@@ -66,20 +66,8 @@
     "swiftcAccepts": true
   },
   {
-    "file": "array-map.swift",
-    "code": "unsupportedMember",
-    "line": 2,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "array-filter.swift",
-    "code": "unsupportedMember",
-    "line": 2,
-    "swiftcAccepts": true
-  },
-  {
     "file": "array-reduce.swift",
-    "code": "unsupportedMember",
+    "code": "unknownName",
     "line": 2,
     "swiftcAccepts": true
   },
@@ -2776,5 +2764,17 @@
     "code": "unsupportedSyntax",
     "line": 4,
     "swiftcAccepts": true
+  },
+  {
+    "file": "map-with-mixed-results.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "filter-with-a-non-bool-closure.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
   }
 ]

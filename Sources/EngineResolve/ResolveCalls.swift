@@ -301,6 +301,18 @@ extension Resolver {
             }
             try requireMutable(base, at: at, item: "removeLast on an immutable array")
             return Expr(.builtin(.arrayRemoveLast, [base]), type: element, position: at)
+        case "contains" where isPredicateCall(callArguments):
+            return try predicateLoop(.contains, base: base, element: element, callArguments, at: at)
+        case "first" where isPredicateCall(callArguments):
+            return try predicateLoop(.first, base: base, element: element, callArguments, at: at)
+        case "allSatisfy":
+            return try predicateLoop(.allSatisfy, base: base, element: element, callArguments, at: at)
+        case "filter":
+            return try predicateLoop(.filter, base: base, element: element, callArguments, at: at)
+        case "map":
+            return try mapLoop(base: base, element: element, callArguments, at: at)
+        case "reduce":
+            return try reduceLoop(base: base, element: element, callArguments, at: at)
         case "contains":
             guard callArguments.items.count == 1, let argument = callArguments.items.first, argument.label == nil else {
                 throw failure(.unsupportedMember, at: at, item: "Array.contains with these arguments")
