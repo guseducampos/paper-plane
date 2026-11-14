@@ -2806,5 +2806,23 @@
     "code": "ambiguous",
     "line": 2,
     "swiftcAccepts": false
+  },
+  {
+    "file": "map-with-a-compound-name.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "contains-with-a-compound-name.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "default-value-maps-with-a-local.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
   }
 ]

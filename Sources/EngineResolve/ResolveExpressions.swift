@@ -279,6 +279,9 @@ extension Resolver {
     private func memberAccess(_ node: MemberAccessExprSyntax, expected: TypeRef?) throws -> Expr {
         let name = node.declName.baseName.text
         let at = position(of: node.declName)
+        if node.declName.argumentNames != nil {
+            throw failure(.unsupportedSyntax, at: at, item: "compound name \(text(of: node.declName))", alternative: "write \(name)(...)")
+        }
         guard let baseSyntax = node.base else {
             return try implicitMember(name, arguments: nil, expected: expected, at: at)
         }
