@@ -2884,5 +2884,17 @@
     "code": "unsupportedType",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "gauge-with-a-range.swift",
+    "code": "unsupportedType",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "section-with-is-expanded.swift",
+    "code": "unsupportedMember",
+    "line": 8,
+    "swiftcAccepts": true
   }
 ]

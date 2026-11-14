@@ -87,6 +87,14 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: at, item: "enum initializer \(name)(...)")
         }
         if (importsSwiftUI && swiftUIViewNames.contains(name)) || (importsCharts && chartsTypeNames.contains(name)) {
+            if let label = viewArgumentLabel {
+                throw failure(
+                    .unsupportedSyntax,
+                    at: at,
+                    item: "view \(name) passed as an argument",
+                    alternative: "pass it in a closure, as in \(label ?? "content"): { \(name)(...) }, or a trailing closure"
+                )
+            }
             throw failure(.unsupportedSyntax, at: at, item: "view \(name) outside a view builder", alternative: "write it inside var body")
         }
         return try builtinFunction(name, callArguments, at: at)

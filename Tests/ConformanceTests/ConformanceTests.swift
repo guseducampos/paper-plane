@@ -718,6 +718,10 @@ private let extremeViewExpressions: [String] = [
     String(repeating: "Gauge(value: 0.5) { ", count: 45) + "Text(\"deep\")" + String(repeating: " }", count: 45),
     String(repeating: "List { Section(\"s\") { ", count: 45) + "Text(\"deep\")" + String(repeating: " } }", count: 45),
     "ProgressView(value: 1e9, total: -1e9)",
+    "ProgressView(value: 0, total: 0)",
+    "ProgressView(\"x\", value: 0, total: 0)",
+    "ProgressView(value: 0, total: 0) { Text(\"a\") } currentValueLabel: { Text(\"b\") }",
+    "ProgressView(value: -1e9, total: 1e-300)",
     "Gauge(value: -1e9) { Text(\"g\") }",
 ]
 
