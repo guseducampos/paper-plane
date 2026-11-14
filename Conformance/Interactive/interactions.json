@@ -504,5 +504,15 @@
         "to": true
       }
     ]
+  },
+  {
+    "file": "app-agent-trivia.swift",
+    "steps": [
+      1,
+      4,
+      0,
+      4,
+      3
+    ]
   }
 ]
