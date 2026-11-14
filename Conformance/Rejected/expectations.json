@@ -2842,5 +2842,23 @@
     "code": "typeMismatch",
     "line": 6,
     "swiftcAccepts": false
+  },
+  {
+    "file": "let-with-two-bindings-types-each-on-its-own.swift",
+    "code": "typeMismatch",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "builder-let-with-two-bindings-types-each-on-its-own.swift",
+    "code": "typeMismatch",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "if-let-annotated-with-an-optional.swift",
+    "code": "typeMismatch",
+    "line": 1,
+    "swiftcAccepts": true
   }
 ]

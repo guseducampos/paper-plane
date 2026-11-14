@@ -84,12 +84,12 @@ extension Resolver {
     }
 
     func projectedState(_ name: String, at: Int32) throws -> Expr {
-        guard case .selfMember(let selfVariable, let type)? = lookup(name), case .structure(let structure) = solver.shallow(type),
+        guard let selfVariable = enclosingSelf(withMember: name), case .structure(let structure) = solver.shallow(selfVariable.type),
               let index = structure.fields.firstIndex(where: { $0.name == name && $0.isStateBox }) else {
             throw failure(.unknownName, at: at, item: "$\(name)")
         }
         recordUse(of: selfVariable)
-        let base = Expr(.variable(selfVariable), type: type, position: at)
+        let base = Expr(.variable(selfVariable), type: selfVariable.type, position: at)
         return Expr(.field(base, index), type: structure.fields[index].type, position: at)
     }
 
@@ -419,9 +419,12 @@ extension Resolver {
             outerChecks.append(contentsOf: deferredChecks)
             deferredChecks = outerChecks
         }
-        let start = solver.variableCount
-        try variableDeclaration(node, into: &statements)
-        finishStatement(typeVariablesFrom: start)
+        do {
+            try variableDeclaration(node, into: &statements)
+        } catch {
+            deferredChecks.removeAll()
+            throw error
+        }
         return true
     }
 

@@ -197,6 +197,17 @@ final class Resolver {
         return nil
     }
 
+    func enclosingSelf(withMember name: String) -> Variable? {
+        var current: Scope? = scope
+        while let candidate = current {
+            if let selfVariable = candidate.selfVariable, hasMember(name, on: selfVariable.type) {
+                return selfVariable
+            }
+            current = candidate.parent
+        }
+        return nil
+    }
+
     func hasMember(_ name: String, on type: TypeRef) -> Bool {
         switch solver.shallow(type) {
         case .structure(let declaration):

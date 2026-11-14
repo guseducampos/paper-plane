@@ -2319,7 +2319,11 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
         }
     }
     """
-    _ = compileProgram(source: source)
+    guard case .compiled(let program) = compileProgram(source: source) else {
+        Issue.record("expected the program to compile")
+        return
+    }
+    #expect(program.hasRootView)
 }
 
 @Test func manyClosuresAndLetsInOneBuilderResolveQuickly() {
@@ -2338,6 +2342,10 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
     }
     """
     let start = ContinuousClock.now
-    _ = compileProgram(source: source)
+    let result = compileProgram(source: source)
     #expect(ContinuousClock.now - start < .seconds(5))
+    guard case .compiled = result else {
+        Issue.record("expected the program to compile")
+        return
+    }
 }

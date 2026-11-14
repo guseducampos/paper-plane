@@ -70,6 +70,7 @@ extension Resolver {
         }
         let isMutable = node.bindingSpecifier.tokenKind == .keyword(.var)
         for binding in node.bindings {
+            let start = solver.variableCount
             let at = position(of: binding)
             let name: String
             switch binding.pattern.as(PatternSyntaxEnum.self) {
@@ -110,6 +111,7 @@ extension Resolver {
                 let variable = Variable(name: name, isMutable: isMutable, type: value.type, owner: currentFunction)
                 declare(variable, at: at)
                 resolved.append(.declare(variable, value))
+                finishStatement(typeVariablesFrom: start)
             } catch {
                 poison(name, isMutable: isMutable, at: at)
                 throw error
@@ -385,7 +387,6 @@ extension Resolver {
         } else {
             value = try reference(to: name, at: at)
         }
-        solver.applyLiteralDefaults(from: start)
         guard case .optional(let wrapped) = solver.shallow(value.type) else {
             if solver.isPoisoned(value.type) { throw ResolveAbort() }
             throw failure(.typeMismatch, at: at, item: "initializer for conditional binding must be optional, got \(solver.describe(value.type))")
@@ -397,6 +398,7 @@ extension Resolver {
                 throw failure(.typeMismatch, at: at, item: "binding annotation does not match \(solver.describe(wrapped))")
             }
         }
+        solver.applyLiteralDefaults(from: start)
         let isMutable = node.bindingSpecifier.tokenKind == .keyword(.var)
         let variable = Variable(name: name, isMutable: isMutable, type: bound, owner: currentFunction)
         scope.variables[name] = variable
