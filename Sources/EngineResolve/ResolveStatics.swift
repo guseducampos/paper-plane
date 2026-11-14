@@ -19,11 +19,12 @@ extension Resolver {
                 continue
             }
             let name = identifier.identifier.text
-            guard let table = membersTable(of: owner), !hasStaticMember(name, on: owner) else {
+            guard let table = membersTable(of: owner), !hasStaticMember(name, on: owner), !isEnumCase(name, of: owner) else {
                 report(.ambiguous, at: at, item: "invalid redeclaration of '\(name)'")
                 continue
             }
             let getter = FunctionDecl(name: name, position: at)
+            staticFunctionOwners[ObjectIdentifier(getter)] = owner
             getter.isPrivate = node.modifiers.contains { $0.name.text == "private" }
             getter.isBelowInternalAccess = getter.isPrivate || node.modifiers.contains { $0.name.text == "fileprivate" }
             let functionScope = Scope(parent: mainScope)
@@ -37,6 +38,9 @@ extension Resolver {
             allFunctions.append(getter)
             table.staticProperties[name] = getter
             if let accessors = binding.accessorBlock {
+                if binding.initializer != nil {
+                    report(.typeMismatch, at: at, item: "computed static property '\(name)' with an initial value")
+                }
                 declareStaticComputedProperty(getter, accessors: accessors, annotated: annotated, isConstant: isConstant, scope: functionScope, at: at)
                 continue
             }
@@ -153,6 +157,11 @@ extension Resolver {
         }
     }
 
+    func isEnumCase(_ name: String, of owner: TypeRef) -> Bool {
+        guard case .enumeration(let enumeration) = owner else { return false }
+        return enumeration.cases.contains { $0.name == name }
+    }
+
     func staticType(named name: String) -> TypeRef? {
         if name == "Self", lookup("Self") == nil { return enclosingNominalType() }
         guard lookup(name) == nil else { return nil }
@@ -191,8 +200,11 @@ extension Resolver {
         return try coerceResolved(value, to: type, at: at)
     }
 
-    func instanceUseOfStatic(_ name: String, at: Int32) throws {
-        guard let owner = enclosingNominalType(), hasStaticMember(name, on: owner) else { return }
-        throw failure(.unknownName, at: at, item: "static member '\(name)' used on an instance", alternative: "write \(typeName(of: owner)).\(name) or Self.\(name)")
+    func misplacedMember(_ name: String, owner: TypeRef, isStatic: Bool, at: Int32) -> ResolveAbort {
+        if isStatic {
+            return failure(.unknownName, at: at, item: "static member '\(name)' used on an instance", alternative: "write \(typeName(of: owner)).\(name) or Self.\(name)")
+        }
+        return failure(.unknownName, at: at, item: "instance member '\(name)' used in a static member of \(typeName(of: owner))")
     }
+
 }

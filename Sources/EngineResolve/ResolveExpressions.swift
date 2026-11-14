@@ -270,11 +270,13 @@ extension Resolver {
             return try valueMember(name, base: base, at: at)
         case .alias(let pair, let field):
             return pairField(pair, field, at: at)
+        case .misplacedMember(let owner, let isStatic):
+            throw misplacedMember(name, owner: owner, isStatic: isStatic, at: at)
         case .staticMember(let owner):
             if let read = try staticPropertyRead(name, of: owner, at: at) { return read }
             throw failure(.unsupportedSyntax, at: at, item: "static method \(name) used as a value")
         case nil:
-            try instanceUseOfStatic(name, at: at)
+            break
         }
         if let overloads = globalFunctions[name] {
             guard overloads.count == 1 else {
@@ -327,6 +329,7 @@ extension Resolver {
         var function: FunctionDecl? = currentFunction
         while let current = function {
             if let selfVariable = current.selfVariable, solver.shallow(selfVariable.type) == resolvedOwner { return true }
+            if let owner = staticFunctionOwners[ObjectIdentifier(current)], solver.shallow(owner) == resolvedOwner { return true }
             function = current.parent
         }
         return false

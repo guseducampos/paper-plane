@@ -15,8 +15,8 @@ extension Resolver {
         resolveNominalShapes(declarations)
         rejectInfiniteLayouts(declarations)
         declareFunctionSignatures(declarations)
-        resolveFieldDefaults()
         resolveStaticInitializers()
+        resolveFieldDefaults()
         checkViewConformances()
         checkIdentifiableConformances()
         checkEnumConformances()
@@ -316,7 +316,9 @@ extension Resolver {
             report(.unknownName, at: position(of: extended), item: name)
             return
         }
-        rejectUnsupportedModifiers(node.modifiers, allowing: [])
+        if let modifier = node.modifiers.first {
+            report(.unsupportedSyntax, at: position(of: modifier), item: "modifier '\(text(of: modifier))' on an extension", alternative: "put the access level on each member")
+        }
         if let inheritance = node.inheritanceClause {
             report(.unsupportedSyntax, at: at, item: "conformance \(text(of: inheritance)) in an extension", alternative: "declare the conformance on the type itself")
         }
@@ -344,6 +346,12 @@ extension Resolver {
             case .variableDecl(let node):
                 if isExtension, node.bindings.contains(where: { $0.accessorBlock == nil }) {
                     report(.typeMismatch, at: position(of: node), item: "extensions must not contain stored properties")
+                }
+                if isExtension, case .structure = owner {
+                    rejectUnsupportedModifiers(node.modifiers, allowing: [])
+                    if !node.attributes.isEmpty, !isViewBuilderAttribute(node.attributes) {
+                        report(.unsupportedSyntax, at: position(of: node), item: "attribute \(text(of: node.attributes))")
+                    }
                 }
                 declareProperties(node, owner: owner)
             case .enumCaseDecl:
@@ -457,7 +465,12 @@ extension Resolver {
 
         if isStatic, let owner {
             functionScope.staticOwner = owner
-            if membersTable(of: owner)?.staticProperties[function.name] != nil {
+            staticFunctionOwners[ObjectIdentifier(function)] = owner
+            let repeatsSignature = membersTable(of: owner)?.staticMethods[function.name]?.contains { other in
+                other.parameters.map(\.label) == function.parameters.map(\.label)
+                    && zip(other.parameters, function.parameters).allSatisfy { solver.shallow($0.variable.type) == solver.shallow($1.variable.type) }
+            } == true
+            if membersTable(of: owner)?.staticProperties[function.name] != nil || isEnumCase(function.name, of: owner) || repeatsSignature {
                 report(.ambiguous, at: at, item: "invalid redeclaration of '\(function.name)'")
             }
             membersTable(of: owner)?.staticMethods[function.name, default: []].append(function)

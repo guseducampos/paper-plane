@@ -3448,5 +3448,65 @@
     "code": "unsupportedSyntax",
     "line": 4,
     "swiftcAccepts": true
+  },
+  {
+    "file": "static-function-reading-an-instance-method.swift",
+    "code": "unknownName",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "instance-method-reading-a-static-beside-a-global.swift",
+    "code": "unknownName",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "enum-case-and-static-with-one-name.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "extension-computed-property-with-an-attribute.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "private-extension.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "static-computed-property-with-an-initial-value.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "static-functions-declared-twice.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "extension-of-string.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "static-let-without-a-value.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "static-read-through-an-instance.swift",
+    "code": "unknownName",
+    "line": 4,
+    "swiftcAccepts": false
   }
 ]

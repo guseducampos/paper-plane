@@ -63,12 +63,14 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 ## Invalid Swift still accepted
 
+- A `static func` of a `View` struct called from nonisolated code, which Swift rejects because the struct is main-actor isolated.
 - An enum used as a member base skips the check that a `View` member or `@State` storage shadows a global.
 - A parameter default can use a member declared later in the struct, where the member is not known yet.
 - `guard let` and `guard case` accept a binding that redeclares a name already declared in the same scope, where Swift reports an invalid redeclaration.
 
 ## Valid Swift still refused
 
+- A `static let` without a type annotation that reads a later unannotated `static let`, and `static var` or closure-typed `static let` in a `View` struct, which Swift allows because the struct is main-actor isolated.
 - `var body: Text` and other concrete body types, `Text` as a chart label or a `TextField` prompt, `Text + Text`, and `Text` methods on a value that is not written from `Text(...)` inside a SwiftUI call's arguments.
 - One-sided range patterns, such as `case 90...:` and `case ..<0:`.
 - Conformances declared in an extension, such as `extension Item: Identifiable`, extensions of SwiftUI and standard library types, `static var` with `@MainActor`, and assigning to a static member.

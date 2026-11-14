@@ -75,11 +75,13 @@ extension Resolver {
             return try closureCall(try valueMember(name, base: base, at: at), callArguments, at: at)
         case .alias(let pair, let field):
             return try closureCall(pairField(pair, field, at: at), callArguments, at: at)
+        case .misplacedMember(let owner, let isStatic):
+            throw misplacedMember(name, owner: owner, isStatic: isStatic, at: at)
         case .staticMember(let owner):
             if let call = try staticMethodCall(name, of: owner, callArguments, at: at) { return call }
             throw failure(.unknownName, at: at, item: name)
         case nil:
-            try instanceUseOfStatic(name, at: at)
+            break
         }
         if let overloads = globalFunctions[name] {
             let function = try selectOverload(overloads, callArguments, name: name, at: at)
@@ -117,7 +119,7 @@ extension Resolver {
     func isFileScopeOrMissing(_ found: NameLookup?) -> Bool {
         switch found {
         case .variable(let variable): variable.isFileScope
-        case .selfMember, .staticMember, .alias: false
+        case .selfMember, .staticMember, .alias, .misplacedMember: false
         case nil: true
         }
     }

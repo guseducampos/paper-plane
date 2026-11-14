@@ -44,6 +44,7 @@ enum NameLookup {
     case selfMember(Variable, TypeRef)
     case staticMember(TypeRef)
     case alias(Variable, Int)
+    case misplacedMember(TypeRef, isStatic: Bool)
 }
 
 struct DeferredBody {
@@ -152,6 +153,7 @@ final class Resolver {
     var allCasesFunctions: [ObjectIdentifier: FunctionDecl] = [:]
     var statementNesting = 0
     var staticFlagDeclarations: [Stmt] = []
+    var staticFunctionOwners: [ObjectIdentifier: TypeRef] = [:]
     var pairStructures: [TypeRef: StructDecl] = [:]
     var pairStructureIDs: Set<ObjectIdentifier> = []
     var pendingStaticInitializers: [PendingStaticInitializer] = []
@@ -229,8 +231,14 @@ final class Resolver {
             if let selfVariable = candidate.selfVariable, hasMember(name, on: selfVariable.type) {
                 return .selfMember(selfVariable, selfVariable.type)
             }
+            if let selfVariable = candidate.selfVariable, hasStaticMember(name, on: selfVariable.type) {
+                return .misplacedMember(selfVariable.type, isStatic: true)
+            }
             if let owner = candidate.staticOwner, hasStaticMember(name, on: owner) {
                 return .staticMember(owner)
+            }
+            if let owner = candidate.staticOwner, hasMember(name, on: owner) {
+                return .misplacedMember(owner, isStatic: false)
             }
             current = candidate.parent
         }
