@@ -3166,5 +3166,17 @@
     "code": "typeMismatch",
     "line": 1,
     "swiftcAccepts": false
+  },
+  {
+    "file": "optional-color-as-a-view-argument.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "foreach-over-colors-by-self.swift",
+    "code": "unsupportedType",
+    "line": 8,
+    "swiftcAccepts": true
   }
 ]

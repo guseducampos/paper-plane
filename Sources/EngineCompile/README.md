@@ -29,7 +29,7 @@ Every type flattens to a count of raw and reference slots:
 | Type | Raw | Reference |
 |---|---|---|
 | `Int`, `Double`, `Bool` | 1 | 0 |
-| `String`, arrays, closures, views | 0 | 1 |
+| `String`, arrays, closures, views, `Color`, `Font`, `Angle` | 0 | 1 |
 | `T?` | 1 + T | T |
 | Struct | sum of fields | sum of fields |
 | Enum | 1 + largest payload | largest payload |

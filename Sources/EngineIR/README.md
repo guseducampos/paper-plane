@@ -4,7 +4,7 @@ The typed tree that `EngineResolve` produces and `EngineCompile` consumes. It ha
 
 ## What it builds
 
-- `TypeRef`: a type, including `.variable` while inference is in progress, and `.view` for the result of a view's `body`.
+- `TypeRef`: a type, including `.variable` while inference is in progress, `.view` for the result of a view's `body`, and `.swiftUIValue` for a `Color`, `Font` or `Angle` value, which is a view node at run time.
 - `StructDecl`, `EnumDecl`, `StructField`, `EnumCaseDecl`: user types.
 - `FunctionDecl`, `Variable`, `Parameter`: functions, closures and their storage.
 - `Expr`, `Stmt`, `Pattern`, `Condition`: code with every decision already made. A `.view` expression holds its API number and one optional value per parameter.

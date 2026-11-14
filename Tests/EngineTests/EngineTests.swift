@@ -2633,3 +2633,34 @@ func listOverDataNamesListInEveryDiagnostic(view: String, item: String) {
     }
     #expect(diagnostics.contains { $0.item == item }, "\(diagnostics.map(\.item))")
 }
+
+@Test func aColorChainBuiltInALoopStopsAtTheViewDepthLimitWithoutCrashing() throws {
+    let source = """
+    import SwiftUI
+
+    func faded(_ steps: Int) -> Color {
+        var tint: Color = .blue
+        for _ in 0..<steps {
+            tint = tint.opacity(0.999)
+        }
+        return tint
+    }
+
+    struct ContentView: View {
+        var body: some View {
+            Rectangle().fill(faded(200)).frame(width: 40, height: 40)
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let result = evaluateRootView(compiled)
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected the view depth limit to stop the tree")
+        return
+    }
+    #expect(trap.reason.contains("view tree is too large"))
+    #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
+}

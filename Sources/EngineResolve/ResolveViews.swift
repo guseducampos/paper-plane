@@ -1050,6 +1050,9 @@ extension Resolver {
             throw failure(.unsupportedMember, at: position(of: member), item: "\(type).\(name)")
         }
         let candidates = importedAPIs("\(type).\(name)").filter { $0.valueType == type && $0.hasReceiver }
+        guard !candidates.isEmpty else {
+            throw failure(.unsupportedMember, at: position(of: member), item: "\(type).\(name)")
+        }
         return firstClassValue(try valueCall(call, candidates, receiver: receiver, item: item), type: type)
     }
 
@@ -1062,7 +1065,8 @@ extension Resolver {
 
     private func firstClassValueType(of syntax: ExprSyntax, expected: TypeRef?) -> String? {
         switch valueRoot(of: syntax) {
-        case .implicit?:
+        case .implicit(let name)?:
+            if isOptionalCaseName(name), case .optional? = expected.map({ solver.shallow($0) }) { return nil }
             var type = expected.map { solver.shallow($0) }
             while case .optional(let wrapped)? = type {
                 type = solver.shallow(wrapped)
@@ -1076,13 +1080,21 @@ extension Resolver {
         }
     }
 
+    private func isColorMethodCall(_ syntax: ExprSyntax) -> Bool {
+        guard let call = syntax.as(FunctionCallExprSyntax.self), let callee = call.calledExpression.as(MemberAccessExprSyntax.self),
+              callee.base != nil else {
+            return false
+        }
+        return importedAPIs("Color.\(callee.declName.baseName.text)").contains { $0.valueType == "Color" && $0.hasReceiver }
+    }
+
     private func valueRoot(of syntax: ExprSyntax) -> ValueRoot? {
         var current = syntax
         while true {
             if let call = current.as(FunctionCallExprSyntax.self) {
                 current = call.calledExpression
             } else if let member = current.as(MemberAccessExprSyntax.self) {
-                guard let base = member.base else { return .implicit }
+                guard let base = member.base else { return .implicit(member.declName.baseName.text) }
                 current = base
             } else if let reference = current.as(DeclReferenceExprSyntax.self) {
                 return .named(reference.baseName.text)
@@ -1093,7 +1105,7 @@ extension Resolver {
     }
 
     private func isColorValueView(_ syntax: ExprSyntax) -> Bool {
-        guard importsSwiftUI, !syntax.is(FunctionCallExprSyntax.self) else { return false }
+        guard importsSwiftUI, !syntax.is(FunctionCallExprSyntax.self) || isColorMethodCall(syntax) else { return false }
         return probes {
             let value = try expression(syntax)
             guard solver.shallow(value.type) == .swiftUIValue("Color") else { throw ResolveAbort() }
@@ -1836,8 +1848,12 @@ private let staticValueAPI = -11
 let firstClassValueTypes: Set<String> = ["Angle", "Color", "Font"]
 
 enum ValueRoot {
-    case implicit
+    case implicit(String)
     case named(String)
+}
+
+private func isOptionalCaseName(_ name: String) -> Bool {
+    name == "none" || name == "some"
 }
 private let computedValueTypes = Set(swiftUIEntries.compactMap(\.valueType))
 

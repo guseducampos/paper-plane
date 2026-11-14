@@ -426,8 +426,11 @@ final class Resolver {
     }
 
     private func isSwiftUIValue(_ type: TypeRef) -> Bool {
-        if case .swiftUIValue = solver.shallow(type) { return true }
-        return false
+        switch solver.shallow(type) {
+        case .swiftUIValue: true
+        case .array(let element), .optional(let element): isSwiftUIValue(element)
+        default: false
+        }
     }
 
     private func isDescribable(_ type: TypeRef) -> Bool {

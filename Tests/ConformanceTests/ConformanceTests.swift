@@ -1452,6 +1452,38 @@ func designTokensChangeFontsAndColors() throws {
     #expect(image(DesignTokens(fonts: ["caption": .title], colors: ["blue": .green])) == plain)
 }
 
+@MainActor
+@Test("Design tokens reach values stored in variables")
+func designTokensReachStoredValues() throws {
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        let brand: Color = .red
+        let heading: Font = .title
+
+        var body: some View {
+            VStack {
+                Text("Brand").font(heading).foregroundStyle(brand).background { Divider() }
+            }
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source),
+          case .rendered(let view) = evaluateRootView(compiled).outcome else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    let plain = snapshotPNG(of: InterpretedView(node: view))
+    func image(_ tokens: DesignTokens) -> Data? {
+        snapshotPNG(of: InterpretedView(node: view, tokens: tokens))
+    }
+    #expect(plain != nil)
+    #expect(image(DesignTokens(fonts: ["title": .caption])) != plain)
+    #expect(image(DesignTokens(colors: ["red": .green])) != plain)
+    #expect(image(DesignTokens(fonts: ["caption": .title], colors: ["blue": .green])) == plain)
+}
+
 private struct PressProbe: View {
     @State private var count = 0
 
