@@ -2863,12 +2863,24 @@
   },
   {
     "file": "progress-view-with-a-nil-value.swift",
-    "code": "unsupportedSyntax",
-    "line": 5,
+    "code": "unsupportedMember",
+    "line": 7,
     "swiftcAccepts": true
   },
   {
     "file": "share-link.swift",
+    "code": "unsupportedType",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "section-with-a-header-view.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "tab-view.swift",
     "code": "unsupportedType",
     "line": 5,
     "swiftcAccepts": true

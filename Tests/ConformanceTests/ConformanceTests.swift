@@ -710,6 +710,15 @@ private let extremeViewExpressions: [String] = [
     String(repeating: "Grid { GridRow { ", count: 45) + "Text(\"deep\")" + String(repeating: " } }", count: 45),
     "Text(\"a\")" + String(repeating: ".scaleEffect(1e9)", count: 40),
     "Text(\"a\")" + String(repeating: ".scaleEffect(1e9)", count: 40) + ".scaleEffect(0)",
+    nested("List", 90),
+    nested("Section", 90),
+    nested("Group", 90),
+    nested("GroupBox", 45),
+    String(repeating: "ProgressView(value: 0.5) { ", count: 45) + "Text(\"deep\")" + String(repeating: " }", count: 45),
+    String(repeating: "Gauge(value: 0.5) { ", count: 45) + "Text(\"deep\")" + String(repeating: " }", count: 45),
+    String(repeating: "List { Section(\"s\") { ", count: 45) + "Text(\"deep\")" + String(repeating: " } }", count: 45),
+    "ProgressView(value: 1e9, total: -1e9)",
+    "Gauge(value: -1e9) { Text(\"g\") }",
 ]
 
 @MainActor

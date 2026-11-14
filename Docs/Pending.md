@@ -92,5 +92,5 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Shape styles written with their own type, such as `HierarchicalShapeStyle.secondary` or `Material.thin`, and styles built by a function, such as `.shadow(.drop(radius: 2))` or `.blendMode(.multiply)`.
 - `.dynamicTypeSize(.large)` and `.transition(.opacity)`, where a generic overload blocks the match.
 - Style modifiers with a style protocol generic, such as `.formStyle(.grouped)`, `.listStyle(.inset)`, `.buttonStyle(.borderedProminent)`, `.toggleStyle(.switch)` and `.progressViewStyle(.circular)`.
-- `List` and `ForEach` over data, `List(selection:)`, `TabView(selection:)`, `Section(isExpanded:)` and other container initializers with a binding or a data collection.
+- `List` and `ForEach` over data, `List(selection:)`, `Section(isExpanded:)` and other container initializers with a binding or a data collection, and initializers that take a view as an argument instead of a closure, such as `Section(header: Text("H"))`.
 - `private(set)`, `var` globals read from `body`, and private members in parameter defaults.

@@ -209,10 +209,11 @@ func availableDeclarationsAreKept(attribute: String) {
     """)
     let callable = found.filter(\.isCallable).map { "\($0.owner).\($0.name)(\($0.parameters.map { $0.label ?? "_" }.joined(separator: ",")))" }
     #expect(callable.sorted() == [
-        "Badge.init(_,systemImage)", "Badge.init(title,icon)", "Picked.init(content)", "Picked.init(numbered,content)",
+        "Badge.init(_,systemImage)", "Badge.init(title,icon)", "Picked.init(content)",
         "Tile.init(_)", "Tile.init(content)", "Tile.init(empty)",
     ])
     #expect(found.contains { $0.parameters.first?.label == "configured" && !$0.isCallable })
+    #expect(found.contains { $0.parameters.first?.label == "numbered" && !$0.isCallable })
 }
 
 @Test func aConditionalViewConformanceConstrainsTheBuilders() {
@@ -241,10 +242,13 @@ func availableDeclarationsAreKept(attribute: String) {
     #expect(found.first { $0.parameters.first?.label == "count" }?.isCallable == false)
 }
 
-@Test func shareLinkIsLeftOut() {
+@Test func shareLinkAndTabViewAreLeftOut() {
     let found = entries("""
     public struct ShareLink<Label> : View where Label : View {
       public init(item: String, @ViewBuilder label: () -> Label)
+    }
+    public struct TabView<Content> : View where Content : View {
+      public init(@ViewBuilder content: () -> Content)
     }
     """)
     #expect(found.isEmpty)
@@ -621,4 +625,35 @@ extension ChartContent where Self : VectorizedChartContent {
     }
     """])
     #expect(reader.concreteMethods == ["Paint": ["glow"], "Circle": ["trim"]])
+}
+
+@Test func onlyAViewBuilderAttributeMakesAViewBuilder() {
+    let found = entries("""
+    public struct Holder<Content> : View where Content : View {
+      @_disfavoredOverload public init(@RowBuilder rows: () -> Content)
+      public init(@ContentBuilder content: () -> Content)
+    }
+    """)
+    #expect(found.first { $0.parameters.first?.label == "rows" }?.parameters.first?.kind == .unsupportedBuilder)
+    #expect(found.first { $0.parameters.first?.label == "content" }?.parameters.first?.kind == .viewBuilder)
+}
+
+@Test func anExtensionForAnotherKindOfContentIsLeftOut() {
+    let found = entries("""
+    public struct Holder<Content> {
+    }
+    extension Holder : View where Content : View {
+    }
+    extension Holder where Content : RowContent {
+      public init(_ title: String, @RowBuilder rows: () -> Content)
+    }
+    extension Holder where Content : Hashable {
+      public init(tagged: String, @ViewBuilder content: () -> Content)
+    }
+    extension Holder {
+      public init(_ title: String, @ViewBuilder content: () -> Content)
+    }
+    """)
+    #expect(found.count == 2)
+    #expect(found.filter(\.isCallable).count == 2)
 }

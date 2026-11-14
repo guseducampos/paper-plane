@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     let fruits = ["Apple", "Banana", "Cherry"]
+    let extras = "Extras"
 
     var body: some View {
         List {
@@ -20,6 +21,9 @@ struct ContentView: View {
             }
             Section {
                 Label("Settings", systemImage: "gear")
+            }
+            Section(extras) {
+                Text("Napkins")
             }
         }
         .frame(width: 320, height: 420)

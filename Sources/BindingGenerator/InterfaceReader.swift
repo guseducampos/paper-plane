@@ -94,6 +94,7 @@ private let excludedViewTypes: Set<String> = [
     "SecureField",
     "SettingsLink",
     "ShareLink",
+    "TabView",
     "VSplitView",
 ]
 private let excludedModifierPrefixes = [
@@ -145,7 +146,7 @@ private func flattenedMembers(_ block: MemberBlockSyntax) -> [DeclSyntax] {
     }
 }
 
-private let fixingSameTypes: Set<String> = ["Text", "Image", "EmptyView", "Never", "Int"]
+private let fixingSameTypes: Set<String> = ["Text", "Image", "EmptyView", "Never"]
 
 private func trimmed(_ node: some SyntaxProtocol) -> String {
     node.trimmedDescription
@@ -251,10 +252,11 @@ private func kind(of type: String, attributes: String, context: GenericContext) 
         .replacingOccurrences(of: "@Sendable ", with: "")
     if bareType.hasPrefix("()->") || bareType.hasPrefix("() ->") {
         let result = bareType.components(separatedBy: "->").last?.trimmingCharacters(in: .whitespaces) ?? ""
-        let isBuilder = attributes.contains("Builder")
-        if isBuilder {
-            if context.requires(result, "View") { return (.viewBuilder, false) }
-            return (context.requires(result, "ChartContent") ? .chartBuilder : .unsupportedBuilder, false)
+        let builders = builderNames(in: attributes)
+        if !builders.isEmpty {
+            if context.requires(result, "View"), !builders.isDisjoint(with: viewBuilderNames) { return (.viewBuilder, false) }
+            if context.requires(result, "ChartContent"), !builders.isDisjoint(with: chartBuilderNames) { return (.chartBuilder, false) }
+            return (.unsupportedBuilder, false)
         }
         return (result == "Void" || result == "()" ? .action : .unsupportedConcrete, false)
     }
@@ -276,6 +278,19 @@ private func kind(of type: String, attributes: String, context: GenericContext) 
     case "Binding<String>": return (.stringBinding, false)
     default: return (.unsupportedConcrete, false)
     }
+}
+
+private let viewCompatibleProtocols: Set<String> = ["View", "Equatable", "Hashable", "Sendable"]
+private let viewBuilderNames: Set<String> = ["ViewBuilder", "ContentBuilder"]
+private let chartBuilderNames: Set<String> = ["ChartContentBuilder", "ContentBuilder"]
+
+private func builderNames(in attributes: String) -> Set<String> {
+    let names = attributes.split(whereSeparator: \.isWhitespace).compactMap { token -> String? in
+        guard token.hasPrefix("@") else { return nil }
+        let name = token.dropFirst().prefix { $0.isLetter || $0.isNumber || $0 == "_" }
+        return name.hasSuffix("Builder") ? String(name) : nil
+    }
+    return Set(names)
 }
 
 private func plottableGroup(of type: String, context: GenericContext) -> String? {
@@ -506,6 +521,14 @@ public struct InterfaceReader {
         }
     }
 
+    private func requiresOtherContent(_ clause: GenericWhereClauseSyntax?, of type: ViewType) -> Bool {
+        (clause?.requirements ?? []).contains { requirement in
+            guard case .conformanceRequirement(let conformance) = requirement.requirement else { return false }
+            let parameter = trimmed(conformance.leftType)
+            return type.constraints.requires(parameter, "View") && !viewCompatibleProtocols.contains(trimmed(conformance.rightType))
+        }
+    }
+
     private func inherits(_ clause: InheritanceClauseSyntax?, _ name: String) -> Bool {
         clause?.inheritedTypes.contains { trimmed($0.type) == name } == true
     }
@@ -526,6 +549,7 @@ public struct InterfaceReader {
         }
         for node in pendingExtensions where isAvailable(node.attributes) {
             let owner = trimmed(node.extendedType)
+            if let type = viewTypes[owner], requiresOtherContent(node.genericWhereClause, of: type) { continue }
             var context = viewTypes[owner]?.constraints ?? GenericContext()
             context.valueTypes = Set(declaredValues.keys)
             context.add(node.genericWhereClause)
