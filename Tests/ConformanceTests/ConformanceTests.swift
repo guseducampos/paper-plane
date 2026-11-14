@@ -715,6 +715,11 @@ private let extremeViewExpressions: [String] = [
     nested("List", 90),
     nested("Section", 90),
     nested("Group", 90),
+    String(repeating: "Form { ", count: 45) + "Text(\"deep\")" + String(repeating: " }.formStyle(.columns)", count: 45),
+    String(repeating: "List { ", count: 45) + "Text(\"deep\")" + String(repeating: " }.listStyle(.sidebar)", count: 45),
+    String(repeating: "ControlGroup { ", count: 45) + "Text(\"deep\")" + String(repeating: " }.controlGroupStyle(.palette)", count: 45),
+    String(repeating: "Menu { ", count: 45) + "Text(\"deep\")" + String(repeating: " } label: { Text(\"m\") }.menuStyle(.button)", count: 45),
+    String(repeating: "GroupBox { ", count: 45) + "Text(\"deep\")" + String(repeating: " }.groupBoxStyle(.automatic)", count: 45),
     nested("GroupBox", 45),
     String(repeating: "ProgressView(value: 0.5) { ", count: 45) + "Text(\"deep\")" + String(repeating: " }", count: 45),
     String(repeating: "Gauge(value: 0.5) { ", count: 45) + "Text(\"deep\")" + String(repeating: " }", count: 45),
@@ -969,7 +974,7 @@ private func argument(for parameter: APIParameter, label: SweepLabels, style: Sw
     if parameter.defaultText != nil, !style.fillsDefaults, !isBuilder { return nil }
     return switch parameter.kind {
     case .double, .cgFloat: .double(1)
-    case .int, .value: .int(1)
+    case .int, .value, .styleValue: .int(1)
     case .action: .action(0)
     case .bool: .bool(style.flag)
     case .boolBinding: .boolBinding(0, style.flag)
@@ -1082,11 +1087,12 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
             case .doubleRange: values = extremeDoubleRanges
             case .intRange: values = extremeIntegerRanges
             case .value: values = sampledValues(reader.values[parameter.valueType ?? ""] ?? [])
+            case .styleValue: values = (reader.styleValues[parameter.valueType ?? ""] ?? []).indices.map { .int($0) }
             case .plottable: values = extremePlottables.map(plotted)
             default: values = []
             }
             for value in values {
-                let isSampled = parameter.kind == .value || parameter.kind == .plottable
+                let isSampled = parameter.kind == .value || parameter.kind == .styleValue || parameter.kind == .plottable
                 let isChart = entry.result == .chartContent
                 let styles = isControlParameter ? [sweepStyles[0]] : sweepStyles
                 let cost = isSampled ? drawsPerValue : isChart ? drawsPerChartNumber : drawsPerNumberStyle * styles.count

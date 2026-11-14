@@ -14,6 +14,7 @@ enum ViewParameterKind {
     case doubleBinding
     case intRange
     case doubleRange
+    case styleValue
     case chartBuilder
     case plottable
     case shape

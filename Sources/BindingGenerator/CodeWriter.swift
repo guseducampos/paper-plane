@@ -57,10 +57,11 @@ public func writeAPITable(
 
 private let plottableTypes = ["String", "Int", "Double"]
 
-private func argumentExpression(_ parameter: APIParameter, index: Int, plottables: [String: String] = [:]) -> String? {
+private func argumentExpression(_ parameter: APIParameter, index: Int, plottables: [String: String] = [:], style: String? = nil) -> String? {
     guard parameter.isSupported else { return nil }
     let accessor: String
     switch parameter.kind {
+    case .styleValue: return style.map { ".\($0)" }
     case .chartBuilder: return "{ ChartChildren(nodes: node.views(\(index)), tokens: tokens) }"
     case .plottable:
         guard let group = parameter.group, let type = plottables[group] else { return nil }
@@ -182,11 +183,11 @@ private func zeroValue(_ kind: ParameterKind) -> String {
     }
 }
 
-private func call(_ entry: APIEntry, firstIndex: Int, plottables: [String: String] = [:]) -> String {
+private func call(_ entry: APIEntry, firstIndex: Int, plottables: [String: String] = [:], style: String? = nil) -> String {
     let arguments = entry.parameters.enumerated().compactMap { offset, parameter -> String? in
         let laterUnlabeled = entry.parameters[(offset + 1)...].contains { $0.isSupported && $0.label == nil }
         let keptDefault = laterUnlabeled ? parameter.defaultText : nil
-        guard let value = argumentExpression(parameter, index: offset + firstIndex, plottables: plottables) ?? keptDefault else { return nil }
+        guard let value = argumentExpression(parameter, index: offset + firstIndex, plottables: plottables, style: style) ?? keptDefault else { return nil }
         return parameter.label.map { "\($0): \(value)" } ?? value
     }
     return "(\(arguments.joined(separator: ", ")))"
@@ -201,11 +202,11 @@ private func receiver(_ entry: APIEntry) -> String {
     }
 }
 
-private func expression(_ entry: APIEntry, plottables: [String: String] = [:]) -> String {
+private func expression(_ entry: APIEntry, plottables: [String: String] = [:], style: String? = nil) -> String {
     if entry.isInitializer {
-        return "\(entry.owner)\(call(entry, firstIndex: 0, plottables: plottables))"
+        return "\(entry.owner)\(call(entry, firstIndex: 0, plottables: plottables, style: style))"
     }
-    return "\(receiver(entry)).\(entry.name)\(call(entry, firstIndex: 1, plottables: plottables))"
+    return "\(receiver(entry)).\(entry.name)\(call(entry, firstIndex: 1, plottables: plottables, style: style))"
 }
 
 private func plottableGroups(_ entry: APIEntry) -> [(group: String, index: Int)] {
@@ -237,8 +238,23 @@ private func chartContentBody(_ entry: APIEntry) -> String {
     return output + "    }"
 }
 
+private func styleSwitch(_ entry: APIEntry, styleValues: [String: [String]]) -> String {
+    let firstIndex = entry.isInitializer ? 0 : 1
+    guard let position = entry.parameters.firstIndex(where: { $0.kind == .styleValue }),
+          let names = entry.parameters[position].valueType.flatMap({ styleValues[$0] }) else {
+        return "AnyView(EmptyView())"
+    }
+    var output = "switch node.int(\(position + firstIndex)) ?? 0 {\n"
+    for (index, name) in names.enumerated().dropFirst() {
+        output += "    case \(index): return AnyView(\(expression(entry, style: name)))\n"
+    }
+    output += "    default: return AnyView(\(expression(entry, style: names.first)))\n    }"
+    return output
+}
+
 public func writeBridge(
     _ entries: [APIEntry],
+    styleValues: [String: [String]] = [:],
     values: [String: [String]] = [:],
     shapeStyleTypes: [String: String] = [:],
     shapeTypes: [String: Bool] = [:]
@@ -303,6 +319,8 @@ public func writeBridge(
             }
             cases += "    default: return AnyView(EmptyView())\n    }"
             (name, type, body) = ("view\(index)", "AnyView", cases)
+        case .view where entry.parameters.contains(where: { $0.kind == .styleValue }):
+            (name, type, body) = ("view\(index)", "AnyView", styleSwitch(entry, styleValues: styleValues))
         case .view: (name, type, body) = ("view\(index)", "AnyView", "AnyView(\(expression(entry)))")
         case .chartContent: (name, type, body) = ("chart\(index)", "AnyChartContent", chartContentBody(entry))
         case .value: (name, type, body) = ("value\(index)", "\(entry.valueType ?? entry.owner)?", valueCall(entry))

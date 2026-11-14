@@ -714,3 +714,30 @@ extension ChartContent where Self : VectorizedChartContent {
     let shapes = found.map { "\($0.parameters.first?.label ?? "_") \($0.parameters.first?.kind.rawValue ?? "")" }.sorted()
     #expect(shapes == ["count unsupportedConcrete", "value doubleBinding"])
 }
+
+@Test func styleProtocolGenericsTakeTheProtocolsStaticStyles() {
+    var reader = InterfaceReader()
+    reader.read(["""
+    extension View {
+      public func buttonStyle<S>(_ style: S) -> some View where S : PrimitiveButtonStyle
+      public func buttonStyle<S>(_ style: S) -> some View where S : ButtonStyle
+      public func presentedWindowStyle<S>(_ style: S) -> some View where S : WindowStyle
+    }
+    extension PrimitiveButtonStyle where Self == BorderedButtonStyle {
+      public static var bordered: BorderedButtonStyle { get }
+    }
+    extension PrimitiveButtonStyle where Self == PlainButtonStyle {
+      public static var plain: PlainButtonStyle { get }
+      public static func plain(tinted: Bool) -> PlainButtonStyle
+    }
+    extension WindowStyle where Self == HiddenTitleBarWindowStyle {
+      public static var hiddenTitleBar: HiddenTitleBarWindowStyle { get }
+    }
+    """])
+    #expect(reader.styleValues == ["PrimitiveButtonStyle": ["bordered", "plain"]])
+    let styles = reader.entries.map { "\($0.name) \($0.parameters.first?.valueType ?? "") \($0.parameters.first?.kind.rawValue ?? "")" }.sorted()
+    #expect(styles == ["buttonStyle ButtonStyle styleValue", "buttonStyle PrimitiveButtonStyle styleValue"])
+    let bridge = writeBridge(reader.entries, styleValues: reader.styleValues)
+    #expect(bridge.contains("case 1: return AnyView(renderView(node.view(0), tokens).buttonStyle(.plain))"))
+    #expect(bridge.contains("default: return AnyView(renderView(node.view(0), tokens).buttonStyle(.bordered))"))
+}

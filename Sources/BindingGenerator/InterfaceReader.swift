@@ -18,6 +18,7 @@ public enum ParameterKind: String, Sendable {
     case doubleBinding
     case intRange
     case doubleRange
+    case styleValue
     case chartBuilder
     case plottable
     case shape
@@ -127,6 +128,7 @@ private let excludedModifierPrefixes = [
     "navigationTitle",
     "persistentSystemOverlays",
     "preferredColorScheme",
+    "presentedWindow",
     "presentation",
     "searchSuggestions",
     "toolbar",
@@ -243,8 +245,13 @@ private struct GenericContext {
     }
 }
 
+private func styleProtocol(of type: String, context: GenericContext) -> String? {
+    context.constraints[type]?.first { $0.hasSuffix("Style") && $0 != "ShapeStyle" }
+}
+
 private func valueType(of type: String, context: GenericContext) -> String? {
     let wrapped = type.hasSuffix("?") ? String(type.dropLast()) : type
+    if let style = styleProtocol(of: type, context: context) { return style }
     if wrapped == "some ShapeStyle" { return shapeStyleType }
     if context.requires(wrapped, "ShapeStyle") {
         if context.requires(wrapped, "Hashable") { return shapeStyleColorType }
@@ -254,6 +261,9 @@ private func valueType(of type: String, context: GenericContext) -> String? {
 }
 
 private func kind(of type: String, attributes: String, context: GenericContext) -> (ParameterKind, Bool) {
+    if styleProtocol(of: type, context: context) != nil {
+        return (.styleValue, false)
+    }
     if valueType(of: type, context: context) != nil {
         return (.value, type.hasSuffix("?"))
     }
@@ -400,6 +410,8 @@ public struct InterfaceReader {
     public private(set) var values: [String: [String]] = [:]
     public private(set) var shapeStyleTypes: [String: String] = [:]
     public private(set) var shapeTypes: [String: Bool] = [:]
+    public private(set) var styleValues: [String: [String]] = [:]
+    private var declaredStyleValues: [String: Set<String>] = [:]
     private var declaredValues: [String: Set<String>] = [:]
     private var ambiguousShapeStyles: Set<String> = []
 
@@ -443,6 +455,9 @@ public struct InterfaceReader {
         values = declaredValues
             .filter { used.contains($0.key) }
             .mapValues { $0.sorted() }
+        styleValues = declaredStyleValues
+            .filter { used.contains($0.key) }
+            .mapValues { $0.sorted() }
     }
 
     private mutating func collectValues(in declaration: DeclSyntax, prefix: String) {
@@ -458,6 +473,8 @@ public struct InterfaceReader {
             let compact = requirement.replacingOccurrences(of: " ", with: "")
             if owner == "ShapeStyle", compact.hasPrefix(shapeStyleRequirementPrefix) {
                 collectShapeStyles(node.memberBlock, concreteType: String(compact.dropFirst(shapeStyleRequirementPrefix.count)))
+            } else if owner.hasSuffix("Style"), compact.hasPrefix(shapeStyleRequirementPrefix) {
+                collectProtocolStyles(node.memberBlock, style: owner, concreteType: String(compact.dropFirst(shapeStyleRequirementPrefix.count)))
             } else if requirement.isEmpty {
                 collectValueMembers(node.memberBlock, type: owner)
             }
@@ -479,6 +496,18 @@ public struct InterfaceReader {
                 if concreteType == "Color" {
                     declaredValues[shapeStyleColorType, default: []].insert(name)
                 }
+            }
+        }
+    }
+
+    private mutating func collectProtocolStyles(_ block: MemberBlockSyntax, style: String, concreteType: String) {
+        for member in flattenedMembers(block) {
+            guard let node = member.as(VariableDeclSyntax.self), isPublic(node.modifiers), isAvailable(node.attributes),
+                  node.modifiers.contains(where: { $0.name.text == "static" }) else { continue }
+            for binding in node.bindings where binding.typeAnnotation.map({ trimmed($0.type) }) == concreteType {
+                let name = trimmed(binding.pattern)
+                guard !name.hasPrefix("_") else { continue }
+                declaredStyleValues[style, default: []].insert(name)
             }
         }
     }

@@ -2968,5 +2968,35 @@
     "code": "unsupportedType",
     "line": 8,
     "swiftcAccepts": true
+  },
+  {
+    "file": "button-style-ternary-of-two-styles.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "button-style-written-as-an-instance.swift",
+    "code": "unknownName",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "button-style-qualified-with-its-type.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "presented-window-style.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "button-style-that-does-not-exist.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
   }
 ]

@@ -1222,6 +1222,8 @@ extension Resolver {
         switch (parameter.kind, value) {
         case (.value, .valueChoice):
             return scoreChoice(parameter, unifiedStyle(value, valueType: parameter.valueType) ?? value)
+        case (.styleValue, .valueMember(nil, let name)):
+            return valueIndex(parameter, base: nil, name: name) != nil ? 3 : nil
         case (.value, .valueMember(let base, let name)):
             if valueIndex(parameter, base: base, name: name) != nil { return 3 }
             return parameter.valueType == shapeStyleColorType && base == nil ? 0 : nil
@@ -1479,6 +1481,11 @@ extension Resolver {
                 throw failure(.unsupportedMember, at: at, item: "computed value \(text(of: syntax))")
             }
             return try valueExpressionNode(syntax, type: rule.type, root: rule.root)
+        case .valueMember(nil, let name) where kind == .styleValue:
+            guard let index = valueIndex(parameter, base: nil, name: name) else {
+                throw failure(.unsupportedMember, at: at, item: "style \(name)")
+            }
+            return Expr(.integerLiteral(index, Double(index)), type: .int, position: at)
         case .valueMember, .valueChoice:
             return try valueIndexExpression(try commonStyle(argument.value, parameter: parameter, at: at), parameter: parameter, at: at)
         case .closure where kind == .action:
