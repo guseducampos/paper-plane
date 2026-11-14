@@ -2786,9 +2786,31 @@ func aFailedEnumConformanceGivesOneDiagnostic(source: String) {
     let start = ContinuousClock.now
     let result = runProgram(source: program)
     #expect(ContinuousClock.now - start < .seconds(2))
-    switch result.outcome {
-    case .completed: #expect(result.output == "1\n")
-    case .rejected: break
-    case .trapped: Issue.record("the program trapped")
+    guard case .completed = result.outcome else {
+        Issue.record("the program did not complete")
+        return
     }
+    #expect(result.output == "1\n")
+}
+
+@Test func pairsThatContainThemselvesAreRejectedWithoutACrash() throws {
+    let program = """
+    let run = {
+        var xs = []
+        xs = xs.enumerated().map { $0 }
+        var ys = []
+        ys = ys.enumerated().map { $0 }
+        xs = ys
+    }
+    var first = []
+    first = first.enumerated().map { $0 }
+    var second = []
+    second = second.enumerated().map { $0 }
+    first = second
+    """
+    guard case .rejected(let diagnostics) = runProgram(source: program).outcome else {
+        Issue.record("expected a rejection")
+        return
+    }
+    #expect(!diagnostics.isEmpty)
 }

@@ -113,7 +113,7 @@ extension Resolver {
                     return
                 }
                 deferredChecks.append(.inferred(pending.getter.result, item: "'\(pending.getter.name)'", position: at))
-                if containsFunction(pending.getter.result) {
+                if isNotSendable(pending.getter.result) {
                     report(.typeMismatch, at: at, item: "static property '\(pending.getter.name)' is not concurrency-safe because its type is not Sendable")
                 }
                 let flag = Expr(.variable(pending.flag), type: .bool, position: at)
@@ -131,21 +131,21 @@ extension Resolver {
         pendingStaticInitializers = []
     }
 
-    private func containsFunction(_ type: TypeRef) -> Bool {
+    private func isNotSendable(_ type: TypeRef) -> Bool {
         var visited: Set<ObjectIdentifier> = []
-        return containsFunction(type, visited: &visited)
+        return isNotSendable(type, visited: &visited)
     }
 
-    private func containsFunction(_ type: TypeRef, visited: inout Set<ObjectIdentifier>) -> Bool {
+    private func isNotSendable(_ type: TypeRef, visited: inout Set<ObjectIdentifier>) -> Bool {
         switch solver.shallow(type) {
         case .function, .stateBox, .view, .swiftUIValue("LocalizedStringKey"): return true
-        case .array(let element), .optional(let element): return containsFunction(element, visited: &visited)
+        case .array(let element), .optional(let element): return isNotSendable(element, visited: &visited)
         case .structure(let structure):
             guard visited.insert(ObjectIdentifier(structure)).inserted else { return false }
-            return structure.fields.contains { containsFunction($0.type, visited: &visited) }
+            return structure.fields.contains { isNotSendable($0.type, visited: &visited) }
         case .enumeration(let enumeration):
             guard visited.insert(ObjectIdentifier(enumeration)).inserted else { return false }
-            return enumeration.cases.contains { $0.payload.contains { containsFunction($0.type, visited: &visited) } }
+            return enumeration.cases.contains { $0.payload.contains { isNotSendable($0.type, visited: &visited) } }
         default: return false
         }
     }
@@ -199,6 +199,42 @@ extension Resolver {
         }
         guard let value else { return nil }
         return try coerceResolved(value, to: type, at: at)
+    }
+
+    func collectStaticNames(_ declarations: [DeclSyntax]) {
+        for declaration in declarations {
+            let typeName: String
+            let block: MemberBlockSyntax
+            if let node = declaration.as(StructDeclSyntax.self) {
+                (typeName, block) = (node.name.text, node.memberBlock)
+            } else if let node = declaration.as(EnumDeclSyntax.self) {
+                (typeName, block) = (node.name.text, node.memberBlock)
+            } else if let node = declaration.as(ExtensionDeclSyntax.self), let extended = node.extendedType.as(IdentifierTypeSyntax.self) {
+                (typeName, block) = (extended.name.text, node.memberBlock)
+            } else {
+                continue
+            }
+            for member in block.members {
+                if let function = member.decl.as(FunctionDeclSyntax.self), isStatic(function.modifiers) {
+                    staticNamesInSource[typeName, default: []].insert(function.name.text)
+                } else if let variable = member.decl.as(VariableDeclSyntax.self), isStatic(variable.modifiers) {
+                    for binding in variable.bindings {
+                        if let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text {
+                            staticNamesInSource[typeName, default: []].insert(name)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    func undeclaredStatic(_ name: String, owner: TypeRef, at: Int32) -> ResolveAbort {
+        failure(
+            .unsupportedSyntax,
+            at: at,
+            item: "static member '\(name)' of \(typeName(of: owner)) used in a default value above its declaration",
+            alternative: "declare \(name) before the member that uses it"
+        )
     }
 
     func misplacedMember(_ name: String, owner: TypeRef, isStatic: Bool, at: Int32) -> ResolveAbort {

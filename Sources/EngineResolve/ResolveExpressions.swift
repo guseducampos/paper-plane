@@ -272,6 +272,8 @@ extension Resolver {
             return pairField(pair, field, at: at)
         case .misplacedMember(let owner, let isStatic):
             throw misplacedMember(name, owner: owner, isStatic: isStatic, at: at)
+        case .undeclaredStatic(let owner):
+            throw undeclaredStatic(name, owner: owner, at: at)
         case .staticMember(let owner):
             if let read = try staticPropertyRead(name, of: owner, at: at) { return read }
             if case .enumeration(let enumeration) = owner, isEnumCase(name, of: owner) {

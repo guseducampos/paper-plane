@@ -12,6 +12,7 @@ extension Resolver {
             declaration.as(StructDeclSyntax.self)?.name.text ?? declaration.as(EnumDeclSyntax.self)?.name.text
         })
         declareNominalNames(declarations, declaredTypes: declaredTypes)
+        collectStaticNames(declarations)
         resolveNominalShapes(declarations)
         rejectInfiniteLayouts(declarations)
         declareFunctionSignatures(declarations)

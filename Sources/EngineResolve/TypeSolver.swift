@@ -6,6 +6,8 @@ enum TypeVariableKind {
     case floatLiteral
 }
 
+private let maximumPairUnificationDepth = 64
+
 struct SolverMark {
     let trailCount: Int
     let nonDefaultLiterals: Int
@@ -20,6 +22,8 @@ final class TypeSolver {
     private(set) var nonDefaultLiterals = 0
     var optionalPromotions = 0
     var structuralPairs: Set<ObjectIdentifier> = []
+    private var pairUnificationDepth = 0
+    private var occursDepth = 0
 
     var variableCount: Int {
         bindings.count
@@ -119,9 +123,11 @@ final class TypeSolver {
             return zip(leftParameters, rightParameters).allSatisfy(unify) && unify(leftResult, rightResult)
         case (.structure(let a), .structure(let b)) where a !== b:
             guard structuralPairs.contains(ObjectIdentifier(a)), structuralPairs.contains(ObjectIdentifier(b)),
-                  a.fields.count == 2, b.fields.count == 2 else {
+                  a.fields.count == 2, b.fields.count == 2, pairUnificationDepth < maximumPairUnificationDepth else {
                 return false
             }
+            pairUnificationDepth += 1
+            defer { pairUnificationDepth -= 1 }
             return unify(a.fields[1].type, b.fields[1].type)
         default:
             return left == right
@@ -167,9 +173,18 @@ final class TypeSolver {
             occurs(index, in: wrapped)
         case .function(let parameters, let result):
             parameters.contains { occurs(index, in: $0) } || occurs(index, in: result)
+        case .structure(let structure) where structuralPairs.contains(ObjectIdentifier(structure)) && structure.fields.count == 2:
+            occursInPair(index, structure.fields[1].type)
         default:
             false
         }
+    }
+
+    private func occursInPair(_ index: Int, _ element: TypeRef) -> Bool {
+        guard occursDepth < maximumPairUnificationDepth else { return true }
+        occursDepth += 1
+        defer { occursDepth -= 1 }
+        return occurs(index, in: element)
     }
 
     func describe(_ type: TypeRef) -> String {

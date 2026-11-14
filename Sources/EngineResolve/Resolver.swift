@@ -45,6 +45,7 @@ enum NameLookup {
     case staticMember(TypeRef)
     case alias(Variable, Int)
     case misplacedMember(TypeRef, isStatic: Bool)
+    case undeclaredStatic(TypeRef)
 }
 
 struct DeferredBody {
@@ -166,6 +167,7 @@ final class Resolver {
     var pendingLabel: String?
     var defaultValueOwner: TypeRef?
     var voidBranchingClosures: Set<SyntaxIdentifier> = []
+    var staticNamesInSource: [String: Set<String>] = [:]
 
     init(map: SourceMap, source: String) {
         self.map = map
@@ -251,6 +253,9 @@ final class Resolver {
             }
             if let owner = candidate.staticOwner, hasMember(name, on: owner) {
                 return .misplacedMember(owner, isStatic: false)
+            }
+            if let owner = candidate.staticOwner, staticNamesInSource[typeName(of: owner)]?.contains(name) == true {
+                return .undeclaredStatic(owner)
             }
             current = candidate.parent
         }
@@ -379,6 +384,9 @@ final class Resolver {
         let start = solver.variableCount
         let value = try expression(syntax, expected: nil)
         solver.applyLiteralDefaults(from: start)
+        if solver.isUnresolved(value.type) && !solver.isPoisoned(value.type) {
+            throw failure(.ambiguous, at: position(of: syntax), item: "the type of '\(name)' cannot be inferred from its value", alternative: "add a type annotation")
+        }
         let assumed = solver.describe(type)
         guard solver.unify(value.type, type) else {
             throw failure(
