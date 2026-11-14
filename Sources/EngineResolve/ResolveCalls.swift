@@ -316,6 +316,12 @@ extension Resolver {
             }
             try requireMutable(base, at: at, item: "removeLast on an immutable array")
             return Expr(.builtin(.arrayRemoveLast, [base]), type: element, position: at)
+        case "insert" where callArguments.items.first?.label == "contentsOf":
+            throw failure(.unsupportedMember, at: at, item: "insert(contentsOf:at:)", alternative: "insert the elements one at a time")
+        case "removeFirst" where !callArguments.items.isEmpty:
+            throw failure(.unsupportedMember, at: at, item: "removeFirst(_:)", alternative: "call removeFirst() in a loop")
+        case "removeAll" where callArguments.items.first?.label == "keepingCapacity":
+            throw failure(.unsupportedMember, at: at, item: "removeAll(keepingCapacity:)", alternative: "call removeAll()")
         case "insert":
             guard callArguments.items.count == 2, callArguments.items[0].label == nil, callArguments.items[1].label == "at" else {
                 throw failure(.wrongArguments, at: at, item: "insert takes a value and at: an index")

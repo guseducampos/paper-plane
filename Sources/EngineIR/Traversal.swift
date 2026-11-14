@@ -64,6 +64,8 @@ extension Expr {
             if isTarget(arguments[0]) { return true }
         case .optionalChain(let base, let binding, let body):
             if isTarget(base), body.mutates(where: { $0.rootVariable === binding }) { return true }
+        case .viewStatements(let body, _):
+            if body.contains(where: { $0.assigns(where: isTarget) }) { return true }
         default:
             break
         }
@@ -141,5 +143,12 @@ extension Stmt {
         case .optionalChained(let base, _, let body):
             return [base] + body.flatMap(\.expressions)
         }
+    }
+}
+
+extension Stmt {
+    func assigns(where isTarget: (Expr) -> Bool) -> Bool {
+        if case .assign(let target, _, _) = self { return isTarget(target) }
+        return false
     }
 }

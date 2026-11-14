@@ -200,7 +200,7 @@ extension Resolver {
         return .function(try closureArgument(callArguments, label: "by", type: type, name: name, at: at))
     }
 
-    private func orderedCall(_ ordering: OrderingArgument, function: Variable?, _ first: Expr, _ second: Expr, locals: LoopLocals) -> Expr {
+    func orderedCall(_ ordering: OrderingArgument, function: Variable?, _ first: Expr, _ second: Expr, locals: LoopLocals) -> Expr {
         switch ordering {
         case .natural:
             return Expr(.comparison(.less, first, second), type: .bool, position: locals.at)
@@ -211,7 +211,7 @@ extension Resolver {
         }
     }
 
-    private func orderingSetup(_ ordering: OrderingArgument, locals: LoopLocals) -> (Variable?, [Stmt]) {
+    func orderingSetup(_ ordering: OrderingArgument, locals: LoopLocals) -> (Variable?, [Stmt]) {
         guard case .function(let function) = ordering else { return (nil, []) }
         let callee = locals.variable("$order", function.type, mutable: false)
         return (callee, [.declare(callee, function)])
@@ -220,35 +220,17 @@ extension Resolver {
     func sortedLoop(base: Expr, element: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
         let ordering = try orderingArgument(callArguments, element: element, name: "sorted", at: at)
         let locals = LoopLocals(resolver: self, at: at)
-        let array = locals.variable("$array", base.type, mutable: false)
         let result = locals.variable("", base.type)
-        let item = locals.variable("$element", element, mutable: false)
-        let low = locals.variable("$low", .int)
-        let high = locals.variable("$high", .int)
-        let middle = locals.variable("$middle", .int, mutable: false)
+        let buffer = locals.variable("$buffer", base.type)
+        let total = locals.variable("$total", .int)
         let (callee, setup) = orderingSetup(ordering, locals: locals)
-        let sum = Expr(.arithmetic(.add, locals.read(low), locals.read(high)), type: .int, position: at)
-        let half = Expr(.arithmetic(.divide, sum, locals.integer(2)), type: .int, position: at)
-        let probe = Expr(.subscriptGet(locals.read(result), locals.read(middle)), type: element, position: at)
-        let goesBefore = orderedCall(ordering, function: callee, locals.read(item), probe, locals: locals)
-        let next = Expr(.arithmetic(.add, locals.read(middle), locals.integer(1)), type: .int, position: at)
-        let search: [Stmt] = [
-            .declare(middle, half),
-            .ifElse([.boolean(goesBefore)], then: [locals.assign(high, locals.read(middle))], otherwise: [locals.assign(low, next)]),
-        ]
-        let inBounds = Expr(.comparison(.less, locals.read(low), locals.read(high)), type: .bool, position: at)
-        let count = Expr(.builtin(.arrayCount, [locals.read(result)]), type: .int, position: at)
-        let insert = Expr(.builtin(.arrayInsert, [locals.read(result), locals.read(item), locals.read(low)]), type: .void, position: at)
-        let body: [Stmt] = [
-            .declare(low, locals.integer(0)),
-            .declare(high, count),
-            .whileLoop([.boolean(inBounds)], body: search, target: JumpTarget()),
-            .expression(insert),
-        ]
-        let statements: [Stmt] = [.declare(array, base)] + setup + [
-            locals.assign(result, Expr(.arrayLiteral([]), type: base.type, position: at)),
-            .forArray(item, array: locals.read(array), body: body, target: JumpTarget()),
-        ]
+        let builder = SortBuilder(locals: locals, element: element, elements: result, buffer: buffer) { first, second in
+            self.orderedCall(ordering, function: callee, first, second, locals: locals)
+        }
+        let statements: [Stmt] = [locals.assign(result, base)] + setup + [
+            .declare(buffer, Expr(.arrayLiteral([]), type: base.type, position: at)),
+            .declare(total, Expr(.builtin(.arrayCount, [locals.read(result)]), type: .int, position: at)),
+        ] + builder.sort(total: total)
         return locals.value(statements, result: result)
     }
 
@@ -390,15 +372,33 @@ extension Resolver {
         }
         let type = TypeRef.function(parameters: [element], result: .bool)
         let function = try closureArgument(callArguments, label: "where", type: type, name: "removeAll", at: at)
-        let locals = LoopLocals(resolver: self, at: at)
-        let kept = locals.variable("", base.type)
-        let initial = Expr(.arrayLiteral([]), type: base.type, position: at)
-        let filtered = loopValue(base: base, element: element, function: function, functionResult: .bool, result: kept, initial: initial, at: at) { item, call, _ in
-            let append = Expr(.builtin(.arrayAppend, [locals.read(kept), item]), type: .void, position: at)
-            return [.ifElse([.boolean(call)], then: [], otherwise: [.expression(append)])]
+        if case .closure(let closure) = function.kind, let root = placeRoot(of: base), closure.captures.contains(where: { $0 === root }) {
+            throw failure(.overlappingAccess, at: at, item: "overlapping accesses to '\(root.name)'", alternative: "read the array before calling removeAll(where:)")
         }
+        let locals = LoopLocals(resolver: self, at: at)
+        let callee = locals.variable("$body", function.type, mutable: false)
+        let array = locals.variable("$array", base.type, mutable: false)
+        let item = locals.variable("$element", element, mutable: false)
+        let kept = locals.variable("$kept", base.type)
+        let call = locals.call(callee, [locals.read(item)], result: .bool)
+        let append = Expr(.builtin(.arrayAppend, [locals.read(kept), locals.read(item)]), type: .void, position: at)
         let done = locals.variable("", .void)
-        return locals.value([.assign(target: base, value: filtered, position: at)], result: done)
+        let statements: [Stmt] = [
+            .declare(callee, function),
+            .declare(array, base),
+            .declare(kept, Expr(.arrayLiteral([]), type: base.type, position: at)),
+            .forArray(item, array: locals.read(array), body: [.ifElse([.boolean(call)], then: [], otherwise: [.expression(append)])], target: JumpTarget()),
+            .assign(target: base, value: locals.read(kept), position: at),
+        ]
+        return locals.value(statements, result: done)
+    }
+
+    private func placeRoot(of place: Expr) -> Variable? {
+        guard let root = place.rootVariable, root.name != "self" else { return nil }
+        if let chained = chainBases[ObjectIdentifier(root)] {
+            return placeRoot(of: chained)
+        }
+        return root
     }
 
     private func isPlainPlace(_ place: Expr) -> Bool {
@@ -411,7 +411,7 @@ extension Resolver {
 
     func operatorReduction(_ syntax: ExprSyntax, accumulated: TypeRef, element: TypeRef, at: Int32) throws -> ArithmeticOperator? {
         guard let reference = syntax.as(DeclReferenceExprSyntax.self), reference.argumentNames == nil else { return nil }
-        let operators: [String: ArithmeticOperator] = ["+": .add, "-": .subtract, "*": .multiply]
+        let operators: [String: ArithmeticOperator] = ["+": .add, "-": .subtract, "*": .multiply, "/": .divide]
         guard let found = operators[reference.baseName.text] else { return nil }
         guard solver.unify(accumulated, element) else {
             throw failure(.typeMismatch, at: at, item: "'\(reference.baseName.text)' cannot combine \(solver.describe(accumulated)) and \(solver.describe(element))")

@@ -8,11 +8,14 @@ extension Resolver {
         resolved.reserveCapacity(syntax.count)
         for item in syntax {
             let start = solver.variableCount
+            let checkMark = deferredChecks.count
+            statementNesting += 1
             do {
                 try statement(item, isTopLevel: isTopLevel, into: &resolved)
             } catch {
-                deferredChecks.removeAll()
+                deferredChecks.removeSubrange(min(checkMark, deferredChecks.count)...)
             }
+            statementNesting -= 1
             finishStatement(typeVariablesFrom: start)
         }
         return resolved

@@ -135,6 +135,7 @@ final class Resolver {
     var computedAccess: [ObjectIdentifier: AccessRank] = [:]
     var synthesizedRawValues: Set<ObjectIdentifier> = []
     var allCasesFunctions: [ObjectIdentifier: FunctionDecl] = [:]
+    var statementNesting = 0
     var enumDeclarations: [ObjectIdentifier: EnumDeclaration] = [:]
     var pendingLabel: String?
 
@@ -308,6 +309,7 @@ final class Resolver {
 
     func finishStatement(typeVariablesFrom start: Int) {
         solver.applyLiteralDefaults(from: start)
+        guard statementNesting == 0 else { return }
         let checks = deferredChecks
         deferredChecks = []
         for check in checks {

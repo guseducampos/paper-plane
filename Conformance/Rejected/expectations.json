@@ -3334,5 +3334,41 @@
     "code": "unsupportedSyntax",
     "line": 1,
     "swiftcAccepts": false
+  },
+  {
+    "file": "remove-all-where-reading-the-same-array.swift",
+    "code": "overlappingAccess",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "remove-first-several.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "remove-all-keeping-capacity.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "insert-contents-of.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "first-index-of-an-equatable-struct.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "array-enumerated.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
   }
 ]
