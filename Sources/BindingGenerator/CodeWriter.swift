@@ -75,6 +75,10 @@ private func argumentExpression(_ parameter: APIParameter, index: Int, plottable
     case .bool: accessor = "node.bool(\(index))"
     case .boolBinding: accessor = "tokens.boolBinding(node, \(index))"
     case .stringBinding: accessor = "tokens.stringBinding(node, \(index))"
+    case .intBinding: accessor = "tokens.intBinding(node, \(index))"
+    case .doubleBinding: accessor = "tokens.doubleBinding(node, \(index))"
+    case .intRange: accessor = "node.intRange(\(index))"
+    case .doubleRange: accessor = "node.doubleRange(\(index))"
     case .viewBuilder: return "{ ChildViews(nodes: node.views(\(index)), tokens: tokens) }"
     case .value:
         guard let type = parameter.valueType else { return nil }
@@ -170,6 +174,10 @@ private func zeroValue(_ kind: ParameterKind) -> String {
     case .bool: "false"
     case .boolBinding: "Binding.constant(false)"
     case .stringBinding: "Binding.constant(\"\")"
+    case .intBinding: "Binding.constant(0)"
+    case .doubleBinding: "Binding.constant(0.0)"
+    case .intRange: "0...1"
+    case .doubleRange: "0.0...1.0"
     default: "0"
     }
 }

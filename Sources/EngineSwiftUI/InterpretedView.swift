@@ -69,6 +69,36 @@ struct RenderContext: Equatable {
         )
     }
 
+    func intBinding(_ node: ViewNode, _ index: Int) -> Binding<Int>? {
+        guard let (id, value) = node.intBinding(index) else { return nil }
+        let write = write
+        let pendingValue = pendingValue
+        return Binding(
+            get: {
+                MainActor.assumeIsolated {
+                    if case .int(let pending)? = pendingValue(id) { return pending }
+                    return value
+                }
+            },
+            set: { newValue in MainActor.assumeIsolated { write(id, .int(newValue)) } }
+        )
+    }
+
+    func doubleBinding(_ node: ViewNode, _ index: Int) -> Binding<Double>? {
+        guard let (id, value) = node.doubleBinding(index) else { return nil }
+        let write = write
+        let pendingValue = pendingValue
+        return Binding(
+            get: {
+                MainActor.assumeIsolated {
+                    if case .double(let pending)? = pendingValue(id) { return pending }
+                    return value
+                }
+            },
+            set: { newValue in MainActor.assumeIsolated { write(id, .double(newValue)) } }
+        )
+    }
+
     static func == (lhs: RenderContext, rhs: RenderContext) -> Bool {
         lhs.owner === rhs.owner && lhs.epoch == rhs.epoch && lhs.design == rhs.design
     }
@@ -375,7 +405,8 @@ extension ViewNode {
         for argument in arguments {
             switch argument {
             case .action(let id)?: return ControlIdentity(isAction: true, id: id)
-            case .boolBinding(let id, _)?, .stringBinding(let id, _)?: return ControlIdentity(isAction: false, id: id)
+            case .boolBinding(let id, _)?, .stringBinding(let id, _)?, .intBinding(let id, _)?, .doubleBinding(let id, _)?:
+                return ControlIdentity(isAction: false, id: id)
             default: continue
             }
         }

@@ -1518,12 +1518,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "slider-with-a-binding.swift",
-    "code": "unsupportedType",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
     "file": "text-field-with-a-number-format.swift",
     "code": "unsupportedMember",
     "line": 7,
@@ -2886,15 +2880,45 @@
     "swiftcAccepts": true
   },
   {
-    "file": "gauge-with-a-range.swift",
+    "file": "section-with-is-expanded.swift",
+    "code": "unsupportedMember",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "slider-over-an-int.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "stepper-range-of-another-type.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "slider-with-a-half-open-range.swift",
     "code": "unsupportedType",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "slider-with-a-constant-binding.swift",
+    "code": "unsupportedMember",
     "line": 5,
     "swiftcAccepts": true
   },
   {
-    "file": "section-with-is-expanded.swift",
+    "file": "stepper-with-an-editing-callback.swift",
     "code": "unsupportedMember",
-    "line": 8,
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "slider-with-a-step.swift",
+    "code": "unsupportedMember",
+    "line": 7,
     "swiftcAccepts": true
   }
 ]

@@ -413,7 +413,7 @@ private func bindings(_ outcome: ViewOutcome) -> [ViewArgument] {
     func visit(_ node: ViewNode) {
         for argument in node.arguments {
             switch argument {
-            case .boolBinding?, .stringBinding?: found.append(argument!)
+            case .boolBinding?, .stringBinding?, .intBinding?, .doubleBinding?: found.append(argument!)
             case .view(let child)?: visit(child)
             case .views(let children)?: children.forEach(visit)
             default: break
@@ -2394,4 +2394,71 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
     }
     #expect(diagnostics.contains { $0.item == "view Text passed as an argument" && $0.line == 6 })
     #expect(diagnostics.contains { $0.item == "view Text outside a view builder" && $0.line == 12 })
+}
+
+
+private let numberBindingProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var volume = 0.5
+    @State private var count = 3
+
+    var body: some View {
+        VStack {
+            Slider(value: $volume, in: 0...1)
+            Stepper("Count", value: $count, in: 0...10)
+            Text("\\(volume) \\(count)")
+        }
+    }
+}
+"""
+
+@Test func numberBindingWritesReachTheState() throws {
+    let running = try #require(session(numberBindingProgram))
+    #expect(bindings(running.outcome) == [.doubleBinding(0, 0.5), .intBinding(1, 3)])
+    running.write(binding: 0, .double(0.75))
+    running.write(binding: 1, .int(4))
+    #expect(bindings(running.outcome) == [.doubleBinding(0, 0.75), .intBinding(1, 4)])
+    running.write(binding: 0, .int(1))
+    running.write(binding: 1, .double(2))
+    #expect(bindings(running.outcome) == [.doubleBinding(0, 0.75), .intBinding(1, 4)])
+    #expect(trapReason(running.outcome) == nil)
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func aNumberBindingBeyondTheViewLimitTraps() throws {
+    let running = try #require(session(numberBindingProgram))
+    running.write(binding: 1, .int(2_000_000_000))
+    #expect(trapReason(running.outcome) == "view argument is out of range")
+    let doubles = try #require(session(numberBindingProgram))
+    doubles.write(binding: 0, .double(-1e10))
+    #expect(trapReason(doubles.outcome) == "view argument is out of range")
+}
+
+@Test(arguments: ["high...low", "low / low...high"])
+func anInvertedRangeArgumentTrapsLikeSwift(range: String) {
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var volume = 0.5
+        let low = 0.0
+        let high = 1.0
+
+        var body: some View {
+            Slider(value: $volume, in: \(range))
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("the program was rejected")
+        return
+    }
+    guard case .trapped(let trap) = evaluateRootView(compiled).outcome else {
+        Issue.record("the inverted range reached the bridge")
+        return
+    }
+    #expect(trap.reason == "range requires lowerBound <= upperBound")
+    #expect(trap.line == 9)
 }

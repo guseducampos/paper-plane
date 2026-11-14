@@ -2,6 +2,7 @@ import AppKit
 import BindingGenerator
 import CryptoKit
 import Engine
+import EngineBytecode
 import EngineHarness
 @testable import EngineSwiftUI
 import Foundation
@@ -641,7 +642,7 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
     #expect(engineImage == nativeImage, "images differ: swiftc \(nativeImage.count) bytes, engine \(engineImage.count) bytes")
 }
 
-private let maximumSweepDraws = 9000
+private let maximumSweepDraws = 10000
 private let drawsPerValue = 1
 private let drawsPerNumberStyle = 3
 
@@ -911,6 +912,20 @@ private let extremePlottables: [ViewArgument] = [
 ]
 private let drawsPerChartNumber = 2
 
+private func closedRange(_ lower: ViewArgument, _ upper: ViewArgument) -> ViewArgument {
+    .view(ViewNode(api: closedRangeViewAPI, arguments: [lower, upper]))
+}
+
+private let extremeDoubleRanges: [ViewArgument] = [
+    closedRange(.double(0), .double(0)), closedRange(.double(-1e9), .double(1e9)), closedRange(.double(1e9), .double(1e9)),
+    closedRange(.double(-1e9), .double(-1e9)), closedRange(.double(0), .double(1e-300)),
+]
+
+private let extremeIntegerRanges: [ViewArgument] = [
+    closedRange(.int(0), .int(0)), closedRange(.int(-1_000_000_000), .int(1_000_000_000)),
+    closedRange(.int(1_000_000_000), .int(1_000_000_000)), closedRange(.int(-1_000_000_000), .int(-1_000_000_000)),
+]
+
 private struct SweepStyle {
     let flag: Bool
     let fillsDefaults: Bool
@@ -943,6 +958,10 @@ private func argument(for parameter: APIParameter, label: SweepLabels, style: Sw
     case .bool: .bool(style.flag)
     case .boolBinding: .boolBinding(0, style.flag)
     case .stringBinding: .stringBinding(0, "a")
+    case .intBinding: .intBinding(0, 1)
+    case .doubleBinding: .doubleBinding(0, 1)
+    case .intRange: closedRange(.int(0), .int(2))
+    case .doubleRange: closedRange(.double(0), .double(2))
     case .string, .localizedKey: .string("a")
     case .viewBuilder: .views([label.view])
     case .chartBuilder: .views([label.mark])
@@ -1035,12 +1054,21 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
         if entry.result == .value { return try carried(swept, of: entry.valueType ?? entry.owner) }
         return entry.result == .chartContent ? wrapped(swept, in: chartIndex) : swept
     }
+    var sweptControlParameters = Set<String>()
     for (index, entry) in entries.enumerated() where entry.isCallable {
         for (position, parameter) in entry.parameters.enumerated() {
+            let isControlParameter = parameter.kind.isBinding || parameter.kind == .intRange || parameter.kind == .doubleRange
+            if isControlParameter, !sweptControlParameters.insert("\(entry.owner).\(parameter.label ?? "_").\(parameter.kind)").inserted {
+                continue
+            }
             let values: [ViewArgument]
             switch parameter.kind {
             case .double, .cgFloat: values = extremeNumbers
             case .int: values = extremeIntegers
+            case .doubleBinding: values = extremeNumbers.compactMap { if case .double(let number) = $0 { .doubleBinding(0, number) } else { nil } }
+            case .intBinding: values = extremeIntegers.compactMap { if case .int(let number) = $0 { .intBinding(0, number) } else { nil } }
+            case .doubleRange: values = extremeDoubleRanges
+            case .intRange: values = extremeIntegerRanges
             case .value: values = sampledValues(reader.values[parameter.valueType ?? ""] ?? [])
             case .plottable: values = extremePlottables.map(plotted)
             default: values = []
@@ -1048,7 +1076,8 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
             for value in values {
                 let isSampled = parameter.kind == .value || parameter.kind == .plottable
                 let isChart = entry.result == .chartContent
-                let cost = isSampled ? drawsPerValue : isChart ? drawsPerChartNumber : drawsPerNumberStyle * sweepStyles.count
+                let styles = isControlParameter ? [sweepStyles[0]] : sweepStyles
+                let cost = isSampled ? drawsPerValue : isChart ? drawsPerChartNumber : drawsPerNumberStyle * styles.count
                 guard remainingDraws >= cost else {
                     Issue.record("the sweep ran out of draws at \(entry.owner).\(entry.name)")
                     return
@@ -1073,7 +1102,7 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
                     }
                     continue
                 }
-                for style in sweepStyles {
+                for style in styles {
                     try autoreleasepool {
                         let swept = try drawable(node(index, entry, label: label, replacing: position, with: value, style: style), entry)
                         _ = snapshotPNG(of: InterpretedView(node: swept))

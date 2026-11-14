@@ -10,6 +10,8 @@ public enum ViewArgument: Sendable, Equatable {
     case action(Int)
     case boolBinding(Int, Bool)
     case stringBinding(Int, String)
+    case intBinding(Int, Int)
+    case doubleBinding(Int, Double)
 
     public static func == (lhs: ViewArgument, rhs: ViewArgument) -> Bool {
         switch lhs {
@@ -40,6 +42,12 @@ public enum ViewArgument: Sendable, Equatable {
         case .stringBinding(let leftID, let left):
             guard case .stringBinding(let rightID, let right) = rhs else { return false }
             return leftID == rightID && left.utf8.elementsEqual(right.utf8)
+        case .intBinding(let leftID, let left):
+            guard case .intBinding(let rightID, let right) = rhs else { return false }
+            return leftID == rightID && left == right
+        case .doubleBinding(let leftID, let left):
+            guard case .doubleBinding(let rightID, let right) = rhs else { return false }
+            return leftID == rightID && left.bitPattern == right.bitPattern
         }
     }
 
@@ -98,6 +106,32 @@ public struct ViewNode: Sendable, Equatable {
     public func stringBinding(_ index: Int) -> (id: Int, value: String)? {
         if case .stringBinding(let id, let value)? = argument(index) { return (id, value) }
         return nil
+    }
+
+    public func intBinding(_ index: Int) -> (id: Int, value: Int)? {
+        if case .intBinding(let id, let value)? = argument(index) { return (id, value) }
+        return nil
+    }
+
+    public func doubleBinding(_ index: Int) -> (id: Int, value: Double)? {
+        if case .doubleBinding(let id, let value)? = argument(index) { return (id, value) }
+        return nil
+    }
+
+    public func intRange(_ index: Int) -> ClosedRange<Int>? {
+        guard case .view(let node)? = argument(index), node.api == closedRangeViewAPI,
+              case .int(let lower)? = node.argument(0), case .int(let upper)? = node.argument(1), lower <= upper else {
+            return nil
+        }
+        return lower...upper
+    }
+
+    public func doubleRange(_ index: Int) -> ClosedRange<Double>? {
+        guard case .view(let node)? = argument(index), node.api == closedRangeViewAPI,
+              case .double(let lower)? = node.argument(0), case .double(let upper)? = node.argument(1), lower <= upper else {
+            return nil
+        }
+        return lower...upper
     }
 
     public func view(_ index: Int) -> ViewNode {

@@ -395,6 +395,9 @@ extension FunctionEmitter {
             emit(argument, into: next)
             next = next.advanced(by: layout(of: argument))
         }
+        if api == closedRangeViewAPI, let lower = arguments.first ?? nil {
+            emitRangeCheck(lower: base.raw, upper: base.raw + 1, isDouble: resolved(lower.type) == .double)
+        }
         emitOp(.makeView, target, base.raw, base.ref)
         emitOp(.extended, module.viewLayout(api: api, arguments: kinds))
     }
@@ -409,8 +412,19 @@ extension FunctionEmitter {
         case .function: .action
         case .stateBox(let value) where resolved(value) == .bool: .boolBinding
         case .stateBox(let value) where resolved(value) == .string: .stringBinding
+        case .stateBox(let value) where resolved(value) == .int: .intBinding
+        case .stateBox(let value) where resolved(value) == .double: .doubleBinding
         default: .view
         }
+    }
+
+    @inline(never)
+    private func emitRangeCheck(lower: Int, upper: Int, isDouble: Bool) {
+        let flag = allocate(.rawSlot).raw
+        emitOp(isDouble ? .leDouble : .leInt, flag, lower, upper)
+        let isValid = emitJump(.jumpIfTrue, flag)
+        emitOp(.trap, Int(TrapReason.invalidRange.rawValue))
+        patch(isValid)
     }
 
     private func emitInterpolation(_ parts: [Expr], into target: Int) {

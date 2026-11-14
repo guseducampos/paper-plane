@@ -10,6 +10,10 @@ enum ViewParameterKind {
     case action
     case boolBinding
     case stringBinding
+    case intBinding
+    case doubleBinding
+    case intRange
+    case doubleRange
     case chartBuilder
     case plottable
     case shape

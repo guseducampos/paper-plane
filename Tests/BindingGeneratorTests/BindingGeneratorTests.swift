@@ -151,6 +151,9 @@ func availableDeclarationsAreKept(attribute: String) {
     extension View {
       public func gridCellColumns(_ count: Int) -> some View
     }
+    public struct Slider<Label> : View where Label : View {
+      public init<V>(value: Binding<V>, in bounds: ClosedRange<V>, step: V.Stride = 1) where V : BinaryFloatingPoint, V.Stride : BinaryFloatingPoint
+    }
     """)
     #expect(found.isEmpty)
 }
@@ -581,8 +584,11 @@ extension ChartContent where Self : VectorizedChartContent {
       public init(_ titleKey: LocalizedStringKey, text: Binding<String>)
       public init(_ titleKey: LocalizedStringKey, text: Binding<Int>)
     }
-    public struct Slider<Label> : View where Label : View {
+    public struct Knob<Label> : View where Label : View {
       public init<V>(value: Binding<V>, @ViewBuilder label: () -> Label) where V : BinaryFloatingPoint
+    }
+    public struct Slider<Label> : View where Label : View {
+      public init(value: Binding<Int>, @ViewBuilder label: () -> Label)
     }
     extension View {
       public func sheet(isPresented: Binding<Bool>, @ViewBuilder content: () -> Text) -> some View
@@ -593,7 +599,7 @@ extension ChartContent where Self : VectorizedChartContent {
     #expect(kinds.contains("Toggle.init [\"boolBinding\", \"viewBuilder\"] true"))
     #expect(kinds.contains("TextField.init [\"localizedKey\", \"stringBinding\"] true"))
     #expect(kinds.contains("TextField.init [\"localizedKey\", \"unsupportedConcrete\"] false"))
-    #expect(!kinds.contains { $0.hasPrefix("Slider.") || $0.hasPrefix("View.") })
+    #expect(!kinds.contains { $0.hasPrefix("Knob.") || $0.hasPrefix("Slider.") || $0.hasPrefix("View.") })
     let bridge = writeBridge(reader.entries)
     #expect(bridge.contains("isOn: (tokens.boolBinding(node, 0) ?? Binding.constant(false))"))
     #expect(bridge.contains("text: (tokens.stringBinding(node, 1) ?? Binding.constant(\"\"))"))
@@ -668,9 +674,30 @@ extension ChartContent where Self : VectorizedChartContent {
         "ControlGroup", "DisclosureGroup", "Divider", "Ellipse", "EmptyView", "Form", "Gauge", "Grid", "GridRow", "Group",
         "GroupBox", "HStack", "Image", "Label", "LabeledContent", "LazyHStack", "LazyVStack", "LineMark", "List", "Menu",
         "MenuButton", "NavigationLink", "NavigationStack", "Path", "PointMark", "ProgressView", "Rectangle", "RectangleMark",
-        "RoundedRectangle", "RuleMark", "ScrollView", "Section", "Spacer", "Text", "TextField", "Toggle",
+        "RoundedRectangle", "RuleMark", "ScrollView", "Section", "Slider", "Spacer", "Stepper", "Text", "TextField", "Toggle",
         "UnevenRoundedRectangle", "VStack", "ViewThatFits", "ZStack",
     ]
     #expect(owners.subtracting(reviewed).isEmpty, "check these new types against AGENTS.md Capabilities, then add them: \(owners.subtracting(reviewed).sorted())")
     #expect(reviewed.subtracting(owners).isEmpty, "these types are no longer callable: \(reviewed.subtracting(owners).sorted())")
+}
+
+@Test func numberGenericsAreSpecializedToIntAndDouble() {
+    let found = entries("""
+    public struct Stepper<Label> : View where Label : View {
+      public init<V>(value: Binding<V>, in bounds: ClosedRange<V>, step: V.Stride = 1, @ViewBuilder label: () -> Label) where V : Strideable
+    }
+    public struct Slider<Label> : View where Label : View {
+      public init<V>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1) where V : BinaryFloatingPoint, V.Stride : BinaryFloatingPoint
+      public init<V>(value: Binding<V>, in bounds: ClosedRange<V>, step: V.Stride = 1) where V : BinaryFloatingPoint, V.Stride : BinaryFloatingPoint
+    }
+    public struct Meter : View {
+      public init<V>(value: Binding<V>) where V : BinaryFloatingPoint
+    }
+    """)
+    let shapes = found.map { "\($0.owner) \($0.parameters.map(\.kind.rawValue).joined(separator: ","))" }.sorted()
+    #expect(shapes == [
+        "Slider doubleBinding,doubleRange",
+        "Stepper doubleBinding,doubleRange,double,viewBuilder",
+        "Stepper intBinding,intRange,int,viewBuilder",
+    ])
 }

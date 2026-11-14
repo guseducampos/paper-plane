@@ -328,6 +328,10 @@ public final class Machine {
         switch (binding.kind, value) {
         case (.boolBinding, .bool(let flag)):
             storage.pointee.raw[0] = flag ? 1 : 0
+        case (.intBinding, .int(let number)):
+            storage.pointee.raw[0] = number
+        case (.doubleBinding, .double(let number)):
+            storage.pointee.raw[0] = Int(Int64(bitPattern: number.bitPattern))
         case (.stringBinding, .string(let text)):
             let string = heap.makeString(text)
             heap.release(storage.pointee.refs[0])
@@ -365,7 +369,7 @@ public final class Machine {
     ) -> Bool {
         let kinds = program.viewLayouts[layoutIndex].arguments
         let api = program.viewLayouts[layoutIndex].api
-        let isChecked = api >= 0 || api == plottableViewAPI
+        let isChecked = api >= 0 || api == plottableViewAPI || api == closedRangeViewAPI
         var isValid = true
         var nextRaw = 0
         for kind in kinds where isRawViewArgument(kind) {
@@ -447,6 +451,7 @@ public final class Machine {
 
     private func isRefViewArgument(_ kind: ViewArgumentKind?) -> Bool {
         kind == .string || kind == .view || kind == .views || kind == .action || kind == .boolBinding || kind == .stringBinding
+            || kind == .intBinding || kind == .doubleBinding
     }
 
     private func viewArgument(_ kind: ViewArgumentKind, raw value: Int) -> ViewArgument {
@@ -455,6 +460,31 @@ public final class Machine {
         case .bool: .bool(value != 0)
         default: .int(value)
         }
+    }
+
+    @inline(never)
+    private func boundArgument(_ box: ObjectPointer, kind: ViewArgumentKind) -> ViewArgument? {
+        let id = bindingID(box, kind: kind)
+        let storage = storagePointer(box)
+        switch kind {
+        case .boolBinding:
+            return .boolBinding(id, storage.pointee.raw[0] != 0)
+        case .intBinding:
+            let value = storage.pointee.raw[0]
+            guard Double(value).magnitude <= maximumViewNumber else { return outOfRangeBinding() }
+            return .intBinding(id, value)
+        case .doubleBinding:
+            let value = Double(bitPattern: UInt64(bitPattern: Int64(storage.pointee.raw[0])))
+            guard abs(value) <= maximumViewNumber else { return outOfRangeBinding() }
+            return .doubleBinding(id, value)
+        default:
+            return .stringBinding(id, stringValue(storage.pointee.refs[0]))
+        }
+    }
+
+    private func outOfRangeBinding() -> ViewArgument? {
+        viewTreeProblem = .invalidViewArgument
+        return nil
     }
 
     private func elementStep(_ kind: ViewArgumentKind?, _ storage: UnsafeMutablePointer<StorageObject>) -> Int {
@@ -474,16 +504,12 @@ public final class Machine {
             return viewNode(reference, depth: depth, isInsideButton: isInsideButton).map { .view($0) }
         case .action:
             return .action(actionID(reference))
-        case .boolBinding, .stringBinding:
+        case .boolBinding, .stringBinding, .intBinding, .doubleBinding:
             guard let box = reference else {
                 viewTreeProblem = .invalidViewArgument
                 return nil
             }
-            let id = bindingID(box, kind: kind)
-            if kind == .boolBinding {
-                return .boolBinding(id, storagePointer(box).pointee.raw[0] != 0)
-            }
-            return .stringBinding(id, stringValue(storagePointer(box).pointee.refs[0]))
+            return boundArgument(box, kind: kind)
         default:
             let array = arrayPointer(reference)
             return .views((0..<array.pointee.count).compactMap { element in

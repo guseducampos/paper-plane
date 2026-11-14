@@ -74,6 +74,8 @@ public enum ViewArgumentKind: Sendable, Equatable {
     case action
     case boolBinding
     case stringBinding
+    case intBinding
+    case doubleBinding
 }
 
 public let conditionalViewAPI = -3
@@ -81,6 +83,7 @@ public let forEachViewAPI = -4
 public let forEachElementAPI = -5
 public let plottableViewAPI = -6
 public let unboundedNumberViewAPI = -8
+public let closedRangeViewAPI = -10
 
 public struct ViewLayout: Sendable, Equatable {
     public let api: Int

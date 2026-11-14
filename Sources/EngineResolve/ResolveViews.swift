@@ -928,6 +928,7 @@ extension Resolver {
         if let choice = try valueChoice(syntax) { return choice }
         if isShapeExpression(syntax) { return .shapeExpression(syntax) }
         if isValueExpressionShape(syntax) { return .valueExpression(syntax) }
+        if let range = try closedRangeSyntax(syntax) { return .closedRange(range) }
         if hasLocalizedOverload, !isPlainStringValue(syntax) {
             throw failure(.unsupportedSyntax, at: at, item: "view argument \(text(of: syntax))", alternative: "pass a string literal or a variable")
         }
@@ -1009,6 +1010,38 @@ extension Resolver {
     }
 
     private func runValueProbe(_ syntax: ExprSyntax, rule: (type: String, root: ComputedRoot)) -> Bool {
+        probes { try valueExpressionNode(syntax, type: rule.type, root: rule.root) }
+    }
+
+    private func probeRange(_ syntax: SequenceExprSyntax, of type: TypeRef) -> Bool {
+        probes { try closedRangeNode(syntax, of: type) }
+    }
+
+    private func closedRangeSyntax(_ syntax: ExprSyntax) throws -> SequenceExprSyntax? {
+        guard let sequence = syntax.as(SequenceExprSyntax.self),
+              case .binary("...", _, _, _) = try fold(sequence) else {
+            return nil
+        }
+        return sequence
+    }
+
+    private func closedRangeNode(_ syntax: SequenceExprSyntax, of type: TypeRef) throws -> Expr {
+        let at = position(of: syntax)
+        guard case .binary("...", let left, let right, _) = try fold(syntax) else {
+            throw failure(.unsupportedSyntax, at: at, item: "range \(text(of: syntax))")
+        }
+        let bounds = try [left, right].map { bound in
+            let position = bound.position(using: self)
+            let value = try coerceResolved(try resolveFolded(bound, expected: type), to: type, at: position)
+            if !isProbingValues, let number = literalNumber(value), !(abs(number) <= maximumViewNumber) {
+                throw failure(.wrongArguments, at: position, item: "view number \(number) is beyond the limit of 1e9")
+            }
+            return value
+        }
+        return Expr(.view(api: closedRangeAPI, arguments: bounds), type: .view, position: at)
+    }
+
+    private func probes(_ body: () throws -> Expr) -> Bool {
         let solverMark = solver.mark()
         let diagnosticCount = diagnostics.count
         let checkCount = deferredChecks.count
@@ -1024,7 +1057,7 @@ extension Resolver {
             currentFunction.captures = captures
             isProbingValues = wasProbing
         }
-        return (try? valueExpressionNode(syntax, type: rule.type, root: rule.root)) != nil
+        return (try? body()) != nil
     }
 
     private func valueExpressionNode(_ syntax: ExprSyntax, type: String, root: ComputedRoot) throws -> Expr {
@@ -1209,6 +1242,10 @@ extension Resolver {
         case (.double, .resolved(let value)), (.cgFloat, .resolved(let value)): return solver.shallow(value.type) == .double ? 2 : nil
         case (.int, .resolved(let value)): return solver.shallow(value.type) == .int ? 2 : nil
         case (.bool, .resolved(let value)): return solver.shallow(value.type) == .bool ? 2 : nil
+        case (.intRange, .closedRange(let syntax)): return probeRange(syntax, of: .int) ? 2 : nil
+        case (.doubleRange, .closedRange(let syntax)): return probeRange(syntax, of: .double) ? 2 : nil
+        case (.intBinding, .resolved(let value)): return isBinding(value, of: .int) ? 2 : nil
+        case (.doubleBinding, .resolved(let value)): return isBinding(value, of: .double) ? 2 : nil
         case (.boolBinding, .resolved(let value)): return isBinding(value, of: .bool) ? 2 : nil
         case (.stringBinding, .resolved(let value)): return isBinding(value, of: .string) ? 2 : nil
         default: return nil
@@ -1446,6 +1483,8 @@ extension Resolver {
             return childrenList(try viewBuilderChildren(closure.statements), at: at)
         case .plottable(let label, let value):
             return try plottableArgument(label: label, value: value, at: at)
+        case .closedRange(let syntax):
+            return try closedRangeNode(syntax, of: kind == .intRange ? .int : .double)
         case .resolved(let value):
             return value
         default:
@@ -1608,6 +1647,7 @@ private let interpolationAPI = -1
 private let stringPartAPI = -2
 private let conditionalAPI = -3
 private let plottableAPI = -6
+private let closedRangeAPI = -10
 private let unboundedNumberAPI = -8
 private let colorViewAPI = -9
 private let computedValueTypes = Set(swiftUIEntries.compactMap(\.valueType))
@@ -1661,6 +1701,7 @@ enum ViewCallValue {
     case valueExpression(ExprSyntax)
     case shapeExpression(ExprSyntax)
     case plottable(label: ExprSyntax, value: ExprSyntax)
+    case closedRange(SequenceExprSyntax)
     case unbridged
 }
 

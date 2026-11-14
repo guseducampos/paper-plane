@@ -14,6 +14,10 @@ public enum ParameterKind: String, Sendable {
     case action
     case boolBinding
     case stringBinding
+    case intBinding
+    case doubleBinding
+    case intRange
+    case doubleRange
     case chartBuilder
     case plottable
     case shape
@@ -22,7 +26,11 @@ public enum ParameterKind: String, Sendable {
     case unsupportedBuilder
 
     public var isControl: Bool {
-        self == .action || self == .boolBinding || self == .stringBinding
+        self == .action || isBinding
+    }
+
+    public var isBinding: Bool {
+        self == .boolBinding || self == .stringBinding || self == .intBinding || self == .doubleBinding
     }
 }
 
@@ -96,6 +104,9 @@ private let excludedViewTypes: Set<String> = [
     "ShareLink",
     "TabView",
     "VSplitView",
+]
+private let excludedInitializerLabels: [String: Set<String>] = [
+    "Slider": ["step"],
 ]
 private let excludedModifierPrefixes = [
     "chartForegroundStyleScale",
@@ -191,7 +202,12 @@ public let shapeProtocols: Set<String> = ["Shape", "InsettableShape"]
 private let shapeViewResults = ["_ShapeView<", "StrokeShapeView<", "StrokeBorderShapeView<"]
 private let shapeStyleRequirementPrefix = "whereSelf=="
 private let actionOwner = "Button"
-private let bindingOwners: Set<String> = ["TextField", "Toggle"]
+private let bindingOwners: [String: Set<ParameterKind>] = [
+    "TextField": [.stringBinding],
+    "Toggle": [.boolBinding],
+    "Slider": [.doubleBinding],
+    "Stepper": [.intBinding, .doubleBinding],
+]
 private let scalarTypes: Set<String> = ["String", "Double", "CGFloat", "Int", "Bool", "LocalizedStringKey"]
 
 private struct GenericContext {
@@ -261,8 +277,7 @@ private func kind(of type: String, attributes: String, context: GenericContext) 
         return (result == "Void" || result == "()" ? .action : .unsupportedConcrete, false)
     }
     if context.isGeneric(type) {
-        if context.requires(type, "StringProtocol") { return (.string, false) }
-        return (context.requires(type, "BinaryFloatingPoint") ? .double : .unsupportedGeneric, false)
+        return (context.requires(type, "StringProtocol") ? .string : .unsupportedGeneric, false)
     }
     if let group = plottableGroup(of: type, context: context) {
         return (group.isEmpty ? .unsupportedGeneric : .plottable, false)
@@ -276,6 +291,10 @@ private func kind(of type: String, attributes: String, context: GenericContext) 
     case "Bool": return (.bool, false)
     case "Binding<Bool>": return (.boolBinding, false)
     case "Binding<String>": return (.stringBinding, false)
+    case "Binding<Int>": return (.intBinding, false)
+    case "Binding<Double>": return (.doubleBinding, false)
+    case "ClosedRange<Int>": return (.intRange, false)
+    case "ClosedRange<Double>": return (.doubleRange, false)
     default: return (.unsupportedConcrete, false)
     }
 }
@@ -299,15 +318,35 @@ private func plottableGroup(of type: String, context: GenericContext) -> String?
     return context.requires(argument, "Plottable") ? argument : ""
 }
 
-private func parameters(_ clause: FunctionParameterClauseSyntax, context: GenericContext) -> [APIParameter] {
+private let numberSpecializations: [(conformance: String, types: [String])] = [
+    ("BinaryFloatingPoint", ["Double"]),
+    ("Strideable", ["Int", "Double"]),
+]
+
+private func specializations(of clause: GenericParameterClauseSyntax?, context: GenericContext) -> [[String: String]] {
+    var result: [[String: String]] = [[:]]
+    for name in clause?.parameters.map(\.name.text) ?? [] {
+        guard let types = numberSpecializations.first(where: { context.requires(name, $0.conformance) })?.types else { continue }
+        result = result.flatMap { partial in types.map { partial.merging([name: $0]) { $1 } } }
+    }
+    return result
+}
+
+private func substituted(_ type: String, _ substitutions: [String: String]) -> String {
+    substitutions.reduce(type) { text, substitution in
+        text.replacingOccurrences(of: "\\b\(substitution.key)(\\.Stride)?\\b", with: substitution.value, options: .regularExpression)
+    }
+}
+
+private func parameters(_ clause: FunctionParameterClauseSyntax, context: GenericContext, substitutions: [String: String] = [:]) -> [APIParameter] {
     clause.parameters.map { parameter in
+        let type = substituted(trimmed(parameter.type), substitutions)
         let (parameterKind, isOptional) = kind(
-            of: trimmed(parameter.type),
+            of: type,
             attributes: trimmed(parameter.attributes),
             context: context
         )
         let label = parameter.firstName.text == "_" ? nil : parameter.firstName.text
-        let type = trimmed(parameter.type)
         return APIParameter(
             label: label,
             kind: parameterKind,
@@ -678,7 +717,7 @@ public struct InterfaceReader {
     private func limitingControls(_ parameters: [APIParameter], owner: String) -> [APIParameter] {
         parameters.map { parameter in
             let isAllowedAction = parameter.kind == .action && owner == actionOwner
-            let isAllowedBinding = (parameter.kind == .boolBinding || parameter.kind == .stringBinding) && bindingOwners.contains(owner)
+            let isAllowedBinding = bindingOwners[owner]?.contains(parameter.kind) == true
             guard parameter.kind.isControl, !isAllowedAction, !isAllowedBinding else { return parameter }
             return APIParameter(
                 label: parameter.label,
@@ -750,18 +789,22 @@ public struct InterfaceReader {
               !hasEffects(node.signature.effectSpecifiers) else {
             return
         }
+        let labels = Set(node.signature.parameterClause.parameters.map(\.firstName.text))
+        guard labels.isDisjoint(with: excludedInitializerLabels[owner] ?? []) else { return }
         var local = context
         local.add(node.genericParameterClause)
         local.add(node.genericWhereClause)
-        entries.append(
-            APIEntry(
-                owner: owner,
-                name: "init",
-                parameters: limitingControls(parameters(node.signature.parameterClause, context: local), owner: owner),
-                result: result,
-                isDisfavored: isDisfavored(node.attributes)
+        for substitutions in specializations(of: node.genericParameterClause, context: local) {
+            entries.append(
+                APIEntry(
+                    owner: owner,
+                    name: "init",
+                    parameters: limitingControls(parameters(node.signature.parameterClause, context: local, substitutions: substitutions), owner: owner),
+                    result: result,
+                    isDisfavored: isDisfavored(node.attributes)
+                )
             )
-        )
+        }
     }
 
     private mutating func collectMethod(_ node: FunctionDeclSyntax, owner: String, context: GenericContext) {
@@ -784,15 +827,17 @@ public struct InterfaceReader {
         var local = context
         local.add(node.genericParameterClause)
         local.add(node.genericWhereClause)
-        entries.append(
-            APIEntry(
-                owner: owner,
-                name: name,
-                parameters: limitingControls(parameters(node.signature.parameterClause, context: local), owner: owner),
-                result: apiResult,
-                isDisfavored: isDisfavored(node.attributes)
+        for substitutions in specializations(of: node.genericParameterClause, context: local) {
+            entries.append(
+                APIEntry(
+                    owner: owner,
+                    name: name,
+                    parameters: limitingControls(parameters(node.signature.parameterClause, context: local, substitutions: substitutions), owner: owner),
+                    result: apiResult,
+                    isDisfavored: isDisfavored(node.attributes)
+                )
             )
-        )
+        }
     }
 
     private mutating func uniqueSortedEntries() -> [APIEntry] {

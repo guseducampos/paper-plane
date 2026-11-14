@@ -12,6 +12,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 - Most callable generated APIs have no rendered program.
 - `AnyView`'s effect on SwiftUI identity is untested below the root view.
+- Interactive tests cannot drag a `Slider` or click a `Stepper`, so number bindings are covered by engine tests of the write path and by rendered programs, not by `swiftc` comparisons after a step.
 - Interactive tests type only plain characters. Return, arrow keys, paste and input methods are not exercised.
 - Interactive toggle clicks assume the default checkbox style, 7 points from the leading edge, and a control scrolled out of the window cannot be clicked.
 - In `swiftc` interactive builds, controls are numbered by when their body first runs, so steps cannot follow a control that replaces another, such as a button swapped by an `if`. Numbering both builds by layout order would lift this.
@@ -39,7 +40,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - The interpolation bridge has two `default: break` cases, for a part and for a formatted value, that the resolver makes unreachable.
 - A bridged `Binding` returns the value from the node it was built from, not a live read. Real typing could show an old value between a write and the next render, and no test types into a real field.
 - The `renderView` stack margin is tested only at 127 modifiers, on the test process's 8 MB main thread. A host with a smaller main thread stack is untested.
-- `-1` to `-9` mark interpolation, conditional, `ForEach`, plottable, formatted text, unbounded number and color view nodes. `-3`, `-4` and `-8` are defined in `EngineBytecode` and again in the targets that use them, `-1`, `-2`, `-7` and `-9` in two targets, and `-5` and `-6` in `EngineBytecode`.
+- `-1` to `-10` mark interpolation, conditional, `ForEach`, plottable, formatted text, unbounded number, color view and closed range nodes. `-3`, `-4`, `-8` and `-10` are defined in `EngineBytecode` and again in the targets that use them, `-1`, `-2`, `-7` and `-9` in two targets, and `-5` and `-6` in `EngineBytecode`.
 - A `ForEach` row's action identity hashes a string id byte by byte, while its view path uses Swift string equality, so two spellings of the same id that Swift treats as equal keep their state but get a new action id.
 - Action ids come from a 64-bit hash of the place in the tree. A removed place and a later new place with the same hash would share an id, so a stale closure could run the new action. The chance is about one in 2^64 per pair.
 - `ForEach` builds every row during `body`, even inside `LazyVStack`, where SwiftUI builds only rows on screen. A trap or the node limit in a hidden row stops the engine but not `swiftc`.
@@ -68,7 +69,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 - Passing an initial value for `@State` as an argument, and `@State` in a plain struct used by a view.
 - Secure text entry, which needs a host capability because `SecureField` would hand a password to the program.
-- Controls with a generic or other binding, such as `Slider`, `Stepper`, `Picker`, `DatePicker` and `TextField(value:format:)`, modifiers that take a binding, such as `.sheet(isPresented:)`, and bindings that are not `$state`, such as `.constant(true)` and `$item.done`.
+- Controls with a generic or other binding, such as `Picker`, `DatePicker` and `TextField(value:format:)`, `Slider` with `step:` (on the safety list), `Slider` and `Stepper` with `onEditingChanged`, `Slider` over a `Float` or `CGFloat`, modifiers that take a binding, such as `.sheet(isPresented:)`, and bindings that are not `$state`, such as `.constant(true)` and `$item.done`.
 - `self.$name` is rejected as an unknown name, with no suggestion to write `$name`.
 - `var` declarations, `let` directly in `ForEach` content or chart content, `let` followed by `return` in `body` or a helper without `@ViewBuilder`, several root views in `body` or a `@ViewBuilder` helper (Swift builds a `TupleView`), an `if` or `switch` expression as a whole helper without `@ViewBuilder`, `mutating` view helpers, and view helpers used outside a view builder.
 - A value pattern compared with an optional, such as `if case box?[0] = n` or `if case s?.a = e`, is reported as a `typeMismatch` though Swift accepts it by promoting the value. A value pattern on a payload-free enum, such as `case t.x.a:`, is rejected as `unsupportedType` though Swift matches it through `Equatable`.
