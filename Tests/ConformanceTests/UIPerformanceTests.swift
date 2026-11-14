@@ -397,10 +397,11 @@ struct ContentView: View {
 """
 
 @MainActor
-@Test("A quick action that arrives while idle has drawn its tree when perform returns")
+@Test("A quick action that arrives after an idle wait has drawn its tree when perform returns")
 func aQuickActionFinishesInsideItsEvent() async throws {
     guard #available(macOS 26.0, *) else { return }
     let (session, model, action) = try #require(liveModel(for: counterProgram))
+    try await Task.sleep(for: defaultSlice * 3)
     let before = model.node
     model.perform(action)
     #expect(model.isIdle)

@@ -1039,6 +1039,19 @@ struct MainThreadTests {
         #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
+    @Test func aQuickBatchAfterAnIdleWaitRunsWithoutResting() async throws {
+        let running = try #require(session(spinningProgram))
+        let short = try #require(actionIDs(running.outcome).dropFirst().first)
+        for _ in 0..<3 {
+            try await Task.sleep(for: defaultSlice * 3)
+            let rested = MainThreadGaps()
+            Task { @MainActor in rested.isFinished = true }
+            _ = await running.handle([.action(short)])
+            #expect(!rested.isFinished, "the batch handed the main thread back before it finished")
+        }
+        #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
     @Test func eventsAreHandledInOrderWithOneRebuild() async throws {
         let program = """
         import SwiftUI

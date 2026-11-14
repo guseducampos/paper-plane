@@ -117,6 +117,18 @@ private let sliceSteps = 10_000
 private let sliceRestMilliseconds = 1
 private let closedTrap = RuntimeTrap(reason: "the session was closed", line: 0)
 
+@MainActor
+private final class RunLoopTurn {
+    var hasPassed = true
+
+    nonisolated init() {}
+
+    func awaitNext() {
+        hasPassed = false
+        Task { @MainActor in self.hasPassed = true }
+    }
+}
+
 public final class ProgramSession {
     private let machine: Machine
     private let map: SourceMap
@@ -126,6 +138,7 @@ public final class ProgramSession {
     private var isHandling = false
     private var isClosed = false
     private var sliceStart = ContinuousClock.now
+    private let turnAfterBatch = RunLoopTurn()
 
     public init(
         _ compiled: CompiledProgram,
@@ -180,6 +193,12 @@ public final class ProgramSession {
     }
 
     @MainActor
+    private func restartSliceAfterARunLoopTurn() {
+        guard turnAfterBatch.hasPassed else { return }
+        sliceStart = ContinuousClock.now
+    }
+
+    @MainActor
     private func runInSlices(_ slice: Duration) async -> RuntimeTrap? {
         while true {
             switch machine.run(stepQuantum: min(stepQuantum, sliceSteps)) {
@@ -198,6 +217,7 @@ public final class ProgramSession {
     public func handle(_ events: [ProgramEvent], slice: Duration = defaultSlice) async -> ViewOutcome {
         guard case .rendered = outcome, !isHandling, !isClosed else { return outcome }
         isHandling = true
+        restartSliceAfterARunLoopTurn()
         defer { finishHandling() }
         var changed = false
         for event in events {
@@ -233,7 +253,9 @@ public final class ProgramSession {
         return outcome
     }
 
+    @MainActor
     private func finishHandling() {
+        turnAfterBatch.awaitNext()
         isHandling = false
         if isClosed {
             machine.releaseAllValues()
