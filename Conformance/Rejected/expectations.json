@@ -2932,5 +2932,35 @@
     "code": "unsupportedMember",
     "line": 7,
     "swiftcAccepts": false
+  },
+  {
+    "file": "stepper-with-increment-actions.swift",
+    "code": "unsupportedMember",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "stepper-with-a-format.swift",
+    "code": "unsupportedMember",
+    "line": 10,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "slider-with-an-editing-callback.swift",
+    "code": "unsupportedMember",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "line-limit-with-a-partial-range.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "gauge-with-an-int-range.swift",
+    "code": "unsupportedMember",
+    "line": 10,
+    "swiftcAccepts": false
   }
 ]

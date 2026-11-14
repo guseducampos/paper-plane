@@ -879,6 +879,7 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: position(of: call), item: "labeled trailing closures without a first one")
         }
         let hasLocalizedOverload = candidates.contains { api in api.parameters.contains { $0.kind == .localizedKey } }
+        let takesRange = candidates.contains { api in api.parameters.contains { $0.kind == .intRange || $0.kind == .doubleRange } }
         let outerContext = viewArgumentContext
         defer { viewArgumentContext = outerContext }
         let owner = call.calledExpression.as(MemberAccessExprSyntax.self).map { ".\($0.declName.baseName.text)" }
@@ -888,7 +889,7 @@ extension Resolver {
             return ViewCallArgument(
                 label: argument.label?.text,
                 syntax: argument.expression,
-                value: try classify(argument.expression, hasLocalizedOverload: hasLocalizedOverload)
+                value: try classify(argument.expression, hasLocalizedOverload: hasLocalizedOverload, takesRange: takesRange)
             )
         }
         if let closure = call.trailingClosure {
@@ -900,7 +901,7 @@ extension Resolver {
         return values
     }
 
-    private func classify(_ syntax: ExprSyntax, hasLocalizedOverload: Bool) throws -> ViewCallValue {
+    private func classify(_ syntax: ExprSyntax, hasLocalizedOverload: Bool, takesRange: Bool) throws -> ViewCallValue {
         let at = position(of: syntax)
         if let literal = syntax.as(StringLiteralExprSyntax.self) {
             if literal.segments.contains(where: { $0.as(ExpressionSegmentSyntax.self) != nil }) {
@@ -928,7 +929,7 @@ extension Resolver {
         if let choice = try valueChoice(syntax) { return choice }
         if isShapeExpression(syntax) { return .shapeExpression(syntax) }
         if isValueExpressionShape(syntax) { return .valueExpression(syntax) }
-        if let range = try closedRangeSyntax(syntax) { return .closedRange(range) }
+        if takesRange, let range = try closedRangeSyntax(syntax) { return .closedRange(range) }
         if hasLocalizedOverload, !isPlainStringValue(syntax) {
             throw failure(.unsupportedSyntax, at: at, item: "view argument \(text(of: syntax))", alternative: "pass a string literal or a variable")
         }

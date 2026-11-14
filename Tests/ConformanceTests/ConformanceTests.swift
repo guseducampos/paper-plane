@@ -642,7 +642,7 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
     #expect(engineImage == nativeImage, "images differ: swiftc \(nativeImage.count) bytes, engine \(engineImage.count) bytes")
 }
 
-private let maximumSweepDraws = 10000
+private let maximumSweepDraws = 11000
 private let drawsPerValue = 1
 private let drawsPerNumberStyle = 3
 
@@ -1070,13 +1070,9 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
         if entry.result == .value { return try carried(swept, of: entry.valueType ?? entry.owner) }
         return entry.result == .chartContent ? wrapped(swept, in: chartIndex) : swept
     }
-    var sweptControlParameters = Set<String>()
     for (index, entry) in entries.enumerated() where entry.isCallable {
         for (position, parameter) in entry.parameters.enumerated() {
             let isControlParameter = parameter.kind.isBinding || parameter.kind == .intRange || parameter.kind == .doubleRange
-            if isControlParameter, !sweptControlParameters.insert("\(entry.owner).\(parameter.label ?? "_").\(parameter.kind)").inserted {
-                continue
-            }
             let values: [ViewArgument]
             switch parameter.kind {
             case .double, .cgFloat: values = extremeNumbers

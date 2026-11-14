@@ -2434,6 +2434,8 @@ struct ContentView: View {
     let doubles = try #require(session(numberBindingProgram))
     doubles.write(binding: 0, .double(-1e10))
     #expect(trapReason(doubles.outcome) == "view argument is out of range")
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(doubles.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 @Test func aComputedRangeBoundBeyondTheViewLimitTraps() {
