@@ -420,13 +420,13 @@ extension Resolver {
     private func speculativeScore(of function: FunctionDecl, _ callArguments: CallArguments, at: Int32) -> Int? {
         let solverMark = solver.mark()
         let diagnosticCount = diagnostics.count
-        let checkCount = deferredChecks.count
+        let savedChecks = deferredChecks
         let functionCount = allFunctions.count
         let captures = currentFunction.captures
         defer {
             solver.rollback(to: solverMark)
             diagnostics.removeSubrange(diagnosticCount...)
-            deferredChecks.removeSubrange(checkCount...)
+            deferredChecks = savedChecks
             allFunctions.removeSubrange(functionCount...)
             currentFunction.captures = captures
         }
@@ -501,17 +501,20 @@ extension Resolver {
         let outerJumps = jumps
         let outerChain = chain
         let outerReading = isReadingViewHelper
+        let outerChecks = deferredChecks
         scope = Scope(parent: closureScope)
         currentFunction = function
         jumps = []
         chain = nil
         isReadingViewHelper = false
+        deferredChecks = []
         defer {
             scope = outerScope
             currentFunction = outerFunction
             jumps = outerJumps
             chain = outerChain
             isReadingViewHelper = outerReading
+            deferredChecks = outerChecks + deferredChecks
         }
         function.body = closureBody(node, function: function)
         for parameter in function.parameters {

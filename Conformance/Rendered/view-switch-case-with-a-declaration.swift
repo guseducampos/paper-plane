@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
-    let value = 2
+    let value = 1
 
     var body: some View {
         switch value {

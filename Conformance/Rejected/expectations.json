@@ -2473,7 +2473,7 @@
   },
   {
     "file": "frame-infinity-of-a-local-named-like-a-type.swift",
-    "code": "ambiguous",
+    "code": "unsupportedMember",
     "line": 6,
     "swiftcAccepts": false
   },
@@ -2836,5 +2836,11 @@
     "code": "unsupportedSyntax",
     "line": 8,
     "swiftcAccepts": true
+  },
+  {
+    "file": "let-int-assigned-to-a-double-in-a-view-builder.swift",
+    "code": "typeMismatch",
+    "line": 6,
+    "swiftcAccepts": false
   }
 ]

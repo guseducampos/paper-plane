@@ -413,7 +413,12 @@ extension Resolver {
         if isBuildingChart {
             throw failure(.unsupportedSyntax, at: position(of: node), item: "declaration in chart content")
         }
+        let outerChecks = deferredChecks
+        deferredChecks = []
+        defer { deferredChecks = outerChecks + deferredChecks }
+        let start = solver.variableCount
         try variableDeclaration(node, into: &statements)
+        finishStatement(typeVariablesFrom: start)
         return true
     }
 
@@ -845,7 +850,7 @@ extension Resolver {
         if let known = valueProbeResults[key] { return known }
         let solverMark = solver.mark()
         let diagnosticCount = diagnostics.count
-        let checkCount = deferredChecks.count
+        let savedChecks = deferredChecks
         let functionCount = allFunctions.count
         let captures = currentFunction.captures
         let wasProbing = isProbingValues
@@ -853,7 +858,7 @@ extension Resolver {
         defer {
             solver.rollback(to: solverMark)
             diagnostics.removeSubrange(diagnosticCount...)
-            deferredChecks.removeSubrange(checkCount...)
+            deferredChecks = savedChecks
             allFunctions.removeSubrange(functionCount...)
             currentFunction.captures = captures
             isProbingValues = wasProbing
@@ -995,7 +1000,7 @@ extension Resolver {
     private func runValueProbe(_ syntax: ExprSyntax, rule: (type: String, root: ComputedRoot)) -> Bool {
         let solverMark = solver.mark()
         let diagnosticCount = diagnostics.count
-        let checkCount = deferredChecks.count
+        let savedChecks = deferredChecks
         let functionCount = allFunctions.count
         let captures = currentFunction.captures
         let wasProbing = isProbingValues
@@ -1003,7 +1008,7 @@ extension Resolver {
         defer {
             solver.rollback(to: solverMark)
             diagnostics.removeSubrange(diagnosticCount...)
-            deferredChecks.removeSubrange(checkCount...)
+            deferredChecks = savedChecks
             allFunctions.removeSubrange(functionCount...)
             currentFunction.captures = captures
             isProbingValues = wasProbing

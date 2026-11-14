@@ -2303,3 +2303,21 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
     _ = compileProgram(source: source)
     #expect(ContinuousClock.now - start < .seconds(5))
 }
+
+@Test func aClosureInsideAnOverloadTrialDoesNotBreakTheRollback() {
+    let source = """
+    import SwiftUI
+
+    func f(_ g: () -> Int) -> String { "\\(g())" }
+    func f(_ g: () -> String) -> String { g() }
+
+    struct ContentView: View {
+        var body: some View {
+            let x = 5
+            let label = f { let y = x; return y }
+            Text(label)
+        }
+    }
+    """
+    _ = compileProgram(source: source)
+}
