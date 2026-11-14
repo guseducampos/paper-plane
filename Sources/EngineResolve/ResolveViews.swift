@@ -1310,7 +1310,10 @@ extension Resolver {
     private func unknownStyle(_ candidates: [ViewAPI], _ values: [ViewCallArgument]) -> (code: DiagnosticCode, position: Int32, item: String, alternative: String)? {
         let styles = candidates.compactMap { api in api.parameters.first { $0.kind == .styleValue }?.valueType }
         guard let style = styles.first, styles.count == candidates.count, let names = swiftUIValues[style],
-              values.count == 1, let argument = values.first else {
+              values.count == 1, let argument = values.first, argument.label == nil, !argument.isTrailing else {
+            return nil
+        }
+        if case .valueMember(nil, let name) = argument.value, names.contains(unbackticked(name)) {
             return nil
         }
         let choices = names.map { ".\($0)" }.joined(separator: ", ")

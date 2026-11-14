@@ -466,7 +466,7 @@ public struct InterfaceReader {
             .mapValues { $0.sorted() }
         styleValues = declaredStyleValues
             .filter { used.contains($0.key) && values[$0.key] == nil }
-            .mapValues { $0.sorted() }
+            .mapValues { names in names.sorted { $0.replacingOccurrences(of: "`", with: "") < $1.replacingOccurrences(of: "`", with: "") } }
     }
 
     private mutating func collectValues(in declaration: DeclSyntax, prefix: String) {

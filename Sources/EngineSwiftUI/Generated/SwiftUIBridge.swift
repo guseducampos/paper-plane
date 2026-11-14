@@ -4893,10 +4893,10 @@ private func view706(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 @MainActor @inline(never)
 private func view707(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     switch node.int(1) ?? 0 {
-    case 1: return AnyView(renderView(node.view(0), tokens).toggleStyle(.automatic))
-    case 2: return AnyView(renderView(node.view(0), tokens).toggleStyle(.button))
-    case 3: return AnyView(renderView(node.view(0), tokens).toggleStyle(.checkbox))
-    default: return AnyView(renderView(node.view(0), tokens).toggleStyle(.`switch`))
+    case 1: return AnyView(renderView(node.view(0), tokens).toggleStyle(.button))
+    case 2: return AnyView(renderView(node.view(0), tokens).toggleStyle(.checkbox))
+    case 3: return AnyView(renderView(node.view(0), tokens).toggleStyle(.`switch`))
+    default: return AnyView(renderView(node.view(0), tokens).toggleStyle(.automatic))
     }
 }
 

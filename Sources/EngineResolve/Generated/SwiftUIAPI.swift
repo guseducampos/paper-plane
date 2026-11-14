@@ -115,7 +115,7 @@ let swiftUIValues: [String: [String]] = [
     "Text.TruncationMode": ["head", "middle", "tail"],
     "TextAlignment": ["center", "leading", "trailing"],
     "TextFieldStyle": ["automatic", "plain", "roundedBorder", "squareBorder"],
-    "ToggleStyle": ["switch", "automatic", "button", "checkbox"],
+    "ToggleStyle": ["automatic", "button", "checkbox", "switch"],
     "TypesettingLanguage": ["automatic"],
     "UnitPoint": ["bottom", "bottomLeading", "bottomTrailing", "center", "leading", "top", "topLeading", "topTrailing", "trailing", "zero"],
     "VerticalAlignment": ["bottom", "center", "firstTextBaseline", "lastTextBaseline", "top"],

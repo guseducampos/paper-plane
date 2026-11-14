@@ -2516,3 +2516,43 @@ func numberControlArgumentsBeyondTheLimitTrapOnTheFirstRender(declaration: Strin
     }
     #expect(trap.reason == "view argument is out of range")
 }
+
+@Test func anUnknownStyleIsNamedAtItsOwnPositionWithTheChoices() {
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        var body: some View {
+            Button("S") { }.buttonStyle(
+                .fancy
+            )
+        }
+    }
+    """
+    guard case .rejected(let diagnostics) = compileProgram(source: source) else {
+        Issue.record("expected a rejection")
+        return
+    }
+    let found = diagnostics.first { $0.item == "style .fancy" }
+    #expect(found?.line == 6)
+    #expect(found?.column == 13)
+    #expect(found?.alternative?.hasPrefix("use one of .accessoryBar") == true)
+}
+
+@Test func aWrongStyleLabelKeepsTheGeneralDiagnostic() {
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        var body: some View {
+            Button("S") { }.buttonStyle(style: .bordered)
+        }
+    }
+    """
+    guard case .rejected(let diagnostics) = compileProgram(source: source) else {
+        Issue.record("expected a rejection")
+        return
+    }
+    #expect(diagnostics.contains { $0.item == "buttonStyle arguments" })
+    #expect(!diagnostics.contains { $0.item.hasPrefix("style ") })
+}
