@@ -2962,5 +2962,11 @@
     "code": "unsupportedMember",
     "line": 10,
     "swiftcAccepts": false
+  },
+  {
+    "file": "line-limit-that-reserves-space.swift",
+    "code": "unsupportedType",
+    "line": 8,
+    "swiftcAccepts": true
   }
 ]

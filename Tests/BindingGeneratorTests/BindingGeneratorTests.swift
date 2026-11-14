@@ -150,6 +150,8 @@ func availableDeclarationsAreKept(attribute: String) {
     let found = entries("""
     extension View {
       public func gridCellColumns(_ count: Int) -> some View
+      public func lineLimit(_ limit: Int, reservesSpace: Bool) -> some View
+      public func lineLimit(_ limit: ClosedRange<Int>) -> some View
     }
     public struct Slider<Label> : View where Label : View {
       public init<V>(value: Binding<V>, in bounds: ClosedRange<V>, step: V.Stride = 1) where V : BinaryFloatingPoint, V.Stride : BinaryFloatingPoint
@@ -700,4 +702,15 @@ extension ChartContent where Self : VectorizedChartContent {
         "Stepper doubleBinding,doubleRange,double,viewBuilder",
         "Stepper intBinding,intRange,int,viewBuilder",
     ])
+}
+
+@Test func specializationKeepsOnlyTypesThatMeetEveryConstraint() {
+    let found = entries("""
+    public struct Stepper<Label> : View where Label : View {
+      public init<V>(value: Binding<V>, @ViewBuilder label: () -> Label) where V : Strideable, V.Stride : BinaryFloatingPoint
+      public init<V>(count: Binding<V>, @ViewBuilder label: () -> Label) where V : Strideable, V : Unknowable
+    }
+    """)
+    let shapes = found.map { "\($0.parameters.first?.label ?? "_") \($0.parameters.first?.kind.rawValue ?? "")" }.sorted()
+    #expect(shapes == ["count unsupportedConcrete", "value doubleBinding"])
 }

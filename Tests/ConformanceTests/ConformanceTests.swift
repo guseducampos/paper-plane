@@ -658,7 +658,6 @@ private func nested(_ name: String, _ depth: Int) -> String {
 private let extremeDrawLimit = Duration.seconds(3)
 
 private let extremeViewExpressions: [String] = [
-    "Text(\"a\").lineLimit(1000000000, reservesSpace: true)",
     "Text(\"a\").frame(width: 1e9, height: 1e9)",
     "Text(\"a\").opacity(-1).padding(-100000)",
     "ScrollView { LazyVStack(spacing: 1e9) { Text(\"a\"); Text(\"b\") } }.contentMargins(1e9)",
@@ -734,8 +733,8 @@ private let extremeViewExpressions: [String] = [
     "Stepper(value: $n) { Button(\"b\") { } }",
     "Slider(value: $v) { Toggle(\"c\", isOn: $on) }",
     "Button(action: { }) { Slider(value: $v) }",
-    "Text(\"a\").lineLimit(1_000_000_000...1_000_000_000)",
-    "Text(\"a\").lineLimit(-1_000_000_000...1_000_000_000)",
+    "TextField(\"a\", text: $s, axis: .vertical).lineLimit(1_000_000_000)",
+    "TextField(\"a\", text: $s, axis: .vertical).lineLimit(-1_000_000_000)",
     "Slider(value: $v, in: -1e9...1e9)",
     "Stepper(\"s\", value: $n, in: 1_000_000_000...1_000_000_000, step: 1_000_000_000)",
 ]
@@ -750,6 +749,7 @@ func extremeViewArgumentsDoNotCrash(expression: String) throws {
         @State private var n = 0
         @State private var v = 0.5
         @State private var on = false
+        @State private var s = ""
 
         var body: some View {
             \(expression)

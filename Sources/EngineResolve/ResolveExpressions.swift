@@ -740,7 +740,7 @@ extension Resolver {
               element.label == nil else {
             return nil
         }
-        return element.expression.as(SequenceExprSyntax.self)
+        return element.expression.as(SequenceExprSyntax.self) ?? parenthesizedSequence(element.expression)
     }
 
     private func methodValue(_ methods: [FunctionDecl], base: Expr, name: String, at: Int32) throws -> Expr? {

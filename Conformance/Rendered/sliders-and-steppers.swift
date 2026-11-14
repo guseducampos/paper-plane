@@ -30,7 +30,7 @@ struct ContentView: View {
                 Text("Level")
             }
             Text("A long line of text that may wrap onto more lines")
-                .lineLimit(1...2)
+                .lineLimit(2)
         }
         .padding()
         .frame(width: 320)

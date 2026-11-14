@@ -105,9 +105,14 @@ private let excludedViewTypes: Set<String> = [
     "TabView",
     "VSplitView",
 ]
-private let excludedInitializerLabels: [String: Set<String>] = [
-    "Slider": ["step"],
-]
+private func crashesTheHost(_ entry: APIEntry) -> Bool {
+    switch (entry.owner, entry.name) {
+    case ("Slider", "init"): entry.parameters.contains { $0.label == "step" }
+    case ("View", "lineLimit"): entry.parameters.contains { $0.label == "reservesSpace" || $0.kind == .intRange }
+    default: false
+    }
+}
+
 private let excludedModifierPrefixes = [
     "chartForegroundStyleScale",
     "chartSymbolSizeScale",
@@ -318,15 +323,20 @@ private func plottableGroup(of type: String, context: GenericContext) -> String?
     return context.requires(argument, "Plottable") ? argument : ""
 }
 
-private let numberSpecializations: [(conformance: String, types: [String])] = [
-    ("BinaryFloatingPoint", ["Double"]),
-    ("Strideable", ["Int", "Double"]),
+private let specializedConformances: Set<String> = ["BinaryFloatingPoint", "Strideable"]
+private let numberConformances: [(type: String, conformances: Set<String>)] = [
+    ("Int", ["Strideable", "Comparable", "Equatable", "Hashable", "Numeric", "SignedNumeric", "BinaryInteger", "SignedInteger", "FixedWidthInteger"]),
+    ("Double", ["Strideable", "Comparable", "Equatable", "Hashable", "Numeric", "SignedNumeric", "FloatingPoint", "BinaryFloatingPoint"]),
 ]
 
 private func specializations(of clause: GenericParameterClauseSyntax?, context: GenericContext) -> [[String: String]] {
     var result: [[String: String]] = [[:]]
     for name in clause?.parameters.map(\.name.text) ?? [] {
-        guard let types = numberSpecializations.first(where: { context.requires(name, $0.conformance) })?.types else { continue }
+        let required = Set(context.constraints[name] ?? [])
+        guard !required.isDisjoint(with: specializedConformances) else { continue }
+        let strideRequired = Set(context.constraints["\(name).Stride"] ?? [])
+        let types = numberConformances.filter { required.union(strideRequired).isSubset(of: $0.conformances) }.map(\.type)
+        guard !types.isEmpty else { continue }
         result = result.flatMap { partial in types.map { partial.merging([name: $0]) { $1 } } }
     }
     return result
@@ -789,8 +799,6 @@ public struct InterfaceReader {
               !hasEffects(node.signature.effectSpecifiers) else {
             return
         }
-        let labels = Set(node.signature.parameterClause.parameters.map(\.firstName.text))
-        guard labels.isDisjoint(with: excludedInitializerLabels[owner] ?? []) else { return }
         var local = context
         local.add(node.genericParameterClause)
         local.add(node.genericWhereClause)
@@ -844,6 +852,7 @@ public struct InterfaceReader {
         let callableNames = Set(entries.filter(\.isCallable).map { "\($0.owner).\($0.name)" })
         var seen = Set<String>()
         return entries
+            .filter { !crashesTheHost($0) }
             .filter { callableNames.contains("\($0.owner).\($0.name)") }
             .filter { entry in !excludedModifierPrefixes.contains { entry.owner == "View" && entry.name.hasPrefix($0) } }
             .sorted { $0.signature < $1.signature }

@@ -2488,3 +2488,31 @@ func anInvertedRangeArgumentTrapsLikeSwift(range: String) {
     #expect(trap.reason == "range requires lowerBound <= upperBound")
     #expect(trap.line == 9)
 }
+
+@Test(arguments: [
+    ("@State private var n = 2_000_000_000", "Stepper(\"s\", value: $n)"),
+    ("@State private var v = 0.0 / 0.0", "Slider(value: $v)"),
+    ("@State private var n = 0\n    let top = 1_000_000_000", "Stepper(\"s\", value: $n, in: 0...top + 1)"),
+])
+func numberControlArgumentsBeyondTheLimitTrapOnTheFirstRender(declaration: String, control: String) {
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        \(declaration)
+
+        var body: some View {
+            \(control)
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("the program was rejected")
+        return
+    }
+    guard case .trapped(let trap) = evaluateRootView(compiled).outcome else {
+        Issue.record("the value reached the bridge")
+        return
+    }
+    #expect(trap.reason == "view argument is out of range")
+}
