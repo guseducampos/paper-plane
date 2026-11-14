@@ -20,6 +20,7 @@ public indirect enum TypeRef: Hashable {
     case variable(TypeVariable)
     case view
     case stateBox(TypeRef)
+    case swiftUIValue(String)
 }
 
 public enum AccessRank: Int, Comparable, Sendable {

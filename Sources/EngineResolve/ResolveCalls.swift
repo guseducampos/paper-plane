@@ -256,6 +256,8 @@ extension Resolver {
                 return try method(methods, name: name, base: base, callArguments, at: at)
             }
             return try closureCall(try valueMember(name, base: base, at: at), callArguments, at: at)
+        case .swiftUIValue(let type):
+            return try firstClassValueMethod(node, receiver: base, type: type)
         case .array(let element):
             return try arrayMethod(name, base: base, element: element, callArguments, at: at)
         case .string:

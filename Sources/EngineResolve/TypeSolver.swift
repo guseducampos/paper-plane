@@ -168,6 +168,7 @@ final class TypeSolver {
         case .string: "String"
         case .void: "Void"
         case .view: "some View"
+        case .swiftUIValue(let name): name
         case .stateBox(let value): "Binding<\(describe(value))>"
         case .array(let element): "[\(describe(element))]"
         case .optional(let wrapped): "\(describe(wrapped))?"

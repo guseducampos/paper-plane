@@ -71,6 +71,7 @@ extension Resolver {
         }
         if let structure = structs[name] { return .structure(structure) }
         if let enumeration = enums[name] { return .enumeration(enumeration) }
+        if importsSwiftUI, firstClassValueTypes.contains(name) { return .swiftUIValue(name) }
         if knownUnsupportedTypes.contains(name) || (importsSwiftUI && swiftUIViewNames.contains(name))
             || (importsCharts && chartsTypeNames.contains(name)) {
             throw failure(.unsupportedType, at: at, item: "type \(name)")

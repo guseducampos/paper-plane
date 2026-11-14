@@ -1146,12 +1146,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "value-stored-in-a-property.swift",
-    "code": "unknownName",
-    "line": 4,
-    "swiftcAccepts": true
-  },
-  {
     "file": "value-array-of-edges.swift",
     "code": "ambiguous",
     "line": 5,
@@ -2526,12 +2520,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "computed-value-in-a-ternary.swift",
-    "code": "unknownName",
-    "line": 6,
-    "swiftcAccepts": true
-  },
-  {
     "file": "shape-view-chained-fill-and-stroke.swift",
     "code": "unsupportedMember",
     "line": 5,
@@ -2614,18 +2602,6 @@
     "code": "unsupportedMember",
     "line": 5,
     "swiftcAccepts": false
-  },
-  {
-    "file": "color-view-ternary.swift",
-    "code": "unsupportedSyntax",
-    "line": 6,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "color-view-in-parentheses.swift",
-    "code": "unsupportedSyntax",
-    "line": 5,
-    "swiftcAccepts": true
   },
   {
     "file": "view-helper-if-without-a-view-builder.swift",
@@ -3075,6 +3051,42 @@
     "file": "private-identifiable-with-a-private-id.swift",
     "code": "typeMismatch",
     "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "color-value-printed.swift",
+    "code": "unsupportedType",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "color-values-compared.swift",
+    "code": "typeMismatch",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "color-value-interpolated-in-text.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "font-member-that-is-a-color.swift",
+    "code": "unsupportedMember",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "font-value-passed-as-a-style.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "color-value-with-an-unknown-method.swift",
+    "code": "unsupportedMember",
+    "line": 7,
     "swiftcAccepts": false
   }
 ]

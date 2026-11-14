@@ -53,7 +53,7 @@ final class LayoutTable {
         switch program.resolved(type) {
         case .int, .double, .bool:
             .rawSlot
-        case .string, .array, .function, .view, .stateBox:
+        case .string, .array, .function, .view, .stateBox, .swiftUIValue:
             .refSlot
         case .void, .variable:
             .empty

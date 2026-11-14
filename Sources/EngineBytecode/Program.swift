@@ -84,6 +84,7 @@ public let forEachElementAPI = -5
 public let plottableViewAPI = -6
 public let unboundedNumberViewAPI = -8
 public let closedRangeViewAPI = -10
+public let staticValueViewAPI = -11
 
 public struct ViewLayout: Sendable, Equatable {
     public let api: Int

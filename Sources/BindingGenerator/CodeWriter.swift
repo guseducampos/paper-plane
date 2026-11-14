@@ -272,7 +272,11 @@ public func writeBridge(
         output += valueArgumentSwitch(type, hasStatics: values[type] != nil, computedType: computedType)
     }
     for type in computed.keys.sorted() {
-        output += "@MainActor\nfunc \(valueNodeFunction(type))(_ node: ViewNode, _ tokens: RenderContext) -> \(type)? {\n    switch node.api {\n"
+        output += "@MainActor\nfunc \(valueNodeFunction(type))(_ node: ViewNode, _ tokens: RenderContext) -> \(type)? {\n"
+        if values[type] != nil {
+            output += "    if let id = node.staticValue { return \(valueFunction(type))(id, tokens) }\n"
+        }
+        output += "    switch node.api {\n"
         for (index, _) in computed[type] ?? [] {
             output += "    case \(index): return value\(index)(node, tokens)\n"
         }

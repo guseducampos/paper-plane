@@ -66,6 +66,10 @@ public struct ViewNode: Sendable, Equatable {
         index < arguments.count ? arguments[index] : nil
     }
 
+    public var staticValue: Int? {
+        api == staticValueViewAPI ? int(0) : nil
+    }
+
     public func argumentValue(_ index: Int) -> ViewArgument? {
         argument(index)
     }

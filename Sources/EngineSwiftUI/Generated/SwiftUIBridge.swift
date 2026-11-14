@@ -1499,6 +1499,7 @@ func valueArgument_Visibility(_ argument: ViewArgument?, _ tokens: RenderContext
 
 @MainActor
 func valueNode_Angle(_ node: ViewNode, _ tokens: RenderContext) -> Angle? {
+    if let id = node.staticValue { return value_Angle(id, tokens) }
     switch node.api {
     case 0: return value0(node, tokens)
     case 1: return value1(node, tokens)
@@ -1511,6 +1512,7 @@ func valueNode_Angle(_ node: ViewNode, _ tokens: RenderContext) -> Angle? {
 
 @MainActor
 func valueNode_Color(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
+    if let id = node.staticValue { return value_Color(id, tokens) }
     switch node.api {
     case 84: return value84(node, tokens)
     case 86: return value86(node, tokens)
@@ -1524,6 +1526,7 @@ func valueNode_Color(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
 
 @MainActor
 func valueNode_Font(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
+    if let id = node.staticValue { return value_Font(id, tokens) }
     switch node.api {
     case 117: return value117(node, tokens)
     case 118: return value118(node, tokens)

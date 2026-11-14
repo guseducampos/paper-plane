@@ -50,6 +50,9 @@ extension Resolver {
         if chain == nil, spineHasOptionalChain(syntax) {
             return try withOptionalChain(syntax, expected: expected)
         }
+        if let value = try firstClassValue(syntax, expected: expected) {
+            return value
+        }
         let at = position(of: syntax)
         switch syntax.as(ExprSyntaxEnum.self) {
         case .integerLiteralExpr(let node):

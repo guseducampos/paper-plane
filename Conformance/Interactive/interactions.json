@@ -444,5 +444,12 @@
       1,
       0
     ]
+  },
+  {
+    "file": "state-color-changed-by-a-button.swift",
+    "steps": [
+      0,
+      0
+    ]
   }
 ]

@@ -647,6 +647,10 @@ extension Resolver {
             let color = try valueExpressionNode(syntax, type: "Color", root: .qualified)
             return (Expr(.view(api: colorViewAPI, arguments: [color]), type: .view, position: at), "Color")
         }
+        if isColorValueView(syntax) {
+            let color = try expression(syntax)
+            return (Expr(.view(api: colorViewAPI, arguments: [color]), type: .view, position: at), "Color")
+        }
         if isViewHelperReference(syntax), let helper = try viewHelperCall(syntax) {
             if isInsideButton, let function = helperFunction(of: helper) {
                 helpersInsideButtons.append((function, at))
@@ -1031,6 +1035,69 @@ extension Resolver {
         return probeValueExpression(syntax, parameter: ViewAPIParameter(label: nil, kind: .value, hasDefault: false, valueType: colorStyleType, group: nil))
     }
 
+    func firstClassValue(_ syntax: ExprSyntax, expected: TypeRef?) throws -> Expr? {
+        guard importsSwiftUI, let type = firstClassValueType(of: syntax, expected: expected) else { return nil }
+        return firstClassValue(try valueExpressionNode(syntax, type: type, root: .any), type: type)
+    }
+
+    func firstClassValueMethod(_ member: MemberAccessExprSyntax, receiver: Expr, type: String) throws -> Expr {
+        let name = member.declName.baseName.text
+        let item = "\(type).\(name) arguments"
+        guard let call = member.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == ExprSyntax(member).id else {
+            throw failure(.unsupportedMember, at: position(of: member), item: "\(type).\(name)")
+        }
+        let candidates = importedAPIs("\(type).\(name)").filter { $0.valueType == type && $0.hasReceiver }
+        return firstClassValue(try valueCall(call, candidates, receiver: receiver, item: item), type: type)
+    }
+
+    private func firstClassValue(_ value: Expr, type: String) -> Expr {
+        if case .integerLiteral = value.kind {
+            return Expr(.view(api: staticValueAPI, arguments: [value]), type: .swiftUIValue(type), position: value.position)
+        }
+        return Expr(value.kind, type: .swiftUIValue(type), position: value.position)
+    }
+
+    private func firstClassValueType(of syntax: ExprSyntax, expected: TypeRef?) -> String? {
+        switch valueRoot(of: syntax) {
+        case .implicit?:
+            var type = expected.map { solver.shallow($0) }
+            while case .optional(let wrapped)? = type {
+                type = solver.shallow(wrapped)
+            }
+            guard case .swiftUIValue(let name)? = type else { return nil }
+            return name
+        case .named(let name)?:
+            return firstClassValueTypes.contains(name) && isUnshadowedTypeName(name) ? name : nil
+        case nil:
+            return nil
+        }
+    }
+
+    private func valueRoot(of syntax: ExprSyntax) -> ValueRoot? {
+        var current = syntax
+        while true {
+            if let call = current.as(FunctionCallExprSyntax.self) {
+                current = call.calledExpression
+            } else if let member = current.as(MemberAccessExprSyntax.self) {
+                guard let base = member.base else { return .implicit }
+                current = base
+            } else if let reference = current.as(DeclReferenceExprSyntax.self) {
+                return .named(reference.baseName.text)
+            } else {
+                return nil
+            }
+        }
+    }
+
+    private func isColorValueView(_ syntax: ExprSyntax) -> Bool {
+        guard importsSwiftUI, !syntax.is(FunctionCallExprSyntax.self) else { return false }
+        return probes {
+            let value = try expression(syntax)
+            guard solver.shallow(value.type) == .swiftUIValue("Color") else { throw ResolveAbort() }
+            return value
+        }
+    }
+
     private func isUnshadowedTypeName(_ name: String) -> Bool {
         lookup(name) == nil && structs[name] == nil && enums[name] == nil && globalFunctions[name] == nil
     }
@@ -1052,6 +1119,10 @@ extension Resolver {
             return root.as(DeclReferenceExprSyntax.self).map { isComputedValueTypeName($0.baseName.text) } == true
         }
         return isValueExpressionShape(base)
+    }
+
+    private func accepts(_ valueType: String?, _ type: String) -> Bool {
+        valueType == type || (type == "Color" && isShapeStyle(valueType))
     }
 
     private func isComputedValueTypeName(_ name: String) -> Bool {
@@ -1298,6 +1369,9 @@ extension Resolver {
             return probeShape(syntax) ? 2 : nil
         case (.value, .valueExpression(let syntax)):
             return probeValueExpression(syntax, parameter: parameter) ? 2 : nil
+        case (.value, .resolved(let value)):
+            guard case .swiftUIValue(let type) = solver.shallow(value.type) else { return nil }
+            return accepts(parameter.valueType, type) ? 2 : nil
         case (.cgFloat, .unboundedNumber), (.double, .unboundedNumber):
             return parameter.label.map(unboundedParameterLabels.contains) == true ? 2 : nil
         case (.unsupportedBuilder, .closure): return 0
@@ -1721,6 +1795,8 @@ extension Resolver {
                 return part
             case .string:
                 return Expr(.view(api: stringPartAPI, arguments: [part]), type: .view, position: at)
+            case .swiftUIValue:
+                throw failure(.unsupportedSyntax, at: at, item: "interpolation of \(solver.describe(part.type)) in a view")
             case .view, .function, .void, .stateBox, .variable:
                 throw failure(.unsupportedSyntax, at: at, item: "interpolation of \(solver.describe(part.type)) in a view", alternative: "use String(value)")
             case .bool, .array, .optional, .structure, .enumeration:
@@ -1753,6 +1829,13 @@ private let plottableAPI = -6
 private let closedRangeAPI = -10
 private let unboundedNumberAPI = -8
 private let colorViewAPI = -9
+private let staticValueAPI = -11
+let firstClassValueTypes: Set<String> = ["Angle", "Color", "Font"]
+
+enum ValueRoot {
+    case implicit
+    case named(String)
+}
 private let computedValueTypes = Set(swiftUIEntries.compactMap(\.valueType))
 
 struct ValueProbeKey: Hashable {

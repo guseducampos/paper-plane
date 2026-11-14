@@ -330,7 +330,7 @@ final class Resolver {
                     .unsupportedType,
                     at: position,
                     item: "printing \(solver.describe(type))",
-                    alternative: "print its fields"
+                    alternative: isSwiftUIValue(type) ? nil : "print its fields"
                 )
             }
         case .numericArgument(let type, let item, let position):
@@ -417,6 +417,11 @@ final class Resolver {
         case .enumeration(let declaration): !declaration.hasPayloads
         default: false
         }
+    }
+
+    private func isSwiftUIValue(_ type: TypeRef) -> Bool {
+        if case .swiftUIValue = solver.shallow(type) { return true }
+        return false
     }
 
     private func isDescribable(_ type: TypeRef) -> Bool {
