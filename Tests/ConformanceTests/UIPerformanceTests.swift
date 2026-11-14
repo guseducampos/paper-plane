@@ -369,6 +369,60 @@ func anEventThatChangesNothingDoesNotNotify() async throws {
     #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
+@MainActor
+private func liveModel(for source: String) -> (ProgramSession, ProgramModel, action: Int)? {
+    guard case .compiled(let compiled) = compileProgram(source: source) else { return nil }
+    let session = ProgramSession(compiled)
+    guard case .rendered(let first) = session.outcome, let action = EngineControls.actionID(at: 0, in: first) else {
+        _ = session.close()
+        return nil
+    }
+    let model = ProgramModel(node: first) { events in
+        if case .rendered(let view) = await session.handle(events) { return view }
+        return nil
+    }
+    return (session, model, action)
+}
+
+private let counterProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var count = 0
+
+    var body: some View {
+        Button("Count \\(count)") { count += 1 }
+    }
+}
+"""
+
+@MainActor
+@Test("A quick action that arrives while idle has drawn its tree when perform returns")
+func aQuickActionFinishesInsideItsEvent() async throws {
+    guard #available(macOS 26.0, *) else { return }
+    let (session, model, action) = try #require(liveModel(for: counterProgram))
+    let before = model.node
+    model.perform(action)
+    #expect(model.isIdle)
+    #expect(model.node != before)
+    #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@MainActor
+@Test("A long action still returns to the run loop within a slice")
+func aLongActionStillReturnsWithinASlice() async throws {
+    let source = try String(contentsOf: ConformanceLayout.repositoryRoot.appending(path: "Benchmarks/ui-long-action.swift"), encoding: .utf8)
+    let (session, model, action) = try #require(liveModel(for: source))
+    let start = ContinuousClock.now
+    model.perform(action)
+    let returned = start.duration(to: .now)
+    #expect(!model.isIdle)
+    #expect(returned < .milliseconds(100))
+    try await waitForIdle(model)
+    #expect(model.isIdle)
+    #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
 let clearedFieldProgram = """
 import SwiftUI
 

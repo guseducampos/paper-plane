@@ -178,7 +178,10 @@ public final class ProgramModel: ObservableObject {
     }
 
     public func perform(_ action: Int) {
-        enqueue(.action(action))
+        pendingEvents.append(.action(action))
+        guard isIdle else { return }
+        isIdle = false
+        drainStartingNow()
     }
 
     public func write(_ binding: Int, _ value: ViewArgument) {
@@ -212,6 +215,14 @@ public final class ProgramModel: ObservableObject {
         guard isIdle else { return }
         isIdle = false
         Task { await drain() }
+    }
+
+    private func drainStartingNow() {
+        if #available(macOS 26.0, iOS 26.0, *) {
+            Task.immediate { await self.drain() }
+        } else {
+            Task { await drain() }
+        }
     }
 
     private func drain() async {
