@@ -1223,7 +1223,7 @@ extension Resolver {
         case (.value, .valueChoice):
             return scoreChoice(parameter, unifiedStyle(value, valueType: parameter.valueType) ?? value)
         case (.styleValue, .valueMember(nil, let name)):
-            return valueIndex(parameter, base: nil, name: name) != nil ? 3 : nil
+            return valueIndex(parameter, base: nil, name: unbackticked(name)) != nil ? 3 : nil
         case (.value, .valueMember(let base, let name)):
             if valueIndex(parameter, base: base, name: name) != nil { return 3 }
             return parameter.valueType == shapeStyleColorType && base == nil ? 0 : nil
@@ -1299,9 +1299,22 @@ extension Resolver {
 
     private func select(_ candidates: [ViewAPI], _ values: [ViewCallArgument], item: String, at: Int32) throws -> ViewAPI {
         guard let api = bestMatch(candidates, values) else {
+            if let unknown = unknownStyle(candidates, values) {
+                throw failure(unknown.code, at: unknown.position, item: unknown.item, alternative: unknown.alternative)
+            }
             throw failure(.unsupportedMember, at: at, item: item)
         }
         return api
+    }
+
+    private func unknownStyle(_ candidates: [ViewAPI], _ values: [ViewCallArgument]) -> (code: DiagnosticCode, position: Int32, item: String, alternative: String)? {
+        let styles = candidates.compactMap { api in api.parameters.first { $0.kind == .styleValue }?.valueType }
+        guard let style = styles.first, styles.count == candidates.count, let names = swiftUIValues[style],
+              values.count == 1, let argument = values.first else {
+            return nil
+        }
+        let choices = names.map { ".\($0)" }.joined(separator: ", ")
+        return (.unsupportedMember, position(of: argument.syntax), "style \(text(of: argument.syntax))", "use one of \(choices)")
     }
 
     private func view(_ api: ViewAPI, receiver: Expr?, _ values: [ViewCallArgument], at: Int32) throws -> Expr {
@@ -1482,7 +1495,7 @@ extension Resolver {
             }
             return try valueExpressionNode(syntax, type: rule.type, root: rule.root)
         case .valueMember(nil, let name) where kind == .styleValue:
-            guard let index = valueIndex(parameter, base: nil, name: name) else {
+            guard let index = valueIndex(parameter, base: nil, name: unbackticked(name)) else {
                 throw failure(.unsupportedMember, at: at, item: "style \(name)")
             }
             return Expr(.integerLiteral(index, Double(index)), type: .int, position: at)
@@ -1646,6 +1659,10 @@ extension Resolver {
             }
         }
         return Expr(.view(api: interpolationAPI, arguments: arguments), type: .view, position: at)
+    }
+
+    private func unbackticked(_ name: String) -> String {
+        name.count > 2 && name.hasPrefix("`") && name.hasSuffix("`") ? String(name.dropFirst().dropLast()) : name
     }
 
     private func scalarType(_ kind: ViewParameterKind) -> TypeRef {

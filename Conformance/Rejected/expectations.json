@@ -3012,15 +3012,9 @@
     "swiftcAccepts": true
   },
   {
-    "file": "toggle-style-with-a-backticked-name.swift",
-    "code": "unsupportedMember",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
     "file": "form-style-grouped.swift",
     "code": "unsupportedMember",
-    "line": 5,
+    "line": 8,
     "swiftcAccepts": true
   }
 ]

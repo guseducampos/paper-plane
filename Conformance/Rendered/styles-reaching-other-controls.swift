@@ -15,6 +15,17 @@ struct Controls: View {
     }
 }
 
+struct Plain: View {
+    @State private var on = true
+
+    var body: some View {
+        HStack {
+            Toggle("T", isOn: $on)
+            Label("L", systemImage: "star")
+        }
+    }
+}
+
 struct ContentView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -25,7 +36,8 @@ struct ContentView: View {
             Controls().buttonStyle(.link)
             Controls().buttonStyle(.accessoryBar)
             Controls().buttonStyle(.accessoryBarAction)
-            Controls().toggleStyle(.switch).labelStyle(.iconOnly)
+            Plain().toggleStyle(.switch).labelStyle(.iconOnly)
+            Plain().toggleStyle(.checkbox).labelStyle(.titleOnly)
         }
         .padding()
     }

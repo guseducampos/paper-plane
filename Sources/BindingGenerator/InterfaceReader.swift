@@ -893,7 +893,9 @@ public struct InterfaceReader {
     private func hasBridgeableStyles(_ entry: APIEntry) -> Bool {
         let styles = entry.parameters.filter { $0.kind == .styleValue }
         guard let style = styles.first else { return true }
-        return styles.count == 1 && style.defaultText == nil && !(declaredStyleValues[style.valueType ?? ""] ?? []).isEmpty
+        let protocolName = style.valueType ?? ""
+        return styles.count == 1 && style.defaultText == nil && declaredValues[protocolName] == nil
+            && !(declaredStyleValues[protocolName] ?? []).isEmpty
     }
 
     private mutating func uniqueSortedEntries() -> [APIEntry] {

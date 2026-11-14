@@ -775,3 +775,37 @@ extension ChartContent where Self : VectorizedChartContent {
     """], modules: ["SwiftUI"])
     #expect(reader.styleValues == ["FormStyle": ["columns"]])
 }
+
+@Test func onlySwiftUIStyleProtocolsWithoutDefaultsOrCollisionsAreBridged() {
+    var reader = InterfaceReader()
+    reader.read(["""
+    public protocol MenuStyle {}
+    public protocol FooStyle {}
+    public struct Label<Title> : View where Title : View {
+      public init<F>(_ title: String, value: Int, format: F) where F : FormatStyle
+      public init(_ title: String)
+    }
+    extension View {
+      public func menuStyle<S>(_ style: S = .button) -> some View where S : MenuStyle
+      public func fooStyle<S>(_ style: S) -> some View where S : FooStyle
+    }
+    extension MenuStyle where Self == ButtonMenuStyle {
+      public static var button: ButtonMenuStyle { get }
+    }
+    extension FooStyle {
+      public static var a: FooStyle { get }
+    }
+    extension FooStyle where Self == BarFooStyle {
+      public static var b: BarFooStyle { get }
+    }
+    """, """
+    public protocol FormatStyle {}
+    extension FormatStyle where Self == Date.FormatStyle {
+      public static var dateTime: Date.FormatStyle { get }
+    }
+    """], modules: ["SwiftUI", "Foundation"])
+    #expect(!reader.entries.contains { $0.name == "menuStyle" || $0.name == "fooStyle" })
+    let format = reader.entries.first { $0.parameters.contains { $0.label == "format" } }
+    #expect(format?.parameters.last?.kind == .unsupportedGeneric)
+    #expect(reader.styleValues["FormatStyle"] == nil)
+}
