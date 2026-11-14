@@ -12,6 +12,12 @@ struct DeclaredConformances {
     var unsupported: [String] = []
     var misplacedRawType: String?
     var firstIsUnsupported = false
+    var repeated: [String] = []
+}
+
+enum RawValue: Hashable {
+    case integer(Int)
+    case string(String)
 }
 
 struct EquatableDeclaration {
@@ -22,8 +28,13 @@ struct EquatableDeclaration {
 extension Resolver {
     func declaredConformances(_ inheritance: InheritanceClauseSyntax?, declaredTypes: Set<String>, isEnum: Bool) -> DeclaredConformances {
         var found = DeclaredConformances()
+        var seen: Set<String> = []
         for (index, inherited) in (inheritance?.inheritedTypes ?? []).enumerated() {
             let name = text(of: inherited.type)
+            guard seen.insert(name).inserted else {
+                found.repeated.append(name)
+                continue
+            }
             guard !declaredTypes.contains(name) else {
                 found.unsupported.append(name)
                 continue
@@ -46,6 +57,9 @@ extension Resolver {
     }
 
     func reportUnsupportedConformances(_ conformances: DeclaredConformances, at position: Int32) {
+        for name in conformances.repeated {
+            report(.typeMismatch, at: position, item: "duplicate inheritance from '\(name)'")
+        }
         if let name = conformances.misplacedRawType {
             report(.typeMismatch, at: position, item: "raw type '\(name)' must appear first in the enum inheritance clause")
         }
@@ -93,58 +107,76 @@ extension Resolver {
             return
         }
         var values: [Expr] = []
-        var seen: Set<String> = []
-        var nextInteger = 0
+        var seen: Set<RawValue> = []
+        var nextInteger: Int? = 0
         for (element, enumCase) in elements {
             let at = position(of: element)
             if !enumCase.payload.isEmpty {
                 report(.typeMismatch, at: at, item: "enum with raw type cannot have cases with arguments")
                 return
             }
-            guard let value = rawValue(of: element, type: rawType, next: nextInteger, at: at) else { return }
-            switch value.kind {
-            case .integerLiteral(let number?, _):
-                nextInteger = number &+ 1
-                if !seen.insert(String(number)).inserted {
-                    report(.typeMismatch, at: at, item: "raw value for enum case \(element.name.text) is not unique")
-                    return
-                }
-            case .stringLiteral(let string):
-                if !seen.insert(string).inserted {
-                    report(.typeMismatch, at: at, item: "raw value for enum case \(element.name.text) is not unique")
-                    return
-                }
-            default:
+            guard let value = rawValue(of: element, type: rawType, next: nextInteger, at: at) else {
+                registerPlaceholderRawValues(of: enumeration, type: rawType)
                 return
             }
-            values.append(value)
+            guard seen.insert(value).inserted else {
+                report(.typeMismatch, at: at, item: "raw value for enum case \(element.name.text) is not unique")
+                registerPlaceholderRawValues(of: enumeration, type: rawType)
+                return
+            }
+            switch value {
+            case .integer(let number):
+                nextInteger = number == Int.max ? nil : number + 1
+                values.append(Expr(.integerLiteral(number, Double(number)), type: .int, position: at))
+            case .string(let string):
+                values.append(Expr(.stringLiteral(string), type: .string, position: at))
+            }
         }
         let getter = caseSwitchFunction(named: "rawValue", of: enumeration, result: rawType, values: values)
+        synthesizedRawValues.insert(ObjectIdentifier(getter))
         members[ObjectIdentifier(enumeration)]?.computed["rawValue"] = getter
     }
 
-    private func rawValue(of element: EnumCaseElementSyntax, type: TypeRef, next: Int, at: Int32) -> Expr? {
+    private func registerPlaceholderRawValues(of enumeration: EnumDecl, type: TypeRef) {
+        let placeholder = Expr(type == .string ? .stringLiteral("") : .integerLiteral(0, 0), type: type, position: 0)
+        let values = enumeration.cases.map { _ in placeholder }
+        let getter = caseSwitchFunction(named: "rawValue", of: enumeration, result: type, values: values)
+        synthesizedRawValues.insert(ObjectIdentifier(getter))
+        members[ObjectIdentifier(enumeration)]?.computed["rawValue"] = getter
+    }
+
+    private func rawValue(of element: EnumCaseElementSyntax, type: TypeRef, next: Int?, at: Int32) -> RawValue? {
         guard let syntax = element.rawValue?.value else {
-            if type == .string {
-                return Expr(.stringLiteral(unbacktickedName(element.name.text)), type: .string, position: at)
+            if type == .string { return .string(unbacktickedName(element.name.text)) }
+            guard let next else {
+                report(.typeMismatch, at: at, item: "implicit raw value of enum case \(element.name.text) overflows Int")
+                return nil
             }
-            return Expr(.integerLiteral(next, Double(next)), type: .int, position: at)
+            return .integer(next)
         }
-        let literal: Expr
-        do {
-            literal = try expression(syntax, expected: type)
-        } catch {
+        guard isRawValueLiteral(syntax), let literal = try? expression(syntax, expected: type) else {
+            report(.typeMismatch, at: position(of: syntax), item: "raw value \(text(of: syntax)) must be \(type == .int ? "an Int" : "a String") literal")
             return nil
         }
         switch (literal.kind, type) {
-        case (.stringLiteral, .string):
-            return Expr(literal.kind, type: .string, position: at)
+        case (.stringLiteral(let string), .string):
+            return .string(string)
         case (.integerLiteral(let number?, _), .int):
-            return Expr(.integerLiteral(number, Double(number)), type: .int, position: at)
+            return .integer(number)
         default:
-            report(.typeMismatch, at: position(of: syntax), item: "raw value \(text(of: syntax)) must be a \(solver.describe(type)) literal")
+            report(.typeMismatch, at: position(of: syntax), item: "raw value \(text(of: syntax)) must be \(type == .int ? "an Int" : "a String") literal")
             return nil
         }
+    }
+
+    private func isRawValueLiteral(_ syntax: ExprSyntax) -> Bool {
+        if let string = syntax.as(StringLiteralExprSyntax.self) {
+            return !string.segments.contains { $0.is(ExpressionSegmentSyntax.self) }
+        }
+        if let prefix = syntax.as(PrefixOperatorExprSyntax.self), prefix.operator.text == "-" {
+            return prefix.expression.is(IntegerLiteralExprSyntax.self)
+        }
+        return syntax.is(IntegerLiteralExprSyntax.self)
     }
 
     private func unbacktickedName(_ name: String) -> String {
@@ -192,7 +224,23 @@ extension Resolver {
             if let at = identifiableEnums[identifier] {
                 checkIdentifiableEnum(enumeration, at: at)
             }
+            checkDeclaredRawValue(of: enumeration)
         }
+    }
+
+    private func checkDeclaredRawValue(of enumeration: EnumDecl) {
+        let identifier = ObjectIdentifier(enumeration)
+        guard let rawType = enumRawTypes[identifier], let getter = members[identifier]?.computed["rawValue"],
+              !synthesizedRawValues.contains(ObjectIdentifier(getter)), !solver.isPoisoned(getter.result),
+              solver.shallow(getter.result) != rawType else {
+            return
+        }
+        report(
+            .unsupportedSyntax,
+            at: getter.position,
+            item: "rawValue of type \(solver.describe(getter.result)) beside the raw type \(solver.describe(rawType))",
+            alternative: "declare rawValue as \(solver.describe(rawType)), or give the property another name"
+        )
     }
 
     private func checkIdentifiableEnum(_ enumeration: EnumDecl, at: Int32) {
@@ -212,9 +260,7 @@ extension Resolver {
     }
 
     private func getterAccessRank(_ getter: FunctionDecl) -> AccessRank {
-        if getter.isPrivate { return .private }
-        if getter.isBelowInternalAccess { return .fileprivate }
-        return .internal
+        computedAccess[ObjectIdentifier(getter)] ?? .internal
     }
 
     func checkEquatableConformances() {

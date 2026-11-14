@@ -86,6 +86,8 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - An optional annotation on an optional binding, as in `if let y: Double? = [3].first`, where Swift promotes the value to a double optional.
 - `==` on structs and on enums with payloads that declare `Equatable`, `init?(rawValue:)`, `Double` and other raw types, and protocols other than `View`, `Identifiable`, `Equatable`, `Hashable` and `CaseIterable`, such as `Codable` and `Comparable`.
 - An `Identifiable` enum whose `id` is the enum itself, as in `var id: Self { self }`.
+- `ForEach` over enum cases by `\.self` identifies each row by the case's index. SwiftUI also uses a row's id as its implicit `tag`, so once `Picker` or another selection takes an enum, the id has to stay comparable with the selection.
+- Reading a property of a `Color`, `Font` or `Angle` value, such as `turn.degrees`, and operators on them, such as `Angle + Angle`.
 - A stored property whose type is less visible than the property, such as an internal `let items: [Item]` of a `fileprivate struct Item`, is accepted, though Swift requires the property to be no more visible than its type.
 - A `public` view struct whose `body` is internal is accepted, though Swift requires `body` to be public.
 - `ForEach` with `$0`, over bindings such as `ForEach($items)`, with ids other than `Int`, `String` or a case of an enum without payloads, with a key path longer than one step, over a non-literal range without `id:`, and `onDelete` or `onMove`.

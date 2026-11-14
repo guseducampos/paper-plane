@@ -700,7 +700,8 @@ extension Resolver {
     private func missingIDAlternative(_ type: TypeRef, name: String) -> String {
         switch solver.shallow(type) {
         case .structure: "add id: \\.field, or make the type Identifiable"
-        case .enumeration: "loop over the indices: \(name)(values.indices, id: \\.self)"
+        case .enumeration(let enumeration) where !enumeration.hasPayloads: "add id: \\.self"
+        case .enumeration, .swiftUIValue: "loop over the indices: \(name)(values.indices, id: \\.self)"
         default: "add id: \\.self"
         }
     }
@@ -1093,6 +1094,12 @@ extension Resolver {
         return length
     }
 
+    private func isProgramValueCall(_ syntax: ExprSyntax) -> Bool {
+        guard case .named(let name)? = valueRoot(of: syntax) else { return false }
+        if let structure = structs[name], lookup(name) == nil { return viewStructs[ObjectIdentifier(structure)] == nil }
+        return lookup(name) != nil || globalFunctions[name] != nil
+    }
+
     private func isColorMethodCall(_ syntax: ExprSyntax) -> Bool {
         guard let call = syntax.as(FunctionCallExprSyntax.self), let callee = call.calledExpression.as(MemberAccessExprSyntax.self),
               callee.base != nil else {
@@ -1118,7 +1125,9 @@ extension Resolver {
     }
 
     private func isColorValueView(_ syntax: ExprSyntax) -> Bool {
-        guard importsSwiftUI, !syntax.is(FunctionCallExprSyntax.self) || isColorMethodCall(syntax) else { return false }
+        guard importsSwiftUI, !syntax.is(FunctionCallExprSyntax.self) || isColorMethodCall(syntax) || isProgramValueCall(syntax) else {
+            return false
+        }
         return probes {
             let value = try expression(syntax)
             guard solver.shallow(value.type) == .swiftUIValue("Color") else { throw ResolveAbort() }

@@ -588,6 +588,10 @@ extension Resolver {
 
     private func ternary(_ condition: FoldedExpr, _ then: ExprSyntax, _ otherwise: FoldedExpr, expected: TypeRef?) throws -> Expr {
         let test = try coerceResolved(try resolveFolded(condition, expected: .bool), to: .bool, at: condition.position(using: self))
+        if expected == nil, isImplicitMemberChain(then), case .leaf(let other) = otherwise, !isImplicitMemberChain(other) {
+            let second = try expression(other)
+            return try ternary(test: test, then, .leaf(other), resolvedOtherwise: second)
+        }
         let first = try expression(then, expected: expected)
         let second = try resolveFolded(otherwise, expected: expected ?? first.type)
         let at = position(of: then)
@@ -602,6 +606,26 @@ extension Resolver {
         }
         let right = try coerceResolved(second, to: first.type, at: otherwise.position(using: self))
         return Expr(.ternary(test, first, right), type: first.type, position: at)
+    }
+
+    private func ternary(test: Expr, _ then: ExprSyntax, _ otherwise: FoldedExpr, resolvedOtherwise second: Expr) throws -> Expr {
+        let first = try expression(then, expected: second.type)
+        let left = try coerceResolved(first, to: second.type, at: position(of: then))
+        return Expr(.ternary(test, left, second), type: second.type, position: position(of: then))
+    }
+
+    private func isImplicitMemberChain(_ syntax: ExprSyntax) -> Bool {
+        var current = syntax
+        while true {
+            if let call = current.as(FunctionCallExprSyntax.self) {
+                current = call.calledExpression
+            } else if let member = current.as(MemberAccessExprSyntax.self) {
+                guard let base = member.base else { return true }
+                current = base
+            } else {
+                return false
+            }
+        }
     }
 
     private func prefixOperator(_ node: PrefixOperatorExprSyntax, expected: TypeRef?) throws -> Expr {

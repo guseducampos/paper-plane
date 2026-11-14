@@ -30,7 +30,7 @@ extension Resolver {
                 let conformsToView = conformances.view
                 let conformsToIdentifiable = conformances.identifiable
                 rejectUnsupportedModifiers(node.modifiers, allowing: [])
-                rejectNominalFeatures(node.genericParameterClause, nil, node.attributes, position(of: node))
+                rejectNominalFeatures(node.genericParameterClause, node.attributes, position(of: node))
                 reportUnsupportedConformances(conformances, at: position(of: node))
                 rejectDuplicateType(name, at: position(of: node))
                 let structure = StructDecl(name: name)
@@ -48,7 +48,7 @@ extension Resolver {
                 let name = node.name.text
                 let conformances = declaredConformances(node.inheritanceClause, declaredTypes: declaredTypes, isEnum: true)
                 rejectUnsupportedModifiers(node.modifiers, allowing: [])
-                rejectNominalFeatures(node.genericParameterClause, nil, node.attributes, position(of: node))
+                rejectNominalFeatures(node.genericParameterClause, node.attributes, position(of: node))
                 reportUnsupportedConformances(conformances, at: position(of: node))
                 rejectDuplicateType(name, at: position(of: node))
                 let enumeration = EnumDecl(name: name)
@@ -80,15 +80,11 @@ extension Resolver {
 
     private func rejectNominalFeatures(
         _ generics: GenericParameterClauseSyntax?,
-        _ inheritance: InheritanceClauseSyntax?,
         _ attributes: AttributeListSyntax,
         _ position: Int32
     ) {
         if generics != nil {
             report(.unsupportedSyntax, at: position, item: "generic type declaration")
-        }
-        if let inheritance {
-            report(.unsupportedSyntax, at: position, item: "conformance \(text(of: inheritance))")
         }
         if !attributes.isEmpty {
             report(.unsupportedSyntax, at: position, item: "attribute \(text(of: attributes))")
@@ -566,6 +562,7 @@ extension Resolver {
         }
         let function = FunctionDecl(name: identifier.identifier.text, position: at)
         applyAccess(modifiers, to: function)
+        computedAccess[ObjectIdentifier(function)] = accessRank(modifiers)
         rejectRepeatedProperty(function.name, owner: owner, at: at)
         if binding.initializer != nil {
             report(.unsupportedSyntax, at: at, item: "computed property with an initial value")
@@ -608,6 +605,7 @@ extension Resolver {
     }
 
     private func rejectRepeatedProperty(_ name: String, owner: TypeRef, at: Int32) {
+        if let existing = membersTable(of: owner)?.computed[name], synthesizedRawValues.contains(ObjectIdentifier(existing)) { return }
         let repeatsMethod = membersTable(of: owner)?.methods[name]?.contains { $0.parameters.isEmpty } == true
         if repeatsMethod || hasProperty(name, owner: owner) || clashesWithStateStorage(name, owner: owner) {
             report(.ambiguous, at: at, item: "invalid redeclaration of '\(name)'")

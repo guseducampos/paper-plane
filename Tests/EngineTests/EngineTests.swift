@@ -2587,7 +2587,8 @@ func aFailedIdentifiableConformanceGivesOneDiagnosticForEach(declaration: String
 
 @Test(arguments: [
     ("struct Item {\n    let id: Int\n}", "[Item(id: 1)]", "add id: \\.field, or make the type Identifiable"),
-    ("enum Shade {\n    case light\n}", "[Shade.light]", "loop over the indices: List(values.indices, id: \\.self)"),
+    ("enum Shade {\n    case light\n}", "[Shade.light]", "add id: \\.self"),
+    ("enum Shade {\n    case light(Int)\n}", "[Shade.light(1)]", "loop over the indices: List(values.indices, id: \\.self)"),
     ("struct Unused {}", "[1.5]", "add id: \\.self"),
 ])
 func forEachWithoutAnIDSuggestsAFixForTheElementType(declaration: String, items: String, alternative: String) {

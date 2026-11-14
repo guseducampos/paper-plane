@@ -3178,5 +3178,65 @@
     "code": "unsupportedType",
     "line": 8,
     "swiftcAccepts": true
+  },
+  {
+    "file": "enum-raw-value-in-parentheses.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "enum-implicit-raw-value-overflows.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "repeated-conformance.swift",
+    "code": "typeMismatch",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "enum-raw-value-from-a-constant.swift",
+    "code": "typeMismatch",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "identifiable-enum-with-a-private-id.swift",
+    "code": "typeMismatch",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "equatable-view-with-state.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "conformance-to-a-declared-type.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "angle-property-read.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "angles-added.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "enum-raw-value-declared-with-another-type.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
   }
 ]

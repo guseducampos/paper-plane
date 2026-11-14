@@ -132,6 +132,8 @@ final class Resolver {
     var enumsWithUnreadRawType: Set<ObjectIdentifier> = []
     var equatableDeclarations: [ObjectIdentifier: EquatableDeclaration] = [:]
     var caseIndexFunctions: [ObjectIdentifier: FunctionDecl] = [:]
+    var computedAccess: [ObjectIdentifier: AccessRank] = [:]
+    var synthesizedRawValues: Set<ObjectIdentifier> = []
     var pendingLabel: String?
 
     init(map: SourceMap) {
