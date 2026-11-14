@@ -77,3 +77,5 @@ A function may use at most 65,535 registers in each bank. A single value may use
 - `EmitStatements.swift`: control flow, loops, `switch`, patterns.
 - `EmitExpressions.swift`: expressions and calls.
 - `EmitPlaces.swift`: places, assignment, mutating calls, builtins.
+
+A view node is built by `makeView` from its arguments laid out in registers. A closed range argument, API -10, is checked first: the compiler compares its two bounds with `leInt` or `leDouble` and traps with `invalidRange` when the lower bound is above the upper one, or either is NaN, as Swift's `ClosedRange` initializer does. A `@State` reference passed as a binding becomes a `.boolBinding`, `.stringBinding`, `.intBinding` or `.doubleBinding` argument by its value type.

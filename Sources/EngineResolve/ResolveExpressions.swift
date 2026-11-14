@@ -735,7 +735,7 @@ extension Resolver {
         return (lower, upper, name == "...")
     }
 
-    private func parenthesizedSequence(_ syntax: ExprSyntax) -> SequenceExprSyntax? {
+    func parenthesizedSequence(_ syntax: ExprSyntax) -> SequenceExprSyntax? {
         guard let tuple = syntax.as(TupleExprSyntax.self), tuple.elements.count == 1, let element = tuple.elements.first,
               element.label == nil else {
             return nil

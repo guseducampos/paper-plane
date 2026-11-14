@@ -2436,6 +2436,30 @@ struct ContentView: View {
     #expect(trapReason(doubles.outcome) == "view argument is out of range")
 }
 
+@Test func aComputedRangeBoundBeyondTheViewLimitTraps() {
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var volume = 0.5
+        let top = 1e9
+
+        var body: some View {
+            Slider(value: $volume, in: 0...top * 2)
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("the program was rejected")
+        return
+    }
+    guard case .trapped(let trap) = evaluateRootView(compiled).outcome else {
+        Issue.record("the range bound reached the bridge")
+        return
+    }
+    #expect(trap.reason == "view argument is out of range")
+}
+
 @Test(arguments: ["high...low", "low / low...high"])
 func anInvertedRangeArgumentTrapsLikeSwift(range: String) {
     let source = """

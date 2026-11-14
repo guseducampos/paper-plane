@@ -1018,11 +1018,19 @@ extension Resolver {
     }
 
     private func closedRangeSyntax(_ syntax: ExprSyntax) throws -> SequenceExprSyntax? {
-        guard let sequence = syntax.as(SequenceExprSyntax.self),
-              case .binary("...", _, _, _) = try fold(sequence) else {
+        guard let sequence = syntax.as(SequenceExprSyntax.self) ?? parenthesizedSequence(syntax),
+              case .binary(let name, _, _, _) = try fold(sequence) else {
             return nil
         }
-        return sequence
+        if name == "..<" {
+            throw failure(
+                .unsupportedSyntax,
+                at: position(of: syntax),
+                item: "half-open range \(text(of: syntax)) as a view argument",
+                alternative: "write a closed range, such as 0...1"
+            )
+        }
+        return name == "..." ? sequence : nil
     }
 
     private func closedRangeNode(_ syntax: SequenceExprSyntax, of type: TypeRef) throws -> Expr {

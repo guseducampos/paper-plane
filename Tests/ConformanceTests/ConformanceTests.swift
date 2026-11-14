@@ -726,6 +726,18 @@ private let extremeViewExpressions: [String] = [
     "ProgressView(value: 0, total: 0) { Text(\"a\") } currentValueLabel: { Text(\"b\") }",
     "ProgressView(value: -1e9, total: 1e-300)",
     "Gauge(value: -1e9) { Text(\"g\") }",
+    String(repeating: "Stepper(value: $n) { ", count: 45) + "Text(\"deep\")" + String(repeating: " }", count: 45),
+    String(repeating: "Slider(value: $v) { ", count: 45) + "Text(\"deep\")" + String(repeating: " }", count: 45),
+    String(repeating: "Slider(value: $v, in: 0...1) { Text(\"s\") } minimumValueLabel: { ", count: 45) + "Text(\"deep\")"
+        + String(repeating: " } maximumValueLabel: { Text(\"m\") }", count: 45),
+    "Button(action: { }) { Stepper(\"a\", value: $n) }",
+    "Stepper(value: $n) { Button(\"b\") { } }",
+    "Slider(value: $v) { Toggle(\"c\", isOn: $on) }",
+    "Button(action: { }) { Slider(value: $v) }",
+    "Text(\"a\").lineLimit(1_000_000_000...1_000_000_000)",
+    "Text(\"a\").lineLimit(-1_000_000_000...1_000_000_000)",
+    "Slider(value: $v, in: -1e9...1e9)",
+    "Stepper(\"s\", value: $n, in: 1_000_000_000...1_000_000_000, step: 1_000_000_000)",
 ]
 
 @MainActor
@@ -735,6 +747,10 @@ func extremeViewArgumentsDoNotCrash(expression: String) throws {
     import SwiftUI
 
     struct ContentView: View {
+        @State private var n = 0
+        @State private var v = 0.5
+        @State private var on = false
+
         var body: some View {
             \(expression)
         }

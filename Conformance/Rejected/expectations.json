@@ -2899,7 +2899,7 @@
   },
   {
     "file": "slider-with-a-half-open-range.swift",
-    "code": "unsupportedType",
+    "code": "unsupportedSyntax",
     "line": 7,
     "swiftcAccepts": false
   },
@@ -2920,5 +2920,17 @@
     "code": "unsupportedMember",
     "line": 7,
     "swiftcAccepts": true
+  },
+  {
+    "file": "stepper-range-beyond-the-view-limit.swift",
+    "code": "wrongArguments",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "stepper-int-with-a-fractional-step.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
   }
 ]
