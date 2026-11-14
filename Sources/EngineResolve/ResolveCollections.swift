@@ -423,6 +423,11 @@ extension Resolver {
 
 extension Resolver {
     func pairStructure(for element: TypeRef) -> StructDecl {
+        if solver.isIntegerLiteralVariable(element) {
+            _ = solver.unify(element, .int)
+        } else if solver.isLiteralVariable(element) {
+            _ = solver.unify(element, .double)
+        }
         let resolved = solver.shallow(element)
         if !solver.isUnresolved(resolved), let existing = pairStructures[resolved] {
             return existing
@@ -438,6 +443,24 @@ extension Resolver {
             pairStructures[resolved] = structure
         }
         return structure
+    }
+
+    func enumeratedSequence(of pair: StructDecl) -> StructDecl {
+        if let existing = enumeratedSequences[ObjectIdentifier(pair)] { return existing }
+        let structure = StructDecl(name: "EnumeratedSequence<\(pair.name)>")
+        structure.fields = [StructField(name: "base", isMutable: false, type: .array(.structure(pair)), hasDefault: false)]
+        members[ObjectIdentifier(structure)] = NominalMembers()
+        enumeratedSequences[ObjectIdentifier(pair)] = structure
+        enumeratedSequenceIDs.insert(ObjectIdentifier(structure))
+        return structure
+    }
+
+    func enumeratedPairs(_ value: Expr) -> (pairs: Expr, element: TypeRef)? {
+        guard case .structure(let structure) = solver.shallow(value.type), enumeratedSequenceIDs.contains(ObjectIdentifier(structure)),
+              let field = structure.fields.first, case .array(let element) = field.type else {
+            return nil
+        }
+        return (Expr(.field(value, 0), type: field.type, position: value.position), element)
     }
 
     func isPair(_ type: TypeRef) -> Bool {
@@ -482,6 +505,8 @@ extension Resolver {
                 locals.assign(offset, Expr(.arithmetic(.add, locals.read(offset), locals.integer(1)), type: .int, position: at)),
             ], target: JumpTarget()),
         ]
-        return locals.value(statements, result: result)
+        let pairs = locals.value(statements, result: result)
+        let sequence = enumeratedSequence(of: structure)
+        return Expr(.structInit(sequence, [pairs]), type: .structure(sequence), position: at)
     }
 }

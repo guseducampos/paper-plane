@@ -694,6 +694,8 @@ private let extremeViewExpressions: [String] = [
     String(repeating: "VStack { ", count: 60) + "Text(\"deep\")" + String(repeating: " }", count: 60),
     String(repeating: "VStack { ", count: 90) + "Text(\"deep\")" + String(repeating: " }", count: 90),
     "Text(\"a\")" + String(repeating: ".padding(1)", count: 127),
+    "Text(\"a\")" + String(repeating: ".background(.red, in: .capsule)", count: 127),
+    String(repeating: "Text(\"a \\(", count: 40) + "Text(\"deep\")" + String(repeating: ")\")", count: 40),
     String(repeating: "Grid { GridRow { ", count: 30) + "Text(\"deep\")" + String(repeating: " } }", count: 30),
     String(repeating: "ViewThatFits { ", count: 40) + "Text(\"deep\")" + String(repeating: " }", count: 40),
     "Grid(horizontalSpacing: 1e9, verticalSpacing: -1e9) { GridRow { Text(\"a\"); Text(\"b\") } }",
@@ -1052,7 +1054,7 @@ private func node(
     if entry.result == .value {
         return ViewNode(api: index, arguments: (entry.hasReceiver ? [.int(1)] : []) + parameters)
     }
-    return ViewNode(api: index, arguments: (entry.isInitializer ? [] : [.view(receiver)]) + parameters)
+    return ViewNode(api: index, arguments: (entry.isInitializer || entry.isStaticMember ? [] : [.view(receiver)]) + parameters)
 }
 
 @MainActor

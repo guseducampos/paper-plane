@@ -497,6 +497,9 @@ extension Resolver {
         if node.caseKeyword != nil || node.awaitKeyword != nil || node.tryKeyword != nil {
             throw failure(.unsupportedSyntax, at: at, item: "for-in clause in \(text(of: node.sequence))")
         }
+        if let annotation = node.typeAnnotation {
+            throw failure(.unsupportedSyntax, at: at, item: "type annotation \(text(of: annotation.type)) on a for-in variable", alternative: "give the array that type")
+        }
         let target = JumpTarget()
         if let range = try rangeBounds(node.sequence) {
             let lower = try coerceResolved(range.lower, to: .int, at: at)
@@ -509,7 +512,8 @@ extension Resolver {
                 }
             }
         }
-        let sequence = try expression(node.sequence)
+        let iterated = try expression(node.sequence)
+        let sequence = enumeratedPairs(iterated)?.pairs ?? iterated
         guard case .array(let element) = solver.shallow(sequence.type) else {
             if solver.isPoisoned(sequence.type) { throw ResolveAbort() }
             throw failure(.unsupportedType, at: position(of: node.sequence), item: "for-in over \(solver.describe(sequence.type))")
@@ -803,17 +807,29 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: at, item: item, alternative: "write each branch as one expression, or use statements")
         }
         let result = Variable(name: "", isMutable: true, type: expected ?? solver.fresh(), owner: currentFunction)
-        var hasType = expected != nil
+        let hasContext = expected.map { !solver.isUnresolved($0) } == true
+        var isFirstBranch = true
         let assign: (ExprSyntax) throws -> [Stmt] = { [unowned self] value in
-            let start = solver.variableCount
-            var resolved = try expression(value, expected: hasType ? result.type : nil)
-            if !hasType {
-                solver.applyLiteralDefaults(from: start)
-                _ = solver.unify(result.type, resolved.type)
-                hasType = true
+            let target = Expr(.variable(result), type: result.type, position: at)
+            if hasContext {
+                let resolved = try coerce(try expression(value, expected: result.type), to: result.type, syntax: value)
+                return [.assign(target: target, value: resolved, position: at)]
             }
-            resolved = try coerce(resolved, to: result.type, syntax: value)
-            return [.assign(target: Expr(.variable(result), type: result.type, position: at), value: resolved, position: at)]
+            let start = solver.variableCount
+            let resolved = try expression(value, expected: nil)
+            solver.applyLiteralDefaults(from: start)
+            let earlier = solver.describe(result.type)
+            guard solver.unify(result.type, resolved.type) else {
+                if solver.isPoisoned(resolved.type) || solver.isPoisoned(result.type) { throw ResolveAbort() }
+                throw failure(
+                    .typeMismatch,
+                    at: position(of: value),
+                    item: "branches of the \(keyword) expression have mismatching types \(earlier) and \(solver.describe(resolved.type))",
+                    alternative: isFirstBranch ? nil : "give the value a type annotation"
+                )
+            }
+            isFirstBranch = false
+            return [.assign(target: target, value: resolved, position: at)]
         }
         let statement: Stmt
         if let node = syntax.as(IfExprSyntax.self) {

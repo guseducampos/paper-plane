@@ -110,7 +110,7 @@ extension Resolver {
         structure.fields.append(field)
         if isBinding { return }
         if let initializer = binding.initializer?.value {
-            pendingFieldDefaults.append(PendingFieldDefault(owner: structure, field: field, value: initializer))
+            pendingFieldDefaults.append(PendingFieldDefault(owner: structure, field: field, value: initializer, isAnnotated: binding.typeAnnotation != nil))
         } else {
             field.defaultValue = stateSlot(field, in: structure, defaultValue: Expr(.nilLiteral, type: type, position: at))
         }
@@ -820,7 +820,8 @@ extension Resolver {
             let count = Expr(.builtin(.arrayCount, [base]), type: .int, position: at)
             return (.range(lower: zero, upper: count, inclusive: false), .int, false)
         }
-        let collection = try expression(syntax)
+        let iterated = try expression(syntax)
+        let collection = enumeratedPairs(iterated)?.pairs ?? iterated
         guard case .array(let element) = solver.shallow(collection.type) else {
             if solver.isPoisoned(collection.type) { throw ResolveAbort() }
             throw failure(.unsupportedSyntax, at: at, item: "\(owner) over \(solver.describe(collection.type))", alternative: "pass an array or a range")
@@ -907,11 +908,11 @@ extension Resolver {
         }
         let isDeclaredOnReceiver = isOwnMember || base.concreteType.flatMap { swiftUIConcreteMethods[$0] }?.contains(name) == true
         guard !textCandidates.isEmpty || !viewCandidates.isEmpty, name != "init", !isDeclaredOnReceiver else {
-            if excludedModifierPrefixes.contains(where: name.hasPrefix) {
+            if !isDeclaredOnReceiver, excludedModifierPrefixes.contains(where: name.hasPrefix) {
                 throw failure(
                     .unsupportedMember,
                     at: at,
-                    item: "view modifier \(name), which interpreted views cannot use because it reaches the host's window, keys or a crash in SwiftUI",
+                    item: "view modifier \(name), which the engine leaves out on purpose for every interpreted view",
                     alternative: "leave it out"
                 )
             }
@@ -1206,7 +1207,11 @@ extension Resolver {
 
     private func textValueView(_ syntax: ExprSyntax) throws -> Expr? {
         guard importsSwiftUI, !syntax.is(FunctionCallExprSyntax.self) || !(valueRoot(of: syntax).map { root in
-            if case .named(let name) = root { return structs[name] == nil && lookup(name) == nil && globalFunctions[name] == nil }
+            if case .named(let name) = root, lookup(name) == nil {
+                if let structure = structs[name] { return viewStructs[ObjectIdentifier(structure)] != nil }
+                return globalFunctions[name] == nil
+            }
+            if case .named = root { return false }
             return true
         } ?? true) else {
             return nil

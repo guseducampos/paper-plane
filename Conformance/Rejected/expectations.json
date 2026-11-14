@@ -1315,7 +1315,7 @@
   },
   {
     "file": "parameter-default-names-a-member.swift",
-    "code": "ambiguous",
+    "code": "unknownName",
     "line": 5,
     "swiftcAccepts": false
   },
@@ -3508,5 +3508,221 @@
     "code": "unknownName",
     "line": 4,
     "swiftcAccepts": false
+  },
+  {
+    "file": "static-read-before-its-initializer-with-another-type.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "enum-case-unqualified-in-an-instance-method.swift",
+    "code": "unknownName",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "if-expression-branches-of-two-number-types.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "if-expression-with-a-nil-first-branch.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "closure-returning-an-if-of-two-number-types.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "view-builder-on-a-number-property-in-an-extension.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "private-static-read-from-outside.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "static-property-with-an-observer.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "static-property-with-a-tuple-pattern.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "static-let-with-a-getter.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "static-property-called.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "static-method-as-a-value.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "extension-inside-a-struct.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "extension-with-a-where-clause.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "extension-with-an-attribute.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "enum-case-in-an-extension.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "enumerated-first-index.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "enumerated-subscript.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "enumerated-assigned-an-array.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "array-copy-mutated-in-place.swift",
+    "code": "immutableAssignment",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "hashable-struct-with-a-text-field.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "hashable-struct-with-a-localized-key-field.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "for-in-with-a-type-annotation.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "destructured-pair-name-assigned.swift",
+    "code": "immutableAssignment",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "for-in-with-a-labelled-tuple-pattern.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "destructured-pair-with-one-name-twice.swift",
+    "code": "ambiguous",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "array-from-a-string.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "enumerated-with-an-argument.swift",
+    "code": "wrongArguments",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "container-shape-with-a-path.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "localized-resource-interpolating-an-enum.swift",
+    "code": "unsupportedType",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "localized-key-interpolating-an-enum.swift",
+    "code": "unsupportedType",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "static-let-holding-a-localized-key.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "static-read-before-its-type-is-inferred.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "static-overloads-by-result-type.swift",
+    "code": "ambiguous",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "field-default-reading-a-static-beside-a-global.swift",
+    "code": "unknownName",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "static-function-returning-a-view.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
   }
 ]

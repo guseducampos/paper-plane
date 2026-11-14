@@ -357,6 +357,7 @@ extension ViewNode {
         case .string(let value):
             return LocalizedStringKey(value)
         case .view(let parts) where parts.api == interpolationAPI:
+            if let literal = parts.onlyLiteral { return LocalizedStringKey(literal) }
             return parts.interpolatedKey(tokens)
         default:
             return nil
@@ -369,10 +370,16 @@ extension ViewNode {
         case .string(let value):
             return LocalizedStringResource(stringLiteral: value)
         case .view(let parts) where parts.api == interpolationAPI:
+            if let literal = parts.onlyLiteral { return LocalizedStringResource(stringLiteral: literal) }
             return parts.interpolatedResource()
         default:
             return nil
         }
+    }
+
+    private var onlyLiteral: String? {
+        guard arguments.count == 1, case .string(let literal)?? = arguments.first else { return nil }
+        return literal
     }
 
     private func interpolatedResource() -> LocalizedStringResource {

@@ -2,6 +2,8 @@ import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
 
+private let enumeratedSequenceMethods: Set<String> = ["map", "filter", "compactMap", "forEach", "reduce", "contains", "allSatisfy", "first", "min", "max", "sorted"]
+
 struct CallArgument {
     let label: String?
     let value: ExprSyntax
@@ -79,6 +81,9 @@ extension Resolver {
             throw misplacedMember(name, owner: owner, isStatic: isStatic, at: at)
         case .staticMember(let owner):
             if let call = try staticMethodCall(name, of: owner, callArguments, at: at) { return call }
+            if case .enumeration(let enumeration) = owner, isEnumCase(name, of: owner) {
+                return try enumConstruction(enumeration, name, arguments: callArguments, at: at)
+            }
             throw failure(.unknownName, at: at, item: name)
         case nil:
             break
@@ -92,10 +97,13 @@ extension Resolver {
         }
         if name == "Array", callArguments.items.count == 1, let argument = callArguments.items.first, argument.label == nil {
             let value = try expression(argument.value)
-            guard case .array = solver.shallow(value.type) else {
+            let source = enumeratedPairs(value)?.pairs ?? value
+            guard case .array = solver.shallow(source.type) else {
                 throw failure(.unsupportedSyntax, at: at, item: "Array(\(text(of: argument.value)))", alternative: "pass an array")
             }
-            return value
+            let copy = Variable(name: "", isMutable: true, type: source.type, owner: currentFunction)
+            let store = Stmt.assign(target: Expr(.variable(copy), type: source.type, position: at), value: source, position: at)
+            return Expr(.viewStatements([store], result: copy), type: source.type, position: at)
         }
         if enums[name] != nil {
             throw failure(.unsupportedSyntax, at: at, item: "enum initializer \(name)(...)")
@@ -269,6 +277,12 @@ extension Resolver {
             }
         }
         let base = try expression(baseSyntax)
+        if let enumerated = enumeratedPairs(base) {
+            guard enumeratedSequenceMethods.contains(name) else {
+                throw failure(.unsupportedMember, at: at, item: "\(name) on enumerated()", alternative: "wrap it in Array(...) first")
+            }
+            return try arrayMethod(name, base: enumerated.pairs, element: enumerated.element, callArguments, at: at)
+        }
         switch solver.shallow(base.type) {
         case .structure, .enumeration:
             if let table = membersTable(of: base.type), let methods = table.methods[name] {
@@ -609,6 +623,10 @@ extension Resolver {
            !value.is(IfExprSyntax.self), !value.is(SwitchExprSyntax.self) {
             return singleExpressionClosure(value, function: function)
         }
+        if items.count == 1, case .stmt(let statement)? = items.first?.item, let value = statement.as(ExpressionStmtSyntax.self)?.expression,
+           isValueForm(value), solver.isUnresolved(function.result), let body = branchingClosureValue(value, function: function) {
+            return body
+        }
         let resolved = statements(items, isTopLevel: false)
         if solver.isUnresolved(function.result), !containsValueReturn(resolved) {
             _ = solver.unify(function.result, .void)
@@ -617,6 +635,23 @@ extension Resolver {
             report(.missingReturn, at: position(of: node.rightBrace), item: "missing return in closure")
         }
         return resolved
+    }
+
+    private func branchingClosureValue(_ value: ExprSyntax, function: FunctionDecl) -> [Stmt]? {
+        let solverMark = solver.mark()
+        let diagnosticCount = diagnostics.count
+        let checkCount = deferredChecks.count
+        let functionCount = allFunctions.count
+        let captures = currentFunction.captures
+        guard let resolved = try? expression(value, expected: function.result) else { return [] }
+        guard diagnostics.count == diagnosticCount, solver.shallow(resolved.type) == .void else {
+            return [.returnValue(resolved, position: position(of: value))]
+        }
+        solver.rollback(to: solverMark)
+        deferredChecks.removeSubrange(min(checkCount, deferredChecks.count)...)
+        allFunctions.removeSubrange(functionCount...)
+        currentFunction.captures = captures
+        return nil
     }
 
     private func singleExpressionClosure(_ value: ExprSyntax, function: FunctionDecl) -> [Stmt] {

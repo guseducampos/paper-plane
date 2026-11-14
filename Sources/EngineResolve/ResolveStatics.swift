@@ -19,7 +19,8 @@ extension Resolver {
                 continue
             }
             let name = identifier.identifier.text
-            guard let table = membersTable(of: owner), !hasStaticMember(name, on: owner), !isEnumCase(name, of: owner) else {
+            guard let table = membersTable(of: owner), table.staticProperties[name] == nil, !isEnumCase(name, of: owner),
+                  table.staticMethods[name]?.contains(where: \.parameters.isEmpty) != true else {
                 report(.ambiguous, at: at, item: "invalid redeclaration of '\(name)'")
                 continue
             }
@@ -67,7 +68,7 @@ extension Resolver {
             flag.isFileScope = true
             flag.isGlobal = true
             staticFlagDeclarations.append(.declare(flag, Expr(.boolLiteral(false), type: .bool, position: at)))
-            pendingStaticInitializers.append(PendingStaticInitializer(getter: getter, storage: storage, flag: flag, value: initializer, scope: functionScope))
+            pendingStaticInitializers.append(PendingStaticInitializer(getter: getter, storage: storage, flag: flag, value: initializer, scope: functionScope, isAnnotated: annotated != nil))
         }
     }
 
@@ -108,7 +109,7 @@ extension Resolver {
                 let start = solver.variableCount
                 defer { finishStatement(typeVariablesFrom: start) }
                 let at = position(of: pending.value)
-                guard let value = try? coerce(try expression(pending.value, expected: pending.getter.result), to: pending.getter.result, syntax: pending.value) else {
+                guard let value = try? initialValue(pending.value, of: pending.getter.name, declared: pending.getter.result, isAnnotated: pending.isAnnotated) else {
                     return
                 }
                 deferredChecks.append(.inferred(pending.getter.result, item: "'\(pending.getter.name)'", position: at))
@@ -137,7 +138,7 @@ extension Resolver {
 
     private func containsFunction(_ type: TypeRef, visited: inout Set<ObjectIdentifier>) -> Bool {
         switch solver.shallow(type) {
-        case .function, .stateBox, .view: return true
+        case .function, .stateBox, .view, .swiftUIValue("LocalizedStringKey"): return true
         case .array(let element), .optional(let element): return containsFunction(element, visited: &visited)
         case .structure(let structure):
             guard visited.insert(ObjectIdentifier(structure)).inserted else { return false }
@@ -158,7 +159,7 @@ extension Resolver {
     }
 
     func isEnumCase(_ name: String, of owner: TypeRef) -> Bool {
-        guard case .enumeration(let enumeration) = owner else { return false }
+        guard case .enumeration(let enumeration) = solver.shallow(owner) else { return false }
         return enumeration.cases.contains { $0.name == name }
     }
 
@@ -204,7 +205,7 @@ extension Resolver {
         if isStatic {
             return failure(.unknownName, at: at, item: "static member '\(name)' used on an instance", alternative: "write \(typeName(of: owner)).\(name) or Self.\(name)")
         }
-        return failure(.unknownName, at: at, item: "instance member '\(name)' used in a static member of \(typeName(of: owner))")
+        return failure(.unknownName, at: at, item: "instance member '\(name)' used without an instance of \(typeName(of: owner))")
     }
 
 }

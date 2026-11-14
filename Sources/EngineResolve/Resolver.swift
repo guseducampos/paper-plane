@@ -70,12 +70,14 @@ struct PendingStaticInitializer {
     let flag: Variable
     let value: ExprSyntax
     let scope: Scope
+    let isAnnotated: Bool
 }
 
 struct PendingFieldDefault {
     let owner: StructDecl
     let field: StructField
     let value: ExprSyntax
+    let isAnnotated: Bool
 }
 
 struct LabeledJump {
@@ -157,9 +159,12 @@ final class Resolver {
     var staticFunctionOwners: [ObjectIdentifier: TypeRef] = [:]
     var pairStructures: [TypeRef: StructDecl] = [:]
     var pairStructureIDs: Set<ObjectIdentifier> = []
+    var enumeratedSequences: [ObjectIdentifier: StructDecl] = [:]
+    var enumeratedSequenceIDs: Set<ObjectIdentifier> = []
     var pendingStaticInitializers: [PendingStaticInitializer] = []
     var enumDeclarations: [ObjectIdentifier: EnumDeclaration] = [:]
     var pendingLabel: String?
+    var defaultValueOwner: TypeRef?
 
     init(map: SourceMap, source: String) {
         self.map = map
@@ -237,10 +242,10 @@ final class Resolver {
             if let selfVariable = candidate.selfVariable, hasMember(name, on: selfVariable.type) {
                 return .selfMember(selfVariable, selfVariable.type)
             }
-            if let selfVariable = candidate.selfVariable, hasStaticMember(name, on: selfVariable.type) {
+            if let selfVariable = candidate.selfVariable, hasTypeMember(name, on: selfVariable.type) {
                 return .misplacedMember(selfVariable.type, isStatic: true)
             }
-            if let owner = candidate.staticOwner, hasStaticMember(name, on: owner) {
+            if let owner = candidate.staticOwner, hasTypeMember(name, on: owner) {
                 return .staticMember(owner)
             }
             if let owner = candidate.staticOwner, hasMember(name, on: owner) {
@@ -249,6 +254,10 @@ final class Resolver {
             current = candidate.parent
         }
         return nil
+    }
+
+    func hasTypeMember(_ name: String, on type: TypeRef) -> Bool {
+        hasStaticMember(name, on: type) || isEnumCase(name, of: type)
     }
 
     func hasStaticMember(_ name: String, on type: TypeRef) -> Bool {
@@ -360,6 +369,25 @@ final class Resolver {
         default:
             return true
         }
+    }
+
+    func initialValue(_ syntax: ExprSyntax, of name: String, declared type: TypeRef, isAnnotated: Bool) throws -> Expr {
+        guard !isAnnotated, !solver.isUnresolved(type) else {
+            return try coerce(try expression(syntax, expected: type), to: type, syntax: syntax)
+        }
+        let start = solver.variableCount
+        let value = try expression(syntax, expected: nil)
+        solver.applyLiteralDefaults(from: start)
+        let assumed = solver.describe(type)
+        guard solver.unify(value.type, type) else {
+            throw failure(
+                .ambiguous,
+                at: position(of: syntax),
+                item: "'\(name)' is \(solver.describe(value.type)) but is read as \(assumed) before its type is inferred",
+                alternative: "add a type annotation"
+            )
+        }
+        return value
     }
 
     func finishStatement(typeVariablesFrom start: Int) {

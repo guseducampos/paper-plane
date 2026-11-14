@@ -274,6 +274,9 @@ extension Resolver {
             throw misplacedMember(name, owner: owner, isStatic: isStatic, at: at)
         case .staticMember(let owner):
             if let read = try staticPropertyRead(name, of: owner, at: at) { return read }
+            if case .enumeration(let enumeration) = owner, isEnumCase(name, of: owner) {
+                return try enumConstruction(enumeration, name, arguments: nil, at: at)
+            }
             throw failure(.unsupportedSyntax, at: at, item: "static method \(name) used as a value")
         case nil:
             break

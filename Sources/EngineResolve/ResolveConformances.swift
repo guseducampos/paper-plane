@@ -2,6 +2,8 @@ import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
 
+private let hashableSwiftUIValues: Set<String> = ["Color", "Font", "Angle"]
+
 struct DeclaredConformances {
     var view = false
     var identifiable = false
@@ -332,8 +334,10 @@ extension Resolver {
     private func isEquatableStorage(_ type: TypeRef, hashable: Bool) -> Bool {
         if solver.isPoisoned(type) { return true }
         switch solver.shallow(type) {
-        case .int, .double, .bool, .string, .swiftUIValue:
+        case .int, .double, .bool, .string:
             return true
+        case .swiftUIValue(let name):
+            return !hashable || hashableSwiftUIValues.contains(name)
         case .array(let element), .optional(let element):
             return isEquatableStorage(element, hashable: hashable)
         case .enumeration(let enumeration):

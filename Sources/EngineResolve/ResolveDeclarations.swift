@@ -153,7 +153,7 @@ extension Resolver {
                 field.accessRank = accessRank(node.modifiers)
                 structure.fields.append(field)
                 if let initializer {
-                    pendingFieldDefaults.append(PendingFieldDefault(owner: structure, field: field, value: initializer))
+                    pendingFieldDefaults.append(PendingFieldDefault(owner: structure, field: field, value: initializer, isAnnotated: annotated != nil))
                 } else if hasImplicitNil {
                     field.defaultValue = Expr(.nilLiteral, type: field.type, position: position(of: binding))
                 }
@@ -176,7 +176,7 @@ extension Resolver {
             do {
                 var type = pending.field.type
                 if case .stateBox(let value) = type { type = value }
-                let value = try coerce(try expression(pending.value, expected: type), to: type, syntax: pending.value)
+                let value = try initialValue(pending.value, of: pending.field.name, declared: type, isAnnotated: pending.isAnnotated)
                 pending.field.defaultValue = pending.field.isStateBox
                     ? stateSlot(pending.field, in: pending.owner, defaultValue: value)
                     : value
@@ -347,9 +347,9 @@ extension Resolver {
                 if isExtension, node.bindings.contains(where: { $0.accessorBlock == nil }) {
                     report(.typeMismatch, at: position(of: node), item: "extensions must not contain stored properties")
                 }
-                if isExtension, case .structure = owner {
+                if isExtension, case .structure(let structure) = owner {
                     rejectUnsupportedModifiers(node.modifiers, allowing: [])
-                    if !node.attributes.isEmpty, !isViewBuilderAttribute(node.attributes) {
+                    if !node.attributes.isEmpty, !isViewBuilderHelper(node, in: structure) {
                         report(.unsupportedSyntax, at: position(of: node), item: "attribute \(text(of: node.attributes))")
                     }
                 }
@@ -436,7 +436,7 @@ extension Resolver {
         let function = FunctionDecl(name: node.name.text, position: at)
         function.parent = nil
         rejectUnsupportedModifiers(node.modifiers, allowing: owner == nil ? [] : (isStatic ? ["static"] : ["mutating"]))
-        let returnsView = node.signature.returnClause.map { isViewHelper($0.type, owner: isStatic ? nil : owner) } == true
+        let returnsView = node.signature.returnClause.map { isViewHelper($0.type, owner: owner) } == true
         if isStatic, returnsView {
             report(.unsupportedSyntax, at: at, item: "static function that returns a view", alternative: "use a view struct")
         }
@@ -455,7 +455,11 @@ extension Resolver {
         if case .structure(let structure)? = owner {
             fieldDefaultOwner = structure
         }
-        defer { fieldDefaultOwner = nil }
+        defaultValueOwner = owner
+        defer {
+            fieldDefaultOwner = nil
+            defaultValueOwner = nil
+        }
         do {
             try fillSignature(of: function, node.signature.parameterClause, returnsView ? nil : node.signature.returnClause, scope: functionScope)
             if returnsView { function.result = .view }
@@ -466,13 +470,11 @@ extension Resolver {
         if isStatic, let owner {
             functionScope.staticOwner = owner
             staticFunctionOwners[ObjectIdentifier(function)] = owner
-            let repeatsSignature = membersTable(of: owner)?.staticMethods[function.name]?.contains { other in
-                other.parameters.map(\.label) == function.parameters.map(\.label)
-                    && zip(other.parameters, function.parameters).allSatisfy { solver.shallow($0.variable.type) == solver.shallow($1.variable.type) }
-            } == true
-            if membersTable(of: owner)?.staticProperties[function.name] != nil || isEnumCase(function.name, of: owner) || repeatsSignature {
+            let clashesWithProperty = function.parameters.isEmpty && membersTable(of: owner)?.staticProperties[function.name] != nil
+            if clashesWithProperty || isEnumCase(function.name, of: owner) {
                 report(.ambiguous, at: at, item: "invalid redeclaration of '\(function.name)'")
             }
+            rejectDuplicateSignature(of: function, owner: owner, isStatic: true)
             membersTable(of: owner)?.staticMethods[function.name, default: []].append(function)
         } else {
             rejectDuplicateSignature(of: function, owner: owner)
@@ -502,14 +504,24 @@ extension Resolver {
         })
     }
 
-    private func rejectDuplicateSignature(of function: FunctionDecl, owner: TypeRef?) {
+    private func rejectDuplicateSignature(of function: FunctionDecl, owner: TypeRef?, isStatic: Bool = false) {
         let labels = function.parameters.map { $0.label ?? "_" }.joined(separator: ":")
         let types = function.parameters.map { solver.describe($0.variable.type) }.joined(separator: ",")
         let ownerName = owner.map(solver.describe) ?? ""
-        let signature = "\(ownerName).\(function.name)(\(labels))(\(types))\(solver.describe(function.result))"
+        let signature = "\(isStatic ? "static " : "")\(ownerName).\(function.name)(\(labels))(\(types))\(solver.describe(function.result))"
         if !signatures.insert(signature).inserted {
             report(.ambiguous, at: function.position, item: "invalid redeclaration of '\(function.name)'")
         }
+    }
+
+    private func inTypeScope<Value>(of owner: TypeRef?, _ body: () throws -> Value) rethrows -> Value {
+        guard let owner else { return try body() }
+        let outer = scope
+        let typeScope = Scope(parent: mainScope)
+        typeScope.staticOwner = owner
+        scope = typeScope
+        defer { scope = outer }
+        return try body()
     }
 
     private func rejectFunctionFeatures(_ node: FunctionDeclSyntax, at position: Int32, allowsViewBuilder: Bool = false) {
@@ -556,7 +568,9 @@ extension Resolver {
             var defaultValue: Expr?
             if let value = parameter.defaultValue?.value {
                 let start = solver.variableCount
-                defaultValue = try coerce(try expression(value, expected: type), to: type, syntax: value)
+                defaultValue = try inTypeScope(of: defaultValueOwner) {
+                    try coerce(try expression(value, expected: type), to: type, syntax: value)
+                }
                 finishStatement(typeVariablesFrom: start)
                 let search = DefaultValueSearch(isLocalFunction: function.parent != nil)
                 if let local = defaultValue.flatMap({ search.variable(in: $0) }) {
@@ -595,9 +609,11 @@ extension Resolver {
         let function = FunctionDecl(name: "init", position: at)
         applyAccess(node.modifiers, to: function)
         let functionScope = Scope(parent: mainScope)
+        defaultValueOwner = owner
         do {
             try fillSignature(of: function, node.signature.parameterClause, nil, scope: functionScope)
         } catch {}
+        defaultValueOwner = nil
         function.result = owner
         prepareSelf(of: function, owner: owner, isMutable: true, scope: functionScope)
         function.isMutating = false
