@@ -197,8 +197,9 @@ extension Resolver {
             report(.unsupportedSyntax, at: position(of: node), item: "enum case with modifiers or attributes")
         }
         for element in node.elements {
-            if enumeration.cases.contains(where: { $0.name == element.name.text }) {
-                report(.ambiguous, at: position(of: element), item: "invalid redeclaration of '\(element.name.text)'")
+            let caseName = unbacktickedCaseName(element.name.text)
+            if enumeration.cases.contains(where: { $0.name == caseName }) {
+                report(.ambiguous, at: position(of: element), item: "invalid redeclaration of '\(caseName)'")
                 continue
             }
             var payload: [EnumPayloadField] = []
@@ -213,11 +214,15 @@ extension Resolver {
                     payload.append(EnumPayloadField(label: nil, type: solver.freshPoison()))
                 }
             }
-            let enumCase = EnumCaseDecl(name: element.name.text, index: enumeration.cases.count, payload: payload)
+            let enumCase = EnumCaseDecl(name: caseName, index: enumeration.cases.count, payload: payload)
             enumeration.cases.append(enumCase)
             resolved.append((element, enumCase))
         }
         return resolved
+    }
+
+    func unbacktickedCaseName(_ name: String) -> String {
+        name.count > 2 && name.hasPrefix("`") && name.hasSuffix("`") ? String(name.dropFirst().dropLast()) : name
     }
 
     private func rejectInfiniteLayouts(_ declarations: [DeclSyntax]) {

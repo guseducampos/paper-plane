@@ -3304,5 +3304,35 @@
     "code": "unsupportedSyntax",
     "line": 1,
     "swiftcAccepts": false
+  },
+  {
+    "file": "enum-case-redeclared-with-backticks.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "enum-conforming-to-view.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "struct-conforming-to-case-iterable.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "struct-with-a-raw-type.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "enum-with-a-where-clause.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": false
   }
 ]

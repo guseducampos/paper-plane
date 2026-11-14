@@ -2756,6 +2756,7 @@ func listOverDataNamesListInEveryDiagnostic(view: String, item: String) {
     "enum E: Int {\n    case a = 9223372036854775807, b\n}\nprint(E.a.rawValue)",
     "enum E: Int {\n    case a = 0x1_0000_0000_0000_0000_0000\n}\nprint(E.a.rawValue)",
     "enum E: Double {\n    case a\n}\nprint(E.a.rawValue)",
+    "struct Base {}\nenum E: Base {\n    case a = 1\n}",
     "import SwiftUI\nenum Tab: Identifiable {\n    case home\n}\nstruct ContentView: View {\n    var body: some View {\n        ForEach([Tab.home]) { tab in Text(\"t\") }\n    }\n}",
 ])
 func aFailedEnumConformanceGivesOneDiagnostic(source: String) {

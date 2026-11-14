@@ -42,6 +42,7 @@ extension Resolver {
             }
             guard !declaredTypes.contains(name) else {
                 found.unsupported.append(name)
+                found.firstIsUnsupported = found.firstIsUnsupported || index == 0
                 continue
             }
             switch name {
@@ -105,11 +106,13 @@ extension Resolver {
     }
 
     func synthesizeCaseFunctions(of enumeration: EnumDecl) {
-        guard !enumeration.hasPayloads, !enumeration.cases.isEmpty else { return }
+        guard !enumeration.hasPayloads else { return }
         let identifier = ObjectIdentifier(enumeration)
         let position = enumDeclarations[identifier]?.position ?? 0
-        let indexes = enumeration.cases.map { Expr(.integerLiteral($0.index, Double($0.index)), type: .int, position: position) }
-        caseIndexFunctions[identifier] = caseSwitchFunction(named: "caseIndex", of: enumeration, result: .int, values: indexes)
+        if !enumeration.cases.isEmpty {
+            let indexes = enumeration.cases.map { Expr(.integerLiteral($0.index, Double($0.index)), type: .int, position: position) }
+            caseIndexFunctions[identifier] = caseSwitchFunction(named: "caseIndex", of: enumeration, result: .int, values: indexes)
+        }
         guard caseIterableEnums[identifier] != nil else { return }
         let type = TypeRef.enumeration(enumeration)
         let values = enumeration.cases.map { Expr(.enumCase(enumeration, $0.index, []), type: type, position: position) }
@@ -181,7 +184,7 @@ extension Resolver {
 
     private func rawValue(of element: EnumCaseElementSyntax, type: TypeRef, next: Int?, at: Int32) -> RawValue? {
         guard let syntax = element.rawValue?.value else {
-            if type == .string { return .string(unbacktickedName(element.name.text)) }
+            if type == .string { return .string(unbacktickedCaseName(element.name.text)) }
             guard let next else {
                 report(.typeMismatch, at: at, item: "implicit raw value of enum case \(element.name.text) overflows Int")
                 return nil
@@ -200,6 +203,9 @@ extension Resolver {
             return .string(string)
         case (.integerLiteral(let number?, _), .int):
             return .integer(number)
+        case (.integerLiteral(nil, _), .int):
+            report(.typeMismatch, at: position(of: syntax), item: "raw value \(text(of: syntax)) overflows Int")
+            return nil
         default:
             report(.typeMismatch, at: position(of: syntax), item: "raw value \(text(of: syntax)) must be \(type == .int ? "an Int" : "a String") literal")
             return nil
@@ -216,9 +222,6 @@ extension Resolver {
         return syntax.is(IntegerLiteralExprSyntax.self)
     }
 
-    private func unbacktickedName(_ name: String) -> String {
-        name.count > 2 && name.hasPrefix("`") && name.hasSuffix("`") ? String(name.dropFirst().dropLast()) : name
-    }
 
     func caseSwitchFunction(named name: String, of enumeration: EnumDecl, result: TypeRef, values: [Expr]) -> FunctionDecl {
         let function = FunctionDecl(name: name, position: values.first?.position ?? 0)
