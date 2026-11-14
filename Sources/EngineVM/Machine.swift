@@ -1149,6 +1149,14 @@ public final class Machine {
                         slot.pointee = value
                     }
                 }
+            case .arrayInsert:
+                if let trap = insertIntoArray(refs + a, raw: raw + b, refs: refs + c) {
+                    return trapped(trap, function: function, offset: pc - codeBase - 1)
+                }
+            case .arrayRemoveAt:
+                if let trap = removeFromArray(refs + a, raw: raw + b, refs: refs + c) {
+                    return trapped(trap, function: function, offset: pc - codeBase - 1)
+                }
             case .arrayRemoveLast:
                 if arrayPointer(refs[a]).pointee.count == 0 {
                     return trapped(.emptyCollection, function: function, offset: pc - codeBase - 1)
@@ -1260,6 +1268,63 @@ public final class Machine {
         }
         savedOffset = offset
         return .paused
+    }
+
+    @inline(never)
+    private func insertIntoArray(_ slot: UnsafeMutablePointer<Ref>, raw: UnsafeMutablePointer<Int>, refs: UnsafeMutablePointer<Ref>) -> TrapReason? {
+        let index = raw.pointee
+        let count = arrayPointer(slot.pointee).pointee.count
+        guard index >= 0, index <= count else { return .indexOutOfRange }
+        ensureUnique(slot, additional: 1)
+        let array = arrayPointer(slot.pointee)
+        if count == array.pointee.capacity {
+            heap.reserve(array, capacity: max(count * 2, 4))
+            if heap.isOverLimit { return .memoryLimitExceeded }
+        }
+        let rawStride = Int(array.pointee.rawStride)
+        let refStride = Int(array.pointee.refStride)
+        if rawStride > 0, let storage = array.pointee.raw {
+            let start = storage + index * rawStride
+            (start + rawStride).moveInitialize(from: start, count: (count - index) * rawStride)
+            start.initialize(from: raw + 1, count: rawStride)
+        }
+        if refStride > 0, let storage = array.pointee.refs {
+            let start = storage + index * refStride
+            (start + refStride).moveInitialize(from: start, count: (count - index) * refStride)
+            for offset in 0..<refStride {
+                (start + offset).initialize(to: refs[offset])
+                refs[offset] = nil
+            }
+        }
+        array.pointee.count = count + 1
+        return nil
+    }
+
+    @inline(never)
+    private func removeFromArray(_ slot: UnsafeMutablePointer<Ref>, raw: UnsafeMutablePointer<Int>, refs: UnsafeMutablePointer<Ref>) -> TrapReason? {
+        let index = raw.pointee
+        let count = arrayPointer(slot.pointee).pointee.count
+        guard index >= 0, index < count else { return .indexOutOfRange }
+        ensureUnique(slot, additional: 0)
+        let array = arrayPointer(slot.pointee)
+        let rawStride = Int(array.pointee.rawStride)
+        let refStride = Int(array.pointee.refStride)
+        let following = count - index - 1
+        if rawStride > 0, let storage = array.pointee.raw {
+            let start = storage + index * rawStride
+            raw.update(from: start, count: rawStride)
+            start.moveInitialize(from: start + rawStride, count: following * rawStride)
+        }
+        if refStride > 0, let storage = array.pointee.refs {
+            let start = storage + index * refStride
+            for offset in 0..<refStride {
+                heap.release(refs[offset])
+                refs[offset] = start[offset]
+            }
+            start.moveInitialize(from: start + refStride, count: following * refStride)
+        }
+        array.pointee.count = count - 1
+        return nil
     }
 
     @inline(__always)

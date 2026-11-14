@@ -48,7 +48,7 @@ enum DeferredCheck {
     case comparable(TypeRef, operatorName: String, position: Int32)
     case describable(TypeRef, position: Int32)
     case numericArgument(TypeRef, item: String, position: Int32)
-    case containable(TypeRef, position: Int32)
+    case containable(TypeRef, method: String, position: Int32)
     case equatable(TypeRef, operatorName: String, position: Int32)
     case stringConvertible(TypeRef, position: Int32)
     case sendableGlobal(Variable, position: Int32)
@@ -346,9 +346,9 @@ final class Resolver {
             if resolved != .int && resolved != .double && !solver.isPoisoned(type) {
                 report(.typeMismatch, at: position, item: "\(item) requires Int or Double, got \(solver.describe(type))")
             }
-        case .containable(let type, let position):
+        case .containable(let type, let method, let position):
             if !isEquatable(type) && !solver.isPoisoned(type) {
-                report(.unsupportedMember, at: position, item: "contains on [\(solver.describe(type))]")
+                report(.unsupportedMember, at: position, item: "\(method) on [\(solver.describe(type))]")
             }
         case .stringConvertible(let type, let position):
             let resolved = solver.shallow(type)

@@ -46,7 +46,7 @@ flowchart LR
 
 `Heap` allocates objects by hand and counts references itself. The counts are non-atomic, which is safe because a `Machine` runs on one thread and much cheaper than ARC. There are no Swift classes or existentials in hot paths.
 
-- **Copy on write:** arrays copy when mutated with a reference count above one, as Swift's do.
+- **Copy on write:** arrays copy when mutated with a reference count above one, as Swift's do. `arrayInsert` and `arrayRemoveAt` shift the elements after the index in place and trap with `indexOutOfRange` outside `0...count` and `0..<count`. They run in non-inlined functions, to keep the dispatch loop small.
 - **Destruction:** releasing uses a worklist, so a long chain of closures cannot overflow the stack.
 - **Teardown:** `releaseAllValues` frees everything, and leak tests assert that nothing remains.
 - **Reference cycles:** these leak, as they do in compiled Swift.

@@ -316,6 +316,43 @@ extension Resolver {
             }
             try requireMutable(base, at: at, item: "removeLast on an immutable array")
             return Expr(.builtin(.arrayRemoveLast, [base]), type: element, position: at)
+        case "insert":
+            guard callArguments.items.count == 2, callArguments.items[0].label == nil, callArguments.items[1].label == "at" else {
+                throw failure(.wrongArguments, at: at, item: "insert takes a value and at: an index")
+            }
+            try requireMutable(base, at: at, item: "insert on an immutable array")
+            let value = try coerce(try expression(callArguments.items[0].value, expected: element), to: element, syntax: callArguments.items[0].value)
+            let index = try coerce(try expression(callArguments.items[1].value, expected: .int), to: .int, syntax: callArguments.items[1].value)
+            return Expr(.builtin(.arrayInsert, [base, value, index]), type: .void, position: at)
+        case "remove":
+            guard callArguments.items.count == 1, callArguments.items[0].label == "at" else {
+                throw failure(.wrongArguments, at: at, item: "remove takes at: an index")
+            }
+            try requireMutable(base, at: at, item: "remove on an immutable array")
+            let index = try coerce(try expression(callArguments.items[0].value, expected: .int), to: .int, syntax: callArguments.items[0].value)
+            return Expr(.builtin(.arrayRemoveAt, [base, index]), type: element, position: at)
+        case "removeFirst" where callArguments.items.isEmpty:
+            try requireMutable(base, at: at, item: "removeFirst on an immutable array")
+            let zero = Expr(.integerLiteral(0, 0), type: .int, position: at)
+            return Expr(.builtin(.arrayRemoveAt, [base, zero]), type: element, position: at)
+        case "removeAll" where callArguments.items.isEmpty:
+            try requireMutable(base, at: at, item: "removeAll on an immutable array")
+            return Expr(.builtin(.arrayRemoveAll, [base]), type: .void, position: at)
+        case "removeAll":
+            try requireMutable(base, at: at, item: "removeAll on an immutable array")
+            return try removeAllLoop(base: base, element: element, callArguments, at: at)
+        case "sorted":
+            return try sortedLoop(base: base, element: element, callArguments, at: at)
+        case "max", "min":
+            return try extremeLoop(isMaximum: name == "max", base: base, element: element, callArguments, at: at)
+        case "firstIndex":
+            return try firstIndexLoop(base: base, element: element, callArguments, at: at)
+        case "compactMap":
+            return try compactMapLoop(base: base, element: element, callArguments, at: at)
+        case "forEach":
+            return try forEachLoop(base: base, element: element, callArguments, at: at)
+        case "joined":
+            return try joinedLoop(base: base, element: element, callArguments, at: at)
         case "contains" where isPredicateCall(callArguments):
             return try predicateLoop(.contains, base: base, element: element, callArguments, at: at)
         case "first" where isPredicateCall(callArguments):
@@ -333,7 +370,7 @@ extension Resolver {
                 throw failure(.unsupportedMember, at: at, item: "Array.contains with these arguments")
             }
             let value = try coerce(try expression(argument.value, expected: element), to: element, syntax: argument.value)
-            deferredChecks.append(.containable(element, position: at))
+            deferredChecks.append(.containable(element, method: "contains", position: at))
             return Expr(.builtin(.arrayContains, [base, value]), type: .bool, position: at)
         default:
             throw failure(.unsupportedMember, at: at, item: "Array.\(name)")

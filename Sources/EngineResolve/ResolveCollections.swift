@@ -112,24 +112,311 @@ extension Resolver {
         let accumulated = initial.type
         let functionType = TypeRef.function(parameters: [accumulated, element], result: accumulated)
         let closureSyntax = callArguments.items[1].value
-        let function = try coerce(try expression(closureSyntax, expected: functionType), to: functionType, syntax: closureSyntax)
         let result = Variable(name: "", isMutable: true, type: accumulated, owner: currentFunction)
         let resultExpr = Expr(.variable(result), type: accumulated, position: at)
         let array = Variable(name: "$array", isMutable: false, type: base.type, owner: currentFunction)
         let callee = Variable(name: "$body", isMutable: false, type: functionType, owner: currentFunction)
         let item = Variable(name: "$element", isMutable: false, type: element, owner: currentFunction)
-        let call = Expr(.closureCall(
-            Expr(.variable(callee), type: functionType, position: at),
-            [resultExpr, Expr(.variable(item), type: element, position: at)]
-        ), type: accumulated, position: at)
+        let itemExpr = Expr(.variable(item), type: element, position: at)
+        var setup: [Stmt] = []
+        let call: Expr
+        if let reduction = try operatorReduction(closureSyntax, accumulated: accumulated, element: element, at: at) {
+            call = Expr(.arithmetic(reduction, resultExpr, itemExpr), type: accumulated, position: at)
+        } else {
+            let function = try coerce(try expression(closureSyntax, expected: functionType), to: functionType, syntax: closureSyntax)
+            setup = [.declare(callee, function)]
+            call = Expr(.closureCall(Expr(.variable(callee), type: functionType, position: at), [resultExpr, itemExpr]), type: accumulated, position: at)
+        }
         let statements: [Stmt] = [
             .declare(array, base),
             .assign(target: resultExpr, value: initial, position: at),
-            .declare(callee, function),
+        ] + setup + [
             .forArray(item, array: Expr(.variable(array), type: base.type, position: at), body: [
                 .assign(target: resultExpr, value: call, position: at),
             ], target: JumpTarget()),
         ]
         return Expr(.viewStatements(statements, result: result), type: accumulated, position: at)
+    }
+}
+
+struct LoopLocals {
+    let resolver: Resolver
+    let at: Int32
+
+    func variable(_ name: String, _ type: TypeRef, mutable: Bool = true) -> Variable {
+        Variable(name: name, isMutable: mutable, type: type, owner: resolver.currentFunction)
+    }
+
+    func read(_ variable: Variable) -> Expr {
+        Expr(.variable(variable), type: variable.type, position: at)
+    }
+
+    func integer(_ value: Int) -> Expr {
+        Expr(.integerLiteral(value, Double(value)), type: .int, position: at)
+    }
+
+    func assign(_ variable: Variable, _ value: Expr) -> Stmt {
+        .assign(target: read(variable), value: value, position: at)
+    }
+
+    func call(_ function: Variable, _ arguments: [Expr], result: TypeRef) -> Expr {
+        Expr(.closureCall(read(function), arguments), type: result, position: at)
+    }
+
+    func value(_ statements: [Stmt], result: Variable) -> Expr {
+        Expr(.viewStatements(statements, result: result), type: result.type, position: at)
+    }
+}
+
+enum OrderingArgument {
+    case natural
+    case comparison(ComparisonOperator)
+    case function(Expr)
+}
+
+extension Resolver {
+    func closureArgument(_ callArguments: CallArguments, label: String?, type: TypeRef, name: String, at: Int32) throws -> Expr {
+        guard callArguments.items.count == 1, let argument = callArguments.items.first,
+              argument.label == label || (argument.label == nil && argument.isTrailingClosure) else {
+            throw failure(.wrongArguments, at: at, item: label.map { "\(name) takes one closure labeled \($0):" } ?? "\(name) takes one closure")
+        }
+        return try coerce(try expression(argument.value, expected: type), to: type, syntax: argument.value)
+    }
+
+    func orderingArgument(_ callArguments: CallArguments, element: TypeRef, name: String, at: Int32) throws -> OrderingArgument {
+        if callArguments.items.isEmpty {
+            deferredChecks.append(.comparable(element, operatorName: name, position: at))
+            return .natural
+        }
+        if callArguments.items.count == 1, let argument = callArguments.items.first, argument.label == "by",
+           let reference = argument.value.as(DeclReferenceExprSyntax.self), reference.argumentNames == nil {
+            let operators: [String: ComparisonOperator] = ["<": .less, ">": .greater, "<=": .lessOrEqual, ">=": .greaterOrEqual]
+            if let comparison = operators[reference.baseName.text] {
+                deferredChecks.append(.comparable(element, operatorName: reference.baseName.text, position: at))
+                return .comparison(comparison)
+            }
+        }
+        let type = TypeRef.function(parameters: [element, element], result: .bool)
+        return .function(try closureArgument(callArguments, label: "by", type: type, name: name, at: at))
+    }
+
+    private func orderedCall(_ ordering: OrderingArgument, function: Variable?, _ first: Expr, _ second: Expr, locals: LoopLocals) -> Expr {
+        switch ordering {
+        case .natural:
+            return Expr(.comparison(.less, first, second), type: .bool, position: locals.at)
+        case .comparison(let comparison):
+            return Expr(.comparison(comparison, first, second), type: .bool, position: locals.at)
+        case .function:
+            return locals.call(function ?? locals.variable("", .void), [first, second], result: .bool)
+        }
+    }
+
+    private func orderingSetup(_ ordering: OrderingArgument, locals: LoopLocals) -> (Variable?, [Stmt]) {
+        guard case .function(let function) = ordering else { return (nil, []) }
+        let callee = locals.variable("$order", function.type, mutable: false)
+        return (callee, [.declare(callee, function)])
+    }
+
+    func sortedLoop(base: Expr, element: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        let ordering = try orderingArgument(callArguments, element: element, name: "sorted", at: at)
+        let locals = LoopLocals(resolver: self, at: at)
+        let array = locals.variable("$array", base.type, mutable: false)
+        let result = locals.variable("", base.type)
+        let item = locals.variable("$element", element, mutable: false)
+        let low = locals.variable("$low", .int)
+        let high = locals.variable("$high", .int)
+        let middle = locals.variable("$middle", .int, mutable: false)
+        let (callee, setup) = orderingSetup(ordering, locals: locals)
+        let sum = Expr(.arithmetic(.add, locals.read(low), locals.read(high)), type: .int, position: at)
+        let half = Expr(.arithmetic(.divide, sum, locals.integer(2)), type: .int, position: at)
+        let probe = Expr(.subscriptGet(locals.read(result), locals.read(middle)), type: element, position: at)
+        let goesBefore = orderedCall(ordering, function: callee, locals.read(item), probe, locals: locals)
+        let next = Expr(.arithmetic(.add, locals.read(middle), locals.integer(1)), type: .int, position: at)
+        let search: [Stmt] = [
+            .declare(middle, half),
+            .ifElse([.boolean(goesBefore)], then: [locals.assign(high, locals.read(middle))], otherwise: [locals.assign(low, next)]),
+        ]
+        let inBounds = Expr(.comparison(.less, locals.read(low), locals.read(high)), type: .bool, position: at)
+        let count = Expr(.builtin(.arrayCount, [locals.read(result)]), type: .int, position: at)
+        let insert = Expr(.builtin(.arrayInsert, [locals.read(result), locals.read(item), locals.read(low)]), type: .void, position: at)
+        let body: [Stmt] = [
+            .declare(low, locals.integer(0)),
+            .declare(high, count),
+            .whileLoop([.boolean(inBounds)], body: search, target: JumpTarget()),
+            .expression(insert),
+        ]
+        let statements: [Stmt] = [.declare(array, base)] + setup + [
+            locals.assign(result, Expr(.arrayLiteral([]), type: base.type, position: at)),
+            .forArray(item, array: locals.read(array), body: body, target: JumpTarget()),
+        ]
+        return locals.value(statements, result: result)
+    }
+
+    func extremeLoop(isMaximum: Bool, base: Expr, element: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        let ordering = try orderingArgument(callArguments, element: element, name: isMaximum ? "max" : "min", at: at)
+        let locals = LoopLocals(resolver: self, at: at)
+        let array = locals.variable("$array", base.type, mutable: false)
+        let result = locals.variable("", .optional(element))
+        let item = locals.variable("$element", element, mutable: false)
+        let current = locals.variable("$current", element, mutable: false)
+        let (callee, setup) = orderingSetup(ordering, locals: locals)
+        let replaces = isMaximum
+            ? orderedCall(ordering, function: callee, locals.read(current), locals.read(item), locals: locals)
+            : orderedCall(ordering, function: callee, locals.read(item), locals.read(current), locals: locals)
+        let wrapped = Expr(.optionalWrap(locals.read(item)), type: .optional(element), position: at)
+        let body: [Stmt] = [
+            .ifElse(
+                [.optionalBinding(current, locals.read(result))],
+                then: [.ifElse([.boolean(replaces)], then: [locals.assign(result, wrapped)], otherwise: [])],
+                otherwise: [locals.assign(result, wrapped)]
+            ),
+        ]
+        let statements: [Stmt] = [.declare(array, base)] + setup + [
+            locals.assign(result, Expr(.nilLiteral, type: .optional(element), position: at)),
+            .forArray(item, array: locals.read(array), body: body, target: JumpTarget()),
+        ]
+        return locals.value(statements, result: result)
+    }
+
+    func firstIndexLoop(base: Expr, element: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        let locals = LoopLocals(resolver: self, at: at)
+        let array = locals.variable("$array", base.type, mutable: false)
+        let result = locals.variable("", .optional(.int))
+        let index = locals.variable("$index", .int, mutable: false)
+        let loop = JumpTarget()
+        let item = Expr(.subscriptGet(locals.read(array), locals.read(index)), type: element, position: at)
+        var setup: [Stmt] = []
+        let matches: Expr
+        if callArguments.items.count == 1, let argument = callArguments.items.first, argument.label == "of" {
+            let needle = locals.variable("$needle", element, mutable: false)
+            let value = try coerce(try expression(argument.value, expected: element), to: element, syntax: argument.value)
+            deferredChecks.append(.containable(element, method: "firstIndex(of:)", position: at))
+            setup = [.declare(needle, value)]
+            matches = Expr(.comparison(.equal, item, locals.read(needle)), type: .bool, position: at)
+        } else {
+            let type = TypeRef.function(parameters: [element], result: .bool)
+            let function = try closureArgument(callArguments, label: "where", type: type, name: "firstIndex", at: at)
+            let callee = locals.variable("$body", function.type, mutable: false)
+            setup = [.declare(callee, function)]
+            matches = locals.call(callee, [item], result: .bool)
+        }
+        let found = Expr(.optionalWrap(locals.read(index)), type: .optional(.int), position: at)
+        let count = Expr(.builtin(.arrayCount, [locals.read(array)]), type: .int, position: at)
+        let body: [Stmt] = [.ifElse([.boolean(matches)], then: [locals.assign(result, found), .breakTo(loop)], otherwise: [])]
+        let statements: [Stmt] = [.declare(array, base)] + setup + [
+            locals.assign(result, Expr(.nilLiteral, type: .optional(.int), position: at)),
+            .forRange(index, lower: locals.integer(0), upper: count, inclusive: false, body: body, target: loop, position: at),
+        ]
+        return locals.value(statements, result: result)
+    }
+
+    func compactMapLoop(base: Expr, element: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        let mapped = solver.fresh()
+        let type = TypeRef.function(parameters: [element], result: .optional(mapped))
+        let function = try closureArgument(callArguments, label: nil, type: type, name: "compactMap", at: at)
+        let resultType = TypeRef.array(mapped)
+        deferredChecks.append(.inferred(resultType, item: "compactMap result", position: at))
+        let locals = LoopLocals(resolver: self, at: at)
+        let result = locals.variable("", resultType)
+        let unwrapped = locals.variable("$value", mapped, mutable: false)
+        let initial = Expr(.arrayLiteral([]), type: resultType, position: at)
+        return loopValue(base: base, element: element, function: function, functionResult: .optional(mapped), result: result, initial: initial, at: at) { _, call, _ in
+            let append = Expr(.builtin(.arrayAppend, [locals.read(result), locals.read(unwrapped)]), type: .void, position: at)
+            return [.ifElse([.optionalBinding(unwrapped, call)], then: [.expression(append)], otherwise: [])]
+        }
+    }
+
+    func forEachLoop(base: Expr, element: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        let type = TypeRef.function(parameters: [element], result: .void)
+        let function = try closureArgument(callArguments, label: nil, type: type, name: "forEach", at: at)
+        let locals = LoopLocals(resolver: self, at: at)
+        let array = locals.variable("$array", base.type, mutable: false)
+        let callee = locals.variable("$body", function.type, mutable: false)
+        let item = locals.variable("$element", element, mutable: false)
+        let done = locals.variable("", .void)
+        let statements: [Stmt] = [
+            .declare(array, base),
+            .declare(callee, function),
+            .forArray(item, array: locals.read(array), body: [.expression(locals.call(callee, [locals.read(item)], result: .void))], target: JumpTarget()),
+        ]
+        return locals.value(statements, result: done)
+    }
+
+    func joinedLoop(base: Expr, element: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        guard solver.unify(element, .string) else {
+            if solver.isPoisoned(element) { throw ResolveAbort() }
+            throw failure(.unsupportedMember, at: at, item: "joined on [\(solver.describe(element))]", alternative: "join an array of String")
+        }
+        let separator: Expr
+        switch callArguments.items.count {
+        case 0:
+            separator = Expr(.stringLiteral(""), type: .string, position: at)
+        case 1 where callArguments.items[0].label == "separator":
+            let syntax = callArguments.items[0].value
+            separator = try coerce(try expression(syntax, expected: .string), to: .string, syntax: syntax)
+        default:
+            throw failure(.wrongArguments, at: at, item: "joined takes an optional separator:")
+        }
+        let locals = LoopLocals(resolver: self, at: at)
+        let array = locals.variable("$array", base.type, mutable: false)
+        let gap = locals.variable("$separator", .string, mutable: false)
+        let isFirst = locals.variable("$first", .bool)
+        let item = locals.variable("$element", .string, mutable: false)
+        let result = locals.variable("", .string)
+        func appended(_ value: Expr) -> Stmt {
+            locals.assign(result, Expr(.arithmetic(.add, locals.read(result), value), type: .string, position: at))
+        }
+        let body: [Stmt] = [
+            .ifElse(
+                [.boolean(locals.read(isFirst))],
+                then: [locals.assign(isFirst, Expr(.boolLiteral(false), type: .bool, position: at))],
+                otherwise: [appended(locals.read(gap))]
+            ),
+            appended(locals.read(item)),
+        ]
+        let statements: [Stmt] = [
+            .declare(array, base),
+            .declare(gap, separator),
+            .declare(isFirst, Expr(.boolLiteral(true), type: .bool, position: at)),
+            locals.assign(result, Expr(.stringLiteral(""), type: .string, position: at)),
+            .forArray(item, array: locals.read(array), body: body, target: JumpTarget()),
+        ]
+        return locals.value(statements, result: result)
+    }
+
+    func removeAllLoop(base: Expr, element: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        guard isPlainPlace(base) else {
+            throw failure(.unsupportedSyntax, at: at, item: "removeAll(where:) on a subscripted array", alternative: "copy the element into a variable first")
+        }
+        let type = TypeRef.function(parameters: [element], result: .bool)
+        let function = try closureArgument(callArguments, label: "where", type: type, name: "removeAll", at: at)
+        let locals = LoopLocals(resolver: self, at: at)
+        let kept = locals.variable("", base.type)
+        let initial = Expr(.arrayLiteral([]), type: base.type, position: at)
+        let filtered = loopValue(base: base, element: element, function: function, functionResult: .bool, result: kept, initial: initial, at: at) { item, call, _ in
+            let append = Expr(.builtin(.arrayAppend, [locals.read(kept), item]), type: .void, position: at)
+            return [.ifElse([.boolean(call)], then: [], otherwise: [.expression(append)])]
+        }
+        let done = locals.variable("", .void)
+        return locals.value([.assign(target: base, value: filtered, position: at)], result: done)
+    }
+
+    private func isPlainPlace(_ place: Expr) -> Bool {
+        switch place.kind {
+        case .variable: true
+        case .field(let base, _), .stateValue(let base): isPlainPlace(base)
+        default: false
+        }
+    }
+
+    func operatorReduction(_ syntax: ExprSyntax, accumulated: TypeRef, element: TypeRef, at: Int32) throws -> ArithmeticOperator? {
+        guard let reference = syntax.as(DeclReferenceExprSyntax.self), reference.argumentNames == nil else { return nil }
+        let operators: [String: ArithmeticOperator] = ["+": .add, "-": .subtract, "*": .multiply]
+        guard let found = operators[reference.baseName.text] else { return nil }
+        guard solver.unify(accumulated, element) else {
+            throw failure(.typeMismatch, at: at, item: "'\(reference.baseName.text)' cannot combine \(solver.describe(accumulated)) and \(solver.describe(element))")
+        }
+        deferredChecks.append(.arithmetic(accumulated, operatorName: reference.baseName.text, position: at))
+        return found
     }
 }

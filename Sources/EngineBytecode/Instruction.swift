@@ -85,6 +85,8 @@ public enum Opcode: UInt16, Sendable {
     case arrayTake
     case arraySet
     case arrayRemoveLast
+    case arrayInsert
+    case arrayRemoveAt
     case arrayContainsRaw
     case arrayContainsDouble
     case arrayContainsString

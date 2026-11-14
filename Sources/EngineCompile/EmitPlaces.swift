@@ -299,6 +299,12 @@ extension FunctionEmitter {
             withAccess(place, layout: .refSlot) { array in
                 emitOp(.arrayRemoveLast, array.ref, target.raw, target.ref)
             }
+        case .arrayInsert:
+            emitInsert(arguments[0], arguments[1], at: arguments[2])
+        case .arrayRemoveAt:
+            emitRemove(arguments[0], at: arguments[1], type: type, into: target)
+        case .arrayRemoveAll:
+            emitRemoveAll(arguments[0])
         case .boolToggle:
             let place = preparePlace(arguments[0], stableIndices: true)
             withAccess(place, layout: .rawSlot) { flag in
@@ -378,6 +384,37 @@ extension FunctionEmitter {
         emit(value, into: slots)
         withAccess(place, layout: .refSlot) { target in
             emitOp(.arrayAppend, target.ref, slots.raw, slots.ref)
+        }
+    }
+
+    private func emitInsert(_ array: Expr, _ value: Expr, at index: Expr) {
+        let size = layout(of: value)
+        let place = preparePlace(array, stableIndices: true)
+        let slots = allocate(Layout(raw: 1 + size.raw, ref: size.ref))
+        emit(value, into: slots.advanced(by: .rawSlot))
+        emit(index, into: slots)
+        withAccess(place, layout: .refSlot) { target in
+            emitOp(.arrayInsert, target.ref, slots.raw, slots.ref)
+        }
+    }
+
+    private func emitRemove(_ array: Expr, at index: Expr, type: TypeRef, into target: Slots) {
+        let element = module.layouts.layout(of: type)
+        let place = preparePlace(array, stableIndices: true)
+        let slots = allocate(Layout(raw: max(1, element.raw), ref: element.ref))
+        emit(index, into: slots)
+        withAccess(place, layout: .refSlot) { array in
+            emitOp(.arrayRemoveAt, array.ref, slots.raw, slots.ref)
+        }
+        moveSlots(from: slots, to: target, layout: element, consuming: true)
+    }
+
+    private func emitRemoveAll(_ array: Expr) {
+        guard case .array(let element) = resolved(array.type) else { return }
+        let stride = module.layouts.layout(of: element)
+        let place = preparePlace(array, stableIndices: true)
+        withAccess(place, layout: .refSlot) { target in
+            emitOp(.newArray, target.ref, stride.raw, stride.ref)
         }
     }
 

@@ -59,7 +59,8 @@ extension Expr {
         switch kind {
         case .mutatingCall(_, let target, _):
             if isTarget(target) { return true }
-        case .builtin(.arrayAppend, let arguments), .builtin(.arrayRemoveLast, let arguments), .builtin(.boolToggle, let arguments):
+        case .builtin(.arrayAppend, let arguments), .builtin(.arrayRemoveLast, let arguments), .builtin(.boolToggle, let arguments),
+             .builtin(.arrayInsert, let arguments), .builtin(.arrayRemoveAt, let arguments), .builtin(.arrayRemoveAll, let arguments):
             if isTarget(arguments[0]) { return true }
         case .optionalChain(let base, let binding, let body):
             if isTarget(base), body.mutates(where: { $0.rootVariable === binding }) { return true }

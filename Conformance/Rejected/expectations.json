@@ -66,18 +66,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "array-reduce.swift",
-    "code": "unknownName",
-    "line": 2,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "array-sorted.swift",
-    "code": "unsupportedMember",
-    "line": 2,
-    "swiftcAccepts": true
-  },
-  {
     "file": "string-reversed.swift",
     "code": "unsupportedMember",
     "line": 2,
@@ -3237,6 +3225,54 @@
     "file": "enum-raw-value-declared-with-another-type.swift",
     "code": "unsupportedSyntax",
     "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "sorted-structs-without-an-order.swift",
+    "code": "typeMismatch",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "first-index-of-a-struct.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "joined-numbers.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "remove-all-where-on-a-subscripted-array.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "remove-from-a-constant-array.swift",
+    "code": "immutableAssignment",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "sorted-with-an-unlabeled-closure.swift",
+    "code": "wrongArguments",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "max-of-booleans.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "reversed-array.swift",
+    "code": "unsupportedMember",
+    "line": 2,
     "swiftcAccepts": true
   }
 ]
