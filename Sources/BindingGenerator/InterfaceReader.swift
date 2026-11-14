@@ -5,6 +5,7 @@ import SwiftSyntax
 public enum ParameterKind: String, Sendable {
     case string
     case localizedKey
+    case localizedResource
     case double
     case cgFloat
     case int
@@ -305,6 +306,7 @@ private func kind(of type: String, attributes: String, context: GenericContext) 
     switch type {
     case "String": return (.string, false)
     case "LocalizedStringKey": return (.localizedKey, false)
+    case "LocalizedStringResource", "Foundation.LocalizedStringResource": return (.localizedResource, false)
     case "Double": return (.double, false)
     case "CGFloat": return (.cgFloat, false)
     case "Int": return (.int, false)

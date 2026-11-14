@@ -953,7 +953,7 @@ extension Resolver {
         if !call.additionalTrailingClosures.isEmpty, call.trailingClosure == nil {
             throw failure(.unsupportedSyntax, at: position(of: call), item: "labeled trailing closures without a first one")
         }
-        let hasLocalizedOverload = candidates.contains { api in api.parameters.contains { $0.kind == .localizedKey } }
+        let hasLocalizedOverload = candidates.contains { api in api.parameters.contains { $0.kind == .localizedKey || $0.kind == .localizedResource } }
         let takesRange = candidates.contains { api in api.parameters.contains { $0.kind == .intRange || $0.kind == .doubleRange } }
         let outerContext = viewArgumentContext
         defer { viewArgumentContext = outerContext }
@@ -1415,6 +1415,9 @@ extension Resolver {
         case (.unsupportedGeneric, .closure): return nil
         case (.unsupportedGeneric, _): return 0
         case (.localizedKey, .stringLiteral), (.localizedKey, .interpolatedLiteral): return 3
+        case (.localizedResource, .stringLiteral), (.localizedResource, .interpolatedLiteral): return 1
+        case (.localizedKey, .resolved(let value)): return solver.shallow(value.type) == localizedKeyType ? 3 : nil
+        case (.localizedResource, .resolved(let value)): return solver.shallow(value.type) == localizedResourceType ? 3 : nil
         case (.string, .interpolatedLiteral): return 2
         case (.action, .closure(let closure)): return closure.signature == nil ? 2 : nil
         case (.action, .resolved(let value)):
@@ -1686,6 +1689,10 @@ extension Resolver {
             return try expression(argument.syntax, expected: .function(parameters: [], result: .void))
         case .interpolatedLiteral where kind == .localizedKey:
             return try interpolatedKey(argument.syntax, at: at)
+        case .interpolatedLiteral where kind == .localizedResource:
+            let key = try interpolatedKey(argument.syntax, at: at)
+            try requireResourceParts(key, at: at)
+            return key
         case .closure(let closure):
             let wasBuildingChart = isBuildingChart
             isBuildingChart = kind == .chartBuilder
@@ -1801,6 +1808,38 @@ extension Resolver {
         return syntax.is(StringLiteralExprSyntax.self)
     }
 
+    func localizedStringValue(_ syntax: ExprSyntax, expected: TypeRef?) throws -> Expr? {
+        guard importsSwiftUI, let expected, case .swiftUIValue(let name) = solver.shallow(expected), localizedValueTypes.contains(name),
+              let literal = syntax.as(StringLiteralExprSyntax.self) else {
+            return nil
+        }
+        let at = position(of: syntax)
+        let type = TypeRef.swiftUIValue(name)
+        guard literal.segments.contains(where: { $0.is(ExpressionSegmentSyntax.self) }) else {
+            let plain = try expression(syntax, expected: .string)
+            return Expr(.view(api: interpolationAPI, arguments: [plain]), type: type, position: at)
+        }
+        let key = try interpolatedKey(syntax, at: at)
+        if type == localizedResourceType {
+            try requireResourceParts(key, at: at)
+        }
+        return Expr(key.kind, type: type, position: at)
+    }
+
+    private func requireResourceParts(_ key: Expr, at: Int32) throws {
+        guard case .view(_, let parts) = key.kind else { return }
+        for part in parts.compactMap({ $0 }) {
+            switch part.kind {
+            case .stringLiteral: continue
+            case .view(let api, _) where api == stringPartAPI: continue
+            default: break
+            }
+            let type = solver.shallow(part.type)
+            if type == .int || type == .double { continue }
+            throw failure(.unsupportedSyntax, at: at, item: "this interpolation in a LocalizedStringResource", alternative: "interpolate Int, Double or String values")
+        }
+    }
+
     private func interpolatedKey(_ syntax: ExprSyntax, at: Int32) throws -> Expr {
         if let literal = syntax.as(StringLiteralExprSyntax.self) {
             for segment in literal.segments {
@@ -1868,6 +1907,9 @@ private let unboundedNumberAPI = -8
 private let colorViewAPI = -9
 private let staticValueAPI = -11
 let firstClassValueTypes: Set<String> = ["Angle", "Color", "Font"]
+let localizedValueTypes: Set<String> = ["LocalizedStringKey", "LocalizedStringResource"]
+private var localizedKeyType: TypeRef { .swiftUIValue("LocalizedStringKey") }
+private var localizedResourceType: TypeRef { .swiftUIValue("LocalizedStringResource") }
 
 enum ValueRoot {
     case implicit(String)

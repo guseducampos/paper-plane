@@ -1514,12 +1514,12 @@ func valueNode_Angle(_ node: ViewNode, _ tokens: RenderContext) -> Angle? {
 func valueNode_Color(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
     if let id = node.staticValue { return value_Color(id, tokens) }
     switch node.api {
-    case 84: return value84(node, tokens)
     case 86: return value86(node, tokens)
-    case 87: return value87(node, tokens)
     case 88: return value88(node, tokens)
+    case 89: return value89(node, tokens)
     case 90: return value90(node, tokens)
     case 92: return value92(node, tokens)
+    case 94: return value94(node, tokens)
     default: return nil
     }
 }
@@ -1528,8 +1528,6 @@ func valueNode_Color(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
 func valueNode_Font(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
     if let id = node.staticValue { return value_Font(id, tokens) }
     switch node.api {
-    case 117: return value117(node, tokens)
-    case 118: return value118(node, tokens)
     case 119: return value119(node, tokens)
     case 120: return value120(node, tokens)
     case 121: return value121(node, tokens)
@@ -1545,6 +1543,8 @@ func valueNode_Font(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
     case 131: return value131(node, tokens)
     case 132: return value132(node, tokens)
     case 133: return value133(node, tokens)
+    case 134: return value134(node, tokens)
+    case 135: return value135(node, tokens)
     default: return nil
     }
 }
@@ -1552,13 +1552,10 @@ func valueNode_Font(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
 @MainActor
 func renderText(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     switch node.api {
-    case 366: return text366(node, tokens)
-    case 367: return text367(node, tokens)
-    case 368: return text368(node, tokens)
+    case 369: return text369(node, tokens)
     case 370: return text370(node, tokens)
     case 371: return text371(node, tokens)
     case 372: return text372(node, tokens)
-    case 373: return text373(node, tokens)
     case 374: return text374(node, tokens)
     case 375: return text375(node, tokens)
     case 376: return text376(node, tokens)
@@ -1567,11 +1564,11 @@ func renderText(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     case 379: return text379(node, tokens)
     case 380: return text380(node, tokens)
     case 381: return text381(node, tokens)
-    case 387: return text387(node, tokens)
-    case 388: return text388(node, tokens)
-    case 389: return text389(node, tokens)
-    case 390: return text390(node, tokens)
-    case 391: return text391(node, tokens)
+    case 382: return text382(node, tokens)
+    case 383: return text383(node, tokens)
+    case 384: return text384(node, tokens)
+    case 385: return text385(node, tokens)
+    case 386: return text386(node, tokens)
     case 392: return text392(node, tokens)
     case 393: return text393(node, tokens)
     case 394: return text394(node, tokens)
@@ -1581,9 +1578,14 @@ func renderText(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     case 398: return text398(node, tokens)
     case 399: return text399(node, tokens)
     case 400: return text400(node, tokens)
+    case 401: return text401(node, tokens)
     case 402: return text402(node, tokens)
     case 403: return text403(node, tokens)
     case 404: return text404(node, tokens)
+    case 405: return text405(node, tokens)
+    case 407: return text407(node, tokens)
+    case 408: return text408(node, tokens)
+    case 409: return text409(node, tokens)
     default: return Text(verbatim: "")
     }
 }
@@ -1596,31 +1598,34 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 22: return tokens.control(view22(node, tokens), node)
     case 25: return tokens.control(view25(node, tokens), node)
     case 28: return tokens.control(view28(node, tokens), node)
+    case 31: return tokens.control(view31(node, tokens), node)
+    case 34: return tokens.control(view34(node, tokens), node)
     case 38: return tokens.control(view38(node, tokens), node)
     case 39: return tokens.control(view39(node, tokens), node)
     case 40: return view40(node, tokens)
     case 43: return tokens.chart(view43(node, tokens))
-    case 83: return view83(node, tokens)
-    case 84: return view84(node, tokens)
+    case 85: return view85(node, tokens)
     case 86: return view86(node, tokens)
-    case 87: return view87(node, tokens)
     case 88: return view88(node, tokens)
+    case 89: return view89(node, tokens)
     case 90: return view90(node, tokens)
-    case 93: return view93(node, tokens)
-    case 94: return view94(node, tokens)
+    case 92: return view92(node, tokens)
+    case 95: return view95(node, tokens)
     case 96: return view96(node, tokens)
-    case 97: return view97(node, tokens)
+    case 98: return view98(node, tokens)
     case 99: return view99(node, tokens)
+    case 101: return view101(node, tokens)
+    case 102: return view102(node, tokens)
     case 104: return view104(node, tokens)
-    case 105: return view105(node, tokens)
     case 106: return view106(node, tokens)
+    case 107: return view107(node, tokens)
     case 108: return view108(node, tokens)
+    case 110: return view110(node, tokens)
     case 112: return view112(node, tokens)
     case 114: return view114(node, tokens)
-    case 115: return view115(node, tokens)
     case 116: return view116(node, tokens)
-    case 135: return view135(node, tokens)
-    case 136: return view136(node, tokens)
+    case 117: return view117(node, tokens)
+    case 118: return view118(node, tokens)
     case 137: return view137(node, tokens)
     case 138: return view138(node, tokens)
     case 139: return view139(node, tokens)
@@ -1630,100 +1635,111 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 143: return view143(node, tokens)
     case 144: return view144(node, tokens)
     case 145: return view145(node, tokens)
+    case 146: return view146(node, tokens)
+    case 147: return view147(node, tokens)
     case 148: return view148(node, tokens)
-    case 149: return view149(node, tokens)
+    case 150: return view150(node, tokens)
     case 151: return view151(node, tokens)
-    case 152: return view152(node, tokens)
+    case 153: return view153(node, tokens)
     case 154: return view154(node, tokens)
-    case 160: return view160(node, tokens)
-    case 161: return view161(node, tokens)
-    case 165: return view165(node, tokens)
-    case 166: return view166(node, tokens)
+    case 156: return view156(node, tokens)
+    case 162: return view162(node, tokens)
+    case 163: return view163(node, tokens)
     case 167: return view167(node, tokens)
+    case 168: return view168(node, tokens)
     case 169: return view169(node, tokens)
     case 171: return view171(node, tokens)
     case 173: return view173(node, tokens)
     case 175: return view175(node, tokens)
-    case 176: return view176(node, tokens)
+    case 177: return view177(node, tokens)
     case 178: return view178(node, tokens)
+    case 180: return view180(node, tokens)
+    case 181: return view181(node, tokens)
     case 183: return view183(node, tokens)
-    case 184: return view184(node, tokens)
     case 185: return view185(node, tokens)
+    case 186: return view186(node, tokens)
     case 187: return view187(node, tokens)
-    case 188: return view188(node, tokens)
-    case 191: return view191(node, tokens)
-    case 192: return view192(node, tokens)
+    case 189: return view189(node, tokens)
+    case 190: return view190(node, tokens)
     case 193: return view193(node, tokens)
-    case 225: return view225(node, tokens)
-    case 228: return view228(node, tokens)
-    case 234: return view234(node, tokens)
-    case 245: return view245(node, tokens)
+    case 194: return view194(node, tokens)
+    case 195: return view195(node, tokens)
+    case 227: return view227(node, tokens)
+    case 230: return view230(node, tokens)
+    case 236: return view236(node, tokens)
+    case 242: return view242(node, tokens)
     case 247: return view247(node, tokens)
-    case 248: return view248(node, tokens)
-    case 251: return view251(node, tokens)
-    case 254: return view254(node, tokens)
-    case 259: return view259(node, tokens)
-    case 262: return view262(node, tokens)
-    case 263: return view263(node, tokens)
-    case 272: return view272(node, tokens)
-    case 273: return view273(node, tokens)
+    case 249: return view249(node, tokens)
+    case 250: return view250(node, tokens)
+    case 253: return view253(node, tokens)
+    case 255: return view255(node, tokens)
+    case 258: return view258(node, tokens)
+    case 261: return view261(node, tokens)
+    case 264: return view264(node, tokens)
+    case 265: return view265(node, tokens)
     case 274: return view274(node, tokens)
     case 275: return view275(node, tokens)
     case 276: return view276(node, tokens)
+    case 277: return view277(node, tokens)
+    case 278: return view278(node, tokens)
     case 279: return view279(node, tokens)
-    case 283: return view283(node, tokens)
-    case 284: return view284(node, tokens)
-    case 285: return view285(node, tokens)
+    case 280: return view280(node, tokens)
+    case 282: return view282(node, tokens)
     case 286: return view286(node, tokens)
-    case 296: return view296(node, tokens)
-    case 304: return view304(node, tokens)
-    case 305: return view305(node, tokens)
-    case 306: return view306(node, tokens)
+    case 287: return view287(node, tokens)
+    case 288: return view288(node, tokens)
+    case 289: return view289(node, tokens)
+    case 299: return view299(node, tokens)
+    case 307: return view307(node, tokens)
     case 308: return view308(node, tokens)
-    case 312: return view312(node, tokens)
+    case 309: return view309(node, tokens)
+    case 311: return view311(node, tokens)
     case 313: return view313(node, tokens)
-    case 314: return view314(node, tokens)
     case 315: return view315(node, tokens)
-    case 320: return view320(node, tokens)
-    case 321: return view321(node, tokens)
-    case 322: return view322(node, tokens)
+    case 316: return view316(node, tokens)
+    case 317: return view317(node, tokens)
+    case 318: return view318(node, tokens)
     case 323: return view323(node, tokens)
     case 324: return view324(node, tokens)
-    case 327: return tokens.control(view327(node, tokens), node)
-    case 328: return tokens.control(view328(node, tokens), node)
-    case 329: return tokens.control(view329(node, tokens), node)
+    case 325: return view325(node, tokens)
+    case 326: return view326(node, tokens)
+    case 327: return view327(node, tokens)
     case 330: return tokens.control(view330(node, tokens), node)
-    case 332: return view332(node, tokens)
-    case 334: return tokens.control(view334(node, tokens), node)
-    case 335: return tokens.control(view335(node, tokens), node)
-    case 336: return tokens.control(view336(node, tokens), node)
+    case 331: return tokens.control(view331(node, tokens), node)
+    case 332: return tokens.control(view332(node, tokens), node)
+    case 333: return tokens.control(view333(node, tokens), node)
+    case 335: return view335(node, tokens)
     case 337: return tokens.control(view337(node, tokens), node)
-    case 341: return tokens.control(view341(node, tokens), node)
-    case 342: return tokens.control(view342(node, tokens), node)
-    case 343: return tokens.control(view343(node, tokens), node)
+    case 338: return tokens.control(view338(node, tokens), node)
+    case 339: return tokens.control(view339(node, tokens), node)
+    case 340: return tokens.control(view340(node, tokens), node)
     case 344: return tokens.control(view344(node, tokens), node)
-    case 356: return tokens.control(view356(node, tokens), node)
-    case 357: return tokens.control(view357(node, tokens), node)
-    case 358: return tokens.control(view358(node, tokens), node)
+    case 345: return tokens.control(view345(node, tokens), node)
+    case 346: return tokens.control(view346(node, tokens), node)
+    case 347: return tokens.control(view347(node, tokens), node)
+    case 351: return tokens.control(view351(node, tokens), node)
+    case 352: return tokens.control(view352(node, tokens), node)
+    case 353: return tokens.control(view353(node, tokens), node)
+    case 354: return tokens.control(view354(node, tokens), node)
     case 359: return tokens.control(view359(node, tokens), node)
     case 360: return tokens.control(view360(node, tokens), node)
     case 361: return tokens.control(view361(node, tokens), node)
     case 362: return tokens.control(view362(node, tokens), node)
     case 363: return tokens.control(view363(node, tokens), node)
-    case 405: return tokens.control(view405(node, tokens), node)
-    case 406: return tokens.control(view406(node, tokens), node)
-    case 418: return tokens.control(view418(node, tokens), node)
-    case 419: return tokens.control(view419(node, tokens), node)
-    case 437: return tokens.control(view437(node, tokens), node)
-    case 438: return tokens.control(view438(node, tokens), node)
+    case 364: return tokens.control(view364(node, tokens), node)
+    case 365: return tokens.control(view365(node, tokens), node)
+    case 366: return tokens.control(view366(node, tokens), node)
+    case 410: return tokens.control(view410(node, tokens), node)
+    case 411: return tokens.control(view411(node, tokens), node)
+    case 423: return tokens.control(view423(node, tokens), node)
+    case 429: return tokens.control(view429(node, tokens), node)
+    case 430: return tokens.control(view430(node, tokens), node)
+    case 442: return tokens.control(view442(node, tokens), node)
     case 443: return tokens.control(view443(node, tokens), node)
-    case 449: return tokens.control(view449(node, tokens), node)
+    case 448: return tokens.control(view448(node, tokens), node)
+    case 454: return tokens.control(view454(node, tokens), node)
     case 460: return tokens.control(view460(node, tokens), node)
-    case 463: return view463(node, tokens)
-    case 464: return view464(node, tokens)
-    case 465: return view465(node, tokens)
-    case 466: return view466(node, tokens)
-    case 467: return view467(node, tokens)
+    case 465: return tokens.control(view465(node, tokens), node)
     case 468: return view468(node, tokens)
     case 469: return view469(node, tokens)
     case 470: return view470(node, tokens)
@@ -1734,14 +1750,15 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 475: return view475(node, tokens)
     case 476: return view476(node, tokens)
     case 477: return view477(node, tokens)
+    case 478: return view478(node, tokens)
+    case 479: return view479(node, tokens)
     case 480: return view480(node, tokens)
+    case 481: return view481(node, tokens)
     case 482: return view482(node, tokens)
-    case 484: return view484(node, tokens)
     case 485: return view485(node, tokens)
     case 487: return view487(node, tokens)
-    case 488: return view488(node, tokens)
     case 489: return view489(node, tokens)
-    case 491: return view491(node, tokens)
+    case 490: return view490(node, tokens)
     case 492: return view492(node, tokens)
     case 493: return view493(node, tokens)
     case 494: return view494(node, tokens)
@@ -1750,7 +1767,6 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 498: return view498(node, tokens)
     case 499: return view499(node, tokens)
     case 500: return view500(node, tokens)
-    case 501: return view501(node, tokens)
     case 502: return view502(node, tokens)
     case 503: return view503(node, tokens)
     case 504: return view504(node, tokens)
@@ -1760,30 +1776,32 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 508: return view508(node, tokens)
     case 509: return view509(node, tokens)
     case 510: return view510(node, tokens)
+    case 511: return view511(node, tokens)
     case 512: return view512(node, tokens)
     case 513: return view513(node, tokens)
+    case 514: return view514(node, tokens)
     case 515: return view515(node, tokens)
     case 516: return view516(node, tokens)
     case 518: return view518(node, tokens)
     case 519: return view519(node, tokens)
+    case 520: return view520(node, tokens)
     case 521: return view521(node, tokens)
     case 522: return view522(node, tokens)
-    case 523: return view523(node, tokens)
     case 524: return view524(node, tokens)
     case 525: return view525(node, tokens)
     case 526: return view526(node, tokens)
     case 527: return view527(node, tokens)
     case 528: return view528(node, tokens)
     case 529: return view529(node, tokens)
+    case 530: return view530(node, tokens)
     case 531: return view531(node, tokens)
     case 532: return view532(node, tokens)
     case 533: return view533(node, tokens)
-    case 536: return view536(node, tokens)
+    case 534: return view534(node, tokens)
+    case 535: return view535(node, tokens)
     case 537: return view537(node, tokens)
     case 538: return view538(node, tokens)
     case 539: return view539(node, tokens)
-    case 540: return view540(node, tokens)
-    case 541: return view541(node, tokens)
     case 542: return view542(node, tokens)
     case 543: return view543(node, tokens)
     case 544: return view544(node, tokens)
@@ -1792,23 +1810,26 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 547: return view547(node, tokens)
     case 548: return view548(node, tokens)
     case 549: return view549(node, tokens)
+    case 550: return view550(node, tokens)
     case 551: return view551(node, tokens)
     case 552: return view552(node, tokens)
     case 553: return view553(node, tokens)
     case 554: return view554(node, tokens)
     case 555: return view555(node, tokens)
+    case 557: return view557(node, tokens)
     case 558: return view558(node, tokens)
     case 559: return view559(node, tokens)
     case 560: return view560(node, tokens)
     case 561: return view561(node, tokens)
+    case 562: return view562(node, tokens)
     case 564: return view564(node, tokens)
     case 565: return view565(node, tokens)
+    case 566: return view566(node, tokens)
+    case 567: return view567(node, tokens)
     case 568: return view568(node, tokens)
-    case 569: return view569(node, tokens)
     case 570: return view570(node, tokens)
     case 571: return view571(node, tokens)
     case 572: return view572(node, tokens)
-    case 573: return view573(node, tokens)
     case 574: return view574(node, tokens)
     case 575: return view575(node, tokens)
     case 576: return view576(node, tokens)
@@ -1831,13 +1852,13 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 593: return view593(node, tokens)
     case 594: return view594(node, tokens)
     case 595: return view595(node, tokens)
+    case 596: return view596(node, tokens)
     case 597: return view597(node, tokens)
     case 598: return view598(node, tokens)
     case 599: return view599(node, tokens)
     case 600: return view600(node, tokens)
     case 601: return view601(node, tokens)
     case 602: return view602(node, tokens)
-    case 603: return view603(node, tokens)
     case 604: return view604(node, tokens)
     case 605: return view605(node, tokens)
     case 606: return view606(node, tokens)
@@ -1848,22 +1869,22 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 611: return view611(node, tokens)
     case 612: return view612(node, tokens)
     case 613: return view613(node, tokens)
+    case 614: return view614(node, tokens)
     case 615: return view615(node, tokens)
     case 616: return view616(node, tokens)
     case 617: return view617(node, tokens)
     case 618: return view618(node, tokens)
     case 619: return view619(node, tokens)
     case 620: return view620(node, tokens)
-    case 621: return view621(node, tokens)
     case 622: return view622(node, tokens)
     case 623: return view623(node, tokens)
+    case 624: return view624(node, tokens)
     case 625: return view625(node, tokens)
     case 626: return view626(node, tokens)
     case 627: return view627(node, tokens)
     case 628: return view628(node, tokens)
     case 629: return view629(node, tokens)
     case 630: return view630(node, tokens)
-    case 631: return view631(node, tokens)
     case 632: return view632(node, tokens)
     case 633: return view633(node, tokens)
     case 634: return view634(node, tokens)
@@ -1872,49 +1893,49 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 637: return view637(node, tokens)
     case 638: return view638(node, tokens)
     case 639: return view639(node, tokens)
+    case 640: return view640(node, tokens)
     case 641: return view641(node, tokens)
     case 642: return view642(node, tokens)
     case 643: return view643(node, tokens)
     case 644: return view644(node, tokens)
+    case 645: return view645(node, tokens)
     case 646: return view646(node, tokens)
-    case 647: return view647(node, tokens)
     case 648: return view648(node, tokens)
     case 649: return view649(node, tokens)
+    case 650: return view650(node, tokens)
     case 651: return view651(node, tokens)
-    case 652: return view652(node, tokens)
     case 653: return view653(node, tokens)
+    case 654: return view654(node, tokens)
     case 655: return view655(node, tokens)
     case 656: return view656(node, tokens)
-    case 657: return view657(node, tokens)
     case 658: return view658(node, tokens)
     case 659: return view659(node, tokens)
     case 660: return view660(node, tokens)
-    case 661: return view661(node, tokens)
     case 662: return view662(node, tokens)
+    case 663: return view663(node, tokens)
     case 664: return view664(node, tokens)
     case 665: return view665(node, tokens)
     case 666: return view666(node, tokens)
+    case 667: return view667(node, tokens)
     case 668: return view668(node, tokens)
     case 669: return view669(node, tokens)
-    case 670: return view670(node, tokens)
     case 671: return view671(node, tokens)
     case 672: return view672(node, tokens)
     case 673: return view673(node, tokens)
-    case 674: return view674(node, tokens)
     case 675: return view675(node, tokens)
     case 676: return view676(node, tokens)
     case 677: return view677(node, tokens)
     case 678: return view678(node, tokens)
     case 679: return view679(node, tokens)
+    case 680: return view680(node, tokens)
     case 681: return view681(node, tokens)
     case 682: return view682(node, tokens)
+    case 683: return view683(node, tokens)
     case 684: return view684(node, tokens)
     case 685: return view685(node, tokens)
     case 686: return view686(node, tokens)
-    case 687: return view687(node, tokens)
     case 688: return view688(node, tokens)
     case 689: return view689(node, tokens)
-    case 690: return view690(node, tokens)
     case 691: return view691(node, tokens)
     case 692: return view692(node, tokens)
     case 693: return view693(node, tokens)
@@ -1933,16 +1954,24 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 706: return view706(node, tokens)
     case 707: return view707(node, tokens)
     case 708: return view708(node, tokens)
+    case 709: return view709(node, tokens)
     case 710: return view710(node, tokens)
     case 711: return view711(node, tokens)
     case 712: return view712(node, tokens)
     case 713: return view713(node, tokens)
+    case 714: return view714(node, tokens)
+    case 715: return view715(node, tokens)
     case 717: return view717(node, tokens)
     case 718: return view718(node, tokens)
     case 719: return view719(node, tokens)
     case 720: return view720(node, tokens)
     case 721: return view721(node, tokens)
-    case 722: return view722(node, tokens)
+    case 724: return view724(node, tokens)
+    case 725: return view725(node, tokens)
+    case 726: return view726(node, tokens)
+    case 727: return view727(node, tokens)
+    case 728: return view728(node, tokens)
+    case 729: return view729(node, tokens)
     default: return AnyView(SpecialView(node: node, tokens: tokens))
     }
 }
@@ -1967,52 +1996,54 @@ func renderChartContent(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCo
     case 45: return chart45(node, tokens)
     case 46: return chart46(node, tokens)
     case 47: return chart47(node, tokens)
-    case 49: return chart49(node, tokens)
+    case 48: return chart48(node, tokens)
     case 50: return chart50(node, tokens)
+    case 51: return chart51(node, tokens)
     case 52: return chart52(node, tokens)
     case 54: return chart54(node, tokens)
     case 56: return chart56(node, tokens)
-    case 57: return chart57(node, tokens)
     case 58: return chart58(node, tokens)
     case 59: return chart59(node, tokens)
+    case 60: return chart60(node, tokens)
     case 61: return chart61(node, tokens)
-    case 62: return chart62(node, tokens)
     case 63: return chart63(node, tokens)
     case 64: return chart64(node, tokens)
+    case 65: return chart65(node, tokens)
     case 66: return chart66(node, tokens)
-    case 67: return chart67(node, tokens)
+    case 68: return chart68(node, tokens)
     case 69: return chart69(node, tokens)
-    case 70: return chart70(node, tokens)
     case 71: return chart71(node, tokens)
     case 72: return chart72(node, tokens)
     case 73: return chart73(node, tokens)
     case 74: return chart74(node, tokens)
     case 75: return chart75(node, tokens)
+    case 76: return chart76(node, tokens)
     case 77: return chart77(node, tokens)
-    case 78: return chart78(node, tokens)
     case 79: return chart79(node, tokens)
+    case 80: return chart80(node, tokens)
     case 81: return chart81(node, tokens)
-    case 82: return chart82(node, tokens)
-    case 194: return chart194(node, tokens)
-    case 195: return chart195(node, tokens)
-    case 269: return chart269(node, tokens)
-    case 270: return chart270(node, tokens)
+    case 83: return chart83(node, tokens)
+    case 84: return chart84(node, tokens)
+    case 196: return chart196(node, tokens)
+    case 197: return chart197(node, tokens)
     case 271: return chart271(node, tokens)
-    case 287: return chart287(node, tokens)
-    case 288: return chart288(node, tokens)
-    case 289: return chart289(node, tokens)
+    case 272: return chart272(node, tokens)
+    case 273: return chart273(node, tokens)
     case 290: return chart290(node, tokens)
     case 291: return chart291(node, tokens)
     case 292: return chart292(node, tokens)
     case 293: return chart293(node, tokens)
     case 294: return chart294(node, tokens)
     case 295: return chart295(node, tokens)
+    case 296: return chart296(node, tokens)
+    case 297: return chart297(node, tokens)
     case 298: return chart298(node, tokens)
-    case 299: return chart299(node, tokens)
-    case 300: return chart300(node, tokens)
     case 301: return chart301(node, tokens)
     case 302: return chart302(node, tokens)
     case 303: return chart303(node, tokens)
+    case 304: return chart304(node, tokens)
+    case 305: return chart305(node, tokens)
+    case 306: return chart306(node, tokens)
     default: return specialChartContent(node, tokens)
     }
 }
@@ -2022,13 +2053,13 @@ func shapeArgument(_ node: ViewNode, _ tokens: RenderContext) -> AnyShape {
     switch node.api {
     case 5: return AnyShape(shape5(node, tokens))
     case 40: return AnyShape(shape40(node, tokens))
-    case 83: return AnyShape(shape83(node, tokens))
-    case 93: return AnyShape(shape93(node, tokens))
-    case 115: return AnyShape(shape115(node, tokens))
-    case 263: return AnyShape(shape263(node, tokens))
-    case 286: return AnyShape(shape286(node, tokens))
-    case 296: return AnyShape(shape296(node, tokens))
-    case 463: return AnyShape(shape463(node, tokens))
+    case 85: return AnyShape(shape85(node, tokens))
+    case 95: return AnyShape(shape95(node, tokens))
+    case 117: return AnyShape(shape117(node, tokens))
+    case 265: return AnyShape(shape265(node, tokens))
+    case 289: return AnyShape(shape289(node, tokens))
+    case 299: return AnyShape(shape299(node, tokens))
+    case 468: return AnyShape(shape468(node, tokens))
     default: return AnyShape(Rectangle())
     }
 }
@@ -2044,37 +2075,37 @@ private func shape40(_ node: ViewNode, _ tokens: RenderContext) -> Capsule {
 }
 
 @MainActor @inline(never)
-private func shape83(_ node: ViewNode, _ tokens: RenderContext) -> Circle {
+private func shape85(_ node: ViewNode, _ tokens: RenderContext) -> Circle {
     Circle()
 }
 
 @MainActor @inline(never)
-private func shape93(_ node: ViewNode, _ tokens: RenderContext) -> ContainerRelativeShape {
+private func shape95(_ node: ViewNode, _ tokens: RenderContext) -> ContainerRelativeShape {
     ContainerRelativeShape()
 }
 
 @MainActor @inline(never)
-private func shape115(_ node: ViewNode, _ tokens: RenderContext) -> Ellipse {
+private func shape117(_ node: ViewNode, _ tokens: RenderContext) -> Ellipse {
     Ellipse()
 }
 
 @MainActor @inline(never)
-private func shape263(_ node: ViewNode, _ tokens: RenderContext) -> Path {
+private func shape265(_ node: ViewNode, _ tokens: RenderContext) -> Path {
     Path()
 }
 
 @MainActor @inline(never)
-private func shape286(_ node: ViewNode, _ tokens: RenderContext) -> Rectangle {
+private func shape289(_ node: ViewNode, _ tokens: RenderContext) -> Rectangle {
     Rectangle()
 }
 
 @MainActor @inline(never)
-private func shape296(_ node: ViewNode, _ tokens: RenderContext) -> RoundedRectangle {
+private func shape299(_ node: ViewNode, _ tokens: RenderContext) -> RoundedRectangle {
     RoundedRectangle(cornerRadius: (node.cgFloat(0) ?? 0), style: (valueArgument_RoundedCornerStyle(node.argumentValue(1), tokens) ?? .continuous))
 }
 
 @MainActor @inline(never)
-private func shape463(_ node: ViewNode, _ tokens: RenderContext) -> UnevenRoundedRectangle {
+private func shape468(_ node: ViewNode, _ tokens: RenderContext) -> UnevenRoundedRectangle {
     UnevenRoundedRectangle(topLeadingRadius: (node.cgFloat(0) ?? 0), bottomLeadingRadius: (node.cgFloat(1) ?? 0), bottomTrailingRadius: (node.cgFloat(2) ?? 0), topTrailingRadius: (node.cgFloat(3) ?? 0), style: (valueArgument_RoundedCornerStyle(node.argumentValue(4), tokens) ?? .continuous))
 }
 
@@ -2345,11 +2376,21 @@ private func view22(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view25(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Button((node.string(0) ?? ""), action: { tokens.perform(node.action(1)) }))
+    AnyView(Button((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), action: { tokens.perform(node.action(1)) }))
 }
 
 @MainActor @inline(never)
 private func view28(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Button((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), role: valueArgument_ButtonRole(node.argumentValue(1), tokens), action: { tokens.perform(node.action(2)) }))
+}
+
+@MainActor @inline(never)
+private func view31(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Button((node.string(0) ?? ""), action: { tokens.perform(node.action(1)) }))
+}
+
+@MainActor @inline(never)
+private func view34(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Button((node.string(0) ?? ""), role: valueArgument_ButtonRole(node.argumentValue(1), tokens), action: { tokens.perform(node.action(2)) }))
 }
 
@@ -2390,61 +2431,71 @@ private func chart46(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartConte
 
 @MainActor @inline(never)
 private func chart47(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+    AnyChartContent(renderChartContent(node.view(0), tokens).accessibilityLabel((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
+}
+
+@MainActor @inline(never)
+private func chart48(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     AnyChartContent(renderChartContent(node.view(0), tokens).accessibilityLabel((node.string(1) ?? "")))
 }
 
 @MainActor @inline(never)
-private func chart49(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart50(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     AnyChartContent(renderChartContent(node.view(0), tokens).accessibilityValue((node.key(1) ?? LocalizedStringKey(""))))
 }
 
 @MainActor @inline(never)
-private func chart50(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
-    AnyChartContent(renderChartContent(node.view(0), tokens).accessibilityValue((node.string(1) ?? "")))
+private func chart51(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+    AnyChartContent(renderChartContent(node.view(0), tokens).accessibilityValue((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
 }
 
 @MainActor @inline(never)
 private func chart52(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
-    AnyChartContent(renderChartContent(node.view(0), tokens).alignsMarkStylesWithPlotArea((node.bool(1) ?? true)))
+    AnyChartContent(renderChartContent(node.view(0), tokens).accessibilityValue((node.string(1) ?? "")))
 }
 
 @MainActor @inline(never)
 private func chart54(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
-    AnyChartContent(renderChartContent(node.view(0), tokens).annotation(position: (valueArgument_AnnotationPosition(node.argumentValue(1), tokens) ?? .automatic), alignment: (valueArgument_Alignment(node.argumentValue(2), tokens) ?? .center), spacing: node.cgFloat(3), content: { ChildViews(nodes: node.views(4), tokens: tokens) }))
+    AnyChartContent(renderChartContent(node.view(0), tokens).alignsMarkStylesWithPlotArea((node.bool(1) ?? true)))
 }
 
 @MainActor @inline(never)
 private func chart56(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
-    AnyChartContent(renderChartContent(node.view(0), tokens).annotation(position: (valueArgument_AnnotationPosition(node.argumentValue(1), tokens) ?? .automatic), alignment: (valueArgument_Alignment(node.argumentValue(2), tokens) ?? .center), spacing: node.cgFloat(3), overflowResolution: (valueArgument_AnnotationOverflowResolution(node.argumentValue(4), tokens) ?? value_AnnotationOverflowResolution(0, tokens)), content: { ChildViews(nodes: node.views(5), tokens: tokens) }))
-}
-
-@MainActor @inline(never)
-private func chart57(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
-    AnyChartContent(renderChartContent(node.view(0), tokens).blur(radius: (node.cgFloat(1) ?? 0)))
+    AnyChartContent(renderChartContent(node.view(0), tokens).annotation(position: (valueArgument_AnnotationPosition(node.argumentValue(1), tokens) ?? .automatic), alignment: (valueArgument_Alignment(node.argumentValue(2), tokens) ?? .center), spacing: node.cgFloat(3), content: { ChildViews(nodes: node.views(4), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func chart58(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
-    AnyChartContent(renderChartContent(node.view(0), tokens).clipShape(shapeArgument(node.view(1), tokens)))
+    AnyChartContent(renderChartContent(node.view(0), tokens).annotation(position: (valueArgument_AnnotationPosition(node.argumentValue(1), tokens) ?? .automatic), alignment: (valueArgument_Alignment(node.argumentValue(2), tokens) ?? .center), spacing: node.cgFloat(3), overflowResolution: (valueArgument_AnnotationOverflowResolution(node.argumentValue(4), tokens) ?? value_AnnotationOverflowResolution(0, tokens)), content: { ChildViews(nodes: node.views(5), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func chart59(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
-    AnyChartContent(renderChartContent(node.view(0), tokens).compositingLayer())
+    AnyChartContent(renderChartContent(node.view(0), tokens).blur(radius: (node.cgFloat(1) ?? 0)))
+}
+
+@MainActor @inline(never)
+private func chart60(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+    AnyChartContent(renderChartContent(node.view(0), tokens).clipShape(shapeArgument(node.view(1), tokens)))
 }
 
 @MainActor @inline(never)
 private func chart61(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
-    AnyChartContent(renderChartContent(node.view(0), tokens).cornerRadius((node.cgFloat(1) ?? 0), style: (valueArgument_RoundedCornerStyle(node.argumentValue(2), tokens) ?? .continuous)))
-}
-
-@MainActor @inline(never)
-private func chart62(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
-    AnyChartContent(renderChartContent(node.view(0), tokens).foregroundStyle((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    AnyChartContent(renderChartContent(node.view(0), tokens).compositingLayer())
 }
 
 @MainActor @inline(never)
 private func chart63(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+    AnyChartContent(renderChartContent(node.view(0), tokens).cornerRadius((node.cgFloat(1) ?? 0), style: (valueArgument_RoundedCornerStyle(node.argumentValue(2), tokens) ?? .continuous)))
+}
+
+@MainActor @inline(never)
+private func chart64(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+    AnyChartContent(renderChartContent(node.view(0), tokens).foregroundStyle((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+}
+
+@MainActor @inline(never)
+private func chart65(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(1)) {
     case (.string): return AnyChartContent(renderChartContent(node.view(0), tokens).foregroundStyle(by: node.plottable(1, as: String.self)))
     case (.int): return AnyChartContent(renderChartContent(node.view(0), tokens).foregroundStyle(by: node.plottable(1, as: Int.self)))
@@ -2453,12 +2504,12 @@ private func chart63(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartConte
 }
 
 @MainActor @inline(never)
-private func chart64(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart66(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     AnyChartContent(renderChartContent(node.view(0), tokens).interpolationMethod((valueArgument_InterpolationMethod(node.argumentValue(1), tokens) ?? value_InterpolationMethod(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func chart66(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart68(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(1)) {
     case (.string): return AnyChartContent(renderChartContent(node.view(0), tokens).lineStyle(by: node.plottable(1, as: String.self)))
     case (.int): return AnyChartContent(renderChartContent(node.view(0), tokens).lineStyle(by: node.plottable(1, as: Int.self)))
@@ -2467,37 +2518,37 @@ private func chart66(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartConte
 }
 
 @MainActor @inline(never)
-private func chart67(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart69(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     AnyChartContent(renderChartContent(node.view(0), tokens).mask(content: { ChartChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func chart69(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart71(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     AnyChartContent(renderChartContent(node.view(0), tokens).offset(x: (node.cgFloat(1) ?? 0), y: (node.cgFloat(2) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func chart70(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart72(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     AnyChartContent(renderChartContent(node.view(0), tokens).offset(x: (node.cgFloat(1) ?? 0), yStart: (node.cgFloat(2) ?? 0), yEnd: (node.cgFloat(3) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func chart71(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart73(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     AnyChartContent(renderChartContent(node.view(0), tokens).offset(xStart: (node.cgFloat(1) ?? 0), xEnd: (node.cgFloat(2) ?? 0), y: (node.cgFloat(3) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func chart72(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart74(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     AnyChartContent(renderChartContent(node.view(0), tokens).offset(xStart: (node.cgFloat(1) ?? 0), xEnd: (node.cgFloat(2) ?? 0), yStart: (node.cgFloat(3) ?? 0), yEnd: (node.cgFloat(4) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func chart73(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart75(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     AnyChartContent(renderChartContent(node.view(0), tokens).opacity((node.double(1) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func chart74(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart76(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(1)) {
     case (.string): return AnyChartContent(renderChartContent(node.view(0), tokens).position(by: node.plottable(1, as: String.self), axis: valueArgument_Axis(node.argumentValue(2), tokens), span: (valueArgument_MarkDimension(node.argumentValue(3), tokens) ?? .automatic)))
     case (.int): return AnyChartContent(renderChartContent(node.view(0), tokens).position(by: node.plottable(1, as: Int.self), axis: valueArgument_Axis(node.argumentValue(2), tokens), span: (valueArgument_MarkDimension(node.argumentValue(3), tokens) ?? .automatic)))
@@ -2506,12 +2557,12 @@ private func chart74(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartConte
 }
 
 @MainActor @inline(never)
-private func chart75(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart77(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     AnyChartContent(renderChartContent(node.view(0), tokens).shadow(color: (valueArgument_Color(node.argumentValue(1), tokens) ?? Color(.sRGBLinear, white: 0, opacity: 0.33)), radius: (node.cgFloat(2) ?? 0), x: (node.cgFloat(3) ?? 0), y: (node.cgFloat(4) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func chart77(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart79(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(1)) {
     case (.string): return AnyChartContent(renderChartContent(node.view(0), tokens).symbol(by: node.plottable(1, as: String.self)))
     case (.int): return AnyChartContent(renderChartContent(node.view(0), tokens).symbol(by: node.plottable(1, as: Int.self)))
@@ -2520,17 +2571,17 @@ private func chart77(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartConte
 }
 
 @MainActor @inline(never)
-private func chart78(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart80(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     AnyChartContent(renderChartContent(node.view(0), tokens).symbol(symbol: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func chart79(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart81(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     AnyChartContent(renderChartContent(node.view(0), tokens).symbolSize((node.cgFloat(1) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func chart81(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart83(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(1)) {
     case (.string): return AnyChartContent(renderChartContent(node.view(0), tokens).symbolSize(by: node.plottable(1, as: String.self)))
     case (.int): return AnyChartContent(renderChartContent(node.view(0), tokens).symbolSize(by: node.plottable(1, as: Int.self)))
@@ -2539,346 +2590,351 @@ private func chart81(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartConte
 }
 
 @MainActor @inline(never)
-private func chart82(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart84(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     AnyChartContent(renderChartContent(node.view(0), tokens).zIndex((node.double(1) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func view83(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view85(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Circle())
 }
 
 @MainActor @inline(never)
-private func view84(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view86(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Color((node.string(0) ?? "")))
 }
 
 @MainActor @inline(never)
-private func value84(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
+private func value86(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
     Color((node.string(0) ?? ""))
 }
 
 @MainActor @inline(never)
-private func view86(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view88(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Color((valueArgument_Color_RGBColorSpace(node.argumentValue(0), tokens) ?? .sRGB), red: (node.double(1) ?? 0), green: (node.double(2) ?? 0), blue: (node.double(3) ?? 0), opacity: (node.double(4) ?? 1)))
 }
 
 @MainActor @inline(never)
-private func value86(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
+private func value88(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
     Color((valueArgument_Color_RGBColorSpace(node.argumentValue(0), tokens) ?? .sRGB), red: (node.double(1) ?? 0), green: (node.double(2) ?? 0), blue: (node.double(3) ?? 0), opacity: (node.double(4) ?? 1))
 }
 
 @MainActor @inline(never)
-private func view87(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view89(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Color((valueArgument_Color_RGBColorSpace(node.argumentValue(0), tokens) ?? .sRGB), white: (node.double(1) ?? 0), opacity: (node.double(2) ?? 1)))
 }
 
 @MainActor @inline(never)
-private func value87(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
+private func value89(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
     Color((valueArgument_Color_RGBColorSpace(node.argumentValue(0), tokens) ?? .sRGB), white: (node.double(1) ?? 0), opacity: (node.double(2) ?? 1))
 }
 
 @MainActor @inline(never)
-private func view88(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view90(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Color((valueArgument_ShapeStyleColor(node.argumentValue(0), tokens) ?? value_ShapeStyleColor(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func value88(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
+private func value90(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
     Color((valueArgument_ShapeStyleColor(node.argumentValue(0), tokens) ?? value_ShapeStyleColor(0, tokens)))
 }
 
 @MainActor @inline(never)
-private func view90(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view92(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Color(hue: (node.double(0) ?? 0), saturation: (node.double(1) ?? 0), brightness: (node.double(2) ?? 0), opacity: (node.double(3) ?? 1)))
 }
 
 @MainActor @inline(never)
-private func value90(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
+private func value92(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
     Color(hue: (node.double(0) ?? 0), saturation: (node.double(1) ?? 0), brightness: (node.double(2) ?? 0), opacity: (node.double(3) ?? 1))
 }
 
 @MainActor @inline(never)
-private func value92(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
+private func value94(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
     valueArgument_Color(node.argumentValue(0), tokens)?.opacity((node.double(1) ?? 0))
 }
 
 @MainActor @inline(never)
-private func view93(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view95(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(ContainerRelativeShape())
 }
 
 @MainActor @inline(never)
-private func view94(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view96(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(ControlGroup((node.key(0) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view96(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view98(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(ControlGroup((node.key(0) ?? LocalizedStringKey("")), systemImage: (node.string(1) ?? ""), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view97(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view99(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(ControlGroup((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+}
+
+@MainActor @inline(never)
+private func view101(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(ControlGroup((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), systemImage: (node.string(1) ?? ""), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+}
+
+@MainActor @inline(never)
+private func view102(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(ControlGroup((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view99(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view104(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(ControlGroup((node.string(0) ?? ""), systemImage: (node.string(1) ?? ""), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view104(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view106(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(ControlGroup(content: { ChildViews(nodes: node.views(0), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view105(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view107(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(ControlGroup(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, label: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view106(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view108(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(DisclosureGroup((node.key(0) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view108(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(DisclosureGroup((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+private func view110(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(DisclosureGroup((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func view112(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(DisclosureGroup(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, label: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    AnyView(DisclosureGroup((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func view114(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Divider())
-}
-
-@MainActor @inline(never)
-private func view115(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Ellipse())
+    AnyView(DisclosureGroup(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, label: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func view116(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Divider())
+}
+
+@MainActor @inline(never)
+private func view117(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Ellipse())
+}
+
+@MainActor @inline(never)
+private func view118(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(EmptyView())
 }
 
 @MainActor @inline(never)
-private func value117(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
+private func value119(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
     valueArgument_Font(node.argumentValue(0), tokens)?.bold()
 }
 
 @MainActor @inline(never)
-private func value118(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
+private func value120(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
     Font.custom((node.string(0) ?? ""), fixedSize: (node.cgFloat(1) ?? 0))
 }
 
 @MainActor @inline(never)
-private func value119(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
+private func value121(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
     Font.custom((node.string(0) ?? ""), size: (node.cgFloat(1) ?? 0))
 }
 
 @MainActor @inline(never)
-private func value120(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
+private func value122(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
     Font.custom((node.string(0) ?? ""), size: (node.cgFloat(1) ?? 0), relativeTo: (valueArgument_Font_TextStyle(node.argumentValue(2), tokens) ?? value_Font_TextStyle(0, tokens)))
 }
 
 @MainActor @inline(never)
-private func value121(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
+private func value123(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
     valueArgument_Font(node.argumentValue(0), tokens)?.italic()
 }
 
 @MainActor @inline(never)
-private func value122(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
+private func value124(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
     valueArgument_Font(node.argumentValue(0), tokens)?.leading((valueArgument_Font_Leading(node.argumentValue(1), tokens) ?? value_Font_Leading(0, tokens)))
 }
 
 @MainActor @inline(never)
-private func value123(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
+private func value125(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
     valueArgument_Font(node.argumentValue(0), tokens)?.lowercaseSmallCaps()
 }
 
 @MainActor @inline(never)
-private func value124(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
+private func value126(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
     valueArgument_Font(node.argumentValue(0), tokens)?.monospaced()
 }
 
 @MainActor @inline(never)
-private func value125(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
+private func value127(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
     valueArgument_Font(node.argumentValue(0), tokens)?.monospacedDigit()
 }
 
 @MainActor @inline(never)
-private func value126(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
+private func value128(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
     valueArgument_Font(node.argumentValue(0), tokens)?.smallCaps()
 }
 
 @MainActor @inline(never)
-private func value127(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
+private func value129(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
     Font.system((valueArgument_Font_TextStyle(node.argumentValue(0), tokens) ?? value_Font_TextStyle(0, tokens)), design: (valueArgument_Font_Design(node.argumentValue(1), tokens) ?? .default))
 }
 
 @MainActor @inline(never)
-private func value128(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
+private func value130(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
     Font.system((valueArgument_Font_TextStyle(node.argumentValue(0), tokens) ?? value_Font_TextStyle(0, tokens)), design: valueArgument_Font_Design(node.argumentValue(1), tokens), weight: valueArgument_Font_Weight(node.argumentValue(2), tokens))
 }
 
 @MainActor @inline(never)
-private func value129(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
+private func value131(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
     Font.system(size: (node.cgFloat(0) ?? 0), weight: (valueArgument_Font_Weight(node.argumentValue(1), tokens) ?? .regular), design: (valueArgument_Font_Design(node.argumentValue(2), tokens) ?? .default))
 }
 
 @MainActor @inline(never)
-private func value130(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
+private func value132(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
     Font.system(size: (node.cgFloat(0) ?? 0), weight: valueArgument_Font_Weight(node.argumentValue(1), tokens), design: valueArgument_Font_Design(node.argumentValue(2), tokens))
 }
 
 @MainActor @inline(never)
-private func value131(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
+private func value133(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
     valueArgument_Font(node.argumentValue(0), tokens)?.uppercaseSmallCaps()
 }
 
 @MainActor @inline(never)
-private func value132(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
+private func value134(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
     valueArgument_Font(node.argumentValue(0), tokens)?.weight((valueArgument_Font_Weight(node.argumentValue(1), tokens) ?? value_Font_Weight(0, tokens)))
 }
 
 @MainActor @inline(never)
-private func value133(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
+private func value135(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
     valueArgument_Font(node.argumentValue(0), tokens)?.width((valueArgument_Font_Width(node.argumentValue(1), tokens) ?? value_Font_Width(0, tokens)))
 }
 
 @MainActor @inline(never)
-private func view135(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view137(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Form(content: { ChildViews(nodes: node.views(0), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view136(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view138(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Gauge(value: (node.double(0) ?? 0), in: (node.doubleRange(1) ?? 0...1), label: { ChildViews(nodes: node.views(2), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view137(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view139(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Gauge(value: (node.double(0) ?? 0), in: (node.doubleRange(1) ?? 0...1), label: { ChildViews(nodes: node.views(2), tokens: tokens) }, currentValueLabel: { ChildViews(nodes: node.views(3), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view138(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view140(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Gauge(value: (node.double(0) ?? 0), in: (node.doubleRange(1) ?? 0...1), label: { ChildViews(nodes: node.views(2), tokens: tokens) }, currentValueLabel: { ChildViews(nodes: node.views(3), tokens: tokens) }, markedValueLabels: { ChildViews(nodes: node.views(4), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view139(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view141(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Gauge(value: (node.double(0) ?? 0), in: (node.doubleRange(1) ?? 0...1), label: { ChildViews(nodes: node.views(2), tokens: tokens) }, currentValueLabel: { ChildViews(nodes: node.views(3), tokens: tokens) }, minimumValueLabel: { ChildViews(nodes: node.views(4), tokens: tokens) }, maximumValueLabel: { ChildViews(nodes: node.views(5), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view140(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view142(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Gauge(value: (node.double(0) ?? 0), in: (node.doubleRange(1) ?? 0...1), label: { ChildViews(nodes: node.views(2), tokens: tokens) }, currentValueLabel: { ChildViews(nodes: node.views(3), tokens: tokens) }, minimumValueLabel: { ChildViews(nodes: node.views(4), tokens: tokens) }, maximumValueLabel: { ChildViews(nodes: node.views(5), tokens: tokens) }, markedValueLabels: { ChildViews(nodes: node.views(6), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view141(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view143(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Grid(alignment: (valueArgument_Alignment(node.argumentValue(0), tokens) ?? .center), horizontalSpacing: node.cgFloat(1), verticalSpacing: node.cgFloat(2), content: { ChildViews(nodes: node.views(3), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view142(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view144(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(GridRow(alignment: valueArgument_VerticalAlignment(node.argumentValue(0), tokens), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view143(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view145(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Group(content: { ChildViews(nodes: node.views(0), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view144(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view146(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(GroupBox((node.key(0) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view145(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(GroupBox((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+private func view147(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(GroupBox((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func view148(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(GroupBox((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+}
+
+@MainActor @inline(never)
+private func view150(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(GroupBox(content: { ChildViews(nodes: node.views(0), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view149(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view151(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(GroupBox(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, label: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view151(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view153(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(HStack(alignment: (valueArgument_VerticalAlignment(node.argumentValue(0), tokens) ?? .center), spacing: node.cgFloat(1), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view152(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view154(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Image((node.string(0) ?? "")))
 }
 
 @MainActor @inline(never)
-private func view154(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view156(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Image((node.string(0) ?? ""), variableValue: node.double(1)))
 }
 
 @MainActor @inline(never)
-private func view160(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view162(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Image(decorative: (node.string(0) ?? "")))
 }
 
 @MainActor @inline(never)
-private func view161(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view163(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Image(decorative: (node.string(0) ?? ""), variableValue: node.double(1)))
 }
 
 @MainActor @inline(never)
-private func view165(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view167(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Image(systemName: (node.string(0) ?? "")))
 }
 
 @MainActor @inline(never)
-private func view166(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view168(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Image(systemName: (node.string(0) ?? ""), variableValue: node.double(1)))
-}
-
-@MainActor @inline(never)
-private func view167(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    let shape = node.view(0)
-    switch shape.api {
-    case 40: return AnyView(shape40(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 83: return AnyView(shape83(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 93: return AnyView(shape93(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 115: return AnyView(shape115(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 286: return AnyView(shape286(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 296: return AnyView(shape296(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 463: return AnyView(shape463(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    default: return AnyView(EmptyView())
-    }
 }
 
 @MainActor @inline(never)
 private func view169(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     let shape = node.view(0)
     switch shape.api {
-    case 40: return AnyView(shape40(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 83: return AnyView(shape83(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 93: return AnyView(shape93(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 115: return AnyView(shape115(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 286: return AnyView(shape286(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 296: return AnyView(shape296(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 463: return AnyView(shape463(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 40: return AnyView(shape40(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 85: return AnyView(shape85(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 95: return AnyView(shape95(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 117: return AnyView(shape117(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 289: return AnyView(shape289(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 299: return AnyView(shape299(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 468: return AnyView(shape468(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
     default: return AnyView(EmptyView())
     }
 }
@@ -2887,79 +2943,104 @@ private func view169(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 private func view171(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     let shape = node.view(0)
     switch shape.api {
-    case 40: return AnyView(shape40(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    case 83: return AnyView(shape83(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    case 93: return AnyView(shape93(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    case 115: return AnyView(shape115(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    case 286: return AnyView(shape286(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    case 296: return AnyView(shape296(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    case 463: return AnyView(shape463(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 40: return AnyView(shape40(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 85: return AnyView(shape85(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 95: return AnyView(shape95(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 117: return AnyView(shape117(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 289: return AnyView(shape289(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 299: return AnyView(shape299(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 468: return AnyView(shape468(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
     default: return AnyView(EmptyView())
     }
 }
 
 @MainActor @inline(never)
 private func view173(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Label((node.key(0) ?? LocalizedStringKey("")), image: (node.string(1) ?? "")))
+    let shape = node.view(0)
+    switch shape.api {
+    case 40: return AnyView(shape40(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 85: return AnyView(shape85(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 95: return AnyView(shape95(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 117: return AnyView(shape117(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 289: return AnyView(shape289(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 299: return AnyView(shape299(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 468: return AnyView(shape468(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    default: return AnyView(EmptyView())
+    }
 }
 
 @MainActor @inline(never)
 private func view175(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Label((node.key(0) ?? LocalizedStringKey("")), image: (node.string(1) ?? "")))
+}
+
+@MainActor @inline(never)
+private func view177(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Label((node.key(0) ?? LocalizedStringKey("")), systemImage: (node.string(1) ?? "")))
 }
 
 @MainActor @inline(never)
-private func view176(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view178(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Label((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), image: (node.string(1) ?? "")))
+}
+
+@MainActor @inline(never)
+private func view180(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Label((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), systemImage: (node.string(1) ?? "")))
+}
+
+@MainActor @inline(never)
+private func view181(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Label((node.string(0) ?? ""), image: (node.string(1) ?? "")))
 }
 
 @MainActor @inline(never)
-private func view178(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view183(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Label((node.string(0) ?? ""), systemImage: (node.string(1) ?? "")))
 }
 
 @MainActor @inline(never)
-private func view183(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view185(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Label(title: { ChildViews(nodes: node.views(0), tokens: tokens) }, icon: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view184(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view186(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(LabeledContent((node.key(0) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view185(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view187(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(LabeledContent((node.key(0) ?? LocalizedStringKey("")), value: (node.string(1) ?? "")))
 }
 
 @MainActor @inline(never)
-private func view187(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view189(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(LabeledContent((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view188(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view190(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(LabeledContent((node.string(0) ?? ""), value: (node.string(1) ?? "")))
 }
 
 @MainActor @inline(never)
-private func view191(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view193(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(LabeledContent(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, label: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view192(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view194(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(LazyHStack(alignment: (valueArgument_VerticalAlignment(node.argumentValue(0), tokens) ?? .center), spacing: node.cgFloat(1), pinnedViews: (valueArgument_PinnedScrollableViews(node.argumentValue(2), tokens) ?? .init()), content: { ChildViews(nodes: node.views(3), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view193(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view195(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(LazyVStack(alignment: (valueArgument_HorizontalAlignment(node.argumentValue(0), tokens) ?? .center), spacing: node.cgFloat(1), pinnedViews: (valueArgument_PinnedScrollableViews(node.argumentValue(2), tokens) ?? .init()), content: { ChildViews(nodes: node.views(3), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func chart194(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart196(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(0), node.plottableKind(1)) {
     case (.string, .string): return AnyChartContent(LineMark(x: node.plottable(0, as: String.self), y: node.plottable(1, as: String.self)))
     case (.string, .int): return AnyChartContent(LineMark(x: node.plottable(0, as: String.self), y: node.plottable(1, as: Int.self)))
@@ -2974,7 +3055,7 @@ private func chart194(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 }
 
 @MainActor @inline(never)
-private func chart195(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart197(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(0), node.plottableKind(1), node.plottableKind(2)) {
     case (.string, .string, .string): return AnyChartContent(LineMark(x: node.plottable(0, as: String.self), y: node.plottable(1, as: String.self), series: node.plottable(2, as: String.self)))
     case (.string, .string, .int): return AnyChartContent(LineMark(x: node.plottable(0, as: String.self), y: node.plottable(1, as: String.self), series: node.plottable(2, as: Int.self)))
@@ -3007,62 +3088,72 @@ private func chart195(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 }
 
 @MainActor @inline(never)
-private func view225(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view227(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(List(content: { ChildViews(nodes: node.views(0), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view228(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view230(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Menu((node.key(0) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view234(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view236(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Menu((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+}
+
+@MainActor @inline(never)
+private func view242(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Menu((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view245(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view247(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Menu(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, label: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view247(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view249(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(MenuButton((node.key(0) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view248(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view250(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(MenuButton((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view251(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view253(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(NavigationLink((node.key(0) ?? LocalizedStringKey("")), destination: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view254(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view255(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(NavigationLink((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), destination: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+}
+
+@MainActor @inline(never)
+private func view258(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(NavigationLink((node.string(0) ?? ""), destination: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view259(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view261(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(NavigationLink(destination: { ChildViews(nodes: node.views(0), tokens: tokens) }, label: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view262(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view264(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(NavigationStack(root: { ChildViews(nodes: node.views(0), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view263(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view265(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Path())
 }
 
 @MainActor @inline(never)
-private func chart269(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart271(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(1)) {
     case (.string): return AnyChartContent(PointMark(x: node.cgFloat(0), y: node.plottable(1, as: String.self)))
     case (.int): return AnyChartContent(PointMark(x: node.cgFloat(0), y: node.plottable(1, as: Int.self)))
@@ -3071,7 +3162,7 @@ private func chart269(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 }
 
 @MainActor @inline(never)
-private func chart270(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart272(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(0)) {
     case (.string): return AnyChartContent(PointMark(x: node.plottable(0, as: String.self), y: node.cgFloat(1)))
     case (.int): return AnyChartContent(PointMark(x: node.plottable(0, as: Int.self), y: node.cgFloat(1)))
@@ -3080,7 +3171,7 @@ private func chart270(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 }
 
 @MainActor @inline(never)
-private func chart271(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart273(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(0), node.plottableKind(1)) {
     case (.string, .string): return AnyChartContent(PointMark(x: node.plottable(0, as: String.self), y: node.plottable(1, as: String.self)))
     case (.string, .int): return AnyChartContent(PointMark(x: node.plottable(0, as: String.self), y: node.plottable(1, as: Int.self)))
@@ -3095,57 +3186,67 @@ private func chart271(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 }
 
 @MainActor @inline(never)
-private func view272(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view274(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(ProgressView())
 }
 
 @MainActor @inline(never)
-private func view273(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view275(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(ProgressView((node.key(0) ?? LocalizedStringKey(""))))
 }
 
 @MainActor @inline(never)
-private func view274(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view276(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(ProgressView((node.key(0) ?? LocalizedStringKey("")), value: node.double(1), total: (node.double(2) ?? 1.0)))
 }
 
 @MainActor @inline(never)
-private func view275(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ProgressView((node.string(0) ?? "")))
+private func view277(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(ProgressView((node.resource(0) ?? LocalizedStringResource(stringLiteral: ""))))
 }
 
 @MainActor @inline(never)
-private func view276(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ProgressView((node.string(0) ?? ""), value: node.double(1), total: (node.double(2) ?? 1.0)))
+private func view278(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(ProgressView((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), value: node.double(1), total: (node.double(2) ?? 1.0)))
 }
 
 @MainActor @inline(never)
 private func view279(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(ProgressView((node.string(0) ?? "")))
+}
+
+@MainActor @inline(never)
+private func view280(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(ProgressView((node.string(0) ?? ""), value: node.double(1), total: (node.double(2) ?? 1.0)))
+}
+
+@MainActor @inline(never)
+private func view282(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(ProgressView(label: { ChildViews(nodes: node.views(0), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view283(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view286(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(ProgressView(value: node.double(0), total: (node.double(1) ?? 1.0)))
 }
 
 @MainActor @inline(never)
-private func view284(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view287(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(ProgressView(value: node.double(0), total: (node.double(1) ?? 1.0), label: { ChildViews(nodes: node.views(2), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view285(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view288(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(ProgressView(value: node.double(0), total: (node.double(1) ?? 1.0), label: { ChildViews(nodes: node.views(2), tokens: tokens) }, currentValueLabel: { ChildViews(nodes: node.views(3), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view286(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view289(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Rectangle())
 }
 
 @MainActor @inline(never)
-private func chart287(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart290(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(0), node.plottableKind(1)) {
     case (.string, .string): return AnyChartContent(RectangleMark(x: node.plottable(0, as: String.self), y: node.plottable(1, as: String.self), width: (valueArgument_MarkDimension(node.argumentValue(2), tokens) ?? .automatic), height: (valueArgument_MarkDimension(node.argumentValue(3), tokens) ?? .automatic)))
     case (.string, .int): return AnyChartContent(RectangleMark(x: node.plottable(0, as: String.self), y: node.plottable(1, as: Int.self), width: (valueArgument_MarkDimension(node.argumentValue(2), tokens) ?? .automatic), height: (valueArgument_MarkDimension(node.argumentValue(3), tokens) ?? .automatic)))
@@ -3160,7 +3261,7 @@ private func chart287(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 }
 
 @MainActor @inline(never)
-private func chart288(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart291(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(0)) {
     case (.string): return AnyChartContent(RectangleMark(x: node.plottable(0, as: String.self), yStart: node.cgFloat(1), yEnd: node.cgFloat(2), width: (valueArgument_MarkDimension(node.argumentValue(3), tokens) ?? .automatic)))
     case (.int): return AnyChartContent(RectangleMark(x: node.plottable(0, as: Int.self), yStart: node.cgFloat(1), yEnd: node.cgFloat(2), width: (valueArgument_MarkDimension(node.argumentValue(3), tokens) ?? .automatic)))
@@ -3169,7 +3270,7 @@ private func chart288(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 }
 
 @MainActor @inline(never)
-private func chart289(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart292(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(0), node.plottableKind(1)) {
     case (.string, .string): return AnyChartContent(RectangleMark(x: node.plottable(0, as: String.self), yStart: node.plottable(1, as: String.self), yEnd: node.plottable(2, as: String.self), width: (valueArgument_MarkDimension(node.argumentValue(3), tokens) ?? .automatic)))
     case (.string, .int): return AnyChartContent(RectangleMark(x: node.plottable(0, as: String.self), yStart: node.plottable(1, as: Int.self), yEnd: node.plottable(2, as: Int.self), width: (valueArgument_MarkDimension(node.argumentValue(3), tokens) ?? .automatic)))
@@ -3184,7 +3285,7 @@ private func chart289(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 }
 
 @MainActor @inline(never)
-private func chart290(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart293(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(2)) {
     case (.string): return AnyChartContent(RectangleMark(xStart: node.cgFloat(0), xEnd: node.cgFloat(1), y: node.plottable(2, as: String.self), height: (valueArgument_MarkDimension(node.argumentValue(3), tokens) ?? .automatic)))
     case (.int): return AnyChartContent(RectangleMark(xStart: node.cgFloat(0), xEnd: node.cgFloat(1), y: node.plottable(2, as: Int.self), height: (valueArgument_MarkDimension(node.argumentValue(3), tokens) ?? .automatic)))
@@ -3193,12 +3294,12 @@ private func chart290(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 }
 
 @MainActor @inline(never)
-private func chart291(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart294(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     AnyChartContent(RectangleMark(xStart: node.cgFloat(0), xEnd: node.cgFloat(1), yStart: node.cgFloat(2), yEnd: node.cgFloat(3)))
 }
 
 @MainActor @inline(never)
-private func chart292(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart295(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(2)) {
     case (.string): return AnyChartContent(RectangleMark(xStart: node.cgFloat(0), xEnd: node.cgFloat(1), yStart: node.plottable(2, as: String.self), yEnd: node.plottable(3, as: String.self)))
     case (.int): return AnyChartContent(RectangleMark(xStart: node.cgFloat(0), xEnd: node.cgFloat(1), yStart: node.plottable(2, as: Int.self), yEnd: node.plottable(3, as: Int.self)))
@@ -3207,7 +3308,7 @@ private func chart292(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 }
 
 @MainActor @inline(never)
-private func chart293(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart296(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(0), node.plottableKind(2)) {
     case (.string, .string): return AnyChartContent(RectangleMark(xStart: node.plottable(0, as: String.self), xEnd: node.plottable(1, as: String.self), y: node.plottable(2, as: String.self), height: (valueArgument_MarkDimension(node.argumentValue(3), tokens) ?? .automatic)))
     case (.string, .int): return AnyChartContent(RectangleMark(xStart: node.plottable(0, as: String.self), xEnd: node.plottable(1, as: String.self), y: node.plottable(2, as: Int.self), height: (valueArgument_MarkDimension(node.argumentValue(3), tokens) ?? .automatic)))
@@ -3222,7 +3323,7 @@ private func chart293(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 }
 
 @MainActor @inline(never)
-private func chart294(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart297(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(0)) {
     case (.string): return AnyChartContent(RectangleMark(xStart: node.plottable(0, as: String.self), xEnd: node.plottable(1, as: String.self), yStart: node.cgFloat(2), yEnd: node.cgFloat(3)))
     case (.int): return AnyChartContent(RectangleMark(xStart: node.plottable(0, as: Int.self), xEnd: node.plottable(1, as: Int.self), yStart: node.cgFloat(2), yEnd: node.cgFloat(3)))
@@ -3231,7 +3332,7 @@ private func chart294(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 }
 
 @MainActor @inline(never)
-private func chart295(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart298(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(0), node.plottableKind(2)) {
     case (.string, .string): return AnyChartContent(RectangleMark(xStart: node.plottable(0, as: String.self), xEnd: node.plottable(1, as: String.self), yStart: node.plottable(2, as: String.self), yEnd: node.plottable(3, as: String.self)))
     case (.string, .int): return AnyChartContent(RectangleMark(xStart: node.plottable(0, as: String.self), xEnd: node.plottable(1, as: String.self), yStart: node.plottable(2, as: Int.self), yEnd: node.plottable(3, as: Int.self)))
@@ -3246,12 +3347,12 @@ private func chart295(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 }
 
 @MainActor @inline(never)
-private func view296(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view299(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(RoundedRectangle(cornerRadius: (node.cgFloat(0) ?? 0), style: (valueArgument_RoundedCornerStyle(node.argumentValue(1), tokens) ?? .continuous)))
 }
 
 @MainActor @inline(never)
-private func chart298(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart301(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(1)) {
     case (.string): return AnyChartContent(RuleMark(x: node.cgFloat(0), yStart: node.plottable(1, as: String.self), yEnd: node.plottable(2, as: String.self)))
     case (.int): return AnyChartContent(RuleMark(x: node.cgFloat(0), yStart: node.plottable(1, as: Int.self), yEnd: node.plottable(2, as: Int.self)))
@@ -3260,7 +3361,7 @@ private func chart298(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 }
 
 @MainActor @inline(never)
-private func chart299(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart302(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(0)) {
     case (.string): return AnyChartContent(RuleMark(x: node.plottable(0, as: String.self), yStart: node.cgFloat(1), yEnd: node.cgFloat(2)))
     case (.int): return AnyChartContent(RuleMark(x: node.plottable(0, as: Int.self), yStart: node.cgFloat(1), yEnd: node.cgFloat(2)))
@@ -3269,7 +3370,7 @@ private func chart299(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 }
 
 @MainActor @inline(never)
-private func chart300(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart303(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(0), node.plottableKind(1)) {
     case (.string, .string): return AnyChartContent(RuleMark(x: node.plottable(0, as: String.self), yStart: node.plottable(1, as: String.self), yEnd: node.plottable(2, as: String.self)))
     case (.string, .int): return AnyChartContent(RuleMark(x: node.plottable(0, as: String.self), yStart: node.plottable(1, as: Int.self), yEnd: node.plottable(2, as: Int.self)))
@@ -3284,7 +3385,7 @@ private func chart300(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 }
 
 @MainActor @inline(never)
-private func chart301(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart304(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(2)) {
     case (.string): return AnyChartContent(RuleMark(xStart: node.cgFloat(0), xEnd: node.cgFloat(1), y: node.plottable(2, as: String.self)))
     case (.int): return AnyChartContent(RuleMark(xStart: node.cgFloat(0), xEnd: node.cgFloat(1), y: node.plottable(2, as: Int.self)))
@@ -3293,7 +3394,7 @@ private func chart301(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 }
 
 @MainActor @inline(never)
-private func chart302(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart305(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(0)) {
     case (.string): return AnyChartContent(RuleMark(xStart: node.plottable(0, as: String.self), xEnd: node.plottable(1, as: String.self), y: node.cgFloat(2)))
     case (.int): return AnyChartContent(RuleMark(xStart: node.plottable(0, as: Int.self), xEnd: node.plottable(1, as: Int.self), y: node.cgFloat(2)))
@@ -3302,7 +3403,7 @@ private func chart302(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 }
 
 @MainActor @inline(never)
-private func chart303(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
+private func chart306(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
     switch (node.plottableKind(0), node.plottableKind(2)) {
     case (.string, .string): return AnyChartContent(RuleMark(xStart: node.plottable(0, as: String.self), xEnd: node.plottable(1, as: String.self), y: node.plottable(2, as: String.self)))
     case (.string, .int): return AnyChartContent(RuleMark(xStart: node.plottable(0, as: String.self), xEnd: node.plottable(1, as: String.self), y: node.plottable(2, as: Int.self)))
@@ -3317,109 +3418,63 @@ private func chart303(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 }
 
 @MainActor @inline(never)
-private func view304(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view307(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(ScrollView((valueArgument_Axis_Set(node.argumentValue(0), tokens) ?? .vertical), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view305(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view308(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(ScrollView((valueArgument_Axis_Set(node.argumentValue(0), tokens) ?? .vertical), showsIndicators: (node.bool(1) ?? true), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view306(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view309(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Section((node.key(0) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view308(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Section((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
-}
-
-@MainActor @inline(never)
-private func view312(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Section(content: { ChildViews(nodes: node.views(0), tokens: tokens) }))
+private func view311(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Section((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func view313(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Section(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, footer: { ChildViews(nodes: node.views(1), tokens: tokens) }))
-}
-
-@MainActor @inline(never)
-private func view314(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Section(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, header: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    AnyView(Section((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func view315(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Section(content: { ChildViews(nodes: node.views(0), tokens: tokens) }))
+}
+
+@MainActor @inline(never)
+private func view316(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Section(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, footer: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+}
+
+@MainActor @inline(never)
+private func view317(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Section(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, header: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+}
+
+@MainActor @inline(never)
+private func view318(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Section(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, header: { ChildViews(nodes: node.views(1), tokens: tokens) }, footer: { ChildViews(nodes: node.views(2), tokens: tokens) }))
-}
-
-@MainActor @inline(never)
-private func view320(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    let shape = node.view(0)
-    switch shape.api {
-    case 5: return AnyView(shape5(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 40: return AnyView(shape40(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 83: return AnyView(shape83(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 93: return AnyView(shape93(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 115: return AnyView(shape115(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 263: return AnyView(shape263(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 286: return AnyView(shape286(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 296: return AnyView(shape296(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 463: return AnyView(shape463(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    default: return AnyView(EmptyView())
-    }
-}
-
-@MainActor @inline(never)
-private func view321(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    let shape = node.view(0)
-    switch shape.api {
-    case 5: return AnyView(shape5(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 40: return AnyView(shape40(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 83: return AnyView(shape83(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 93: return AnyView(shape93(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 115: return AnyView(shape115(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 263: return AnyView(shape263(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 286: return AnyView(shape286(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 296: return AnyView(shape296(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 463: return AnyView(shape463(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    default: return AnyView(EmptyView())
-    }
-}
-
-@MainActor @inline(never)
-private func view322(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    let shape = node.view(0)
-    switch shape.api {
-    case 5: return AnyView(shape5(shape, tokens).fill())
-    case 40: return AnyView(shape40(shape, tokens).fill())
-    case 83: return AnyView(shape83(shape, tokens).fill())
-    case 93: return AnyView(shape93(shape, tokens).fill())
-    case 115: return AnyView(shape115(shape, tokens).fill())
-    case 263: return AnyView(shape263(shape, tokens).fill())
-    case 286: return AnyView(shape286(shape, tokens).fill())
-    case 296: return AnyView(shape296(shape, tokens).fill())
-    case 463: return AnyView(shape463(shape, tokens).fill())
-    default: return AnyView(EmptyView())
-    }
 }
 
 @MainActor @inline(never)
 private func view323(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     let shape = node.view(0)
     switch shape.api {
-    case 5: return AnyView(shape5(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 40: return AnyView(shape40(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 83: return AnyView(shape83(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 93: return AnyView(shape93(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 115: return AnyView(shape115(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 263: return AnyView(shape263(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 286: return AnyView(shape286(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 296: return AnyView(shape296(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 463: return AnyView(shape463(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 5: return AnyView(shape5(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 40: return AnyView(shape40(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 85: return AnyView(shape85(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 95: return AnyView(shape95(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 117: return AnyView(shape117(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 265: return AnyView(shape265(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 289: return AnyView(shape289(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 299: return AnyView(shape299(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 468: return AnyView(shape468(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
     default: return AnyView(EmptyView())
     }
 }
@@ -3428,506 +3483,602 @@ private func view323(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 private func view324(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     let shape = node.view(0)
     switch shape.api {
-    case 5: return AnyView(shape5(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 40: return AnyView(shape40(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 83: return AnyView(shape83(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 93: return AnyView(shape93(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 115: return AnyView(shape115(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 263: return AnyView(shape263(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 286: return AnyView(shape286(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 296: return AnyView(shape296(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 463: return AnyView(shape463(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 5: return AnyView(shape5(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 40: return AnyView(shape40(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 85: return AnyView(shape85(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 95: return AnyView(shape95(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 117: return AnyView(shape117(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 265: return AnyView(shape265(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 289: return AnyView(shape289(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 299: return AnyView(shape299(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 468: return AnyView(shape468(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    default: return AnyView(EmptyView())
+    }
+}
+
+@MainActor @inline(never)
+private func view325(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    let shape = node.view(0)
+    switch shape.api {
+    case 5: return AnyView(shape5(shape, tokens).fill())
+    case 40: return AnyView(shape40(shape, tokens).fill())
+    case 85: return AnyView(shape85(shape, tokens).fill())
+    case 95: return AnyView(shape95(shape, tokens).fill())
+    case 117: return AnyView(shape117(shape, tokens).fill())
+    case 265: return AnyView(shape265(shape, tokens).fill())
+    case 289: return AnyView(shape289(shape, tokens).fill())
+    case 299: return AnyView(shape299(shape, tokens).fill())
+    case 468: return AnyView(shape468(shape, tokens).fill())
+    default: return AnyView(EmptyView())
+    }
+}
+
+@MainActor @inline(never)
+private func view326(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    let shape = node.view(0)
+    switch shape.api {
+    case 5: return AnyView(shape5(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 40: return AnyView(shape40(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 85: return AnyView(shape85(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 95: return AnyView(shape95(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 117: return AnyView(shape117(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 265: return AnyView(shape265(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 289: return AnyView(shape289(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 299: return AnyView(shape299(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 468: return AnyView(shape468(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
     default: return AnyView(EmptyView())
     }
 }
 
 @MainActor @inline(never)
 private func view327(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0...1), label: { ChildViews(nodes: node.views(2), tokens: tokens) }, minimumValueLabel: { ChildViews(nodes: node.views(3), tokens: tokens) }, maximumValueLabel: { ChildViews(nodes: node.views(4), tokens: tokens) }))
-}
-
-@MainActor @inline(never)
-private func view328(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0...1), label: { ChildViews(nodes: node.views(2), tokens: tokens) }))
-}
-
-@MainActor @inline(never)
-private func view329(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0...1)))
+    let shape = node.view(0)
+    switch shape.api {
+    case 5: return AnyView(shape5(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 40: return AnyView(shape40(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 85: return AnyView(shape85(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 95: return AnyView(shape95(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 117: return AnyView(shape117(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 265: return AnyView(shape265(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 289: return AnyView(shape289(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 299: return AnyView(shape299(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 468: return AnyView(shape468(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    default: return AnyView(EmptyView())
+    }
 }
 
 @MainActor @inline(never)
 private func view330(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0...1), label: { ChildViews(nodes: node.views(3), tokens: tokens) }))
+    AnyView(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0...1), label: { ChildViews(nodes: node.views(2), tokens: tokens) }, minimumValueLabel: { ChildViews(nodes: node.views(3), tokens: tokens) }, maximumValueLabel: { ChildViews(nodes: node.views(4), tokens: tokens) }))
+}
+
+@MainActor @inline(never)
+private func view331(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0...1), label: { ChildViews(nodes: node.views(2), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func view332(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Spacer(minLength: node.cgFloat(0)))
+    AnyView(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0...1)))
 }
 
 @MainActor @inline(never)
-private func view334(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper((node.key(0) ?? LocalizedStringKey("")), value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), in: (node.doubleRange(2) ?? 0.0...1.0), step: (node.double(3) ?? 1)))
+private func view333(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0...1), label: { ChildViews(nodes: node.views(3), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func view335(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper((node.key(0) ?? LocalizedStringKey("")), value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), step: (node.double(2) ?? 1)))
-}
-
-@MainActor @inline(never)
-private func view336(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper((node.key(0) ?? LocalizedStringKey("")), value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), in: (node.intRange(2) ?? 0...1), step: (node.int(3) ?? 1)))
+    AnyView(Spacer(minLength: node.cgFloat(0)))
 }
 
 @MainActor @inline(never)
 private func view337(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Stepper((node.key(0) ?? LocalizedStringKey("")), value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), in: (node.doubleRange(2) ?? 0.0...1.0), step: (node.double(3) ?? 1)))
+}
+
+@MainActor @inline(never)
+private func view338(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Stepper((node.key(0) ?? LocalizedStringKey("")), value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), step: (node.double(2) ?? 1)))
+}
+
+@MainActor @inline(never)
+private func view339(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Stepper((node.key(0) ?? LocalizedStringKey("")), value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), in: (node.intRange(2) ?? 0...1), step: (node.int(3) ?? 1)))
+}
+
+@MainActor @inline(never)
+private func view340(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Stepper((node.key(0) ?? LocalizedStringKey("")), value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), step: (node.int(2) ?? 1)))
 }
 
 @MainActor @inline(never)
-private func view341(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view344(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Stepper((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), in: (node.doubleRange(2) ?? 0.0...1.0), step: (node.double(3) ?? 1)))
+}
+
+@MainActor @inline(never)
+private func view345(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Stepper((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), step: (node.double(2) ?? 1)))
+}
+
+@MainActor @inline(never)
+private func view346(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Stepper((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), in: (node.intRange(2) ?? 0...1), step: (node.int(3) ?? 1)))
+}
+
+@MainActor @inline(never)
+private func view347(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Stepper((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), step: (node.int(2) ?? 1)))
+}
+
+@MainActor @inline(never)
+private func view351(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Stepper((node.string(0) ?? ""), value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), in: (node.doubleRange(2) ?? 0.0...1.0), step: (node.double(3) ?? 1)))
 }
 
 @MainActor @inline(never)
-private func view342(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view352(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Stepper((node.string(0) ?? ""), value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), step: (node.double(2) ?? 1)))
 }
 
 @MainActor @inline(never)
-private func view343(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view353(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Stepper((node.string(0) ?? ""), value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), in: (node.intRange(2) ?? 0...1), step: (node.int(3) ?? 1)))
 }
 
 @MainActor @inline(never)
-private func view344(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view354(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Stepper((node.string(0) ?? ""), value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), step: (node.int(2) ?? 1)))
 }
 
 @MainActor @inline(never)
-private func view356(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view359(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Stepper(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1), label: { ChildViews(nodes: node.views(3), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view357(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view360(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Stepper(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1), label: { ChildViews(nodes: node.views(4), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view358(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view361(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Stepper(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), step: (node.double(1) ?? 1), label: { ChildViews(nodes: node.views(2), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view359(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view362(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Stepper(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), step: (node.double(1) ?? 1), label: { ChildViews(nodes: node.views(3), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view360(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view363(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Stepper(value: (tokens.intBinding(node, 0) ?? Binding.constant(0)), in: (node.intRange(1) ?? 0...1), step: (node.int(2) ?? 1), label: { ChildViews(nodes: node.views(3), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view361(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view364(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Stepper(value: (tokens.intBinding(node, 0) ?? Binding.constant(0)), in: (node.intRange(1) ?? 0...1), step: (node.int(2) ?? 1), label: { ChildViews(nodes: node.views(4), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view362(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view365(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Stepper(value: (tokens.intBinding(node, 0) ?? Binding.constant(0)), step: (node.int(1) ?? 1), label: { ChildViews(nodes: node.views(2), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view363(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view366(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Stepper(value: (tokens.intBinding(node, 0) ?? Binding.constant(0)), step: (node.int(1) ?? 1), label: { ChildViews(nodes: node.views(3), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func text366(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+private func text369(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     renderText(node.view(0), tokens).accessibilityHeading((valueArgument_AccessibilityHeadingLevel(node.argumentValue(1), tokens) ?? value_AccessibilityHeadingLevel(0, tokens)))
 }
 
 @MainActor @inline(never)
-private func text367(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+private func text370(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     renderText(node.view(0), tokens).accessibilityLabel((node.key(1) ?? LocalizedStringKey("")))
 }
 
 @MainActor @inline(never)
-private func text368(_ node: ViewNode, _ tokens: RenderContext) -> Text {
-    renderText(node.view(0), tokens).accessibilityLabel((node.string(1) ?? ""))
-}
-
-@MainActor @inline(never)
-private func text370(_ node: ViewNode, _ tokens: RenderContext) -> Text {
-    renderText(node.view(0), tokens).accessibilityTextContentType((valueArgument_AccessibilityTextContentType(node.argumentValue(1), tokens) ?? value_AccessibilityTextContentType(0, tokens)))
-}
-
-@MainActor @inline(never)
 private func text371(_ node: ViewNode, _ tokens: RenderContext) -> Text {
-    renderText(node.view(0), tokens).baselineOffset((node.cgFloat(1) ?? 0))
+    renderText(node.view(0), tokens).accessibilityLabel((node.resource(1) ?? LocalizedStringResource(stringLiteral: "")))
 }
 
 @MainActor @inline(never)
 private func text372(_ node: ViewNode, _ tokens: RenderContext) -> Text {
-    renderText(node.view(0), tokens).bold()
-}
-
-@MainActor @inline(never)
-private func text373(_ node: ViewNode, _ tokens: RenderContext) -> Text {
-    renderText(node.view(0), tokens).bold((node.bool(1) ?? false))
+    renderText(node.view(0), tokens).accessibilityLabel((node.string(1) ?? ""))
 }
 
 @MainActor @inline(never)
 private func text374(_ node: ViewNode, _ tokens: RenderContext) -> Text {
-    renderText(node.view(0), tokens).font(valueArgument_Font(node.argumentValue(1), tokens))
+    renderText(node.view(0), tokens).accessibilityTextContentType((valueArgument_AccessibilityTextContentType(node.argumentValue(1), tokens) ?? value_AccessibilityTextContentType(0, tokens)))
 }
 
 @MainActor @inline(never)
 private func text375(_ node: ViewNode, _ tokens: RenderContext) -> Text {
-    renderText(node.view(0), tokens).fontDesign(valueArgument_Font_Design(node.argumentValue(1), tokens))
+    renderText(node.view(0), tokens).baselineOffset((node.cgFloat(1) ?? 0))
 }
 
 @MainActor @inline(never)
 private func text376(_ node: ViewNode, _ tokens: RenderContext) -> Text {
-    renderText(node.view(0), tokens).fontWeight(valueArgument_Font_Weight(node.argumentValue(1), tokens))
+    renderText(node.view(0), tokens).bold()
 }
 
 @MainActor @inline(never)
 private func text377(_ node: ViewNode, _ tokens: RenderContext) -> Text {
-    renderText(node.view(0), tokens).fontWidth(valueArgument_Font_Width(node.argumentValue(1), tokens))
+    renderText(node.view(0), tokens).bold((node.bool(1) ?? false))
 }
 
 @MainActor @inline(never)
 private func text378(_ node: ViewNode, _ tokens: RenderContext) -> Text {
-    renderText(node.view(0), tokens).foregroundColor(valueArgument_Color(node.argumentValue(1), tokens))
+    renderText(node.view(0), tokens).font(valueArgument_Font(node.argumentValue(1), tokens))
 }
 
 @MainActor @inline(never)
 private func text379(_ node: ViewNode, _ tokens: RenderContext) -> Text {
-    renderText(node.view(0), tokens).foregroundStyle((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)))
+    renderText(node.view(0), tokens).fontDesign(valueArgument_Font_Design(node.argumentValue(1), tokens))
 }
 
 @MainActor @inline(never)
 private func text380(_ node: ViewNode, _ tokens: RenderContext) -> Text {
-    Text((node.key(0) ?? LocalizedStringKey("")), tableName: node.string(1))
+    renderText(node.view(0), tokens).fontWeight(valueArgument_Font_Weight(node.argumentValue(1), tokens))
 }
 
 @MainActor @inline(never)
 private func text381(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+    renderText(node.view(0), tokens).fontWidth(valueArgument_Font_Width(node.argumentValue(1), tokens))
+}
+
+@MainActor @inline(never)
+private func text382(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+    renderText(node.view(0), tokens).foregroundColor(valueArgument_Color(node.argumentValue(1), tokens))
+}
+
+@MainActor @inline(never)
+private func text383(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+    renderText(node.view(0), tokens).foregroundStyle((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)))
+}
+
+@MainActor @inline(never)
+private func text384(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+    Text((node.key(0) ?? LocalizedStringKey("")), tableName: node.string(1))
+}
+
+@MainActor @inline(never)
+private func text385(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+    Text((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")))
+}
+
+@MainActor @inline(never)
+private func text386(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     Text((node.string(0) ?? ""))
 }
 
 @MainActor @inline(never)
-private func text387(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+private func text392(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     Text(verbatim: (node.string(0) ?? ""))
 }
 
 @MainActor @inline(never)
-private func text388(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+private func text393(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     renderText(node.view(0), tokens).italic()
 }
 
 @MainActor @inline(never)
-private func text389(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+private func text394(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     renderText(node.view(0), tokens).italic((node.bool(1) ?? false))
 }
 
 @MainActor @inline(never)
-private func text390(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+private func text395(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     renderText(node.view(0), tokens).kerning((node.cgFloat(1) ?? 0))
 }
 
 @MainActor @inline(never)
-private func text391(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+private func text396(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     renderText(node.view(0), tokens).monospaced((node.bool(1) ?? true))
 }
 
 @MainActor @inline(never)
-private func text392(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+private func text397(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     renderText(node.view(0), tokens).monospacedDigit()
 }
 
 @MainActor @inline(never)
-private func text393(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+private func text398(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     renderText(node.view(0), tokens).speechAdjustedPitch((node.double(1) ?? 0))
 }
 
 @MainActor @inline(never)
-private func text394(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+private func text399(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     renderText(node.view(0), tokens).speechAlwaysIncludesPunctuation((node.bool(1) ?? true))
 }
 
 @MainActor @inline(never)
-private func text395(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+private func text400(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     renderText(node.view(0), tokens).speechAnnouncementsQueued((node.bool(1) ?? true))
 }
 
 @MainActor @inline(never)
-private func text396(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+private func text401(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     renderText(node.view(0), tokens).speechSpellsOutCharacters((node.bool(1) ?? true))
 }
 
 @MainActor @inline(never)
-private func text397(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+private func text402(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     renderText(node.view(0), tokens).strikethrough((node.bool(1) ?? true), color: valueArgument_Color(node.argumentValue(2), tokens))
 }
 
 @MainActor @inline(never)
-private func text398(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+private func text403(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     renderText(node.view(0), tokens).strikethrough((node.bool(1) ?? true), pattern: (valueArgument_Text_LineStyle_Pattern(node.argumentValue(2), tokens) ?? value_Text_LineStyle_Pattern(0, tokens)), color: valueArgument_Color(node.argumentValue(3), tokens))
 }
 
 @MainActor @inline(never)
-private func text399(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+private func text404(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     renderText(node.view(0), tokens).textScale((valueArgument_Text_Scale(node.argumentValue(1), tokens) ?? value_Text_Scale(0, tokens)), isEnabled: (node.bool(2) ?? true))
 }
 
 @MainActor @inline(never)
-private func text400(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+private func text405(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     renderText(node.view(0), tokens).tracking((node.cgFloat(1) ?? 0))
 }
 
 @MainActor @inline(never)
-private func text402(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+private func text407(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     renderText(node.view(0), tokens).typesettingLanguage((valueArgument_TypesettingLanguage(node.argumentValue(1), tokens) ?? value_TypesettingLanguage(0, tokens)), isEnabled: (node.bool(2) ?? true))
 }
 
 @MainActor @inline(never)
-private func text403(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+private func text408(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     renderText(node.view(0), tokens).underline((node.bool(1) ?? true), color: valueArgument_Color(node.argumentValue(2), tokens))
 }
 
 @MainActor @inline(never)
-private func text404(_ node: ViewNode, _ tokens: RenderContext) -> Text {
+private func text409(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     renderText(node.view(0), tokens).underline((node.bool(1) ?? true), pattern: (valueArgument_Text_LineStyle_Pattern(node.argumentValue(2), tokens) ?? value_Text_LineStyle_Pattern(0, tokens)), color: valueArgument_Color(node.argumentValue(3), tokens))
 }
 
 @MainActor @inline(never)
-private func view405(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view410(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(TextField((node.key(0) ?? LocalizedStringKey("")), text: (tokens.stringBinding(node, 1) ?? Binding.constant(""))))
 }
 
 @MainActor @inline(never)
-private func view406(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view411(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(TextField((node.key(0) ?? LocalizedStringKey("")), text: (tokens.stringBinding(node, 1) ?? Binding.constant("")), axis: (valueArgument_Axis(node.argumentValue(2), tokens) ?? value_Axis(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view418(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view423(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(TextField((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), text: (tokens.stringBinding(node, 1) ?? Binding.constant("")), axis: (valueArgument_Axis(node.argumentValue(2), tokens) ?? value_Axis(0, tokens))))
+}
+
+@MainActor @inline(never)
+private func view429(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(TextField((node.string(0) ?? ""), text: (tokens.stringBinding(node, 1) ?? Binding.constant(""))))
 }
 
 @MainActor @inline(never)
-private func view419(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view430(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(TextField((node.string(0) ?? ""), text: (tokens.stringBinding(node, 1) ?? Binding.constant("")), axis: (valueArgument_Axis(node.argumentValue(2), tokens) ?? value_Axis(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view437(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view442(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(TextField(text: (tokens.stringBinding(node, 0) ?? Binding.constant("")), axis: (valueArgument_Axis(node.argumentValue(2), tokens) ?? value_Axis(0, tokens)), label: { ChildViews(nodes: node.views(3), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view438(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view443(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(TextField(text: (tokens.stringBinding(node, 0) ?? Binding.constant("")), label: { ChildViews(nodes: node.views(2), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view443(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view448(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Toggle((node.key(0) ?? LocalizedStringKey("")), isOn: (tokens.boolBinding(node, 1) ?? Binding.constant(false))))
 }
 
 @MainActor @inline(never)
-private func view449(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Toggle((node.string(0) ?? ""), isOn: (tokens.boolBinding(node, 1) ?? Binding.constant(false))))
+private func view454(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Toggle((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), isOn: (tokens.boolBinding(node, 1) ?? Binding.constant(false))))
 }
 
 @MainActor @inline(never)
 private func view460(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Toggle(isOn: (tokens.boolBinding(node, 0) ?? Binding.constant(false)), label: { ChildViews(nodes: node.views(1), tokens: tokens) }))
-}
-
-@MainActor @inline(never)
-private func view463(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(UnevenRoundedRectangle(topLeadingRadius: (node.cgFloat(0) ?? 0), bottomLeadingRadius: (node.cgFloat(1) ?? 0), bottomTrailingRadius: (node.cgFloat(2) ?? 0), topTrailingRadius: (node.cgFloat(3) ?? 0), style: (valueArgument_RoundedCornerStyle(node.argumentValue(4), tokens) ?? .continuous)))
-}
-
-@MainActor @inline(never)
-private func view464(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(VStack(alignment: (valueArgument_HorizontalAlignment(node.argumentValue(0), tokens) ?? .center), spacing: node.cgFloat(1), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+    AnyView(Toggle((node.string(0) ?? ""), isOn: (tokens.boolBinding(node, 1) ?? Binding.constant(false))))
 }
 
 @MainActor @inline(never)
 private func view465(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accentColor(valueArgument_Color(node.argumentValue(1), tokens)))
-}
-
-@MainActor @inline(never)
-private func view466(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityActions({ ChildViews(nodes: node.views(1), tokens: tokens) }))
-}
-
-@MainActor @inline(never)
-private func view467(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityChildren(children: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    AnyView(Toggle(isOn: (tokens.boolBinding(node, 0) ?? Binding.constant(false)), label: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func view468(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityElement(children: (valueArgument_AccessibilityChildBehavior(node.argumentValue(1), tokens) ?? .ignore)))
+    AnyView(UnevenRoundedRectangle(topLeadingRadius: (node.cgFloat(0) ?? 0), bottomLeadingRadius: (node.cgFloat(1) ?? 0), bottomTrailingRadius: (node.cgFloat(2) ?? 0), topTrailingRadius: (node.cgFloat(3) ?? 0), style: (valueArgument_RoundedCornerStyle(node.argumentValue(4), tokens) ?? .continuous)))
 }
 
 @MainActor @inline(never)
 private func view469(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityIgnoresInvertColors((node.bool(1) ?? true)))
+    AnyView(VStack(alignment: (valueArgument_HorizontalAlignment(node.argumentValue(0), tokens) ?? .center), spacing: node.cgFloat(1), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func view470(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityRepresentation(representation: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    AnyView(renderView(node.view(0), tokens).accentColor(valueArgument_Color(node.argumentValue(1), tokens)))
 }
 
 @MainActor @inline(never)
 private func view471(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityShowsLargeContentViewer())
+    AnyView(renderView(node.view(0), tokens).accessibilityActions({ ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func view472(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityShowsLargeContentViewer({ ChildViews(nodes: node.views(1), tokens: tokens) }))
+    AnyView(renderView(node.view(0), tokens).accessibilityChildren(children: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func view473(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).allowedDynamicRange(valueArgument_Image_DynamicRange(node.argumentValue(1), tokens)))
+    AnyView(renderView(node.view(0), tokens).accessibilityElement(children: (valueArgument_AccessibilityChildBehavior(node.argumentValue(1), tokens) ?? .ignore)))
 }
 
 @MainActor @inline(never)
 private func view474(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).allowsHitTesting((node.bool(1) ?? false)))
+    AnyView(renderView(node.view(0), tokens).accessibilityIgnoresInvertColors((node.bool(1) ?? true)))
 }
 
 @MainActor @inline(never)
 private func view475(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).allowsTightening((node.bool(1) ?? false)))
+    AnyView(renderView(node.view(0), tokens).accessibilityRepresentation(representation: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func view476(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).alternatingRowBackgrounds((valueArgument_AlternatingRowBackgroundBehavior(node.argumentValue(1), tokens) ?? .enabled)))
+    AnyView(renderView(node.view(0), tokens).accessibilityShowsLargeContentViewer())
 }
 
 @MainActor @inline(never)
 private func view477(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).animation(valueArgument_Animation(node.argumentValue(1), tokens)))
+    AnyView(renderView(node.view(0), tokens).accessibilityShowsLargeContentViewer({ ChildViews(nodes: node.views(1), tokens: tokens) }))
+}
+
+@MainActor @inline(never)
+private func view478(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).allowedDynamicRange(valueArgument_Image_DynamicRange(node.argumentValue(1), tokens)))
+}
+
+@MainActor @inline(never)
+private func view479(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).allowsHitTesting((node.bool(1) ?? false)))
 }
 
 @MainActor @inline(never)
 private func view480(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).aspectRatio(node.cgFloat(1), contentMode: (valueArgument_ContentMode(node.argumentValue(2), tokens) ?? value_ContentMode(0, tokens))))
+    AnyView(renderView(node.view(0), tokens).allowsTightening((node.bool(1) ?? false)))
+}
+
+@MainActor @inline(never)
+private func view481(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).alternatingRowBackgrounds((valueArgument_AlternatingRowBackgroundBehavior(node.argumentValue(1), tokens) ?? .enabled)))
 }
 
 @MainActor @inline(never)
 private func view482(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).autocorrectionDisabled((node.bool(1) ?? true)))
-}
-
-@MainActor @inline(never)
-private func view484(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), ignoresSafeAreaEdges: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all)))
+    AnyView(renderView(node.view(0), tokens).animation(valueArgument_Animation(node.argumentValue(1), tokens)))
 }
 
 @MainActor @inline(never)
 private func view485(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: shapeArgument(node.view(2), tokens)))
+    AnyView(renderView(node.view(0), tokens).aspectRatio(node.cgFloat(1), contentMode: (valueArgument_ContentMode(node.argumentValue(2), tokens) ?? value_ContentMode(0, tokens))))
 }
 
 @MainActor @inline(never)
 private func view487(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).background(alignment: (valueArgument_Alignment(node.argumentValue(1), tokens) ?? .center), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
-}
-
-@MainActor @inline(never)
-private func view488(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).background(ignoresSafeAreaEdges: (valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all)))
+    AnyView(renderView(node.view(0), tokens).autocorrectionDisabled((node.bool(1) ?? true)))
 }
 
 @MainActor @inline(never)
 private func view489(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).background(in: shapeArgument(node.view(1), tokens)))
+    AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), ignoresSafeAreaEdges: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all)))
 }
 
 @MainActor @inline(never)
-private func view491(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).backgroundStyle((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+private func view490(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: shapeArgument(node.view(2), tokens)))
 }
 
 @MainActor @inline(never)
 private func view492(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).badge((node.int(1) ?? 0)))
+    AnyView(renderView(node.view(0), tokens).background(alignment: (valueArgument_Alignment(node.argumentValue(1), tokens) ?? .center), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func view493(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).badge(node.key(1)))
+    AnyView(renderView(node.view(0), tokens).background(ignoresSafeAreaEdges: (valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all)))
 }
 
 @MainActor @inline(never)
 private func view494(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).badge(node.string(1)))
+    AnyView(renderView(node.view(0), tokens).background(in: shapeArgument(node.view(1), tokens)))
 }
 
 @MainActor @inline(never)
 private func view496(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).badgeProminence((valueArgument_BadgeProminence(node.argumentValue(1), tokens) ?? value_BadgeProminence(0, tokens))))
+    AnyView(renderView(node.view(0), tokens).backgroundStyle((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
 }
 
 @MainActor @inline(never)
 private func view497(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).baselineOffset((node.cgFloat(1) ?? 0)))
+    AnyView(renderView(node.view(0), tokens).badge((node.int(1) ?? 0)))
 }
 
 @MainActor @inline(never)
 private func view498(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).blendMode((valueArgument_BlendMode(node.argumentValue(1), tokens) ?? value_BlendMode(0, tokens))))
+    AnyView(renderView(node.view(0), tokens).badge(node.key(1)))
 }
 
 @MainActor @inline(never)
 private func view499(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).blur(radius: (node.cgFloat(1) ?? 0), opaque: (node.bool(2) ?? false)))
+    AnyView(renderView(node.view(0), tokens).badge(node.resource(1)))
 }
 
 @MainActor @inline(never)
 private func view500(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).bold((node.bool(1) ?? true)))
-}
-
-@MainActor @inline(never)
-private func view501(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).border((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), width: (node.cgFloat(2) ?? 1)))
+    AnyView(renderView(node.view(0), tokens).badge(node.string(1)))
 }
 
 @MainActor @inline(never)
 private func view502(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).brightness((node.double(1) ?? 0)))
+    AnyView(renderView(node.view(0), tokens).badgeProminence((valueArgument_BadgeProminence(node.argumentValue(1), tokens) ?? value_BadgeProminence(0, tokens))))
 }
 
 @MainActor @inline(never)
 private func view503(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).buttonBorderShape((valueArgument_ButtonBorderShape(node.argumentValue(1), tokens) ?? value_ButtonBorderShape(0, tokens))))
+    AnyView(renderView(node.view(0), tokens).baselineOffset((node.cgFloat(1) ?? 0)))
 }
 
 @MainActor @inline(never)
 private func view504(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).buttonRepeatBehavior((valueArgument_ButtonRepeatBehavior(node.argumentValue(1), tokens) ?? value_ButtonRepeatBehavior(0, tokens))))
+    AnyView(renderView(node.view(0), tokens).blendMode((valueArgument_BlendMode(node.argumentValue(1), tokens) ?? value_BlendMode(0, tokens))))
 }
 
 @MainActor @inline(never)
 private func view505(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).blur(radius: (node.cgFloat(1) ?? 0), opaque: (node.bool(2) ?? false)))
+}
+
+@MainActor @inline(never)
+private func view506(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).bold((node.bool(1) ?? true)))
+}
+
+@MainActor @inline(never)
+private func view507(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).border((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), width: (node.cgFloat(2) ?? 1)))
+}
+
+@MainActor @inline(never)
+private func view508(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).brightness((node.double(1) ?? 0)))
+}
+
+@MainActor @inline(never)
+private func view509(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).buttonBorderShape((valueArgument_ButtonBorderShape(node.argumentValue(1), tokens) ?? value_ButtonBorderShape(0, tokens))))
+}
+
+@MainActor @inline(never)
+private func view510(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).buttonRepeatBehavior((valueArgument_ButtonRepeatBehavior(node.argumentValue(1), tokens) ?? value_ButtonRepeatBehavior(0, tokens))))
+}
+
+@MainActor @inline(never)
+private func view511(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     switch node.int(1) ?? 0 {
     case 1: return AnyView(renderView(node.view(0), tokens).buttonStyle(.accessoryBarAction))
     case 2: return AnyView(renderView(node.view(0), tokens).buttonStyle(.automatic))
@@ -3941,137 +4092,147 @@ private func view505(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
-private func view506(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view512(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).chartLegend((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view507(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view513(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).chartLegend(position: (valueArgument_AnnotationPosition(node.argumentValue(1), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(2), tokens), spacing: node.cgFloat(3)))
 }
 
 @MainActor @inline(never)
-private func view508(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view514(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).chartLegend(position: (valueArgument_AnnotationPosition(node.argumentValue(1), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(2), tokens), spacing: node.cgFloat(3), content: { ChildViews(nodes: node.views(4), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view509(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view515(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).chartScrollableAxes((valueArgument_Axis_Set(node.argumentValue(1), tokens) ?? value_Axis_Set(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view510(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view516(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).chartXAxis((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view512(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view518(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).chartXAxisLabel((node.key(1) ?? LocalizedStringKey("")), position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4)))
 }
 
 @MainActor @inline(never)
-private func view513(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view519(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).chartXAxisLabel((node.resource(1) ?? LocalizedStringResource(stringLiteral: "")), position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4)))
+}
+
+@MainActor @inline(never)
+private func view520(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).chartXAxisLabel((node.string(1) ?? ""), position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4)))
 }
 
 @MainActor @inline(never)
-private func view515(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view521(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).chartXAxisLabel(position: (valueArgument_AnnotationPosition(node.argumentValue(1), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(2), tokens), spacing: node.cgFloat(3), content: { ChildViews(nodes: node.views(4), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view516(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view522(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).chartYAxis((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view518(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view524(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).chartYAxisLabel((node.key(1) ?? LocalizedStringKey("")), position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4)))
 }
 
 @MainActor @inline(never)
-private func view519(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).chartYAxisLabel((node.string(1) ?? ""), position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4)))
-}
-
-@MainActor @inline(never)
-private func view521(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).chartYAxisLabel(position: (valueArgument_AnnotationPosition(node.argumentValue(1), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(2), tokens), spacing: node.cgFloat(3), content: { ChildViews(nodes: node.views(4), tokens: tokens) }))
-}
-
-@MainActor @inline(never)
-private func view522(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).clipShape(shapeArgument(node.view(1), tokens)))
-}
-
-@MainActor @inline(never)
-private func view523(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).clipped(antialiased: (node.bool(1) ?? false)))
-}
-
-@MainActor @inline(never)
-private func view524(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).colorInvert())
-}
-
-@MainActor @inline(never)
 private func view525(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).colorMultiply((valueArgument_Color(node.argumentValue(1), tokens) ?? value_Color(0, tokens))))
+    AnyView(renderView(node.view(0), tokens).chartYAxisLabel((node.resource(1) ?? LocalizedStringResource(stringLiteral: "")), position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4)))
 }
 
 @MainActor @inline(never)
 private func view526(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).colorScheme((valueArgument_ColorScheme(node.argumentValue(1), tokens) ?? value_ColorScheme(0, tokens))))
+    AnyView(renderView(node.view(0), tokens).chartYAxisLabel((node.string(1) ?? ""), position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4)))
 }
 
 @MainActor @inline(never)
 private func view527(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).compositingGroup())
+    AnyView(renderView(node.view(0), tokens).chartYAxisLabel(position: (valueArgument_AnnotationPosition(node.argumentValue(1), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(2), tokens), spacing: node.cgFloat(3), content: { ChildViews(nodes: node.views(4), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func view528(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).contentMargins((node.cgFloat(1) ?? 0), for: (valueArgument_ContentMarginPlacement(node.argumentValue(2), tokens) ?? .automatic)))
+    AnyView(renderView(node.view(0), tokens).clipShape(shapeArgument(node.view(1), tokens)))
 }
 
 @MainActor @inline(never)
 private func view529(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).contentMargins((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all), node.cgFloat(2), for: (valueArgument_ContentMarginPlacement(node.argumentValue(3), tokens) ?? .automatic)))
+    AnyView(renderView(node.view(0), tokens).clipped(antialiased: (node.bool(1) ?? false)))
+}
+
+@MainActor @inline(never)
+private func view530(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).colorInvert())
 }
 
 @MainActor @inline(never)
 private func view531(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).contentShape(shapeArgument(node.view(1), tokens), eoFill: (node.bool(2) ?? false)))
+    AnyView(renderView(node.view(0), tokens).colorMultiply((valueArgument_Color(node.argumentValue(1), tokens) ?? value_Color(0, tokens))))
 }
 
 @MainActor @inline(never)
 private func view532(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).contentShape((valueArgument_ContentShapeKinds(node.argumentValue(1), tokens) ?? value_ContentShapeKinds(0, tokens)), shapeArgument(node.view(2), tokens), eoFill: (node.bool(3) ?? false)))
+    AnyView(renderView(node.view(0), tokens).colorScheme((valueArgument_ColorScheme(node.argumentValue(1), tokens) ?? value_ColorScheme(0, tokens))))
 }
 
 @MainActor @inline(never)
 private func view533(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).contentTransition((valueArgument_ContentTransition(node.argumentValue(1), tokens) ?? value_ContentTransition(0, tokens))))
+    AnyView(renderView(node.view(0), tokens).compositingGroup())
 }
 
 @MainActor @inline(never)
-private func view536(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).contextMenu(menuItems: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+private func view534(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).contentMargins((node.cgFloat(1) ?? 0), for: (valueArgument_ContentMarginPlacement(node.argumentValue(2), tokens) ?? .automatic)))
+}
+
+@MainActor @inline(never)
+private func view535(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).contentMargins((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all), node.cgFloat(2), for: (valueArgument_ContentMarginPlacement(node.argumentValue(3), tokens) ?? .automatic)))
 }
 
 @MainActor @inline(never)
 private func view537(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).contextMenu(menuItems: { ChildViews(nodes: node.views(1), tokens: tokens) }, preview: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+    AnyView(renderView(node.view(0), tokens).contentShape(shapeArgument(node.view(1), tokens), eoFill: (node.bool(2) ?? false)))
 }
 
 @MainActor @inline(never)
 private func view538(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).contrast((node.double(1) ?? 0)))
+    AnyView(renderView(node.view(0), tokens).contentShape((valueArgument_ContentShapeKinds(node.argumentValue(1), tokens) ?? value_ContentShapeKinds(0, tokens)), shapeArgument(node.view(2), tokens), eoFill: (node.bool(3) ?? false)))
 }
 
 @MainActor @inline(never)
 private func view539(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).contentTransition((valueArgument_ContentTransition(node.argumentValue(1), tokens) ?? value_ContentTransition(0, tokens))))
+}
+
+@MainActor @inline(never)
+private func view542(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).contextMenu(menuItems: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+}
+
+@MainActor @inline(never)
+private func view543(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).contextMenu(menuItems: { ChildViews(nodes: node.views(1), tokens: tokens) }, preview: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+}
+
+@MainActor @inline(never)
+private func view544(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).contrast((node.double(1) ?? 0)))
+}
+
+@MainActor @inline(never)
+private func view545(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     switch node.int(1) ?? 0 {
     case 1: return AnyView(renderView(node.view(0), tokens).controlGroupStyle(.compactMenu))
     case 2: return AnyView(renderView(node.view(0), tokens).controlGroupStyle(.menu))
@@ -4082,17 +4243,17 @@ private func view539(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
-private func view540(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view546(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).controlSize((valueArgument_ControlSize(node.argumentValue(1), tokens) ?? value_ControlSize(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view541(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view547(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).cornerRadius((node.cgFloat(1) ?? 0), antialiased: (node.bool(2) ?? true)))
 }
 
 @MainActor @inline(never)
-private func view542(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view548(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     switch node.int(1) ?? 0 {
     case 1: return AnyView(renderView(node.view(0), tokens).datePickerStyle(.compact))
     case 2: return AnyView(renderView(node.view(0), tokens).datePickerStyle(.field))
@@ -4103,174 +4264,189 @@ private func view542(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
-private func view543(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view549(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).defaultScrollAnchor(valueArgument_UnitPoint(node.argumentValue(1), tokens)))
 }
 
 @MainActor @inline(never)
-private func view544(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view550(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).deleteDisabled((node.bool(1) ?? false)))
 }
 
 @MainActor @inline(never)
-private func view545(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view551(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).dialogSeverity((valueArgument_DialogSeverity(node.argumentValue(1), tokens) ?? value_DialogSeverity(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view546(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view552(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).disableAutocorrection(node.bool(1)))
 }
 
 @MainActor @inline(never)
-private func view547(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view553(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).disabled((node.bool(1) ?? false)))
 }
 
 @MainActor @inline(never)
-private func view548(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view554(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     switch node.int(1) ?? 0 {
     default: return AnyView(renderView(node.view(0), tokens).disclosureGroupStyle(.automatic))
     }
 }
 
 @MainActor @inline(never)
-private func view549(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view555(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).drawingGroup(opaque: (node.bool(1) ?? false), colorMode: (valueArgument_ColorRenderingMode(node.argumentValue(2), tokens) ?? .nonLinear)))
 }
 
 @MainActor @inline(never)
-private func view551(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view557(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).dynamicTypeSize((valueArgument_DynamicTypeSize(node.argumentValue(1), tokens) ?? value_DynamicTypeSize(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view552(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view558(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).edgesIgnoringSafeArea((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? value_Edge_Set(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view553(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view559(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).fileDialogBrowserOptions((valueArgument_FileDialogBrowserOptions(node.argumentValue(1), tokens) ?? value_FileDialogBrowserOptions(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view554(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view560(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).fileDialogConfirmationLabel((node.key(1) ?? LocalizedStringKey(""))))
 }
 
 @MainActor @inline(never)
-private func view555(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view561(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).fileDialogConfirmationLabel((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
+}
+
+@MainActor @inline(never)
+private func view562(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).fileDialogConfirmationLabel((node.string(1) ?? "")))
 }
 
 @MainActor @inline(never)
-private func view558(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view564(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).fileDialogCustomizationID((node.string(1) ?? "")))
 }
 
 @MainActor @inline(never)
-private func view559(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view565(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).fileDialogImportsUnresolvedAliases((node.bool(1) ?? false)))
 }
 
 @MainActor @inline(never)
-private func view560(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view566(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).fileDialogMessage((node.key(1) ?? LocalizedStringKey(""))))
 }
 
 @MainActor @inline(never)
-private func view561(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fileDialogMessage((node.string(1) ?? "")))
-}
-
-@MainActor @inline(never)
-private func view564(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fileExporterFilenameLabel((node.key(1) ?? LocalizedStringKey(""))))
-}
-
-@MainActor @inline(never)
-private func view565(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fileExporterFilenameLabel((node.string(1) ?? "")))
+private func view567(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).fileDialogMessage((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
 }
 
 @MainActor @inline(never)
 private func view568(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fixedSize())
-}
-
-@MainActor @inline(never)
-private func view569(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fixedSize(horizontal: (node.bool(1) ?? false), vertical: (node.bool(2) ?? false)))
+    AnyView(renderView(node.view(0), tokens).fileDialogMessage((node.string(1) ?? "")))
 }
 
 @MainActor @inline(never)
 private func view570(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).flipsForRightToLeftLayoutDirection((node.bool(1) ?? false)))
+    AnyView(renderView(node.view(0), tokens).fileExporterFilenameLabel((node.key(1) ?? LocalizedStringKey(""))))
 }
 
 @MainActor @inline(never)
 private func view571(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).focusEffectDisabled((node.bool(1) ?? true)))
+    AnyView(renderView(node.view(0), tokens).fileExporterFilenameLabel((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
 }
 
 @MainActor @inline(never)
 private func view572(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).focusSection())
-}
-
-@MainActor @inline(never)
-private func view573(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).focusable((node.bool(1) ?? true)))
+    AnyView(renderView(node.view(0), tokens).fileExporterFilenameLabel((node.string(1) ?? "")))
 }
 
 @MainActor @inline(never)
 private func view574(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).focusable((node.bool(1) ?? true), interactions: (valueArgument_FocusInteractions(node.argumentValue(2), tokens) ?? value_FocusInteractions(0, tokens))))
+    AnyView(renderView(node.view(0), tokens).fixedSize())
 }
 
 @MainActor @inline(never)
 private func view575(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).font(valueArgument_Font(node.argumentValue(1), tokens)))
+    AnyView(renderView(node.view(0), tokens).fixedSize(horizontal: (node.bool(1) ?? false), vertical: (node.bool(2) ?? false)))
 }
 
 @MainActor @inline(never)
 private func view576(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fontDesign(valueArgument_Font_Design(node.argumentValue(1), tokens)))
+    AnyView(renderView(node.view(0), tokens).flipsForRightToLeftLayoutDirection((node.bool(1) ?? false)))
 }
 
 @MainActor @inline(never)
 private func view577(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fontWeight(valueArgument_Font_Weight(node.argumentValue(1), tokens)))
+    AnyView(renderView(node.view(0), tokens).focusEffectDisabled((node.bool(1) ?? true)))
 }
 
 @MainActor @inline(never)
 private func view578(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fontWidth(valueArgument_Font_Width(node.argumentValue(1), tokens)))
+    AnyView(renderView(node.view(0), tokens).focusSection())
 }
 
 @MainActor @inline(never)
 private func view579(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).foregroundColor(valueArgument_Color(node.argumentValue(1), tokens)))
+    AnyView(renderView(node.view(0), tokens).focusable((node.bool(1) ?? true)))
 }
 
 @MainActor @inline(never)
 private func view580(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).foregroundStyle((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    AnyView(renderView(node.view(0), tokens).focusable((node.bool(1) ?? true), interactions: (valueArgument_FocusInteractions(node.argumentValue(2), tokens) ?? value_FocusInteractions(0, tokens))))
 }
 
 @MainActor @inline(never)
 private func view581(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).foregroundStyle((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), (valueArgument_AnyShapeStyleValue(node.argumentValue(2), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    AnyView(renderView(node.view(0), tokens).font(valueArgument_Font(node.argumentValue(1), tokens)))
 }
 
 @MainActor @inline(never)
 private func view582(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).foregroundStyle((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), (valueArgument_AnyShapeStyleValue(node.argumentValue(2), tokens) ?? value_AnyShapeStyleValue(0, tokens)), (valueArgument_AnyShapeStyleValue(node.argumentValue(3), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    AnyView(renderView(node.view(0), tokens).fontDesign(valueArgument_Font_Design(node.argumentValue(1), tokens)))
 }
 
 @MainActor @inline(never)
 private func view583(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).fontWeight(valueArgument_Font_Weight(node.argumentValue(1), tokens)))
+}
+
+@MainActor @inline(never)
+private func view584(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).fontWidth(valueArgument_Font_Width(node.argumentValue(1), tokens)))
+}
+
+@MainActor @inline(never)
+private func view585(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).foregroundColor(valueArgument_Color(node.argumentValue(1), tokens)))
+}
+
+@MainActor @inline(never)
+private func view586(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).foregroundStyle((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+}
+
+@MainActor @inline(never)
+private func view587(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).foregroundStyle((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), (valueArgument_AnyShapeStyleValue(node.argumentValue(2), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+}
+
+@MainActor @inline(never)
+private func view588(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).foregroundStyle((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), (valueArgument_AnyShapeStyleValue(node.argumentValue(2), tokens) ?? value_AnyShapeStyleValue(0, tokens)), (valueArgument_AnyShapeStyleValue(node.argumentValue(3), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+}
+
+@MainActor @inline(never)
+private func view589(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     switch node.int(1) ?? 0 {
     case 1: return AnyView(renderView(node.view(0), tokens).formStyle(.columns))
     default: return AnyView(renderView(node.view(0), tokens).formStyle(.automatic))
@@ -4278,17 +4454,17 @@ private func view583(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
-private func view584(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view590(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).frame(minWidth: node.cgFloat(1), idealWidth: node.cgFloat(2), maxWidth: node.cgFloat(3), minHeight: node.cgFloat(4), idealHeight: node.cgFloat(5), maxHeight: node.cgFloat(6), alignment: (valueArgument_Alignment(node.argumentValue(7), tokens) ?? .center)))
 }
 
 @MainActor @inline(never)
-private func view585(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view591(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).frame(width: node.cgFloat(1), height: node.cgFloat(2), alignment: (valueArgument_Alignment(node.argumentValue(3), tokens) ?? .center)))
 }
 
 @MainActor @inline(never)
-private func view586(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view592(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     switch node.int(1) ?? 0 {
     case 1: return AnyView(renderView(node.view(0), tokens).gaugeStyle(.accessoryCircularCapacity))
     case 2: return AnyView(renderView(node.view(0), tokens).gaugeStyle(.accessoryLinear))
@@ -4300,109 +4476,114 @@ private func view586(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
-private func view587(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view593(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).geometryGroup())
 }
 
 @MainActor @inline(never)
-private func view588(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view594(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).grayscale((node.double(1) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func view589(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view595(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).gridCellAnchor((valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view590(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view596(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).gridCellUnsizedAxes((valueArgument_Axis_Set(node.argumentValue(1), tokens) ?? value_Axis_Set(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view591(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view597(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).gridColumnAlignment((valueArgument_HorizontalAlignment(node.argumentValue(1), tokens) ?? value_HorizontalAlignment(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view592(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view598(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     switch node.int(1) ?? 0 {
     default: return AnyView(renderView(node.view(0), tokens).groupBoxStyle(.automatic))
     }
 }
 
 @MainActor @inline(never)
-private func view593(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view599(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).headerProminence((valueArgument_Prominence(node.argumentValue(1), tokens) ?? value_Prominence(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view594(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view600(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).help((node.key(1) ?? LocalizedStringKey(""))))
 }
 
 @MainActor @inline(never)
-private func view595(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).help((node.string(1) ?? "")))
-}
-
-@MainActor @inline(never)
-private func view597(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).hidden())
-}
-
-@MainActor @inline(never)
-private func view598(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).horizontalRadioGroupLayout())
-}
-
-@MainActor @inline(never)
-private func view599(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).hueRotation((valueArgument_Angle(node.argumentValue(1), tokens) ?? value_Angle(0, tokens))))
-}
-
-@MainActor @inline(never)
-private func view600(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).ignoresSafeArea((valueArgument_SafeAreaRegions(node.argumentValue(1), tokens) ?? .all), edges: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all)))
-}
-
-@MainActor @inline(never)
 private func view601(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).imageScale((valueArgument_Image_Scale(node.argumentValue(1), tokens) ?? value_Image_Scale(0, tokens))))
+    AnyView(renderView(node.view(0), tokens).help((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
 }
 
 @MainActor @inline(never)
 private func view602(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).inspectorColumnWidth((node.cgFloat(1) ?? 0)))
-}
-
-@MainActor @inline(never)
-private func view603(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).inspectorColumnWidth(min: node.cgFloat(1), ideal: (node.cgFloat(2) ?? 0), max: node.cgFloat(3)))
+    AnyView(renderView(node.view(0), tokens).help((node.string(1) ?? "")))
 }
 
 @MainActor @inline(never)
 private func view604(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).interactionActivityTrackingTag((node.string(1) ?? "")))
+    AnyView(renderView(node.view(0), tokens).hidden())
 }
 
 @MainActor @inline(never)
 private func view605(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).invalidatableContent((node.bool(1) ?? true)))
+    AnyView(renderView(node.view(0), tokens).horizontalRadioGroupLayout())
 }
 
 @MainActor @inline(never)
 private func view606(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).italic((node.bool(1) ?? true)))
+    AnyView(renderView(node.view(0), tokens).hueRotation((valueArgument_Angle(node.argumentValue(1), tokens) ?? value_Angle(0, tokens))))
 }
 
 @MainActor @inline(never)
 private func view607(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).kerning((node.cgFloat(1) ?? 0)))
+    AnyView(renderView(node.view(0), tokens).ignoresSafeArea((valueArgument_SafeAreaRegions(node.argumentValue(1), tokens) ?? .all), edges: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all)))
 }
 
 @MainActor @inline(never)
 private func view608(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).imageScale((valueArgument_Image_Scale(node.argumentValue(1), tokens) ?? value_Image_Scale(0, tokens))))
+}
+
+@MainActor @inline(never)
+private func view609(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).inspectorColumnWidth((node.cgFloat(1) ?? 0)))
+}
+
+@MainActor @inline(never)
+private func view610(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).inspectorColumnWidth(min: node.cgFloat(1), ideal: (node.cgFloat(2) ?? 0), max: node.cgFloat(3)))
+}
+
+@MainActor @inline(never)
+private func view611(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).interactionActivityTrackingTag((node.string(1) ?? "")))
+}
+
+@MainActor @inline(never)
+private func view612(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).invalidatableContent((node.bool(1) ?? true)))
+}
+
+@MainActor @inline(never)
+private func view613(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).italic((node.bool(1) ?? true)))
+}
+
+@MainActor @inline(never)
+private func view614(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).kerning((node.cgFloat(1) ?? 0)))
+}
+
+@MainActor @inline(never)
+private func view615(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     switch node.int(1) ?? 0 {
     case 1: return AnyView(renderView(node.view(0), tokens).labelStyle(.iconOnly))
     case 2: return AnyView(renderView(node.view(0), tokens).labelStyle(.titleAndIcon))
@@ -4412,69 +4593,69 @@ private func view608(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
-private func view609(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view616(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     switch node.int(1) ?? 0 {
     default: return AnyView(renderView(node.view(0), tokens).labeledContentStyle(.automatic))
     }
 }
 
 @MainActor @inline(never)
-private func view610(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view617(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).labelsHidden())
 }
 
 @MainActor @inline(never)
-private func view611(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view618(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).layoutDirectionBehavior((valueArgument_LayoutDirectionBehavior(node.argumentValue(1), tokens) ?? value_LayoutDirectionBehavior(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view612(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view619(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).layoutPriority((node.double(1) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func view613(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view620(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).lineLimit(node.int(1)))
 }
 
 @MainActor @inline(never)
-private func view615(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view622(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).lineSpacing((node.cgFloat(1) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func view616(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view623(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).listItemTint(valueArgument_Color(node.argumentValue(1), tokens)))
 }
 
 @MainActor @inline(never)
-private func view617(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view624(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).listItemTint(valueArgument_ListItemTint(node.argumentValue(1), tokens)))
 }
 
 @MainActor @inline(never)
-private func view618(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view625(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).listRowSeparator((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens)), edges: (valueArgument_VerticalEdge_Set(node.argumentValue(2), tokens) ?? .all)))
 }
 
 @MainActor @inline(never)
-private func view619(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view626(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).listRowSeparatorTint(valueArgument_Color(node.argumentValue(1), tokens), edges: (valueArgument_VerticalEdge_Set(node.argumentValue(2), tokens) ?? .all)))
 }
 
 @MainActor @inline(never)
-private func view620(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view627(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).listSectionSeparator((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens)), edges: (valueArgument_VerticalEdge_Set(node.argumentValue(2), tokens) ?? .all)))
 }
 
 @MainActor @inline(never)
-private func view621(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view628(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).listSectionSeparatorTint(valueArgument_Color(node.argumentValue(1), tokens), edges: (valueArgument_VerticalEdge_Set(node.argumentValue(2), tokens) ?? .all)))
 }
 
 @MainActor @inline(never)
-private func view622(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view629(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     switch node.int(1) ?? 0 {
     case 1: return AnyView(renderView(node.view(0), tokens).listStyle(.bordered))
     case 2: return AnyView(renderView(node.view(0), tokens).listStyle(.inset))
@@ -4485,32 +4666,32 @@ private func view622(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
-private func view623(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view630(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).luminanceToAlpha())
 }
 
 @MainActor @inline(never)
-private func view625(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view632(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).mask(alignment: (valueArgument_Alignment(node.argumentValue(1), tokens) ?? .center), { ChildViews(nodes: node.views(2), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view626(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view633(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).menuActionDismissBehavior((valueArgument_MenuActionDismissBehavior(node.argumentValue(1), tokens) ?? value_MenuActionDismissBehavior(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view627(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view634(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).menuIndicator((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view628(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view635(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).menuOrder((valueArgument_MenuOrder(node.argumentValue(1), tokens) ?? value_MenuOrder(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view629(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view636(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     switch node.int(1) ?? 0 {
     case 1: return AnyView(renderView(node.view(0), tokens).menuStyle(.borderedButton))
     case 2: return AnyView(renderView(node.view(0), tokens).menuStyle(.borderlessButton))
@@ -4520,47 +4701,47 @@ private func view629(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
-private func view630(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view637(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).minimumScaleFactor((node.cgFloat(1) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func view631(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view638(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).monospaced((node.bool(1) ?? true)))
 }
 
 @MainActor @inline(never)
-private func view632(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view639(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).monospacedDigit())
 }
 
 @MainActor @inline(never)
-private func view633(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view640(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).moveDisabled((node.bool(1) ?? false)))
 }
 
 @MainActor @inline(never)
-private func view634(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view641(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).multilineTextAlignment((valueArgument_TextAlignment(node.argumentValue(1), tokens) ?? value_TextAlignment(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view635(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view642(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).navigationLinkIndicatorVisibility((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view636(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view643(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).navigationSplitViewColumnWidth((node.cgFloat(1) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func view637(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view644(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).navigationSplitViewColumnWidth(min: node.cgFloat(1), ideal: (node.cgFloat(2) ?? 0), max: node.cgFloat(3)))
 }
 
 @MainActor @inline(never)
-private func view638(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view645(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     switch node.int(1) ?? 0 {
     case 1: return AnyView(renderView(node.view(0), tokens).navigationSplitViewStyle(.balanced))
     case 2: return AnyView(renderView(node.view(0), tokens).navigationSplitViewStyle(.prominentDetail))
@@ -4569,7 +4750,7 @@ private func view638(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
-private func view639(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view646(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     switch node.int(1) ?? 0 {
     case 1: return AnyView(renderView(node.view(0), tokens).navigationViewStyle(.columns))
     default: return AnyView(renderView(node.view(0), tokens).navigationViewStyle(.automatic))
@@ -4577,57 +4758,57 @@ private func view639(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
-private func view641(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view648(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).offset(x: (node.cgFloat(1) ?? 0), y: (node.cgFloat(2) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func view642(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view649(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).onAppear())
 }
 
 @MainActor @inline(never)
-private func view643(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view650(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).onDisappear())
 }
 
 @MainActor @inline(never)
-private func view644(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view651(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).opacity((node.double(1) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func view646(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view653(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).overlay((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), ignoresSafeAreaEdges: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all)))
 }
 
 @MainActor @inline(never)
-private func view647(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view654(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).overlay((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: shapeArgument(node.view(2), tokens)))
 }
 
 @MainActor @inline(never)
-private func view648(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view655(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).overlay(alignment: (valueArgument_Alignment(node.argumentValue(1), tokens) ?? .center), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view649(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view656(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).padding((node.cgFloat(1) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func view651(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view658(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).padding((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all), node.cgFloat(2)))
 }
 
 @MainActor @inline(never)
-private func view652(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view659(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).paletteSelectionEffect((valueArgument_PaletteSelectionEffect(node.argumentValue(1), tokens) ?? value_PaletteSelectionEffect(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view653(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view660(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     switch node.int(1) ?? 0 {
     case 1: return AnyView(renderView(node.view(0), tokens).pickerStyle(.inline))
     case 2: return AnyView(renderView(node.view(0), tokens).pickerStyle(.menu))
@@ -4639,17 +4820,17 @@ private func view653(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
-private func view655(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view662(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).position(x: (node.cgFloat(1) ?? 0), y: (node.cgFloat(2) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func view656(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view663(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).privacySensitive((node.bool(1) ?? true)))
 }
 
 @MainActor @inline(never)
-private func view657(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view664(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     switch node.int(1) ?? 0 {
     case 1: return AnyView(renderView(node.view(0), tokens).progressViewStyle(.circular))
     case 2: return AnyView(renderView(node.view(0), tokens).progressViewStyle(.linear))
@@ -4658,204 +4839,204 @@ private func view657(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
-private func view658(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view665(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).redacted(reason: (valueArgument_RedactionReasons(node.argumentValue(1), tokens) ?? value_RedactionReasons(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view659(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view666(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).rotationEffect((valueArgument_Angle(node.argumentValue(1), tokens) ?? value_Angle(0, tokens)), anchor: (valueArgument_UnitPoint(node.argumentValue(2), tokens) ?? .center)))
 }
 
 @MainActor @inline(never)
-private func view660(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view667(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).safeAreaInset(edge: (valueArgument_HorizontalEdge(node.argumentValue(1), tokens) ?? value_HorizontalEdge(0, tokens)), alignment: (valueArgument_VerticalAlignment(node.argumentValue(2), tokens) ?? .center), spacing: node.cgFloat(3), content: { ChildViews(nodes: node.views(4), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view661(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view668(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).safeAreaInset(edge: (valueArgument_VerticalEdge(node.argumentValue(1), tokens) ?? value_VerticalEdge(0, tokens)), alignment: (valueArgument_HorizontalAlignment(node.argumentValue(2), tokens) ?? .center), spacing: node.cgFloat(3), content: { ChildViews(nodes: node.views(4), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view662(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view669(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).safeAreaPadding((node.cgFloat(1) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func view664(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view671(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).safeAreaPadding((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all), node.cgFloat(2)))
 }
 
 @MainActor @inline(never)
-private func view665(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view672(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).saturation((node.double(1) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func view666(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view673(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).scaleEffect((node.cgFloat(1) ?? 0), anchor: (valueArgument_UnitPoint(node.argumentValue(2), tokens) ?? .center)))
 }
 
 @MainActor @inline(never)
-private func view668(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view675(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).scaleEffect(x: (node.cgFloat(1) ?? 1.0), y: (node.cgFloat(2) ?? 1.0), anchor: (valueArgument_UnitPoint(node.argumentValue(3), tokens) ?? .center)))
 }
 
 @MainActor @inline(never)
-private func view669(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view676(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).scaledToFill())
 }
 
 @MainActor @inline(never)
-private func view670(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view677(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).scaledToFit())
 }
 
 @MainActor @inline(never)
-private func view671(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view678(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).scenePadding((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all)))
 }
 
 @MainActor @inline(never)
-private func view672(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view679(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).scenePadding((valueArgument_ScenePadding(node.argumentValue(1), tokens) ?? value_ScenePadding(0, tokens)), edges: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all)))
 }
 
 @MainActor @inline(never)
-private func view673(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view680(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).scrollBounceBehavior((valueArgument_ScrollBounceBehavior(node.argumentValue(1), tokens) ?? value_ScrollBounceBehavior(0, tokens)), axes: (valueArgument_Axis_Set(node.argumentValue(2), tokens) ?? [.vertical])))
 }
 
 @MainActor @inline(never)
-private func view674(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view681(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).scrollClipDisabled((node.bool(1) ?? true)))
 }
 
 @MainActor @inline(never)
-private func view675(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view682(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).scrollContentBackground((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view676(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view683(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).scrollDisabled((node.bool(1) ?? false)))
 }
 
 @MainActor @inline(never)
-private func view677(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view684(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).scrollDismissesKeyboard((valueArgument_ScrollDismissesKeyboardMode(node.argumentValue(1), tokens) ?? value_ScrollDismissesKeyboardMode(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view678(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view685(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).scrollIndicators((valueArgument_ScrollIndicatorVisibility(node.argumentValue(1), tokens) ?? value_ScrollIndicatorVisibility(0, tokens)), axes: (valueArgument_Axis_Set(node.argumentValue(2), tokens) ?? [.vertical, .horizontal])))
 }
 
 @MainActor @inline(never)
-private func view679(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view686(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).scrollIndicatorsFlash(onAppear: (node.bool(1) ?? false)))
 }
 
 @MainActor @inline(never)
-private func view681(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view688(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).scrollTargetLayout(isEnabled: (node.bool(1) ?? true)))
 }
 
 @MainActor @inline(never)
-private func view682(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view689(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).searchCompletion((node.string(1) ?? "")))
 }
 
 @MainActor @inline(never)
-private func view684(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view691(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).selectionDisabled((node.bool(1) ?? true)))
 }
 
 @MainActor @inline(never)
-private func view685(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view692(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).shadow(color: (valueArgument_Color(node.argumentValue(1), tokens) ?? Color(.sRGBLinear, white: 0, opacity: 0.33)), radius: (node.cgFloat(2) ?? 0), x: (node.cgFloat(3) ?? 0), y: (node.cgFloat(4) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func view686(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view693(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).speechAdjustedPitch((node.double(1) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func view687(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view694(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).speechAlwaysIncludesPunctuation((node.bool(1) ?? true)))
 }
 
 @MainActor @inline(never)
-private func view688(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view695(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).speechAnnouncementsQueued((node.bool(1) ?? true)))
 }
 
 @MainActor @inline(never)
-private func view689(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view696(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).speechSpellsOutCharacters((node.bool(1) ?? true)))
 }
 
 @MainActor @inline(never)
-private func view690(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view697(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).springLoadingBehavior((valueArgument_SpringLoadingBehavior(node.argumentValue(1), tokens) ?? value_SpringLoadingBehavior(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view691(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view698(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).strikethrough((node.bool(1) ?? true), pattern: (valueArgument_Text_LineStyle_Pattern(node.argumentValue(2), tokens) ?? .solid), color: valueArgument_Color(node.argumentValue(3), tokens)))
 }
 
 @MainActor @inline(never)
-private func view692(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view699(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).submitLabel((valueArgument_SubmitLabel(node.argumentValue(1), tokens) ?? value_SubmitLabel(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view693(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view700(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).submitScope((node.bool(1) ?? true)))
 }
 
 @MainActor @inline(never)
-private func view694(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view701(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).swipeActions(edge: (valueArgument_HorizontalEdge(node.argumentValue(1), tokens) ?? .trailing), allowsFullSwipe: (node.bool(2) ?? true), content: { ChildViews(nodes: node.views(3), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view695(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view702(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).symbolEffectsRemoved((node.bool(1) ?? true)))
 }
 
 @MainActor @inline(never)
-private func view696(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view703(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).symbolRenderingMode(valueArgument_SymbolRenderingMode(node.argumentValue(1), tokens)))
 }
 
 @MainActor @inline(never)
-private func view697(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view704(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).symbolVariant((valueArgument_SymbolVariants(node.argumentValue(1), tokens) ?? value_SymbolVariants(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view698(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view705(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).tabItem({ ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view699(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view706(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     switch node.int(1) ?? 0 {
     default: return AnyView(renderView(node.view(0), tokens).tabViewStyle(.automatic))
     }
 }
 
 @MainActor @inline(never)
-private func view700(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view707(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).tableColumnHeaders((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view701(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view708(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     switch node.int(1) ?? 0 {
     case 1: return AnyView(renderView(node.view(0), tokens).tableStyle(.bordered))
     case 2: return AnyView(renderView(node.view(0), tokens).tableStyle(.inset))
@@ -4864,12 +5045,12 @@ private func view701(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
-private func view702(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view709(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).textCase(valueArgument_Text_Case(node.argumentValue(1), tokens)))
 }
 
 @MainActor @inline(never)
-private func view703(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view710(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     switch node.int(1) ?? 0 {
     case 1: return AnyView(renderView(node.view(0), tokens).textFieldStyle(.plain))
     case 2: return AnyView(renderView(node.view(0), tokens).textFieldStyle(.roundedBorder))
@@ -4879,22 +5060,22 @@ private func view703(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
-private func view704(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view711(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).textScale((valueArgument_Text_Scale(node.argumentValue(1), tokens) ?? value_Text_Scale(0, tokens)), isEnabled: (node.bool(2) ?? true)))
 }
 
 @MainActor @inline(never)
-private func view705(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view712(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).tint(valueArgument_Color(node.argumentValue(1), tokens)))
 }
 
 @MainActor @inline(never)
-private func view706(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view713(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).tint(valueArgument_ColorStyleValue(node.argumentValue(1), tokens)))
 }
 
 @MainActor @inline(never)
-private func view707(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view714(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     switch node.int(1) ?? 0 {
     case 1: return AnyView(renderView(node.view(0), tokens).toggleStyle(.button))
     case 2: return AnyView(renderView(node.view(0), tokens).toggleStyle(.checkbox))
@@ -4904,56 +5085,61 @@ private func view707(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
-private func view708(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view715(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).tracking((node.cgFloat(1) ?? 0)))
 }
 
 @MainActor @inline(never)
-private func view710(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view717(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).transition((valueArgument_AnyTransition(node.argumentValue(1), tokens) ?? value_AnyTransition(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view711(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view718(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).truncationMode((valueArgument_Text_TruncationMode(node.argumentValue(1), tokens) ?? value_Text_TruncationMode(0, tokens))))
 }
 
 @MainActor @inline(never)
-private func view712(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view719(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).typeSelectEquivalent((node.key(1) ?? LocalizedStringKey(""))))
 }
 
 @MainActor @inline(never)
-private func view713(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).typeSelectEquivalent((node.string(1) ?? "")))
-}
-
-@MainActor @inline(never)
-private func view717(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).typesettingLanguage((valueArgument_TypesettingLanguage(node.argumentValue(1), tokens) ?? value_TypesettingLanguage(0, tokens)), isEnabled: (node.bool(2) ?? true)))
-}
-
-@MainActor @inline(never)
-private func view718(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).underline((node.bool(1) ?? true), pattern: (valueArgument_Text_LineStyle_Pattern(node.argumentValue(2), tokens) ?? .solid), color: valueArgument_Color(node.argumentValue(3), tokens)))
-}
-
-@MainActor @inline(never)
-private func view719(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).unredacted())
-}
-
-@MainActor @inline(never)
 private func view720(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).zIndex((node.double(1) ?? 0)))
+    AnyView(renderView(node.view(0), tokens).typeSelectEquivalent((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
 }
 
 @MainActor @inline(never)
 private func view721(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).typeSelectEquivalent((node.string(1) ?? "")))
+}
+
+@MainActor @inline(never)
+private func view724(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).typesettingLanguage((valueArgument_TypesettingLanguage(node.argumentValue(1), tokens) ?? value_TypesettingLanguage(0, tokens)), isEnabled: (node.bool(2) ?? true)))
+}
+
+@MainActor @inline(never)
+private func view725(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).underline((node.bool(1) ?? true), pattern: (valueArgument_Text_LineStyle_Pattern(node.argumentValue(2), tokens) ?? .solid), color: valueArgument_Color(node.argumentValue(3), tokens)))
+}
+
+@MainActor @inline(never)
+private func view726(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).unredacted())
+}
+
+@MainActor @inline(never)
+private func view727(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).zIndex((node.double(1) ?? 0)))
+}
+
+@MainActor @inline(never)
+private func view728(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(ViewThatFits(in: (valueArgument_Axis_Set(node.argumentValue(0), tokens) ?? [.horizontal, .vertical]), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
-private func view722(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view729(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(ZStack(alignment: (valueArgument_Alignment(node.argumentValue(0), tokens) ?? .center), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }

@@ -3424,5 +3424,17 @@
     "code": "unsupportedSyntax",
     "line": 2,
     "swiftcAccepts": false
+  },
+  {
+    "file": "localized-key-printed.swift",
+    "code": "unsupportedType",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "localized-key-from-a-string-variable.swift",
+    "code": "typeMismatch",
+    "line": 4,
+    "swiftcAccepts": false
   }
 ]

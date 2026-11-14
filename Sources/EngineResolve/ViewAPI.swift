@@ -1,6 +1,7 @@
 enum ViewParameterKind {
     case string
     case localizedKey
+    case localizedResource
     case double
     case cgFloat
     case int

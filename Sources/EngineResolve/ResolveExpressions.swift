@@ -53,6 +53,9 @@ extension Resolver {
         if let value = try firstClassValue(syntax, expected: expected) {
             return value
         }
+        if let value = try localizedStringValue(syntax, expected: expected) {
+            return value
+        }
         let at = position(of: syntax)
         switch syntax.as(ExprSyntaxEnum.self) {
         case .integerLiteralExpr(let node):

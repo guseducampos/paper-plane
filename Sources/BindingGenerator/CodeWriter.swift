@@ -69,6 +69,7 @@ private func argumentExpression(_ parameter: APIParameter, index: Int, plottable
     case .shape: return "shapeArgument(node.view(\(index)), tokens)"
     case .string: accessor = "node.string(\(index))"
     case .localizedKey: accessor = "node.key(\(index))"
+    case .localizedResource: accessor = "node.resource(\(index))"
     case .action: return "{ tokens.perform(node.action(\(index))) }"
     case .double: accessor = "node.double(\(index))"
     case .cgFloat: accessor = "node.cgFloat(\(index))"
@@ -172,6 +173,7 @@ private func zeroValue(_ kind: ParameterKind) -> String {
     switch kind {
     case .string: "\"\""
     case .localizedKey: "LocalizedStringKey(\"\")"
+    case .localizedResource: "LocalizedStringResource(stringLiteral: \"\")"
     case .bool: "false"
     case .boolBinding: "Binding.constant(false)"
     case .stringBinding: "Binding.constant(\"\")"

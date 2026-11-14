@@ -361,6 +361,37 @@ extension ViewNode {
         }
     }
 
+    func resource(_ index: Int) -> LocalizedStringResource? {
+        guard index < arguments.count, let argument = arguments[index] else { return nil }
+        switch argument {
+        case .string(let value):
+            return LocalizedStringResource(stringLiteral: value)
+        case .view(let parts) where parts.api == interpolationAPI:
+            return parts.interpolatedResource()
+        default:
+            return nil
+        }
+    }
+
+    private func interpolatedResource() -> LocalizedStringResource {
+        var interpolation = String.LocalizationValue.StringInterpolation(literalCapacity: 0, interpolationCount: arguments.count)
+        for argument in arguments {
+            switch argument {
+            case .string(let literal)?:
+                interpolation.appendLiteral(literal)
+            case .int(let value)?:
+                interpolation.appendInterpolation(value)
+            case .double(let value)?:
+                interpolation.appendInterpolation(value)
+            case .view(let part)? where part.api == stringPartAPI:
+                interpolation.appendInterpolation(part.string(0) ?? "")
+            default:
+                break
+            }
+        }
+        return LocalizedStringResource(stringInterpolation: interpolation)
+    }
+
     private func interpolatedKey() -> LocalizedStringKey {
         var interpolation = LocalizedStringKey.StringInterpolation(literalCapacity: 0, interpolationCount: arguments.count)
         for argument in arguments {

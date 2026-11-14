@@ -1017,7 +1017,7 @@ private func argument(for parameter: APIParameter, label: SweepLabels, style: Sw
     case .doubleBinding: .doubleBinding(0, 1)
     case .intRange: closedRange(.int(0), .int(2))
     case .doubleRange: closedRange(.double(0), .double(2))
-    case .string, .localizedKey: .string("a")
+    case .string, .localizedKey, .localizedResource: .string("a")
     case .viewBuilder: .views([label.view])
     case .chartBuilder: .views([label.mark])
     case .plottable: plotted(.double(1))
