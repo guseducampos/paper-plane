@@ -468,3 +468,43 @@ func aValueThatDrawsDifferentlyIsNeverMergedAway(old: ViewArgument, new: ViewArg
 }
 
 let mainActorWaitLimit = Duration.seconds(300)
+
+private let buildVersionCommand: UInt32 = 0x32
+
+func recordedSDKVersion(ofExecutable url: URL) -> String? {
+    guard let data = try? Data(contentsOf: url), data.count >= 32 else { return nil }
+    func word(at offset: Int) -> UInt32? {
+        guard offset >= 0, offset + 4 <= data.count else { return nil }
+        return data[data.startIndex + offset ..< data.startIndex + offset + 4]
+            .reversed()
+            .reduce(0) { $0 << 8 | UInt32($1) }
+    }
+    guard let commandCount = word(at: 16) else { return nil }
+    var offset = 32
+    for _ in 0..<commandCount {
+        guard let command = word(at: offset), let size = word(at: offset + 4), size > 0 else { return nil }
+        if command == buildVersionCommand, let sdk = word(at: offset + 16) {
+            return "\(sdk >> 16).\((sdk >> 8) & 0xff)"
+        }
+        offset += Int(size)
+    }
+    return nil
+}
+
+func installedSDKVersion() throws -> String {
+    let output = try ProcessRunner.runBlocking(
+        executable: URL(fileURLWithPath: "/usr/bin/xcrun"),
+        arguments: ["--sdk", "macosx", "--show-sdk-version"],
+        timeout: 60
+    )
+    let parts = String(decoding: output.stdout, as: UTF8.self)
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+        .split(separator: ".")
+    return "\(parts.first ?? "0").\(parts.dropFirst().first ?? "0")"
+}
+
+@Test("dui records the installed SDK, so SwiftUI behaves as in swiftc builds")
+func duiRecordsInstalledSDK() throws {
+    let recorded = recordedSDKVersion(ofExecutable: duiExecutable)
+    #expect(recorded == (try installedSDKVersion()), "Set macOSSDKVersion in Package.swift to the installed SDK")
+}

@@ -56,4 +56,4 @@ To compare any behavior with `swiftc`, add a file and run the suite. Do not run 
 ## Files
 
 - `ConformanceTests.swift`: the harness. Programs live in `Conformance/` at the repo root.
-- `UIPerformanceTests.swift`: the UI budgets and their check, the timing parser, and tests of how the bridge shares unchanged subtrees, notifies and redraws.
+- `UIPerformanceTests.swift`: the UI budgets and their check, the timing parser, a check that `dui` records the installed SDK, and tests of how the bridge shares unchanged subtrees, notifies and redraws.

@@ -25,6 +25,13 @@ let vendoredTargets: [Target] = usesVendoredFrameworks
 
 let documentation = ["README.md"]
 
+let minimumMacOSVersion = "14.0"
+let macOSSDKVersion = "27.2"
+
+let recordsSDKVersion: [LinkerSetting] = [
+    .unsafeFlags(["-Xlinker", "-platform_version", "-Xlinker", "macos", "-Xlinker", minimumMacOSVersion, "-Xlinker", macOSSDKVersion]),
+]
+
 let package = Package(
     name: "DynamicUI",
     platforms: [.macOS(.v14)],
@@ -53,7 +60,12 @@ let package = Package(
         .executableTarget(name: "bindgen", dependencies: ["BindingGenerator"], exclude: documentation),
         .target(name: "ViewSnapshot", exclude: documentation),
         .target(name: "EngineHarness", dependencies: ["Engine", "EngineSwiftUI", "ViewSnapshot"], exclude: documentation),
-        .executableTarget(name: "dui", dependencies: ["Engine", "EngineSwiftUI", "EngineHarness", "ViewSnapshot"], exclude: documentation),
+        .executableTarget(
+            name: "dui",
+            dependencies: ["Engine", "EngineSwiftUI", "EngineHarness", "ViewSnapshot"],
+            exclude: documentation,
+            linkerSettings: recordsSDKVersion
+        ),
         .testTarget(name: "BindingGeneratorTests", dependencies: ["BindingGenerator"], exclude: documentation),
         .testTarget(name: "EngineTests", dependencies: ["Engine", "EngineBytecode", "EngineVM"], exclude: documentation),
         .testTarget(name: "ConformanceTests", dependencies: ["Engine", "EngineSwiftUI", "EngineHarness", "ViewSnapshot", "BindingGenerator", "dui"], exclude: documentation),
