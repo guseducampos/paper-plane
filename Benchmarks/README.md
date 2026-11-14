@@ -13,6 +13,8 @@ swift build -c release
 .build/release/dui bench Benchmarks/ui-settings-form.swift
 ```
 
+After the compile median, `bench` prints the medians of its three stages in milliseconds: parse, which is SwiftSyntax plus the engine's depth and bracket checks, resolve, and emit, which lowers to bytecode. They add up to a little less than the compile median, because each compile runs on its own thread with a large stack. On the 500-line program parse is about half, resolve about 40% and emit under 10%.
+
 For a program with `ContentView`, `bench` also reports the view median, which runs the program and builds its root view, and the rebuild median, which presses the first button of one live session and rebuilds the view.
 
 It then shows the program in a real window off screen, as a host would, and reports UI numbers that include SwiftUI:

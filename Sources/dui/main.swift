@@ -105,10 +105,16 @@ func benchmark(_ path: String) -> Int32 {
     let lines = source.split(separator: "\n", omittingEmptySubsequences: false).count
     var compileSamples: [Double] = []
     var compiled: CompiledProgram?
+    var parseSamples: [Double] = []
+    var resolveSamples: [Double] = []
+    var emitSamples: [Double] = []
     for _ in 0..<50 {
         let start = ContinuousClock.now
-        let result = compileProgram(source: source)
+        let (result, timings) = compileProgramTimed(source: source)
         compileSamples.append(milliseconds(since: start))
+        parseSamples.append(milliseconds(timings.parse))
+        resolveSamples.append(milliseconds(timings.resolve))
+        emitSamples.append(milliseconds(timings.emit))
         if case .compiled(let program) = result {
             compiled = program
         } else if case .rejected(let diagnostics) = result {
@@ -148,7 +154,8 @@ func benchmark(_ path: String) -> Int32 {
         viewText += ui.firstFrames.isEmpty ? "" : ", first frame median \(median(ui.firstFrames)) ms"
         viewText += ui.presses.isEmpty ? "" : ", press to frame median \(median(ui.presses)) ms, longest stall \(ui.longestStall) ms"
     }
-    print("\(lines) lines: compile median \(median(compileSamples)) ms, run median \(median(runSamples)) ms\(viewText)")
+    let stages = "parse \(median(parseSamples)), resolve \(median(resolveSamples)), emit \(median(emitSamples))"
+    print("\(lines) lines: compile median \(median(compileSamples)) ms (\(stages)), run median \(median(runSamples)) ms\(viewText)")
     return 0
 }
 

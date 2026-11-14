@@ -45,11 +45,21 @@ public enum CompileResult: Sendable {
 
 private let compilationStackBytes = 1 << 28
 
+public struct CompileTimings: Sendable {
+    public let parse: Duration
+    public let resolve: Duration
+    public let emit: Duration
+}
+
 private final class CompilationResultBox: @unchecked Sendable {
-    var result: CompileResult?
+    var result: (CompileResult, CompileTimings)?
 }
 
 public func compileProgram(source: String) -> CompileResult {
+    compileProgramTimed(source: source).result
+}
+
+public func compileProgramTimed(source: String) -> (result: CompileResult, timings: CompileTimings) {
     let box = CompilationResultBox()
     let finished = DispatchSemaphore(value: 0)
     let thread = Thread {
@@ -59,17 +69,25 @@ public func compileProgram(source: String) -> CompileResult {
     thread.stackSize = compilationStackBytes
     thread.start()
     finished.wait()
-    return box.result ?? .rejected([])
+    return box.result ?? (.rejected([]), CompileTimings(parse: .zero, resolve: .zero, emit: .zero))
 }
 
-private func compileOnCurrentThread(source: String) -> CompileResult {
+private func compileOnCurrentThread(source: String) -> (CompileResult, CompileTimings) {
+    let start = ContinuousClock.now
     let parsed = parse(source: source)
-    guard parsed.diagnostics.isEmpty else { return .rejected(parsed.diagnostics) }
+    let parsedAt = ContinuousClock.now
+    guard parsed.diagnostics.isEmpty else {
+        return (.rejected(parsed.diagnostics), CompileTimings(parse: parsedAt - start, resolve: .zero, emit: .zero))
+    }
     let resolution = resolve(parsed)
-    guard let resolved = resolution.program else { return .rejected(resolution.diagnostics) }
+    let resolvedAt = ContinuousClock.now
+    guard let resolved = resolution.program else {
+        return (.rejected(resolution.diagnostics), CompileTimings(parse: parsedAt - start, resolve: resolvedAt - parsedAt, emit: .zero))
+    }
     let compilation = compile(resolved, map: parsed.map)
-    guard let program = compilation.program else { return .rejected(compilation.diagnostics) }
-    return .compiled(CompiledProgram(program: program, map: parsed.map))
+    let timings = CompileTimings(parse: parsedAt - start, resolve: resolvedAt - parsedAt, emit: ContinuousClock.now - resolvedAt)
+    guard let program = compilation.program else { return (.rejected(compilation.diagnostics), timings) }
+    return (.compiled(CompiledProgram(program: program, map: parsed.map)), timings)
 }
 
 public func runProgram(source: String, limits: ResourceLimits = ResourceLimits(), stepQuantum: Int = .max) -> RunResult {
