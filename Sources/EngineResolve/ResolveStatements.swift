@@ -494,7 +494,7 @@ extension Resolver {
 
     private func forStatement(_ node: ForStmtSyntax) throws -> Stmt {
         let at = position(of: node)
-        if node.whereClause != nil || node.caseKeyword != nil || node.awaitKeyword != nil || node.tryKeyword != nil {
+        if node.caseKeyword != nil || node.awaitKeyword != nil || node.tryKeyword != nil {
             throw failure(.unsupportedSyntax, at: at, item: "for-in clause in \(text(of: node.sequence))")
         }
         let target = JumpTarget()
@@ -504,7 +504,7 @@ extension Resolver {
             return try withJump(target, isLoop: true) {
                 try withScope {
                     let variable = try loopVariable(node.pattern, type: .int)
-                    let body = block(node.body)
+                    let body = try filteredBody(node)
                     return .forRange(variable, lower: lower, upper: upper, inclusive: range.inclusive, body: body, target: target, position: at)
                 }
             }
@@ -517,10 +517,16 @@ extension Resolver {
         return try withJump(target, isLoop: true) {
             try withScope {
                 let variable = try loopVariable(node.pattern, type: element)
-                let body = block(node.body)
+                let body = try filteredBody(node)
                 return .forArray(variable, array: sequence, body: body, target: target)
             }
         }
+    }
+
+    private func filteredBody(_ node: ForStmtSyntax) throws -> [Stmt] {
+        guard let clause = node.whereClause else { return block(node.body) }
+        let condition = try coerce(try expression(clause.condition, expected: .bool), to: .bool, syntax: clause.condition)
+        return [.ifElse([.boolean(condition)], then: block(node.body), otherwise: [])]
     }
 
     private func loopVariable(_ pattern: PatternSyntax, type: TypeRef) throws -> Variable {
@@ -531,6 +537,17 @@ extension Resolver {
             return variable
         case .wildcardPattern:
             return Variable(name: "_", isMutable: false, type: type, owner: currentFunction)
+        case .tuplePattern(let node) where isPair(type) && node.elements.count == 2 && node.elements.allSatisfy({ $0.label == nil }):
+            let names = try node.elements.map { element -> String? in
+                if element.pattern.is(WildcardPatternSyntax.self) { return nil }
+                guard let identifier = element.pattern.as(IdentifierPatternSyntax.self) else {
+                    throw failure(.unsupportedSyntax, at: position(of: pattern), item: "for-in pattern \(text(of: pattern))")
+                }
+                return identifier.identifier.text
+            }
+            let pair = Variable(name: "$pair", isMutable: false, type: type, owner: currentFunction)
+            try bindPairAliases(names, to: pair, in: scope, at: position(of: pattern))
+            return pair
         default:
             throw failure(.unsupportedSyntax, at: position(of: pattern), item: "for-in pattern \(text(of: pattern))")
         }

@@ -32,6 +32,7 @@ final class Scope {
     var variables: [String: Variable] = [:]
     var selfVariable: Variable?
     var staticOwner: TypeRef?
+    var aliases: [String: (pair: Variable, field: Int)] = [:]
 
     init(parent: Scope?) {
         self.parent = parent
@@ -42,6 +43,7 @@ enum NameLookup {
     case variable(Variable)
     case selfMember(Variable, TypeRef)
     case staticMember(TypeRef)
+    case alias(Variable, Int)
 }
 
 struct DeferredBody {
@@ -150,6 +152,8 @@ final class Resolver {
     var allCasesFunctions: [ObjectIdentifier: FunctionDecl] = [:]
     var statementNesting = 0
     var staticFlagDeclarations: [Stmt] = []
+    var pairStructures: [TypeRef: StructDecl] = [:]
+    var pairStructureIDs: Set<ObjectIdentifier> = []
     var pendingStaticInitializers: [PendingStaticInitializer] = []
     var enumDeclarations: [ObjectIdentifier: EnumDeclaration] = [:]
     var pendingLabel: String?
@@ -218,6 +222,9 @@ final class Resolver {
         while let candidate = current {
             if let variable = candidate.variables[name] {
                 return .variable(variable)
+            }
+            if let alias = candidate.aliases[name] {
+                return .alias(alias.pair, alias.field)
             }
             if let selfVariable = candidate.selfVariable, hasMember(name, on: selfVariable.type) {
                 return .selfMember(selfVariable, selfVariable.type)

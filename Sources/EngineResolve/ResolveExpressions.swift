@@ -262,6 +262,8 @@ extension Resolver {
             recordUse(of: selfVariable)
             let base = Expr(.variable(selfVariable), type: type, position: at)
             return try valueMember(name, base: base, at: at)
+        case .alias(let pair, let field):
+            return pairField(pair, field, at: at)
         case .staticMember(let owner):
             if let read = try staticPropertyRead(name, of: owner, at: at) { return read }
             throw failure(.unsupportedSyntax, at: at, item: "static method \(name) used as a value")

@@ -3342,12 +3342,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "array-enumerated.swift",
-    "code": "unsupportedMember",
-    "line": 2,
-    "swiftcAccepts": true
-  },
-  {
     "file": "static-stored-var.swift",
     "code": "typeMismatch",
     "line": 2,
@@ -3430,5 +3424,17 @@
     "code": "unsupportedMember",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "enumerated-pair-printed.swift",
+    "code": "unsupportedType",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "foreach-with-two-parameters-over-plain-items.swift",
+    "code": "typeMismatch",
+    "line": 7,
+    "swiftcAccepts": false
   }
 ]

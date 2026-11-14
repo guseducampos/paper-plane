@@ -73,6 +73,8 @@ extension Resolver {
                 return try method(methods, name: name, base: base, callArguments, at: at)
             }
             return try closureCall(try valueMember(name, base: base, at: at), callArguments, at: at)
+        case .alias(let pair, let field):
+            return try closureCall(pairField(pair, field, at: at), callArguments, at: at)
         case .staticMember(let owner):
             if let call = try staticMethodCall(name, of: owner, callArguments, at: at) { return call }
             throw failure(.unknownName, at: at, item: name)
@@ -85,6 +87,13 @@ extension Resolver {
         }
         if let structure = structs[name] {
             return try structInitializer(structure, callArguments, at: at)
+        }
+        if name == "Array", callArguments.items.count == 1, let argument = callArguments.items.first, argument.label == nil {
+            let value = try expression(argument.value)
+            guard case .array = solver.shallow(value.type) else {
+                throw failure(.unsupportedSyntax, at: at, item: "Array(\(text(of: argument.value)))", alternative: "pass an array")
+            }
+            return value
         }
         if enums[name] != nil {
             throw failure(.unsupportedSyntax, at: at, item: "enum initializer \(name)(...)")
@@ -108,7 +117,7 @@ extension Resolver {
     func isFileScopeOrMissing(_ found: NameLookup?) -> Bool {
         switch found {
         case .variable(let variable): variable.isFileScope
-        case .selfMember, .staticMember: false
+        case .selfMember, .staticMember, .alias: false
         case nil: true
         }
     }
@@ -357,6 +366,11 @@ extension Resolver {
             return try removeAllLoop(base: base, element: element, callArguments, at: at)
         case "sorted":
             return try sortedLoop(base: base, element: element, callArguments, at: at)
+        case "enumerated":
+            guard callArguments.items.isEmpty else {
+                throw failure(.wrongArguments, at: at, item: "enumerated takes no arguments")
+            }
+            return enumeratedLoop(base: base, element: element, at: at)
         case "max", "min":
             return try extremeLoop(isMaximum: name == "max", base: base, element: element, callArguments, at: at)
         case "firstIndex":
@@ -671,6 +685,12 @@ extension Resolver {
                 throw failure(.typeMismatch, at: at, item: "closure uses \(used) arguments, its context expects \(expected.count)")
             }
             names = (0..<used).map { ("$\($0)", nil) }
+        }
+        if let expected, expected.count == 1, names.count == 2, isPair(expected[0]), names.allSatisfy({ $0.1 == nil }) {
+            let pair = Variable(name: "$pair", isMutable: false, type: expected[0], owner: function)
+            function.parameters.append(Parameter(label: nil, variable: pair, defaultValue: nil))
+            try bindPairAliases(names.map { $0.0 == "_" ? nil : $0.0 }, to: pair, in: closureScope, at: at)
+            return
         }
         if let expected, expected.count != names.count {
             throw failure(.typeMismatch, at: at, item: "closure takes \(names.count) parameters, expected \(expected.count)")

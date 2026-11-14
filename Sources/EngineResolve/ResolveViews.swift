@@ -732,7 +732,8 @@ extension Resolver {
         if let idArgument, idArgument.label?.text != "id" {
             throw failure(.unsupportedSyntax, at: at, item: "\(name) argument \(idArgument.label?.text ?? "_")")
         }
-        let parameter = try forEachParameter(content, name: name, at: at)
+        let parameters = try forEachParameters(content, name: name, at: at)
+        let parameter = parameters.count == 1 ? parameters[0] : "$pair"
         let firstVariable = solver.variableCount
         let (source, elementType, isConstantRange) = try forEachSource(data.expression, name: name, at: at)
         if solver.isLiteralVariable(elementType) {
@@ -740,7 +741,12 @@ extension Resolver {
         }
         return try withScope {
             let element = Variable(name: parameter ?? "_", isMutable: false, type: elementType, owner: currentFunction)
-            if parameter != nil {
+            if parameters.count == 2 {
+                guard isPair(elementType) else {
+                    throw failure(.typeMismatch, at: at, item: "\(name) content takes 2 parameters, expected 1", alternative: "loop over items.enumerated() to get an index and an item")
+                }
+                try bindPairAliases(parameters, to: element, in: scope, at: at)
+            } else if parameter != nil {
                 scope.variables[element.name] = element
             }
             let id: Expr
@@ -773,18 +779,20 @@ extension Resolver {
         return Expr(.view(api: api.id, arguments: [childrenList([rows], at: at)]), type: .view, position: at)
     }
 
-    private func forEachParameter(_ content: ClosureExprSyntax, name owner: String, at: Int32) throws -> String? {
+    private func forEachParameters(_ content: ClosureExprSyntax, name owner: String, at: Int32) throws -> [String?] {
         guard let signature = content.signature else {
             throw failure(.unsupportedSyntax, at: at, item: "\(owner) content without a named parameter", alternative: "write { item in ... }")
         }
         guard signature.attributes.isEmpty, signature.capture == nil, signature.effectSpecifiers == nil, signature.returnClause == nil,
-              case .simpleInput(let names)? = signature.parameterClause, names.count == 1, let name = names.first else {
+              case .simpleInput(let names)? = signature.parameterClause, names.count == 1 || names.count == 2 else {
             throw failure(.unsupportedSyntax, at: at, item: "\(owner) content signature \(text(of: signature))", alternative: "write { item in ... }")
         }
-        switch name.name.tokenKind {
-        case .identifier(let text): return text
-        case .wildcard: return nil
-        default: throw failure(.unsupportedSyntax, at: at, item: "\(owner) parameter \(text(of: name))", alternative: "write { item in ... }")
+        return try names.map { name in
+            switch name.name.tokenKind {
+            case .identifier(let text): return text
+            case .wildcard: return nil
+            default: throw failure(.unsupportedSyntax, at: at, item: "\(owner) parameter \(text(of: name))", alternative: "write { item in ... }")
+            }
         }
     }
 

@@ -2614,7 +2614,7 @@ func forEachWithoutAnIDSuggestsAFixForTheElementType(declaration: String, items:
 
 @Test(arguments: [
     ("List([1, 2], foo: 1) { item in Text(\"a\") }", "List argument foo"),
-    ("List([1, 2], id: \\.self) { a, b in Text(\"a\") }", "List content signature a, b in"),
+    ("List([1, 2], id: \\.self) { a, b in Text(\"a\") }", "List content takes 2 parameters, expected 1"),
     ("List([\"a\"], id: \\.count.bitWidth) { item in Text(item) }", "List id \\.count.bitWidth"),
     ("List(5, id: \\.self) { item in Text(\"a\") }", "List over integer literal"),
 ])

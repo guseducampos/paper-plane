@@ -420,3 +420,68 @@ extension Resolver {
         return found
     }
 }
+
+extension Resolver {
+    func pairStructure(for element: TypeRef) -> StructDecl {
+        let resolved = solver.shallow(element)
+        if !solver.isUnresolved(resolved), let existing = pairStructures[resolved] {
+            return existing
+        }
+        let structure = StructDecl(name: "(offset: Int, element: \(solver.describe(element)))")
+        structure.fields = [
+            StructField(name: "offset", isMutable: false, type: .int, hasDefault: false),
+            StructField(name: "element", isMutable: false, type: element, hasDefault: false),
+        ]
+        members[ObjectIdentifier(structure)] = NominalMembers()
+        pairStructureIDs.insert(ObjectIdentifier(structure))
+        if !solver.isUnresolved(resolved) {
+            pairStructures[resolved] = structure
+        }
+        return structure
+    }
+
+    func isPair(_ type: TypeRef) -> Bool {
+        guard case .structure(let structure) = solver.shallow(type) else { return false }
+        return pairStructureIDs.contains(ObjectIdentifier(structure))
+    }
+
+    func pairField(_ pair: Variable, _ field: Int, at: Int32) -> Expr {
+        recordUse(of: pair)
+        guard case .structure(let structure) = solver.shallow(pair.type), field < structure.fields.count else {
+            return Expr(.variable(pair), type: pair.type, position: at)
+        }
+        return Expr(.field(Expr(.variable(pair), type: pair.type, position: at), field), type: structure.fields[field].type, position: at)
+    }
+
+    func bindPairAliases(_ names: [String?], to pair: Variable, in target: Scope, at: Int32) throws {
+        for (field, name) in names.enumerated() {
+            guard let name else { continue }
+            if target.variables[name] != nil || target.aliases[name] != nil {
+                throw failure(.ambiguous, at: at, item: "invalid redeclaration of '\(name)'")
+            }
+            target.aliases[name] = (pair, field)
+        }
+    }
+
+    func enumeratedLoop(base: Expr, element: TypeRef, at: Int32) -> Expr {
+        let structure = pairStructure(for: element)
+        let pairType = TypeRef.structure(structure)
+        let locals = LoopLocals(resolver: self, at: at)
+        let array = locals.variable("$array", base.type, mutable: false)
+        let item = locals.variable("$element", element, mutable: false)
+        let offset = locals.variable("$offset", .int)
+        let result = locals.variable("", .array(pairType))
+        let pair = Expr(.structInit(structure, [locals.read(offset), locals.read(item)]), type: pairType, position: at)
+        let append = Expr(.builtin(.arrayAppend, [locals.read(result), pair]), type: .void, position: at)
+        let statements: [Stmt] = [
+            .declare(array, base),
+            .declare(offset, locals.integer(0)),
+            locals.assign(result, Expr(.arrayLiteral([]), type: .array(pairType), position: at)),
+            .forArray(item, array: locals.read(array), body: [
+                .expression(append),
+                locals.assign(offset, Expr(.arithmetic(.add, locals.read(offset), locals.integer(1)), type: .int, position: at)),
+            ], target: JumpTarget()),
+        ]
+        return locals.value(statements, result: result)
+    }
+}
