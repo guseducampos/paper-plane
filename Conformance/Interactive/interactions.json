@@ -451,5 +451,58 @@
       0,
       0
     ]
+  },
+  {
+    "file": "app-habit-tracker.swift",
+    "steps": [
+      1,
+      2,
+      0,
+      0
+    ]
+  },
+  {
+    "file": "app-recipe-search.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "pa"
+      },
+      {
+        "toggle": 1,
+        "to": true
+      },
+      {
+        "type": 0,
+        "text": "c"
+      }
+    ]
+  },
+  {
+    "file": "app-shopping-list.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "Bread"
+      },
+      0,
+      2,
+      3,
+      1,
+      0
+    ]
+  },
+  {
+    "file": "app-workout-toggle.swift",
+    "steps": [
+      {
+        "toggle": 0,
+        "to": false
+      },
+      {
+        "toggle": 0,
+        "to": true
+      }
+    ]
   }
 ]

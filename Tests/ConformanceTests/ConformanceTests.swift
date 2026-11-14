@@ -639,7 +639,17 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
     let engineImage = try #require(snapshotPNG(of: InterpretedView(node: view)))
     #expect(!nativeImage.isEmpty)
     #expect(program.relativePath.hasSuffix("vstack-empty.swift") || showsInk(nativeImage), "the swiftc image is blank")
-    #expect(engineImage == nativeImage, "images differ: swiftc \(nativeImage.count) bytes, engine \(engineImage.count) bytes")
+    #expect(engineImage == nativeImage, "images differ: swiftc \(nativeImage.count) bytes, engine \(engineImage.count) bytes, saved in \(savedMismatch(program, native: nativeImage, engine: engineImage))")
+}
+
+private func savedMismatch(_ program: ConformanceProgram, native: Data, engine: Data) -> String {
+    guard native != engine else { return "" }
+    let folder = ConformanceLayout.repositoryRoot.appending(path: ".build/rendered-failures")
+    let name = program.relativePath.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ".swift", with: "")
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try? native.write(to: folder.appending(path: "\(name)-swiftc.png"))
+    try? engine.write(to: folder.appending(path: "\(name)-engine.png"))
+    return folder.path
 }
 
 private let maximumSweepDraws = 11000

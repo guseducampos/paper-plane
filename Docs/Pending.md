@@ -31,7 +31,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Slices are counted in steps, which are calls and backward jumps. A step that copies a large string or array takes longer, so 10,000 steps can still run past 16 ms.
 - The 1 ms rests cost a long action throughput. `ui-long-action.swift` rebuilds in 37 ms when run unsliced, and takes 57 ms from click to frame. Idle time counts toward the slice budget, so the first click after a pause can rest 1 ms before its rebuild.
 - UI updates are still slower than in `swiftc` builds. In debug `swift test` runs on an M1 Pro, a press in `view-tree.swift` takes about 3 times as long as `swiftc`, 370 ms against 125 ms, though `body` runs for only two nodes. The time is SwiftUI layout: `swiftc` builds keep their stack layouts cached across the update, while the engine's tree, with each container's children in a `ForEach` over `AnyView` nodes, lays out again. Closing a window that shows a large tree also stalls the main thread on the next run-loop turn, by over a second for `view-tree.swift`.
-- In a process that has already drawn other programs, SwiftUI drew `Text("\(x)")` as `0.000000` after `x` became `-0.0`, while a fresh process drew `-0.000000` as `swiftc` does. The engine passes `-0.0` through, so this looks like a text cache inside SwiftUI that treats equal `Double` arguments as the same. A host that runs many programs in one process could show it.
+- In a process that has already drawn other programs, SwiftUI drew `Text("\(x)")` as `0.000000` after `x` became `-0.0`, while a fresh process drew `-0.000000` as `swiftc` does. The engine passes `-0.0` through, so this looks like a text cache inside SwiftUI that treats equal `Double` arguments as the same. A host that runs many programs in one process could show it. SF Symbols drawn with a large font, such as `Image(systemName:).font(.largeTitle)`, also differ by one level on some edge pixels in the test process, while `dui render` in a fresh process draws them exactly as `swiftc` does, so rendered programs keep symbols at the default size.
 - In release builds on an M1 Pro, a press on `ui-dashboard.swift` stalls the main thread for about 22 ms, above the 16 ms target. Most of it is SwiftUI updating the tree and redrawing; the engine rebuilds it in under 1 ms.
 - Merging a new tree with the old one allocates an argument array for every node it visits, even unchanged ones, on the main thread and outside the slices.
 - The UI budgets in `UIPerformanceTests.swift` match today's speed, so they catch large slowdowns and freezes, not the gap above.
@@ -69,6 +69,11 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 ## Valid Swift still refused
 
+- `String.contains(_:)`, `localizedCaseInsensitiveContains` and other string methods beyond `count`, `isEmpty`, `uppercased`, `lowercased`, `hasPrefix` and `hasSuffix`, and `String(format:)`.
+- `Text`, `Button` and other views with a ternary of string literals as their title, such as `Text(done ? "Done" : "Open")`, which Swift reads as a `LocalizedStringKey`.
+- `CGFloat` as a type and `CGFloat(x)` as a conversion, though Swift converts between it and `Double` implicitly.
+- `Image`'s own methods, such as `resizable()`, `renderingMode(_:)` and `symbolRenderingMode(_:)`, which Swift picks over the `View` modifiers.
+- `UUID` and other Foundation types, so `let id = UUID()` is not an `Identifiable` id yet.
 - Passing an initial value for `@State` as an argument, and `@State` in a plain struct used by a view.
 - Secure text entry, which needs a host capability because `SecureField` would hand a password to the program.
 - Controls with a generic or other binding, such as `Picker`, `DatePicker` and `TextField(value:format:)`, `Slider` with `step:` and `lineLimit` with `reservesSpace:` or a range (on the safety list), `Slider` and `Stepper` with `onEditingChanged`, `Slider` over a `Float` or `CGFloat`, modifiers that take a binding, such as `.sheet(isPresented:)`, and bindings that are not `$state`, such as `.constant(true)` and `$item.done`.
