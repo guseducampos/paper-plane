@@ -3724,5 +3724,29 @@
     "code": "unsupportedSyntax",
     "line": 3,
     "swiftcAccepts": true
+  },
+  {
+    "file": "enumerated-base-member.swift",
+    "code": "unknownName",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "hashable-struct-with-a-localized-resource-field.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "static-property-then-function-with-one-name.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "static-function-then-property-with-one-name.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
   }
 ]

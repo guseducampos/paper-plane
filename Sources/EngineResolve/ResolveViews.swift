@@ -1208,8 +1208,11 @@ extension Resolver {
     private func textValueView(_ syntax: ExprSyntax) throws -> Expr? {
         guard importsSwiftUI, !syntax.is(FunctionCallExprSyntax.self) || !(valueRoot(of: syntax).map { root in
             if case .named(let name) = root, lookup(name) == nil {
-                if let structure = structs[name] { return viewStructs[ObjectIdentifier(structure)] != nil }
-                return globalFunctions[name] == nil
+                if let structure = structs[name] {
+                    let table = members[ObjectIdentifier(structure)]
+                    return viewStructs[ObjectIdentifier(structure)] != nil && table?.staticProperties.isEmpty != false && table?.staticMethods.isEmpty != false
+                }
+                return globalFunctions[name] == nil && enums[name] == nil
             }
             if case .named = root { return false }
             return true

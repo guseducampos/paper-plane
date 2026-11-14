@@ -423,11 +423,6 @@ extension Resolver {
 
 extension Resolver {
     func pairStructure(for element: TypeRef) -> StructDecl {
-        if solver.isIntegerLiteralVariable(element) {
-            _ = solver.unify(element, .int)
-        } else if solver.isLiteralVariable(element) {
-            _ = solver.unify(element, .double)
-        }
         let resolved = solver.shallow(element)
         if !solver.isUnresolved(resolved), let existing = pairStructures[resolved] {
             return existing
@@ -439,6 +434,7 @@ extension Resolver {
         ]
         members[ObjectIdentifier(structure)] = NominalMembers()
         pairStructureIDs.insert(ObjectIdentifier(structure))
+        solver.structuralPairs.insert(ObjectIdentifier(structure))
         if !solver.isUnresolved(resolved) {
             pairStructures[resolved] = structure
         }
@@ -448,7 +444,7 @@ extension Resolver {
     func enumeratedSequence(of pair: StructDecl) -> StructDecl {
         if let existing = enumeratedSequences[ObjectIdentifier(pair)] { return existing }
         let structure = StructDecl(name: "EnumeratedSequence<\(pair.name)>")
-        structure.fields = [StructField(name: "base", isMutable: false, type: .array(.structure(pair)), hasDefault: false)]
+        structure.fields = [StructField(name: " pairs", isMutable: false, type: .array(.structure(pair)), hasDefault: false)]
         members[ObjectIdentifier(structure)] = NominalMembers()
         enumeratedSequences[ObjectIdentifier(pair)] = structure
         enumeratedSequenceIDs.insert(ObjectIdentifier(structure))

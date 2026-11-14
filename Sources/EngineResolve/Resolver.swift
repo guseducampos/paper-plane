@@ -165,6 +165,7 @@ final class Resolver {
     var enumDeclarations: [ObjectIdentifier: EnumDeclaration] = [:]
     var pendingLabel: String?
     var defaultValueOwner: TypeRef?
+    var voidBranchingClosures: Set<SyntaxIdentifier> = []
 
     init(map: SourceMap, source: String) {
         self.map = map

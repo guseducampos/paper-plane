@@ -19,6 +19,7 @@ final class TypeSolver {
     private var poisoned: Set<Int> = []
     private(set) var nonDefaultLiterals = 0
     var optionalPromotions = 0
+    var structuralPairs: Set<ObjectIdentifier> = []
 
     var variableCount: Int {
         bindings.count
@@ -116,6 +117,12 @@ final class TypeSolver {
         case (.function(let leftParameters, let leftResult), .function(let rightParameters, let rightResult)):
             guard leftParameters.count == rightParameters.count else { return false }
             return zip(leftParameters, rightParameters).allSatisfy(unify) && unify(leftResult, rightResult)
+        case (.structure(let a), .structure(let b)) where a !== b:
+            guard structuralPairs.contains(ObjectIdentifier(a)), structuralPairs.contains(ObjectIdentifier(b)),
+                  a.fields.count == 2, b.fields.count == 2 else {
+                return false
+            }
+            return unify(a.fields[1].type, b.fields[1].type)
         default:
             return left == right
         }

@@ -624,7 +624,8 @@ extension Resolver {
             return singleExpressionClosure(value, function: function)
         }
         if items.count == 1, case .stmt(let statement)? = items.first?.item, let value = statement.as(ExpressionStmtSyntax.self)?.expression,
-           isValueForm(value), solver.isUnresolved(function.result), let body = branchingClosureValue(value, function: function) {
+           isValueForm(value), solver.isUnresolved(function.result), !voidBranchingClosures.contains(node.id),
+           let body = branchingClosureValue(value, in: node.id, function: function) {
             return body
         }
         let resolved = statements(items, isTopLevel: false)
@@ -637,7 +638,7 @@ extension Resolver {
         return resolved
     }
 
-    private func branchingClosureValue(_ value: ExprSyntax, function: FunctionDecl) -> [Stmt]? {
+    private func branchingClosureValue(_ value: ExprSyntax, in closure: SyntaxIdentifier, function: FunctionDecl) -> [Stmt]? {
         let solverMark = solver.mark()
         let diagnosticCount = diagnostics.count
         let checkCount = deferredChecks.count
@@ -651,6 +652,7 @@ extension Resolver {
         deferredChecks.removeSubrange(min(checkCount, deferredChecks.count)...)
         allFunctions.removeSubrange(functionCount...)
         currentFunction.captures = captures
+        voidBranchingClosures.insert(closure)
         return nil
     }
 

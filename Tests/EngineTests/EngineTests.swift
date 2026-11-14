@@ -2778,3 +2778,17 @@ func aFailedEnumConformanceGivesOneDiagnostic(source: String) {
     }
     #expect(ContinuousClock.now - start < .seconds(2))
 }
+
+@Test func nestedClosuresWithIfBodiesResolveInLinearTime() throws {
+    let depth = 40
+    let nested = String(repeating: "{ if flag { ", count: depth) + "print(1)" + String(repeating: " } else { print(0) } }()", count: depth)
+    let program = "let flag = true\nlet run = { if flag { \(nested) } else { print(0) } }\nrun()\n"
+    let start = ContinuousClock.now
+    let result = runProgram(source: program)
+    #expect(ContinuousClock.now - start < .seconds(2))
+    switch result.outcome {
+    case .completed: #expect(result.output == "1\n")
+    case .rejected: break
+    case .trapped: Issue.record("the program trapped")
+    }
+}

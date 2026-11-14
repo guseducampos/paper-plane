@@ -807,7 +807,10 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: at, item: item, alternative: "write each branch as one expression, or use statements")
         }
         let result = Variable(name: "", isMutable: true, type: expected ?? solver.fresh(), owner: currentFunction)
-        let hasContext = expected.map { !solver.isUnresolved($0) } == true
+        let hasContext = expected.map { type in
+            if case .variable = solver.shallow(type) { return false }
+            return true
+        } == true
         var isFirstBranch = true
         let assign: (ExprSyntax) throws -> [Stmt] = { [unowned self] value in
             let target = Expr(.variable(result), type: result.type, position: at)
