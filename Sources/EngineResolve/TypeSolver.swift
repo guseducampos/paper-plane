@@ -73,6 +73,11 @@ final class TypeSolver {
         return kinds[variable.index] != .general
     }
 
+    func isIntegerLiteralVariable(_ type: TypeRef) -> Bool {
+        guard case .variable(let variable) = shallow(type) else { return false }
+        return kinds[variable.index] == .integerLiteral
+    }
+
     func mark() -> SolverMark {
         SolverMark(trailCount: trail.count, nonDefaultLiterals: nonDefaultLiterals, optionalPromotions: optionalPromotions)
     }

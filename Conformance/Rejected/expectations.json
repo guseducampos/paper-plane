@@ -2526,18 +2526,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "shape-static-member-argument.swift",
-    "code": "unsupportedMember",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "shape-insettable-parameter.swift",
-    "code": "unsupportedMember",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
     "file": "shape-stroke-border-on-a-path.swift",
     "code": "unsupportedMember",
     "line": 5,
@@ -3436,5 +3424,11 @@
     "code": "typeMismatch",
     "line": 4,
     "swiftcAccepts": false
+  },
+  {
+    "file": "keyboard-shortcut-on-a-button.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

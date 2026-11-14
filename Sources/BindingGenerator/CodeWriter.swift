@@ -18,6 +18,7 @@ public func writeAPITable(
     let members = viewMemberNames.map { "\"\($0)\"" }.joined(separator: ", ")
     let chartsMembers = chartsViewMemberNames.map { "\"\($0)\"" }.joined(separator: ", ")
     var output = "let swiftUIViewMemberNames: Set<String> = [\(members)]\n\n"
+    output += "let excludedModifierPrefixes: [String] = [\(excludedModifierPrefixes.map { "\"\($0)\"" }.joined(separator: ", "))]\n\n"
     output += "let chartsViewMemberNames: Set<String> = [\(chartsMembers)]\n\n"
     output += "let swiftUIConcreteMethods: [String: Set<String>] = [\n"
     for type in concreteMethods.keys.sorted() {
@@ -49,6 +50,9 @@ public func writeAPITable(
         if let valueType = entry.valueType {
             output += ", valueType: \"\(valueType)\", hasReceiver: \(entry.hasReceiver), isValueOnly: \(entry.result == .value)"
         }
+        if entry.isStaticMember {
+            output += ", isStaticMember: true, isProperty: \(entry.isProperty)"
+        }
         output += "),\n"
     }
     output += "]\n"
@@ -67,6 +71,7 @@ private func argumentExpression(_ parameter: APIParameter, index: Int, plottable
         guard let group = parameter.group, let type = plottables[group] else { return nil }
         return "node.plottable(\(index), as: \(type).self)"
     case .shape: return "shapeArgument(node.view(\(index)), tokens)"
+    case .insettableShape: return "concreteShape"
     case .string: accessor = "node.string(\(index))"
     case .localizedKey: accessor = "node.key(\(index))"
     case .localizedResource: accessor = "node.resource(\(index))"
@@ -204,7 +209,25 @@ private func receiver(_ entry: APIEntry) -> String {
     }
 }
 
+private func constructor(_ entry: APIEntry) -> String {
+    if entry.isProperty { return "\(entry.owner).\(entry.name)" }
+    if entry.isStaticMember { return "\(entry.owner).\(entry.name)\(call(entry, firstIndex: 0))" }
+    return "\(entry.owner)\(call(entry, firstIndex: 0))"
+}
+
+private func insettableShapeSwitch(_ entry: APIEntry, index: Int, shapes: [(offset: Int, element: APIEntry)], body: String) -> String {
+    var output = "let shape = node.view(\(index))\n    switch shape.api {\n"
+    for (shapeIndex, _) in shapes {
+        output += "    case \(shapeIndex):\n        let concreteShape = shape\(shapeIndex)(shape, tokens)\n        return \(body)\n"
+    }
+    output += "    default: return AnyView(EmptyView())\n    }"
+    return output
+}
+
 private func expression(_ entry: APIEntry, plottables: [String: String] = [:], style: String? = nil) -> String {
+    if entry.isStaticMember {
+        return constructor(entry)
+    }
     if entry.isInitializer {
         return "\(entry.owner)\(call(entry, firstIndex: 0, plottables: plottables, style: style))"
     }
@@ -262,7 +285,8 @@ public func writeBridge(
     shapeTypes: [String: Bool] = [:]
 ) -> String {
     let callable = entries.enumerated().filter { $0.element.isCallable }
-    let shapeInits = callable.filter { $0.element.isInitializer && shapeTypes[$0.element.owner] != nil }
+    let shapeInits = callable.filter { ($0.element.isInitializer || $0.element.isStaticMember) && shapeTypes[$0.element.owner] != nil }
+    let insettableInits = shapeInits.filter { shapeTypes[$0.element.owner] == true }
     var output = "import Charts\nimport EngineVM\nimport Foundation\nimport SwiftUI\n\n"
     for type in values.keys.sorted() {
         output += valueSwitch(type, names: values[type] ?? [], shapeStyleTypes: shapeStyleTypes)
@@ -309,7 +333,7 @@ public func writeBridge(
     }
     output += "    default: return AnyShape(Rectangle())\n    }\n}\n"
     for (index, entry) in shapeInits {
-        output += "\n@MainActor @inline(never)\nprivate func shape\(index)(_ node: ViewNode, _ tokens: RenderContext) -> \(entry.owner) {\n    \(entry.owner)\(call(entry, firstIndex: 0))\n}\n"
+        output += "\n@MainActor @inline(never)\nprivate func shape\(index)(_ node: ViewNode, _ tokens: RenderContext) -> \(entry.owner) {\n    \(constructor(entry))\n}\n"
     }
     for (index, entry) in callable {
         let name: String
@@ -325,6 +349,10 @@ public func writeBridge(
             }
             cases += "    default: return AnyView(EmptyView())\n    }"
             (name, type, body) = ("view\(index)", "AnyView", cases)
+        case .view where entry.parameters.contains(where: { $0.kind == .insettableShape }):
+            let offset = entry.parameters.firstIndex { $0.kind == .insettableShape } ?? 0
+            let shapeIndex = offset + (entry.isInitializer ? 0 : 1)
+            (name, type, body) = ("view\(index)", "AnyView", insettableShapeSwitch(entry, index: shapeIndex, shapes: insettableInits, body: "AnyView(\(expression(entry)))"))
         case .view where entry.parameters.contains(where: { $0.kind == .styleValue }):
             (name, type, body) = ("view\(index)", "AnyView", styleSwitch(entry, styleValues: styleValues))
         case .view: (name, type, body) = ("view\(index)", "AnyView", "AnyView(\(expression(entry)))")

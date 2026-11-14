@@ -23,6 +23,7 @@ public enum ParameterKind: String, Sendable {
     case chartBuilder
     case plottable
     case shape
+    case insettableShape
     case unsupportedConcrete
     case unsupportedGeneric
     case unsupportedBuilder
@@ -66,6 +67,8 @@ public struct APIEntry: Sendable, Equatable {
     public var module = ""
     public var valueType: String?
     public var hasReceiver = false
+    public var isStaticMember = false
+    public var isProperty = false
 
     public init(owner: String, name: String, parameters: [APIParameter], result: APIResult, isDisfavored: Bool = false) {
         self.owner = owner
@@ -89,7 +92,7 @@ public struct APIEntry: Sendable, Equatable {
         let shape = parameters.map {
             "\($0.label ?? "_"):\($0.kind.rawValue):\($0.valueType ?? ""):\($0.group ?? ""):\($0.isOptional):\($0.defaultText ?? "")"
         }
-        return "\(owner).\(name)(\(shape.joined(separator: ","))) \(isUnderSameTypeRequirement) \(hasReceiver)"
+        return "\(owner).\(name)(\(shape.joined(separator: ","))) \(isUnderSameTypeRequirement) \(hasReceiver) \(isProperty)"
     }
 }
 
@@ -119,7 +122,7 @@ private func crashesTheHost(_ entry: APIEntry) -> Bool {
     }
 }
 
-private let excludedModifierPrefixes = [
+public let excludedModifierPrefixes = [
     "chartForegroundStyleScale",
     "chartSymbolSizeScale",
     "chartXScale",
@@ -272,6 +275,9 @@ private func kind(of type: String, attributes: String, context: GenericContext) 
     }
     if valueType(of: type, context: context) != nil {
         return (.value, type.hasSuffix("?"))
+    }
+    if type == "some InsettableShape" || context.requires(type, "InsettableShape") {
+        return (.insettableShape, false)
     }
     if type == "some Shape" || context.requires(type, "Shape") {
         return (.shape, false)
@@ -661,6 +667,10 @@ public struct InterfaceReader {
                 guard node.genericWhereClause == nil else { continue }
                 collectMembers(flattenedMembers(node.memberBlock), owner: owner, context: context, module: module, result: .chartContent)
             } else if shapeProtocols.contains(owner) {
+                if owner == "Shape", let shape = sameTypeShape(node.genericWhereClause) {
+                    collectStaticShapeMembers(flattenedMembers(node.memberBlock), shape: shape, context: context, module: module)
+                    continue
+                }
                 guard node.genericWhereClause == nil else { continue }
                 collectMembers(flattenedMembers(node.memberBlock), owner: owner, context: context, module: module)
             } else {
@@ -671,6 +681,45 @@ public struct InterfaceReader {
                 for index in firstNew..<entries.count where !fixesGenerics || !entries[index].isInitializer {
                     entries[index].isUnderSameTypeRequirement = true
                 }
+            }
+        }
+    }
+
+    private func sameTypeShape(_ clause: GenericWhereClauseSyntax?) -> String? {
+        guard let requirements = clause?.requirements, requirements.count == 1,
+              case .sameTypeRequirement(let sameType) = requirements.first?.requirement,
+              trimmed(sameType.leftType) == "Self" else {
+            return nil
+        }
+        let shape = trimmed(sameType.rightType)
+        return shapeTypes[shape] == nil ? nil : shape
+    }
+
+    private mutating func collectStaticShapeMembers(_ members: [DeclSyntax], shape: String, context: GenericContext, module: String) {
+        for member in members {
+            if let node = member.as(VariableDeclSyntax.self), node.modifiers.contains(where: { $0.name.text == "static" }),
+               isPublic(node.modifiers), isAvailable(node.attributes), node.bindings.count == 1,
+               let name = node.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+               let type = node.bindings.first?.typeAnnotation.map({ trimmed($0.type) }), type == shape || type == "Self" {
+                var entry = APIEntry(owner: shape, name: name, parameters: [], result: .view)
+                entry.isStaticMember = true
+                entry.isProperty = true
+                entry.module = module
+                entries.append(entry)
+            } else if let node = member.as(FunctionDeclSyntax.self), node.modifiers.contains(where: { $0.name.text == "static" }),
+                      isPublic(node.modifiers), isAvailable(node.attributes), node.genericParameterClause == nil,
+                      !hasEffects(node.signature.effectSpecifiers),
+                      let result = node.signature.returnClause.map({ trimmed($0.type) }), result == shape || result == "Self" {
+                var entry = APIEntry(
+                    owner: shape,
+                    name: node.name.text,
+                    parameters: parameters(node.signature.parameterClause, context: context),
+                    result: .view,
+                    isDisfavored: isDisfavored(node.attributes)
+                )
+                entry.isStaticMember = true
+                entry.module = module
+                entries.append(entry)
             }
         }
     }

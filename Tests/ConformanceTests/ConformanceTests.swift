@@ -1021,7 +1021,7 @@ private func argument(for parameter: APIParameter, label: SweepLabels, style: Sw
     case .viewBuilder: .views([label.view])
     case .chartBuilder: .views([label.mark])
     case .plottable: plotted(.double(1))
-    case .shape: label.shape.map { .view($0) }
+    case .shape, .insettableShape: label.shape.map { .view($0) }
     case .unsupportedConcrete, .unsupportedGeneric, .unsupportedBuilder: nil
     }
 }

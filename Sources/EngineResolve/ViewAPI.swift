@@ -19,6 +19,7 @@ enum ViewParameterKind {
     case chartBuilder
     case plottable
     case shape
+    case insettableShape
     case unsupportedConcrete
     case unsupportedGeneric
     case unsupportedBuilder
@@ -45,6 +46,8 @@ struct ViewAPI {
     var valueType: String? = nil
     var hasReceiver = false
     var isValueOnly = false
+    var isStaticMember = false
+    var isProperty = false
 }
 
 let swiftUIAPIsByName = Dictionary(grouping: swiftUIEntries) { "\($0.owner).\($0.name)" }
