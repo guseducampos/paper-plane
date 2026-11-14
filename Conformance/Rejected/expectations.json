@@ -3016,5 +3016,41 @@
     "code": "unsupportedMember",
     "line": 8,
     "swiftcAccepts": true
+  },
+  {
+    "file": "identifiable-without-an-id.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "identifiable-with-a-computed-id.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "identifiable-with-a-double-id.swift",
+    "code": "unsupportedType",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "identifiable-with-a-private-id.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "foreach-over-plain-structs-without-an-id.swift",
+    "code": "unsupportedSyntax",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "list-over-plain-structs-without-an-id.swift",
+    "code": "unsupportedSyntax",
+    "line": 11,
+    "swiftcAccepts": false
   }
 ]

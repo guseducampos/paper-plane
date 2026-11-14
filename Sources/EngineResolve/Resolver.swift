@@ -124,6 +124,7 @@ final class Resolver {
     var nextViewSite = 0
     var rootSetup: FunctionDecl?
     var viewStructs: [ObjectIdentifier: Int32] = [:]
+    var identifiableStructs: [ObjectIdentifier: Int32] = [:]
     var pendingLabel: String?
 
     init(map: SourceMap) {

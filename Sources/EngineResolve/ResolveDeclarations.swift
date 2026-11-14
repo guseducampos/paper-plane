@@ -17,6 +17,7 @@ extension Resolver {
         declareFunctionSignatures(declarations)
         resolveFieldDefaults()
         checkViewConformances()
+        checkIdentifiableConformances()
     }
 
     private func declareNominalNames(_ declarations: [DeclSyntax], declaredTypes: Set<String>) {
@@ -24,10 +25,11 @@ extension Resolver {
             if let node = declaration.as(StructDeclSyntax.self) {
                 let name = node.name.text
                 let conformsToView = isViewConformance(node.inheritanceClause, declaredTypes: declaredTypes)
+                let conformsToIdentifiable = isIdentifiableConformance(node.inheritanceClause, declaredTypes: declaredTypes)
                 rejectUnsupportedModifiers(node.modifiers, allowing: [])
                 rejectNominalFeatures(
                     node.genericParameterClause,
-                    conformsToView ? nil : node.inheritanceClause,
+                    conformsToView || conformsToIdentifiable ? nil : node.inheritanceClause,
                     node.attributes,
                     position(of: node)
                 )
@@ -36,6 +38,9 @@ extension Resolver {
                 structs[name] = structure
                 if conformsToView {
                     viewStructs[ObjectIdentifier(structure)] = position(of: node)
+                }
+                if conformsToIdentifiable {
+                    identifiableStructs[ObjectIdentifier(structure)] = position(of: node)
                 }
                 members[ObjectIdentifier(structure)] = NominalMembers()
             } else if let node = declaration.as(EnumDeclSyntax.self) {

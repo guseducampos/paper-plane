@@ -355,7 +355,7 @@ public final class LiveSnapshot {
         var quietTicks = 0
         while quietTicks < settledTicks, last < deadline {
             do {
-                try await Task.sleep(for: .milliseconds(1))
+                try await _Concurrency.Task.sleep(for: .milliseconds(1))
             } catch {
                 return nil
             }

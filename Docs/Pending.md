@@ -79,13 +79,14 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Shape views chained after `fill` or `stroke`, such as `Circle().fill(.red).stroke(.blue)`, shape-returning methods such as `trim`, `inset(by:)` and `stroke(lineWidth:)` without a style, generic shapes such as `RotatedShape`, static shape members such as `.clipShape(.circle)` and `.rect(cornerRadius:)`, and parameters that need an `InsettableShape`, such as `.background(.teal, in: Capsule())`.
 - A ternary of views and a parenthesized view in a view builder, such as `flag ? Color.red : Color.blue` or `(Color.red)`.
 - `@unknown default`, which behaves like `default` for the program's own enums.
-- Charts: `Date` and other plottable types besides `Int`, `Double` and `String`, `Chart(data) { item in }` and other content closures with a parameter, `Identifiable` data, interpolated `.value` labels, `chartXScale(domain:)` and other generic chart modifiers, axis content builders, `SectorMark`, and custom `ChartContent` structs.
+- Charts: `Date` and other plottable types besides `Int`, `Double` and `String`, `Chart(data) { item in }` and other content closures with a parameter, interpolated `.value` labels, `chartXScale(domain:)` and other generic chart modifiers, axis content builders, `SectorMark`, and custom `ChartContent` structs.
 - `nil` as a branch of a ternary, as in `flag ? "a" : nil`.
 - An optional annotation on an optional binding, as in `if let y: Double? = [3].first`, where Swift promotes the value to a double optional.
-- `ForEach` over `Identifiable` data, with `$0`, over bindings such as `ForEach($items)`, with ids other than `Int` or `String`, with a key path longer than one step, over a non-literal range without `id:`, and `onDelete` or `onMove`.
+- `ForEach` with `$0`, over bindings such as `ForEach($items)`, with ids other than `Int` or `String`, with a key path longer than one step, over a non-literal range without `id:`, and `onDelete` or `onMove`.
 - Interpolating an enum or struct value into `Text`, as in `Text("\(plan)")`, because the engine cannot describe those types yet.
 - `onTapGesture`, `onLongPressGesture`, `onSubmit`, `Menu(primaryAction:)` and other non-`Button` actions, until each has an interactive program.
 - `@State var value = seed` where the default reads a top-level variable.
+- `remove(at:)`, `removeFirst`, `insert(_:at:)` and other array mutations beyond `append` and `removeLast`.
 - `sorted`, `sorted(by:)`, `compactMap`, `flatMap`, `forEach`, `enumerated`, `firstIndex` and other collection methods beyond `map`, `filter`, `reduce`, `contains(where:)`, `first(where:)` and `allSatisfy`, operators passed as functions, as in `reduce(0, +)`, and a `map` result typed from its context, as in `let r: [Int?] = numbers.map { $0 }`.
 - A method used as a value on anything but an immutable `self`, such as `item.describe` or a method of a `var`, and an overloaded method used as a value, even where Swift picks one overload from context, as in `Button("Reset", action: reset)` beside a `reset(to:)`.
 - Computed values of types other than `Font`, `Color` and `Angle`, such as `.easeInOut(duration:)` or `UnitPoint(x:y:)`, computed values inside a ternary, values stored in variables, `nil`, arrays such as `[.top, .bottom]`, `if` and `switch` expressions of values, and backticked names.

@@ -29,6 +29,44 @@ extension Resolver {
         return text(of: inherited.type) == "View"
     }
 
+    func isIdentifiableConformance(_ inheritance: InheritanceClauseSyntax?, declaredTypes: Set<String>) -> Bool {
+        guard !declaredTypes.contains("Identifiable"), let inheritance,
+              inheritance.inheritedTypes.count == 1, let inherited = inheritance.inheritedTypes.first else {
+            return false
+        }
+        return text(of: inherited.type) == "Identifiable"
+    }
+
+    func checkIdentifiableConformances() {
+        for structure in structs.values {
+            guard let at = identifiableStructs[ObjectIdentifier(structure)] else { continue }
+            guard let field = structure.fields.first(where: { $0.name == "id" && !$0.isStateBox }) else {
+                if members[ObjectIdentifier(structure)]?.computed["id"] != nil {
+                    report(.unsupportedSyntax, at: at, item: "computed id of an Identifiable type", alternative: "store the id: let id: Int")
+                } else {
+                    report(.typeMismatch, at: at, item: "type '\(structure.name)' does not conform to protocol 'Identifiable'", alternative: "add let id: Int")
+                }
+                continue
+            }
+            if field.isPrivate {
+                report(.typeMismatch, at: at, item: "property 'id' must not be private to satisfy 'Identifiable'")
+            }
+            let type = solver.shallow(field.type)
+            if type != .int, type != .string, !solver.isPoisoned(field.type) {
+                report(.unsupportedType, at: at, item: "Identifiable id of type \(solver.describe(field.type))", alternative: "use an Int or String id")
+            }
+        }
+    }
+
+    func identifiableID(of element: Variable, at: Int32) -> Expr? {
+        guard case .structure(let structure) = solver.shallow(element.type), identifiableStructs[ObjectIdentifier(structure)] != nil,
+              let index = structure.fields.firstIndex(where: { $0.name == "id" && !$0.isStateBox }) else {
+            return nil
+        }
+        let base = Expr(.variable(element), type: element.type, position: at)
+        return Expr(.field(base, index), type: structure.fields[index].type, position: at)
+    }
+
     func isStateDeclaration(_ node: VariableDeclSyntax) -> Bool {
         guard importsSwiftUI, node.attributes.count == 1 else { return false }
         let wrapper = String(text(of: node.attributes).dropFirst())
@@ -633,6 +671,9 @@ extension Resolver {
         if name == "ForEach" {
             return (try forEachView(call, at: at), name)
         }
+        if name == "List", let first = call.arguments.first, first.label == nil, call.trailingClosure?.signature != nil {
+            return (try listOverData(call, at: at), name)
+        }
         if name == "Chart", importsCharts, let first = call.arguments.first, first.label == nil {
             throw failure(.unsupportedSyntax, at: at, item: "Chart with data", alternative: "write Chart { ForEach(data, id: \\.field) { item in ... } }")
         }
@@ -699,8 +740,11 @@ extension Resolver {
                 id = try forEachID(idArgument.expression, element: element, at: at)
             } else if isConstantRange {
                 id = Expr(.variable(element), type: .int, position: at)
+            } else if let identifiable = identifiableID(of: element, at: at) {
+                id = identifiable
             } else {
-                throw failure(.unsupportedSyntax, at: at, item: "ForEach without id:", alternative: "add id: \\.self")
+                let alternative = isProgramType(elementType) ? "add id: \\.field, or make the type Identifiable" : "add id: \\.self"
+                throw failure(.unsupportedSyntax, at: at, item: "ForEach without id:", alternative: alternative)
             }
             if hasBuilderDeclarations(content.statements) {
                 throw failure(.unsupportedSyntax, at: at, item: "declaration in ForEach content", alternative: "compute the value in a view helper or the row's child view")
@@ -708,6 +752,18 @@ extension Resolver {
             let body = try viewBuilderChildren(content.statements)
             return Expr(.forEachViews(element: element, source: source, id: id, body: body), type: .view, position: at)
         }
+    }
+
+    private func listOverData(_ call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
+        guard let api = importedAPIs("List.init").first(where: { api in
+            api.isCallable && api.parameters.count == 1 && api.parameters[0].kind == .viewBuilder && api.parameters[0].label == "content"
+        }) else {
+            throw failure(.unsupportedType, at: at, item: "view List")
+        }
+        viewDepth += 1
+        defer { viewDepth -= 1 }
+        let rows = try forEachView(call, at: at)
+        return Expr(.view(api: api.id, arguments: [childrenList([rows], at: at)]), type: .view, position: at)
     }
 
     private func forEachParameter(_ content: ClosureExprSyntax, at: Int32) throws -> String? {
