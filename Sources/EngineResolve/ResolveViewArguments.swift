@@ -1,0 +1,355 @@
+import Foundation
+import EngineDiagnostics
+import EngineIR
+import SwiftSyntax
+
+extension Resolver {
+    func classify(_ syntax: ExprSyntax, hasLocalizedOverload: Bool, takesRange: Bool) throws -> ViewCallValue {
+        let at = position(of: syntax)
+        if let literal = syntax.as(StringLiteralExprSyntax.self) {
+            if literal.segments.contains(where: { $0.as(ExpressionSegmentSyntax.self) != nil }) {
+                return .interpolatedLiteral
+            }
+            return .stringLiteral
+        }
+        let number = negatedOperand(of: syntax) ?? syntax
+        if number.is(IntegerLiteralExprSyntax.self) { return .integerLiteral }
+        if number.is(FloatLiteralExprSyntax.self) { return .floatLiteral }
+        if syntax.is(BooleanLiteralExprSyntax.self) { return .booleanLiteral }
+        if syntax.is(NilLiteralExprSyntax.self) { return .unbridged }
+        if let call = syntax.as(FunctionCallExprSyntax.self), let callee = call.calledExpression.as(MemberAccessExprSyntax.self),
+           callee.base == nil {
+            if callee.declName.baseName.text == "value", callee.declName.argumentNames == nil, call.trailingClosure == nil,
+               call.arguments.count == 2, call.arguments.allSatisfy({ $0.label == nil }),
+               let label = call.arguments.first?.expression, let value = call.arguments.last?.expression {
+                return .plottable(label: label, value: value)
+            }
+            if staticShapeName(syntax) != nil { return .shapeExpression(syntax) }
+            return isValueExpressionShape(syntax) ? .valueExpression(syntax) : .unbridged
+        }
+        if let closure = syntax.as(ClosureExprSyntax.self) { return .closure(closure) }
+        if let member = syntax.as(MemberAccessExprSyntax.self), isInfinity(member) { return .unboundedNumber }
+        if let member = syntax.as(MemberAccessExprSyntax.self), let value = valueMember(member) { return value }
+        if let choice = try valueChoice(syntax) { return choice }
+        if isShapeExpression(syntax) { return .shapeExpression(syntax) }
+        if isValueExpressionShape(syntax) { return .valueExpression(syntax) }
+        if takesRange, let range = try closedRangeSyntax(syntax) { return .closedRange(range) }
+        if hasLocalizedOverload, !isPlainStringValue(syntax) {
+            throw failure(.unsupportedSyntax, at: at, item: "view argument \(text(of: syntax))", alternative: "pass a string literal or a variable")
+        }
+        return .resolved(try expression(syntax))
+    }
+
+    func valueMember(_ member: MemberAccessExprSyntax) -> ViewCallValue? {
+        let name = member.declName.baseName.text
+        guard member.declName.argumentNames == nil else { return .unbridged }
+        guard let base = member.base else { return .valueMember(base: nil, name: name) }
+        let baseName = text(of: base)
+        let root = baseName.split(separator: ".").first.map(String.init) ?? baseName
+        guard swiftUIValues[baseName] != nil, !isShapeStyle(baseName), structs[root] == nil, enums[root] == nil,
+              globalFunctions[root] == nil, lookup(root) == nil else {
+            return nil
+        }
+        return .valueMember(base: baseName, name: name)
+    }
+
+    func probeRange(_ syntax: SequenceExprSyntax, of type: TypeRef) -> Bool {
+        probes { try closedRangeNode(syntax, of: type) }
+    }
+
+    private func closedRangeSyntax(_ syntax: ExprSyntax) throws -> SequenceExprSyntax? {
+        guard let sequence = syntax.as(SequenceExprSyntax.self) ?? parenthesizedSequence(syntax),
+              case .binary(let name, _, _, _) = try fold(sequence) else {
+            return nil
+        }
+        if name == "..<" {
+            throw failure(
+                .unsupportedSyntax,
+                at: position(of: syntax),
+                item: "half-open range \(text(of: syntax)) as a view argument",
+                alternative: "write a closed range, such as 0...1"
+            )
+        }
+        return name == "..." ? sequence : nil
+    }
+
+    private func closedRangeNode(_ syntax: SequenceExprSyntax, of type: TypeRef) throws -> Expr {
+        let at = position(of: syntax)
+        guard case .binary("...", let left, let right, _) = try fold(syntax) else {
+            throw failure(.unsupportedSyntax, at: at, item: "range \(text(of: syntax))")
+        }
+        let bounds = try [left, right].map { bound in
+            let position = bound.position(using: self)
+            let value = try coerceResolved(try resolveFolded(bound, expected: type), to: type, at: position)
+            if !isProbingValues, let number = literalNumber(value), !(abs(number) <= maximumViewNumber) {
+                throw failure(.wrongArguments, at: position, item: "view number \(number) is beyond the limit of 1e9")
+            }
+            return value
+        }
+        return Expr(.view(api: closedRangeAPI, arguments: bounds), type: .view, position: at)
+    }
+
+    private func isInfinity(_ member: MemberAccessExprSyntax) -> Bool {
+        guard member.declName.baseName.text == "infinity", member.declName.argumentNames == nil else { return false }
+        guard let base = member.base else { return true }
+        let name = text(of: base)
+        return (name == "CGFloat" || name == "Double") && lookup(name) == nil && structs[name] == nil
+            && enums[name] == nil && globalFunctions[name] == nil
+    }
+
+    func valueChoice(_ syntax: ExprSyntax) throws -> ViewCallValue? {
+        if let tuple = syntax.as(TupleExprSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first, only.label == nil {
+            return try valueChoice(only.expression)
+        }
+        guard let sequence = syntax.as(SequenceExprSyntax.self),
+              sequence.elements.contains(where: { $0.is(UnresolvedTernaryExprSyntax.self) }),
+              case .ternary(let condition, let then, let otherwise) = try fold(sequence) else {
+            return nil
+        }
+        return try valueChoice(condition: condition, then: .leaf(then), otherwise: otherwise)
+    }
+
+    func valueChoice(condition: FoldedExpr, then: FoldedExpr, otherwise: FoldedExpr) throws -> ViewCallValue? {
+        guard let first = try choiceBranch(then), let second = try choiceBranch(otherwise) else { return nil }
+        return .valueChoice(condition: condition, first, second)
+    }
+
+    private func choiceBranch(_ branch: FoldedExpr) throws -> ViewCallValue? {
+        switch branch {
+        case .leaf(let syntax):
+            var inner = syntax
+            while let tuple = inner.as(TupleExprSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first, only.label == nil {
+                inner = only.expression
+            }
+            if let member = inner.as(MemberAccessExprSyntax.self), let value = valueMember(member), case .valueMember = value {
+                return value
+            }
+            return try valueChoice(inner)
+        case .ternary(let condition, let then, let otherwise):
+            return try valueChoice(condition: condition, then: .leaf(then), otherwise: otherwise)
+        default:
+            return nil
+        }
+    }
+
+    private func negatedOperand(of syntax: ExprSyntax) -> ExprSyntax? {
+        guard let prefix = syntax.as(PrefixOperatorExprSyntax.self), prefix.operator.text == "-" else { return nil }
+        return prefix.expression
+    }
+
+    func isPlainStringValue(_ value: ExprSyntax) -> Bool {
+        if let call = value.as(FunctionCallExprSyntax.self) {
+            return call.calledExpression.is(DeclReferenceExprSyntax.self) || call.calledExpression.is(MemberAccessExprSyntax.self)
+        }
+        return value.is(DeclReferenceExprSyntax.self) || value.is(MemberAccessExprSyntax.self)
+    }
+
+    func viewArgument(_ argument: ViewCallArgument, parameter: ViewAPIParameter, at: Int32) throws -> Expr {
+        let kind = parameter.kind
+        switch argument.value {
+        case .unboundedNumber:
+            return Expr(.view(api: unboundedNumberAPI, arguments: []), type: .view, position: at)
+        case .shapeExpression(let syntax):
+            return try shapeArgument(syntax, insettable: kind == .insettableShape, at: at)
+        case .valueMember(nil, _) where kind == .shape || kind == .insettableShape:
+            return try shapeArgument(argument.syntax, insettable: kind == .insettableShape, at: at)
+        case .valueExpression(let syntax):
+            guard let rule = computedValueRule(parameter) else {
+                throw failure(.unsupportedMember, at: at, item: "computed value \(text(of: syntax))")
+            }
+            return try valueExpressionNode(syntax, type: rule.type, root: rule.root)
+        case .valueMember(nil, let name) where kind == .styleValue:
+            guard let index = valueIndex(parameter, base: nil, name: unbackticked(name)) else {
+                throw failure(.unsupportedMember, at: at, item: "style \(name)")
+            }
+            return Expr(.integerLiteral(index, Double(index)), type: .int, position: at)
+        case .valueMember, .valueChoice:
+            return try valueIndexExpression(try commonStyle(argument.value, parameter: parameter, at: at), parameter: parameter, at: at)
+        case .closure where kind == .action:
+            return try expression(argument.syntax, expected: .function(parameters: [], result: .void))
+        case .interpolatedLiteral where kind == .localizedKey:
+            return try interpolatedKey(argument.syntax, at: at)
+        case .interpolatedLiteral where kind == .localizedResource:
+            let key = try interpolatedKey(argument.syntax, at: at)
+            try requireResourceParts(key, at: at)
+            return key
+        case .closure(let closure):
+            let wasBuildingChart = isBuildingChart
+            isBuildingChart = kind == .chartBuilder
+            defer { isBuildingChart = wasBuildingChart }
+            return childrenList(try viewBuilderChildren(closure.statements), at: at)
+        case .plottable(let label, let value):
+            return try plottableArgument(label: label, value: value, at: at)
+        case .closedRange(let syntax):
+            return try closedRangeNode(syntax, of: kind == .intRange ? .int : .double)
+        case .resolved(let value) where solver.isLiteralVariable(value.type) && (kind == .double || kind == .cgFloat || kind == .int):
+            return try coerceResolved(value, to: scalarType(kind), at: at)
+        case .resolved(let value):
+            return value
+        default:
+            let type = scalarType(kind)
+            let value = try coerce(try expression(argument.syntax, expected: type), to: type, syntax: argument.syntax)
+            if !isProbingValues, type == .double || type == .int, let number = literalNumber(value), !(abs(number) <= maximumViewNumber) {
+                throw failure(.wrongArguments, at: at, item: "view number \(text(of: argument.syntax)) is beyond the limit of 1e9")
+            }
+            return value
+        }
+    }
+
+    private func valueIndexExpression(_ value: ViewCallValue, parameter: ViewAPIParameter, at: Int32) throws -> Expr {
+        switch value {
+        case .valueMember(let base, let name):
+            guard let index = valueIndex(parameter, base: base, name: name) else {
+                throw failure(.unsupportedMember, at: at, item: "value \(name)")
+            }
+            return Expr(.integerLiteral(index, Double(index)), type: .int, position: at)
+        case .valueChoice(let condition, let first, let second):
+            let test = try coerceResolved(try resolveFolded(condition, expected: .bool), to: .bool, at: condition.position(using: self))
+            let then = try valueIndexExpression(first, parameter: parameter, at: at)
+            let otherwise = try valueIndexExpression(second, parameter: parameter, at: at)
+            return Expr(.ternary(test, then, otherwise), type: .int, position: at)
+        default:
+            throw failure(.unsupportedMember, at: at, item: "value argument")
+        }
+    }
+
+    func literalNumber(_ value: Expr) -> Double? {
+        switch value.kind {
+        case .integerLiteral(_, let number), .floatLiteral(let number): number
+        case .negate(let operand): literalNumber(operand).map { -$0 }
+        default: nil
+        }
+    }
+
+    private func isStringLiteral(_ syntax: ExprSyntax) -> Bool {
+        if let tuple = syntax.as(TupleExprSyntax.self), tuple.elements.count == 1, let element = tuple.elements.first {
+            return isStringLiteral(element.expression)
+        }
+        return syntax.is(StringLiteralExprSyntax.self)
+    }
+
+    func localizedStringValue(_ syntax: ExprSyntax, expected: TypeRef?) throws -> Expr? {
+        guard importsSwiftUI, let expected, case .swiftUIValue(let name) = solver.shallow(expected), localizedValueTypes.contains(name),
+              let literal = syntax.as(StringLiteralExprSyntax.self) else {
+            return nil
+        }
+        let at = position(of: syntax)
+        let type = TypeRef.swiftUIValue(name)
+        guard literal.segments.contains(where: { $0.is(ExpressionSegmentSyntax.self) }) else {
+            let plain = try expression(syntax, expected: .string)
+            return Expr(.view(api: interpolationAPI, arguments: [plain]), type: type, position: at)
+        }
+        let key = try interpolatedKey(syntax, at: at)
+        if type == localizedResourceType {
+            try requireResourceParts(key, at: at)
+        }
+        return Expr(key.kind, type: type, position: at)
+    }
+
+    private func requireResourceParts(_ key: Expr, at: Int32) throws {
+        guard case .view(_, let parts) = key.kind else { return }
+        for part in parts.compactMap({ $0 }) {
+            switch part.kind {
+            case .stringLiteral: continue
+            case .view(let api, _) where api == stringPartAPI: continue
+            default: break
+            }
+            let type = solver.shallow(part.type)
+            if type == .int || type == .double { continue }
+            throw failure(.unsupportedSyntax, at: at, item: "this interpolation in a LocalizedStringResource", alternative: "interpolate Int, Double or String values")
+        }
+    }
+
+    private func interpolatedKey(_ syntax: ExprSyntax, at: Int32) throws -> Expr {
+        if let literal = syntax.as(StringLiteralExprSyntax.self) {
+            for segment in literal.segments {
+                if let part = segment.as(ExpressionSegmentSyntax.self)?.expressions.first?.expression, isStringLiteral(part) {
+                    throw failure(.unsupportedSyntax, at: at, item: "string literal inside an interpolation")
+                }
+            }
+        }
+        let start = solver.variableCount
+        let outerLiteral = formattedKeyLiteral
+        formattedKeyLiteral = syntax.as(StringLiteralExprSyntax.self)?.id
+        defer { formattedKeyLiteral = outerLiteral }
+        let value = try expression(syntax, expected: .string)
+        solver.applyLiteralDefaults(from: start)
+        guard case .interpolation(let parts) = value.kind else {
+            throw failure(.unsupportedSyntax, at: at, item: "interpolation in a view argument")
+        }
+        let arguments = try parts.map { part -> Expr? in
+            switch part.kind {
+            case .stringLiteral:
+                return part
+            case .view(let api, _) where api == formattedTextPartAPI:
+                return part
+            default:
+                break
+            }
+            switch solver.shallow(part.type) {
+            case .int, .double:
+                return part
+            case .string:
+                return Expr(.view(api: stringPartAPI, arguments: [part]), type: .view, position: at)
+            case .swiftUIValue(let name) where name == textValueType:
+                return Expr(.view(api: textPartAPI, arguments: [part]), type: .view, position: at)
+            case .swiftUIValue:
+                throw failure(.unsupportedSyntax, at: at, item: "interpolation of \(solver.describe(part.type)) in a view")
+            case .view, .function, .void, .stateBox, .variable:
+                throw failure(.unsupportedSyntax, at: at, item: "interpolation of \(solver.describe(part.type)) in a view", alternative: "use String(value)")
+            case .bool, .array, .optional, .structure, .enumeration:
+                let described = Expr(.interpolation([part]), type: .string, position: part.position)
+                return Expr(.view(api: stringPartAPI, arguments: [described]), type: .view, position: at)
+            }
+        }
+        return Expr(.view(api: interpolationAPI, arguments: arguments), type: .view, position: at)
+    }
+
+    func unbackticked(_ name: String) -> String {
+        name.count > 2 && name.hasPrefix("`") && name.hasSuffix("`") ? String(name.dropFirst().dropLast()) : name
+    }
+
+    private func scalarType(_ kind: ViewParameterKind) -> TypeRef {
+        switch kind {
+        case .double, .cgFloat: .double
+        case .int: .int
+        case .bool: .bool
+        default: .string
+        }
+    }
+}
+
+private let interpolationAPI = -1
+private let stringPartAPI = -2
+
+private let closedRangeAPI = -10
+private let unboundedNumberAPI = -8
+
+private let textPartAPI = -12
+
+let maximumViewNumber = 1e9
+
+enum ViewCallValue {
+    case stringLiteral
+    case interpolatedLiteral
+    case integerLiteral
+    case floatLiteral
+    case booleanLiteral
+    case closure(ClosureExprSyntax)
+    case resolved(Expr)
+    case valueMember(base: String?, name: String)
+    indirect case valueChoice(condition: FoldedExpr, ViewCallValue, ViewCallValue)
+    case unboundedNumber
+    case valueExpression(ExprSyntax)
+    case shapeExpression(ExprSyntax)
+    case plottable(label: ExprSyntax, value: ExprSyntax)
+    case closedRange(SequenceExprSyntax)
+    case unbridged
+}
+
+struct ViewCallArgument {
+    let label: String?
+    let syntax: ExprSyntax
+    let value: ViewCallValue
+    var isTrailing = false
+}

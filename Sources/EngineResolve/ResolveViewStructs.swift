@@ -1,0 +1,324 @@
+import Foundation
+import EngineDiagnostics
+import EngineIR
+import SwiftSyntax
+
+private let rootViewName = "ContentView"
+
+extension Resolver {
+    func findSwiftUIImport(in tree: SourceFileSyntax) {
+        let imported = tree.statements.compactMap { item -> String? in
+            guard case .decl(let declaration) = item.item, let node = declaration.as(ImportDeclSyntax.self) else {
+                return nil
+            }
+            return text(of: node.path)
+        }
+        importsSwiftUI = imported.contains("SwiftUI")
+        importsCharts = imported.contains(chartsModule)
+    }
+
+    func importedAPIs(_ key: String) -> [ViewAPI] {
+        (swiftUIAPIsByName[key] ?? []).filter { $0.module != chartsModule || importsCharts }
+    }
+
+    func checkIdentifiableConformances() {
+        for structure in structs.values {
+            guard let at = identifiableStructs[ObjectIdentifier(structure)] else { continue }
+            guard let field = structure.fields.first(where: { $0.name == "id" && !$0.isStateBox }) else {
+                if members[ObjectIdentifier(structure)]?.computed["id"] != nil {
+                    report(.unsupportedSyntax, at: at, item: "computed id of an Identifiable type", alternative: "store the id: let id: Int")
+                } else {
+                    report(.typeMismatch, at: at, item: "type '\(structure.name)' does not conform to protocol 'Identifiable'", alternative: "add let id: Int")
+                }
+                continue
+            }
+            let required = identifiableAccess[ObjectIdentifier(structure)] ?? .internal
+            if field.accessRank < required {
+                report(.typeMismatch, at: at, item: "property 'id' must be declared \(required) to satisfy 'Identifiable'")
+            }
+            let type = solver.shallow(field.type)
+            if type != .int, type != .string, !solver.isPoisoned(field.type) {
+                report(.unsupportedType, at: at, item: "Identifiable id of type \(solver.describe(field.type))", alternative: "use an Int or String id")
+            }
+        }
+    }
+
+    func identifiableID(of element: Variable, at: Int32) throws -> Expr? {
+        if case .enumeration(let enumeration) = solver.shallow(element.type), identifiableEnums[ObjectIdentifier(enumeration)] != nil {
+            guard let getter = members[ObjectIdentifier(enumeration)]?.computed["id"], [.int, .string].contains(solver.shallow(getter.result)) else {
+                throw ResolveAbort()
+            }
+            let base = Expr(.variable(element), type: element.type, position: at)
+            return Expr(.call(getter, [base]), type: getter.result, position: at)
+        }
+        guard case .structure(let structure) = solver.shallow(element.type), identifiableStructs[ObjectIdentifier(structure)] != nil else {
+            return nil
+        }
+        guard let index = structure.fields.firstIndex(where: { $0.name == "id" && !$0.isStateBox }),
+              [.int, .string].contains(solver.shallow(structure.fields[index].type)) else {
+            throw ResolveAbort()
+        }
+        let base = Expr(.variable(element), type: element.type, position: at)
+        return Expr(.field(base, index), type: structure.fields[index].type, position: at)
+    }
+
+    func isStateDeclaration(_ node: VariableDeclSyntax) -> Bool {
+        guard importsSwiftUI, node.attributes.count == 1 else { return false }
+        let wrapper = String(text(of: node.attributes).dropFirst())
+        return (wrapper == "State" || wrapper == "Binding") && structs[wrapper] == nil && enums[wrapper] == nil
+    }
+
+    func stateSlot(_ field: StructField, in structure: StructDecl, defaultValue: Expr) -> Expr {
+        let boxes = structure.fields.filter(\.isStateBox)
+        let index = boxes.firstIndex { $0 === field } ?? boxes.count
+        return Expr(.stateSlot(index: index, defaultValue: defaultValue), type: field.type, position: defaultValue.position)
+    }
+
+    func resolveStateProperty(_ node: VariableDeclSyntax, in structure: StructDecl) {
+        let at = position(of: node)
+        let isBinding = text(of: node.attributes) == "@Binding"
+        let wrapper = text(of: node.attributes)
+        guard viewStructs[ObjectIdentifier(structure)] != nil else {
+            report(.unsupportedSyntax, at: at, item: "\(wrapper) outside a view")
+            return
+        }
+        guard node.bindingSpecifier.tokenKind == .keyword(.var), node.bindings.count == 1, let binding = node.bindings.first,
+              binding.accessorBlock == nil, let identifier = binding.pattern.as(IdentifierPatternSyntax.self) else {
+            report(.unsupportedSyntax, at: at, item: "\(wrapper) needs a single var")
+            return
+        }
+        let isOptional = binding.typeAnnotation?.type.is(OptionalTypeSyntax.self) == true
+        if isBinding ? binding.initializer != nil || binding.typeAnnotation == nil : binding.initializer == nil && !isOptional {
+            report(.unsupportedSyntax, at: at, item: isBinding ? "@Binding needs a type and no default" : "@State needs a default value")
+            return
+        }
+        var type: TypeRef = solver.fresh()
+        if let annotation = binding.typeAnnotation?.type {
+            type = (try? resolveType(annotation)) ?? solver.freshPoison()
+        }
+        let name = identifier.identifier.text
+        let isRepeated = structure.fields.contains { field in
+            field.name == name || field.name == "_\(name)" || (field.isStateBox && "_\(field.name)" == name)
+        }
+        if isRepeated {
+            report(.ambiguous, at: at, item: "invalid redeclaration of '\(name)'")
+            return
+        }
+        let field = StructField(name: name, isMutable: false, type: .stateBox(type), hasDefault: !isBinding)
+        field.isStateBox = true
+        field.isPrivate = node.modifiers.contains { $0.name.text == "private" }
+        structure.fields.append(field)
+        if isBinding { return }
+        if let initializer = binding.initializer?.value {
+            pendingFieldDefaults.append(PendingFieldDefault(owner: structure, field: field, value: initializer, isAnnotated: binding.typeAnnotation != nil))
+        } else {
+            field.defaultValue = stateSlot(field, in: structure, defaultValue: Expr(.nilLiteral, type: type, position: at))
+        }
+    }
+
+    func projectedState(_ name: String, at: Int32) throws -> Expr {
+        guard let selfVariable = enclosingSelf(withMember: name), case .structure(let structure) = solver.shallow(selfVariable.type),
+              let index = structure.fields.firstIndex(where: { $0.name == name && $0.isStateBox }) else {
+            throw failure(.unknownName, at: at, item: "$\(name)")
+        }
+        recordUse(of: selfVariable)
+        let base = Expr(.variable(selfVariable), type: selfVariable.type, position: at)
+        return Expr(.field(base, index), type: structure.fields[index].type, position: at)
+    }
+
+    func makeActionInvoker() -> FunctionDecl {
+        let function = FunctionDecl(name: "invokeAction", position: 0)
+        let type = TypeRef.function(parameters: [], result: .void)
+        let closure = Variable(name: "action", isMutable: false, type: type, owner: function)
+        function.parameters = [Parameter(label: nil, variable: closure, defaultValue: nil)]
+        let callee = Expr(.variable(closure), type: type, position: 0)
+        function.body = [.expression(Expr(.closureCall(callee, []), type: .void, position: 0))]
+        allFunctions.append(function)
+        return function
+    }
+
+    func rejectGlobalShadowedByViewMember(_ name: String, at: Int32) throws {
+        if let fieldDefaultOwner, isMember(name, of: fieldDefaultOwner) {
+            throw failure(.ambiguous, at: at, item: "\(name) is a member of \(fieldDefaultOwner.name), so a default cannot call it")
+        }
+        var function: FunctionDecl? = currentFunction
+        while let current = function {
+            if case .structure(let structure)? = current.selfVariable?.type, isViewMember(name, of: structure) {
+                throw failure(.ambiguous, at: at, item: "\(name) means the View member here, not the global", alternative: "rename the global")
+            }
+            function = current.parent
+        }
+    }
+
+    private func isMember(_ name: String, of structure: StructDecl) -> Bool {
+        hasMember(name, on: .structure(structure)) || structure.fields.contains { $0.name == name }
+            || isViewMember(name, of: structure)
+    }
+
+    private func isViewMember(_ name: String, of structure: StructDecl) -> Bool {
+        guard viewStructs[ObjectIdentifier(structure)] != nil else { return false }
+        let isStateStorage = name.hasPrefix("_")
+            && structure.fields.contains { $0.isStateBox && $0.name == String(name.dropFirst()) }
+        let isChartsMember = importsCharts && chartsViewMemberNames.contains(name)
+        return swiftUIViewMemberNames.contains(name) || isChartsMember || isStateStorage || name == "Body"
+    }
+
+    func rejectRecursiveViewHelpers() {
+        let helpers = Set(viewHelpers.map(ObjectIdentifier.init))
+        var calls: [ObjectIdentifier: [FunctionDecl]] = [:]
+        for helper in viewHelpers {
+            var found: [FunctionDecl] = []
+            for statement in helper.body {
+                for expression in statement.expressions {
+                    collectHelperCalls(expression, helpers: helpers, into: &found)
+                }
+            }
+            calls[ObjectIdentifier(helper)] = found
+        }
+        for component in stronglyConnectedHelpers(calls) {
+            let isCycle = component.count > 1 || component.contains { helper in
+                calls[ObjectIdentifier(helper)]?.contains { $0 === helper } == true
+            }
+            guard isCycle else { continue }
+            for helper in component {
+                report(.unsupportedSyntax, at: helper.position, item: "view helper \(helper.name) that reaches itself", alternative: "use a child view struct for recursion")
+            }
+        }
+        rejectButtonsInsideButtonLabels(calls)
+    }
+
+    private func rejectButtonsInsideButtonLabels(_ calls: [ObjectIdentifier: [FunctionDecl]]) {
+        let buttons = Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? [])
+        for (helper, at) in helpersInsideButtons {
+            var seen = Set<ObjectIdentifier>()
+            var pending = [helper]
+            while let next = pending.popLast() {
+                guard seen.insert(ObjectIdentifier(next)).inserted else { continue }
+                if next.body.contains(where: { $0.expressions.contains { buildsView(in: $0, apis: buttons) } }) {
+                    report(.unsupportedSyntax, at: at, item: "Button inside a Button, through view helper \(helper.name)", alternative: "put the buttons side by side")
+                    break
+                }
+                pending.append(contentsOf: calls[ObjectIdentifier(next)] ?? [])
+            }
+        }
+    }
+
+    private func buildsView(in expression: Expr, apis: Set<Int>) -> Bool {
+        if case .view(let api, _) = expression.kind, apis.contains(api) { return true }
+        return expression.children.contains { buildsView(in: $0, apis: apis) }
+    }
+
+    private func stronglyConnectedHelpers(_ calls: [ObjectIdentifier: [FunctionDecl]]) -> [[FunctionDecl]] {
+        var index: [ObjectIdentifier: Int] = [:]
+        var low: [ObjectIdentifier: Int] = [:]
+        var onStack = Set<ObjectIdentifier>()
+        var stack: [FunctionDecl] = []
+        var components: [[FunctionDecl]] = []
+        var counter = 0
+        for root in viewHelpers where index[ObjectIdentifier(root)] == nil {
+            var work: [(FunctionDecl, Int)] = [(root, 0)]
+            while let (current, next) = work.last {
+                let key = ObjectIdentifier(current)
+                if next == 0 {
+                    index[key] = counter
+                    low[key] = counter
+                    counter += 1
+                    stack.append(current)
+                    onStack.insert(key)
+                }
+                let callees = calls[key] ?? []
+                if next < callees.count {
+                    work[work.count - 1].1 += 1
+                    let callee = callees[next]
+                    let calleeKey = ObjectIdentifier(callee)
+                    if index[calleeKey] == nil {
+                        work.append((callee, 0))
+                    } else if onStack.contains(calleeKey) {
+                        low[key] = min(low[key] ?? 0, index[calleeKey] ?? 0)
+                    }
+                    continue
+                }
+                work.removeLast()
+                if let parent = work.last {
+                    let parentKey = ObjectIdentifier(parent.0)
+                    low[parentKey] = min(low[parentKey] ?? 0, low[key] ?? 0)
+                }
+                if low[key] == index[key] {
+                    var component: [FunctionDecl] = []
+                    while let member = stack.popLast() {
+                        onStack.remove(ObjectIdentifier(member))
+                        component.append(member)
+                        if member === current { break }
+                    }
+                    components.append(component)
+                }
+            }
+        }
+        return components
+    }
+
+    private func collectHelperCalls(_ expression: Expr, helpers: Set<ObjectIdentifier>, into found: inout [FunctionDecl]) {
+        if case .call(let function, _) = expression.kind, helpers.contains(ObjectIdentifier(function)) {
+            found.append(function)
+        }
+        for child in expression.children {
+            collectHelperCalls(child, helpers: helpers, into: &found)
+        }
+    }
+
+    func checkViewConformances() {
+        for (identifier, at) in viewStructs {
+            guard let table = members[identifier] else { continue }
+            guard let body = table.computed["body"] else {
+                report(.typeMismatch, at: at, item: "a View needs var body: some View")
+                continue
+            }
+            if body.result == .swiftUIValue(textValueType) {
+                report(.unsupportedSyntax, at: body.position, item: "var body: Text", alternative: "write var body: some View")
+                continue
+            }
+            if (body.result != .view && !solver.isPoisoned(body.result)) || body.isBelowInternalAccess {
+                report(.typeMismatch, at: at, item: "a View needs var body: some View")
+            }
+        }
+    }
+
+    func makeRootView() -> FunctionDecl? {
+        guard let structure = structs[rootViewName], let at = viewStructs[ObjectIdentifier(structure)],
+              let table = members[ObjectIdentifier(structure)] else {
+            return nil
+        }
+        let isCreatable = table.initializers.contains { initializer in
+            !initializer.isPrivate && initializer.parameters.allSatisfy { $0.defaultValue != nil }
+        }
+        guard isCreatable else {
+            report(.wrongArguments, at: at, item: "\(rootViewName) needs an initializer with no arguments")
+            return nil
+        }
+        guard let body = table.computed["body"], body.result == .view else { return nil }
+        let function = FunctionDecl(name: "rootView", position: at)
+        function.result = .view
+        allFunctions.append(function)
+        let setup = FunctionDecl(name: "rootSetup", position: at)
+        allFunctions.append(setup)
+        rootSetup = setup
+        let instance = Variable(name: "rootInstance", isMutable: true, type: .structure(structure), owner: main)
+        instance.isFileScope = true
+        instance.isGlobal = true
+        let reference = Expr(.variable(instance), type: instance.type, position: at)
+        function.body = [.returnValue(Expr(.call(body, [reference]), type: .view, position: at), position: at)]
+        let functionScope = Scope(parent: mainScope)
+        deferredBodies.append(DeferredBody { [unowned self] in
+            withFunctionContext(setup, scope: functionScope) {
+                let start = solver.variableCount
+                defer { finishStatement(typeVariablesFrom: start) }
+                isBuildingView = true
+                defer { isBuildingView = false }
+                if let root = try? structInitializer(structure, CallArguments(items: []), at: at) {
+                    setup.body = [.declare(instance, root)]
+                }
+            }
+        })
+        return function
+    }
+}

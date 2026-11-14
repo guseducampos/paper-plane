@@ -128,7 +128,12 @@ Expression depth 128, view expression depth 128, type depth 32, and 1024 element
 - `ResolveExpressions.swift`: literals, members, operators, optional chains.
 - `ResolveCalls.swift`: calls, overloads, builtins, closures.
 - `ResolvePatterns.swift`: `switch` patterns.
-- `ResolveViews.swift`: `View` conformances, view builders, API matching and the root view.
+- `ResolveViewStructs.swift`: view struct conformances, `@State` and `@Binding` fields, view helper checks and the root view.
+- `ResolveViewBuilders.swift`: view builder bodies, `if` and `switch` branches, declarations in builders, child views and `ForEach`.
+- `ResolveViewCalls.swift`: view expressions, modifiers, shapes, view arguments, the lowered view call and chart content.
+- `ResolveViewOverloads.swift`: scoring and selecting among the generated API overloads, and style unification.
+- `ResolveViewArguments.swift`: classifying and lowering view arguments, ranges, value choices, localized strings and interpolation.
+- `ResolveViewValues.swift`: first-class values such as `Color`, `Font`, `Angle` and `Text`, and the probes that decide them.
 - `ResolveStatics.swift`: static properties and methods, and the lookups that reach them.
 - `ResolveConformances.swift`: the protocols a type may adopt, raw values, `allCases`, and the checks Swift makes on `Equatable`, `Hashable`, `CaseIterable` and `Identifiable`.
 - `ResolveCollections.swift`: higher-order array methods lowered to loops.
