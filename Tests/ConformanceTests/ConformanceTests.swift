@@ -641,7 +641,7 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
     #expect(engineImage == nativeImage, "images differ: swiftc \(nativeImage.count) bytes, engine \(engineImage.count) bytes")
 }
 
-private let maximumSweepDraws = 8000
+private let maximumSweepDraws = 9000
 private let drawsPerValue = 1
 private let drawsPerNumberStyle = 3
 

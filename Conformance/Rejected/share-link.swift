@@ -2,6 +2,6 @@ import SwiftUI
 
 struct ContentView: View {
     var body: some View {
-        ProgressView("Loading")
+        ShareLink(item: "Hello")
     }
 }

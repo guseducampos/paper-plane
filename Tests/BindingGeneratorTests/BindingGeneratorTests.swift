@@ -178,7 +178,7 @@ func availableDeclarationsAreKept(attribute: String) {
     #expect(found.contains { $0.parameters.first?.kind == .unsupportedBuilder })
 }
 
-@Test func aSameTypeExtensionIsCallableOnlyForTextAndImageInitializers() {
+@Test func aSameTypeExtensionIsCallableOnlyWhenItFixesItsGenericsToKnownTypes() {
     let found = entries("""
     public struct Tile<Content> : View where Content : View {
       public init(@ViewBuilder content: () -> Content)
@@ -189,16 +189,65 @@ func availableDeclarationsAreKept(attribute: String) {
     extension Tile where Content == EmptyView {
       public init(empty: String)
     }
+    extension Tile where Content == TileConfiguration.Label {
+      public init(configured: String)
+    }
     public struct Badge<Title, Icon> : View where Title : View, Icon : View {
       public init(@ViewBuilder title: () -> Title, @ViewBuilder icon: () -> Icon)
     }
     extension Badge where Title == Text, Icon == Image {
       public init(_ title: String, systemImage: String)
     }
+    public struct Picked<Selection, Content> : View where Selection : Hashable, Content : View {
+    }
+    extension Picked where Selection == Never {
+      public init(@ViewBuilder content: () -> Content)
+    }
+    extension Picked where Selection == Int {
+      public init(numbered: String, @ViewBuilder content: () -> Content)
+    }
     """)
     let callable = found.filter(\.isCallable).map { "\($0.owner).\($0.name)(\($0.parameters.map { $0.label ?? "_" }.joined(separator: ",")))" }
-    #expect(callable.sorted() == ["Badge.init(_,systemImage)", "Badge.init(title,icon)", "Tile.init(_)", "Tile.init(content)"])
-    #expect(found.contains { $0.parameters.first?.label == "empty" && !$0.isCallable })
+    #expect(callable.sorted() == [
+        "Badge.init(_,systemImage)", "Badge.init(title,icon)", "Picked.init(content)", "Picked.init(numbered,content)",
+        "Tile.init(_)", "Tile.init(content)", "Tile.init(empty)",
+    ])
+    #expect(found.contains { $0.parameters.first?.label == "configured" && !$0.isCallable })
+}
+
+@Test func aConditionalViewConformanceConstrainsTheBuilders() {
+    let found = entries("""
+    public struct Group<Header, Content> {
+    }
+    extension Group : View where Header : View, Content : View {
+    }
+    extension Group {
+      public init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header)
+    }
+    """)
+    #expect(found.first?.parameters.map(\.kind) == [.viewBuilder, .viewBuilder])
+    #expect(found.first?.isCallable == true)
+}
+
+@Test func aBinaryFloatingPointGenericIsADouble() {
+    let found = entries("""
+    public struct Meter : View {
+      public init<V>(value: V?, total: V = 1.0) where V : BinaryFloatingPoint
+      public init<V>(count: V) where V : BinaryInteger
+    }
+    """)
+    #expect(found.first { $0.parameters.first?.label == "value" }?.parameters.map(\.kind) == [.double, .double])
+    #expect(found.first { $0.parameters.first?.label == "value" }?.parameters.first?.isOptional == true)
+    #expect(found.first { $0.parameters.first?.label == "count" }?.isCallable == false)
+}
+
+@Test func shareLinkIsLeftOut() {
+    let found = entries("""
+    public struct ShareLink<Label> : View where Label : View {
+      public init(item: String, @ViewBuilder label: () -> Label)
+    }
+    """)
+    #expect(found.isEmpty)
 }
 
 @Test func hostSurfaceModifiersAreLeftOut() {

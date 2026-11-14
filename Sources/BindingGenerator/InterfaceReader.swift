@@ -93,6 +93,7 @@ private let excludedViewTypes: Set<String> = [
     "RenameButton",
     "SecureField",
     "SettingsLink",
+    "ShareLink",
     "VSplitView",
 ]
 private let excludedModifierPrefixes = [
@@ -144,7 +145,7 @@ private func flattenedMembers(_ block: MemberBlockSyntax) -> [DeclSyntax] {
     }
 }
 
-private let concreteTextOrImage: Set<String> = ["Text", "Image"]
+private let fixingSameTypes: Set<String> = ["Text", "Image", "EmptyView", "Never", "Int"]
 
 private func trimmed(_ node: some SyntaxProtocol) -> String {
     node.trimmedDescription
@@ -258,7 +259,8 @@ private func kind(of type: String, attributes: String, context: GenericContext) 
         return (result == "Void" || result == "()" ? .action : .unsupportedConcrete, false)
     }
     if context.isGeneric(type) {
-        return (context.requires(type, "StringProtocol") ? .string : .unsupportedGeneric, false)
+        if context.requires(type, "StringProtocol") { return (.string, false) }
+        return (context.requires(type, "BinaryFloatingPoint") ? .double : .unsupportedGeneric, false)
     }
     if let group = plottableGroup(of: type, context: context) {
         return (group.isEmpty ? .unsupportedGeneric : .plottable, false)
@@ -487,6 +489,9 @@ public struct InterfaceReader {
             let names = node.genericParameterClause?.parameters.map(\.name.text) ?? []
             viewTypes[node.name.text] = ViewType(genericParameters: names, constraints: context)
         }
+        for node in pendingExtensions where inherits(node.inheritanceClause, "View") {
+            viewTypes[trimmed(node.extendedType)]?.constraints.add(node.genericWhereClause)
+        }
     }
 
     private mutating func findChartContentTypes() {
@@ -528,9 +533,9 @@ public struct InterfaceReader {
                 if case .conformanceRequirement = requirement.requirement { return false }
                 return true
             }
-            let fixesOnlyTextAndImage = sameTypeRequirements.allSatisfy { requirement in
+            let fixesGenerics = sameTypeRequirements.allSatisfy { requirement in
                 guard case .sameTypeRequirement(let sameType) = requirement.requirement else { return false }
-                return concreteTextOrImage.contains(trimmed(sameType.rightType))
+                return fixingSameTypes.contains(trimmed(sameType.rightType))
             }
             let isClassicTextLabel = sameTypeRequirements.count == 1
                 && sameTypeRequirements.first.map { trimmed($0.requirement).replacingOccurrences(of: " ", with: "") } == "Label==Text"
@@ -547,7 +552,7 @@ public struct InterfaceReader {
                 collectMembers(flattenedMembers(node.memberBlock), owner: owner, context: context, module: module)
             }
             if !sameTypeRequirements.isEmpty, !isClassicTextLabel {
-                for index in firstNew..<entries.count where !fixesOnlyTextAndImage || !entries[index].isInitializer {
+                for index in firstNew..<entries.count where !fixesGenerics || !entries[index].isInitializer {
                     entries[index].isUnderSameTypeRequirement = true
                 }
             }
