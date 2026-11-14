@@ -2664,3 +2664,86 @@ func listOverDataNamesListInEveryDiagnostic(view: String, item: String) {
     #expect(trap.reason.contains("view tree is too large"))
     #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
 }
+
+@Test func aColorChainFromAVariableCountsTowardTheViewDepthLimit() {
+    let chain = String(repeating: ".opacity(1)", count: 120)
+    let padding = String(repeating: ".padding()", count: 12)
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        let tint: Color = .blue
+
+        var body: some View {
+            Text("A")
+                .foregroundColor(tint\(chain))
+                \(padding)
+        }
+    }
+    """
+    guard case .rejected(let diagnostics) = compileProgram(source: source) else {
+        Issue.record("expected the view depth limit")
+        return
+    }
+    #expect(diagnostics.contains { $0.item == "view expression is nested too deeply" })
+}
+
+@Test func anUnknownColorMethodIsReportedByName() {
+    let source = """
+    import SwiftUI
+
+    let tint: Color = .blue
+    let lighter = tint.lighter(by: 2)
+    """
+    guard case .rejected(let diagnostics) = compileProgram(source: source) else {
+        Issue.record("expected a rejection")
+        return
+    }
+    #expect(diagnostics.map(\.item) == ["Color.lighter"])
+}
+
+@Test func printingAnArrayOfColorsGivesNoFieldAdvice() {
+    let source = """
+    import SwiftUI
+
+    let palette: [Color] = [.red]
+    print(palette)
+    """
+    guard case .rejected(let diagnostics) = compileProgram(source: source) else {
+        Issue.record("expected a rejection")
+        return
+    }
+    #expect(diagnostics.map(\.item) == ["printing [Color]"])
+    #expect(diagnostics.allSatisfy { $0.alternative == nil })
+}
+
+@Test func nestedOpacityModifiersResolveQuickly() {
+    var view = "Text(\"x\")"
+    for _ in 0..<40 {
+        view = "Row(title: \"r\") { }.opacity(0.9).overlay { \(view) }"
+    }
+    let source = """
+    import SwiftUI
+
+    struct Row: View {
+        let title: String
+        let action: () -> Void
+
+        var body: some View {
+            Text(title)
+        }
+    }
+
+    struct ContentView: View {
+        var body: some View {
+            \(view)
+        }
+    }
+    """
+    let start = ContinuousClock.now
+    guard case .compiled = compileProgram(source: source) else {
+        Issue.record("the nested views were rejected")
+        return
+    }
+    #expect(ContinuousClock.now - start < .seconds(1))
+}

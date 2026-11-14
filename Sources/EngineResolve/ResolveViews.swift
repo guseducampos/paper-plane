@@ -1044,6 +1044,9 @@ extension Resolver {
     }
 
     func firstClassValueMethod(_ member: MemberAccessExprSyntax, receiver: Expr, type: String) throws -> Expr {
+        guard viewDepth + methodChainLength(member) <= maximumViewDepth else {
+            throw failure(.unsupportedSyntax, at: position(of: member), item: "view expression is nested too deeply")
+        }
         let name = member.declName.baseName.text
         let item = "\(type).\(name) arguments"
         guard let call = member.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == ExprSyntax(member).id else {
@@ -1078,6 +1081,16 @@ extension Resolver {
         case nil:
             return nil
         }
+    }
+
+    private func methodChainLength(_ member: MemberAccessExprSyntax) -> Int {
+        var length = 1
+        var current = member.base
+        while let call = current?.as(FunctionCallExprSyntax.self), let callee = call.calledExpression.as(MemberAccessExprSyntax.self) {
+            length += 1
+            current = callee.base
+        }
+        return length
     }
 
     private func isColorMethodCall(_ syntax: ExprSyntax) -> Bool {
