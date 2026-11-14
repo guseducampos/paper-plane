@@ -1052,6 +1052,31 @@ struct MainThreadTests {
         #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
+    @Test func aBatchQueuedInTheSameTurnSharesTheSlice() async throws {
+        let running = try #require(session(spinningProgram))
+        let short = try #require(actionIDs(running.outcome).dropFirst().first)
+        let batch = Array(repeating: ProgramEvent.action(short), count: 20)
+        _ = await running.handle(batch, slice: .seconds(10))
+        var fastest = Duration.seconds(10)
+        for _ in 0..<3 {
+            try await Task.sleep(for: .milliseconds(20))
+            let start = ContinuousClock.now
+            _ = await running.handle(batch, slice: .seconds(10))
+            fastest = min(fastest, ContinuousClock.now - start)
+        }
+        let slice = fastest * 3 / 2
+        try await Task.sleep(for: .milliseconds(50))
+        _ = await running.handle(batch, slice: slice)
+        let marker = MainThreadGaps()
+        let second = Task { @MainActor in
+            _ = await running.handle(batch, slice: slice)
+            return marker.isFinished
+        }
+        Task { @MainActor in marker.isFinished = true }
+        #expect(await second.value, "the second batch took a slice of its own without resting")
+        #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
     @Test func eventsAreHandledInOrderWithOneRebuild() async throws {
         let program = """
         import SwiftUI

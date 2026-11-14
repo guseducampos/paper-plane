@@ -136,14 +136,34 @@ private let sliceRestMilliseconds = 1
 private let closedTrap = RuntimeTrap(reason: "the session was closed", line: 0)
 
 @MainActor
-private final class RunLoopTurn {
+private final class MainThreadIdle {
     var hasPassed = true
+    private var generation = 0
+    private var sleepStart: ContinuousClock.Instant?
 
     nonisolated init() {}
 
     func awaitNext() {
         hasPassed = false
-        Task { @MainActor in self.hasPassed = true }
+        generation += 1
+        sleepStart = nil
+        let awaited = generation
+        let activities = CFRunLoopActivity.beforeWaiting.rawValue | CFRunLoopActivity.afterWaiting.rawValue
+        let observer = CFRunLoopObserverCreateWithHandler(nil, activities, true, 0) { [weak self] observer, activity in
+            MainActor.assumeIsolated {
+                guard let self, self.generation == awaited else {
+                    CFRunLoopObserverInvalidate(observer)
+                    return
+                }
+                if activity == .beforeWaiting {
+                    self.sleepStart = .now
+                } else if let start = self.sleepStart, ContinuousClock.now - start >= .milliseconds(sliceRestMilliseconds) {
+                    self.hasPassed = true
+                    CFRunLoopObserverInvalidate(observer)
+                }
+            }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
     }
 }
 
@@ -156,7 +176,7 @@ public final class ProgramSession {
     private var isHandling = false
     private var isClosed = false
     private var sliceStart = ContinuousClock.now
-    private let turnAfterBatch = RunLoopTurn()
+    private let idleAfterBatch = MainThreadIdle()
 
     public init(
         _ compiled: CompiledProgram,
@@ -211,8 +231,8 @@ public final class ProgramSession {
     }
 
     @MainActor
-    private func restartSliceAfterARunLoopTurn() {
-        guard turnAfterBatch.hasPassed else { return }
+    private func restartSliceAfterIdleTime() {
+        guard idleAfterBatch.hasPassed else { return }
         sliceStart = ContinuousClock.now
     }
 
@@ -235,7 +255,7 @@ public final class ProgramSession {
     public func handle(_ events: [ProgramEvent], slice: Duration = defaultSlice) async -> ViewOutcome {
         guard case .rendered = outcome, !isHandling, !isClosed else { return outcome }
         isHandling = true
-        restartSliceAfterARunLoopTurn()
+        restartSliceAfterIdleTime()
         defer { finishHandling() }
         var changed = false
         for event in events {
@@ -273,7 +293,7 @@ public final class ProgramSession {
 
     @MainActor
     private func finishHandling() {
-        turnAfterBatch.awaitNext()
+        idleAfterBatch.awaitNext()
         isHandling = false
         if isClosed {
             machine.releaseAllValues()
