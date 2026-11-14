@@ -41,6 +41,7 @@ extension Resolver {
                 }
                 if conformsToIdentifiable {
                     identifiableStructs[ObjectIdentifier(structure)] = position(of: node)
+                    identifiableAccess[ObjectIdentifier(structure)] = accessRank(node.modifiers)
                 }
                 members[ObjectIdentifier(structure)] = NominalMembers()
             } else if let node = declaration.as(EnumDeclSyntax.self) {
@@ -142,7 +143,7 @@ extension Resolver {
                     hasDefault: initializer != nil || hasImplicitNil
                 )
                 field.isPrivate = hasModifier("private", node.modifiers)
-                field.isBelowInternalAccess = field.isPrivate || hasModifier("fileprivate", node.modifiers)
+                field.accessRank = accessRank(node.modifiers)
                 structure.fields.append(field)
                 if let initializer {
                     pendingFieldDefaults.append(PendingFieldDefault(owner: structure, field: field, value: initializer))
@@ -307,6 +308,12 @@ extension Resolver {
                 report(.unsupportedSyntax, at: position(of: modifier), item: "modifier '\(text(of: modifier))'")
             }
         }
+    }
+
+    func accessRank(_ modifiers: DeclModifierListSyntax) -> AccessRank {
+        if hasModifier("public", modifiers) { return .public }
+        if hasModifier("private", modifiers) || hasModifier("fileprivate", modifiers) { return .fileprivate }
+        return .internal
     }
 
     private func hasModifier(_ name: String, _ modifiers: DeclModifierListSyntax) -> Bool {

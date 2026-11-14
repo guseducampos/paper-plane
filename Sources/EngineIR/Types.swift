@@ -22,6 +22,16 @@ public indirect enum TypeRef: Hashable {
     case stateBox(TypeRef)
 }
 
+public enum AccessRank: Int, Comparable, Sendable {
+    case `fileprivate` = 1
+    case `internal` = 2
+    case `public` = 3
+
+    public static func < (lhs: AccessRank, rhs: AccessRank) -> Bool {
+        lhs.rawValue < rhs.rawValue
+    }
+}
+
 public final class StructField {
     public let name: String
     public let isMutable: Bool
@@ -29,7 +39,7 @@ public final class StructField {
     public let hasDefault: Bool
     public var defaultValue: Expr?
     public var isPrivate = false
-    public var isBelowInternalAccess = false
+    public var accessRank = AccessRank.internal
     public var isStateBox = false
 
     public init(name: String, isMutable: Bool, type: TypeRef, hasDefault: Bool) {

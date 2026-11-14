@@ -3058,5 +3058,17 @@
     "code": "typeMismatch",
     "line": 3,
     "swiftcAccepts": false
+  },
+  {
+    "file": "public-identifiable-with-an-internal-id.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "foreach-over-enum-values-without-an-id.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": false
   }
 ]

@@ -48,8 +48,9 @@ extension Resolver {
                 }
                 continue
             }
-            if field.isBelowInternalAccess {
-                report(.typeMismatch, at: at, item: "property 'id' must be declared internal to satisfy 'Identifiable'")
+            let required = identifiableAccess[ObjectIdentifier(structure)] ?? .internal
+            if field.accessRank < required {
+                report(.typeMismatch, at: at, item: "property 'id' must be declared \(required) to satisfy 'Identifiable'")
             }
             let type = solver.shallow(field.type)
             if type != .int, type != .string, !solver.isPoisoned(field.type) {
@@ -735,9 +736,9 @@ extension Resolver {
         if let idArgument, idArgument.label?.text != "id" {
             throw failure(.unsupportedSyntax, at: at, item: "\(name) argument \(idArgument.label?.text ?? "_")")
         }
-        let parameter = try forEachParameter(content, at: at)
+        let parameter = try forEachParameter(content, name: name, at: at)
         let firstVariable = solver.variableCount
-        let (source, elementType, isConstantRange) = try forEachSource(data.expression, at: at)
+        let (source, elementType, isConstantRange) = try forEachSource(data.expression, name: name, at: at)
         if solver.isLiteralVariable(elementType) {
             solver.applyLiteralDefaults(from: firstVariable)
         }
@@ -748,7 +749,7 @@ extension Resolver {
             }
             let id: Expr
             if let idArgument {
-                id = try forEachID(idArgument.expression, element: element, at: at)
+                id = try forEachID(idArgument.expression, element: element, name: name, at: at)
             } else if isConstantRange {
                 id = Expr(.variable(element), type: .int, position: at)
             } else if let identifiable = try identifiableID(of: element, at: at) {
@@ -757,7 +758,7 @@ extension Resolver {
                 throw failure(.unsupportedSyntax, at: at, item: "\(name) without id:", alternative: missingIDAlternative(elementType))
             }
             if hasBuilderDeclarations(content.statements) {
-                throw failure(.unsupportedSyntax, at: at, item: "declaration in ForEach content", alternative: "compute the value in a view helper or the row's child view")
+                throw failure(.unsupportedSyntax, at: at, item: "declaration in \(name) content", alternative: "compute the value in a view helper or the row's child view")
             }
             let body = try viewBuilderChildren(content.statements)
             return Expr(.forEachViews(element: element, source: source, id: id, body: body), type: .view, position: at)
@@ -776,22 +777,22 @@ extension Resolver {
         return Expr(.view(api: api.id, arguments: [childrenList([rows], at: at)]), type: .view, position: at)
     }
 
-    private func forEachParameter(_ content: ClosureExprSyntax, at: Int32) throws -> String? {
+    private func forEachParameter(_ content: ClosureExprSyntax, name owner: String, at: Int32) throws -> String? {
         guard let signature = content.signature else {
-            throw failure(.unsupportedSyntax, at: at, item: "ForEach content without a named parameter", alternative: "write { item in ... }")
+            throw failure(.unsupportedSyntax, at: at, item: "\(owner) content without a named parameter", alternative: "write { item in ... }")
         }
         guard signature.attributes.isEmpty, signature.capture == nil, signature.effectSpecifiers == nil, signature.returnClause == nil,
               case .simpleInput(let names)? = signature.parameterClause, names.count == 1, let name = names.first else {
-            throw failure(.unsupportedSyntax, at: at, item: "ForEach content signature \(text(of: signature))", alternative: "write { item in ... }")
+            throw failure(.unsupportedSyntax, at: at, item: "\(owner) content signature \(text(of: signature))", alternative: "write { item in ... }")
         }
         switch name.name.tokenKind {
         case .identifier(let text): return text
         case .wildcard: return nil
-        default: throw failure(.unsupportedSyntax, at: at, item: "ForEach parameter \(text(of: name))", alternative: "write { item in ... }")
+        default: throw failure(.unsupportedSyntax, at: at, item: "\(owner) parameter \(text(of: name))", alternative: "write { item in ... }")
         }
     }
 
-    private func forEachSource(_ syntax: ExprSyntax, at: Int32) throws -> (ForEachSource, TypeRef, Bool) {
+    private func forEachSource(_ syntax: ExprSyntax, name owner: String, at: Int32) throws -> (ForEachSource, TypeRef, Bool) {
         if let range = try rangeBounds(syntax) {
             let lower = try coerceResolved(range.lower, to: .int, at: at)
             let upper = try coerceResolved(range.upper, to: .int, at: at)
@@ -802,7 +803,7 @@ extension Resolver {
            member.declName.argumentNames == nil, let baseSyntax = member.base {
             let base = try expression(baseSyntax)
             guard case .array = solver.shallow(base.type) else {
-                throw failure(.unsupportedType, at: at, item: "ForEach over \(text(of: syntax))")
+                throw failure(.unsupportedType, at: at, item: "\(owner) over \(text(of: syntax))")
             }
             let zero = Expr(.integerLiteral(0, 0), type: .int, position: at)
             let count = Expr(.builtin(.arrayCount, [base]), type: .int, position: at)
@@ -811,7 +812,7 @@ extension Resolver {
         let collection = try expression(syntax)
         guard case .array(let element) = solver.shallow(collection.type) else {
             if solver.isPoisoned(collection.type) { throw ResolveAbort() }
-            throw failure(.unsupportedSyntax, at: at, item: "ForEach over \(solver.describe(collection.type))", alternative: "pass an array or a range")
+            throw failure(.unsupportedSyntax, at: at, item: "\(owner) over \(solver.describe(collection.type))", alternative: "pass an array or a range")
         }
         return (.array(collection), element, false)
     }
@@ -828,12 +829,12 @@ extension Resolver {
         return false
     }
 
-    private func forEachID(_ syntax: ExprSyntax, element: Variable, at: Int32) throws -> Expr {
+    private func forEachID(_ syntax: ExprSyntax, element: Variable, name owner: String, at: Int32) throws -> Expr {
         guard let path = syntax.as(KeyPathExprSyntax.self), path.root == nil, path.components.count == 1,
               let component = path.components.first, path.components.first?.period != nil,
               case .property(let property) = component.component, property.declName.argumentNames == nil,
               property.genericArgumentClause == nil else {
-            throw failure(.unsupportedSyntax, at: at, item: "ForEach id \(text(of: syntax))", alternative: "use id: \\.self or id: \\.field")
+            throw failure(.unsupportedSyntax, at: at, item: "\(owner) id \(text(of: syntax))", alternative: "use id: \\.self or id: \\.field")
         }
         let base = Expr(.variable(element), type: element.type, position: at)
         let name = property.declName.baseName.text
@@ -845,13 +846,13 @@ extension Resolver {
             try requireAccess(isPrivate: structure.fields[index].isPrivate, in: element.type, name, at: at)
             id = Expr(.field(base, index), type: structure.fields[index].type, position: at)
         } else if hasMember(name, on: element.type) || !isProgramType(element.type) {
-            throw failure(.unsupportedSyntax, at: at, item: "ForEach id \\.\(name), which is not a stored field", alternative: "use id: \\.self or a stored field")
+            throw failure(.unsupportedSyntax, at: at, item: "\(owner) id \\.\(name), which is not a stored field", alternative: "use id: \\.self or a stored field")
         } else {
             throw failure(.unknownName, at: at, item: "\\.\(name) on \(solver.describe(element.type))")
         }
         let type = solver.shallow(id.type)
         guard type == .int || type == .string else {
-            throw failure(.unsupportedType, at: at, item: "ForEach id of type \(solver.describe(id.type))", alternative: "use an Int or String id")
+            throw failure(.unsupportedType, at: at, item: "\(owner) id of type \(solver.describe(id.type))", alternative: "use an Int or String id")
         }
         return id
     }

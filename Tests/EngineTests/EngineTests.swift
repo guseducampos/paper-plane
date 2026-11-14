@@ -2556,3 +2556,57 @@ func numberControlArgumentsBeyondTheLimitTrapOnTheFirstRender(declaration: Strin
     #expect(diagnostics.contains { $0.item == "buttonStyle arguments" })
     #expect(!diagnostics.contains { $0.item.hasPrefix("style ") })
 }
+
+@Test(arguments: [
+    ("struct Item: Identifiable {\n    let name: Int\n}", "Item(name: 1)"),
+    ("struct Item: Identifiable {\n    let id: Double\n}", "Item(id: 1)"),
+])
+func aFailedIdentifiableConformanceGivesOneDiagnosticForEach(declaration: String, value: String) {
+    let source = """
+    import SwiftUI
+
+    \(declaration)
+
+    struct ContentView: View {
+        let items = [\(value)]
+
+        var body: some View {
+            ForEach(items) { item in
+                Text("a")
+            }
+        }
+    }
+    """
+    guard case .rejected(let diagnostics) = compileProgram(source: source) else {
+        Issue.record("expected a rejection")
+        return
+    }
+    #expect(diagnostics.count == 1)
+    #expect(diagnostics.first?.line == 3)
+}
+
+@Test(arguments: [
+    ("struct Item {\n    let id: Int\n}", "[Item(id: 1)]", "add id: \\.field, or make the type Identifiable"),
+    ("enum Shade {\n    case light\n}", "[Shade.light]", "loop over the indices: ForEach(values.indices, id: \\.self)"),
+    ("struct Unused {}", "[1.5]", "add id: \\.self"),
+])
+func forEachWithoutAnIDSuggestsAFixForTheElementType(declaration: String, items: String, alternative: String) {
+    let source = """
+    import SwiftUI
+
+    \(declaration)
+
+    struct ContentView: View {
+        var body: some View {
+            List(\(items)) { item in
+                Text("a")
+            }
+        }
+    }
+    """
+    guard case .rejected(let diagnostics) = compileProgram(source: source) else {
+        Issue.record("expected a rejection")
+        return
+    }
+    #expect(diagnostics.contains { $0.item == "List without id:" && $0.alternative == alternative })
+}
