@@ -2587,7 +2587,7 @@ func aFailedIdentifiableConformanceGivesOneDiagnosticForEach(declaration: String
 
 @Test(arguments: [
     ("struct Item {\n    let id: Int\n}", "[Item(id: 1)]", "add id: \\.field, or make the type Identifiable"),
-    ("enum Shade {\n    case light\n}", "[Shade.light]", "loop over the indices: ForEach(values.indices, id: \\.self)"),
+    ("enum Shade {\n    case light\n}", "[Shade.light]", "loop over the indices: List(values.indices, id: \\.self)"),
     ("struct Unused {}", "[1.5]", "add id: \\.self"),
 ])
 func forEachWithoutAnIDSuggestsAFixForTheElementType(declaration: String, items: String, alternative: String) {
@@ -2609,4 +2609,27 @@ func forEachWithoutAnIDSuggestsAFixForTheElementType(declaration: String, items:
         return
     }
     #expect(diagnostics.contains { $0.item == "List without id:" && $0.alternative == alternative })
+}
+
+@Test(arguments: [
+    ("List([1, 2], foo: 1) { item in Text(\"a\") }", "List argument foo"),
+    ("List([1, 2], id: \\.self) { a, b in Text(\"a\") }", "List content signature a, b in"),
+    ("List([\"a\"], id: \\.count.bitWidth) { item in Text(item) }", "List id \\.count.bitWidth"),
+    ("List(5, id: \\.self) { item in Text(\"a\") }", "List over integer literal"),
+])
+func listOverDataNamesListInEveryDiagnostic(view: String, item: String) {
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        var body: some View {
+            \(view)
+        }
+    }
+    """
+    guard case .rejected(let diagnostics) = compileProgram(source: source) else {
+        Issue.record("expected a rejection")
+        return
+    }
+    #expect(diagnostics.contains { $0.item == item }, "\(diagnostics.map(\.item))")
 }

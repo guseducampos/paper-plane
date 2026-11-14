@@ -702,10 +702,10 @@ extension Resolver {
         return (try view(api, receiver: nil, values, at: at), name)
     }
 
-    private func missingIDAlternative(_ type: TypeRef) -> String {
+    private func missingIDAlternative(_ type: TypeRef, name: String) -> String {
         switch solver.shallow(type) {
         case .structure: "add id: \\.field, or make the type Identifiable"
-        case .enumeration: "loop over the indices: ForEach(values.indices, id: \\.self)"
+        case .enumeration: "loop over the indices: \(name)(values.indices, id: \\.self)"
         default: "add id: \\.self"
         }
     }
@@ -755,7 +755,7 @@ extension Resolver {
             } else if let identifiable = try identifiableID(of: element, at: at) {
                 id = identifiable
             } else {
-                throw failure(.unsupportedSyntax, at: at, item: "\(name) without id:", alternative: missingIDAlternative(elementType))
+                throw failure(.unsupportedSyntax, at: at, item: "\(name) without id:", alternative: missingIDAlternative(elementType, name: name))
             }
             if hasBuilderDeclarations(content.statements) {
                 throw failure(.unsupportedSyntax, at: at, item: "declaration in \(name) content", alternative: "compute the value in a view helper or the row's child view")

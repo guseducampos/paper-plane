@@ -84,6 +84,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - `nil` as a branch of a ternary, as in `flag ? "a" : nil`.
 - An optional annotation on an optional binding, as in `if let y: Double? = [3].first`, where Swift promotes the value to a double optional.
 - `Identifiable` combined with other conformances, as in `struct Item: Identifiable, Hashable`, and `Identifiable` enums.
+- A stored property whose type is less visible than the property, such as an internal `let items: [Item]` of a `fileprivate struct Item`, is accepted, though Swift requires the property to be no more visible than its type.
 - A `public` view struct whose `body` is internal is accepted, though Swift requires `body` to be public.
 - `ForEach` with `$0`, over bindings such as `ForEach($items)`, with ids other than `Int` or `String`, with a key path longer than one step, over a non-literal range without `id:`, and `onDelete` or `onMove`.
 - Interpolating an enum or struct value into `Text`, as in `Text("\(plan)")`, because the engine cannot describe those types yet.

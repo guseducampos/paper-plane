@@ -41,7 +41,7 @@ extension Resolver {
                 }
                 if conformsToIdentifiable {
                     identifiableStructs[ObjectIdentifier(structure)] = position(of: node)
-                    identifiableAccess[ObjectIdentifier(structure)] = accessRank(node.modifiers)
+                    identifiableAccess[ObjectIdentifier(structure)] = topLevelAccessRank(node.modifiers)
                 }
                 members[ObjectIdentifier(structure)] = NominalMembers()
             } else if let node = declaration.as(EnumDeclSyntax.self) {
@@ -312,8 +312,13 @@ extension Resolver {
 
     func accessRank(_ modifiers: DeclModifierListSyntax) -> AccessRank {
         if hasModifier("public", modifiers) { return .public }
-        if hasModifier("private", modifiers) || hasModifier("fileprivate", modifiers) { return .fileprivate }
+        if hasModifier("private", modifiers) { return .private }
+        if hasModifier("fileprivate", modifiers) { return .fileprivate }
         return .internal
+    }
+
+    private func topLevelAccessRank(_ modifiers: DeclModifierListSyntax) -> AccessRank {
+        max(accessRank(modifiers), .fileprivate)
     }
 
     private func hasModifier(_ name: String, _ modifiers: DeclModifierListSyntax) -> Bool {

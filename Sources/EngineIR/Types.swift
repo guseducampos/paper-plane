@@ -23,6 +23,7 @@ public indirect enum TypeRef: Hashable {
 }
 
 public enum AccessRank: Int, Comparable, Sendable {
+    case `private` = 0
     case `fileprivate` = 1
     case `internal` = 2
     case `public` = 3
