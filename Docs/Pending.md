@@ -13,6 +13,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Most callable generated APIs have no rendered program.
 - `AnyView`'s effect on SwiftUI identity is untested below the root view.
 - Interactive tests cannot drag a `Slider` or click a `Stepper`, so number bindings are covered by engine tests of the write path and by rendered programs, not by `swiftc` comparisons after a step.
+- Interactive clicks do not reach controls inside a `List`, so row identity in `List(items)` is covered only by its shared `ForEach` path.
 - Interactive tests type only plain characters. Return, arrow keys, paste and input methods are not exercised.
 - Interactive toggle clicks assume the default checkbox style, 7 points from the leading edge, and a control scrolled out of the window cannot be clicked.
 - In `swiftc` interactive builds, controls are numbered by when their body first runs, so steps cannot follow a control that replaces another, such as a button swapped by an `if`. Numbering both builds by layout order would lift this.

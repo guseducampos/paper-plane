@@ -3052,5 +3052,11 @@
     "code": "unsupportedSyntax",
     "line": 11,
     "swiftcAccepts": false
+  },
+  {
+    "file": "identifiable-with-a-fileprivate-id.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
   }
 ]

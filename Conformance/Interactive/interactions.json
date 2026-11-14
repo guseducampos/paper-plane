@@ -436,5 +436,13 @@
       0,
       1
     ]
+  },
+  {
+    "file": "identifiable-row-state-follows-the-id-in-foreach.swift",
+    "steps": [
+      1,
+      1,
+      0
+    ]
   }
 ]

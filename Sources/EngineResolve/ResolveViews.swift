@@ -48,8 +48,8 @@ extension Resolver {
                 }
                 continue
             }
-            if field.isPrivate {
-                report(.typeMismatch, at: at, item: "property 'id' must not be private to satisfy 'Identifiable'")
+            if field.isBelowInternalAccess {
+                report(.typeMismatch, at: at, item: "property 'id' must be declared internal to satisfy 'Identifiable'")
             }
             let type = solver.shallow(field.type)
             if type != .int, type != .string, !solver.isPoisoned(field.type) {
@@ -58,10 +58,13 @@ extension Resolver {
         }
     }
 
-    func identifiableID(of element: Variable, at: Int32) -> Expr? {
-        guard case .structure(let structure) = solver.shallow(element.type), identifiableStructs[ObjectIdentifier(structure)] != nil,
-              let index = structure.fields.firstIndex(where: { $0.name == "id" && !$0.isStateBox }) else {
+    func identifiableID(of element: Variable, at: Int32) throws -> Expr? {
+        guard case .structure(let structure) = solver.shallow(element.type), identifiableStructs[ObjectIdentifier(structure)] != nil else {
             return nil
+        }
+        guard let index = structure.fields.firstIndex(where: { $0.name == "id" && !$0.isStateBox }),
+              [.int, .string].contains(solver.shallow(structure.fields[index].type)) else {
+            throw ResolveAbort()
         }
         let base = Expr(.variable(element), type: element.type, position: at)
         return Expr(.field(base, index), type: structure.fields[index].type, position: at)
@@ -698,7 +701,15 @@ extension Resolver {
         return (try view(api, receiver: nil, values, at: at), name)
     }
 
-    private func forEachView(_ call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
+    private func missingIDAlternative(_ type: TypeRef) -> String {
+        switch solver.shallow(type) {
+        case .structure: "add id: \\.field, or make the type Identifiable"
+        case .enumeration: "loop over the indices: ForEach(values.indices, id: \\.self)"
+        default: "add id: \\.self"
+        }
+    }
+
+    private func forEachView(_ call: FunctionCallExprSyntax, name: String = "ForEach", at: Int32) throws -> Expr {
         viewDepth += 1
         defer { viewDepth -= 1 }
         guard viewDepth <= maximumViewDepth else {
@@ -715,14 +726,14 @@ extension Resolver {
             arguments.removeLast()
         }
         guard let content else {
-            throw failure(.unsupportedSyntax, at: at, item: "ForEach without a content closure")
+            throw failure(.unsupportedSyntax, at: at, item: "\(name) without a content closure")
         }
         guard let data = arguments.first, data.label == nil, arguments.count <= 2 else {
-            throw failure(.unsupportedSyntax, at: at, item: "ForEach arguments", alternative: "write ForEach(items, id: \\.self) { item in ... }")
+            throw failure(.unsupportedSyntax, at: at, item: "\(name) arguments", alternative: "write \(name)(items, id: \\.self) { item in ... }")
         }
         let idArgument = arguments.dropFirst().first
         if let idArgument, idArgument.label?.text != "id" {
-            throw failure(.unsupportedSyntax, at: at, item: "ForEach argument \(idArgument.label?.text ?? "_")")
+            throw failure(.unsupportedSyntax, at: at, item: "\(name) argument \(idArgument.label?.text ?? "_")")
         }
         let parameter = try forEachParameter(content, at: at)
         let firstVariable = solver.variableCount
@@ -740,11 +751,10 @@ extension Resolver {
                 id = try forEachID(idArgument.expression, element: element, at: at)
             } else if isConstantRange {
                 id = Expr(.variable(element), type: .int, position: at)
-            } else if let identifiable = identifiableID(of: element, at: at) {
+            } else if let identifiable = try identifiableID(of: element, at: at) {
                 id = identifiable
             } else {
-                let alternative = isProgramType(elementType) ? "add id: \\.field, or make the type Identifiable" : "add id: \\.self"
-                throw failure(.unsupportedSyntax, at: at, item: "ForEach without id:", alternative: alternative)
+                throw failure(.unsupportedSyntax, at: at, item: "\(name) without id:", alternative: missingIDAlternative(elementType))
             }
             if hasBuilderDeclarations(content.statements) {
                 throw failure(.unsupportedSyntax, at: at, item: "declaration in ForEach content", alternative: "compute the value in a view helper or the row's child view")
@@ -762,7 +772,7 @@ extension Resolver {
         }
         viewDepth += 1
         defer { viewDepth -= 1 }
-        let rows = try forEachView(call, at: at)
+        let rows = try forEachView(call, name: "List", at: at)
         return Expr(.view(api: api.id, arguments: [childrenList([rows], at: at)]), type: .view, position: at)
     }
 

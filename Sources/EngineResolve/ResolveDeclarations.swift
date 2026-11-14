@@ -142,6 +142,7 @@ extension Resolver {
                     hasDefault: initializer != nil || hasImplicitNil
                 )
                 field.isPrivate = hasModifier("private", node.modifiers)
+                field.isBelowInternalAccess = field.isPrivate || hasModifier("fileprivate", node.modifiers)
                 structure.fields.append(field)
                 if let initializer {
                     pendingFieldDefaults.append(PendingFieldDefault(owner: structure, field: field, value: initializer))
