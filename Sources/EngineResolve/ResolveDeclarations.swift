@@ -733,7 +733,7 @@ extension Resolver {
         position at: Int32,
         implicitReturn: Bool
     ) -> [Stmt] {
-        if implicitReturn, syntax.count == 1, let item = syntax.first, case .expr(let value) = item.item, !isAssignment(value) {
+        if implicitReturn, syntax.count == 1, let value = singleBranchValue(syntax), isImplicitReturnValue(value, result: result) {
             let start = solver.variableCount
             defer { finishStatement(typeVariablesFrom: start) }
             do {
@@ -751,6 +751,19 @@ extension Resolver {
             report(.missingReturn, at: endPosition(of: syntax, fallback: at), item: "missing return in function")
         }
         return body
+    }
+
+    private func isImplicitReturnValue(_ value: ExprSyntax, result: TypeRef) -> Bool {
+        guard value.is(IfExprSyntax.self) || value.is(SwitchExprSyntax.self) else {
+            return syntaxFirstItemIsExpression(value)
+        }
+        return solver.shallow(result) != .void && isValueForm(value)
+    }
+
+    private func syntaxFirstItemIsExpression(_ value: ExprSyntax) -> Bool {
+        guard let item = value.parent?.as(CodeBlockItemSyntax.self) else { return false }
+        if case .expr = item.item { return true }
+        return false
     }
 
     private func endPosition(of syntax: CodeBlockItemListSyntax, fallback: Int32) -> Int32 {

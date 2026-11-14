@@ -3400,5 +3400,29 @@
     "code": "unknownName",
     "line": 1,
     "swiftcAccepts": false
+  },
+  {
+    "file": "if-expression-without-else.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "switch-expression-with-mismatched-branches.swift",
+    "code": "typeMismatch",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "if-expression-inside-arithmetic.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "switch-expression-with-a-statement-branch.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": false
   }
 ]

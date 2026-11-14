@@ -717,3 +717,113 @@ extension Resolver {
 let compoundOperators: [String: ArithmeticOperator] = [
     "+=": .add, "-=": .subtract, "*=": .multiply, "/=": .divide, "%=": .remainder,
 ]
+
+extension Resolver {
+    func branchValue(of item: CodeBlockItemSyntax) -> ExprSyntax? {
+        switch item.item {
+        case .expr(let value):
+            return isAssignment(value) ? nil : value
+        case .stmt(let statement):
+            return statement.as(ExpressionStmtSyntax.self)?.expression
+        default:
+            return nil
+        }
+    }
+
+    func singleBranchValue(_ items: CodeBlockItemListSyntax) -> ExprSyntax? {
+        guard items.count == 1, let item = items.first else { return nil }
+        return branchValue(of: item)
+    }
+
+    func isValueForm(_ syntax: ExprSyntax) -> Bool {
+        if let node = syntax.as(IfExprSyntax.self) {
+            guard let then = singleBranchValue(node.body.statements), isBranchValue(then) else { return false }
+            switch node.elseBody {
+            case .ifExpr(let nested): return isValueForm(ExprSyntax(nested))
+            case .codeBlock(let block): return singleBranchValue(block.statements).map(isBranchValue) == true
+            case nil: return false
+            }
+        }
+        if let node = syntax.as(SwitchExprSyntax.self) {
+            return node.cases.allSatisfy { entry in
+                guard case .switchCase(let switchCase) = entry, let value = singleBranchValue(switchCase.statements) else { return false }
+                return isBranchValue(value)
+            }
+        }
+        return false
+    }
+
+    private func isBranchValue(_ value: ExprSyntax) -> Bool {
+        if value.is(IfExprSyntax.self) || value.is(SwitchExprSyntax.self) { return isValueForm(value) }
+        return true
+    }
+
+    func isValuePosition(_ syntax: ExprSyntax) -> Bool {
+        guard let parent = syntax.parent else { return false }
+        if parent.is(ReturnStmtSyntax.self) || parent.is(CodeBlockItemSyntax.self) || parent.is(ExpressionStmtSyntax.self) {
+            return true
+        }
+        if parent.is(InitializerClauseSyntax.self), parent.parent?.is(PatternBindingSyntax.self) == true {
+            return true
+        }
+        if let list = parent.as(ExprListSyntax.self), let sequence = list.parent?.as(SequenceExprSyntax.self), list.count == 3,
+           Array(list)[1].is(AssignmentExprSyntax.self), Array(list)[2].id == syntax.id {
+            return sequence.parent?.is(CodeBlockItemSyntax.self) == true || sequence.parent?.is(ExpressionStmtSyntax.self) == true
+        }
+        return false
+    }
+
+    func branchingValue(_ syntax: ExprSyntax, expected: TypeRef?) throws -> Expr {
+        let at = position(of: syntax)
+        let keyword = syntax.is(IfExprSyntax.self) ? "if" : "switch"
+        guard isValuePosition(syntax) else {
+            throw failure(.unsupportedSyntax, at: at, item: "\(keyword) expression inside another expression", alternative: "assign it to a variable first")
+        }
+        guard isValueForm(syntax) else {
+            let item = syntax.as(IfExprSyntax.self).map { $0.elseBody == nil } == true
+                ? "if expression without an else branch"
+                : "\(keyword) expression whose branches are not single expressions"
+            throw failure(.unsupportedSyntax, at: at, item: item, alternative: "write each branch as one expression, or use statements")
+        }
+        let result = Variable(name: "", isMutable: true, type: expected ?? solver.fresh(), owner: currentFunction)
+        var hasType = expected != nil
+        let assign: (ExprSyntax) throws -> [Stmt] = { [unowned self] value in
+            let start = solver.variableCount
+            var resolved = try expression(value, expected: hasType ? result.type : nil)
+            if !hasType {
+                solver.applyLiteralDefaults(from: start)
+                _ = solver.unify(result.type, resolved.type)
+                hasType = true
+            }
+            resolved = try coerce(resolved, to: result.type, syntax: value)
+            return [.assign(target: Expr(.variable(result), type: result.type, position: at), value: resolved, position: at)]
+        }
+        let statement: Stmt
+        if let node = syntax.as(IfExprSyntax.self) {
+            statement = try ifValue(node, assign: assign)
+        } else if let node = syntax.as(SwitchExprSyntax.self) {
+            statement = try switchOver(node) { body, _ in
+                guard let value = singleBranchValue(body) else { return [] }
+                return try assign(value)
+            }
+        } else {
+            throw failure(.unsupportedSyntax, at: at, item: "expression \(text(of: syntax))")
+        }
+        return Expr(.viewStatements([statement], result: result), type: result.type, position: at)
+    }
+
+    private func ifValue(_ node: IfExprSyntax, assign: (ExprSyntax) throws -> [Stmt]) throws -> Stmt {
+        try withScope {
+            let resolved = try conditions(node.conditions)
+            let then = try singleBranchValue(node.body.statements).map(assign) ?? []
+            let otherwise: [Stmt] = try outerScoped {
+                switch node.elseBody {
+                case .ifExpr(let nested): [try ifValue(nested, assign: assign)]
+                case .codeBlock(let block): try singleBranchValue(block.statements).map(assign) ?? []
+                case nil: []
+                }
+            }
+            return .ifElse(resolved, then: then, otherwise: otherwise)
+        }
+    }
+}

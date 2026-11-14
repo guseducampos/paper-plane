@@ -69,6 +69,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 ## Valid Swift still refused
 
+- One-sided range patterns, such as `case 90...:` and `case ..<0:`.
 - Conformances declared in an extension, such as `extension Item: Identifiable`, extensions of SwiftUI and standard library types, `static var` with `@MainActor`, and assigning to a static member.
 - `String.contains(_:)`, `localizedCaseInsensitiveContains` and other string methods beyond `count`, `isEmpty`, `uppercased`, `lowercased`, `hasPrefix` and `hasSuffix`, and `String(format:)`.
 - `Text`, `Button` and other views with a ternary of string literals as their title, such as `Text(done ? "Done" : "Open")`, which Swift reads as a `LocalizedStringKey`.

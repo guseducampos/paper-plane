@@ -94,10 +94,8 @@ extension Resolver {
             throw failure(.unsupportedType, at: position(of: node), item: "dictionary literal")
         case .ternaryExpr(let node):
             return try ternary(.leaf(node.condition), node.thenExpression, .leaf(node.elseExpression), expected: expected)
-        case .ifExpr(let node):
-            throw failure(.unsupportedSyntax, at: position(of: node), item: "if expression")
-        case .switchExpr(let node):
-            throw failure(.unsupportedSyntax, at: position(of: node), item: "switch expression")
+        case .ifExpr, .switchExpr:
+            return try branchingValue(syntax, expected: expected)
         case .tryExpr(let node):
             throw failure(.unsupportedSyntax, at: position(of: node), item: "try")
         case .awaitExpr(let node):
