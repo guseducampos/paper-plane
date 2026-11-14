@@ -21,22 +21,6 @@ extension Resolver {
         (swiftUIAPIsByName[key] ?? []).filter { $0.module != chartsModule || importsCharts }
     }
 
-    func isViewConformance(_ inheritance: InheritanceClauseSyntax?, declaredTypes: Set<String>) -> Bool {
-        guard importsSwiftUI, !declaredTypes.contains("View"), let inheritance,
-              inheritance.inheritedTypes.count == 1, let inherited = inheritance.inheritedTypes.first else {
-            return false
-        }
-        return text(of: inherited.type) == "View"
-    }
-
-    func isIdentifiableConformance(_ inheritance: InheritanceClauseSyntax?, declaredTypes: Set<String>) -> Bool {
-        guard !declaredTypes.contains("Identifiable"), let inheritance,
-              inheritance.inheritedTypes.count == 1, let inherited = inheritance.inheritedTypes.first else {
-            return false
-        }
-        return text(of: inherited.type) == "Identifiable"
-    }
-
     func checkIdentifiableConformances() {
         for structure in structs.values {
             guard let at = identifiableStructs[ObjectIdentifier(structure)] else { continue }
@@ -60,6 +44,13 @@ extension Resolver {
     }
 
     func identifiableID(of element: Variable, at: Int32) throws -> Expr? {
+        if case .enumeration(let enumeration) = solver.shallow(element.type), identifiableEnums[ObjectIdentifier(enumeration)] != nil {
+            guard let getter = members[ObjectIdentifier(enumeration)]?.computed["id"], [.int, .string].contains(solver.shallow(getter.result)) else {
+                throw ResolveAbort()
+            }
+            let base = Expr(.variable(element), type: element.type, position: at)
+            return Expr(.call(getter, [base]), type: getter.result, position: at)
+        }
         guard case .structure(let structure) = solver.shallow(element.type), identifiableStructs[ObjectIdentifier(structure)] != nil else {
             return nil
         }
@@ -843,8 +834,12 @@ extension Resolver {
         let base = Expr(.variable(element), type: element.type, position: at)
         let name = property.declName.baseName.text
         let id: Expr
-        if name == "self" {
+        if name == "self", case .enumeration(let enumeration) = solver.shallow(element.type), !enumeration.hasPayloads {
+            id = caseIndex(of: base, in: enumeration)
+        } else if name == "self" {
             id = base
+        } else if case .enumeration(let enumeration) = solver.shallow(element.type), let getter = enumKeyPathGetter(name, of: enumeration) {
+            id = Expr(.call(getter, [base]), type: getter.result, position: at)
         } else if case .structure(let structure) = solver.shallow(element.type),
                   let index = structure.fields.firstIndex(where: { $0.name == name && !$0.isStateBox }) {
             try requireAccess(isPrivate: structure.fields[index].isPrivate, in: element.type, name, at: at)
@@ -859,6 +854,14 @@ extension Resolver {
             throw failure(.unsupportedType, at: at, item: "\(owner) id of type \(solver.describe(id.type))", alternative: "use an Int or String id")
         }
         return id
+    }
+
+    private func enumKeyPathGetter(_ name: String, of enumeration: EnumDecl) -> FunctionDecl? {
+        let identifier = ObjectIdentifier(enumeration)
+        let isSynthesized = name == "rawValue" && enumRawTypes[identifier] != nil
+        let isIdentity = name == "id" && identifiableEnums[identifier] != nil
+        guard isSynthesized || isIdentity else { return nil }
+        return members[identifier]?.computed[name]
     }
 
     private func modifier(

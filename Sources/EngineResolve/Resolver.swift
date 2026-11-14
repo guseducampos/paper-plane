@@ -126,6 +126,12 @@ final class Resolver {
     var viewStructs: [ObjectIdentifier: Int32] = [:]
     var identifiableStructs: [ObjectIdentifier: Int32] = [:]
     var identifiableAccess: [ObjectIdentifier: AccessRank] = [:]
+    var identifiableEnums: [ObjectIdentifier: Int32] = [:]
+    var enumRawTypes: [ObjectIdentifier: TypeRef] = [:]
+    var caseIterableEnums: [ObjectIdentifier: Int32] = [:]
+    var enumsWithUnreadRawType: Set<ObjectIdentifier> = []
+    var equatableDeclarations: [ObjectIdentifier: EquatableDeclaration] = [:]
+    var caseIndexFunctions: [ObjectIdentifier: FunctionDecl] = [:]
     var pendingLabel: String?
 
     init(map: SourceMap) {

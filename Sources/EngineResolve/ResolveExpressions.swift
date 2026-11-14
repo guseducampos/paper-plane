@@ -290,6 +290,9 @@ extension Resolver {
         }
         if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, lookup(typeName) == nil {
             if let enumeration = enums[typeName] {
+                if name == "allCases", let cases = try allCases(of: enumeration, at: at) {
+                    return cases
+                }
                 return try enumConstruction(enumeration, name, arguments: nil, at: at)
             }
             if structs[typeName] != nil {

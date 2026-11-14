@@ -83,10 +83,11 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Charts: `Date` and other plottable types besides `Int`, `Double` and `String`, `Chart(data) { item in }` and other content closures with a parameter, interpolated `.value` labels, `chartXScale(domain:)` and other generic chart modifiers, axis content builders, `SectorMark`, and custom `ChartContent` structs.
 - `nil` as a branch of a ternary, as in `flag ? "a" : nil`.
 - An optional annotation on an optional binding, as in `if let y: Double? = [3].first`, where Swift promotes the value to a double optional.
-- `Identifiable` combined with other conformances, as in `struct Item: Identifiable, Hashable`, and `Identifiable` enums.
+- `==` on structs and on enums with payloads that declare `Equatable`, `init?(rawValue:)`, `Double` and other raw types, and protocols other than `View`, `Identifiable`, `Equatable`, `Hashable` and `CaseIterable`, such as `Codable` and `Comparable`.
+- An `Identifiable` enum whose `id` is the enum itself, as in `var id: Self { self }`.
 - A stored property whose type is less visible than the property, such as an internal `let items: [Item]` of a `fileprivate struct Item`, is accepted, though Swift requires the property to be no more visible than its type.
 - A `public` view struct whose `body` is internal is accepted, though Swift requires `body` to be public.
-- `ForEach` with `$0`, over bindings such as `ForEach($items)`, with ids other than `Int` or `String`, with a key path longer than one step, over a non-literal range without `id:`, and `onDelete` or `onMove`.
+- `ForEach` with `$0`, over bindings such as `ForEach($items)`, with ids other than `Int`, `String` or a case of an enum without payloads, with a key path longer than one step, over a non-literal range without `id:`, and `onDelete` or `onMove`.
 - Printing, comparing or interpolating a `Color`, `Font` or `Angle` value, `Color?` and other optional values as view arguments, and `ForEach` over `[Color]` by `\.self`.
 - Interpolating an enum or struct value into `Text`, as in `Text("\(plan)")`, because the engine cannot describe those types yet.
 - `onTapGesture`, `onLongPressGesture`, `onSubmit`, `Menu(primaryAction:)` and other non-`Button` actions, until each has an interactive program.

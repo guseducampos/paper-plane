@@ -18,21 +18,20 @@ extension Resolver {
         resolveFieldDefaults()
         checkViewConformances()
         checkIdentifiableConformances()
+        checkEnumConformances()
+        checkEquatableConformances()
     }
 
     private func declareNominalNames(_ declarations: [DeclSyntax], declaredTypes: Set<String>) {
         for declaration in declarations {
             if let node = declaration.as(StructDeclSyntax.self) {
                 let name = node.name.text
-                let conformsToView = isViewConformance(node.inheritanceClause, declaredTypes: declaredTypes)
-                let conformsToIdentifiable = isIdentifiableConformance(node.inheritanceClause, declaredTypes: declaredTypes)
+                let conformances = declaredConformances(node.inheritanceClause, declaredTypes: declaredTypes, isEnum: false)
+                let conformsToView = conformances.view
+                let conformsToIdentifiable = conformances.identifiable
                 rejectUnsupportedModifiers(node.modifiers, allowing: [])
-                rejectNominalFeatures(
-                    node.genericParameterClause,
-                    conformsToView || conformsToIdentifiable ? nil : node.inheritanceClause,
-                    node.attributes,
-                    position(of: node)
-                )
+                rejectNominalFeatures(node.genericParameterClause, nil, node.attributes, position(of: node))
+                reportUnsupportedConformances(conformances, at: position(of: node))
                 rejectDuplicateType(name, at: position(of: node))
                 let structure = StructDecl(name: name)
                 structs[name] = structure
@@ -44,14 +43,18 @@ extension Resolver {
                     identifiableAccess[ObjectIdentifier(structure)] = topLevelAccessRank(node.modifiers)
                 }
                 members[ObjectIdentifier(structure)] = NominalMembers()
+                registerStructConformances(conformances, of: structure, at: position(of: node))
             } else if let node = declaration.as(EnumDeclSyntax.self) {
                 let name = node.name.text
+                let conformances = declaredConformances(node.inheritanceClause, declaredTypes: declaredTypes, isEnum: true)
                 rejectUnsupportedModifiers(node.modifiers, allowing: [])
-                rejectNominalFeatures(node.genericParameterClause, node.inheritanceClause, node.attributes, position(of: node))
+                rejectNominalFeatures(node.genericParameterClause, nil, node.attributes, position(of: node))
+                reportUnsupportedConformances(conformances, at: position(of: node))
                 rejectDuplicateType(name, at: position(of: node))
                 let enumeration = EnumDecl(name: name)
                 enums[name] = enumeration
                 members[ObjectIdentifier(enumeration)] = NominalMembers()
+                registerEnumConformances(conformances, of: enumeration, modifiers: node.modifiers, at: position(of: node))
             }
         }
     }
@@ -99,9 +102,11 @@ extension Resolver {
                     resolveStoredProperty(member.decl, in: structure)
                 }
             } else if let node = declaration.as(EnumDeclSyntax.self), let enumeration = enums[node.name.text] {
+                var elements: [(EnumCaseElementSyntax, EnumCaseDecl)] = []
                 for member in node.memberBlock.members {
-                    resolveEnumCases(member.decl, in: enumeration)
+                    elements += resolveEnumCases(member.decl, in: enumeration)
                 }
+                synthesizeRawValues(of: enumeration, from: elements)
             }
         }
     }
@@ -184,15 +189,13 @@ extension Resolver {
         pendingFieldDefaults = []
     }
 
-    private func resolveEnumCases(_ declaration: DeclSyntax, in enumeration: EnumDecl) {
-        guard let node = declaration.as(EnumCaseDeclSyntax.self) else { return }
+    private func resolveEnumCases(_ declaration: DeclSyntax, in enumeration: EnumDecl) -> [(EnumCaseElementSyntax, EnumCaseDecl)] {
+        guard let node = declaration.as(EnumCaseDeclSyntax.self) else { return [] }
+        var resolved: [(EnumCaseElementSyntax, EnumCaseDecl)] = []
         if !node.modifiers.isEmpty || !node.attributes.isEmpty {
             report(.unsupportedSyntax, at: position(of: node), item: "enum case with modifiers or attributes")
         }
         for element in node.elements {
-            if element.rawValue != nil {
-                report(.unsupportedSyntax, at: position(of: element), item: "enum raw value")
-            }
             if enumeration.cases.contains(where: { $0.name == element.name.text }) {
                 report(.ambiguous, at: position(of: element), item: "invalid redeclaration of '\(element.name.text)'")
                 continue
@@ -209,8 +212,11 @@ extension Resolver {
                     payload.append(EnumPayloadField(label: nil, type: solver.freshPoison()))
                 }
             }
-            enumeration.cases.append(EnumCaseDecl(name: element.name.text, index: enumeration.cases.count, payload: payload))
+            let enumCase = EnumCaseDecl(name: element.name.text, index: enumeration.cases.count, payload: payload)
+            enumeration.cases.append(enumCase)
+            resolved.append((element, enumCase))
         }
+        return resolved
     }
 
     private func rejectInfiniteLayouts(_ declarations: [DeclSyntax]) {
@@ -317,7 +323,7 @@ extension Resolver {
         return .internal
     }
 
-    private func topLevelAccessRank(_ modifiers: DeclModifierListSyntax) -> AccessRank {
+    func topLevelAccessRank(_ modifiers: DeclModifierListSyntax) -> AccessRank {
         max(accessRank(modifiers), .fileprivate)
     }
 
