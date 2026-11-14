@@ -261,8 +261,11 @@ extension Resolver {
             recordUse(of: selfVariable)
             let base = Expr(.variable(selfVariable), type: type, position: at)
             return try valueMember(name, base: base, at: at)
+        case .staticMember(let owner):
+            if let read = try staticPropertyRead(name, of: owner, at: at) { return read }
+            throw failure(.unsupportedSyntax, at: at, item: "static method \(name) used as a value")
         case nil:
-            break
+            try instanceUseOfStatic(name, at: at)
         }
         if let overloads = globalFunctions[name] {
             guard overloads.count == 1 else {
@@ -287,6 +290,10 @@ extension Resolver {
         }
         guard let baseSyntax = node.base else {
             return try implicitMember(name, arguments: nil, expected: expected, at: at)
+        }
+        if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, let owner = staticType(named: typeName),
+           let read = try staticPropertyRead(name, of: owner, at: at) {
+            return read
         }
         if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, lookup(typeName) == nil {
             if let enumeration = enums[typeName] {
@@ -350,11 +357,17 @@ extension Resolver {
                 if let value = try methodValue(methods, base: base, name: name, at: at) { return value }
                 throw failure(.unsupportedSyntax, at: at, item: "method \(name) used as a value")
             }
+            if hasStaticMember(name, on: base.type) {
+                throw failure(.unknownName, at: at, item: "static member '\(name)' used on an instance", alternative: "write \(structure.name).\(name)")
+            }
             throw failure(.unknownName, at: at, item: "\(structure.name).\(name)")
         case .enumeration(let enumeration):
             if let getter = members[ObjectIdentifier(enumeration)]?.computed[name] {
                 try requireAccess(isPrivate: getter.isPrivate, in: .enumeration(enumeration), name, at: at)
                 return Expr(.call(getter, [base]), type: getter.result, position: at)
+            }
+            if hasStaticMember(name, on: base.type) {
+                throw failure(.unknownName, at: at, item: "static member '\(name)' used on an instance", alternative: "write \(enumeration.name).\(name)")
             }
             throw failure(.unknownName, at: at, item: "\(enumeration.name).\(name)")
         case .array(let element):
@@ -392,6 +405,9 @@ extension Resolver {
         }
         while case .optional(let wrapped) = type {
             type = solver.shallow(wrapped)
+        }
+        if let value = try staticImplicitMember(name, arguments: arguments, type: type, at: at) {
+            return value
         }
         guard case .enumeration(let enumeration) = type else {
             if solver.isPoisoned(type) { throw ResolveAbort() }

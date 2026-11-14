@@ -53,7 +53,9 @@ extension Resolver {
         case .protocolDecl(let node):
             throw failure(.unsupportedSyntax, at: position(of: node), item: "protocol declaration")
         case .extensionDecl(let node):
-            throw failure(.unsupportedSyntax, at: position(of: node), item: "extension declaration")
+            if !isTopLevel {
+                throw failure(.unsupportedSyntax, at: position(of: node), item: "nested extension declaration")
+            }
         case .importDecl(let node):
             let isPlainFrameworkImport = isTopLevel && ["SwiftUI", chartsModule].contains(text(of: node.path))
                 && node.importKindSpecifier == nil && node.attributes.isEmpty && node.modifiers.isEmpty

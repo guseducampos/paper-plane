@@ -22,12 +22,16 @@ final class NominalMembers {
     var computed: [String: FunctionDecl] = [:]
     var initializers: [FunctionDecl] = []
     var hasExplicitInitializer = false
+    var memberwiseInitializer: FunctionDecl?
+    var staticProperties: [String: FunctionDecl] = [:]
+    var staticMethods: [String: [FunctionDecl]] = [:]
 }
 
 final class Scope {
     let parent: Scope?
     var variables: [String: Variable] = [:]
     var selfVariable: Variable?
+    var staticOwner: TypeRef?
 
     init(parent: Scope?) {
         self.parent = parent
@@ -37,6 +41,7 @@ final class Scope {
 enum NameLookup {
     case variable(Variable)
     case selfMember(Variable, TypeRef)
+    case staticMember(TypeRef)
 }
 
 struct DeferredBody {
@@ -54,6 +59,14 @@ enum DeferredCheck {
     case sendableGlobal(Variable, position: Int32)
     case constantArithmetic(ArithmeticOperator, Expr, Expr, position: Int32)
     case inferred(TypeRef, item: String, position: Int32)
+}
+
+struct PendingStaticInitializer {
+    let getter: FunctionDecl
+    let storage: Variable
+    let flag: Variable
+    let value: ExprSyntax
+    let scope: Scope
 }
 
 struct PendingFieldDefault {
@@ -136,6 +149,8 @@ final class Resolver {
     var synthesizedRawValues: Set<ObjectIdentifier> = []
     var allCasesFunctions: [ObjectIdentifier: FunctionDecl] = [:]
     var statementNesting = 0
+    var staticFlagDeclarations: [Stmt] = []
+    var pendingStaticInitializers: [PendingStaticInitializer] = []
     var enumDeclarations: [ObjectIdentifier: EnumDeclaration] = [:]
     var pendingLabel: String?
 
@@ -152,7 +167,8 @@ final class Resolver {
         collectDeclarations(tree)
         let rootView = makeRootView()
         let actionInvoker = rootView == nil ? nil : makeActionInvoker()
-        main.body = statements(tree.statements, isTopLevel: true)
+        let topLevel = statements(tree.statements, isTopLevel: true)
+        main.body = staticFlagDeclarations + topLevel
         var index = 0
         while index < deferredBodies.count {
             deferredBodies[index].run()
@@ -206,6 +222,24 @@ final class Resolver {
             if let selfVariable = candidate.selfVariable, hasMember(name, on: selfVariable.type) {
                 return .selfMember(selfVariable, selfVariable.type)
             }
+            if let owner = candidate.staticOwner, hasStaticMember(name, on: owner) {
+                return .staticMember(owner)
+            }
+            current = candidate.parent
+        }
+        return nil
+    }
+
+    func hasStaticMember(_ name: String, on type: TypeRef) -> Bool {
+        guard let table = membersTable(of: type) else { return false }
+        return table.staticProperties[name] != nil || table.staticMethods[name] != nil
+    }
+
+    func enclosingNominalType() -> TypeRef? {
+        var current: Scope? = scope
+        while let candidate = current {
+            if let owner = candidate.staticOwner { return owner }
+            if let selfVariable = candidate.selfVariable { return selfVariable.type }
             current = candidate.parent
         }
         return nil

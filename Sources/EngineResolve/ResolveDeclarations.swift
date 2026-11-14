@@ -16,6 +16,7 @@ extension Resolver {
         rejectInfiniteLayouts(declarations)
         declareFunctionSignatures(declarations)
         resolveFieldDefaults()
+        resolveStaticInitializers()
         checkViewConformances()
         checkIdentifiableConformances()
         checkEnumConformances()
@@ -113,7 +114,7 @@ extension Resolver {
     }
 
     private func resolveStoredProperty(_ declaration: DeclSyntax, in structure: StructDecl) {
-        guard let node = declaration.as(VariableDeclSyntax.self) else { return }
+        guard let node = declaration.as(VariableDeclSyntax.self), !isStatic(node.modifiers) else { return }
         rejectUnsupportedModifiers(node.modifiers, allowing: [])
         if isStateDeclaration(node) {
             resolveStateProperty(node, in: structure)
@@ -289,22 +290,67 @@ extension Resolver {
                 addMemberwiseInitializer(for: structure)
             } else if let node = declaration.as(EnumDeclSyntax.self), let enumeration = enums[node.name.text] {
                 declareMembers(node.memberBlock, owner: .enumeration(enumeration))
+            } else if let node = declaration.as(ExtensionDeclSyntax.self) {
+                declareExtension(node)
             }
         }
     }
 
-    private func declareMembers(_ block: MemberBlockSyntax, owner: TypeRef) {
+    private func declareExtension(_ node: ExtensionDeclSyntax) {
+        let at = position(of: node)
+        guard let extended = node.extendedType.as(IdentifierTypeSyntax.self), extended.genericArgumentClause == nil else {
+            report(.unsupportedSyntax, at: at, item: "extension of \(text(of: node.extendedType))")
+            return
+        }
+        let name = extended.name.text
+        let owner: TypeRef
+        if let structure = structs[name] {
+            owner = .structure(structure)
+        } else if let enumeration = enums[name] {
+            owner = .enumeration(enumeration)
+        } else if knownUnsupportedTypes.contains(name) || ["Int", "Double", "Bool", "String", "Array", "Optional"].contains(name)
+                    || (importsSwiftUI && (swiftUIViewNames.contains(name) || firstClassValueTypes.contains(name) || name == "View")) {
+            report(.unsupportedSyntax, at: at, item: "extension of \(name)", alternative: "extend a type the program declares, or write a function")
+            return
+        } else {
+            report(.unknownName, at: position(of: extended), item: name)
+            return
+        }
+        rejectUnsupportedModifiers(node.modifiers, allowing: [])
+        if let inheritance = node.inheritanceClause {
+            report(.unsupportedSyntax, at: at, item: "conformance \(text(of: inheritance)) in an extension", alternative: "declare the conformance on the type itself")
+        }
+        if let whereClause = node.genericWhereClause {
+            report(.unsupportedSyntax, at: at, item: "where clause \(text(of: whereClause))")
+        }
+        if !node.attributes.isEmpty {
+            report(.unsupportedSyntax, at: at, item: "attribute \(text(of: node.attributes))")
+        }
+        declareMembers(node.memberBlock, owner: owner, isExtension: true)
+    }
+
+    private func declareMembers(_ block: MemberBlockSyntax, owner: TypeRef, isExtension: Bool = false) {
         for member in block.members {
             switch member.decl.as(DeclSyntaxEnum.self) {
+            case .functionDecl(let node) where isStatic(node.modifiers):
+                declareFunction(node, owner: owner, isStatic: true)
             case .functionDecl(let node):
                 declareFunction(node, owner: owner)
             case .initializerDecl(let node):
-                declareInitializer(node, owner: owner)
+                declareInitializer(node, owner: owner, keepsMemberwiseInitializer: isExtension)
+            case .variableDecl(let node) where isStatic(node.modifiers):
+                rejectUnsupportedModifiers(node.modifiers, allowing: ["static"])
+                declareStaticProperties(node, owner: owner)
             case .variableDecl(let node):
+                if isExtension, node.bindings.contains(where: { $0.accessorBlock == nil }) {
+                    report(.typeMismatch, at: position(of: node), item: "extensions must not contain stored properties")
+                }
                 declareProperties(node, owner: owner)
             case .enumCaseDecl:
                 if case .structure = owner {
                     report(.unsupportedSyntax, at: position(of: member), item: "enum case in a struct")
+                } else if isExtension {
+                    report(.typeMismatch, at: position(of: member), item: "enum case in an extension")
                 }
             default:
                 report(.unsupportedSyntax, at: position(of: member), item: "member declaration \(member.decl.kind)")
@@ -377,12 +423,15 @@ extension Resolver {
         modifiers.contains { $0.name.text == "mutating" }
     }
 
-    private func declareFunction(_ node: FunctionDeclSyntax, owner: TypeRef?) {
+    private func declareFunction(_ node: FunctionDeclSyntax, owner: TypeRef?, isStatic: Bool = false) {
         let at = position(of: node)
         let function = FunctionDecl(name: node.name.text, position: at)
         function.parent = nil
-        rejectUnsupportedModifiers(node.modifiers, allowing: owner == nil ? [] : ["mutating"])
-        let returnsView = node.signature.returnClause.map { isViewHelper($0.type, owner: owner) } == true
+        rejectUnsupportedModifiers(node.modifiers, allowing: owner == nil ? [] : (isStatic ? ["static"] : ["mutating"]))
+        let returnsView = node.signature.returnClause.map { isViewHelper($0.type, owner: isStatic ? nil : owner) } == true
+        if isStatic, returnsView {
+            report(.unsupportedSyntax, at: at, item: "static function that returns a view", alternative: "use a view struct")
+        }
         let isBuilder = returnsView && isViewBuilderAttribute(node.attributes)
         rejectFunctionFeatures(node, at: at, allowsViewBuilder: isBuilder)
         if returnsView, isMutating(node.modifiers) {
@@ -406,8 +455,17 @@ extension Resolver {
             function.result = solver.freshPoison()
         }
 
-        rejectDuplicateSignature(of: function, owner: owner)
-        if let owner {
+        if isStatic, let owner {
+            functionScope.staticOwner = owner
+            if membersTable(of: owner)?.staticProperties[function.name] != nil {
+                report(.ambiguous, at: at, item: "invalid redeclaration of '\(function.name)'")
+            }
+            membersTable(of: owner)?.staticMethods[function.name, default: []].append(function)
+        } else {
+            rejectDuplicateSignature(of: function, owner: owner)
+        }
+        if isStatic {
+        } else if let owner {
             if function.parameters.isEmpty, hasProperty(function.name, owner: owner) || clashesWithStateStorage(function.name, owner: owner) {
                 report(.ambiguous, at: at, item: "invalid redeclaration of '\(function.name)'")
             }
@@ -505,7 +563,7 @@ extension Resolver {
         }
     }
 
-    private func declareInitializer(_ node: InitializerDeclSyntax, owner: TypeRef) {
+    private func declareInitializer(_ node: InitializerDeclSyntax, owner: TypeRef, keepsMemberwiseInitializer: Bool = false) {
         let at = position(of: node)
         guard case .structure(let structure) = owner else {
             report(.unsupportedSyntax, at: at, item: "enum initializer")
@@ -533,7 +591,9 @@ extension Resolver {
         allFunctions.append(function)
         let table = members[ObjectIdentifier(structure)]
         table?.initializers.append(function)
-        table?.hasExplicitInitializer = true
+        if !keepsMemberwiseInitializer {
+            table?.hasExplicitInitializer = true
+        }
 
         guard let body = node.body else { return }
         deferredBodies.append(DeferredBody { [unowned self] in
@@ -556,6 +616,7 @@ extension Resolver {
         }
         function.result = .structure(structure)
         table.initializers.append(function)
+        table.memberwiseInitializer = function
     }
 
     private func declareComputedProperty(

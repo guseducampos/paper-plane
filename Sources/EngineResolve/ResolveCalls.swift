@@ -73,8 +73,11 @@ extension Resolver {
                 return try method(methods, name: name, base: base, callArguments, at: at)
             }
             return try closureCall(try valueMember(name, base: base, at: at), callArguments, at: at)
+        case .staticMember(let owner):
+            if let call = try staticMethodCall(name, of: owner, callArguments, at: at) { return call }
+            throw failure(.unknownName, at: at, item: name)
         case nil:
-            break
+            try instanceUseOfStatic(name, at: at)
         }
         if let overloads = globalFunctions[name] {
             let function = try selectOverload(overloads, callArguments, name: name, at: at)
@@ -105,7 +108,7 @@ extension Resolver {
     func isFileScopeOrMissing(_ found: NameLookup?) -> Bool {
         switch found {
         case .variable(let variable): variable.isFileScope
-        case .selfMember: false
+        case .selfMember, .staticMember: false
         case nil: true
         }
     }
@@ -204,7 +207,8 @@ extension Resolver {
         let function = try selectOverload(candidates, callArguments, name: "\(structure.name).init", at: at)
         let values = try applied(function, callArguments, at: at)
         let labels = Set(callArguments.items.compactMap(\.label))
-        let usesPrivateMemberwise = !table.hasExplicitInitializer && !callArguments.items.isEmpty
+        let isMemberwise = !table.hasExplicitInitializer && function === table.memberwiseInitializer
+        let usesPrivateMemberwise = isMemberwise && !callArguments.items.isEmpty
             && structure.fields.contains { $0.isPrivate && (!$0.hasDefault || labels.contains($0.name)) }
         try requireAccess(
             isPrivate: function.isPrivate || usesPrivateMemberwise,
@@ -212,7 +216,7 @@ extension Resolver {
             "\(structure.name).init",
             at: at
         )
-        if table.hasExplicitInitializer {
+        if !isMemberwise {
             return Expr(.call(function, values), type: .structure(structure), position: at)
         }
         if callArguments.items.isEmpty {
@@ -240,6 +244,10 @@ extension Resolver {
         }
         guard let baseSyntax = node.base else {
             return try implicitMember(name, arguments: callArguments, expected: expected, at: at)
+        }
+        if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, let owner = staticType(named: typeName),
+           let call = try staticMethodCall(name, of: owner, callArguments, at: at) {
+            return call
         }
         if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, lookup(typeName) == nil {
             if let enumeration = enums[typeName] {

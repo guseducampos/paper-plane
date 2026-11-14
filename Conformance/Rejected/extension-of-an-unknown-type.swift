@@ -1,0 +1,3 @@
+extension Missing {
+    func run() {}
+}
