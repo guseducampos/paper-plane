@@ -343,19 +343,21 @@ private let interpolationAPI = -1
 private let stringPartAPI = -2
 private let formattedTextPartAPI = -7
 private let colorViewAPI = -9
+private let textPartAPI = -12
 
 extension ViewNode {
     func cgFloat(_ index: Int) -> CGFloat? {
         double(index).map { CGFloat($0) }
     }
 
-    func key(_ index: Int) -> LocalizedStringKey? {
+    @MainActor
+    func key(_ index: Int, _ tokens: RenderContext) -> LocalizedStringKey? {
         guard index < arguments.count, let argument = arguments[index] else { return nil }
         switch argument {
         case .string(let value):
             return LocalizedStringKey(value)
         case .view(let parts) where parts.api == interpolationAPI:
-            return parts.interpolatedKey()
+            return parts.interpolatedKey(tokens)
         default:
             return nil
         }
@@ -392,7 +394,8 @@ extension ViewNode {
         return LocalizedStringResource(stringInterpolation: interpolation)
     }
 
-    private func interpolatedKey() -> LocalizedStringKey {
+    @MainActor
+    private func interpolatedKey(_ tokens: RenderContext) -> LocalizedStringKey {
         var interpolation = LocalizedStringKey.StringInterpolation(literalCapacity: 0, interpolationCount: arguments.count)
         for argument in arguments {
             switch argument {
@@ -406,6 +409,8 @@ extension ViewNode {
                 interpolation.appendInterpolation(part.string(0) ?? "")
             case .view(let part)? where part.api == formattedTextPartAPI:
                 part.appendFormatted(to: &interpolation)
+            case .view(let part)? where part.api == textPartAPI:
+                interpolation.appendInterpolation(renderText(part.view(0), tokens))
             default:
                 break
             }

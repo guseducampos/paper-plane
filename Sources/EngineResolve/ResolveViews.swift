@@ -273,6 +273,10 @@ extension Resolver {
                 report(.typeMismatch, at: at, item: "a View needs var body: some View")
                 continue
             }
+            if body.result == .swiftUIValue(textValueType) {
+                report(.unsupportedSyntax, at: body.position, item: "var body: Text", alternative: "write var body: some View")
+                continue
+            }
             if (body.result != .view && !solver.isPoisoned(body.result)) || body.isBelowInternalAccess {
                 report(.typeMismatch, at: at, item: "a View needs var body: some View")
             }
@@ -637,6 +641,9 @@ extension Resolver {
         if isColorViewValue(syntax) {
             let color = try valueExpressionNode(syntax, type: "Color", root: .qualified)
             return (Expr(.view(api: colorViewAPI, arguments: [color]), type: .view, position: at), "Color")
+        }
+        if let text = try textValueView(syntax) {
+            return (Expr(text.kind, type: .view, position: at), textValueType)
         }
         if isColorValueView(syntax) {
             let color = try expression(syntax)
@@ -1103,6 +1110,18 @@ extension Resolver {
         return firstClassValue(try valueExpressionNode(syntax, type: type, root: .any), type: type)
     }
 
+    func textValue(_ syntax: ExprSyntax) throws -> Expr? {
+        guard importsSwiftUI, viewArgumentContext == nil, syntax.is(FunctionCallExprSyntax.self), case .named(let name)? = valueRoot(of: syntax),
+              name == textValueType, isUnshadowedTypeName(name) else {
+            return nil
+        }
+        let resolved = try viewExpression(syntax)
+        guard resolved.concreteType == textValueType else {
+            throw failure(.typeMismatch, at: position(of: syntax), item: "\(text(of: syntax)) is a view, not Text", alternative: "use only Text's own modifiers, such as bold() or foregroundStyle(_:)")
+        }
+        return Expr(resolved.expression.kind, type: .swiftUIValue(textValueType), position: resolved.expression.position)
+    }
+
     func firstClassValueMethod(_ member: MemberAccessExprSyntax, receiver: Expr, type: String) throws -> Expr {
         guard viewDepth + methodChainLength(member) <= maximumViewDepth else {
             throw failure(.unsupportedSyntax, at: position(of: member), item: "view expression is nested too deeply")
@@ -1112,7 +1131,9 @@ extension Resolver {
         guard let call = member.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == ExprSyntax(member).id else {
             throw failure(.unsupportedMember, at: position(of: member), item: "\(type).\(name)")
         }
-        let candidates = importedAPIs("\(type).\(name)").filter { $0.valueType == type && $0.hasReceiver }
+        let candidates = type == textValueType
+            ? importedAPIs("Text.\(name)").filter { $0.isText && $0.name != "init" }
+            : importedAPIs("\(type).\(name)").filter { $0.valueType == type && $0.hasReceiver }
         guard !candidates.isEmpty else {
             throw failure(.unsupportedMember, at: position(of: member), item: "\(type).\(name)")
         }
@@ -1181,6 +1202,21 @@ extension Resolver {
                 return nil
             }
         }
+    }
+
+    private func textValueView(_ syntax: ExprSyntax) throws -> Expr? {
+        guard importsSwiftUI, !syntax.is(FunctionCallExprSyntax.self) || !(valueRoot(of: syntax).map { root in
+            if case .named(let name) = root { return structs[name] == nil && lookup(name) == nil && globalFunctions[name] == nil }
+            return true
+        } ?? true) else {
+            return nil
+        }
+        let isText = probes {
+            let value = try expression(syntax)
+            guard solver.shallow(value.type) == .swiftUIValue(textValueType) else { throw ResolveAbort() }
+            return value
+        }
+        return isText ? try expression(syntax) : nil
     }
 
     private func isColorValueView(_ syntax: ExprSyntax) -> Bool {
@@ -1650,6 +1686,9 @@ extension Resolver {
     }
 
     private func plottableArgument(label: ExprSyntax, value: ExprSyntax, at: Int32) throws -> Expr {
+        if case .named(textValueType)? = valueRoot(of: label), label.is(FunctionCallExprSyntax.self) {
+            throw failure(.unsupportedSyntax, at: position(of: label), item: "Text as a chart label", alternative: "use a string literal or a String variable")
+        }
         let labelAt = position(of: label)
         let labelKind: Int
         let labelValue: Expr
@@ -1942,6 +1981,8 @@ extension Resolver {
                 return part
             case .string:
                 return Expr(.view(api: stringPartAPI, arguments: [part]), type: .view, position: at)
+            case .swiftUIValue(let name) where name == textValueType:
+                return Expr(.view(api: textPartAPI, arguments: [part]), type: .view, position: at)
             case .swiftUIValue:
                 throw failure(.unsupportedSyntax, at: at, item: "interpolation of \(solver.describe(part.type)) in a view")
             case .view, .function, .void, .stateBox, .variable:
@@ -1979,6 +2020,8 @@ private let colorViewAPI = -9
 private let staticValueAPI = -11
 let firstClassValueTypes: Set<String> = ["Angle", "Color", "Font"]
 let localizedValueTypes: Set<String> = ["LocalizedStringKey", "LocalizedStringResource"]
+let textValueType = "Text"
+private let textPartAPI = -12
 private var localizedKeyType: TypeRef { .swiftUIValue("LocalizedStringKey") }
 private var localizedResourceType: TypeRef { .swiftUIValue("LocalizedStringResource") }
 

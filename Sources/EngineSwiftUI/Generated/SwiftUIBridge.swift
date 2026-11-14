@@ -2432,12 +2432,12 @@ private func chart18(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartConte
 
 @MainActor @inline(never)
 private func view19(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Button((node.key(0) ?? LocalizedStringKey("")), action: { tokens.perform(node.action(1)) }))
+    AnyView(Button((node.key(0, tokens) ?? LocalizedStringKey("")), action: { tokens.perform(node.action(1)) }))
 }
 
 @MainActor @inline(never)
 private func view22(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Button((node.key(0) ?? LocalizedStringKey("")), role: valueArgument_ButtonRole(node.argumentValue(1), tokens), action: { tokens.perform(node.action(2)) }))
+    AnyView(Button((node.key(0, tokens) ?? LocalizedStringKey("")), role: valueArgument_ButtonRole(node.argumentValue(1), tokens), action: { tokens.perform(node.action(2)) }))
 }
 
 @MainActor @inline(never)
@@ -2507,7 +2507,7 @@ private func chart48(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartConte
 
 @MainActor @inline(never)
 private func chart49(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
-    AnyChartContent(renderChartContent(node.view(0), tokens).accessibilityLabel((node.key(1) ?? LocalizedStringKey(""))))
+    AnyChartContent(renderChartContent(node.view(0), tokens).accessibilityLabel((node.key(1, tokens) ?? LocalizedStringKey(""))))
 }
 
 @MainActor @inline(never)
@@ -2522,7 +2522,7 @@ private func chart51(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartConte
 
 @MainActor @inline(never)
 private func chart53(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
-    AnyChartContent(renderChartContent(node.view(0), tokens).accessibilityValue((node.key(1) ?? LocalizedStringKey(""))))
+    AnyChartContent(renderChartContent(node.view(0), tokens).accessibilityValue((node.key(1, tokens) ?? LocalizedStringKey(""))))
 }
 
 @MainActor @inline(never)
@@ -2752,12 +2752,12 @@ private func view100(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view101(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ControlGroup((node.key(0) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    AnyView(ControlGroup((node.key(0, tokens) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func view103(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ControlGroup((node.key(0) ?? LocalizedStringKey("")), systemImage: (node.string(1) ?? ""), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+    AnyView(ControlGroup((node.key(0, tokens) ?? LocalizedStringKey("")), systemImage: (node.string(1) ?? ""), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
@@ -2792,7 +2792,7 @@ private func view112(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view113(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(DisclosureGroup((node.key(0) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    AnyView(DisclosureGroup((node.key(0, tokens) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
@@ -2962,7 +2962,7 @@ private func view151(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view152(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(GroupBox((node.key(0) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    AnyView(GroupBox((node.key(0, tokens) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
@@ -3094,12 +3094,12 @@ private func view179(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view181(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Label((node.key(0) ?? LocalizedStringKey("")), image: (node.string(1) ?? "")))
+    AnyView(Label((node.key(0, tokens) ?? LocalizedStringKey("")), image: (node.string(1) ?? "")))
 }
 
 @MainActor @inline(never)
 private func view183(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Label((node.key(0) ?? LocalizedStringKey("")), systemImage: (node.string(1) ?? "")))
+    AnyView(Label((node.key(0, tokens) ?? LocalizedStringKey("")), systemImage: (node.string(1) ?? "")))
 }
 
 @MainActor @inline(never)
@@ -3129,12 +3129,12 @@ private func view191(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view192(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(LabeledContent((node.key(0) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    AnyView(LabeledContent((node.key(0, tokens) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func view193(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(LabeledContent((node.key(0) ?? LocalizedStringKey("")), value: (node.string(1) ?? "")))
+    AnyView(LabeledContent((node.key(0, tokens) ?? LocalizedStringKey("")), value: (node.string(1) ?? "")))
 }
 
 @MainActor @inline(never)
@@ -3217,7 +3217,7 @@ private func view233(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view236(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Menu((node.key(0) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    AnyView(Menu((node.key(0, tokens) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
@@ -3237,7 +3237,7 @@ private func view253(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view255(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(MenuButton((node.key(0) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    AnyView(MenuButton((node.key(0, tokens) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
@@ -3247,7 +3247,7 @@ private func view256(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view259(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(NavigationLink((node.key(0) ?? LocalizedStringKey("")), destination: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    AnyView(NavigationLink((node.key(0, tokens) ?? LocalizedStringKey("")), destination: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
@@ -3315,12 +3315,12 @@ private func view280(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view281(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ProgressView((node.key(0) ?? LocalizedStringKey(""))))
+    AnyView(ProgressView((node.key(0, tokens) ?? LocalizedStringKey(""))))
 }
 
 @MainActor @inline(never)
 private func view282(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ProgressView((node.key(0) ?? LocalizedStringKey("")), value: node.double(1), total: (node.double(2) ?? 1.0)))
+    AnyView(ProgressView((node.key(0, tokens) ?? LocalizedStringKey("")), value: node.double(1), total: (node.double(2) ?? 1.0)))
 }
 
 @MainActor @inline(never)
@@ -3562,7 +3562,7 @@ private func view317(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view318(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Section((node.key(0) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    AnyView(Section((node.key(0, tokens) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
@@ -3752,22 +3752,22 @@ private func view344(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view346(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper((node.key(0) ?? LocalizedStringKey("")), value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), in: (node.doubleRange(2) ?? 0.0...1.0), step: (node.double(3) ?? 1)))
+    AnyView(Stepper((node.key(0, tokens) ?? LocalizedStringKey("")), value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), in: (node.doubleRange(2) ?? 0.0...1.0), step: (node.double(3) ?? 1)))
 }
 
 @MainActor @inline(never)
 private func view347(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper((node.key(0) ?? LocalizedStringKey("")), value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), step: (node.double(2) ?? 1)))
+    AnyView(Stepper((node.key(0, tokens) ?? LocalizedStringKey("")), value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), step: (node.double(2) ?? 1)))
 }
 
 @MainActor @inline(never)
 private func view348(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper((node.key(0) ?? LocalizedStringKey("")), value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), in: (node.intRange(2) ?? 0...1), step: (node.int(3) ?? 1)))
+    AnyView(Stepper((node.key(0, tokens) ?? LocalizedStringKey("")), value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), in: (node.intRange(2) ?? 0...1), step: (node.int(3) ?? 1)))
 }
 
 @MainActor @inline(never)
 private func view349(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper((node.key(0) ?? LocalizedStringKey("")), value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), step: (node.int(2) ?? 1)))
+    AnyView(Stepper((node.key(0, tokens) ?? LocalizedStringKey("")), value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), step: (node.int(2) ?? 1)))
 }
 
 @MainActor @inline(never)
@@ -3857,7 +3857,7 @@ private func text378(_ node: ViewNode, _ tokens: RenderContext) -> Text {
 
 @MainActor @inline(never)
 private func text379(_ node: ViewNode, _ tokens: RenderContext) -> Text {
-    renderText(node.view(0), tokens).accessibilityLabel((node.key(1) ?? LocalizedStringKey("")))
+    renderText(node.view(0), tokens).accessibilityLabel((node.key(1, tokens) ?? LocalizedStringKey("")))
 }
 
 @MainActor @inline(never)
@@ -3922,7 +3922,7 @@ private func text392(_ node: ViewNode, _ tokens: RenderContext) -> Text {
 
 @MainActor @inline(never)
 private func text393(_ node: ViewNode, _ tokens: RenderContext) -> Text {
-    Text((node.key(0) ?? LocalizedStringKey("")), tableName: node.string(1))
+    Text((node.key(0, tokens) ?? LocalizedStringKey("")), tableName: node.string(1))
 }
 
 @MainActor @inline(never)
@@ -4022,12 +4022,12 @@ private func text418(_ node: ViewNode, _ tokens: RenderContext) -> Text {
 
 @MainActor @inline(never)
 private func view419(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(TextField((node.key(0) ?? LocalizedStringKey("")), text: (tokens.stringBinding(node, 1) ?? Binding.constant(""))))
+    AnyView(TextField((node.key(0, tokens) ?? LocalizedStringKey("")), text: (tokens.stringBinding(node, 1) ?? Binding.constant(""))))
 }
 
 @MainActor @inline(never)
 private func view420(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(TextField((node.key(0) ?? LocalizedStringKey("")), text: (tokens.stringBinding(node, 1) ?? Binding.constant("")), axis: (valueArgument_Axis(node.argumentValue(2), tokens) ?? value_Axis(0, tokens))))
+    AnyView(TextField((node.key(0, tokens) ?? LocalizedStringKey("")), text: (tokens.stringBinding(node, 1) ?? Binding.constant("")), axis: (valueArgument_Axis(node.argumentValue(2), tokens) ?? value_Axis(0, tokens))))
 }
 
 @MainActor @inline(never)
@@ -4057,7 +4057,7 @@ private func view452(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view457(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Toggle((node.key(0) ?? LocalizedStringKey("")), isOn: (tokens.boolBinding(node, 1) ?? Binding.constant(false))))
+    AnyView(Toggle((node.key(0, tokens) ?? LocalizedStringKey("")), isOn: (tokens.boolBinding(node, 1) ?? Binding.constant(false))))
 }
 
 @MainActor @inline(never)
@@ -4314,7 +4314,7 @@ private func view508(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view509(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).badge(node.key(1)))
+    AnyView(renderView(node.view(0), tokens).badge(node.key(1, tokens)))
 }
 
 @MainActor @inline(never)
@@ -4413,7 +4413,7 @@ private func view527(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view529(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).chartXAxisLabel((node.key(1) ?? LocalizedStringKey("")), position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4)))
+    AnyView(renderView(node.view(0), tokens).chartXAxisLabel((node.key(1, tokens) ?? LocalizedStringKey("")), position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4)))
 }
 
 @MainActor @inline(never)
@@ -4438,7 +4438,7 @@ private func view533(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view535(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).chartYAxisLabel((node.key(1) ?? LocalizedStringKey("")), position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4)))
+    AnyView(renderView(node.view(0), tokens).chartYAxisLabel((node.key(1, tokens) ?? LocalizedStringKey("")), position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4)))
 }
 
 @MainActor @inline(never)
@@ -4668,7 +4668,7 @@ private func view571(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view572(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fileDialogConfirmationLabel((node.key(1) ?? LocalizedStringKey(""))))
+    AnyView(renderView(node.view(0), tokens).fileDialogConfirmationLabel((node.key(1, tokens) ?? LocalizedStringKey(""))))
 }
 
 @MainActor @inline(never)
@@ -4693,7 +4693,7 @@ private func view577(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view578(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fileDialogMessage((node.key(1) ?? LocalizedStringKey(""))))
+    AnyView(renderView(node.view(0), tokens).fileDialogMessage((node.key(1, tokens) ?? LocalizedStringKey(""))))
 }
 
 @MainActor @inline(never)
@@ -4708,7 +4708,7 @@ private func view580(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view582(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fileExporterFilenameLabel((node.key(1) ?? LocalizedStringKey(""))))
+    AnyView(renderView(node.view(0), tokens).fileExporterFilenameLabel((node.key(1, tokens) ?? LocalizedStringKey(""))))
 }
 
 @MainActor @inline(never)
@@ -4865,7 +4865,7 @@ private func view611(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view612(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).help((node.key(1) ?? LocalizedStringKey(""))))
+    AnyView(renderView(node.view(0), tokens).help((node.key(1, tokens) ?? LocalizedStringKey(""))))
 }
 
 @MainActor @inline(never)
@@ -5452,7 +5452,7 @@ private func view730(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view731(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).typeSelectEquivalent((node.key(1) ?? LocalizedStringKey(""))))
+    AnyView(renderView(node.view(0), tokens).typeSelectEquivalent((node.key(1, tokens) ?? LocalizedStringKey(""))))
 }
 
 @MainActor @inline(never)

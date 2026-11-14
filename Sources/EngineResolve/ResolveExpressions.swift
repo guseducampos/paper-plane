@@ -56,6 +56,9 @@ extension Resolver {
         if let value = try localizedStringValue(syntax, expected: expected) {
             return value
         }
+        if let value = try textValue(syntax) {
+            return value
+        }
         let at = position(of: syntax)
         switch syntax.as(ExprSyntaxEnum.self) {
         case .integerLiteralExpr(let node):
@@ -173,7 +176,10 @@ extension Resolver {
                     throw failure(.unsupportedSyntax, at: position(of: interpolation), item: "interpolation arguments")
                 }
                 let value = try expression(element.expression)
-                deferredChecks.append(.describable(value.type, position: position(of: element)))
+                let isTextInKey = node.id == formattedKeyLiteral && solver.shallow(value.type) == .swiftUIValue(textValueType)
+                if !isTextInKey {
+                    deferredChecks.append(.describable(value.type, position: position(of: element)))
+                }
                 parts.append(value)
             }
         }

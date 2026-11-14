@@ -624,12 +624,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "view-in-a-variable.swift",
-    "code": "unsupportedSyntax",
-    "line": 3,
-    "swiftcAccepts": true
-  },
-  {
     "file": "text-ternary.swift",
     "code": "unsupportedSyntax",
     "line": 7,
@@ -663,12 +657,6 @@
     "file": "return-in-body.swift",
     "code": "unsupportedSyntax",
     "line": 5,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "body-with-a-concrete-type.swift",
-    "code": "unsupportedType",
-    "line": 4,
     "swiftcAccepts": true
   },
   {
@@ -3436,5 +3424,29 @@
     "code": "typeMismatch",
     "line": 7,
     "swiftcAccepts": false
+  },
+  {
+    "file": "text-value-from-a-view-modifier.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "text-value-in-a-localized-resource.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-values-compared.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "body-with-a-concrete-type.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
   }
 ]

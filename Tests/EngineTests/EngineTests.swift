@@ -2384,7 +2384,7 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
     }
 
     func make() -> Int {
-        let t = Text("a")
+        let t = Image(systemName: "a")
         return 1
     }
     """
@@ -2393,7 +2393,7 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
         return
     }
     #expect(diagnostics.contains { $0.item == "view Text passed as an argument" && $0.line == 6 })
-    #expect(diagnostics.contains { $0.item == "view Text outside a view builder" && $0.line == 12 })
+    #expect(diagnostics.contains { $0.item == "view Image outside a view builder" && $0.line == 12 })
 }
 
 

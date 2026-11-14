@@ -73,7 +73,7 @@ private func argumentExpression(_ parameter: APIParameter, index: Int, plottable
     case .shape: return "shapeArgument(node.view(\(index)), tokens)"
     case .insettableShape: return "concreteShape"
     case .string: accessor = "node.string(\(index))"
-    case .localizedKey: accessor = "node.key(\(index))"
+    case .localizedKey: accessor = "node.key(\(index), tokens)"
     case .localizedResource: accessor = "node.resource(\(index))"
     case .action: return "{ tokens.perform(node.action(\(index))) }"
     case .double: accessor = "node.double(\(index))"
