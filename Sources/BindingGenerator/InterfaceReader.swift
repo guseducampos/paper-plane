@@ -106,6 +106,10 @@ private let excludedViewTypes: Set<String> = [
     "TabView",
     "VSplitView",
 ]
+private let hangingStyleValues: [String: Set<String>] = [
+    "FormStyle": ["grouped"],
+]
+
 private func crashesTheHost(_ entry: APIEntry) -> Bool {
     switch (entry.owner, entry.name) {
     case ("Slider", "init"): entry.parameters.contains { $0.label == "step" }
@@ -220,6 +224,7 @@ private let scalarTypes: Set<String> = ["String", "Double", "CGFloat", "Int", "B
 private struct GenericContext {
     var constraints: [String: [String]] = [:]
     var valueTypes: Set<String> = []
+    var styleProtocols: Set<String> = []
 
     mutating func add(_ clause: GenericParameterClauseSyntax?) {
         for parameter in clause?.parameters ?? [] {
@@ -246,7 +251,7 @@ private struct GenericContext {
 }
 
 private func styleProtocol(of type: String, context: GenericContext) -> String? {
-    context.constraints[type]?.first { $0.hasSuffix("Style") && $0 != "ShapeStyle" }
+    context.constraints[type]?.first { context.styleProtocols.contains($0) }
 }
 
 private func valueType(of type: String, context: GenericContext) -> String? {
@@ -412,6 +417,7 @@ public struct InterfaceReader {
     public private(set) var shapeTypes: [String: Bool] = [:]
     public private(set) var styleValues: [String: [String]] = [:]
     private var declaredStyleValues: [String: Set<String>] = [:]
+    private var styleProtocols: Set<String> = []
     private var declaredValues: [String: Set<String>] = [:]
     private var ambiguousShapeStyles: Set<String> = []
 
@@ -444,6 +450,9 @@ public struct InterfaceReader {
             collectValues(in: DeclSyntax(node), prefix: "")
         }
         addQualifiedColorStyles()
+        styleProtocols = Set(pendingProtocols.filter { node in
+            node.name.text.hasSuffix("Style") && node.name.text != "ShapeStyle" && ["SwiftUI", "SwiftUICore"].contains(modules[DeclSyntax(node).id] ?? "")
+        }.map(\.name.text))
         findViewTypes()
         findChartContentTypes()
         collectEntries()
@@ -456,7 +465,7 @@ public struct InterfaceReader {
             .filter { used.contains($0.key) }
             .mapValues { $0.sorted() }
         styleValues = declaredStyleValues
-            .filter { used.contains($0.key) }
+            .filter { used.contains($0.key) && values[$0.key] == nil }
             .mapValues { $0.sorted() }
     }
 
@@ -506,7 +515,7 @@ public struct InterfaceReader {
                   node.modifiers.contains(where: { $0.name.text == "static" }) else { continue }
             for binding in node.bindings where binding.typeAnnotation.map({ trimmed($0.type) }) == concreteType {
                 let name = trimmed(binding.pattern)
-                guard !name.hasPrefix("_") else { continue }
+                guard !name.hasPrefix("_"), hangingStyleValues[style]?.contains(name) != true else { continue }
                 declaredStyleValues[style, default: []].insert(name)
             }
         }
@@ -618,10 +627,12 @@ public struct InterfaceReader {
             if let type = viewTypes[node.name.text] {
                 var context = type.constraints
                 context.valueTypes = Set(declaredValues.keys)
+                context.styleProtocols = styleProtocols
                 collectMembers(flattenedMembers(node.memberBlock), owner: node.name.text, context: context, module: module)
             } else if chartContentTypes.contains(node.name.text) {
                 var context = GenericContext()
                 context.valueTypes = Set(declaredValues.keys)
+                context.styleProtocols = styleProtocols
                 collectMembers(flattenedMembers(node.memberBlock), owner: node.name.text, context: context, module: module, result: .chartContent)
             }
         }
@@ -630,6 +641,7 @@ public struct InterfaceReader {
             if let type = viewTypes[owner], requiresOtherContent(node.genericWhereClause, of: type) { continue }
             var context = viewTypes[owner]?.constraints ?? GenericContext()
             context.valueTypes = Set(declaredValues.keys)
+            context.styleProtocols = styleProtocols
             context.add(node.genericWhereClause)
             let sameTypeRequirements = (node.genericWhereClause?.requirements ?? []).filter { requirement in
                 if case .conformanceRequirement = requirement.requirement { return false }
@@ -770,6 +782,7 @@ public struct InterfaceReader {
     private mutating func collectValueEntries() {
         var context = GenericContext()
         context.valueTypes = Set(declaredValues.keys)
+        context.styleProtocols = styleProtocols
         let styleTables: Set<String> = [shapeStyleColorType, shapeStyleType, colorStyleType]
         var used = Set(entries.filter(\.isCallable).flatMap(\.parameters).compactMap(\.valueType))
         if !used.isDisjoint(with: styleTables) { used.insert("Color") }
@@ -877,11 +890,17 @@ public struct InterfaceReader {
         }
     }
 
+    private func hasBridgeableStyles(_ entry: APIEntry) -> Bool {
+        let styles = entry.parameters.filter { $0.kind == .styleValue }
+        guard let style = styles.first else { return true }
+        return styles.count == 1 && style.defaultText == nil && !(declaredStyleValues[style.valueType ?? ""] ?? []).isEmpty
+    }
+
     private mutating func uniqueSortedEntries() -> [APIEntry] {
         let callableNames = Set(entries.filter(\.isCallable).map { "\($0.owner).\($0.name)" })
         var seen = Set<String>()
         return entries
-            .filter { !crashesTheHost($0) }
+            .filter { !crashesTheHost($0) && hasBridgeableStyles($0) }
             .filter { callableNames.contains("\($0.owner).\($0.name)") }
             .filter { entry in !excludedModifierPrefixes.contains { entry.owner == "View" && entry.name.hasPrefix($0) } }
             .sorted { $0.signature < $1.signature }

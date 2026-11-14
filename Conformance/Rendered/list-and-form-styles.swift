@@ -11,7 +11,7 @@ struct ContentView: View {
             VStack(spacing: 8) {
                 List { Text("Sidebar") }.listStyle(.sidebar)
                 List { Text("Automatic") }.listStyle(.automatic)
-                Form { Text("Grouped") }.formStyle(.grouped)
+                Form { Text("Columns again") }.formStyle(.columns)
             }
             VStack(spacing: 8) {
                 Form { Text("Columns") }.formStyle(.columns)

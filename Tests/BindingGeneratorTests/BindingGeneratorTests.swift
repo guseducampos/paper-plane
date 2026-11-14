@@ -718,7 +718,16 @@ extension ChartContent where Self : VectorizedChartContent {
 @Test func styleProtocolGenericsTakeTheProtocolsStaticStyles() {
     var reader = InterfaceReader()
     reader.read(["""
+    public protocol PrimitiveButtonStyle {}
+    public protocol ButtonStyle {}
+    public protocol WindowStyle {}
+    public protocol MenuStyle {}
+    public struct Label<Title> : View where Title : View {
+      public init<F>(_ title: String, value: F.FormatInput, format: F) where F : FormatStyle
+      public init(_ title: String)
+    }
     extension View {
+      public func menuStyle<S>(_ style: S, other: S) -> some View where S : MenuStyle
       public func buttonStyle<S>(_ style: S) -> some View where S : PrimitiveButtonStyle
       public func buttonStyle<S>(_ style: S) -> some View where S : ButtonStyle
       public func presentedWindowStyle<S>(_ style: S) -> some View where S : WindowStyle
@@ -733,11 +742,36 @@ extension ChartContent where Self : VectorizedChartContent {
     extension WindowStyle where Self == HiddenTitleBarWindowStyle {
       public static var hiddenTitleBar: HiddenTitleBarWindowStyle { get }
     }
-    """])
+    extension MenuStyle where Self == ButtonMenuStyle {
+      public static var button: ButtonMenuStyle { get }
+    }
+    extension FormatStyle where Self == Date.FormatStyle {
+      public static var dateTime: Date.FormatStyle { get }
+    }
+    """], modules: ["SwiftUI"])
     #expect(reader.styleValues == ["PrimitiveButtonStyle": ["bordered", "plain"]])
-    let styles = reader.entries.map { "\($0.name) \($0.parameters.first?.valueType ?? "") \($0.parameters.first?.kind.rawValue ?? "")" }.sorted()
-    #expect(styles == ["buttonStyle ButtonStyle styleValue", "buttonStyle PrimitiveButtonStyle styleValue"])
+    let styles = reader.entries.filter { $0.owner == "View" }.map { "\($0.name) \($0.parameters.first?.valueType ?? "") \($0.parameters.first?.kind.rawValue ?? "")" }.sorted()
+    #expect(styles == ["buttonStyle PrimitiveButtonStyle styleValue"])
+    let format = reader.entries.first { $0.parameters.contains { $0.label == "format" } }
+    #expect(format?.parameters.last?.kind == .unsupportedGeneric)
     let bridge = writeBridge(reader.entries, styleValues: reader.styleValues)
     #expect(bridge.contains("case 1: return AnyView(renderView(node.view(0), tokens).buttonStyle(.plain))"))
     #expect(bridge.contains("default: return AnyView(renderView(node.view(0), tokens).buttonStyle(.bordered))"))
+}
+
+@Test func styleValuesThatHangTheHostAreLeftOut() {
+    var reader = InterfaceReader()
+    reader.read(["""
+    public protocol FormStyle {}
+    extension View {
+      public func formStyle<S>(_ style: S) -> some View where S : FormStyle
+    }
+    extension FormStyle where Self == ColumnsFormStyle {
+      public static var columns: ColumnsFormStyle { get }
+    }
+    extension FormStyle where Self == GroupedFormStyle {
+      public static var grouped: GroupedFormStyle { get }
+    }
+    """], modules: ["SwiftUI"])
+    #expect(reader.styleValues == ["FormStyle": ["columns"]])
 }

@@ -2998,5 +2998,29 @@
     "code": "unsupportedMember",
     "line": 7,
     "swiftcAccepts": false
+  },
+  {
+    "file": "list-style-built-by-a-function.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "button-style-qualified-with-its-concrete-type.swift",
+    "code": "unknownName",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "toggle-style-with-a-backticked-name.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "form-style-grouped.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

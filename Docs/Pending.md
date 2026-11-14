@@ -92,6 +92,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - A computed style that starts from a non-color style, such as `.secondary.opacity(0.5)`, is rejected, because Swift reads it as the style's own `opacity`, which the engine does not bridge.
 - Shape styles written with their own type, such as `HierarchicalShapeStyle.secondary` or `Material.thin`, and styles built by a function, such as `.shadow(.drop(radius: 2))` or `.blendMode(.multiply)`.
 - `.dynamicTypeSize(.large)` and `.transition(.opacity)`, where a generic overload blocks the match.
+- `.formStyle(.grouped)` is on the safety list because nested grouped forms hang the main thread. A limit on how deeply forms nest at run time would let it back.
 - Styles written as instances or built by a function, such as `.buttonStyle(BorderedButtonStyle())` or `.listStyle(.inset(alternatesRowBackgrounds: true))`, and custom style structs.
 - `List` and `ForEach` over data, `List(selection:)`, `Section(isExpanded:)` and other container initializers with a binding or a data collection, and initializers that take a view as an argument instead of a closure, such as `Section(header: Text("H"))`, which is reported with the closure spelling as the alternative.
 - `private(set)`, `var` globals read from `body`, and private members in parameter defaults.
