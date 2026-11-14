@@ -142,32 +142,20 @@ extension Resolver {
             }
             calls[ObjectIdentifier(helper)] = found
         }
-        var finished = Set<ObjectIdentifier>()
-        for helper in viewHelpers {
-            var visiting = Set<ObjectIdentifier>()
-            var stack: [(FunctionDecl, Int)] = [(helper, 0)]
-            visiting.insert(ObjectIdentifier(helper))
-            while let (current, next) = stack.last {
-                let callees = calls[ObjectIdentifier(current)] ?? []
-                guard next < callees.count else {
-                    finished.insert(ObjectIdentifier(current))
-                    visiting.remove(ObjectIdentifier(current))
-                    stack.removeLast()
-                    continue
-                }
-                stack[stack.count - 1].1 += 1
-                let callee = callees[next]
-                if callee === helper {
-                    report(.unsupportedSyntax, at: helper.position, item: "view helper \(helper.name) that reaches itself", alternative: "use a child view struct for recursion")
-                    stack.removeAll()
-                    break
-                }
-                let key = ObjectIdentifier(callee)
-                guard !visiting.contains(key), !finished.contains(key) else { continue }
-                visiting.insert(key)
-                stack.append((callee, 0))
-            }
+        for helper in viewHelpers where reaches(helper, from: helper, calls: calls) {
+            report(.unsupportedSyntax, at: helper.position, item: "view helper \(helper.name) that reaches itself", alternative: "use a child view struct for recursion")
         }
+    }
+
+    private func reaches(_ target: FunctionDecl, from start: FunctionDecl, calls: [ObjectIdentifier: [FunctionDecl]]) -> Bool {
+        var seen = Set<ObjectIdentifier>()
+        var pending = calls[ObjectIdentifier(start)] ?? []
+        while let next = pending.popLast() {
+            if next === target { return true }
+            guard seen.insert(ObjectIdentifier(next)).inserted else { continue }
+            pending.append(contentsOf: calls[ObjectIdentifier(next)] ?? [])
+        }
+        return false
     }
 
     private func collectHelperCalls(_ expression: Expr, helpers: Set<ObjectIdentifier>, into found: inout [FunctionDecl]) {
@@ -249,8 +237,11 @@ extension Resolver {
     }
 
     private func singleViewExpression(_ syntax: CodeBlockItemListSyntax, at: Int32) throws -> Expr {
-        guard syntax.count == 1, let item = syntax.first else {
-            throw failure(.unsupportedSyntax, at: syntax.first.map { position(of: $0) } ?? at, item: "view helper with several statements", alternative: "mark it @ViewBuilder or return one view")
+        guard let item = syntax.first else {
+            throw failure(.unsupportedSyntax, at: at, item: "empty view helper", alternative: "return one view")
+        }
+        guard syntax.count == 1 else {
+            throw failure(.unsupportedSyntax, at: position(of: item), item: "view helper with several statements", alternative: "mark it @ViewBuilder or return one view")
         }
         var expression: ExprSyntax?
         if case .expr(let value) = item.item {

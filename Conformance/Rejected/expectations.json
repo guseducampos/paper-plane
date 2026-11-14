@@ -2740,5 +2740,17 @@
     "code": "unsupportedSyntax",
     "line": 7,
     "swiftcAccepts": true
+  },
+  {
+    "file": "view-helper-cycle-reached-from-another-helper.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "view-helper-read-in-a-helper-argument.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
   }
 ]

@@ -392,5 +392,14 @@
       0,
       1
     ]
+  },
+  {
+    "file": "view-helper-changes-parent-state.swift",
+    "steps": [
+      0,
+      0,
+      1,
+      0
+    ]
   }
 ]

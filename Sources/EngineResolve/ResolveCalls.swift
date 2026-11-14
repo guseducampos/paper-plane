@@ -275,6 +275,9 @@ extension Resolver {
         if function.result == .view, !isReadingViewHelper {
             throw failure(.unsupportedMember, at: at, item: "view helper \(name) used as a value", alternative: "use it directly in a view builder")
         }
+        let outerReading = isReadingViewHelper
+        isReadingViewHelper = false
+        defer { isReadingViewHelper = outerReading }
         let values = try applied(function, callArguments, at: at)
         if function.isMutating {
             try requireMutable(base, at: at, item: "\(name) on an immutable value")
