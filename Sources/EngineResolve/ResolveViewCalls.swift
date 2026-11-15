@@ -98,8 +98,8 @@ extension Resolver {
             )
         }
         let base = try viewExpression(baseSyntax)
-        let isText = base.concreteType == "Text"
-        let textCandidates = isText ? importedAPIs("Text.\(name)") : []
+        let ownType = base.concreteType.flatMap { concreteTypesWithOwnMethods.contains($0) ? $0 : nil }
+        let textCandidates = ownType.map { type in importedAPIs("\(type).\(name)").filter { $0.isText || $0.isImage } } ?? []
         let viewCandidates = importedAPIs("View.\(name)")
         let isOwnMember = base.concreteType
             .flatMap { $0.hasPrefix(childViewTypePrefix) ? structNamed(String($0.dropFirst(childViewTypePrefix.count))) : nil }
@@ -132,7 +132,7 @@ extension Resolver {
         } else {
             api = try select(viewCandidates, values, item: "\(name) arguments", at: at)
         }
-        return (try view(api, receiver: base.expression, values, at: at), api.isText ? "Text" : nil)
+        return (try view(api, receiver: base.expression, values, at: at), api.isText ? "Text" : api.isImage ? "Image" : nil)
     }
 
     private func shapeMemberCandidates(_ name: String, receiver: String?) -> [ViewAPI] {
@@ -435,3 +435,5 @@ private let colorViewAPI = -9
 private let staticShapeNames = Set(swiftUIEntries.filter(\.isStaticMember).map(\.name))
 
 private let childViewTypePrefix = "struct:"
+
+private let concreteTypesWithOwnMethods: Set<String> = ["Text", "Image"]

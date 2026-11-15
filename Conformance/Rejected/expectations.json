@@ -4348,5 +4348,11 @@
     "code": "unsupportedSyntax",
     "line": 8,
     "swiftcAccepts": false
+  },
+  {
+    "file": "image-method-after-a-view-modifier.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": false
   }
 ]

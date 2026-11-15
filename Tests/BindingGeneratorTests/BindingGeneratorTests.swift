@@ -530,6 +530,12 @@ func availableDeclarationsAreKept(attribute: String) {
     extension Text {
       public func bold() -> Text
     }
+    public struct Image : View {
+      public init(systemName: String)
+    }
+    extension Image {
+      public func resizable() -> Image
+    }
     public struct PointMark {
       public init<X, Y>(x: PlottableValue<X>, y: PlottableValue<Y>) where X : Plottable, Y : Plottable
     }
@@ -539,18 +545,21 @@ func availableDeclarationsAreKept(attribute: String) {
     }
     """))
     let dispatchers = bridge.components(separatedBy: "\n}\n").filter { $0.contains("func render") }
-    #expect(dispatchers.count == 3)
+    #expect(dispatchers.count == 4)
     for dispatcher in dispatchers {
         let cases = dispatcher.split(separator: "\n").filter { $0.contains("case ") }
         #expect(!cases.isEmpty)
         #expect(cases.allSatisfy {
             $0.contains("return view") || $0.contains("return text") || $0.contains("return tokens.control(view")
                 || $0.contains("return chart") || $0.contains("return tokens.chart(view")
+                || $0.contains("return image") || $0.contains("return AnyView(image")
         })
     }
     #expect(bridge.contains("@inline(never)\nprivate func view"))
     #expect(bridge.contains("@inline(never)\nprivate func text"))
     #expect(bridge.contains("@inline(never)\nprivate func chart"))
+    #expect(bridge.contains("@inline(never)\nprivate func image"))
+    #expect(bridge.contains("renderImage(node.view(0), tokens).resizable()"))
 }
 
 private let chartInterface = """

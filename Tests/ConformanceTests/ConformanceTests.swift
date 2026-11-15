@@ -1019,6 +1019,7 @@ private struct SweepLabels {
     let mark: ViewNode
     var chart: ViewNode? = nil
     var shape: ViewNode? = nil
+    var image: ViewNode? = nil
 }
 
 private func plotted(_ value: ViewArgument) -> ViewArgument {
@@ -1071,7 +1072,9 @@ private func node(
     }
     let isChartsViewModifier = entry.module == "Charts" && entry.result == .view && !entry.isInitializer
     let isShapeMethod = shapeProtocols.contains(entry.owner)
-    let receiver = entry.result == .chartContent ? label.mark : isChartsViewModifier ? (label.chart ?? label.view) : isShapeMethod ? (label.shape ?? label.view) : label.view
+    let isImageMethod = entry.result == .image && !entry.isInitializer
+    let receiver = entry.result == .chartContent ? label.mark : isChartsViewModifier ? (label.chart ?? label.view)
+        : isShapeMethod ? (label.shape ?? label.view) : isImageMethod ? (label.image ?? label.view) : label.view
     if entry.result == .value {
         return ViewNode(api: index, arguments: (entry.hasReceiver ? [.int(1)] : []) + parameters)
     }
@@ -1106,7 +1109,17 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
     }
     let marks = [point, try mark("BarMark"), try mark("LineMark")]
     let circleIndex = try #require(entries.firstIndex { $0.owner == "Circle" && $0.isInitializer && $0.isCallable })
-    let label = SweepLabels(view: text, mark: point, chart: wrapped(point, in: chartIndex), shape: ViewNode(api: circleIndex, arguments: []))
+    let symbolIndex = try #require(entries.firstIndex { entry in
+        entry.owner == "Image" && entry.isCallable && entry.parameters.map(\.label) == ["systemName"]
+    })
+    let symbol = ViewNode(api: symbolIndex, arguments: [.string("star")])
+    let label = SweepLabels(
+        view: text,
+        mark: point,
+        chart: wrapped(point, in: chartIndex),
+        shape: ViewNode(api: circleIndex, arguments: []),
+        image: symbol
+    )
     var sweptValues = 0
     func grid(_ content: ViewNode) -> ViewNode {
         wrapped(wrapped(content, in: rowIndex), in: gridIndex)
@@ -1168,7 +1181,7 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
                 }
                 if isChart {
                     sweptValues += 1
-                    let rotated = SweepLabels(view: text, mark: marks[sweptValues % marks.count], chart: label.chart, shape: label.shape)
+                    let rotated = SweepLabels(view: text, mark: marks[sweptValues % marks.count], chart: label.chart, shape: label.shape, image: label.image)
                     try autoreleasepool {
                         let swept = try drawable(node(index, entry, label: rotated, replacing: position, with: value), entry)
                         _ = snapshotPNG(of: InterpretedView(node: swept))

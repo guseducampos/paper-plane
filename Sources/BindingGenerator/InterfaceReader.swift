@@ -54,6 +54,7 @@ public struct APIParameter: Sendable, Equatable {
 
 public enum APIResult: String, Sendable {
     case text
+    case image
     case view
     case chartContent
     case value
@@ -289,6 +290,19 @@ public let shapeProtocols: Set<String> = ["Shape", "InsettableShape"]
 private let shapeViewResults = ["_ShapeView<", "StrokeShapeView<", "StrokeBorderShapeView<"]
 private let shapeStyleRequirementPrefix = "whereSelf=="
 private let actionOwner = "Button"
+private let imageOwner = "Image"
+
+private func concreteResult(of owner: String) -> APIResult {
+    switch owner {
+    case "Text": .text
+    case imageOwner: .image
+    default: .view
+    }
+}
+
+private func ownsModifiers(_ owner: String) -> Bool {
+    owner == "View" || owner == "Text" || owner == imageOwner || owner == "ChartContent" || shapeProtocols.contains(owner)
+}
 private let bindingOwners: [String: Set<ParameterKind>] = [
     "TextField": [.stringBinding],
     "Toggle": [.boolBinding],
@@ -849,8 +863,8 @@ public struct InterfaceReader {
         for member in members {
             let firstNew = entries.count
             if let node = member.as(InitializerDeclSyntax.self), owner != "View", owner != "ChartContent", !shapeProtocols.contains(owner) {
-                collectInitializer(node, owner: owner, context: context, result: result ?? (owner == "Text" ? .text : .view))
-            } else if let node = member.as(FunctionDeclSyntax.self), owner == "View" || owner == "Text" || owner == "ChartContent" || shapeProtocols.contains(owner) {
+                collectInitializer(node, owner: owner, context: context, result: result ?? concreteResult(of: owner))
+            } else if let node = member.as(FunctionDeclSyntax.self), ownsModifiers(owner) {
                 collectMethod(node, owner: owner, context: context)
             }
             for index in firstNew..<entries.count {
@@ -917,7 +931,7 @@ public struct InterfaceReader {
             }
             names[owner, default: []].formUnion(methodNames(node.memberBlock))
         }
-        for type in viewTypes.keys where type != "Text" {
+        for type in viewTypes.keys where type != "Text" && type != imageOwner {
             var visited = Set<String>()
             var pending = Array(conformances[type] ?? [])
             while let next = pending.popLast() {
@@ -1036,7 +1050,8 @@ public struct InterfaceReader {
         }
         let apiResult: APIResult
         switch (result, owner == "ChartContent") {
-        case ("Text", false): apiResult = .text
+        case ("Text", false) where owner != imageOwner: apiResult = .text
+        case (imageOwner, false) where owner == imageOwner: apiResult = .image
         case ("some View", false): apiResult = .view
         case ("some ChartContent", true): apiResult = .chartContent
         case (let shapeView, false) where shapeProtocols.contains(owner) && shapeViewResults.contains(where: shapeView.hasPrefix):

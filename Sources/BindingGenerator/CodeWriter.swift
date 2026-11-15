@@ -86,6 +86,9 @@ public func writeAPITable(
         if let introduced = entry.introduced {
             output += ", introduced: \(versionLiteral(introduced))"
         }
+        if entry.result == .image {
+            output += ", isImage: true"
+        }
         output += "),\n"
     }
     output += "]\n"
@@ -214,6 +217,7 @@ private func valueSwitch(
 }
 
 private let colorQualifier = "Color."
+private let emptyImage = "Image(size: CGSize(width: 0, height: 0)) { _ in }"
 
 private func zeroValue(_ kind: ParameterKind) -> String {
     switch kind {
@@ -244,6 +248,7 @@ private func call(_ entry: APIEntry, firstIndex: Int, plottables: [String: Strin
 private func receiver(_ entry: APIEntry) -> String {
     switch entry.result {
     case .text: "renderText(node.view(0), tokens)"
+    case .image: "renderImage(node.view(0), tokens)"
     case .view: "renderView(node.view(0), tokens)"
     case .chartContent: "renderChartContent(node.view(0), tokens)"
     case .value: "node"
@@ -371,7 +376,15 @@ public func writeBridge(
         output += "    case \(index): \(returning("text\(index)(node, tokens)", since: entry.introduced, otherwise: "Text(verbatim: \"\")"))\n"
     }
     output += "    default: return Text(verbatim: \"\")\n    }\n}\n\n"
+    output += "@MainActor\nfunc renderImage(_ node: ViewNode, _ tokens: RenderContext) -> Image {\n    switch node.api {\n"
+    for (index, entry) in callable where entry.result == .image {
+        output += "    case \(index): \(returning("image\(index)(node, tokens)", since: entry.introduced, otherwise: emptyImage))\n"
+    }
+    output += "    default: return \(emptyImage)\n    }\n}\n\n"
     output += "@MainActor\nfunc renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {\n    switch node.api {\n"
+    for (index, entry) in callable where entry.result == .image {
+        output += "    case \(index): \(returning("AnyView(image\(index)(node, tokens))", since: entry.introduced, otherwise: "AnyView(EmptyView())"))\n"
+    }
     for (index, entry) in callable where entry.result == .view {
         let isControl = entry.parameters.contains { $0.kind.isControl }
         let isChart = entry.isInitializer && entry.parameters.contains { $0.kind == .chartBuilder }
@@ -399,6 +412,7 @@ public func writeBridge(
         let body: String
         switch entry.result {
         case .text: (name, type, body) = ("text\(index)", "Text", expression(entry))
+        case .image: (name, type, body) = ("image\(index)", "Image", expression(entry))
         case .view where shapeProtocols.contains(entry.owner):
             let receivers = shapeInits.filter { entry.owner != "InsettableShape" || shapeTypes[$0.element.owner] == true }
             var cases = "let shape = node.view(0)\n    switch shape.api {\n"

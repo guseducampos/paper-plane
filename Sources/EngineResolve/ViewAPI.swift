@@ -53,6 +53,7 @@ struct ViewAPI {
     var isStaticMember = false
     var isProperty = false
     var introduced: SystemVersion? = nil
+    var isImage = false
 }
 
 let swiftUIAPIsByName = Dictionary(grouping: swiftUIEntries) { "\($0.owner).\($0.name)" }
