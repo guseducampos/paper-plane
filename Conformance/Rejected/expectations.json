@@ -612,18 +612,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "text-ternary.swift",
-    "code": "unsupportedSyntax",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "text-parenthesized-literal.swift",
-    "code": "unsupportedSyntax",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
     "file": "text-number.swift",
     "code": "unsupportedMember",
     "line": 5,
@@ -4336,5 +4324,17 @@
     "code": "unsupportedMember",
     "line": 14,
     "swiftcAccepts": false
+  },
+  {
+    "file": "text-plus-text.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-subscript-of-a-literal-array.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

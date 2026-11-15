@@ -99,7 +99,9 @@ extension Resolver {
         case (.localizedResource, .stringLiteral), (.localizedResource, .interpolatedLiteral): return 1
         case (.localizedKey, .resolved(let value)): return solver.shallow(value.type) == localizedKeyType ? 3 : nil
         case (.localizedResource, .resolved(let value)): return solver.shallow(value.type) == localizedResourceType ? 3 : nil
-        case (.string, .interpolatedLiteral): return 2
+        case (.string, .interpolatedLiteral), (.string, .stringLiteralChoice): return 2
+        case (.localizedKey, .stringLiteralChoice): return 3
+        case (.localizedResource, .stringLiteralChoice): return 1
         case (.action, .closure(let closure)): return closure.signature == nil ? 2 : nil
         case (.action, .resolved(let value)):
             if case .variable(let variable) = value.kind, nonEscapingParameters.contains(ObjectIdentifier(variable)) { return nil }

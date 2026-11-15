@@ -5,7 +5,6 @@ import SwiftSyntax
 
 extension Resolver {
     func classify(_ syntax: ExprSyntax, hasLocalizedOverload: Bool, takesRange: Bool) throws -> ViewCallValue {
-        let at = position(of: syntax)
         if let literal = syntax.as(StringLiteralExprSyntax.self) {
             if literal.segments.contains(where: { $0.as(ExpressionSegmentSyntax.self) != nil }) {
                 return .interpolatedLiteral
@@ -40,8 +39,19 @@ extension Resolver {
         if let sequence = syntax.as(SequenceExprSyntax.self), case .binary(let name, _, _, let operatorAt) = try fold(sequence), name == "..." || name == "..<" {
             throw failure(.unsupportedType, at: operatorAt, item: "range value as a view argument", alternative: "use a range only where the view takes one, such as Slider(value:in:)")
         }
-        if hasLocalizedOverload, !isPlainStringValue(syntax) {
-            throw failure(.unsupportedSyntax, at: at, item: "view argument \(text(of: syntax))", alternative: "pass a string literal or a variable")
+        if hasLocalizedOverload, try isStringLiteralChoice(syntax) {
+            return .stringLiteralChoice(syntax)
+        }
+        if hasLocalizedOverload, let key = try localizedKeyChoice(syntax) {
+            return .resolved(key)
+        }
+        if hasLocalizedOverload, let literal = contextualStringLiteral(in: syntax) {
+            throw failure(
+                .unsupportedSyntax,
+                at: position(of: literal),
+                item: "string literal \(text(of: literal)) whose type comes from the view argument",
+                alternative: "pass a string literal, a ternary of string literals or a String value"
+            )
         }
         let value = try expression(syntax)
         if solver.shallow(value.type) == .substring {
@@ -199,6 +209,8 @@ extension Resolver {
             isBuildingChart = kind == .chartBuilder
             defer { isBuildingChart = wasBuildingChart }
             return childrenList(try viewBuilderChildren(closure.statements), at: at)
+        case .stringLiteralChoice(let syntax):
+            return try stringLiteralChoiceArgument(syntax, kind: kind, at: at)
         case .plottable(let label, let value):
             return try plottableArgument(label: label, value: value, at: at)
         case .closedRange(let syntax):
@@ -386,6 +398,7 @@ enum ViewCallValue {
     case plottable(label: ExprSyntax, value: ExprSyntax)
     case closedRange(SequenceExprSyntax)
     case constantBinding(ExprSyntax)
+    case stringLiteralChoice(ExprSyntax)
     case unbridged
 }
 
