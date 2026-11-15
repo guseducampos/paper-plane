@@ -1098,12 +1098,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "state-binding.swift",
-    "code": "unsupportedMember",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
     "file": "state-without-a-default.swift",
     "code": "unsupportedSyntax",
     "line": 4,
@@ -3738,12 +3732,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "projected-binding-wrapped-value.swift",
-    "code": "unsupportedMember",
-    "line": 11,
-    "swiftcAccepts": true
-  },
-  {
     "file": "binding-projected-value.swift",
     "code": "unsupportedMember",
     "line": 7,
@@ -4420,5 +4408,23 @@
     "code": "unsupportedSyntax",
     "line": 8,
     "swiftcAccepts": false
+  },
+  {
+    "file": "binding-parameter-stored-in-a-local.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "binding-parameter-with-a-default.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "binding-parameter-projected-value.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
   }
 ]

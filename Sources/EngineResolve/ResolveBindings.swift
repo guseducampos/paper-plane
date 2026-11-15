@@ -11,8 +11,11 @@ extension Resolver {
         guard case .stateBox(let value) = solver.shallow(base.type) else {
             throw failure(.unsupportedMember, at: at, item: "\(solver.describe(base.type)).\(name)")
         }
-        if name == "wrappedValue" || name == "projectedValue" {
-            throw failure(.unsupportedMember, at: at, item: "\(name) of a binding", alternative: "read the state by its name, or pass the binding itself")
+        if name == "wrappedValue" {
+            return Expr(.bindingValue(base), type: value, position: at)
+        }
+        if name == "projectedValue" {
+            throw failure(.unsupportedMember, at: at, item: "\(name) of a binding", alternative: "pass the binding itself")
         }
         if name == "transaction" || name == "animation" {
             throw failure(.unsupportedMember, at: at, item: "\(name) of a binding, which is Binding's own member and not a projection", alternative: supportedProjections)
@@ -96,6 +99,15 @@ extension Resolver {
         return failure(.unsupportedSyntax, at: at, item: item, alternative: "bind to @State or @Binding with $name, or use .constant(value)")
     }
 
+    func parameterType(_ syntax: TypeSyntax) throws -> TypeRef {
+        guard importsSwiftUI, let named = syntax.as(IdentifierTypeSyntax.self), named.name.text == "Binding", nominalType(named: "Binding") == nil,
+              let arguments = named.genericArgumentClause?.arguments, arguments.count == 1,
+              case .type(let wrapped) = arguments.first?.argument else {
+            return try resolveType(syntax)
+        }
+        return .stateBox(try resolveType(wrapped))
+    }
+
     func rejectBindingsUsedAsValues(in functions: [FunctionDecl]) {
         for function in functions {
             for statement in function.body {
@@ -141,6 +153,13 @@ extension Resolver {
             }
         case .stateValue(let base), .bindingValue(let base):
             checkBindingUse(base, allowed: true)
+        case .call(let function, let arguments):
+            let offset = arguments.count - function.parameters.count
+            for (index, argument) in arguments.enumerated() {
+                let parameter = index >= offset ? function.parameters[index - offset] : nil
+                let takesBinding = parameter.map { if case .stateBox = solver.shallow($0.variable.type) { true } else { false } } ?? false
+                checkBindingUse(argument, allowed: takesBinding)
+            }
         case .projection(let base, let steps):
             checkBindingUse(base, allowed: true)
             for index in steps.compactMap(\.index) {

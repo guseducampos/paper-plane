@@ -207,6 +207,18 @@ extension Resolver {
         }
     }
 
+    private func labelsFit(_ api: ViewAPI, _ values: [ViewCallArgument]) -> Bool {
+        var remaining = values[...]
+        for parameter in api.parameters {
+            if let next = remaining.first, next.isTrailing || next.label == parameter.label {
+                remaining = remaining.dropFirst()
+            } else if !parameter.hasDefault {
+                return false
+            }
+        }
+        return remaining.isEmpty
+    }
+
     private func isSupported(_ kind: ViewParameterKind) -> Bool {
         switch kind {
         case .unsupportedConcrete, .unsupportedGeneric, .unsupportedRange, .unsupportedBuilder: false
@@ -218,6 +230,14 @@ extension Resolver {
         let callee = item.hasSuffix(" arguments") ? String(item.dropLast(" arguments".count)) : item
         let bindable = candidates.compactMap { api in bound(api, values).map { (api: api, arguments: $0) } }
         guard !bindable.isEmpty else {
+            if candidates.contains(where: { labelsFit($0, values) }) {
+                throw failure(
+                    .unsupportedMember,
+                    at: at,
+                    item: "\(callee) with these arguments, whose parameter types the engine does not support yet",
+                    alternative: "leave it out or write the view another way"
+                )
+            }
             let written = values.map { $0.isTrailing ? "{ }" : "\($0.label ?? "_"):" }.joined()
             let known = candidates.prefix(4).map { api in
                 "(" + api.parameters.map { "\($0.label ?? "_"):" }.joined() + ")"

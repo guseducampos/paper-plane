@@ -684,5 +684,21 @@
       0,
       1
     ]
+  },
+  {
+    "file": "binding-parameters-of-view-helpers.swift",
+    "steps": [
+      {
+        "toggle": 0,
+        "to": true
+      },
+      {
+        "type": 1,
+        "text": "Grace"
+      },
+      0,
+      0,
+      1
+    ]
   }
 ]

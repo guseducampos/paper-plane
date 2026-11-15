@@ -688,7 +688,11 @@ extension Resolver {
             if parameter.ellipsis != nil {
                 throw failure(.unsupportedSyntax, at: position(of: parameter), item: "variadic parameter")
             }
-            let type = try resolveType(parameter.type)
+            let type = try parameterType(parameter.type)
+            let isBindingParameter = if case .stateBox = type { true } else { false }
+            if isBindingParameter, let value = parameter.defaultValue?.value {
+                report(.unsupportedSyntax, at: position(of: value), item: "default value of a Binding parameter", alternative: "pass the binding at every call")
+            }
             let firstName = parameter.firstName.text
             let internalName = parameter.secondName?.text ?? firstName
             let label: String? = parameter.firstName.tokenKind == .wildcard ? nil : firstName
@@ -700,7 +704,9 @@ extension Resolver {
                 nonEscapingParameters.insert(ObjectIdentifier(variable))
             }
             var defaultValue: Expr?
-            if let value = parameter.defaultValue?.value, defersDefaults {
+            if isBindingParameter {
+                defaultValue = nil
+            } else if let value = parameter.defaultValue?.value, defersDefaults {
                 let placeholder = Expr(.nilLiteral, type: type, position: position(of: value))
                 pendingParameterDefaults.append(
                     PendingParameterDefault(placeholder: placeholder, value: value, type: type, owner: defaultValueOwner, fieldOwner: fieldDefaultOwner)

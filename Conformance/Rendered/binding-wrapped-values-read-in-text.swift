@@ -5,9 +5,13 @@ struct Item {
 }
 
 struct ContentView: View {
+    @State private var count = 3
     @State private var item = Item()
 
     var body: some View {
-        Text("\($item.done.wrappedValue)")
+        VStack {
+            Text("\($count.wrappedValue)")
+            Text("\($item.done.wrappedValue)")
+        }
     }
 }
