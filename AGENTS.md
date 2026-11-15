@@ -10,7 +10,7 @@ An interpreter, written in Swift, that runs agent-generated Swift and SwiftUI so
 
 ## Toolchain
 
-- Swift 6.4 with SwiftPM (`swift-tools-version: 6.4`), minimum macOS 26. Use Swift 6 language mode.
+- Swift 6.4 with SwiftPM (`swift-tools-version: 6.4`), minimum macOS 26, and iOS 26 for an iOS host. Use Swift 6 language mode.
 - Swift 6.4 ships with Xcode 27. If `swift --version` reports an older compiler, point `DEVELOPER_DIR` at Xcode 27's `Contents/Developer`.
 - SwiftSyntax is the only dependency, pinned by `swiftSyntaxVersion` in `Package.swift`. Run `Scripts/build-swiftsyntax-frameworks.sh` once to build it into the gitignored `Vendor/SwiftSyntax/<version>`. The package requires those frameworks, and it uses the pinned source package instead when `DYNAMIC_UI_SWIFTSYNTAX_FROM_SOURCE` is set.
 - Rerun that script after every compiler update and every version bump, because the frameworks ship compiled `.swiftmodule` files built by one exact compiler. `COMPILER` in the framework folder records which one.

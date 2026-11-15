@@ -2831,6 +2831,18 @@ func aFailedEnumConformanceGivesOneDiagnostic(source: String) {
     #expect(result.output == "1\n")
 }
 
+@Test func aDefaultValueThatReachesItselfTwiceIsReportedOnce() throws {
+    let program = """
+    func f(_ x: Int = f() + f()) -> Int { x }
+    print(f())
+    """
+    guard case .rejected(let diagnostics) = runProgram(source: program).outcome else {
+        Issue.record("expected a rejection")
+        return
+    }
+    #expect(diagnostics.count == 1)
+}
+
 @Test func pairsThatContainThemselvesAreRejectedWithoutACrash() throws {
     let program = """
     let run = {

@@ -614,7 +614,11 @@ extension Resolver {
         defer { fieldDefaultOwner = nil }
         for pending in pendingParameterDefaults {
             fieldDefaultOwner = pending.fieldOwner
+            let reportedBefore = diagnostics.count
             guard let resolved = try? parameterDefault(pending.value, type: pending.type, owner: pending.owner, isLocalFunction: false) else {
+                if diagnostics.count == reportedBefore {
+                    report(.unsupportedSyntax, at: pending.placeholder.position, item: "default value \(text(of: pending.value))")
+                }
                 continue
             }
             pending.placeholder.kind = resolved.kind
@@ -625,39 +629,41 @@ extension Resolver {
     }
 
     private func rejectDefaultValuesThatContainThemselves() {
-        var open: Set<ObjectIdentifier> = []
-        var finished: Set<ObjectIdentifier> = []
+        var search = DefaultCycleSearch()
         for value in resolvedDefaultValues {
-            rejectDefaultCycles(through: value, open: &open, finished: &finished)
+            rejectDefaultCycles(through: value, usedAt: value.position, &search)
         }
         resolvedDefaultValues = []
     }
 
-    private func rejectDefaultCycles(through value: Expr, open: inout Set<ObjectIdentifier>, finished: inout Set<ObjectIdentifier>) {
+    private func rejectDefaultCycles(through value: Expr, usedAt use: Int32, _ search: inout DefaultCycleSearch) {
         let identity = ObjectIdentifier(value)
-        guard !finished.contains(identity) else { return }
-        guard open.insert(identity).inserted else {
-            report(
-                .unsupportedSyntax,
-                at: value.position,
-                item: "default value that uses itself",
-                alternative: "pass the argument at the call inside the default value"
-            )
+        guard !search.finished.contains(identity) else { return }
+        guard search.open.insert(identity).inserted else {
+            if search.reported.insert(identity).inserted {
+                report(
+                    .unsupportedSyntax,
+                    at: use,
+                    item: "default value that uses itself",
+                    alternative: "pass the argument at the call inside the default value"
+                )
+            }
             return
         }
-        for next in expandedAtEachUse(value) {
-            rejectDefaultCycles(through: next, open: &open, finished: &finished)
-        }
-        open.remove(identity)
-        finished.insert(identity)
-    }
-
-    private func expandedAtEachUse(_ value: Expr) -> [Expr] {
         switch value.kind {
-        case .defaultArgument(let target): [target]
-        case .fieldDefault(let field): field.defaultValue.map { [$0] } ?? []
-        default: value.children
+        case .defaultArgument(let target):
+            rejectDefaultCycles(through: target, usedAt: value.position, &search)
+        case .fieldDefault(let field):
+            if let target = field.defaultValue {
+                rejectDefaultCycles(through: target, usedAt: value.position == 0 ? use : value.position, &search)
+            }
+        default:
+            for child in value.children {
+                rejectDefaultCycles(through: child, usedAt: use, &search)
+            }
         }
+        search.open.remove(identity)
+        search.finished.insert(identity)
     }
 
     private func declareInitializer(_ node: InitializerDeclSyntax, owner: TypeRef, keepsMemberwiseInitializer: Bool = false) {
@@ -881,6 +887,12 @@ extension Resolver {
         return fallback
     }
 
+}
+
+private struct DefaultCycleSearch {
+    var open: Set<ObjectIdentifier> = []
+    var finished: Set<ObjectIdentifier> = []
+    var reported: Set<ObjectIdentifier> = []
 }
 
 private struct DefaultValueSearch {

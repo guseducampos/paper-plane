@@ -3770,13 +3770,19 @@
   {
     "file": "default-values-calling-each-other.swift",
     "code": "unsupportedSyntax",
-    "line": 2,
+    "line": 3,
     "swiftcAccepts": false
   },
   {
     "file": "field-default-reaching-itself-through-a-parameter-default.swift",
     "code": "unsupportedSyntax",
-    "line": 1,
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "field-default-reaching-itself-through-a-memberwise-initializer.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
     "swiftcAccepts": false
   }
 ]
