@@ -52,12 +52,14 @@ extension Machine {
             let text = registers.string(0)
             let separator = registers.string(1)
             chargeWork(bytes: text.utf8.count * max(separator.utf8.count, 1))
+            guard (text.utf8.count + 1) * 64 <= remainingBytes() else { return .memoryLimitExceeded }
             storeStringArray(text.components(separatedBy: separator), into: registers.resultRefs)
         case .split:
             let text = registers.string(0)
             let separator = registers.string(1)
             guard !separator.isEmpty else { return .invalidRange }
             chargeWork(bytes: text.utf8.count * separator.utf8.count)
+            guard (text.utf8.count + 1) * 64 <= remainingBytes() else { return .memoryLimitExceeded }
             storeStringArray(text.split(separator: separator).map(String.init), into: registers.resultRefs)
         case .prefix, .suffix, .dropFirst, .dropLast:
             return sliceString(operation, registers)

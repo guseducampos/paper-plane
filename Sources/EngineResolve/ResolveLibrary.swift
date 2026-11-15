@@ -211,7 +211,7 @@ extension Resolver {
                     .unsupportedSyntax,
                     at: at,
                     item: "pow with an integer base, which Swift computes as a Decimal",
-                    alternative: "write the base as a Double, as in pow(2.0, 3)"
+                    alternative: "write the base as a Double, as in pow(2.0, 3.0)"
                 )
             }
             let exponentSyntax = callArguments.items[1].value

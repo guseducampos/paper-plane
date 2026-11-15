@@ -18,7 +18,7 @@ struct ContentView: View {
             Text("Total: \(price.formatted(.currency(code: "USD")))")
             Text(String(format: "%.2f", price))
             Text(String("Formatted".prefix(4)))
-            Text("Formatted".dropFirst(5))
+            Text(String("Formatted".dropFirst(5)))
             Form {
                 LabeledContent("Tip", value: tip, format: .percent)
                 LabeledContent("Total", value: price, format: .currency(code: "USD"))

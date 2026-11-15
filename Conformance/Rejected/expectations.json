@@ -4462,5 +4462,17 @@
     "code": "unsupportedSyntax",
     "line": 3,
     "swiftcAccepts": true
+  },
+  {
+    "file": "range-slice-printed.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "substring-as-a-view-argument.swift",
+    "code": "unsupportedType",
+    "line": 8,
+    "swiftcAccepts": false
   }
 ]

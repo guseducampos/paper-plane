@@ -92,7 +92,7 @@ extension Resolver {
             ]
             return locals.value(statements, result: result)
         }
-        guard sequenceMethods.contains(name) else {
+        guard sequenceMethods.contains(name), !rangeSliceMethods.contains(name) else {
             throw failure(.unsupportedMember, at: at, item: "\(solver.describe(base.type)).\(name)", alternative: wrapInArray)
         }
         let array = library(.rangeArray, [base, boolConstant(closed, at: at)], .array(.int), at: at)
@@ -360,20 +360,24 @@ extension Resolver {
     }
 }
 
+private let rangeSliceMethods: Set<String> = ["prefix", "suffix", "dropFirst", "dropLast"]
+
 extension Resolver {
     func optionalMap(base: Expr, wrapped: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
         let mapped = solver.fresh()
         let function = try closureArgument(callArguments, label: nil, type: .function(parameters: [wrapped], result: mapped), name: "map", at: at)
         deferredChecks.append(.inferred(mapped, item: "map result", position: at))
         let locals = LoopLocals(resolver: self, at: at)
+        let receiver = locals.variable("$receiver", base.type, mutable: false)
         let callee = locals.variable("$body", function.type, mutable: false)
         let value = locals.variable("$value", wrapped, mutable: false)
         let result = locals.variable("", .optional(mapped))
         let call = locals.call(callee, [locals.read(value)], result: mapped)
         let statements: [Stmt] = [
+            .declare(receiver, base),
             .declare(callee, function),
             locals.assign(result, Expr(.nilLiteral, type: .optional(mapped), position: at)),
-            .ifElse([.optionalBinding(value, base)], then: [locals.assign(result, Expr(.optionalWrap(call), type: .optional(mapped), position: at))], otherwise: []),
+            .ifElse([.optionalBinding(value, locals.read(receiver))], then: [locals.assign(result, Expr(.optionalWrap(call), type: .optional(mapped), position: at))], otherwise: []),
         ]
         return locals.value(statements, result: result)
     }

@@ -58,7 +58,7 @@ extension Resolver {
         }
         let value = try expression(syntax)
         if solver.shallow(value.type) == .substring {
-            return .resolved(Expr(value.kind, type: .string, position: value.position))
+            throw failure(.unsupportedType, at: position(of: syntax), item: "Substring \(text(of: syntax)) as a view argument", alternative: "wrap it in String(...)")
         }
         return .resolved(value)
     }

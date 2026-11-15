@@ -2092,6 +2092,17 @@ func childStateSurvivesPausing(stepQuantum: Int) throws {
     #expect(trap.reason == "memory limit exceeded")
 }
 
+@Test(arguments: ["split(separator: \",\")", "components(separatedBy: \",\")"])
+func splittingIntoMorePiecesThanFitStopsAtTheMemoryLimit(call: String) {
+    let source = "import SwiftUI\nlet text = String(repeating: \"a,\", count: 2_000_000)\nprint(text.\(call).count)"
+    let result = runProgram(source: source, limits: ResourceLimits(maximumHeapBytes: 1 << 24))
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected a trap, got \(result.outcome)")
+        return
+    }
+    #expect(trap.reason == "memory limit exceeded")
+}
+
 @Test func unboundedStringGrowthStopsAtTheMemoryLimit() {
     let source = "var text = \"xxxxxxxxxxxxxxxx\"\nwhile true { text = text + text }"
     let result = runProgram(source: source, limits: ResourceLimits(maximumHeapBytes: 1 << 20))

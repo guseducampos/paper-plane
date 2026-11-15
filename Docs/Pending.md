@@ -77,6 +77,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 ## Valid Swift still refused
 
+- A `Substring` as a view argument, such as `Text(name.prefix(4))`, which Swift passes to a `StringProtocol` parameter; wrap it in `String(...)`. `prefix`, `suffix`, `dropFirst` and `dropLast` on a range, which give a `Range` or a `Slice` in Swift.
 - A `private` or `fileprivate` `==` or `!=` in a type, which Swift uses only where it is visible, and `==` declared in an enum without payloads.
 - `.constant` with an integer expression that is not a bare literal, such as `Stepper("S", value: .constant(-7))`, which ties between the `Int` and `Double` entries.
 - A `static let` without a type annotation that reads a later unannotated `static let`, and `static var` or closure-typed `static let` in a `View` struct, which Swift allows because the struct is main-actor isolated.
