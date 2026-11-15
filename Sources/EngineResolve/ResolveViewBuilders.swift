@@ -129,9 +129,6 @@ extension Resolver {
         guard node.bindingSpecifier.tokenKind == .keyword(.let) else {
             throw failure(.unsupportedSyntax, at: position(of: node), item: "var in a view builder", alternative: "use let")
         }
-        if isBuildingChart {
-            throw failure(.unsupportedSyntax, at: position(of: node), item: "declaration in chart content")
-        }
         var outerChecks = deferredChecks
         deferredChecks = []
         defer {
@@ -381,9 +378,6 @@ extension Resolver {
             } else {
                 throw failure(.unsupportedSyntax, at: at, item: "\(name) without id:", alternative: missingIDAlternative(elementType, name: name))
             }
-            if hasBuilderDeclarations(content.statements) {
-                throw failure(.unsupportedSyntax, at: at, item: "declaration in \(name) content", alternative: "compute the value in a view helper or the row's child view")
-            }
             let body = try viewBuilderChildren(content.statements)
             return Expr(.forEachViews(element: element, source: source, id: id, body: body), type: .view, position: at)
         }
@@ -494,9 +488,6 @@ extension Resolver {
                 id = identifiable
             } else {
                 throw failure(.unsupportedSyntax, at: at, item: "\(name) without id:", alternative: missingIDAlternative(elementType, name: name))
-            }
-            if hasBuilderDeclarations(content.statements) {
-                throw failure(.unsupportedSyntax, at: at, item: "declaration in \(name) content", alternative: "compute the value in a view helper or the row's child view")
             }
             let body = try viewBuilderChildren(content.statements)
             let source = ForEachSource.range(lower: zero, upper: count, inclusive: false)

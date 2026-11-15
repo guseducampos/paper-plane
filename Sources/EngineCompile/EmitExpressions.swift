@@ -477,7 +477,7 @@ extension FunctionEmitter {
             let base = allocate(isText ? Layout(raw: 0, ref: 2) : Layout(raw: 1, ref: 1))
             emit(id, into: base)
             emitOp(.viewEnterKey, isText ? base.ref : base.raw, isText ? 1 : 0)
-            emitArrayLiteral(body, type: .array(.view), into: isText ? base.ref + 1 : base.ref)
+            emitRowViews(body, into: isText ? base.ref + 1 : base.ref)
             emitOp(.viewExit)
             let row = allocate(.refSlot)
             emitOp(.makeView, row.ref, base.raw, base.ref)
@@ -488,6 +488,14 @@ extension FunctionEmitter {
         emitOp(.makeView, target, rawTop, rows)
         emitOp(.extended, module.viewLayout(api: forEachViewAPI, arguments: [.views]))
         release(rawMark: rawMark, refMark: refMark)
+    }
+
+    private func emitRowViews(_ body: [Expr], into target: Int) {
+        if body.count == 1, let only = body.first, case .array = resolved(only.type) {
+            emit(only, into: Slots(raw: rawTop, ref: target))
+            return
+        }
+        emitArrayLiteral(body, type: .array(.view), into: target)
     }
 
     private func emitForEachLoop(_ element: Variable, _ source: ForEachSource, body: () -> Void) {
