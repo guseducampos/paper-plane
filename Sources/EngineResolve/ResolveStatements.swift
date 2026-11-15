@@ -262,7 +262,7 @@ extension Resolver {
             try requireMutable(base, at: position, item: item)
         case .subscriptGet(let base, _), .forceUnwrap(let base):
             try requireMutable(base, at: position, item: item)
-        case .stateValue:
+        case .stateValue, .bindingValue:
             break
         default:
             throw failure(.immutableAssignment, at: position, item: "\(item) is not assignable")

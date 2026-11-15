@@ -1381,8 +1381,8 @@ func aPendingBindingValueShowsUntilTheViewCatchesUp() async throws {
     #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
-@Test("A step at a binding two controls share is refused")
-func aStepAtASharedBindingIsRefused() throws {
+@Test("Two controls bound to the same state are separate steps")
+func twoControlsOnOneStateAreSeparateSteps() throws {
     let source = """
     import SwiftUI
 
@@ -1404,8 +1404,11 @@ func aStepAtASharedBindingIsRefused() throws {
         Issue.record("engine did not produce a view")
         return
     }
-    #expect(EngineControls.key(for: .toggle(0, to: true), in: view) == nil)
-    #expect(EngineControls.key(for: .toggle(1, to: true), in: view) == nil)
+    let first = EngineControls.key(for: .toggle(0, to: true), in: view)
+    let second = EngineControls.key(for: .toggle(1, to: true), in: view)
+    #expect(first != nil)
+    #expect(second != nil)
+    #expect(first != second)
     #expect(EngineControls.key(for: .type(2, text: "a"), in: view) != nil)
 }
 

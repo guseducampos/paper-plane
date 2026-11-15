@@ -43,6 +43,7 @@ public final class StructField {
     public var isPrivate = false
     public var accessRank = AccessRank.internal
     public var isStateBox = false
+    public var isBinding = false
 
     public init(name: String, isMutable: Bool, type: TypeRef, hasDefault: Bool) {
         self.name = name

@@ -349,6 +349,12 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: at, item: "\(name) argument \(idArgument.label?.text ?? "_")")
         }
         let parameters = try forEachParameters(content, name: name, at: at)
+        if let bindings = try bindingCollection(data.expression) {
+            return try forEachOverBindings(bindings, data: data.expression, parameters: parameters, id: idArgument?.expression, content: content, name: name, at: at)
+        }
+        if let projected = parameters.compactMap({ $0 }).first(where: { $0.hasPrefix("$") }) {
+            throw failure(.unsupportedSyntax, at: at, item: "\(name) parameter \(projected) over values that are not a binding", alternative: "loop over a binding, as in \(name)($items) { $item in ... }")
+        }
         let parameter = parameters.count == 1 ? parameters[0] : "$pair"
         let firstVariable = solver.variableCount
         let (source, elementType, isConstantRange) = try forEachSource(data.expression, name: name, at: at)
@@ -367,10 +373,10 @@ extension Resolver {
             }
             let id: Expr
             if let idArgument {
-                id = try forEachID(idArgument.expression, element: element, name: name, at: at)
+                id = try forEachID(idArgument.expression, element: Expr(.variable(element), type: element.type, position: at), name: name, at: at)
             } else if isConstantRange {
                 id = Expr(.variable(element), type: .int, position: at)
-            } else if let identifiable = try identifiableID(of: element, at: at) {
+            } else if let identifiable = try identifiableID(of: Expr(.variable(element), type: element.type, position: at), at: at) {
                 id = identifiable
             } else {
                 throw failure(.unsupportedSyntax, at: at, item: "\(name) without id:", alternative: missingIDAlternative(elementType, name: name))
@@ -405,7 +411,7 @@ extension Resolver {
         }
         return try names.map { name in
             switch name.name.tokenKind {
-            case .identifier(let text): return text
+            case .identifier(let text), .dollarIdentifier(let text): return text
             case .wildcard: return nil
             default: throw failure(.unsupportedSyntax, at: at, item: "\(owner) parameter \(text(of: name))", alternative: "write { item in ... }")
             }
@@ -450,30 +456,97 @@ extension Resolver {
         return false
     }
 
-    private func forEachID(_ syntax: ExprSyntax, element: Variable, name owner: String, at: Int32) throws -> Expr {
+    private func forEachOverBindings(
+        _ bindings: Expr,
+        data: ExprSyntax,
+        parameters: [String?],
+        id idSyntax: ExprSyntax?,
+        content: ClosureExprSyntax,
+        name: String,
+        at: Int32
+    ) throws -> Expr {
+        guard case .stateBox(let collection) = solver.shallow(bindings.type), case .array(let elementType) = solver.shallow(collection) else {
+            throw failure(.unsupportedSyntax, at: at, item: "\(name) over \(solver.describe(bindings.type))", alternative: "pass a binding to an array, as in \(name)($items)")
+        }
+        guard parameters.count == 1 else {
+            throw failure(.unsupportedSyntax, at: at, item: "\(name) over a binding with \(parameters.count) parameters", alternative: "write { $item in ... }")
+        }
+        if case .projection(_, let steps) = bindings.kind, steps.contains(where: { $0.index.map(isStableIndex) == false }) {
+            throw failure(.unsupportedSyntax, at: at, item: "\(name) over a binding reached through a subscript with a computed index", alternative: "pass the array's own binding, as in \(name)($items)")
+        }
+        let zero = Expr(.integerLiteral(0, 0), type: .int, position: at)
+        let count = Expr(.builtin(.arrayCount, [Expr(.bindingValue(bindings), type: collection, position: at)]), type: .int, position: at)
+        return try withScope {
+            let index = Variable(name: "$index", isMutable: false, type: .int, owner: currentFunction)
+            let element: () throws -> Expr = { [unowned self] in
+                let collectionBinding = try self.expression(data)
+                self.recordUse(of: index)
+                return self.elementBinding(collectionBinding, index: Expr(.variable(index), type: .int, position: at), element: elementType, at: at)
+            }
+            let value: () throws -> Expr = { Expr(.bindingValue(try element()), type: elementType, position: at) }
+            if let parameter = parameters[0] {
+                scope.valueAliases[parameter] = element
+                if parameter.hasPrefix("$") {
+                    scope.valueAliases[String(parameter.dropFirst())] = value
+                }
+            }
+            let id: Expr
+            if let idSyntax {
+                id = try forEachID(idSyntax, element: try value(), name: name, at: at)
+            } else if let identifiable = try identifiableID(of: try value(), at: at) {
+                id = identifiable
+            } else {
+                throw failure(.unsupportedSyntax, at: at, item: "\(name) without id:", alternative: missingIDAlternative(elementType, name: name))
+            }
+            if hasBuilderDeclarations(content.statements) {
+                throw failure(.unsupportedSyntax, at: at, item: "declaration in \(name) content", alternative: "compute the value in a view helper or the row's child view")
+            }
+            let body = try viewBuilderChildren(content.statements)
+            let source = ForEachSource.range(lower: zero, upper: count, inclusive: false)
+            return Expr(.forEachViews(element: index, source: source, id: id, body: body), type: .view, position: at)
+        }
+    }
+
+    private func isStableIndex(_ index: Expr) -> Bool {
+        switch index.kind {
+        case .variable(let variable): !variable.isMutable
+        case .integerLiteral: true
+        default: false
+        }
+    }
+
+    private func bindingCollection(_ syntax: ExprSyntax) throws -> Expr? {
+        var root = syntax
+        while let next = spineChild(of: root) {
+            root = next
+        }
+        guard let reference = root.as(DeclReferenceExprSyntax.self), reference.baseName.text.hasPrefix("$") else { return nil }
+        return try expression(syntax)
+    }
+
+    private func forEachID(_ syntax: ExprSyntax, element base: Expr, name owner: String, at: Int32) throws -> Expr {
         guard let path = syntax.as(KeyPathExprSyntax.self), path.root == nil, path.components.count == 1,
               let component = path.components.first, path.components.first?.period != nil,
               case .property(let property) = component.component, property.declName.argumentNames == nil,
               property.genericArgumentClause == nil else {
             throw failure(.unsupportedSyntax, at: at, item: "\(owner) id \(text(of: syntax))", alternative: "use id: \\.self or id: \\.field")
         }
-        let base = Expr(.variable(element), type: element.type, position: at)
         let name = property.declName.baseName.text
         let id: Expr
-        if name == "self", case .enumeration(let enumeration) = solver.shallow(element.type), let index = caseIndex(of: base, in: enumeration) {
+        if name == "self", case .enumeration(let enumeration) = solver.shallow(base.type), let index = caseIndex(of: base, in: enumeration) {
             id = index
         } else if name == "self" {
             id = base
-        } else if case .enumeration(let enumeration) = solver.shallow(element.type), let getter = enumKeyPathGetter(name, of: enumeration) {
+        } else if case .enumeration(let enumeration) = solver.shallow(base.type), let getter = enumKeyPathGetter(name, of: enumeration) {
             id = Expr(.call(getter, [base]), type: getter.result, position: at)
-        } else if case .structure(let structure) = solver.shallow(element.type),
+        } else if case .structure(let structure) = solver.shallow(base.type),
                   let index = structure.fields.firstIndex(where: { $0.name == name && !$0.isStateBox }) {
-            try requireAccess(isPrivate: structure.fields[index].isPrivate, in: element.type, name, at: at)
+            try requireAccess(isPrivate: structure.fields[index].isPrivate, in: base.type, name, at: at)
             id = Expr(.field(base, index), type: structure.fields[index].type, position: at)
-        } else if hasMember(name, on: element.type) || !isProgramType(element.type) {
+        } else if hasMember(name, on: base.type) || !isProgramType(base.type) {
             throw failure(.unsupportedSyntax, at: at, item: "\(owner) id \\.\(name), which is not a stored field", alternative: "use id: \\.self or a stored field")
         } else {
-            throw failure(.unknownName, at: at, item: "\\.\(name) on \(solver.describe(element.type))")
+            throw failure(.unknownName, at: at, item: "\\.\(name) on \(solver.describe(base.type))")
         }
         let type = solver.shallow(id.type)
         guard type == .int || type == .string else {

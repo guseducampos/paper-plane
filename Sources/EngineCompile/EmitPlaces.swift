@@ -4,6 +4,7 @@ import EngineIR
 indirect enum Place {
     case registers(Slots)
     case box(Int)
+    case binding(Int)
     case global(Variable)
     case member(Place, base: Layout, offset: Layout)
     case element(Place, index: Int)
@@ -59,6 +60,8 @@ extension FunctionEmitter {
             return .unwrapped(preparePlace(value, stableIndices: stableIndices), base: layout(of: value))
         case .stateValue(let box):
             return .box(operand(box).ref)
+        case .bindingValue(let binding):
+            return .binding(operand(binding).ref)
         case .subscriptGet(let base, let index):
             let place = preparePlace(base, stableIndices: stableIndices)
             if !stableIndices {
@@ -134,6 +137,10 @@ extension FunctionEmitter {
                 emitOp(.boxLoadRef, temporary.ref + offset, box, offset)
             }
             body(temporary)
+        case .binding(let binding):
+            let temporary = allocate(layout)
+            emitBinding(.read, temporary.raw, temporary.ref, binding, layout.raw, layout.ref)
+            body(temporary)
         case .global(let variable):
             let temporary = allocate(layout)
             emitVariableRead(variable, into: temporary, layout: layout)
@@ -174,6 +181,17 @@ extension FunctionEmitter {
                 emitOp(.boxEndAccess, box)
             }
             storeBox(box, from: temporary, layout: layout)
+        case .binding(let binding):
+            let temporary = allocate(layout)
+            emitBinding(.take, temporary.raw, temporary.ref, binding, layout.raw, layout.ref)
+            if spansUserCode {
+                emitBinding(.beginAccess, 0, 0, binding)
+            }
+            body(temporary)
+            if spansUserCode {
+                emitBinding(.endAccess, 0, 0, binding)
+            }
+            emitBinding(.store, temporary.raw, temporary.ref, binding, layout.raw, layout.ref)
         case .global(let variable):
             let temporary = allocate(layout)
             emitVariableRead(variable, into: temporary, layout: layout)
@@ -472,4 +490,54 @@ extension FunctionEmitter {
         emitWide(.loadInt, target, 1)
         patch(exhausted)
     }
+}
+
+extension FunctionEmitter {
+    func emitBinding(_ operation: BindingOperation, _ a: Int, _ b: Int, _ c: Int, _ first: Int = 0, _ second: Int = 0) {
+        emitOp(.binding, a, b, c)
+        append(Instruction(.extended, a: operation.rawValue, b: register(first), c: register(second)))
+    }
+
+    func emitProjection(_ base: Expr, _ steps: [ProjectionStep], into target: Int) {
+        let source = operand(base).ref
+        let path = projectionPath(from: base.type, steps)
+        let start = allocate(Layout(raw: path.count, ref: 0)).raw
+        for (offset, part) in path.enumerated() {
+            switch part {
+            case .offset(let value):
+                emitWide(.loadInt, start + offset, value)
+            case .index(let index):
+                withTemporaries { emit(index, into: Slots(raw: start + offset, ref: refTop)) }
+            }
+        }
+        emitBinding(.project, target, source, start, path.count)
+    }
+
+    private func projectionPath(from type: TypeRef, _ steps: [ProjectionStep]) -> [ProjectionPathPart] {
+        guard case .stateBox(var current) = resolved(type) else { return [.offset(0), .offset(0)] }
+        var offset = Layout.empty
+        var path: [ProjectionPathPart] = []
+        for step in steps {
+            switch (step, resolved(current)) {
+            case (.field(let index), .structure(let structure)):
+                offset = offset + module.layouts.fieldOffset(structure, index)
+                current = structure.fields[index].type
+            case (.index(let index), .array(let element)):
+                path.append(.offset(offset.ref))
+                path.append(.index(index))
+                offset = .empty
+                current = element
+            default:
+                break
+            }
+        }
+        path.append(.offset(offset.raw))
+        path.append(.offset(offset.ref))
+        return path
+    }
+}
+
+enum ProjectionPathPart {
+    case offset(Int)
+    case index(Expr)
 }

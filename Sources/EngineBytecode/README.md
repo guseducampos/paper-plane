@@ -11,6 +11,7 @@ The contract between the compiler and the VM. It defines what a compiled program
 - `CaptureLayout`: which registers a closure copies when it is created.
 - `ValueDescriptor`: how to print a value, used by `print` and string interpolation.
 - `TrapReason`: every way a running program can stop abnormally.
+- `BindingOperation`: what a `binding` instruction does, named by its `extended` word: make a projection or a constant, read, take or store a value, or mark a root as being modified.
 
 ## How it works
 
@@ -41,5 +42,5 @@ Operands index one of two register banks, chosen by the opcode:
 
 ## Files
 
-- `Instruction.swift`: `Opcode`, `Instruction`, `TrapReason`.
+- `Instruction.swift`: `Opcode`, `Instruction`, `TrapReason`, `BindingOperation`.
 - `Program.swift`: `FunctionCode`, `CaptureLayout`, `ValueDescriptor`, `Program`.

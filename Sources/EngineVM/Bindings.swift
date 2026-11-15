@@ -1,0 +1,278 @@
+import EngineBytecode
+
+let boxStorageFunction: Int32 = -1
+let projectionStorageFunction: Int32 = -2
+let constantStorageFunction: Int32 = -3
+
+struct BindingKey: Hashable {
+    let place: UInt64
+    let root: ObjectPointer?
+    let path: [Int]
+}
+
+struct BoundState {
+    let root: ObjectPointer?
+    let path: [Int]
+    let position: Int32
+    let kind: ViewArgumentKind
+}
+
+struct BindingTarget {
+    let root: ObjectPointer
+    let path: UnsafeBufferPointer<Int>
+    let position: Int32
+
+    var isConstant: Bool {
+        storagePointer(root).pointee.function == constantStorageFunction
+    }
+}
+
+struct BindingLeaf {
+    let raw: UnsafeMutablePointer<Int>?
+    let refs: UnsafeMutablePointer<Ref>?
+}
+
+enum LeafLookup {
+    case found(BindingLeaf)
+    case failed(TrapReason)
+}
+
+extension Machine {
+    func bindingTarget(_ binding: ObjectPointer) -> BindingTarget? {
+        let storage = storagePointer(binding)
+        guard storage.pointee.function == projectionStorageFunction else {
+            return BindingTarget(root: binding, path: UnsafeBufferPointer(start: nil, count: 0), position: 0)
+        }
+        guard let root = storage.pointee.refs[0], storage.pointee.rawCount >= 3 else { return nil }
+        let path = UnsafeBufferPointer(start: storage.pointee.raw + 1, count: Int(storage.pointee.rawCount) - 1)
+        return BindingTarget(root: root, path: path, position: Int32(truncatingIfNeeded: storage.pointee.raw[0]))
+    }
+
+    func locateLeaf(_ target: BindingTarget, unique: Bool) -> LeafLookup {
+        let storage = storagePointer(target.root)
+        var raw: UnsafeMutablePointer<Int>? = storage.pointee.raw
+        var refs: UnsafeMutablePointer<Ref>? = storage.pointee.refs
+        let path = target.path
+        guard path.count >= 2 else { return .found(BindingLeaf(raw: raw, refs: refs)) }
+        var step = 0
+        while step + 2 < path.count {
+            guard let slot = refs.map({ $0 + path[step] }), slot.pointee != nil else { return .failed(.invalidViewArgument) }
+            if unique {
+                makeUniqueArray(slot)
+                if heap.isOverLimit { return .failed(.memoryLimitExceeded) }
+            }
+            let array = arrayPointer(slot.pointee)
+            let index = path[step + 1]
+            guard index >= 0, index < array.pointee.count else { return .failed(.indexOutOfRange) }
+            raw = array.pointee.raw.map { $0 + index * Int(array.pointee.rawStride) }
+            refs = array.pointee.refs.map { $0 + index * Int(array.pointee.refStride) }
+            step += 2
+        }
+        return .found(BindingLeaf(raw: raw.map { $0 + path[step] }, refs: refs.map { $0 + path[step + 1] }))
+    }
+
+    private func makeUniqueArray(_ slot: UnsafeMutablePointer<Ref>) {
+        guard slot.pointee.unsafelyUnwrapped.pointee.referenceCount > 1 else { return }
+        let copy = heap.copyArray(arrayPointer(slot.pointee))
+        heap.release(slot.pointee)
+        slot.pointee = copy
+    }
+
+    @inline(never)
+    func performBinding(
+        _ instruction: Instruction,
+        _ extended: Instruction,
+        raw: UnsafeMutablePointer<Int>,
+        refs: UnsafeMutablePointer<Ref>,
+        position: @autoclosure () -> Int32
+    ) -> TrapReason? {
+        let a = Int(instruction.a)
+        let b = Int(instruction.b)
+        let c = Int(instruction.c)
+        switch BindingOperation(rawValue: extended.a) {
+        case .project:
+            return project(into: refs + a, base: refs[b], path: raw + c, count: Int(extended.b), position: position())
+        case .makeConstant:
+            return makeConstant(into: refs + a, raw: raw + b, refs: refs + c, rawCount: Int(extended.b), refCount: Int(extended.c))
+        case .read, .take:
+            return readBinding(
+                refs[c],
+                raw: raw + a,
+                refs: refs + b,
+                rawCount: Int(extended.b),
+                refCount: Int(extended.c),
+                taking: extended.a == BindingOperation.take.rawValue
+            )
+        case .store:
+            return storeBinding(refs[c], raw: raw + a, refs: refs + b, rawCount: Int(extended.b), refCount: Int(extended.c))
+        case .beginAccess, .endAccess:
+            return markAccess(refs[c], isBeginning: extended.a == BindingOperation.beginAccess.rawValue)
+        case nil:
+            return .invalidViewArgument
+        }
+    }
+
+    private func project(into slot: UnsafeMutablePointer<Ref>, base: Ref, path: UnsafeMutablePointer<Int>, count: Int, position: Int32) -> TrapReason? {
+        guard let base, count >= 2, let target = bindingTarget(base) else { return .invalidViewArgument }
+        let composed = composedPath(target.path, UnsafeBufferPointer(start: path, count: count))
+        let projection = heap.makeStorage(function: projectionStorageFunction, rawCount: composed.count + 1, refCount: 1)
+        let storage = storagePointer(projection)
+        storage.pointee.raw[0] = Int(position)
+        for (offset, value) in composed.enumerated() {
+            storage.pointee.raw[offset + 1] = value
+        }
+        retain(target.root)
+        storage.pointee.refs[0] = target.root
+        heap.release(slot.pointee)
+        slot.pointee = projection
+        return heap.isOverLimit ? .memoryLimitExceeded : nil
+    }
+
+    private func composedPath(_ base: UnsafeBufferPointer<Int>, _ added: UnsafeBufferPointer<Int>) -> [Int] {
+        guard base.count >= 2 else { return Array(added) }
+        var composed = Array(base.dropLast(2))
+        let rawOffset = base[base.count - 2]
+        let refOffset = base[base.count - 1]
+        if added.count == 2 {
+            composed.append(rawOffset + added[0])
+            composed.append(refOffset + added[1])
+            return composed
+        }
+        composed.append(refOffset + added[0])
+        composed.append(contentsOf: added.dropFirst())
+        return composed
+    }
+
+    private func makeConstant(
+        into slot: UnsafeMutablePointer<Ref>,
+        raw: UnsafeMutablePointer<Int>,
+        refs: UnsafeMutablePointer<Ref>,
+        rawCount: Int,
+        refCount: Int
+    ) -> TrapReason? {
+        let constant = heap.makeStorage(function: constantStorageFunction, rawCount: rawCount, refCount: refCount)
+        let storage = storagePointer(constant)
+        for offset in 0..<rawCount {
+            storage.pointee.raw[offset] = raw[offset]
+        }
+        for offset in 0..<refCount {
+            retain(refs[offset])
+            storage.pointee.refs[offset] = refs[offset]
+        }
+        heap.release(slot.pointee)
+        slot.pointee = constant
+        return heap.isOverLimit ? .memoryLimitExceeded : nil
+    }
+
+    private func readBinding(
+        _ binding: Ref,
+        raw: UnsafeMutablePointer<Int>,
+        refs: UnsafeMutablePointer<Ref>,
+        rawCount: Int,
+        refCount: Int,
+        taking: Bool
+    ) -> TrapReason? {
+        guard let binding, let target = bindingTarget(binding) else { return .invalidViewArgument }
+        if storagePointer(target.root).pointee.isBeingModified { return .overlappingAccess }
+        let moves = taking && !target.isConstant
+        let leaf: BindingLeaf
+        switch locateLeaf(target, unique: moves) {
+        case .found(let found): leaf = found
+        case .failed(let reason): return reason
+        }
+        if rawCount > 0 {
+            guard let source = leaf.raw else { return .invalidViewArgument }
+            raw.update(from: source, count: rawCount)
+        }
+        if refCount > 0 {
+            guard let source = leaf.refs else { return .invalidViewArgument }
+            for offset in 0..<refCount {
+                let value = source[offset]
+                if moves {
+                    source[offset] = nil
+                } else {
+                    retain(value)
+                }
+                heap.release(refs[offset])
+                refs[offset] = value
+            }
+        }
+        return nil
+    }
+
+    private func storeBinding(_ binding: Ref, raw: UnsafeMutablePointer<Int>, refs: UnsafeMutablePointer<Ref>, rawCount: Int, refCount: Int) -> TrapReason? {
+        guard let binding, let target = bindingTarget(binding) else { return .invalidViewArgument }
+        guard !target.isConstant else { return nil }
+        let leaf: BindingLeaf
+        switch locateLeaf(target, unique: true) {
+        case .found(let found): leaf = found
+        case .failed(let reason): return reason
+        }
+        if rawCount > 0 {
+            guard let destination = leaf.raw else { return .invalidViewArgument }
+            destination.update(from: raw, count: rawCount)
+        }
+        if refCount > 0 {
+            guard let destination = leaf.refs else { return .invalidViewArgument }
+            for offset in 0..<refCount {
+                let value = refs[offset]
+                retain(value)
+                heap.release(destination[offset])
+                destination[offset] = value
+            }
+        }
+        return nil
+    }
+
+    private func markAccess(_ binding: Ref, isBeginning: Bool) -> TrapReason? {
+        guard let binding, let target = bindingTarget(binding) else { return .invalidViewArgument }
+        guard !target.isConstant else { return nil }
+        let storage = storagePointer(target.root)
+        if isBeginning {
+            if storage.pointee.isBeingModified { return .overlappingAccess }
+            storage.pointee.isBeingModified = true
+        } else {
+            storage.pointee.isBeingModified = false
+        }
+        return nil
+    }
+
+    func writeLeaf(_ state: BoundState, _ value: ViewArgument) -> BindingWrite {
+        guard let root = state.root, Self.matches(state.kind, value) else { return .ignored }
+        let storage = storagePointer(root)
+        guard !storage.pointee.isBeingModified else { return .ignored }
+        let leaf: BindingLeaf
+        let lookup = state.path.withUnsafeBufferPointer { path in
+            locateLeaf(BindingTarget(root: root, path: path, position: state.position), unique: true)
+        }
+        switch lookup {
+        case .found(let found): leaf = found
+        case .failed(.memoryLimitExceeded): return .exceededMemory
+        case .failed(let reason): return .trapped(MachineTrap(reason: reason, position: state.position))
+        }
+        switch (state.kind, value) {
+        case (.boolBinding, .bool(let flag)):
+            leaf.raw?.pointee = flag ? 1 : 0
+        case (.intBinding, .int(let number)):
+            leaf.raw?.pointee = number
+        case (.doubleBinding, .double(let number)):
+            leaf.raw?.pointee = Int(Int64(bitPattern: number.bitPattern))
+        case (.stringBinding, .string(let text)):
+            guard let slot = leaf.refs else { return .ignored }
+            let string = heap.makeString(text)
+            heap.release(slot.pointee)
+            slot.pointee = string
+            if heap.isOverLimit { return .exceededMemory }
+        default:
+            return .ignored
+        }
+        return .written
+    }
+
+    private static func matches(_ kind: ViewArgumentKind, _ value: ViewArgument) -> Bool {
+        switch (kind, value) {
+        case (.boolBinding, .bool), (.intBinding, .int), (.doubleBinding, .double), (.stringBinding, .string): true
+        default: false
+        }
+    }
+}

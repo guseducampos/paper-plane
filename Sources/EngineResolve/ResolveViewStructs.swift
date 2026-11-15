@@ -43,22 +43,20 @@ extension Resolver {
         }
     }
 
-    func identifiableID(of element: Variable, at: Int32) throws -> Expr? {
-        if case .enumeration(let enumeration) = solver.shallow(element.type), identifiableEnums[ObjectIdentifier(enumeration)] != nil {
+    func identifiableID(of base: Expr, at: Int32) throws -> Expr? {
+        if case .enumeration(let enumeration) = solver.shallow(base.type), identifiableEnums[ObjectIdentifier(enumeration)] != nil {
             guard let getter = members[ObjectIdentifier(enumeration)]?.computed["id"], [.int, .string].contains(solver.shallow(getter.result)) else {
                 throw ResolveAbort()
             }
-            let base = Expr(.variable(element), type: element.type, position: at)
             return Expr(.call(getter, [base]), type: getter.result, position: at)
         }
-        guard case .structure(let structure) = solver.shallow(element.type), identifiableStructs[ObjectIdentifier(structure)] != nil else {
+        guard case .structure(let structure) = solver.shallow(base.type), identifiableStructs[ObjectIdentifier(structure)] != nil else {
             return nil
         }
         guard let index = structure.fields.firstIndex(where: { $0.name == "id" && !$0.isStateBox }),
               [.int, .string].contains(solver.shallow(structure.fields[index].type)) else {
             throw ResolveAbort()
         }
-        let base = Expr(.variable(element), type: element.type, position: at)
         return Expr(.field(base, index), type: structure.fields[index].type, position: at)
     }
 
@@ -106,6 +104,7 @@ extension Resolver {
         }
         let field = StructField(name: name, isMutable: false, type: .stateBox(type), hasDefault: !isBinding)
         field.isStateBox = true
+        field.isBinding = isBinding
         field.isPrivate = node.modifiers.contains { $0.name.text == "private" }
         structure.fields.append(field)
         if isBinding { return }
@@ -119,7 +118,8 @@ extension Resolver {
     func projectedState(_ name: String, at: Int32) throws -> Expr {
         guard let selfVariable = enclosingSelf(withMember: name), case .structure(let structure) = solver.shallow(selfVariable.type),
               let index = structure.fields.firstIndex(where: { $0.name == name && $0.isStateBox }) else {
-            throw failure(.unknownName, at: at, item: "$\(name)")
+            let alternative = lookup(name) == nil ? nil : "only @State and @Binding properties have a $ projection; declare \(name) with @State, or pass the binding the view received"
+            throw failure(.unknownName, at: at, item: "$\(name)", alternative: alternative)
         }
         recordUse(of: selfVariable)
         let base = Expr(.variable(selfVariable), type: selfVariable.type, position: at)

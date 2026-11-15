@@ -1,13 +1,14 @@
 import SwiftUI
 
 struct Item {
-    var done = false
+    var count = 0
+    var isBig: Bool { count > 1 }
 }
 
 struct ContentView: View {
     @State private var item = Item()
 
     var body: some View {
-        Toggle("Done", isOn: $item.done)
+        Toggle("Big", isOn: $item.isBig)
     }
 }

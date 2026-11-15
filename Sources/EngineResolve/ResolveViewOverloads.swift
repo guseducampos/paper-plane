@@ -123,8 +123,17 @@ extension Resolver {
         case (.doubleBinding, .resolved(let value)): return isBinding(value, of: .double) ? 2 : nil
         case (.boolBinding, .resolved(let value)): return isBinding(value, of: .bool) ? 2 : nil
         case (.stringBinding, .resolved(let value)): return isBinding(value, of: .string) ? 2 : nil
+        case (.boolBinding, .constantBinding(let syntax)), (.stringBinding, .constantBinding(let syntax)),
+             (.intBinding, .constantBinding(let syntax)), (.doubleBinding, .constantBinding(let syntax)):
+            return constantBindingScore(syntax, kind: parameter.kind)
         default: return nil
         }
+    }
+
+    private func constantBindingScore(_ syntax: ExprSyntax, kind: ViewParameterKind) -> Int? {
+        guard let wrapped = boundValueType(kind), probes({ try expression(syntax, expected: .stateBox(wrapped)) }) else { return nil }
+        let argument = syntax.as(FunctionCallExprSyntax.self)?.arguments.first?.expression
+        return argument?.is(IntegerLiteralExprSyntax.self) == true && wrapped == .int ? 3 : 2
     }
 
     private func isBinding(_ value: Expr, of type: TypeRef) -> Bool {

@@ -514,5 +514,122 @@
       4,
       3
     ]
+  },
+  {
+    "file": "binding-projects-struct-fields.swift",
+    "steps": [
+      {
+        "toggle": 0,
+        "to": true
+      },
+      {
+        "type": 1,
+        "text": "Bo"
+      },
+      {
+        "type": 2,
+        "text": "Rome"
+      },
+      0
+    ]
+  },
+  {
+    "file": "binding-projects-array-elements.swift",
+    "steps": [
+      {
+        "toggle": 2,
+        "to": true
+      },
+      {
+        "type": 0,
+        "text": "Bea"
+      },
+      0,
+      {
+        "toggle": 4,
+        "to": true
+      },
+      {
+        "type": 1,
+        "text": "Lin"
+      }
+    ]
+  },
+  {
+    "file": "binding-struct-handed-to-a-child.swift",
+    "steps": [
+      0,
+      3,
+      {
+        "toggle": 0,
+        "to": true
+      },
+      {
+        "toggle": 3,
+        "to": true
+      },
+      4,
+      {
+        "type": 2,
+        "text": "g"
+      },
+      5
+    ]
+  },
+  {
+    "file": "foreach-over-bindings.swift",
+    "steps": [
+      {
+        "toggle": 2,
+        "to": true
+      },
+      2,
+      3,
+      3,
+      {
+        "toggle": 1,
+        "to": false
+      },
+      0,
+      {
+        "toggle": 4,
+        "to": true
+      },
+      4,
+      1
+    ]
+  },
+  {
+    "file": "foreach-binding-written-from-an-action.swift",
+    "steps": [
+      0,
+      3,
+      3,
+      1,
+      2
+    ]
+  },
+  {
+    "file": "binding-write-leaves-a-copy-alone.swift",
+    "steps": [
+      0,
+      {
+        "toggle": 0,
+        "to": true
+      },
+      {
+        "type": 2,
+        "text": "Bake"
+      },
+      {
+        "toggle": 1,
+        "to": false
+      },
+      0,
+      {
+        "toggle": 0,
+        "to": true
+      }
+    ]
   }
 ]

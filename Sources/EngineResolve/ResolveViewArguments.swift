@@ -19,6 +19,9 @@ extension Resolver {
         if syntax.is(NilLiteralExprSyntax.self) { return .unbridged }
         if let call = syntax.as(FunctionCallExprSyntax.self), let callee = call.calledExpression.as(MemberAccessExprSyntax.self),
            callee.base == nil {
+            if callee.declName.baseName.text == "constant", callee.declName.argumentNames == nil {
+                return .constantBinding(syntax)
+            }
             if callee.declName.baseName.text == "value", callee.declName.argumentNames == nil, call.trailingClosure == nil,
                call.arguments.count == 2, call.arguments.allSatisfy({ $0.label == nil }),
                let label = call.arguments.first?.expression, let value = call.arguments.last?.expression {
@@ -138,10 +141,20 @@ extension Resolver {
     }
 
     func isPlainStringValue(_ value: ExprSyntax) -> Bool {
+        if isProjectedBinding(value) { return true }
         if let call = value.as(FunctionCallExprSyntax.self) {
             return call.calledExpression.is(DeclReferenceExprSyntax.self) || call.calledExpression.is(MemberAccessExprSyntax.self)
         }
         return value.is(DeclReferenceExprSyntax.self) || value.is(MemberAccessExprSyntax.self)
+    }
+
+    private func isProjectedBinding(_ value: ExprSyntax) -> Bool {
+        guard value.is(SubscriptCallExprSyntax.self) else { return false }
+        var root = value
+        while let next = spineChild(of: root) {
+            root = next
+        }
+        return root.as(DeclReferenceExprSyntax.self)?.baseName.text.hasPrefix("$") == true
     }
 
     func viewArgument(_ argument: ViewCallArgument, parameter: ViewAPIParameter, at: Int32) throws -> Expr {
@@ -183,6 +196,11 @@ extension Resolver {
             return try plottableArgument(label: label, value: value, at: at)
         case .closedRange(let syntax):
             return try closedRangeNode(syntax, of: kind == .intRange ? .int : .double)
+        case .constantBinding(let syntax):
+            guard let wrapped = boundValueType(kind) else {
+                throw failure(.unsupportedMember, at: at, item: "binding \(text(of: syntax)) for a parameter that takes no binding")
+            }
+            return try expression(syntax, expected: .stateBox(wrapped))
         case .resolved(let value) where solver.isLiteralVariable(value.type) && (kind == .double || kind == .cgFloat || kind == .int):
             return try coerceResolved(value, to: scalarType(kind), at: at)
         case .resolved(let value):
@@ -311,6 +329,16 @@ extension Resolver {
         name.count > 2 && name.hasPrefix("`") && name.hasSuffix("`") ? String(name.dropFirst().dropLast()) : name
     }
 
+    func boundValueType(_ kind: ViewParameterKind) -> TypeRef? {
+        switch kind {
+        case .boolBinding: .bool
+        case .stringBinding: .string
+        case .intBinding: .int
+        case .doubleBinding: .double
+        default: nil
+        }
+    }
+
     private func scalarType(_ kind: ViewParameterKind) -> TypeRef {
         switch kind {
         case .double, .cgFloat: .double
@@ -346,6 +374,7 @@ enum ViewCallValue {
     case shapeExpression(ExprSyntax)
     case plottable(label: ExprSyntax, value: ExprSyntax)
     case closedRange(SequenceExprSyntax)
+    case constantBinding(ExprSyntax)
     case unbridged
 }
 

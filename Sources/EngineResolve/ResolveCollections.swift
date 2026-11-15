@@ -404,7 +404,7 @@ extension Resolver {
     private func isPlainPlace(_ place: Expr) -> Bool {
         switch place.kind {
         case .variable: true
-        case .field(let base, _), .stateValue(let base): isPlainPlace(base)
+        case .field(let base, _), .stateValue(let base), .bindingValue(let base): isPlainPlace(base)
         default: false
         }
     }

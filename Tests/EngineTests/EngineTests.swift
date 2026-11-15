@@ -572,7 +572,7 @@ private func bindingValues(_ outcome: ViewOutcome) -> [ViewArgument] {
     #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
-@Test func twoControlsOnOneStateShareABinding() throws {
+@Test func twoControlsOnOneStateGetTheirOwnBindings() throws {
     let program = """
     import SwiftUI
 
@@ -590,10 +590,225 @@ private func bindingValues(_ outcome: ViewOutcome) -> [ViewArgument] {
     let running = try #require(session(program))
     let ids = bindingIDs(running.outcome)
     #expect(ids.count == 2)
-    #expect(Set(ids).count == 1)
-    running.write(binding: try #require(ids.first), .bool(true))
+    #expect(Set(ids).count == 2)
+    running.write(binding: try #require(ids.last), .bool(true))
     #expect(bindingValues(running.outcome) == [.bool(true), .bool(true)])
     #expect(bindingIDs(running.outcome) == ids)
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+private let projectedBindingProgram = """
+import SwiftUI
+
+struct Level {
+    var amount: Double
+    var steps: Int
+    var name: String
+}
+
+struct ContentView: View {
+    @State private var levels = [Level(amount: 0.5, steps: 1, name: "a"), Level(amount: 0.25, steps: 2, name: "b")]
+
+    var body: some View {
+        VStack {
+            Button("Remove") { levels.removeLast() }
+            ForEach(levels.indices, id: \\.self) { index in
+                Slider(value: $levels[index].amount)
+                Stepper("Steps", value: $levels[index].steps, in: 0...10)
+                TextField("Name", text: $levels[index].name)
+            }
+        }
+    }
+}
+"""
+
+private func allBindingIDs(_ outcome: ViewOutcome) -> [Int] {
+    bindings(outcome).compactMap { argument in
+        switch argument {
+        case .boolBinding(let id, _), .stringBinding(let id, _), .intBinding(let id, _), .doubleBinding(let id, _): id
+        default: nil
+        }
+    }
+}
+
+private func boundValues(_ outcome: ViewOutcome) -> [ViewArgument] {
+    bindings(outcome).compactMap { argument in
+        switch argument {
+        case .boolBinding(_, let value): .bool(value)
+        case .stringBinding(_, let value): .string(value)
+        case .intBinding(_, let value): .int(value)
+        case .doubleBinding(_, let value): .double(value)
+        default: nil
+        }
+    }
+}
+
+@Test func projectedNumberBindingsWriteIntoTheirElement() throws {
+    let running = try #require(session(projectedBindingProgram))
+    let ids = allBindingIDs(running.outcome)
+    #expect(ids.count == 6)
+    #expect(Set(ids).count == 6)
+    #expect(boundValues(running.outcome) == [.double(0.5), .int(1), .string("a"), .double(0.25), .int(2), .string("b")])
+    running.write(binding: ids[3], .double(0.75))
+    running.write(binding: ids[1], .int(5))
+    running.write(binding: ids[5], .string("bee"))
+    running.write(binding: ids[0], .int(3))
+    #expect(boundValues(running.outcome) == [.double(0.5), .int(5), .string("a"), .double(0.75), .int(2), .string("bee")])
+    #expect(allBindingIDs(running.outcome) == ids)
+    #expect(trapReason(running.outcome) == nil)
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func aProjectedBindingToARemovedElementIsNotWrittenAfterARender() throws {
+    let running = try #require(session(projectedBindingProgram))
+    let ids = allBindingIDs(running.outcome)
+    running.perform(action: firstAction(running))
+    #expect(boundValues(running.outcome) == [.double(0.5), .int(1), .string("a")])
+    running.write(binding: ids[3], .double(0.75))
+    #expect(trapReason(running.outcome) == nil)
+    #expect(boundValues(running.outcome) == [.double(0.5), .int(1), .string("a")])
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@MainActor
+@Test func aProjectedWriteQueuedBehindARemovalTrapsLikeSwift() async throws {
+    let running = try #require(session(projectedBindingProgram))
+    let ids = allBindingIDs(running.outcome)
+    let outcome = await running.handle([.action(firstAction(running)), .write(ids[4], .int(7))])
+    #expect(trapReason(outcome) == "index out of range")
+    if case .trapped(let trap) = outcome {
+        #expect(trap.line == 17)
+    }
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func aProjectedTextWriteStopsAtTheMemoryLimit() throws {
+    let running = try #require(session(projectedBindingProgram, limits: ResourceLimits(maximumHeapBytes: 1 << 20)))
+    let ids = allBindingIDs(running.outcome)
+    running.write(binding: ids[2], .string(String(repeating: "x", count: 4 << 20)))
+    #expect(trapReason(running.outcome)?.contains("memory limit") == true)
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test(arguments: [1, 3])
+func aProjectedWriteAndItsRebuildSurvivePausing(stepQuantum: Int) throws {
+    guard case .compiled(let compiled) = compileProgram(source: projectedBindingProgram) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let whole = ProgramSession(compiled)
+    let sliced = ProgramSession(compiled, stepQuantum: stepQuantum)
+    for running in [whole, sliced] {
+        let ids = allBindingIDs(running.outcome)
+        running.write(binding: ids[4], .int(9))
+        running.write(binding: ids[2], .string("z"))
+    }
+    #expect(bindings(sliced.outcome) == bindings(whole.outcome))
+    #expect(boundValues(sliced.outcome) == [.double(0.5), .int(1), .string("z"), .double(0.25), .int(9), .string("b")])
+    #expect(sliced.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(whole.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func constantBindingsIgnoreWrites() throws {
+    let program = """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var taps = 0
+
+        var body: some View {
+            VStack {
+                Toggle("On", isOn: .constant(true))
+                TextField("Name", text: .constant("Ada"))
+                Stepper("Count", value: .constant(taps), in: 0...10)
+                Slider(value: .constant(0.5))
+                Button("Tap") { taps += 1 }
+            }
+        }
+    }
+    """
+    let running = try #require(session(program))
+    let ids = allBindingIDs(running.outcome)
+    #expect(Set(ids).count == 4)
+    running.write(binding: ids[0], .bool(false))
+    running.write(binding: ids[1], .string("Grace"))
+    running.write(binding: ids[2], .int(4))
+    running.write(binding: ids[3], .double(0.9))
+    #expect(boundValues(running.outcome) == [.bool(true), .string("Ada"), .int(0), .double(0.5)])
+    running.perform(action: firstAction(running))
+    #expect(boundValues(running.outcome) == [.bool(true), .string("Ada"), .int(1), .double(0.5)])
+    #expect(allBindingIDs(running.outcome) == ids)
+    #expect(trapReason(running.outcome) == nil)
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test(arguments: [
+    ("Row(item: $items[index])", 11),
+    ("Toggle(\"Done\", isOn: $items[index].done)", 0),
+])
+func aBindingReadPastTheEndTraps(use: String, line: Int) throws {
+    let program = """
+    import SwiftUI
+
+    struct Item {
+        var done = false
+    }
+
+    struct Row: View {
+        @Binding var item: Item
+
+        var body: some View {
+            Text("\\(item.done)")
+        }
+    }
+
+    struct ContentView: View {
+        @State private var items = [Item()]
+        let index = 3
+
+        var body: some View {
+            \(use)
+        }
+    }
+    """
+    let running = try #require(session(program))
+    #expect(trapReason(running.outcome) == "index out of range")
+    if case .trapped(let trap) = running.outcome {
+        #expect(trap.line == line)
+    }
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func aBindingThroughNestedArraysWritesOneElement() throws {
+    let program = """
+    import SwiftUI
+
+    struct Task {
+        var done = false
+    }
+
+    struct Group {
+        var tasks: [Task]
+    }
+
+    struct ContentView: View {
+        @State private var groups = [Group(tasks: [Task(), Task()]), Group(tasks: [Task()])]
+
+        var body: some View {
+            VStack {
+                Toggle("A", isOn: $groups[0].tasks[1].done)
+                Toggle("B", isOn: $groups[1].tasks[0].done)
+                Text("\\(groups[0].tasks[0].done) \\(groups[0].tasks[1].done) \\(groups[1].tasks[0].done)")
+            }
+        }
+    }
+    """
+    let running = try #require(session(program))
+    let ids = allBindingIDs(running.outcome)
+    running.write(binding: ids[0], .bool(true))
+    #expect(boundValues(running.outcome) == [.bool(true), .bool(false)])
+    running.write(binding: ids[1], .bool(true))
+    #expect(boundValues(running.outcome) == [.bool(true), .bool(true)])
     #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 

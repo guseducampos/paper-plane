@@ -59,6 +59,9 @@ extension Resolver {
             }
             if name == "Array", types.count == 1 { return .array(types[0]) }
             if name == "Optional", types.count == 1 { return .optional(types[0]) }
+            if importsSwiftUI, name == "Binding", structs[name] == nil {
+                throw failure(.unsupportedType, at: at, item: "type \(text(of: node))", alternative: bindingTypeAlternative)
+            }
             throw failure(.unsupportedType, at: at, item: "type \(text(of: node))")
         }
         switch name {

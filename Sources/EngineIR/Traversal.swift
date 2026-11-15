@@ -1,3 +1,10 @@
+extension ProjectionStep {
+    public var index: Expr? {
+        if case .index(let value) = self { return value }
+        return nil
+    }
+}
+
 extension Array where Element == Condition {
     public var literalValue: Bool? {
         guard count == 1, case .boolean(let value) = self[0] else { return nil }
@@ -26,9 +33,11 @@ extension Expr {
         case .closureCall(let callee, let parts):
             return [callee] + parts
         case .field(let value, _), .isNil(let value, _), .negate(let value), .logicalNot(let value), .forceUnwrap(let value),
-             .optionalWrap(let value), .stateValue(let value),
+             .optionalWrap(let value), .stateValue(let value), .bindingValue(let value), .constantBinding(let value),
              .stateSlot(_, let value), .viewScope(_, let value):
             return [value]
+        case .projection(let base, let steps):
+            return [base] + steps.compactMap(\.index)
         case .arithmetic(_, let left, let right), .comparison(_, let left, let right), .logicalAnd(let left, let right),
              .logicalOr(let left, let right), .nilCoalesce(let left, let right), .optionalFallback(let left, let right),
              .subscriptGet(let left, let right):

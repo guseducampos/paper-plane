@@ -250,6 +250,9 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: at, item: "compound name \(text(of: node))")
         }
         if name.hasPrefix("$"), name.dropFirst().first?.isNumber == false {
+            if case .valueAlias(let make)? = lookup(name) {
+                return try make()
+            }
             return try projectedState(String(name.dropFirst()), at: at)
         }
         return try reference(to: name, at: at)
@@ -270,6 +273,8 @@ extension Resolver {
             return try valueMember(name, base: base, at: at)
         case .alias(let pair, let field):
             return pairField(pair, field, at: at)
+        case .valueAlias(let make):
+            return try make()
         case .misplacedMember(let owner, let isStatic):
             throw misplacedMember(name, owner: owner, isStatic: isStatic, at: at)
         case .staticMember(let owner):
@@ -322,6 +327,9 @@ extension Resolver {
             if ["Int", "Double", "String", "Bool"].contains(typeName) {
                 throw failure(.unsupportedMember, at: at, item: "\(typeName).\(name)")
             }
+            if importsSwiftUI, typeName == "Binding" {
+                throw unsupportedBindingConstruction(name, at: at)
+            }
         }
         return try valueMember(name, base: try expression(baseSyntax), at: at)
     }
@@ -357,7 +365,7 @@ extension Resolver {
                 try requireAccess(isPrivate: field.isPrivate, in: .structure(structure), name, at: at)
                 let read = Expr(.field(base, index), type: field.type, position: at)
                 if case .stateBox(let value) = field.type, field.isStateBox {
-                    return Expr(.stateValue(read), type: value, position: at)
+                    return Expr(field.isBinding ? .bindingValue(read) : .stateValue(read), type: value, position: at)
                 }
                 return read
             }
@@ -399,6 +407,8 @@ extension Resolver {
             case "isEmpty": return Expr(.builtin(.stringIsEmpty, [base]), type: .bool, position: at)
             default: throw failure(.unsupportedMember, at: at, item: "String.\(name)")
             }
+        case .stateBox:
+            return try bindingMember(name, base: base, at: at)
         case .variable where solver.isPoisoned(base.type):
             throw ResolveAbort()
         case .variable:
@@ -420,6 +430,9 @@ extension Resolver {
         }
         while case .optional(let wrapped) = type {
             type = solver.shallow(wrapped)
+        }
+        if case .stateBox(let wrapped) = type, name == "constant" {
+            return try constantBinding(arguments, wrapped: wrapped, at: at)
         }
         if let value = try staticImplicitMember(name, arguments: arguments, type: type, at: at) {
             return value
@@ -472,6 +485,9 @@ extension Resolver {
     private func subscriptRead(_ node: SubscriptCallExprSyntax) throws -> Expr {
         let at = position(of: node)
         let base = try expression(node.calledExpression)
+        if case .stateBox = solver.shallow(base.type), node.arguments.count == 1, let argument = node.arguments.first {
+            return try bindingElement(base, argument, at: at)
+        }
         guard case .array(let element) = solver.shallow(base.type) else {
             if solver.isPoisoned(base.type) { throw ResolveAbort() }
             throw failure(.unsupportedMember, at: at, item: "subscript on \(solver.describe(base.type))")
@@ -687,6 +703,7 @@ extension Resolver {
     private func forceUnwrap(_ node: ForceUnwrapExprSyntax) throws -> Expr {
         let at = position(of: node)
         let value = try expression(node.expression)
+        if let rejection = bindingOptionalAccess(value, at: at) { throw rejection }
         guard case .optional(let wrapped) = solver.shallow(value.type) else {
             if solver.isPoisoned(value.type) { throw ResolveAbort() }
             throw failure(.typeMismatch, at: at, item: "cannot force unwrap \(solver.describe(value.type))")
@@ -755,6 +772,7 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: at, item: "optional chain \(text(of: node))")
         }
         let base = try expression(node.expression)
+        if let rejection = bindingOptionalAccess(base, at: at) { throw rejection }
         guard case .optional(let wrapped) = solver.shallow(base.type) else {
             if solver.isPoisoned(base.type) { throw ResolveAbort() }
             throw failure(.typeMismatch, at: at, item: "cannot use optional chaining on \(solver.describe(base.type))")

@@ -77,6 +77,8 @@ extension Resolver {
             return try closureCall(try valueMember(name, base: base, at: at), callArguments, at: at)
         case .alias(let pair, let field):
             return try closureCall(pairField(pair, field, at: at), callArguments, at: at)
+        case .valueAlias(let make):
+            return try closureCall(try make(), callArguments, at: at)
         case .misplacedMember(let owner, let isStatic):
             throw misplacedMember(name, owner: owner, isStatic: isStatic, at: at)
         case .staticMember(let owner):
@@ -108,6 +110,9 @@ extension Resolver {
         if enums[name] != nil {
             throw failure(.unsupportedSyntax, at: at, item: "enum initializer \(name)(...)")
         }
+        if importsSwiftUI, name == "Binding" {
+            throw unsupportedBindingConstruction(nil, at: at)
+        }
         if (importsSwiftUI && swiftUIViewNames.contains(name)) || (importsCharts && chartsTypeNames.contains(name)) {
             if let context = viewArgumentContext {
                 throw failure(.unsupportedSyntax, at: at, item: "view \(name) passed as an argument", alternative: closureSpelling(of: context, view: name))
@@ -127,7 +132,7 @@ extension Resolver {
     func isFileScopeOrMissing(_ found: NameLookup?) -> Bool {
         switch found {
         case .variable(let variable): variable.isFileScope
-        case .selfMember, .staticMember, .alias, .misplacedMember: false
+        case .selfMember, .staticMember, .alias, .valueAlias, .misplacedMember: false
         case nil: true
         }
     }
@@ -275,6 +280,9 @@ extension Resolver {
             if structs[typeName] != nil || ["Int", "Double", "String", "Bool", "Array"].contains(typeName) {
                 throw failure(.unsupportedMember, at: at, item: "static member \(typeName).\(name)")
             }
+            if importsSwiftUI, typeName == "Binding" {
+                throw unsupportedBindingConstruction(name, at: at)
+            }
         }
         let base = try expression(baseSyntax)
         if let enumerated = enumeratedPairs(base) {
@@ -295,6 +303,8 @@ extension Resolver {
             return try arrayMethod(name, base: base, element: element, callArguments, at: at)
         case .string:
             return try stringMethod(name, base: base, callArguments, at: at)
+        case .stateBox:
+            throw bindingMethodCall(name, base: base, at: at)
         case .bool where name == "toggle":
             guard callArguments.items.isEmpty else {
                 throw failure(.wrongArguments, at: at, item: "toggle takes no arguments")

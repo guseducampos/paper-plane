@@ -20,13 +20,15 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Interactive tests type only plain characters. Return, arrow keys, paste and input methods are not exercised.
 - Interactive toggle clicks assume the default checkbox style, 7 points from the leading edge, and a control scrolled out of the window cannot be clicked.
 - In `swiftc` interactive builds, controls are numbered by when their body first runs, so steps cannot follow a control that replaces another, such as a button swapped by an `if`. Numbering both builds by layout order would lift this.
-- In the engine, two controls bound to the same state share one binding id, so an interactive step cannot pick one of them. The harness fails such a step.
 
 ## Engine
 
 - A closure stored in `@State` that captures `self` forms a cycle, as it does in Swift, so its boxes outlive the view. They are charged to the memory limit.
 - The tables that track view positions and state grow with the tree, and are not charged to the memory limit. The view tree limit bounds them only after a render.
-- A mutating call on `@State` whose callback reads the same state traps with `overlappingAccess`, while `swiftc` reads the old value.
+- A mutating call on `@State`, or through a `@Binding` or a projection, whose callback reads the same state traps with `overlappingAccess`, while `swiftc` reads the old value, because `Binding` writes through `get` and `set`.
+- A projection's indexes are checked when the binding is read or written, as Swift's are. `ForEach(items.indices, id: \.self)` with `$items[index]` rows can make SwiftUI read a removed row's binding before `ForEach` updates, which crashes `swiftc` builds, while the engine rebuilds the whole tree at once and never reads it. Interactive programs only remove the last control, so this is not compared.
+- A binding write that arrives after an earlier event in the same batch shortened its array traps with `indexOutOfRange` at the projection's line. Whether a real SwiftUI control would still call the setter in that order is not compared, because the interactive harness cannot queue two events in one batch.
+- Binding ids hash the control's place in the tree and copy the projection's path on every render, outside the slices.
 - Writing `@State` during `body` takes effect at once, where SwiftUI's behavior differs. Nothing rejects it yet.
 - `@State` defaults run only the first time, where Swift evaluates them on every `init`, and they can run in a different order from plain field defaults. That only shows through side effects.
 - A trap inside an action stops the program, and `ProgramView` keeps showing the last view. The host needs a way to show that failure.
@@ -83,7 +85,9 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - `UUID` and other Foundation types, so `let id = UUID()` is not an `Identifiable` id yet.
 - Passing an initial value for `@State` as an argument, and `@State` in a plain struct used by a view.
 - Secure text entry, which needs a host capability because `SecureField` would hand a password to the program.
-- Controls with a generic or other binding, such as `Picker`, `DatePicker` and `TextField(value:format:)`, `Slider` with `step:` and `lineLimit` with `reservesSpace:` or a range (on the safety list), `Slider` and `Stepper` with `onEditingChanged`, `Slider` over a `Float` or `CGFloat`, modifiers that take a binding, such as `.sheet(isPresented:)`, and bindings that are not `$state`, such as `.constant(true)` and `$item.done`.
+- Controls with a generic or other binding, such as `Picker`, `DatePicker` and `TextField(value:format:)`, `Slider` with `step:` and `lineLimit` with `reservesSpace:` or a range (on the safety list), `Slider` and `Stepper` with `onEditingChanged`, `Slider` over a `Float` or `CGFloat`, modifiers that take a binding, such as `.sheet(isPresented:)`, and bindings built with `Binding(get:set:)`, `Binding.constant` or `Binding($optional)`.
+- Bindings projected through a computed property with a setter, through an optional with `?`, or through a subscript other than an array's `Int` index, such as a dictionary key; a ternary of bindings, as in `Toggle(isOn: flag ? $a : $b)`; and bindings stored in a variable, passed to a function, returned, or interpolated. Swift accepts some of these.
+- `ForEach` over a binding reached through a subscript whose index is computed, such as `ForEach($groups[groups.count - 1].items)`, because the row alias evaluates the data again at each use.
 - `self.$name` is rejected as an unknown name, with no suggestion to write `$name`.
 - `var` declarations, `let` directly in `ForEach` content or chart content, `let` followed by `return` in `body` or a helper without `@ViewBuilder`, several root views in `body` or a `@ViewBuilder` helper (Swift builds a `TupleView`), an `if` or `switch` expression as a whole helper without `@ViewBuilder`, `mutating` view helpers, and view helpers used outside a view builder.
 - A value pattern compared with an optional, such as `if case box?[0] = n` or `if case s?.a = e`, is reported as a `typeMismatch` though Swift accepts it by promoting the value. A value pattern on a payload-free enum, such as `case t.x.a:`, is rejected as `unsupportedType` though Swift matches it through `Equatable`.
@@ -102,7 +106,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Reading a property of a `Color`, `Font` or `Angle` value, such as `turn.degrees`, and operators on them, such as `Angle + Angle`.
 - A stored property whose type is less visible than the property, such as an internal `let items: [Item]` of a `fileprivate struct Item`, is accepted, though Swift requires the property to be no more visible than its type.
 - A `public` view struct whose `body` is internal is accepted, though Swift requires `body` to be public.
-- `ForEach` with `$0`, over bindings such as `ForEach($items)`, with ids other than `Int`, `String` or a case of an enum without payloads, with a key path longer than one step, over a non-literal range without `id:`, and `onDelete` or `onMove`.
+- `ForEach` with `$0`, with ids other than `Int`, `String` or a case of an enum without payloads, with a key path longer than one step, over a non-literal range without `id:`, and `onDelete` or `onMove`.
 - Printing, comparing or interpolating a `Color`, `Font` or `Angle` value, `Color?` and other optional values as view arguments, and `ForEach` over `[Color]` by `\.self`.
 - Interpolating an enum or struct value into `Text`, as in `Text("\(plan)")`, because the engine cannot describe those types yet.
 - `onTapGesture`, `onLongPressGesture`, `onSubmit`, `Menu(primaryAction:)` and other non-`Button` actions, until each has an interactive program.

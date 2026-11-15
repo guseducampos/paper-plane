@@ -176,6 +176,17 @@ extension FunctionEmitter {
             for offset in 0..<size.ref {
                 emitOp(.boxLoadRef, target.ref + offset, source, offset)
             }
+        case .bindingValue(let binding):
+            let source = operand(binding).ref
+            let size = layout(of: expression)
+            emitBinding(.read, target.raw, target.ref, source, size.raw, size.ref)
+        case .projection(let base, let steps):
+            emitProjection(base, steps, into: target.ref)
+        case .constantBinding(let value):
+            let size = layout(of: value)
+            let source = allocate(size)
+            emit(value, into: source)
+            emitBinding(.makeConstant, target.ref, source.raw, source.ref, size.raw, size.ref)
         case .stateSlot(let index, let defaultValue):
             emitStateSlot(index: index, defaultValue, into: target.ref)
         case .viewScope(let site, let inner):

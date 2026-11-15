@@ -87,8 +87,8 @@ public final class Machine {
     private var identityCount = 0
     private var bindings: [Int: BoundState] = [:]
     private var pendingBindings: [Int: BoundState] = [:]
-    private var bindingIDs: [ObjectPointer: Int] = [:]
-    private var pendingBindingIDs: [ObjectPointer: Int] = [:]
+    private var bindingIDs: [BindingKey: Int] = [:]
+    private var pendingBindingIDs: [BindingKey: Int] = [:]
     private var nextBindingID = 0
     private var viewNodeCount = 0
     private var viewPaths: [ViewPathKey: Int] = [:]
@@ -315,7 +315,7 @@ public final class Machine {
         }
         actions = []
         for binding in bindings.values {
-            heap.release(binding.box)
+            heap.release(binding.root)
         }
         bindings = [:]
         bindingIDs = [:]
@@ -323,24 +323,7 @@ public final class Machine {
 
     public func writeBinding(_ index: Int, _ value: ViewArgument) -> BindingWrite {
         guard let binding = bindings[index] else { return .ignored }
-        let storage = storagePointer(binding.box)
-        guard !storage.pointee.isBeingModified else { return .ignored }
-        switch (binding.kind, value) {
-        case (.boolBinding, .bool(let flag)):
-            storage.pointee.raw[0] = flag ? 1 : 0
-        case (.intBinding, .int(let number)):
-            storage.pointee.raw[0] = number
-        case (.doubleBinding, .double(let number)):
-            storage.pointee.raw[0] = Int(Int64(bitPattern: number.bitPattern))
-        case (.stringBinding, .string(let text)):
-            let string = heap.makeString(text)
-            heap.release(storage.pointee.refs[0])
-            storage.pointee.refs[0] = string
-            if heap.isOverLimit { return .exceededMemory }
-        default:
-            return .ignored
-        }
-        return .written
+        return writeLeaf(binding, value)
     }
 
     public func beginAction(_ index: Int, allowingSteps steps: Int) -> Bool {
@@ -438,6 +421,9 @@ public final class Machine {
                 return viewArgument(kind, raw: storage.pointee.raw[nextRaw])
             }
             defer { nextRef += 1 }
+            if isBindingViewArgument(kind) {
+                return boundArgument(storage.pointee.refs[nextRef], kind: kind, place: bindingPlace(position))
+            }
             let entered = canHoldAction(kind) && enterIdentity(position)
             defer { if entered { leaveIdentity(1) } }
             return viewArgument(kind, reference: storage.pointee.refs[nextRef], depth: depth + 1, isInsideButton: childIsInsideButton, keyedRows: keyedRows)
@@ -462,28 +448,43 @@ public final class Machine {
         }
     }
 
+    private func isBindingViewArgument(_ kind: ViewArgumentKind) -> Bool {
+        kind == .boolBinding || kind == .stringBinding || kind == .intBinding || kind == .doubleBinding
+    }
+
+    private func bindingPlace(_ position: Int) -> UInt64 {
+        mixedIdentity(identityCount > 0 ? identityPath[identityCount - 1] : identitySeed, position)
+    }
+
     @inline(never)
-    private func boundArgument(_ box: ObjectPointer, kind: ViewArgumentKind) -> ViewArgument? {
-        let id = bindingID(box, kind: kind)
-        let storage = storagePointer(box)
+    private func boundArgument(_ reference: Ref, kind: ViewArgumentKind, place: UInt64) -> ViewArgument? {
+        guard let reference, let target = bindingTarget(reference) else { return viewTreeFailure(.invalidViewArgument) }
+        let leaf: BindingLeaf
+        switch locateLeaf(target, unique: false) {
+        case .found(let found): leaf = found
+        case .failed(let reason): return viewTreeFailure(reason)
+        }
+        let id = bindingID(target, kind: kind, place: place)
+        if kind == .stringBinding {
+            guard let refs = leaf.refs, refs.pointee != nil else { return viewTreeFailure(.invalidViewArgument) }
+            return .stringBinding(id, stringValue(refs.pointee))
+        }
+        guard let value = leaf.raw?.pointee else { return viewTreeFailure(.invalidViewArgument) }
         switch kind {
         case .boolBinding:
-            return .boolBinding(id, storage.pointee.raw[0] != 0)
+            return .boolBinding(id, value != 0)
         case .intBinding:
-            let value = storage.pointee.raw[0]
-            guard Double(value).magnitude <= maximumViewNumber else { return outOfRangeBinding() }
+            guard Double(value).magnitude <= maximumViewNumber else { return viewTreeFailure(.invalidViewArgument) }
             return .intBinding(id, value)
-        case .doubleBinding:
-            let value = Double(bitPattern: UInt64(bitPattern: Int64(storage.pointee.raw[0])))
-            guard abs(value) <= maximumViewNumber else { return outOfRangeBinding() }
-            return .doubleBinding(id, value)
         default:
-            return .stringBinding(id, stringValue(storage.pointee.refs[0]))
+            let number = Double(bitPattern: UInt64(bitPattern: Int64(value)))
+            guard abs(number) <= maximumViewNumber else { return viewTreeFailure(.invalidViewArgument) }
+            return .doubleBinding(id, number)
         }
     }
 
-    private func outOfRangeBinding() -> ViewArgument? {
-        viewTreeProblem = .invalidViewArgument
+    private func viewTreeFailure(_ reason: TrapReason) -> ViewArgument? {
+        viewTreeProblem = reason
         return nil
     }
 
@@ -504,12 +505,6 @@ public final class Machine {
             return viewNode(reference, depth: depth, isInsideButton: isInsideButton).map { .view($0) }
         case .action:
             return .action(actionID(reference))
-        case .boolBinding, .stringBinding, .intBinding, .doubleBinding:
-            guard let box = reference else {
-                viewTreeProblem = .invalidViewArgument
-                return nil
-            }
-            return boundArgument(box, kind: kind)
         default:
             let array = arrayPointer(reference)
             return .views((0..<array.pointee.count).compactMap { element in
@@ -558,13 +553,15 @@ public final class Machine {
         return identity
     }
 
-    private func bindingID(_ box: ObjectPointer, kind: ViewArgumentKind) -> Int {
-        if let id = pendingBindingIDs[box] { return id }
-        let id = bindingIDs[box] ?? nextBindingID
+    private func bindingID(_ target: BindingTarget, kind: ViewArgumentKind, place: UInt64) -> Int {
+        let root = target.isConstant ? nil : target.root
+        let key = BindingKey(place: place, root: root, path: Array(target.path))
+        if let id = pendingBindingIDs[key] { return id }
+        let id = bindingIDs[key] ?? nextBindingID
         if id == nextBindingID { nextBindingID += 1 }
-        retain(box)
-        pendingBindingIDs[box] = id
-        pendingBindings[id] = BoundState(box: box, kind: kind)
+        retain(root)
+        pendingBindingIDs[key] = id
+        pendingBindings[id] = BoundState(root: root, path: key.path, position: target.position, kind: kind)
         return id
     }
 
@@ -599,7 +596,7 @@ public final class Machine {
         frameCapacity = capacity
     }
 
-    private func positionFor(function: Int, offset: Int) -> Int32 {
+    func positionFor(function: Int, offset: Int) -> Int32 {
         let positions = program.functions[function].positions
         guard !positions.isEmpty else { return 0 }
         return positions[min(max(offset, 0), positions.count - 1)]
@@ -1250,6 +1247,12 @@ public final class Machine {
                 let value = heap.makeString(text)
                 heap.release(refs[a])
                 refs[a] = value
+            case .binding:
+                let extended = pc.pointee
+                pc += 1
+                if let reason = performBinding(instruction, extended, raw: raw, refs: refs, position: positionFor(function: function, offset: pc - codeBase - 2)) {
+                    return trapped(reason, function: function, offset: pc - codeBase - 2)
+                }
             case .emit:
                 let line = stringValue(refs[a])
                 output += line
@@ -1390,11 +1393,6 @@ func appendDescription(
         }
         text += "]"
     }
-}
-
-struct BoundState {
-    let box: Ref
-    let kind: ViewArgumentKind
 }
 
 private func mixedIdentity(_ parent: UInt64, _ step: Int) -> UInt64 {

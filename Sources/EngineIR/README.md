@@ -39,6 +39,8 @@ Types may still contain variables after resolving. `ResolvedProgram.resolved(_:)
 
 `Traversal.swift` holds the walks that several stages share: `children`, `rootVariable`, `mutates(where:)`, `literalValue`, and `Stmt.expressions`, `Condition.expressions` and `Pattern.expressions`, which `children` uses to reach into statements, and `Condition.boundVariables` and `Pattern.boundVariables`, the variables a condition binds. `children` stops at a default argument, because its value is shared by every call that uses it and walking into it repeats work exponentially through nested defaults, and the resolver rejects any variable in a local function's default value and any local in another function's default, so a default never reads or writes the caller's registers.
 
+`.stateValue` reads a `@State` box. `.bindingValue` reads or writes through a binding, which may be a box, a `.projection` (a base binding plus `ProjectionStep`s of stored fields and array indexes) or a `.constantBinding`.
+
 One expression holds statements: `.viewStatements(body, result:)` runs statements that assign `result`, and its value is `result`. View builders use it for an `if` or `switch`, whose branches assign their view, and the resolver uses it for higher-order array methods lowered to loops and for view builders that declare `let`s, despite the name.
 
 ## Files

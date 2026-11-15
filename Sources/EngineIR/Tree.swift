@@ -135,10 +135,18 @@ public indirect enum ExprKind {
     case defaultArgument(Expr)
     case view(api: Int, arguments: [Expr?])
     case stateValue(Expr)
+    case bindingValue(Expr)
+    case projection(Expr, [ProjectionStep])
+    case constantBinding(Expr)
     case stateSlot(index: Int, defaultValue: Expr)
     case viewScope(site: Int, Expr)
     case forEachViews(element: Variable, source: ForEachSource, id: Expr, body: [Expr])
     case viewStatements([Stmt], result: Variable)
+}
+
+public enum ProjectionStep {
+    case field(Int)
+    case index(Expr)
 }
 
 public enum ForEachSource {

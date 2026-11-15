@@ -153,6 +153,7 @@ public enum BindingWrite: Sendable, Equatable {
     case written
     case ignored
     case exceededMemory
+    case trapped(MachineTrap)
 }
 
 public enum ProgramEvent: Sendable, Equatable {

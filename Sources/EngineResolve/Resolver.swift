@@ -33,6 +33,7 @@ final class Scope {
     var selfVariable: Variable?
     var staticOwner: TypeRef?
     var aliases: [String: (pair: Variable, field: Int)] = [:]
+    var valueAliases: [String: () throws -> Expr] = [:]
 
     init(parent: Scope?) {
         self.parent = parent
@@ -44,6 +45,7 @@ enum NameLookup {
     case selfMember(Variable, TypeRef)
     case staticMember(TypeRef)
     case alias(Variable, Int)
+    case valueAlias(() throws -> Expr)
     case misplacedMember(TypeRef, isStatic: Bool)
 }
 
@@ -201,6 +203,7 @@ final class Resolver {
             index += 1
         }
         rejectRecursiveViewHelpers()
+        rejectBindingsUsedAsValues(in: [main] + allFunctions)
         return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []))
     }
 
@@ -251,6 +254,9 @@ final class Resolver {
             }
             if let alias = candidate.aliases[name] {
                 return .alias(alias.pair, alias.field)
+            }
+            if let alias = candidate.valueAliases[name] {
+                return .valueAlias(alias)
             }
             if let selfVariable = candidate.selfVariable, hasMember(name, on: selfVariable.type) {
                 return .selfMember(selfVariable, selfVariable.type)

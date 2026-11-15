@@ -282,6 +282,9 @@ public final class ProgramSession {
                 case .exceededMemory:
                     outcome = .trapped(RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0))
                     return outcome
+                case .trapped(let trap):
+                    outcome = .trapped(runtimeTrap(trap))
+                    return outcome
                 case .written:
                     changed = true
                 }
@@ -349,6 +352,8 @@ public final class ProgramSession {
             return outcome
         case .exceededMemory:
             outcome = .trapped(RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0))
+        case .trapped(let trap):
+            outcome = .trapped(runtimeTrap(trap))
         case .written:
             machine.allowSteps(eventSteps)
             evaluate()

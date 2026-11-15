@@ -1416,12 +1416,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "binding-from-a-constant.swift",
-    "code": "unknownName",
-    "line": 9,
-    "swiftcAccepts": true
-  },
-  {
     "file": "state-view-created-in-a-field-default.swift",
     "code": "unsupportedSyntax",
     "line": 9,
@@ -1443,12 +1437,6 @@
     "file": "binding-view-created-in-an-argument.swift",
     "code": "unsupportedSyntax",
     "line": 17,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "toggle-with-a-constant-binding.swift",
-    "code": "unsupportedMember",
-    "line": 5,
     "swiftcAccepts": true
   },
   {
@@ -1518,12 +1506,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "toggle-with-a-binding-to-a-field.swift",
-    "code": "unsupportedMember",
-    "line": 11,
-    "swiftcAccepts": true
-  },
-  {
     "file": "text-field-with-on-editing-changed.swift",
     "code": "unsupportedMember",
     "line": 7,
@@ -1561,7 +1543,7 @@
   },
   {
     "file": "toggle-with-a-get-set-binding.swift",
-    "code": "unknownName",
+    "code": "unsupportedSyntax",
     "line": 7,
     "swiftcAccepts": true
   },
@@ -1591,12 +1573,6 @@
   },
   {
     "file": "foreach-shorthand-argument.swift",
-    "code": "unsupportedSyntax",
-    "line": 8,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "foreach-over-a-binding.swift",
     "code": "unsupportedSyntax",
     "line": 8,
     "swiftcAccepts": true
@@ -2832,12 +2808,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "slider-with-a-constant-binding.swift",
-    "code": "unsupportedMember",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
     "file": "stepper-with-an-editing-callback.swift",
     "code": "unsupportedMember",
     "line": 7,
@@ -3790,5 +3760,137 @@
     "code": "unsupportedType",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "projected-binding-through-a-computed-property.swift",
+    "code": "unsupportedMember",
+    "line": 12,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "projected-binding-through-a-method-call.swift",
+    "code": "unsupportedMember",
+    "line": 12,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "projected-binding-through-an-optional-chain.swift",
+    "code": "unsupportedSyntax",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "projected-binding-through-a-force-unwrap.swift",
+    "code": "unsupportedSyntax",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "projected-binding-into-an-optional-value.swift",
+    "code": "typeMismatch",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "projected-binding-through-a-dictionary-subscript.swift",
+    "code": "unsupportedType",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "projected-binding-through-a-let-field.swift",
+    "code": "immutableAssignment",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "projected-binding-of-the-wrong-type.swift",
+    "code": "unsupportedMember",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "projected-binding-to-a-child-of-the-wrong-type.swift",
+    "code": "typeMismatch",
+    "line": 19,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "projected-binding-from-a-local.swift",
+    "code": "unknownName",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "projected-binding-from-a-parameter.swift",
+    "code": "unknownName",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "binding-stored-in-a-local.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "binding-returned-from-a-function.swift",
+    "code": "unsupportedType",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "binding-stored-in-an-action.swift",
+    "code": "unsupportedSyntax",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "projected-binding-wrapped-value.swift",
+    "code": "unsupportedMember",
+    "line": 11,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "binding-projected-value.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "explicit-binding-constant.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "constant-binding-of-the-wrong-type.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "foreach-over-a-subscripted-binding.swift",
+    "code": "unsupportedSyntax",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "foreach-over-bindings-without-an-id.swift",
+    "code": "unsupportedSyntax",
+    "line": 12,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "foreach-binding-element-read-as-a-value.swift",
+    "code": "unsupportedMember",
+    "line": 14,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "foreach-projected-parameter-over-values.swift",
+    "code": "unsupportedSyntax",
+    "line": 13,
+    "swiftcAccepts": false
   }
 ]

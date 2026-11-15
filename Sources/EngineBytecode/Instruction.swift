@@ -112,6 +112,17 @@ public enum Opcode: UInt16, Sendable {
     case stringHasSuffix
     case describe
     case emit
+    case binding
+}
+
+public enum BindingOperation: UInt16, Sendable {
+    case project
+    case read
+    case take
+    case store
+    case beginAccess
+    case endAccess
+    case makeConstant
 }
 
 @frozen
