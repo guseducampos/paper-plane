@@ -5,7 +5,10 @@ struct Row: View {
     @Binding var item: Item
 
     var body: some View {
-        Text("\(value) \(item.name) \(item.score)")
+        HStack {
+            Text("\(value) \(item.name) \(item.score)")
+            Slider(value: $item.score, in: 0...2)
+        }
     }
 }
 
