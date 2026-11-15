@@ -175,6 +175,7 @@ final class Resolver {
     var defaultValueOwner: TypeRef?
     var voidBranchingClosures: Set<SyntaxIdentifier> = []
     var pendingParameterDefaults: [PendingParameterDefault] = []
+    var resolvedDefaultValues: [Expr] = []
 
     init(map: SourceMap, source: String) {
         self.map = map

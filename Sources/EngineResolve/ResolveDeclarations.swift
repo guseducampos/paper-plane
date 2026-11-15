@@ -18,6 +18,7 @@ extension Resolver {
         resolveStaticInitializers()
         resolveParameterDefaults()
         resolveFieldDefaults()
+        rejectDefaultValuesThatContainThemselves()
         checkViewConformances()
         checkIdentifiableConformances()
         checkEnumConformances()
@@ -181,6 +182,7 @@ extension Resolver {
                 pending.field.defaultValue = pending.field.isStateBox
                     ? stateSlot(pending.field, in: pending.owner, defaultValue: value)
                     : value
+                resolvedDefaultValues.append(value)
                 if pending.field.isStateBox {
                     deferredChecks.append(.inferred(type, item: pending.field.name, position: position(of: pending.value)))
                 }
@@ -617,8 +619,45 @@ extension Resolver {
             }
             pending.placeholder.kind = resolved.kind
             pending.placeholder.type = resolved.type
+            resolvedDefaultValues.append(pending.placeholder)
         }
         pendingParameterDefaults = []
+    }
+
+    private func rejectDefaultValuesThatContainThemselves() {
+        var open: Set<ObjectIdentifier> = []
+        var finished: Set<ObjectIdentifier> = []
+        for value in resolvedDefaultValues {
+            rejectDefaultCycles(through: value, open: &open, finished: &finished)
+        }
+        resolvedDefaultValues = []
+    }
+
+    private func rejectDefaultCycles(through value: Expr, open: inout Set<ObjectIdentifier>, finished: inout Set<ObjectIdentifier>) {
+        let identity = ObjectIdentifier(value)
+        guard !finished.contains(identity) else { return }
+        guard open.insert(identity).inserted else {
+            report(
+                .unsupportedSyntax,
+                at: value.position,
+                item: "default value that uses itself",
+                alternative: "pass the argument at the call inside the default value"
+            )
+            return
+        }
+        for next in expandedAtEachUse(value) {
+            rejectDefaultCycles(through: next, open: &open, finished: &finished)
+        }
+        open.remove(identity)
+        finished.insert(identity)
+    }
+
+    private func expandedAtEachUse(_ value: Expr) -> [Expr] {
+        switch value.kind {
+        case .defaultArgument(let target): [target]
+        case .fieldDefault(let field): field.defaultValue.map { [$0] } ?? []
+        default: value.children
+        }
     }
 
     private func declareInitializer(_ node: InitializerDeclSyntax, owner: TypeRef, keepsMemberwiseInitializer: Bool = false) {

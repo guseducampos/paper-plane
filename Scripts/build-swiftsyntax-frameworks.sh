@@ -16,6 +16,12 @@ if [ -z "$SWIFT_SYNTAX_TAG" ]; then
     echo "Package.swift does not declare swiftSyntaxVersion" >&2
     exit 1
 fi
+MINIMUM_MACOS=$(sed -n 's/^let minimumMacOSVersion = "\(.*\)"$/\1/p' "$REPO_ROOT/Package.swift")
+readonly MINIMUM_MACOS
+if [ -z "$MINIMUM_MACOS" ]; then
+    echo "Package.swift does not declare minimumMacOSVersion" >&2
+    exit 1
+fi
 readonly OUTPUT="$REPO_ROOT/Vendor/SwiftSyntax/$SWIFT_SYNTAX_TAG"
 WORK=$(mktemp -d)
 readonly WORK
@@ -40,7 +46,7 @@ import PackageDescription
 
 let package = Package(
     name: "Bundle",
-    platforms: [.macOS(.v26)],
+    platforms: [.macOS("MINIMUM_MACOS")],
     dependencies: [.package(path: "../swift-syntax")],
     targets: [
         .target(
@@ -56,6 +62,7 @@ let package = Package(
     ]
 )
 SWIFT
+    sed -i '' "s/MINIMUM_MACOS/$MINIMUM_MACOS/" "$WORK/bundle/Package.swift"
 }
 
 object_files() {
