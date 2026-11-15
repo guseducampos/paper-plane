@@ -231,9 +231,15 @@ extension Resolver {
     }
 
     private func resolveFieldDefaults() {
-        defer { fieldDefaultOwner = nil }
+        let outerScope = scope
+        defer {
+            fieldDefaultOwner = nil
+            scope = outerScope
+        }
         for pending in pendingFieldDefaults {
             fieldDefaultOwner = pending.owner
+            scope = Scope(parent: memberScopeParent(of: .structure(pending.owner)))
+            scope.staticOwner = .structure(pending.owner)
             let start = solver.variableCount
             do {
                 var type = pending.field.type

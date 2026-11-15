@@ -1285,13 +1285,13 @@
   },
   {
     "file": "state-default-names-a-member.swift",
-    "code": "ambiguous",
+    "code": "unknownName",
     "line": 6,
     "swiftcAccepts": false
   },
   {
     "file": "state-default-names-other-state.swift",
-    "code": "ambiguous",
+    "code": "unknownName",
     "line": 6,
     "swiftcAccepts": false
   },
@@ -1309,7 +1309,7 @@
   },
   {
     "file": "field-default-names-a-member.swift",
-    "code": "ambiguous",
+    "code": "unknownName",
     "line": 4,
     "swiftcAccepts": false
   },
@@ -3639,12 +3639,6 @@
     "file": "static-overloads-by-result-type.swift",
     "code": "ambiguous",
     "line": 5,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "field-default-reading-a-static-beside-a-global.swift",
-    "code": "unknownName",
-    "line": 4,
     "swiftcAccepts": true
   },
   {
