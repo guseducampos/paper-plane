@@ -37,10 +37,17 @@ extension Resolver {
         if isShapeExpression(syntax) { return .shapeExpression(syntax) }
         if isValueExpressionShape(syntax) { return .valueExpression(syntax) }
         if takesRange, let range = try closedRangeSyntax(syntax) { return .closedRange(range) }
+        if let sequence = syntax.as(SequenceExprSyntax.self), case .binary(let name, _, _, let operatorAt) = try fold(sequence), name == "..." || name == "..<" {
+            throw failure(.unsupportedType, at: operatorAt, item: "range value as a view argument", alternative: "use a range only where the view takes one, such as Slider(value:in:)")
+        }
         if hasLocalizedOverload, !isPlainStringValue(syntax) {
             throw failure(.unsupportedSyntax, at: at, item: "view argument \(text(of: syntax))", alternative: "pass a string literal or a variable")
         }
-        return .resolved(try expression(syntax))
+        let value = try expression(syntax)
+        if solver.shallow(value.type) == .substring {
+            return .resolved(Expr(value.kind, type: .string, position: value.position))
+        }
+        return .resolved(value)
     }
 
     func valueMember(_ member: MemberAccessExprSyntax) -> ViewCallValue? {
@@ -319,9 +326,9 @@ extension Resolver {
                 return Expr(.view(api: textPartAPI, arguments: [part]), type: .view, position: at)
             case .swiftUIValue:
                 throw failure(.unsupportedSyntax, at: at, item: "interpolation of \(solver.describe(part.type)) in a view")
-            case .view, .function, .void, .stateBox, .variable:
+            case .view, .function, .void, .stateBox, .variable, .sequence, .range:
                 throw failure(.unsupportedSyntax, at: at, item: "interpolation of \(solver.describe(part.type)) in a view", alternative: "use String(value)")
-            case .bool, .uuid, .array, .optional, .structure, .enumeration:
+            case .bool, .uuid, .array, .optional, .structure, .enumeration, .substring, .character:
                 let described = Expr(.interpolation([part]), type: .string, position: part.position)
                 return Expr(.view(api: stringPartAPI, arguments: [described]), type: .view, position: at)
             }

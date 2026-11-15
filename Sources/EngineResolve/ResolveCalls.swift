@@ -103,15 +103,8 @@ extension Resolver {
         if name == uuidTypeName {
             return try uuidInitializer(callArguments, at: at)
         }
-        if name == "Array", callArguments.items.count == 1, let argument = callArguments.items.first, argument.label == nil {
-            let value = try expression(argument.value)
-            let source = enumeratedPairs(value)?.pairs ?? value
-            guard case .array = solver.shallow(source.type) else {
-                throw failure(.unsupportedSyntax, at: at, item: "Array(\(text(of: argument.value)))", alternative: "pass an array")
-            }
-            let copy = Variable(name: "", isMutable: true, type: source.type, owner: currentFunction)
-            let store = Stmt.assign(target: Expr(.variable(copy), type: source.type, position: at), value: source, position: at)
-            return Expr(.viewStatements([store], result: copy), type: source.type, position: at)
+        if name == "Array" {
+            return try arrayInitializer(callArguments, expected: expected, at: at)
         }
         if importsSwiftUI, name == "Binding" {
             throw unsupportedBindingConstruction(nil, at: at)
@@ -203,13 +196,16 @@ extension Resolver {
         case "Int", "Double":
             return try numericConversion(name == "Int" ? .int : .double, callArguments, at: at)
         case "String":
-            return try stringConversion(callArguments, at: at)
+            return try stringInitializer(callArguments, at: at)
         default:
+            if let call = try mathFunction(name, callArguments, at: at) {
+                return call
+            }
             if knownUnsupportedFunctions.contains(name) {
-                throw failure(.unsupportedMember, at: at, item: "function \(name)")
+                throw failure(.unsupportedMember, at: at, item: "function \(name)", alternative: name == "zip" ? "loop over indices, as in for index in a.indices" : nil)
             }
             if knownUnsupportedTypes.contains(name) {
-                throw failure(.unsupportedType, at: at, item: "type \(name)")
+                throw failure(.unsupportedType, at: at, item: "type \(name)", alternative: unsupportedTypeAlternative(name))
             }
             throw failure(.unknownName, at: at, item: name)
         }
@@ -233,28 +229,6 @@ extension Resolver {
             values.append(value)
         }
         return Expr(.builtin(.print, values), type: .void, position: at)
-    }
-
-    private func numericConversion(_ target: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
-        let value = try singleArgument(callArguments, name: solver.describe(target), at: at)
-        if isDirectLiteral(value), solver.unify(value.type, target) {
-            return value
-        }
-        deferredChecks.append(.numericArgument(value.type, item: solver.describe(target), position: at))
-        return Expr(.builtin(.numericConversion, [value]), type: target, position: at)
-    }
-
-    private func isDirectLiteral(_ value: Expr) -> Bool {
-        switch value.kind {
-        case .integerLiteral, .floatLiteral: true
-        default: false
-        }
-    }
-
-    private func stringConversion(_ callArguments: CallArguments, at: Int32) throws -> Expr {
-        let value = try singleArgument(callArguments, name: "String", at: at)
-        deferredChecks.append(.stringConvertible(value.type, position: at))
-        return Expr(.builtin(.stringConversion, [value]), type: .string, position: at)
     }
 
     func structInitializerCall(_ structure: StructDecl, _ node: FunctionCallExprSyntax, at: Int32) throws -> Expr {
@@ -329,6 +303,9 @@ extension Resolver {
             throw failure(.unsupportedMember, at: at, item: "static member \(typeName(of: owner)).\(name)")
         }
         if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, lookup(typeName) == nil {
+            if let call = try numberTypeStaticCall(typeName, name, callArguments, at: at) {
+                return call
+            }
             if ["Int", "Double", "String", "Bool", "Array", uuidTypeName].contains(typeName) {
                 throw failure(.unsupportedMember, at: at, item: "static member \(typeName).\(name)")
             }
@@ -337,6 +314,7 @@ extension Resolver {
             }
         }
         let base = try expression(baseSyntax)
+        settleLiteralBase(base)
         if let enumerated = enumeratedPairs(base) {
             guard enumeratedSequenceMethods.contains(name) else {
                 throw failure(.unsupportedMember, at: at, item: "\(name) on enumerated()", alternative: "wrap it in Array(...) first")
@@ -353,8 +331,14 @@ extension Resolver {
             return try firstClassValueMethod(node, receiver: base, type: type)
         case .array(let element):
             return try arrayMethod(name, base: base, element: element, callArguments, at: at)
-        case .string:
-            return try stringMethod(name, base: base, callArguments, at: at)
+        case .string, .substring, .character:
+            return try textMethod(name, base: base, callArguments, at: at)
+        case .int, .double:
+            return try numberMethod(name, base: base, callArguments, at: at)
+        case .sequence(let kind, let element):
+            return try sequenceMethod(name, kind: kind, base: base, element: element, callArguments, at: at)
+        case .range(let closed):
+            return try rangeMethod(name, closed: closed, base: base, callArguments, at: at)
         case .uuid:
             throw failure(.unsupportedMember, at: at, item: "UUID.\(name)", alternative: "read uuidString")
         case .stateBox:
@@ -369,6 +353,8 @@ extension Resolver {
             throw ResolveAbort()
         case .variable:
             throw failure(.ambiguous, at: at, item: "cannot infer the type of the base of .\(name)")
+        case .optional(let wrapped) where name == "map":
+            return try optionalMap(base: base, wrapped: wrapped, callArguments, at: at)
         case .optional:
             throw failure(.typeMismatch, at: at, item: "optional value must be unwrapped to call \(name)")
         default:
@@ -398,7 +384,10 @@ extension Resolver {
         return Expr(.call(function, [base] + values), type: function.result, position: at)
     }
 
-    private func arrayMethod(_ name: String, base: Expr, element: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+    func arrayMethod(_ name: String, base: Expr, element: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        if let call = try extendedArrayMethod(name, base: base, element: element, callArguments, at: at) {
+            return call
+        }
         switch name {
         case "append":
             guard callArguments.items.count == 1, let argument = callArguments.items.first, argument.label == nil else {
@@ -482,24 +471,6 @@ extension Resolver {
             return Expr(.builtin(.arrayContains, [base, value]), type: .bool, position: at)
         default:
             throw failure(.unsupportedMember, at: at, item: "Array.\(name)")
-        }
-    }
-
-    private func stringMethod(_ name: String, base: Expr, _ callArguments: CallArguments, at: Int32) throws -> Expr {
-        switch name {
-        case "uppercased", "lowercased":
-            guard callArguments.items.isEmpty else {
-                throw failure(.wrongArguments, at: at, item: "\(name) takes no arguments")
-            }
-            return Expr(.builtin(name == "uppercased" ? .stringUppercased : .stringLowercased, [base]), type: .string, position: at)
-        case "hasPrefix", "hasSuffix":
-            guard callArguments.items.count == 1, let argument = callArguments.items.first, argument.label == nil else {
-                throw failure(.wrongArguments, at: at, item: "\(name) takes one unlabeled argument")
-            }
-            let value = try coerce(try expression(argument.value, expected: .string), to: .string, syntax: argument.value)
-            return Expr(.builtin(name == "hasPrefix" ? .stringHasPrefix : .stringHasSuffix, [base, value]), type: .bool, position: at)
-        default:
-            throw failure(.unsupportedMember, at: at, item: "String.\(name)")
         }
     }
 
@@ -836,5 +807,5 @@ private final class ShorthandFinder: SyntaxVisitor {
 }
 
 let knownUnsupportedFunctions: Set<String> = [
-    "stride", "zip", "fatalError", "precondition", "assert", "debugPrint", "dump", "readLine", "repeatElement", "swap", "type",
+    "stride", "zip", "fatalError", "precondition", "assert", "debugPrint", "dump", "readLine", "repeatElement", "type",
 ]

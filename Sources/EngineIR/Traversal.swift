@@ -71,6 +71,8 @@ extension Expr {
         case .builtin(.arrayAppend, let arguments), .builtin(.arrayRemoveLast, let arguments), .builtin(.boolToggle, let arguments),
              .builtin(.arrayInsert, let arguments), .builtin(.arrayRemoveAt, let arguments), .builtin(.arrayRemoveAll, let arguments):
             if isTarget(arguments[0]) { return true }
+        case .builtin(.library(let function), let arguments) where function.mutatesFirstArgument:
+            if isTarget(arguments[0]) { return true }
         case .optionalChain(let base, let binding, let body):
             if isTarget(base), body.mutates(where: { $0.rootVariable === binding }) { return true }
         case .viewStatements(let body, _):

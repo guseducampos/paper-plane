@@ -55,8 +55,10 @@ final class LayoutTable {
             .rawSlot
         case .uuid:
             Layout(raw: 2, ref: 0)
-        case .string, .array, .function, .view, .stateBox, .swiftUIValue:
+        case .string, .array, .function, .view, .stateBox, .swiftUIValue, .substring, .character, .sequence:
             .refSlot
+        case .range:
+            Layout(raw: 2, ref: 0)
         case .void, .variable:
             .empty
         case .optional(let wrapped):

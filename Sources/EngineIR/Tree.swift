@@ -99,6 +99,7 @@ public enum Builtin {
     case uuidRandom
     case uuidString
     case uuidParse
+    case library(LibraryFunction)
 }
 
 public indirect enum ExprKind {
@@ -265,6 +266,8 @@ public struct ResolvedProgram {
             return .optional(resolved(wrapped))
         case .stateBox(let value):
             return .stateBox(resolved(value))
+        case .sequence(let kind, let element):
+            return .sequence(kind, resolved(element))
         case .function(let parameters, let result):
             return .function(parameters: parameters.map(resolved), result: resolved(result))
         default:

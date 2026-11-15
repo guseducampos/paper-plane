@@ -23,7 +23,7 @@ extension Resolver {
         return try coerce(try expression(argument.value, expected: type), to: type, syntax: argument.value)
     }
 
-    private func loopValue(
+    func loopValue(
         base: Expr,
         element: TypeRef,
         function: Expr,
@@ -393,7 +393,7 @@ extension Resolver {
         return locals.value(statements, result: done)
     }
 
-    private func placeRoot(of place: Expr) -> Variable? {
+    func placeRoot(of place: Expr) -> Variable? {
         guard let root = place.rootVariable, root.name != "self" else { return nil }
         if let chained = chainBases[ObjectIdentifier(root)] {
             return placeRoot(of: chained)
@@ -401,7 +401,7 @@ extension Resolver {
         return root
     }
 
-    private func isPlainPlace(_ place: Expr) -> Bool {
+    func isPlainPlace(_ place: Expr) -> Bool {
         switch place.kind {
         case .variable: true
         case .field(let base, _), .stateValue(let base), .bindingValue(let base): isPlainPlace(base)

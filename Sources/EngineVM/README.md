@@ -81,6 +81,10 @@ A `Toggle`, `TextField`, `Slider` or `Stepper` binding argument is such a refere
 
 A `UUID` is two raw slots holding its 16 bytes in order, so copying, storing it in a struct, an array or `@State`, and comparing it never allocate, and an array of them is charged to the memory limit like any other raw elements. The `uuid` opcode, with an `extended` word naming a `UUIDOperation`, runs in one non-inlined function outside the dispatch loop's other cases: `random` fills both halves from the system generator and sets the version 4 and RFC 4122 variant bits, as `UUID()` does; `string` allocates the uppercase 36-character form; `parse` accepts exactly 36 bytes with dashes at offsets 8, 13, 18 and 23 and hex digits of either case elsewhere, and writes an optional. Printing one uses the same uppercase form.
 
+### Library calls
+
+The `library` opcode, with an `extended` word naming a `LibraryOperation`, its argument window and, for a call that changes an array in place, the array's slot, runs in one non-inlined function outside the dispatch loop's other cases, `performLibrary`, which splits by topic into text, number and array functions. The instruction names the result's raw and reference registers and the start of its arguments in each bank, laid out one after another in source order. Each operation calls the real Swift or Foundation function on the host, so parsing, searching, case mapping, formatting and rounding match a `swiftc` build exactly. It checks Swift's preconditions first and traps with Swift's message instead: a negative count or length, an empty or infinite random range, removing more elements than an array holds, a zero stride and a range whose lower bound is above its upper one. Results are heap objects charged to the memory limit, and an operation whose result size is known first, such as `String(repeating:count:)`, `Array(repeating:count:)`, a range copied into an array, a replacement or a concatenation, traps with `memoryLimitExceeded` before it allocates. Work that grows with the input is charged to the step limit, one step per 256 bytes, so a loop of searches over a long string stops at its limit. A step still cannot be interrupted, so one operation on a string near the memory limit takes as long as the host needs. Array operations read the element strides from the array itself, so they work for any element type: slices and reversed copies, concatenation, appending in place with the capacity doubling, shuffling with the system generator, `swapAt`, which returns before checking its indexes when they are equal, as Swift's does, and removing from either end.
+
 ### Exclusive access
 
 A box or global under a mutating call carries an access flag. Touching it during that call traps, matching Swift's "simultaneous accesses" failure. Without this, a closure could read a value that was moved out for the call.
@@ -102,5 +106,9 @@ Arithmetic overflow, division by zero, bad indexes, nil unwraps and invalid conv
 - `Machine.swift`: the dispatch loop, stacks, frames, limits, value printing.
 - `Bindings.swift`: binding storage kinds, projection paths, and the reads and writes through them.
 - `UUIDValues.swift`: making, formatting and parsing `UUID` values.
+- `LibraryCalls.swift`: the `library` instruction's registers, step charging and result helpers.
+- `LibraryText.swift`: string operations, number parsing and `String(format:)`.
+- `LibraryNumbers.swift`: rounding, math functions, random values and number formatting.
+- `LibraryArrays.swift`: slices, concatenation, shuffling, swapping, removal, repeated arrays, ranges and strides.
 - `ViewNode.swift`: the view tree handed to the bridge.
 - `Heap.swift`: object layouts, allocation, reference counting.

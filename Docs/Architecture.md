@@ -100,6 +100,7 @@ SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds
 - **Two register banks.** Numbers go in a raw bank and heap references in a reference bank, so numeric code never touches reference counts.
 - **Single-threaded VM.** Reference counts are non-atomic, and long programs run in short slices instead of on other threads.
 - **Rejection over divergence.** A program the engine cannot match exactly gets a diagnostic. It never runs with different behavior.
+- **The host's library does the work.** String, number, formatting and array library calls run as one `library` instruction that calls the same Swift or Foundation function on the host, after checking Swift's preconditions, so results match `swiftc` and no input can trap the host.
 
 ## Not built yet
 
@@ -107,3 +108,4 @@ SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds
 - Protocols and result builders in general, generics, classes. `View` and view builders are the only cases handled so far
 - `async`/`await` coroutines; pausing and resuming already exist in the VM
 - Incremental parsing for streaming
+- `Set`, `Dictionary`, `Date` and `Calendar`

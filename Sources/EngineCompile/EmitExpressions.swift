@@ -446,8 +446,15 @@ extension FunctionEmitter {
         emitOp(.concat, target, base, parts.count)
     }
 
+    func isTextual(_ type: TypeRef) -> Bool {
+        switch type {
+        case .string, .substring, .character: true
+        default: false
+        }
+    }
+
     func emitStringForm(of value: Expr, into target: Int) {
-        if resolved(value.type) == .string {
+        if isTextual(resolved(value.type)) {
             emit(value, into: Slots(raw: rawTop, ref: target))
             return
         }
@@ -555,6 +562,10 @@ extension FunctionEmitter {
             emitInterpolationLikeConcat(left, right, into: target.ref)
             return
         }
+        if case .array = operandType {
+            emitBuiltin(.library(.arrayConcat), [left, right], type: type, into: target)
+            return
+        }
         if operandType == .int, let immediate = smallImmediate(name, right) {
             let source = operand(left)
             currentPosition = right.position
@@ -610,7 +621,7 @@ extension FunctionEmitter {
             }
         case .double:
             emitNumericComparison(name, lhs.raw, rhs.raw, into: target, equal: .eqDouble, notEqual: .neDouble, less: .ltDouble, lessOrEqual: .leDouble)
-        case .string:
+        case .string, .substring, .character:
             emitStringComparison(name, lhs.ref, rhs.ref, into: target)
         case .enumeration(let declaration) where declaration.hasPayloads:
             let matched = allocate(.rawSlot).raw

@@ -109,3 +109,67 @@ private func matches(_ text: String, in characters: [Unicode.Scalar], at index: 
     guard index + expected.count <= characters.count else { return false }
     return Array(characters[index..<index + expected.count]) == expected
 }
+
+enum FormatConversion: Equatable {
+    case integer
+    case floating
+    case object
+}
+
+let maximumFormatConversions = 16
+
+func formatConversions(_ format: String) -> [FormatConversion]? {
+    let characters = Array(format.unicodeScalars)
+    var index = 0
+    var conversions: [FormatConversion] = []
+    func digits(upTo limit: Int) -> Bool {
+        var count = 0
+        while index < characters.count, ("0"..."9").contains(characters[index]) {
+            count += 1
+            index += 1
+        }
+        return count <= limit
+    }
+    while index < characters.count {
+        guard characters[index] == "%" else {
+            index += 1
+            continue
+        }
+        index += 1
+        guard index < characters.count else { return nil }
+        if characters[index] == "%" {
+            index += 1
+            continue
+        }
+        if characters[index] == "@" {
+            conversions.append(.object)
+            index += 1
+            continue
+        }
+        var flags = 0
+        while index < characters.count, "-+ 0#'".unicodeScalars.contains(characters[index]) {
+            flags += 1
+            index += 1
+        }
+        guard flags <= 5, digits(upTo: 2) else { return nil }
+        if index < characters.count, characters[index] == "." {
+            index += 1
+            guard digits(upTo: 2) else { return nil }
+        }
+        guard let kind = [FormattedValue.integer, .floating].first(where: { value in
+            value.lengths.contains { length in
+                matches(length, in: characters, at: index)
+                    && index + length.unicodeScalars.count < characters.count
+                    && value.conversions.contains(characters[index + length.unicodeScalars.count])
+            }
+        }) else { return nil }
+        let length = kind.lengths.first {
+            matches($0, in: characters, at: index) && index + $0.unicodeScalars.count < characters.count
+                && kind.conversions.contains(characters[index + $0.unicodeScalars.count])
+        } ?? ""
+        index += length.unicodeScalars.count + 1
+        conversions.append(kind == .integer ? .integer : .floating)
+        guard conversions.count <= maximumFormatConversions else { return nil }
+    }
+    return conversions
+}

@@ -90,7 +90,7 @@ extension Resolver {
         if importsSwiftUI, firstClassValueTypes.contains(name) || localizedValueTypes.contains(name) || name == textValueType { return .swiftUIValue(name) }
         if knownUnsupportedTypes.contains(name) || (importsSwiftUI && swiftUIViewNames.contains(name))
             || (importsCharts && chartsTypeNames.contains(name)) {
-            throw failure(.unsupportedType, at: at, item: "type \(name)")
+            throw failure(.unsupportedType, at: at, item: "type \(name)", alternative: unsupportedTypeAlternative(name))
         }
         throw failure(.unknownName, at: at, item: name)
     }
@@ -103,4 +103,17 @@ let knownUnsupportedTypes: Set<String> = [
     "Float", "Float16", "Float32", "Float64", "CGFloat", "Character", "Substring",
     "Int8", "Int16", "Int32", "Int64", "UInt", "UInt8", "UInt16", "UInt32", "UInt64",
     "Dictionary", "Set", "Range", "ClosedRange", "Any", "AnyObject", "Error", "Never",
+    "NumberFormatter", "DateFormatter", "Formatter", "NSString", "NSNumber", "NSAttributedString", "MeasurementFormatter",
+    "ByteCountFormatter", "PersonNameComponentsFormatter", "ListFormatter", "RelativeDateTimeFormatter",
 ]
+
+func unsupportedTypeAlternative(_ name: String) -> String? {
+    switch name {
+    case "Character", "Substring": "use String, converting with String(...)"
+    case "Range", "ClosedRange": "let the range's type be inferred, as in let hours = 0..<24"
+    case "NumberFormatter", "DateFormatter", "Formatter", "NSString", "NSNumber", "NSAttributedString", "MeasurementFormatter",
+         "ByteCountFormatter", "PersonNameComponentsFormatter", "ListFormatter", "RelativeDateTimeFormatter":
+        "use value.formatted(...) or String(format:)"
+    default: nil
+    }
+}

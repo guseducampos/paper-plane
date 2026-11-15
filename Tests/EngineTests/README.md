@@ -26,6 +26,7 @@ flowchart TD
 | Actions | A runaway action stops at its limit, each action gets a full budget, a trap stops the program, unknown actions are ignored, and replaced closures are released. Ids follow the place in the tree: a stale action from a removed button runs nothing, a button after an `if` keeps its id, and the branches of an `if` never share one |
 | Limits | Infinite loops, unbounded recursion, allocation, string growth, a growing array of `UUID`s, equality nested past the call depth, and printed output |
 | Values | Random `UUID`s carry the version 4 and RFC 4122 variant bits |
+| Library | Hostile `String(format:)` formats and mismatched arguments are rejected, huge library results stop at the memory limit, long searches are charged steps, and the library's preconditions trap instead of crashing the host |
 | Caller stack | Compiling deep source from a 64 KB thread, which overflows without the compile thread |
 | Hostile input | Operator chains, postfix chains, deep nesting, long `else if` chains, bracket nests, types and defaults that expand exponentially |
 
@@ -33,4 +34,5 @@ A new crash or hang found in the engine gets a test here. A wrong result gets a 
 
 ## Files
 
-- `EngineTests.swift`: all of the above.
+- `EngineTests.swift`: all of the above except the library group.
+- `LibraryTests.swift`: the library group.

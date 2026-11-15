@@ -37,7 +37,7 @@ extension Resolver {
 
     private func prepareEquality(of type: TypeRef, operatorName: String, visited: inout Set<ObjectIdentifier>) throws(EqualityProblem) {
         switch solver.shallow(type) {
-        case .int, .double, .bool, .string, .uuid:
+        case .int, .double, .bool, .string, .uuid, .substring, .character:
             return
         case .optional(let wrapped):
             try prepareEquality(of: wrapped, operatorName: operatorName, visited: &visited)
@@ -119,7 +119,7 @@ extension Resolver {
 
     private func isReflexive(_ type: TypeRef, visited: inout Set<ObjectIdentifier>) -> Bool {
         switch solver.shallow(type) {
-        case .int, .bool, .string, .uuid:
+        case .int, .bool, .string, .uuid, .substring, .character:
             return true
         case .optional(let wrapped), .array(let wrapped):
             return isReflexive(wrapped, visited: &visited)

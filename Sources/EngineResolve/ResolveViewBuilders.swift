@@ -436,7 +436,10 @@ extension Resolver {
             return (.range(lower: zero, upper: count, inclusive: false), .int, false)
         }
         let iterated = try expression(syntax)
-        let collection = enumeratedPairs(iterated)?.pairs ?? iterated
+        var collection = enumeratedPairs(iterated)?.pairs ?? iterated
+        if case .sequence(_, let element) = solver.shallow(collection.type) {
+            collection = asArray(collection, element: element)
+        }
         guard case .array(let element) = solver.shallow(collection.type) else {
             if solver.isPoisoned(collection.type) { throw ResolveAbort() }
             throw failure(.unsupportedSyntax, at: at, item: "\(owner) over \(solver.describe(collection.type))", alternative: "pass an array or a range")

@@ -546,7 +546,7 @@ extension FunctionEmitter {
         switch module.resolved.resolved(type) {
         case .double:
             emitOp(.eqDouble, result, left.raw, right.raw)
-        case .string:
+        case .string, .substring, .character:
             emitOp(.stringEqual, result, left.ref, right.ref)
         case .uuid:
             emitOp(.eqInt, result, left.raw, right.raw)

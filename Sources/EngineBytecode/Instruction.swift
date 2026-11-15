@@ -114,6 +114,7 @@ public enum Opcode: UInt16, Sendable {
     case emit
     case binding
     case uuid
+    case library
 }
 
 public enum UUIDOperation: UInt16, Sendable {
@@ -180,6 +181,12 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case invalidViewArgument
     case viewTreeTooLarge
     case nestedButton
+    case negativeCount
+    case negativeLength
+    case emptyRandomRange
+    case infiniteRandomRange
+    case removeTooMany
+    case zeroStride
 
     public var message: String {
         switch self {
@@ -198,6 +205,12 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .invalidViewArgument: "view argument is out of range"
         case .viewTreeTooLarge: "view tree is too large"
         case .nestedButton: "Button inside a Button"
+        case .negativeCount: "Negative count not allowed"
+        case .negativeLength: "Can't take a negative number of elements from a collection"
+        case .emptyRandomRange: "Can't get random value with an empty range"
+        case .infiniteRandomRange: "There is no uniform distribution on an infinite range"
+        case .removeTooMany: "Can't remove more items from a collection than it contains"
+        case .zeroStride: "Stride size must not be zero"
         }
     }
 }

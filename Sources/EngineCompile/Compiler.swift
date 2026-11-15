@@ -123,9 +123,9 @@ final class ModuleCompiler {
         switch resolved.resolved(type) {
         case .double: .double
         case .bool: .bool
-        case .string: .string
+        case .string, .substring, .character: .string
         case .uuid: .uuid
-        case .array(let element): .array(valueDescriptor(for: element))
+        case .array(let element), .sequence(.arraySlice, let element): .array(valueDescriptor(for: element))
         case .optional(let wrapped): .optional(valueDescriptor(for: wrapped))
         default: .int
         }

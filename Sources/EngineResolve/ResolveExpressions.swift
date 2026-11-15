@@ -331,6 +331,12 @@ extension Resolver {
             throw failure(.unsupportedMember, at: at, item: "static member \(typeName(of: owner)).\(name)")
         }
         if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, lookup(typeName) == nil {
+            if let value = numberTypeStaticProperty(typeName, name, at: at) {
+                return value
+            }
+            if typeName == "String", name == "init" {
+                return try stringInitializerReference(expected: expected, at: at)
+            }
             if ["Int", "Double", "String", "Bool", uuidTypeName].contains(typeName) {
                 throw failure(.unsupportedMember, at: at, item: "\(typeName).\(name)")
             }
@@ -338,7 +344,14 @@ extension Resolver {
                 throw unsupportedBindingConstruction(name, at: at)
             }
         }
-        return try valueMember(name, base: try expression(baseSyntax), at: at)
+        let base = try expression(baseSyntax)
+        settleLiteralBase(base)
+        return try valueMember(name, base: base, at: at)
+    }
+
+    func settleLiteralBase(_ base: Expr) {
+        guard solver.isLiteralVariable(base.type) else { return }
+        _ = solver.unify(base.type, solver.isIntegerLiteralVariable(base.type) ? .int : .double)
     }
 
     func isInsideType(_ owner: TypeRef) -> Bool {
@@ -412,12 +425,14 @@ extension Resolver {
             case "last": return Expr(.builtin(.arrayLast, [base]), type: .optional(element), position: at)
             default: throw failure(.unsupportedMember, at: at, item: "Array.\(name)")
             }
-        case .string:
-            switch name {
-            case "count": return Expr(.builtin(.stringCount, [base]), type: .int, position: at)
-            case "isEmpty": return Expr(.builtin(.stringIsEmpty, [base]), type: .bool, position: at)
-            default: throw failure(.unsupportedMember, at: at, item: "String.\(name)")
-            }
+        case .string, .substring, .character:
+            return try textMember(name, base: base, at: at)
+        case .int, .double:
+            return try numberMember(name, base: base, at: at)
+        case .sequence(let kind, let element):
+            return try sequenceMember(name, kind: kind, base: base, element: element, at: at)
+        case .range(let closed):
+            return try rangeMember(name, closed: closed, base: base, at: at)
         case .uuid:
             guard name == "uuidString" else {
                 throw failure(.unsupportedMember, at: at, item: "UUID.\(name)", alternative: "read uuidString")
@@ -506,6 +521,9 @@ extension Resolver {
         }
         guard case .array(let element) = solver.shallow(base.type) else {
             if solver.isPoisoned(base.type) { throw ResolveAbort() }
+            if case .sequence = solver.shallow(base.type) {
+                throw failure(.unsupportedMember, at: at, item: "subscript on \(solver.describe(base.type))", alternative: "wrap it in Array(...) first, because a slice keeps its base's indexes")
+            }
             throw failure(.unsupportedMember, at: at, item: "subscript on \(solver.describe(base.type))")
         }
         guard node.arguments.count == 1, let argument = node.arguments.first, argument.label == nil else {
@@ -545,12 +563,7 @@ extension Resolver {
         case "??":
             return try nilCoalescing(left, right, expected: expected, at: at)
         case "..<", "...":
-            throw failure(
-                .unsupportedType,
-                at: at,
-                item: "range value",
-                alternative: "use ranges directly in for-in loops and case patterns"
-            )
+            return try rangeValue(left, right, closed: name == "...", at: at)
         default:
             throw failure(.unsupportedSyntax, at: at, item: "operator \(name)")
         }
@@ -590,8 +603,14 @@ extension Resolver {
                 return try nilComparison(right, negated: name == "!=", at: at)
             }
         }
-        var lhs = try resolveFolded(left, expected: nil)
-        var rhs = try resolveFolded(right, expected: lhs.type)
+        var lhs: Expr
+        var rhs: Expr
+        if case .leaf = left, let literalSide = try textualLiteralComparison(left, right) {
+            (lhs, rhs) = literalSide
+        } else {
+            lhs = try resolveFolded(left, expected: nil)
+            rhs = try textualLiteral(right, matching: lhs.type) ?? resolveFolded(right, expected: lhs.type)
+        }
         if isOptional(lhs.type) || isOptional(rhs.type) {
             guard name == "==" || name == "!=" else {
                 throw failure(.typeMismatch, at: at, item: "'\(name)' cannot be applied to optional values")
@@ -620,6 +639,16 @@ extension Resolver {
             deferredChecks.append(.comparable(lhs.type, operatorName: name, position: at))
         }
         return comparison
+    }
+
+    private func textualLiteralComparison(_ left: FoldedExpr, _ right: FoldedExpr) throws -> (Expr, Expr)? {
+        guard case .leaf(let syntax) = left, syntax.is(StringLiteralExprSyntax.self) else { return nil }
+        let rhs = try resolveFolded(right, expected: nil)
+        guard let lhs = try textualLiteral(left, matching: rhs.type) else {
+            let literal = try resolveFolded(left, expected: rhs.type)
+            return (literal, rhs)
+        }
+        return (lhs, rhs)
     }
 
     private func isOptional(_ type: TypeRef) -> Bool {

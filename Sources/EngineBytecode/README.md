@@ -12,6 +12,7 @@ The contract between the compiler and the VM. It defines what a compiled program
 - `ValueDescriptor`: how to print a value, used by `print` and string interpolation.
 - `TrapReason`: every way a running program can stop abnormally.
 - `BindingOperation`: what a `binding` instruction does, named by its `extended` word: make a projection or a constant, read, take or store a value, or mark a root as being modified.
+- `LibraryOperation`: what a `library` instruction does, named by its `extended` word, with the small code tables its arguments use: `TrimmedCharacters`, `NumberFormatKind`, `FractionPrecision` and `RoundingRuleCode`. Its cases match `LibraryFunction` in `EngineIR` one for one, by name and raw value; the compiler refuses a mismatch.
 - `UUIDOperation`: what a `uuid` instruction does, named by its `extended` word: make a random version 4 `UUID`, format one as its uppercase string, or parse a string into an optional one.
 
 ## How it works
@@ -45,3 +46,4 @@ Operands index one of two register banks, chosen by the opcode:
 
 - `Instruction.swift`: `Opcode`, `Instruction`, `TrapReason`, `BindingOperation`, `UUIDOperation`.
 - `Program.swift`: `FunctionCode`, `CaptureLayout`, `ValueDescriptor`, `Program`.
+- `LibraryOperation.swift`: `LibraryOperation` and the code tables of its arguments.

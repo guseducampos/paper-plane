@@ -501,6 +501,15 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: at, item: "type annotation \(text(of: annotation.type)) on a for-in variable", alternative: "give the array that type")
         }
         let target = JumpTarget()
+        if let stride = try strideArguments(node.sequence) {
+            return try withJump(target, isLoop: true) {
+                try withScope {
+                    let variable = try loopVariable(node.pattern, type: .int)
+                    let body = try filteredBody(node)
+                    return strideLoop(stride, variable: variable, body: body, target: target, at: at)
+                }
+            }
+        }
         if let range = try rangeBounds(node.sequence) {
             let lower = try coerceResolved(range.lower, to: .int, at: at)
             let upper = try coerceResolved(range.upper, to: .int, at: at)
@@ -513,7 +522,10 @@ extension Resolver {
             }
         }
         let iterated = try expression(node.sequence)
-        let sequence = enumeratedPairs(iterated)?.pairs ?? iterated
+        if case .range(let closed) = solver.shallow(iterated.type) {
+            return try storedRangeLoop(node, iterated, closed: closed, target: target)
+        }
+        let sequence = (iterableArray(iterated)?.array).map { enumeratedPairs($0)?.pairs ?? $0 } ?? enumeratedPairs(iterated)?.pairs ?? iterated
         guard case .array(let element) = solver.shallow(sequence.type) else {
             if solver.isPoisoned(sequence.type) { throw ResolveAbort() }
             throw failure(.unsupportedType, at: position(of: node.sequence), item: "for-in over \(solver.describe(sequence.type))")
@@ -523,6 +535,24 @@ extension Resolver {
                 let variable = try loopVariable(node.pattern, type: element)
                 let body = try filteredBody(node)
                 return .forArray(variable, array: sequence, body: body, target: target)
+            }
+        }
+    }
+
+    private func storedRangeLoop(_ node: ForStmtSyntax, _ range: Expr, closed: Bool, target: JumpTarget) throws -> Stmt {
+        let at = position(of: node)
+        let stored = Variable(name: "$range", isMutable: false, type: range.type, owner: currentFunction)
+        let read = Expr(.variable(stored), type: range.type, position: at)
+        let lower = library(.rangeLowerBound, [read], .int, at: at)
+        let upper = library(.rangeUpperBound, [read], .int, at: at)
+        return try withJump(target, isLoop: true) {
+            try withScope {
+                let variable = try loopVariable(node.pattern, type: .int)
+                let body = try filteredBody(node)
+                return .block([
+                    .declare(stored, range),
+                    .forRange(variable, lower: lower, upper: upper, inclusive: closed, body: body, target: target, position: at),
+                ])
             }
         }
     }

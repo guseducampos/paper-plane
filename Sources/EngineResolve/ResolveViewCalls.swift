@@ -233,7 +233,12 @@ extension Resolver {
         defer { viewArgumentContext = outerContext }
         let owner = call.calledExpression.as(MemberAccessExprSyntax.self).map { ".\($0.declName.baseName.text)" }
             ?? text(of: call.calledExpression)
-        var values = try call.arguments.map { argument in
+        let lowering = try formatLowering(call, owner: owner)
+        var values = try call.arguments.enumerated().compactMap { index, argument -> ViewCallArgument? in
+            if let lowering, index == lowering.formatIndex { return nil }
+            if let lowering, index == lowering.valueIndex {
+                return ViewCallArgument(label: argument.label?.text, syntax: argument.expression, value: .resolved(lowering.value))
+            }
             viewArgumentContext = (owner, argument.label?.text)
             return ViewCallArgument(
                 label: argument.label?.text,

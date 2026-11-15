@@ -76,7 +76,7 @@ public final class Machine {
     private var depth = 0
     private var savedOffset = 0
     private var finished = false
-    private var stepsUsed = 0
+    var stepsUsed = 0
     private var outputBytes = 0
     private var actions: [RecordedAction] = []
     private var pendingActions: [RecordedAction] = []
@@ -1257,6 +1257,12 @@ public final class Machine {
                 let extended = pc.pointee
                 pc += 1
                 performUUID(instruction, extended, raw: raw, refs: refs)
+            case .library:
+                let extended = pc.pointee
+                pc += 1
+                if let reason = performLibrary(instruction, extended, raw: raw, refs: refs) {
+                    return trapped(reason, function: function, offset: pc - codeBase - 2)
+                }
             case .emit:
                 let line = stringValue(refs[a])
                 output += line

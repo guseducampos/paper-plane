@@ -22,6 +22,15 @@ public indirect enum TypeRef: Hashable {
     case view
     case stateBox(TypeRef)
     case swiftUIValue(String)
+    case substring
+    case character
+    case sequence(SequenceKind, TypeRef)
+    case range(closed: Bool)
+}
+
+public enum SequenceKind: Hashable, Sendable {
+    case arraySlice
+    case reversed
 }
 
 public enum AccessRank: Int, Comparable, Sendable {

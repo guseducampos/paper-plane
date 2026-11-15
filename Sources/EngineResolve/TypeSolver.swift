@@ -62,7 +62,7 @@ final class TypeSolver {
         switch shallow(type) {
         case .variable:
             true
-        case .array(let element):
+        case .array(let element), .sequence(_, let element):
             isUnresolved(element)
         case .optional(let wrapped), .stateBox(let wrapped):
             isUnresolved(wrapped)
@@ -118,6 +118,8 @@ final class TypeSolver {
             return bindVariable(variable.index, to: concrete)
         case (.array(let a), .array(let b)), (.optional(let a), .optional(let b)), (.stateBox(let a), .stateBox(let b)):
             return unify(a, b)
+        case (.sequence(let leftKind, let a), .sequence(let rightKind, let b)) where leftKind == rightKind:
+            return unify(a, b)
         case (.function(let leftParameters, let leftResult), .function(let rightParameters, let rightResult)):
             guard leftParameters.count == rightParameters.count else { return false }
             return zip(leftParameters, rightParameters).allSatisfy(unify) && unify(leftResult, rightResult)
@@ -167,7 +169,7 @@ final class TypeSolver {
         switch shallow(type) {
         case .variable(let variable):
             variable.index == index
-        case .array(let element):
+        case .array(let element), .sequence(_, let element):
             occurs(index, in: element)
         case .optional(let wrapped), .stateBox(let wrapped):
             occurs(index, in: wrapped)
@@ -197,6 +199,12 @@ final class TypeSolver {
         case .void: "Void"
         case .view: "some View"
         case .swiftUIValue(let name): name
+        case .substring: "Substring"
+        case .character: "Character"
+        case .sequence(.arraySlice, let element): "ArraySlice<\(describe(element))>"
+        case .sequence(.reversed, .character): "ReversedCollection<String>"
+        case .sequence(.reversed, let element): "ReversedCollection<[\(describe(element))]>"
+        case .range(let closed): closed ? "ClosedRange<Int>" : "Range<Int>"
         case .stateBox(let value): "Binding<\(describe(value))>"
         case .array(let element): "[\(describe(element))]"
         case .optional(let wrapped): "\(describe(wrapped))?"

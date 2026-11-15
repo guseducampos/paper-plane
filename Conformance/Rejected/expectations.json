@@ -60,12 +60,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "string-reversed.swift",
-    "code": "unsupportedMember",
-    "line": 2,
-    "swiftcAccepts": true
-  },
-  {
     "file": "string-append.swift",
     "code": "unsupportedMember",
     "line": 2,
@@ -75,12 +69,6 @@
     "file": "string-start-index.swift",
     "code": "unsupportedMember",
     "line": 2,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "int-max-member.swift",
-    "code": "unsupportedMember",
-    "line": 1,
     "swiftcAccepts": true
   },
   {
@@ -3168,12 +3156,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "reversed-array.swift",
-    "code": "unsupportedMember",
-    "line": 2,
-    "swiftcAccepts": true
-  },
-  {
     "file": "enum-raw-values-collide-in-hex.swift",
     "code": "typeMismatch",
     "line": 3,
@@ -3238,12 +3220,6 @@
     "code": "overlappingAccess",
     "line": 3,
     "swiftcAccepts": false
-  },
-  {
-    "file": "remove-first-several.swift",
-    "code": "unsupportedMember",
-    "line": 2,
-    "swiftcAccepts": true
   },
   {
     "file": "remove-all-keeping-capacity.swift",
@@ -4059,6 +4035,288 @@
     "file": "equality-operator-in-an-enum-without-payloads.swift",
     "code": "unsupportedSyntax",
     "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "string-format-non-literal.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "string-format-argument-mismatch.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "string-format-star-width.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "string-format-positional.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "string-format-n-conversion.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "string-format-wide-width.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "string-format-combining-percent.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "string-format-argument-count.swift",
+    "code": "wrongArguments",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "string-format-without-foundation.swift",
+    "code": "unknownName",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "string-format-locale.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "number-formatter.swift",
+    "code": "unsupportedType",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "formatted-compact-notation.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "formatted-array-list.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "formatted-computed-precision.swift",
+    "code": "unsupportedMember",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "formatted-without-foundation.swift",
+    "code": "unknownName",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "substring-stored-as-string.swift",
+    "code": "typeMismatch",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "substring-passed-as-string.swift",
+    "code": "typeMismatch",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "substring-type-annotation.swift",
+    "code": "unsupportedType",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "character-property.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "array-slice-subscript.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "array-slice-stored-as-array.swift",
+    "code": "typeMismatch",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "array-slice-indices.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "reversed-collection-printed.swift",
+    "code": "unsupportedType",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "reversed-collection-stored-as-array.swift",
+    "code": "typeMismatch",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "range-of-doubles.swift",
+    "code": "unsupportedType",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "range-printed.swift",
+    "code": "unsupportedType",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "pow-integer-base.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "int-magnitude.swift",
+    "code": "unsupportedType",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "string-padding.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "split-max-splits.swift",
+    "code": "unsupportedMember",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "split-variable-separator.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "zip-in-a-loop.swift",
+    "code": "unsupportedMember",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "string-init-decoding.swift",
+    "code": "unsupportedMember",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "trimming-custom-character-set.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "swap-array-elements.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "swap-a-variable-with-itself.swift",
+    "code": "overlappingAccess",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "stride-over-doubles.swift",
+    "code": "unsupportedType",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "sort-closure-reads-the-array.swift",
+    "code": "overlappingAccess",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "string-contains-where.swift",
+    "code": "unsupportedMember",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "int-parse-radix.swift",
+    "code": "unsupportedMember",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "int-from-character.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "random-in-a-one-sided-range.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "character-literal-too-long.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "pow-literal-base-integer-exponent.swift",
+    "code": "ambiguous",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "text-field-with-a-value-format.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-with-an-unsupported-format-style.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-format-on-a-string.swift",
+    "code": "unsupportedType",
+    "line": 5,
     "swiftcAccepts": true
   }
 ]

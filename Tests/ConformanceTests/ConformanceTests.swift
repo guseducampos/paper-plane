@@ -64,6 +64,7 @@ enum ConformanceLayout {
     static let areas = [
         "literals", "arithmetic", "control-flow", "functions", "closures", "structs",
         "enums", "arrays", "optionals", "strings", "value-semantics", "uuid", "equality", "key-paths", "nested-types",
+        "numbers", "ranges",
     ]
 
     static let repositoryRoot: URL = URL(fileURLWithPath: #filePath)

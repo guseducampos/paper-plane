@@ -446,13 +446,13 @@ final class Resolver {
         switch check {
         case .arithmetic(let type, let name, let position):
             let resolved = solver.shallow(type)
-            let isValid = resolved == .int || resolved == .double || (name == "+" && resolved == .string)
+            let isValid = resolved == .int || resolved == .double || (name == "+" && resolved == .string) || (name == "+" && isArray(resolved))
             if !isValid && !solver.isPoisoned(type) {
                 report(.typeMismatch, at: position, item: "'\(name)' cannot be applied to \(solver.describe(type))")
             }
         case .comparable(let type, let name, let position):
             let resolved = solver.shallow(type)
-            let isValid = resolved == .int || resolved == .double || resolved == .string
+            let isValid = resolved == .int || resolved == .double || resolved == .string || resolved == .substring || resolved == .character
             if resolved == .uuid {
                 report(.unsupportedMember, at: position, item: "'\(name)' on UUID", alternative: "compare uuidString values, which order the same way")
             } else if !isValid && !solver.isPoisoned(type) {
@@ -478,9 +478,9 @@ final class Resolver {
             }
         case .stringConvertible(let type, let position):
             let resolved = solver.shallow(type)
-            let isValid = resolved == .int || resolved == .double || resolved == .bool || resolved == .string
+            let isValid = [.int, .double, .bool, .string, .substring, .character].contains(resolved)
             if !isValid && !solver.isPoisoned(type) {
-                report(.typeMismatch, at: position, item: "String cannot be initialized from \(solver.describe(type))")
+                report(.typeMismatch, at: position, item: "String cannot be initialized from \(solver.describe(type))", alternative: stringConversionAlternative(resolved))
             }
         case .sendableGlobal(let variable, let position):
             var visited: Set<TypeRef> = []
@@ -542,6 +542,19 @@ final class Resolver {
         return result.overflow ? nil : result.partialValue
     }
 
+    private func isArray(_ type: TypeRef) -> Bool {
+        if case .array = type { return true }
+        return false
+    }
+
+    private func stringConversionAlternative(_ type: TypeRef) -> String? {
+        switch type {
+        case .sequence(.arraySlice, _), .array: "use joined(separator:) or String(describing:)"
+        case .structure, .enumeration, .optional: "use String(describing:)"
+        default: nil
+        }
+    }
+
     private func isSwiftUIValue(_ type: TypeRef) -> Bool {
         switch solver.shallow(type) {
         case .swiftUIValue: true
@@ -552,8 +565,8 @@ final class Resolver {
 
     private func isDescribable(_ type: TypeRef) -> Bool {
         switch solver.shallow(type) {
-        case .int, .double, .bool, .string, .uuid: true
-        case .array(let element): isDescribable(element)
+        case .int, .double, .bool, .string, .uuid, .substring, .character: true
+        case .array(let element), .sequence(.arraySlice, let element): isDescribable(element)
         case .optional(let wrapped): isDescribable(wrapped)
         default: false
         }

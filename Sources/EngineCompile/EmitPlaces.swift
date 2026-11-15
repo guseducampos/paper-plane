@@ -252,6 +252,8 @@ extension FunctionEmitter {
                 emitOp(.takeRef, joined.ref, slots.ref)
                 emitOp(.takeRef, joined.ref + 1, source.ref)
                 emitOp(.concat, slots.ref, joined.ref, 2)
+            } else if case .array = type {
+                emitLibraryInstruction(.arrayAppendContents, slots, source, place: slots.ref)
             } else {
                 emitOp(arithmeticOpcode(name, isDouble: type == .double), slots.raw, slots.raw, source.raw)
             }
@@ -350,7 +352,57 @@ extension FunctionEmitter {
             emitUUID(.string, target.ref, operand(arguments[0]).raw)
         case .uuidParse:
             emitUUID(.parse, target.raw, operand(arguments[0]).ref)
+        case .library(let function):
+            emitLibrary(function, arguments, into: target)
         }
+    }
+
+    private func emitLibrary(_ function: LibraryFunction, _ arguments: [Expr], into target: Slots) {
+        guard let operation = LibraryOperation(rawValue: function.rawValue), String(describing: operation) == String(describing: function) else {
+            module.report(.unsupportedMember, at: currentPosition, item: "library function \(function) has no matching operation")
+            return
+        }
+        if function == .arrayRepeating {
+            emitRepeatingArray(arguments, into: target)
+            return
+        }
+        guard function.mutatesFirstArgument, let array = arguments.first else {
+            let window = emitLibraryArguments(arguments)
+            emitLibraryInstruction(operation, target, window, place: 0)
+            return
+        }
+        let place = preparePlace(array, stableIndices: true)
+        let window = emitLibraryArguments(Array(arguments.dropFirst()))
+        withAccess(place, layout: .refSlot) { slot in
+            emitLibraryInstruction(operation, target, window, place: slot.ref)
+        }
+    }
+
+    private func emitRepeatingArray(_ arguments: [Expr], into target: Slots) {
+        let element = layout(of: arguments[0])
+        let header = allocate(Layout(raw: 3, ref: 0))
+        let value = allocate(element)
+        withTemporaries { emit(arguments[0], into: value) }
+        withTemporaries { emit(arguments[1], into: Slots(raw: header.raw, ref: refTop)) }
+        emitWide(.loadInt, header.raw + 1, element.raw)
+        emitWide(.loadInt, header.raw + 2, element.ref)
+        emitLibraryInstruction(.arrayRepeating, target, Slots(raw: header.raw, ref: value.ref), place: 0)
+    }
+
+    private func emitLibraryArguments(_ arguments: [Expr]) -> Slots {
+        let total = arguments.reduce(Layout.empty) { $0 + layout(of: $1) }
+        let window = allocate(total)
+        var offset = Layout.empty
+        for argument in arguments {
+            withTemporaries { emit(argument, into: window.advanced(by: offset)) }
+            offset = offset + layout(of: argument)
+        }
+        return window
+    }
+
+    func emitLibraryInstruction(_ operation: LibraryOperation, _ target: Slots, _ window: Slots, place: Int) {
+        emitOp(.library, target.raw, target.ref, window.raw)
+        append(Instruction(.extended, a: operation.rawValue, b: register(window.ref), c: register(place)))
     }
 
     private func emitUUID(_ operation: UUIDOperation, _ a: Int, _ b: Int) {
@@ -473,7 +525,7 @@ extension FunctionEmitter {
         let source = stableOperand(array, before: [value])
         let needle = operand(value)
         switch resolved(value.type) {
-        case .string: emitOp(.arrayContainsString, target, source.ref, needle.ref)
+        case .string, .substring, .character: emitOp(.arrayContainsString, target, source.ref, needle.ref)
         case .double: emitOp(.arrayContainsDouble, target, source.ref, needle.raw)
         case .int, .bool: emitOp(.arrayContainsRaw, target, source.ref, needle.raw)
         case .enumeration(let declaration) where !declaration.hasPayloads: emitOp(.arrayContainsRaw, target, source.ref, needle.raw)
