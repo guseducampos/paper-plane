@@ -4048,5 +4048,11 @@
     "code": "unsupportedSyntax",
     "line": 4,
     "swiftcAccepts": true
+  },
+  {
+    "file": "constant-binding-beyond-the-view-number-limit.swift",
+    "code": "wrongArguments",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

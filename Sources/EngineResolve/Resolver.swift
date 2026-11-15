@@ -214,7 +214,7 @@ final class Resolver {
             index += 1
         }
         rejectRecursiveViewHelpers()
-        rejectBindingsUsedAsValues(in: [main] + allFunctions)
+        rejectBindingsUsedAsValues(in: allFunctions)
         return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []))
     }
 
@@ -245,6 +245,13 @@ final class Resolver {
         let outer = scope
         scope = Scope(parent: outer)
         defer { scope = outer }
+        return try body()
+    }
+
+    func inScope<T>(_ other: Scope, _ body: () throws -> T) rethrows -> T {
+        let current = scope
+        scope = other
+        defer { scope = current }
         return try body()
     }
 

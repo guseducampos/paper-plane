@@ -668,5 +668,12 @@
       3,
       0
     ]
+  },
+  {
+    "file": "foreach-binding-row-written-under-a-shadowing-let.swift",
+    "steps": [
+      1,
+      0
+    ]
   }
 ]

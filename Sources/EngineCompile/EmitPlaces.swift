@@ -512,7 +512,7 @@ extension FunctionEmitter {
 
     func emitProjection(_ base: Expr, _ steps: [ProjectionStep], into target: Int) {
         let source = operand(base).ref
-        let path = projectionPath(from: base.type, steps)
+        let path = projectionPath(from: base.type, steps, at: base.position)
         let start = allocate(Layout(raw: path.count, ref: 0)).raw
         for (offset, part) in path.enumerated() {
             switch part {
@@ -525,13 +525,14 @@ extension FunctionEmitter {
         emitBinding(.project, target, source, start, path.count)
     }
 
-    private func projectionPath(from type: TypeRef, _ steps: [ProjectionStep]) -> [ProjectionPathPart] {
-        guard case .stateBox(var current) = resolved(type) else { return [.offset(0), .offset(0)] }
+    private func projectionPath(from type: TypeRef, _ steps: [ProjectionStep], at position: Int32) -> [ProjectionPathPart] {
+        let emptyPath: [ProjectionPathPart] = [.offset(0), .offset(0)]
+        guard case .stateBox(var current) = resolved(type) else { return emptyPath }
         var offset = Layout.empty
         var path: [ProjectionPathPart] = []
         for step in steps {
             switch (step, resolved(current)) {
-            case (.field(let index), .structure(let structure)):
+            case (.field(let index), .structure(let structure)) where index < structure.fields.count:
                 offset = offset + module.layouts.fieldOffset(structure, index)
                 current = structure.fields[index].type
             case (.index(let index), .array(let element)):
@@ -540,7 +541,8 @@ extension FunctionEmitter {
                 offset = .empty
                 current = element
             default:
-                break
+                module.report(.unsupportedSyntax, at: position, item: "binding path that does not fit its value")
+                return emptyPath
             }
         }
         path.append(.offset(offset.raw))

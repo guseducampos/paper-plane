@@ -469,10 +469,11 @@ extension Resolver {
         }
         let zero = Expr(.integerLiteral(0, 0), type: .int, position: at)
         let count = Expr(.builtin(.arrayCount, [Expr(.bindingValue(bindings), type: collection, position: at)]), type: .int, position: at)
+        let dataScope = scope
         return try withScope {
             let index = Variable(name: "$index", isMutable: false, type: .int, owner: currentFunction)
             let element: () throws -> Expr = { [unowned self] in
-                let collectionBinding = try self.expression(data)
+                let collectionBinding = try self.inScope(dataScope) { try self.expression(data) }
                 self.recordUse(of: index)
                 return self.elementBinding(collectionBinding, index: Expr(.variable(index), type: .int, position: at), element: elementType, at: at)
             }

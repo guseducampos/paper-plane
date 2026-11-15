@@ -200,7 +200,11 @@ extension Resolver {
             guard let wrapped = boundValueType(kind) else {
                 throw failure(.unsupportedMember, at: at, item: "binding \(text(of: syntax)) for a parameter that takes no binding")
             }
-            return try expression(syntax, expected: .stateBox(wrapped))
+            let binding = try expression(syntax, expected: .stateBox(wrapped))
+            if !isProbingValues, case .constantBinding(let value) = binding.kind, let number = literalNumber(value), !(abs(number) <= maximumViewNumber) {
+                throw failure(.wrongArguments, at: at, item: "view number \(text(of: syntax)) is beyond the limit of 1e9")
+            }
+            return binding
         case .resolved(let value) where solver.isLiteralVariable(value.type) && (kind == .double || kind == .cgFloat || kind == .int):
             return try coerceResolved(value, to: scalarType(kind), at: at)
         case .resolved(let value):
