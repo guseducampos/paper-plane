@@ -4,7 +4,7 @@ import EngineIR
 import SwiftSyntax
 
 extension Resolver {
-    func classify(_ syntax: ExprSyntax, hasLocalizedOverload: Bool, takesRange: Bool) throws -> ViewCallValue {
+    func classify(_ syntax: ExprSyntax, hasLocalizedOverload: Bool, takesRange: Bool, takesView: Bool = false) throws -> ViewCallValue {
         if let literal = syntax.as(StringLiteralExprSyntax.self) {
             if literal.segments.contains(where: { $0.as(ExpressionSegmentSyntax.self) != nil }) {
                 return .interpolatedLiteral
@@ -35,6 +35,7 @@ extension Resolver {
         if let choice = try valueChoice(syntax) { return choice }
         if isShapeExpression(syntax) { return .shapeExpression(syntax) }
         if isValueExpressionShape(syntax) { return .valueExpression(syntax) }
+        if takesView, isViewArgumentShape(syntax) { return .viewExpression(syntax) }
         if takesRange, let range = try closedRangeSyntax(syntax) { return .closedRange(range) }
         if let sequence = syntax.as(SequenceExprSyntax.self), case .binary(let name, _, _, let operatorAt) = try fold(sequence), name == "..." || name == "..<" {
             throw failure(.unsupportedType, at: operatorAt, item: "range value as a view argument", alternative: "use a range only where the view takes one, such as Slider(value:in:)")
@@ -176,6 +177,9 @@ extension Resolver {
 
     func viewArgument(_ argument: ViewCallArgument, parameter: ViewAPIParameter, at: Int32) throws -> Expr {
         let kind = parameter.kind
+        if kind == .viewValue {
+            return try viewValueArgument(argument, at: at)
+        }
         switch argument.value {
         case .unboundedNumber:
             return Expr(.view(api: unboundedNumberAPI, arguments: []), type: .view, position: at)
@@ -399,6 +403,7 @@ enum ViewCallValue {
     case closedRange(SequenceExprSyntax)
     case constantBinding(ExprSyntax)
     case stringLiteralChoice(ExprSyntax)
+    case viewExpression(ExprSyntax)
     case unbridged
 }
 

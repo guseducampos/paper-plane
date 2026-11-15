@@ -879,3 +879,22 @@ extension ChartContent where Self : VectorizedChartContent {
     #expect(format?.parameters.last?.kind == .unsupportedGeneric)
     #expect(reader.styleValues["FormatStyle"] == nil)
 }
+
+@Test func aViewGenericModifierParameterTakesAViewAndAnInitializerParameterDoesNot() {
+    let found = entries("""
+    public struct Panel<Header> : View where Header : View {
+      public init(header: Header)
+      public init(title: String)
+    }
+    extension View {
+      public func halo<V>(_ content: V, radius: Double = 1) -> some View where V : View
+      public func halo<V>(_ content: V?) -> some View where V : View
+    }
+    """)
+    let modifier = found.first { $0.name == "halo" && $0.parameters.count == 2 }
+    #expect(modifier?.parameters.first?.kind == .viewValue)
+    #expect(modifier?.isCallable == true)
+    #expect(found.first { $0.name == "halo" && $0.parameters.count == 1 }?.parameters.first?.kind == .unsupportedGeneric)
+    #expect(found.first { $0.owner == "Panel" && $0.parameters.first?.label == "header" }?.parameters.first?.kind == .unsupportedGeneric)
+    #expect(writeBridge(found).contains("renderView(node.view(1), tokens)"))
+}

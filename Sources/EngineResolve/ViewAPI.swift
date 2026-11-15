@@ -22,6 +22,7 @@ enum ViewParameterKind {
     case plottable
     case shape
     case insettableShape
+    case viewValue
     case unsupportedConcrete
     case unsupportedGeneric
     case unsupportedRange

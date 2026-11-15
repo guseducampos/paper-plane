@@ -24,6 +24,7 @@ public enum ParameterKind: String, Sendable {
     case plottable
     case shape
     case insettableShape
+    case viewValue
     case unsupportedConcrete
     case unsupportedGeneric
     case unsupportedRange
@@ -366,6 +367,9 @@ private func kind(of type: String, attributes: String, context: GenericContext) 
     if type == "some Shape" || context.requires(type, "Shape") {
         return (.shape, false)
     }
+    if type == "some View" || context.requires(type, "View") {
+        return (.viewValue, false)
+    }
     if type.hasPrefix("some ") {
         return (.unsupportedGeneric, false)
     }
@@ -455,14 +459,20 @@ private func substituted(_ type: String, _ substitutions: [String: String]) -> S
     }
 }
 
-private func parameters(_ clause: FunctionParameterClauseSyntax, context: GenericContext, substitutions: [String: String] = [:]) -> [APIParameter] {
+private func parameters(
+    _ clause: FunctionParameterClauseSyntax,
+    context: GenericContext,
+    substitutions: [String: String] = [:],
+    takesViews: Bool = false
+) -> [APIParameter] {
     clause.parameters.map { parameter in
         let type = substituted(trimmed(parameter.type), substitutions)
-        let (parameterKind, isOptional) = kind(
+        let (foundKind, isOptional) = kind(
             of: type,
             attributes: trimmed(parameter.attributes),
             context: context
         )
+        let parameterKind = foundKind == .viewValue && (!takesViews || isOptional) ? .unsupportedGeneric : foundKind
         let label = parameter.firstName.text == "_" ? nil : parameter.firstName.text
         return APIParameter(
             label: label,
@@ -1041,7 +1051,10 @@ public struct InterfaceReader {
                 APIEntry(
                     owner: owner,
                     name: name,
-                    parameters: limitingControls(parameters(node.signature.parameterClause, context: local, substitutions: substitutions), owner: owner),
+                    parameters: limitingControls(
+                        parameters(node.signature.parameterClause, context: local, substitutions: substitutions, takesViews: owner == "View"),
+                        owner: owner
+                    ),
                     result: apiResult,
                     isDisfavored: isDisfavored(node.attributes)
                 )

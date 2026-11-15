@@ -120,6 +120,7 @@ private func argumentExpression(_ parameter: APIParameter, index: Int, plottable
     case .intRange: accessor = "node.intRange(\(index))"
     case .doubleRange: accessor = "node.doubleRange(\(index))"
     case .viewBuilder: return "{ ChildViews(nodes: node.views(\(index)), tokens: tokens) }"
+    case .viewValue: return "renderView(node.view(\(index)), tokens)"
     case .value:
         guard let type = parameter.valueType else { return nil }
         accessor = "\(valueArgumentFunction(type))(node.argumentValue(\(index)), tokens)"

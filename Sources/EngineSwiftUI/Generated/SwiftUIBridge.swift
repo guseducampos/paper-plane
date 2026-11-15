@@ -2215,6 +2215,7 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 545: return view545(node, tokens)
     case 548: return view548(node, tokens)
     case 549: return view549(node, tokens)
+    case 550: return view550(node, tokens)
     case 551: return view551(node, tokens)
     case 552: return view552(node, tokens)
     case 553: return view553(node, tokens)
@@ -2367,6 +2368,7 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 717: return view717(node, tokens)
     case 718: return view718(node, tokens)
     case 719: return view719(node, tokens)
+    case 720: return view720(node, tokens)
     case 721: return view721(node, tokens)
     case 722: return view722(node, tokens)
     case 723: return view723(node, tokens)
@@ -2389,6 +2391,7 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 741: return view741(node, tokens)
     case 742: return view742(node, tokens)
     case 743: return view743(node, tokens)
+    case 744: return view744(node, tokens)
     case 745: return view745(node, tokens)
     case 746: return view746(node, tokens)
     case 747: return view747(node, tokens)
@@ -5063,12 +5066,12 @@ private func view549(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
-private func view551(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view550(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), ignoresSafeAreaEdges: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all)))
 }
 
 @MainActor @inline(never)
-private func view552(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view551(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     let shape = node.view(2)
     switch shape.api {
     case 43:
@@ -5128,8 +5131,13 @@ private func view552(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
-private func view553(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view552(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: shapeArgument(node.view(2), tokens)))
+}
+
+@MainActor @inline(never)
+private func view553(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).background(renderView(node.view(1), tokens), alignment: (valueArgument_Alignment(node.argumentValue(2), tokens) ?? .center)))
 }
 
 @MainActor @inline(never)
@@ -6040,6 +6048,11 @@ private func view719(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
+private func view720(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).mask(renderView(node.view(1), tokens)))
+}
+
+@MainActor @inline(never)
 private func view721(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).mask(alignment: (valueArgument_Alignment(node.argumentValue(1), tokens) ?? .center), { ChildViews(nodes: node.views(2), tokens: tokens) }))
 }
@@ -6162,13 +6175,18 @@ private func view743(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
-private func view745(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view744(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).overlay((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), ignoresSafeAreaEdges: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all)))
 }
 
 @MainActor @inline(never)
-private func view746(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+private func view745(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(renderView(node.view(0), tokens).overlay((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: shapeArgument(node.view(2), tokens)))
+}
+
+@MainActor @inline(never)
+private func view746(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).overlay(renderView(node.view(1), tokens), alignment: (valueArgument_Alignment(node.argumentValue(2), tokens) ?? .center)))
 }
 
 @MainActor @inline(never)

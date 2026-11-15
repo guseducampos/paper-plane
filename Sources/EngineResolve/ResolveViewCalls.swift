@@ -229,6 +229,7 @@ extension Resolver {
         }
         let hasLocalizedOverload = candidates.contains { api in api.parameters.contains { $0.kind == .localizedKey || $0.kind == .localizedResource } }
         let takesRange = candidates.contains { api in api.parameters.contains { $0.kind == .intRange || $0.kind == .doubleRange } }
+        let takesView = candidates.contains { api in api.parameters.contains { $0.kind == .viewValue } }
         let outerContext = viewArgumentContext
         defer { viewArgumentContext = outerContext }
         let owner = call.calledExpression.as(MemberAccessExprSyntax.self).map { ".\($0.declName.baseName.text)" }
@@ -243,7 +244,7 @@ extension Resolver {
             return ViewCallArgument(
                 label: argument.label?.text,
                 syntax: argument.expression,
-                value: try classify(argument.expression, hasLocalizedOverload: hasLocalizedOverload, takesRange: takesRange)
+                value: try classify(argument.expression, hasLocalizedOverload: hasLocalizedOverload, takesRange: takesRange, takesView: takesView)
             )
         }
         if let closure = call.trailingClosure {

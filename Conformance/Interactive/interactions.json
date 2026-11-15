@@ -675,5 +675,14 @@
       1,
       0
     ]
+  },
+  {
+    "file": "state-in-a-view-passed-to-an-overlay.swift",
+    "steps": [
+      1,
+      1,
+      0,
+      1
+    ]
   }
 ]

@@ -90,6 +90,7 @@ extension Resolver {
             return accepts(parameter.valueType, type) ? 2 : nil
         case (.cgFloat, .unboundedNumber), (.double, .unboundedNumber):
             return parameter.label.map(unboundedParameterLabels.contains) == true ? 2 : nil
+        case (.viewValue, _): return viewArgumentScore(value)
         case (.unsupportedBuilder, .closure): return 0
         case (.unsupportedGeneric, .closure): return nil
         case (.unsupportedRange, .closedRange), (.unsupportedRange, .unbridged): return 0
