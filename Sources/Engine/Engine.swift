@@ -64,7 +64,7 @@ public func compileProgramTimed(source: String, system: SystemVersion = .current
     let box = CompilationResultBox()
     let finished = DispatchSemaphore(value: 0)
     let thread = Thread {
-        box.result = compileOnCurrentThread(source: source, system: system)
+        box.result = compileOnCurrentThread(source: source, system: min(system, .current))
         finished.signal()
     }
     thread.stackSize = compilationStackBytes

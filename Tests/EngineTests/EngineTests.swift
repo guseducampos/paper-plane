@@ -19,7 +19,8 @@ private func corpusPrograms(_ directory: String) -> [URL] {
 }
 
 private func systemVersionNeeded(by program: URL) -> SystemVersion? {
-    guard let folder = program.pathComponents.first(where: { $0.hasPrefix("System-") }) else { return nil }
+    let insideTheCorpus = program.pathComponents.drop { $0 != "Conformance" }
+    guard let folder = insideTheCorpus.first(where: { $0.hasPrefix("System-") }) else { return nil }
     let parts = folder.dropFirst("System-".count).split(separator: ".").compactMap { Int($0) }
     guard parts.count == 2 else { return nil }
     return SystemVersion(parts[0], parts[1])
@@ -2844,6 +2845,8 @@ func aFailedEnumConformanceGivesOneDiagnostic(source: String) {
     "TextField(\"t\", text: $name).textFieldStyle(.bordered)",
     "TextField(\"t\", text: $name).textInputBorderShape(.capsule)",
     "ArrangementView { Text(\"a\") } secondary: { Text(\"b\") }",
+    "Text(\"a\").clipShape(.textInputBorder)",
+    "Text(\"a\").contentMargins(for: .container)",
 ])
 func anAPINewerThanTheSystemIsRejected(view: String) throws {
     let program = """
@@ -2862,8 +2865,9 @@ func anAPINewerThanTheSystemIsRejected(view: String) throws {
     #expect(diagnostics.count == 1)
     #expect(diagnostics.first?.code == .newerThanSystem)
     #expect(diagnostics.first?.line == 5)
-    guard case .compiled = compileProgram(source: program, system: SystemVersion(27, 2)) else {
-        Issue.record("expected system 27.2 to accept it")
+    guard SystemVersion.current >= SystemVersion(27, 1) else { return }
+    guard case .compiled = compileProgram(source: program) else {
+        Issue.record("expected this system to accept it")
         return
     }
 }

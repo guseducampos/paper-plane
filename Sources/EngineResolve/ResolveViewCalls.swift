@@ -116,7 +116,10 @@ extension Resolver {
         }
         let values = try viewArguments(call, candidates: textCandidates + viewCandidates)
         let api: ViewAPI
-        if textCandidates.contains(where: { match($0, values) != nil }) {
+        let textOnThisSystem = textCandidates.filter(isOnThisSystem)
+        let viewHasNoMatch = !viewCandidates.contains { match($0, values) != nil }
+        if textOnThisSystem.contains(where: { match($0, values) != nil })
+            || (viewHasNoMatch && textCandidates.contains { match($0, values) != nil }) {
             api = try select(textCandidates, values, item: "\(name) arguments", at: at)
         } else {
             api = try select(viewCandidates, values, item: "\(name) arguments", at: at)

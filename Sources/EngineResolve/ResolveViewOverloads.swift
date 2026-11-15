@@ -26,6 +26,10 @@ extension Resolver {
         return remaining.isEmpty ? result : nil
     }
 
+    func isOnThisSystem(_ api: ViewAPI) -> Bool {
+        api.introduced.map { $0 <= system } ?? true
+    }
+
     func requireAvailable(_ api: ViewAPI, at: Int32) throws {
         guard let introduced = api.introduced, introduced > system else { return }
         let name = api.name == "init" ? api.owner : "\(api.owner).\(api.name)"
@@ -158,7 +162,7 @@ extension Resolver {
     }
 
     func select(_ candidates: [ViewAPI], _ values: [ViewCallArgument], item: String, at: Int32) throws -> ViewAPI {
-        let onThisSystem = candidates.filter { $0.introduced.map { $0 <= system } ?? true }
+        let onThisSystem = candidates.filter(isOnThisSystem)
         guard let api = bestMatch(onThisSystem, values) ?? bestMatch(candidates, values) else {
             if let unknown = unknownStyle(candidates, values) {
                 throw failure(unknown.code, at: unknown.position, item: unknown.item, alternative: unknown.alternative)

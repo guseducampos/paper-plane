@@ -4,7 +4,7 @@ The stage that decides what a program means. It settles every name, type and ove
 
 ## What it builds
 
-`resolve(_:system:)` takes a `ParsedSource` and the version of the system the program will run on, and and returns a `Resolution`: a `ResolvedProgram` from `EngineIR`, or diagnostics. A program is only returned when there are no diagnostics.
+`resolve(_:system:)` takes a `ParsedSource` and the version of the system the program will run on, and returns a `Resolution`: a `ResolvedProgram` from `EngineIR`, or diagnostics. A program is only returned when there are no diagnostics.
 
 ## How it works
 

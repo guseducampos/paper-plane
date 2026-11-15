@@ -91,7 +91,8 @@ enum ConformanceLayout {
     }
 
     static func runsOnThisSystem(_ program: URL) -> Bool {
-        guard let folder = program.pathComponents.first(where: { $0.hasPrefix("System-") }) else { return true }
+        let insideTheCorpus = program.pathComponents.drop { $0 != "Conformance" }
+        guard let folder = insideTheCorpus.first(where: { $0.hasPrefix("System-") }) else { return true }
         let parts = folder.dropFirst("System-".count).split(separator: ".").compactMap { Int($0) }
         guard parts.count == 2 else { return true }
         let system = ProcessInfo.processInfo.operatingSystemVersion
