@@ -25,7 +25,7 @@ let vendoredTargets: [Target] = usesVendoredFrameworks
 
 let documentation = ["README.md"]
 
-let minimumMacOSVersion = "14.0"
+let minimumMacOSVersion = "26.0"
 let macOSSDKVersion = "27.2"
 
 let recordsSDKVersion: [LinkerSetting] = [
@@ -34,7 +34,7 @@ let recordsSDKVersion: [LinkerSetting] = [
 
 let package = Package(
     name: "DynamicUI",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(minimumMacOSVersion)],
     products: [
         .library(name: "Engine", targets: ["Engine"]),
         .executable(name: "dui", targets: ["dui"]),

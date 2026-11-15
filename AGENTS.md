@@ -10,13 +10,13 @@ An interpreter, written in Swift, that runs agent-generated Swift and SwiftUI so
 
 ## Toolchain
 
-- Swift 6.4 with SwiftPM (`swift-tools-version: 6.4`), minimum macOS 14. Use Swift 6 language mode.
+- Swift 6.4 with SwiftPM (`swift-tools-version: 6.4`), minimum macOS 26. Use Swift 6 language mode.
 - Swift 6.4 ships with Xcode 27. If `swift --version` reports an older compiler, point `DEVELOPER_DIR` at Xcode 27's `Contents/Developer`.
 - SwiftSyntax is the only dependency, pinned by `swiftSyntaxVersion` in `Package.swift`. Run `Scripts/build-swiftsyntax-frameworks.sh` once to build it into the gitignored `Vendor/SwiftSyntax/<version>`. The package requires those frameworks, and it uses the pinned source package instead when `DYNAMIC_UI_SWIFTSYNTAX_FROM_SOURCE` is set.
 - Rerun that script after every compiler update and every version bump, because the frameworks ship compiled `.swiftmodule` files built by one exact compiler. `COMPILER` in the framework folder records which one.
 - `Package.swift` does not read the filesystem to choose between them, because SwiftPM caches manifest results and would not notice a change.
 - Do not build these frameworks with library evolution. It makes parsing 14x slower, which breaks the 10 ms target.
-- Set `macOSSDKVersion` in `Package.swift` to the installed SDK after every Xcode update. `dui` records it as the SDK it was built with, because SwiftUI picks behavior by that version and SwiftPM's link would otherwise record 14.0, the deployment target. A test fails when it falls behind.
+- Set `macOSSDKVersion` in `Package.swift` to the installed SDK after every Xcode update. `dui` records it as the SDK it was built with, because SwiftUI picks behavior by that version and SwiftPM's link would otherwise record the deployment target. A test fails when it falls behind.
 - Regenerate the SwiftUI bindings with `swift run bindgen` after every Xcode update. Files under `Generated/` are committed and never edited by hand, and a test fails when they fall behind the SDK.
 - Test with `swift test`. Run a program with `swift run dui run <file.swift>`, check one with `swift run dui check <file.swift>`, and draw one with `swift run dui render <file.swift> <image.png>`.
 - Benchmark with `swift build -c release`, then `.build/release/dui bench <file.swift>`. `Benchmarks/README.md` lists the fixed programs and their baselines.

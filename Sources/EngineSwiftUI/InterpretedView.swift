@@ -218,11 +218,7 @@ public final class ProgramModel: ObservableObject {
     }
 
     private func drainStartingNow() {
-        if #available(macOS 26.0, iOS 26.0, *) {
-            Task.immediate { await self.drain() }
-        } else {
-            Task { await drain() }
-        }
+        Task.immediate { await self.drain() }
     }
 
     private func drain() async {

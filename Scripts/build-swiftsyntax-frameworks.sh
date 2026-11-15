@@ -40,7 +40,7 @@ import PackageDescription
 
 let package = Package(
     name: "Bundle",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v26)],
     dependencies: [.package(path: "../swift-syntax")],
     targets: [
         .target(

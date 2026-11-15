@@ -11,6 +11,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 ## Coverage
 
 - Most callable generated APIs have no rendered program.
+- The generator bridges only APIs that exist on macOS 14.0, although the package minimum is macOS 26. Raising its floor to 26 adds 141 APIs, 109 of them callable. Tried once, it failed three ways: an extreme value in a new API crashed the host with "view origin is invalid: (nan, 3.0)"; new overloads of `controlSize` and `containerShape` made the resolver reject calls it accepts today; and six view types need the Capabilities check, `ConcentricRectangle`, `DefaultDocumentGroupLaunchActions`, `DefaultGlassEffectShape`, `GlassEffectContainer`, `NewDocumentButton` and `WindowVisibilityToggle`.
 - `AnyView`'s effect on SwiftUI identity is untested below the root view.
 - Interactive tests cannot drag a `Slider` or click a `Stepper`, so number bindings are covered by engine tests of the write path and by rendered programs, not by `swiftc` comparisons after a step.
 - Interactive clicks do not reach controls inside a `List`, so row identity in `List(items)` is covered only by its shared `ForEach` path.
@@ -65,7 +66,6 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 - A `static func` of a `View` struct called from nonisolated code, which Swift rejects because the struct is main-actor isolated.
 - An enum used as a member base skips the check that a `View` member or `@State` storage shadows a global.
-- A parameter default can use a member declared later in the struct, where the member is not known yet.
 - `guard let` and `guard case` accept a binding that redeclares a name already declared in the same scope, where Swift reports an invalid redeclaration.
 
 ## Valid Swift still refused
