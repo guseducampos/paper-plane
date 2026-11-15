@@ -138,20 +138,19 @@ private let closedTrap = RuntimeTrap(reason: "the session was closed", line: 0)
 @MainActor
 private final class MainThreadIdle {
     var hasPassed = true
-    private var generation = 0
     private var sleepStart: ContinuousClock.Instant?
+    private var sleepObserver: CFRunLoopObserver?
 
     nonisolated init() {}
 
     func awaitNext() {
         hasPassed = false
-        generation += 1
         sleepStart = nil
-        let awaited = generation
+        stopObserving()
         let activities = CFRunLoopActivity.beforeWaiting.rawValue | CFRunLoopActivity.afterWaiting.rawValue
         let observer = CFRunLoopObserverCreateWithHandler(nil, activities, true, 0) { [weak self] observer, activity in
             MainActor.assumeIsolated {
-                guard let self, self.generation == awaited else {
+                guard let self else {
                     CFRunLoopObserverInvalidate(observer)
                     return
                 }
@@ -159,11 +158,19 @@ private final class MainThreadIdle {
                     self.sleepStart = .now
                 } else if let start = self.sleepStart, ContinuousClock.now - start >= .milliseconds(sliceRestMilliseconds) {
                     self.hasPassed = true
-                    CFRunLoopObserverInvalidate(observer)
+                    self.stopObserving()
                 }
             }
         }
+        sleepObserver = observer
         CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+    }
+
+    private func stopObserving() {
+        if let sleepObserver {
+            CFRunLoopObserverInvalidate(sleepObserver)
+        }
+        sleepObserver = nil
     }
 }
 

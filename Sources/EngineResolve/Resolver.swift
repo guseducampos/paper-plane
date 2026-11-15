@@ -45,7 +45,6 @@ enum NameLookup {
     case staticMember(TypeRef)
     case alias(Variable, Int)
     case misplacedMember(TypeRef, isStatic: Bool)
-    case undeclaredStatic(TypeRef)
 }
 
 struct DeferredBody {
@@ -79,6 +78,14 @@ struct PendingFieldDefault {
     let field: StructField
     let value: ExprSyntax
     let isAnnotated: Bool
+}
+
+struct PendingParameterDefault {
+    let placeholder: Expr
+    let value: ExprSyntax
+    let type: TypeRef
+    let owner: TypeRef?
+    let fieldOwner: StructDecl?
 }
 
 struct LabeledJump {
@@ -167,7 +174,7 @@ final class Resolver {
     var pendingLabel: String?
     var defaultValueOwner: TypeRef?
     var voidBranchingClosures: Set<SyntaxIdentifier> = []
-    var staticNamesInSource: [String: Set<String>] = [:]
+    var pendingParameterDefaults: [PendingParameterDefault] = []
 
     init(map: SourceMap, source: String) {
         self.map = map
@@ -253,9 +260,6 @@ final class Resolver {
             }
             if let owner = candidate.staticOwner, hasMember(name, on: owner) {
                 return .misplacedMember(owner, isStatic: false)
-            }
-            if let owner = candidate.staticOwner, staticNamesInSource[typeName(of: owner)]?.contains(name) == true {
-                return .undeclaredStatic(owner)
             }
             current = candidate.parent
         }

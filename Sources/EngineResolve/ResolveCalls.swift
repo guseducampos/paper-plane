@@ -79,8 +79,6 @@ extension Resolver {
             return try closureCall(pairField(pair, field, at: at), callArguments, at: at)
         case .misplacedMember(let owner, let isStatic):
             throw misplacedMember(name, owner: owner, isStatic: isStatic, at: at)
-        case .undeclaredStatic(let owner):
-            throw undeclaredStatic(name, owner: owner, at: at)
         case .staticMember(let owner):
             if let call = try staticMethodCall(name, of: owner, callArguments, at: at) { return call }
             if case .enumeration(let enumeration) = owner, isEnumCase(name, of: owner) {
@@ -129,7 +127,7 @@ extension Resolver {
     func isFileScopeOrMissing(_ found: NameLookup?) -> Bool {
         switch found {
         case .variable(let variable): variable.isFileScope
-        case .selfMember, .staticMember, .alias, .misplacedMember, .undeclaredStatic: false
+        case .selfMember, .staticMember, .alias, .misplacedMember: false
         case nil: true
         }
     }

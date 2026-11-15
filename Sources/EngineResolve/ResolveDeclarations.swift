@@ -12,11 +12,11 @@ extension Resolver {
             declaration.as(StructDeclSyntax.self)?.name.text ?? declaration.as(EnumDeclSyntax.self)?.name.text
         })
         declareNominalNames(declarations, declaredTypes: declaredTypes)
-        collectStaticNames(declarations)
         resolveNominalShapes(declarations)
         rejectInfiniteLayouts(declarations)
         declareFunctionSignatures(declarations)
         resolveStaticInitializers()
+        resolveParameterDefaults()
         resolveFieldDefaults()
         checkViewConformances()
         checkIdentifiableConformances()
@@ -462,7 +462,13 @@ extension Resolver {
             defaultValueOwner = nil
         }
         do {
-            try fillSignature(of: function, node.signature.parameterClause, returnsView ? nil : node.signature.returnClause, scope: functionScope)
+            try fillSignature(
+                of: function,
+                node.signature.parameterClause,
+                returnsView ? nil : node.signature.returnClause,
+                scope: functionScope,
+                defersDefaults: true
+            )
             if returnsView { function.result = .view }
         } catch {
             function.result = solver.freshPoison()
@@ -549,7 +555,8 @@ extension Resolver {
         of function: FunctionDecl,
         _ clause: FunctionParameterClauseSyntax,
         _ returnClause: ReturnClauseSyntax?,
-        scope functionScope: Scope
+        scope functionScope: Scope,
+        defersDefaults: Bool = false
     ) throws {
         for parameter in clause.parameters {
             if parameter.ellipsis != nil {
@@ -567,21 +574,14 @@ extension Resolver {
                 nonEscapingParameters.insert(ObjectIdentifier(variable))
             }
             var defaultValue: Expr?
-            if let value = parameter.defaultValue?.value {
-                let start = solver.variableCount
-                defaultValue = try inTypeScope(of: defaultValueOwner) {
-                    try coerce(try expression(value, expected: type), to: type, syntax: value)
-                }
-                finishStatement(typeVariablesFrom: start)
-                let search = DefaultValueSearch(isLocalFunction: function.parent != nil)
-                if let local = defaultValue.flatMap({ search.variable(in: $0) }) {
-                    throw failure(
-                        .unsupportedSyntax,
-                        at: position(of: value),
-                        item: "default value that uses '\(local.name)'",
-                        alternative: "pass it as an argument at each call"
-                    )
-                }
+            if let value = parameter.defaultValue?.value, defersDefaults {
+                let placeholder = Expr(.nilLiteral, type: type, position: position(of: value))
+                pendingParameterDefaults.append(
+                    PendingParameterDefault(placeholder: placeholder, value: value, type: type, owner: defaultValueOwner, fieldOwner: fieldDefaultOwner)
+                )
+                defaultValue = placeholder
+            } else if let value = parameter.defaultValue?.value {
+                defaultValue = try parameterDefault(value, type: type, owner: defaultValueOwner, isLocalFunction: function.parent != nil)
             }
             function.parameters.append(Parameter(label: label, variable: variable, defaultValue: defaultValue))
             functionScope.variables[internalName] = variable
@@ -589,6 +589,36 @@ extension Resolver {
         if let returnClause {
             function.result = try resolveType(returnClause.type)
         }
+    }
+
+    private func parameterDefault(_ value: ExprSyntax, type: TypeRef, owner: TypeRef?, isLocalFunction: Bool) throws -> Expr {
+        let start = solver.variableCount
+        defer { finishStatement(typeVariablesFrom: start) }
+        let resolved = try inTypeScope(of: owner) {
+            try coerce(try expression(value, expected: type), to: type, syntax: value)
+        }
+        if let local = DefaultValueSearch(isLocalFunction: isLocalFunction).variable(in: resolved) {
+            throw failure(
+                .unsupportedSyntax,
+                at: position(of: value),
+                item: "default value that uses '\(local.name)'",
+                alternative: "pass it as an argument at each call"
+            )
+        }
+        return resolved
+    }
+
+    private func resolveParameterDefaults() {
+        defer { fieldDefaultOwner = nil }
+        for pending in pendingParameterDefaults {
+            fieldDefaultOwner = pending.fieldOwner
+            guard let resolved = try? parameterDefault(pending.value, type: pending.type, owner: pending.owner, isLocalFunction: false) else {
+                continue
+            }
+            pending.placeholder.kind = resolved.kind
+            pending.placeholder.type = resolved.type
+        }
+        pendingParameterDefaults = []
     }
 
     private func declareInitializer(_ node: InitializerDeclSyntax, owner: TypeRef, keepsMemberwiseInitializer: Bool = false) {
@@ -612,7 +642,7 @@ extension Resolver {
         let functionScope = Scope(parent: mainScope)
         defaultValueOwner = owner
         do {
-            try fillSignature(of: function, node.signature.parameterClause, nil, scope: functionScope)
+            try fillSignature(of: function, node.signature.parameterClause, nil, scope: functionScope, defersDefaults: true)
         } catch {}
         defaultValueOwner = nil
         function.result = owner

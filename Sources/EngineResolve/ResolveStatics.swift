@@ -201,42 +201,6 @@ extension Resolver {
         return try coerceResolved(value, to: type, at: at)
     }
 
-    func collectStaticNames(_ declarations: [DeclSyntax]) {
-        for declaration in declarations {
-            let typeName: String
-            let block: MemberBlockSyntax
-            if let node = declaration.as(StructDeclSyntax.self) {
-                (typeName, block) = (node.name.text, node.memberBlock)
-            } else if let node = declaration.as(EnumDeclSyntax.self) {
-                (typeName, block) = (node.name.text, node.memberBlock)
-            } else if let node = declaration.as(ExtensionDeclSyntax.self), let extended = node.extendedType.as(IdentifierTypeSyntax.self) {
-                (typeName, block) = (extended.name.text, node.memberBlock)
-            } else {
-                continue
-            }
-            for member in block.members {
-                if let function = member.decl.as(FunctionDeclSyntax.self), isStatic(function.modifiers) {
-                    staticNamesInSource[typeName, default: []].insert(function.name.text)
-                } else if let variable = member.decl.as(VariableDeclSyntax.self), isStatic(variable.modifiers) {
-                    for binding in variable.bindings {
-                        if let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text {
-                            staticNamesInSource[typeName, default: []].insert(name)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    func undeclaredStatic(_ name: String, owner: TypeRef, at: Int32) -> ResolveAbort {
-        failure(
-            .unsupportedSyntax,
-            at: at,
-            item: "static member '\(name)' of \(typeName(of: owner)) used in a default value above its declaration",
-            alternative: "declare \(name) before the member that uses it"
-        )
-    }
-
     func misplacedMember(_ name: String, owner: TypeRef, isStatic: Bool, at: Int32) -> ResolveAbort {
         if isStatic {
             return failure(.unknownName, at: at, item: "static member '\(name)' used on an instance", alternative: "write \(typeName(of: owner)).\(name) or Self.\(name)")

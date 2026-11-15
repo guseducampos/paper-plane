@@ -3750,14 +3750,14 @@
     "swiftcAccepts": false
   },
   {
-    "file": "default-value-calling-a-static-declared-later.swift",
-    "code": "unsupportedSyntax",
-    "line": 3,
-    "swiftcAccepts": true
-  },
-  {
     "file": "static-read-before-an-untyped-empty-array.swift",
     "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "default-naming-an-instance-member-declared-later.swift",
+    "code": "unknownName",
     "line": 3,
     "swiftcAccepts": false
   }

@@ -399,13 +399,23 @@ struct ContentView: View {
 @MainActor
 @Test("A quick action that arrives after an idle wait has drawn its tree when perform returns")
 func aQuickActionFinishesInsideItsEvent() async throws {
-    guard #available(macOS 26.0, *) else { return }
     let (session, model, action) = try #require(liveModel(for: counterProgram))
     try await Task.sleep(for: defaultSlice * 3)
     let before = model.node
     model.perform(action)
     #expect(model.isIdle)
     #expect(model.node != before)
+    var finishedAfterARealIdleWait = false
+    for _ in 0..<50 where !finishedAfterARealIdleWait {
+        try await Task.sleep(for: defaultSlice * 3)
+        let previous = model.node
+        model.perform(action)
+        finishedAfterARealIdleWait = model.isIdle && model.node != previous
+        while !model.isIdle {
+            try await Task.sleep(for: .milliseconds(1))
+        }
+    }
+    #expect(finishedAfterARealIdleWait)
     #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
