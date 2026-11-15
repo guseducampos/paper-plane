@@ -87,7 +87,9 @@ final class ModuleCompiler {
     }
 
     func index(of function: FunctionDecl) -> Int {
-        functionIndices[ObjectIdentifier(function)] ?? 0
+        if let index = functionIndices[ObjectIdentifier(function)] { return index }
+        report(.unsupportedSyntax, at: function.position, item: "call to \(function.name), which is not part of the program")
+        return 0
     }
 
     func constant(_ value: Int) -> Int {

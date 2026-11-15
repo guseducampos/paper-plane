@@ -162,7 +162,7 @@ extension Resolver {
         default:
             break
         }
-        allFunctions.append(function)
+        synthesizedEqualities.append(function)
         return function
     }
 }

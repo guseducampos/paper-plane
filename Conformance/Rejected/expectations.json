@@ -4054,5 +4054,11 @@
     "code": "wrongArguments",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "equality-operator-in-an-enum-without-payloads.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
   }
 ]

@@ -126,6 +126,7 @@ final class Resolver {
     var members: [ObjectIdentifier: NominalMembers] = [:]
     var globalFunctions: [String: [FunctionDecl]] = [:]
     var allFunctions: [FunctionDecl] = []
+    var synthesizedEqualities: [FunctionDecl] = []
 
     let main: FunctionDecl
     let mainScope = Scope(parent: nil)
@@ -214,6 +215,7 @@ final class Resolver {
             index += 1
         }
         rejectRecursiveViewHelpers()
+        allFunctions += synthesizedEqualities
         rejectBindingsUsedAsValues(in: allFunctions)
         return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []))
     }

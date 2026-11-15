@@ -71,7 +71,7 @@ private func appendHex(_ value: UInt64, into bytes: inout [UInt8], dashesAfter b
 private let dashPositions: Set<Int> = [8, 13, 18, 23]
 
 func parsedUUID(_ text: String) -> (high: Int, low: Int)? {
-    let bytes = Array(text.utf8)
+    let bytes = Array(text.utf8.prefix { $0 != 0 })
     guard bytes.count == 36 else { return nil }
     var high: UInt64 = 0
     var low: UInt64 = 0

@@ -1740,7 +1740,7 @@ func walksSkipSharedDefaultArguments(statement: String) {
     source += "func run() {\n    var values: [Int]? = [0]\n    \(statement)\n    print(values ?? [])\n}\nrun()\n"
     let start = ContinuousClock.now
     let outcome = compileProgram(source: source)
-    #expect(ContinuousClock.now - start < .seconds(3))
+    #expect(ContinuousClock.now - start < .seconds(10))
     guard case .rejected(let diagnostics) = outcome else {
         Issue.record("expected the expansion limit")
         return

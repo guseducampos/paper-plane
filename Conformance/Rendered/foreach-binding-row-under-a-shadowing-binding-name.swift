@@ -20,7 +20,8 @@ struct ContentView: View {
         VStack {
             ForEach($options) { $option in
                 ForEach($groups) { $options in
-                    Toggle(option.label + " in " + options.name, isOn: $option.on)
+                    Text(option.label)
+                    Toggle(options.name, isOn: $option.on)
                 }
             }
             ForEach($tags, id: \.self) { $tags in
