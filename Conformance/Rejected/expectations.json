@@ -3784,5 +3784,11 @@
     "code": "unsupportedSyntax",
     "line": 5,
     "swiftcAccepts": false
+  },
+  {
+    "file": "control-size-range.swift",
+    "code": "unsupportedType",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

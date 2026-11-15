@@ -21,7 +21,7 @@ public func bindingOutputs(interfaces: [String]) -> BindingOutputs? {
     var reader = InterfaceReader()
     reader.read(interfaces, modules: frameworks)
     return BindingOutputs(
-        files: [(apiTablePath, writeAPITable(reader.entries, concreteMethods: reader.concreteMethods, viewMemberNames: reader.viewMemberNames, chartsViewMemberNames: reader.chartsViewMemberNames, values: reader.values.merging(reader.styleValues) { first, _ in first }, shapeStyleTypes: reader.shapeStyleTypes, shapeTypes: reader.shapeTypes)), (bridgePath, writeBridge(reader.entries, styleValues: reader.styleValues, values: reader.values, shapeStyleTypes: reader.shapeStyleTypes, shapeTypes: reader.shapeTypes))],
+        files: [(apiTablePath, writeAPITable(reader.entries, concreteMethods: reader.concreteMethods, viewMemberNames: reader.viewMemberNames, chartsViewMemberNames: reader.chartsViewMemberNames, values: reader.values.merging(reader.styleValues) { first, _ in first }, shapeStyleTypes: reader.shapeStyleTypes, shapeTypes: reader.shapeTypes, valueAvailability: reader.valueAvailability)), (bridgePath, writeBridge(reader.entries, styleValues: reader.styleValues, values: reader.values, shapeStyleTypes: reader.shapeStyleTypes, shapeTypes: reader.shapeTypes, valueAvailability: reader.valueAvailability, typeAvailability: reader.typeAvailability))],
         entryCount: reader.entries.count,
         callableCount: reader.entries.filter(\.isCallable).count
     )

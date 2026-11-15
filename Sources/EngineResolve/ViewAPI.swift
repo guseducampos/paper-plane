@@ -1,3 +1,5 @@
+import Foundation
+
 enum ViewParameterKind {
     case string
     case localizedKey
@@ -22,6 +24,7 @@ enum ViewParameterKind {
     case insettableShape
     case unsupportedConcrete
     case unsupportedGeneric
+    case unsupportedRange
     case unsupportedBuilder
 }
 
@@ -48,9 +51,29 @@ struct ViewAPI {
     var isValueOnly = false
     var isStaticMember = false
     var isProperty = false
+    var introduced: SystemVersion? = nil
 }
 
 let swiftUIAPIsByName = Dictionary(grouping: swiftUIEntries) { "\($0.owner).\($0.name)" }
 let swiftUIViewNames = Set(swiftUIEntries.filter { $0.module != chartsModule && !$0.isValueOnly }.map(\.owner)).subtracting(["View"])
 let chartsTypeNames = Set(swiftUIEntries.filter { $0.module == chartsModule && !$0.isValueOnly }.map(\.owner)).subtracting(["View", "ChartContent"])
 let chartsModule = "Charts"
+
+public struct SystemVersion: Sendable, Hashable, Comparable {
+    public let major: Int
+    public let minor: Int
+
+    public init(_ major: Int, _ minor: Int) {
+        self.major = major
+        self.minor = minor
+    }
+
+    public static func < (first: SystemVersion, second: SystemVersion) -> Bool {
+        (first.major, first.minor) < (second.major, second.minor)
+    }
+
+    public static var current: SystemVersion {
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        return SystemVersion(version.majorVersion, version.minorVersion)
+    }
+}

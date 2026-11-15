@@ -10,8 +10,8 @@ public struct Resolution {
     public let diagnostics: [Diagnostic]
 }
 
-public func resolve(_ parsed: ParsedSource) -> Resolution {
-    let resolver = Resolver(map: parsed.map, source: parsed.source)
+public func resolve(_ parsed: ParsedSource, system: SystemVersion = .current) -> Resolution {
+    let resolver = Resolver(map: parsed.map, source: parsed.source, system: system)
     let program = resolver.run(parsed.tree)
     let diagnostics = resolver.diagnostics.sorted { ($0.line, $0.column) < ($1.line, $1.column) }
     return Resolution(program: diagnostics.isEmpty ? program : nil, diagnostics: diagnostics)
@@ -176,8 +176,10 @@ final class Resolver {
     var voidBranchingClosures: Set<SyntaxIdentifier> = []
     var pendingParameterDefaults: [PendingParameterDefault] = []
     var resolvedDefaultValues: [Expr] = []
+    let system: SystemVersion
 
-    init(map: SourceMap, source: String) {
+    init(map: SourceMap, source: String, system: SystemVersion) {
+        self.system = system
         self.map = map
         self.source = source.utf8
         main = FunctionDecl(name: "main", position: 0)

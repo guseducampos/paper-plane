@@ -2831,6 +2831,36 @@ func aFailedEnumConformanceGivesOneDiagnostic(source: String) {
     #expect(result.output == "1\n")
 }
 
+@Test(arguments: [
+    "Text(\"a\").swipeActionsContainer()",
+    "TextField(\"t\", text: $name).textFieldStyle(.bordered)",
+    "TextField(\"t\", text: $name).textInputBorderShape(.capsule)",
+    "ArrangementView { Text(\"a\") } secondary: { Text(\"b\") }",
+])
+func anAPINewerThanTheSystemIsRejected(view: String) throws {
+    let program = """
+    import SwiftUI
+    struct ContentView: View {
+        @State private var name = ""
+        var body: some View {
+            \(view)
+        }
+    }
+    """
+    guard case .rejected(let diagnostics) = compileProgram(source: program, system: SystemVersion(26, 0)) else {
+        Issue.record("expected a rejection on system 26.0")
+        return
+    }
+    #expect(diagnostics.count == 1)
+    #expect(diagnostics.first?.code == .unsupportedMember)
+    #expect(diagnostics.first?.line == 5)
+    #expect(diagnostics.first?.item.contains("needs system version 27.") == true)
+    guard case .compiled = compileProgram(source: program, system: SystemVersion(27, 2)) else {
+        Issue.record("expected system 27.2 to accept it")
+        return
+    }
+}
+
 @Test func aDefaultValueThatReachesItselfTwiceIsReportedOnce() throws {
     let program = """
     func f(_ x: Int = f() + f()) -> Int { x }

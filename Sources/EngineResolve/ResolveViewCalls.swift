@@ -156,6 +156,7 @@ extension Resolver {
             guard candidates.count == 1, let only = candidates.first, only.isCallable else {
                 throw failure(.unsupportedMember, at: at, item: "shape .\(name)")
             }
+            try requireAvailable(only, at: at)
             return (Expr(.view(api: only.id, arguments: []), type: .view, position: at), only.owner)
         }
         let values = try viewArguments(call, candidates: candidates)
@@ -253,6 +254,7 @@ extension Resolver {
         for group in groupOrder {
             try unifyPlotted(groups[group] ?? [], group: group, at: at)
         }
+        try requireAvailable(api, at: at)
         return Expr(.view(api: api.id, arguments: arguments), type: .view, position: at)
     }
 

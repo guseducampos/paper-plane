@@ -26,6 +26,7 @@ public enum ParameterKind: String, Sendable {
     case insettableShape
     case unsupportedConcrete
     case unsupportedGeneric
+    case unsupportedRange
     case unsupportedBuilder
 
     public var isControl: Bool {
@@ -46,7 +47,7 @@ public struct APIParameter: Sendable, Equatable {
     public var group: String? = nil
 
     public var isSupported: Bool {
-        kind != .unsupportedConcrete && kind != .unsupportedGeneric && kind != .unsupportedBuilder
+        kind != .unsupportedConcrete && kind != .unsupportedGeneric && kind != .unsupportedBuilder && kind != .unsupportedRange
     }
 }
 
@@ -56,6 +57,22 @@ public enum APIResult: String, Sendable {
     case chartContent
     case value
 }
+
+public struct SystemVersion: Sendable, Hashable, Comparable {
+    public let major: Int
+    public let minor: Int
+
+    public init(_ major: Int, _ minor: Int) {
+        self.major = major
+        self.minor = minor
+    }
+
+    public static func < (first: SystemVersion, second: SystemVersion) -> Bool {
+        (first.major, first.minor) < (second.major, second.minor)
+    }
+}
+
+public let minimumSystemVersion = SystemVersion(26, 0)
 
 public struct APIEntry: Sendable, Equatable {
     public let owner: String
@@ -69,6 +86,7 @@ public struct APIEntry: Sendable, Equatable {
     public var hasReceiver = false
     public var isStaticMember = false
     public var isProperty = false
+    public var introduced: SystemVersion?
 
     public init(owner: String, name: String, parameters: [APIParameter], result: APIResult, isDisfavored: Bool = false) {
         self.owner = owner
@@ -96,19 +114,21 @@ public struct APIEntry: Sendable, Equatable {
     }
 }
 
-private let minimumMajorVersion = 14
 private let softDeprecationVersion = "100000"
 private let excludedViewTypes: Set<String> = [
     "ContentUnavailableView",
+    "DefaultDocumentGroupLaunchActions",
     "HSplitView",
     "NavigationSplitView",
     "NavigationView",
+    "NewDocumentButton",
     "RenameButton",
     "SecureField",
     "SettingsLink",
     "ShareLink",
     "TabView",
     "VSplitView",
+    "WindowVisibilityToggle",
 ]
 private let hangingStyleValues: [String: Set<String>] = [
     "FormStyle": ["grouped"],
@@ -116,31 +136,45 @@ private let hangingStyleValues: [String: Set<String>] = [
 
 private func crashesTheHost(_ entry: APIEntry) -> Bool {
     switch (entry.owner, entry.name) {
-    case ("Slider", "init"): entry.parameters.contains { $0.label == "step" }
+    case ("Slider", "init"): entry.parameters.contains { $0.label == "step" || $0.label == "enabledBounds" }
     case ("View", "lineLimit"): entry.parameters.contains { $0.label == "reservesSpace" || $0.kind == .intRange }
     default: false
     }
 }
 
 public let excludedModifierPrefixes = [
+    "allowsWindowActivationEvents",
     "chartForegroundStyleScale",
     "chartSymbolSizeScale",
     "chartXScale",
     "chartYScale",
+    "containerBackground",
     "containerRelativeFrame",
+    "defaultTabBarPlacement",
+    "dialogPreventsAppTermination",
+    "dismissalConfirmationDialog",
     "gridCellColumns",
+    "handGestureShortcut",
     "interactiveDismissDisabled",
     "keyboardShortcut",
     "navigationBar",
     "navigationSubtitle",
     "navigationTitle",
+    "onOpenURL",
     "persistentSystemOverlays",
+    "pointerVisibility",
     "preferredColorScheme",
-    "presentedWindow",
     "presentation",
+    "presentedWindow",
+    "searchPresentation",
     "searchSuggestions",
+    "searchToolbar",
+    "tabBar",
+    "tabViewSearchActivation",
+    "tabViewSidebar",
     "toolbar",
     "touchBar",
+    "window",
 ]
 
 func cleanedInterface(_ text: String) -> String {
@@ -183,7 +217,6 @@ func isAvailable(_ attributes: AttributeListSyntax) -> Bool {
         let text = trimmed(attribute).replacingOccurrences(of: " ", with: "")
         if text.hasPrefix("@_spi") { return false }
         guard text.hasPrefix("@available(") else { continue }
-        if text.contains("anyAppleOS") { return false }
         if text.hasPrefix("@available(*,deprecated") || text.hasPrefix("@available(*,unavailable") { return false }
         if text.hasPrefix("@available(macOS,unavailable") || text.hasPrefix("@available(macOS,deprecated,") { return false }
         if let range = text.range(of: "@available(macOS,") {
@@ -192,21 +225,54 @@ func isAvailable(_ attributes: AttributeListSyntax) -> Bool {
                !details[deprecated.upperBound...].hasPrefix(softDeprecationVersion) {
                 return false
             }
-            if let introduced = details.range(of: "introduced:"), !isSupportedVersion(details[introduced.upperBound...]) {
-                return false
-            }
-        } else if let range = text.range(of: "macOS"), !isSupportedVersion(text[range.upperBound...]) {
-            return false
         }
     }
     return true
 }
 
-private func isSupportedVersion(_ text: Substring) -> Bool {
+private func version(_ text: Substring) -> SystemVersion? {
     let parts = text.prefix { $0.isNumber || $0 == "." }.split(separator: ".").compactMap { Int($0) }
-    guard let major = parts.first else { return true }
-    let minor = parts.dropFirst().first ?? 0
-    return major < minimumMajorVersion || (major == minimumMajorVersion && minor == 0)
+    guard let major = parts.first else { return nil }
+    return SystemVersion(major, parts.dropFirst().first ?? 0)
+}
+
+private func statedVersion(_ attributes: AttributeListSyntax) -> SystemVersion? {
+    var newest: SystemVersion?
+    for attribute in attributes {
+        let text = trimmed(attribute).replacingOccurrences(of: " ", with: "")
+        guard text.hasPrefix("@available(") else { continue }
+        var found: SystemVersion?
+        if let range = text.range(of: "anyAppleOS") {
+            found = version(text[range.upperBound...])
+        } else if let range = text.range(of: "@available(macOS,") {
+            found = text[range.upperBound...].range(of: "introduced:").flatMap { version(text[$0.upperBound...]) }
+        } else if let range = text.range(of: "macOS") {
+            found = version(text[range.upperBound...])
+        }
+        if let found, newest.map({ found > $0 }) != false {
+            newest = found
+        }
+    }
+    return newest
+}
+
+func introducedAfterTheMinimum(_ node: some SyntaxProtocol) -> SystemVersion? {
+    var newest: SystemVersion?
+    var current: Syntax? = Syntax(node)
+    while let syntax = current {
+        if let stated = syntax.asProtocol(WithAttributesSyntax.self).flatMap({ statedVersion($0.attributes) }),
+           newest.map({ stated > $0 }) != false {
+            newest = stated
+        }
+        current = syntax.parent
+    }
+    return newest.flatMap { $0 > minimumSystemVersion ? $0 : nil }
+}
+
+func newer(_ first: SystemVersion?, _ second: SystemVersion?) -> SystemVersion? {
+    guard let first else { return second }
+    guard let second else { return first }
+    return max(first, second)
 }
 
 let shapeStyleColorType = "ShapeStyleColor"
@@ -229,6 +295,7 @@ private struct GenericContext {
     var constraints: [String: [String]] = [:]
     var valueTypes: Set<String> = []
     var styleProtocols: Set<String> = []
+    var insettableShapeProtocols: Set<String> = ["InsettableShape"]
 
     mutating func add(_ clause: GenericParameterClauseSyntax?) {
         for parameter in clause?.parameters ?? [] {
@@ -251,6 +318,15 @@ private struct GenericContext {
 
     func requires(_ name: String, _ conformance: String) -> Bool {
         constraints[name]?.contains(conformance) == true
+    }
+
+    func isInsettableShape(_ type: String) -> Bool {
+        if type.hasPrefix("some ") { return insettableShapeProtocols.contains(String(type.dropFirst("some ".count))) }
+        return constraints[type]?.contains(where: insettableShapeProtocols.contains) == true
+    }
+
+    func isRangeExpression(_ type: String) -> Bool {
+        type.hasPrefix("some RangeExpression") || requires(type, "RangeExpression")
     }
 }
 
@@ -276,8 +352,11 @@ private func kind(of type: String, attributes: String, context: GenericContext) 
     if valueType(of: type, context: context) != nil {
         return (.value, type.hasSuffix("?"))
     }
-    if type == "some InsettableShape" || context.requires(type, "InsettableShape") {
+    if context.isInsettableShape(type) {
         return (.insettableShape, false)
+    }
+    if context.isRangeExpression(type) {
+        return (.unsupportedRange, false)
     }
     if type == "some Shape" || context.requires(type, "Shape") {
         return (.shape, false)
@@ -426,8 +505,11 @@ public struct InterfaceReader {
     public private(set) var styleValues: [String: [String]] = [:]
     private var declaredStyleValues: [String: Set<String>] = [:]
     private var styleProtocols: Set<String> = []
+    private var insettableShapeProtocols: Set<String> = ["InsettableShape"]
     private var declaredValues: [String: Set<String>] = [:]
     private var ambiguousShapeStyles: Set<String> = []
+    public private(set) var valueAvailability: [String: [String: SystemVersion]] = [:]
+    public private(set) var typeAvailability: [String: SystemVersion] = [:]
 
     public init() {}
 
@@ -461,13 +543,16 @@ public struct InterfaceReader {
         styleProtocols = Set(pendingProtocols.filter { node in
             node.name.text.hasSuffix("Style") && node.name.text != "ShapeStyle" && ["SwiftUI", "SwiftUICore"].contains(modules[DeclSyntax(node).id] ?? "")
         }.map(\.name.text))
+        insettableShapeProtocols.formUnion(pendingProtocols.filter { node in
+            node.inheritanceClause?.inheritedTypes.contains { trimmed($0.type) == "InsettableShape" } == true
+        }.map(\.name.text))
         findViewTypes()
         findChartContentTypes()
         collectEntries()
         collectValueEntries()
         collectConcreteMethods()
         collectViewMemberNames()
-        entries = uniqueSortedEntries()
+        entries = uniqueSortedEntries().map(withItsTypesAvailability)
         let used = Set(entries.filter(\.isCallable).flatMap(\.parameters).compactMap(\.valueType))
         values = declaredValues
             .filter { used.contains($0.key) }
@@ -480,9 +565,11 @@ public struct InterfaceReader {
     private mutating func collectValues(in declaration: DeclSyntax, prefix: String) {
         if let node = declaration.as(StructDeclSyntax.self) {
             guard isPublic(node.modifiers), isAvailable(node.attributes) else { return }
+            typeAvailability[prefix + node.name.text] = introducedAfterTheMinimum(node)
             collectValueMembers(node.memberBlock, type: prefix + node.name.text)
         } else if let node = declaration.as(EnumDeclSyntax.self) {
             guard isPublic(node.modifiers), isAvailable(node.attributes) else { return }
+            typeAvailability[prefix + node.name.text] = introducedAfterTheMinimum(node)
             collectValueMembers(node.memberBlock, type: prefix + node.name.text)
         } else if let node = declaration.as(ExtensionDeclSyntax.self), isAvailable(node.attributes) {
             let owner = trimmed(node.extendedType)
@@ -510,8 +597,10 @@ public struct InterfaceReader {
                 }
                 shapeStyleTypes[name] = concreteType
                 declaredValues[shapeStyleType, default: []].insert(name)
+                valueAvailability[shapeStyleType, default: [:]][name] = introducedAfterTheMinimum(node)
                 if concreteType == "Color" {
                     declaredValues[shapeStyleColorType, default: []].insert(name)
+                    valueAvailability[shapeStyleColorType, default: [:]][name] = introducedAfterTheMinimum(node)
                 }
             }
         }
@@ -525,6 +614,7 @@ public struct InterfaceReader {
                 let name = trimmed(binding.pattern)
                 guard !name.hasPrefix("_"), hangingStyleValues[style]?.contains(name) != true else { continue }
                 declaredStyleValues[style, default: []].insert(name)
+                valueAvailability[style, default: [:]][name] = introducedAfterTheMinimum(node)
             }
         }
     }
@@ -539,6 +629,9 @@ public struct InterfaceReader {
         for name in (declaredValues["Color"] ?? []).union(colorStyles) {
             declaredValues[shapeStyleType, default: []].insert("Color.\(name)")
             declaredValues[colorStyleType, default: []].insert("Color.\(name)")
+            let introduced = newer(valueAvailability["Color"]?[name], valueAvailability[shapeStyleColorType]?[name])
+            valueAvailability[shapeStyleType, default: [:]]["Color.\(name)"] = introduced
+            valueAvailability[colorStyleType, default: [:]]["Color.\(name)"] = introduced
         }
     }
 
@@ -549,6 +642,7 @@ public struct InterfaceReader {
             } else if let node = member.as(EnumCaseDeclSyntax.self) {
                 for element in node.elements where element.parameterClause == nil && isAvailable(node.attributes) {
                     declaredValues[type, default: []].insert(element.name.text)
+                    valueAvailability[type, default: [:]][element.name.text] = introducedAfterTheMinimum(node)
                 }
             } else if let node = member.as(VariableDeclSyntax.self), isPublic(node.modifiers), isAvailable(node.attributes),
                       node.modifiers.contains(where: { $0.name.text == "static" }) {
@@ -557,6 +651,7 @@ public struct InterfaceReader {
                     let annotation = binding.typeAnnotation.map { trimmed($0.type) }
                     if !name.hasPrefix("_"), annotation == (resultType ?? type) || annotation == "Self" {
                         declaredValues[type, default: []].insert(name)
+                        valueAvailability[type, default: [:]][name] = introducedAfterTheMinimum(node)
                     }
                 }
             }
@@ -636,11 +731,13 @@ public struct InterfaceReader {
                 var context = type.constraints
                 context.valueTypes = Set(declaredValues.keys)
                 context.styleProtocols = styleProtocols
+                context.insettableShapeProtocols = insettableShapeProtocols
                 collectMembers(flattenedMembers(node.memberBlock), owner: node.name.text, context: context, module: module)
             } else if chartContentTypes.contains(node.name.text) {
                 var context = GenericContext()
                 context.valueTypes = Set(declaredValues.keys)
                 context.styleProtocols = styleProtocols
+                context.insettableShapeProtocols = insettableShapeProtocols
                 collectMembers(flattenedMembers(node.memberBlock), owner: node.name.text, context: context, module: module, result: .chartContent)
             }
         }
@@ -650,6 +747,7 @@ public struct InterfaceReader {
             var context = viewTypes[owner]?.constraints ?? GenericContext()
             context.valueTypes = Set(declaredValues.keys)
             context.styleProtocols = styleProtocols
+            context.insettableShapeProtocols = insettableShapeProtocols
             context.add(node.genericWhereClause)
             let sameTypeRequirements = (node.genericWhereClause?.requirements ?? []).filter { requirement in
                 if case .conformanceRequirement = requirement.requirement { return false }
@@ -705,6 +803,7 @@ public struct InterfaceReader {
                 entry.isStaticMember = true
                 entry.isProperty = true
                 entry.module = module
+                entry.introduced = introducedAfterTheMinimum(node)
                 entries.append(entry)
             } else if let node = member.as(FunctionDeclSyntax.self), node.modifiers.contains(where: { $0.name.text == "static" }),
                       isPublic(node.modifiers), isAvailable(node.attributes), node.genericParameterClause == nil,
@@ -719,6 +818,7 @@ public struct InterfaceReader {
                 )
                 entry.isStaticMember = true
                 entry.module = module
+                entry.introduced = introducedAfterTheMinimum(node)
                 entries.append(entry)
             }
         }
@@ -740,6 +840,7 @@ public struct InterfaceReader {
             }
             for index in firstNew..<entries.count {
                 entries[index].module = module
+                entries[index].introduced = introducedAfterTheMinimum(member)
             }
         }
     }
@@ -834,6 +935,7 @@ public struct InterfaceReader {
         var context = GenericContext()
         context.valueTypes = Set(declaredValues.keys)
         context.styleProtocols = styleProtocols
+        context.insettableShapeProtocols = insettableShapeProtocols
         let styleTables: Set<String> = [shapeStyleColorType, shapeStyleType, colorStyleType]
         var used = Set(entries.filter(\.isCallable).flatMap(\.parameters).compactMap(\.valueType))
         if !used.isDisjoint(with: styleTables) { used.insert("Color") }
@@ -863,6 +965,7 @@ public struct InterfaceReader {
                 }
                 for index in firstNew..<entries.count {
                     entries[index].module = block.module
+                    entries[index].introduced = introducedAfterTheMinimum(member)
                 }
             }
         }
@@ -947,6 +1050,15 @@ public struct InterfaceReader {
         let protocolName = style.valueType ?? ""
         return styles.count == 1 && style.defaultText == nil && declaredValues[protocolName] == nil
             && !(declaredStyleValues[protocolName] ?? []).isEmpty
+    }
+
+    private func withItsTypesAvailability(_ entry: APIEntry) -> APIEntry {
+        var result = entry
+        let types = [entry.owner, entry.valueType].compactMap { $0 } + entry.parameters.compactMap(\.valueType)
+        for type in types {
+            result.introduced = newer(result.introduced, typeAvailability[type])
+        }
+        return result
     }
 
     private mutating func uniqueSortedEntries() -> [APIEntry] {

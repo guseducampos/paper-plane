@@ -162,6 +162,7 @@ extension Resolver {
             guard let index = valueIndex(parameter, base: nil, name: unbackticked(name)) else {
                 throw failure(.unsupportedMember, at: at, item: "style \(name)")
             }
+            try requireAvailableValue(unbackticked(name), of: parameter.valueType, at: at)
             return Expr(.integerLiteral(index, Double(index)), type: .int, position: at)
         case .valueMember, .valueChoice:
             return try valueIndexExpression(try commonStyle(argument.value, parameter: parameter, at: at), parameter: parameter, at: at)
@@ -202,6 +203,7 @@ extension Resolver {
             guard let index = valueIndex(parameter, base: base, name: name) else {
                 throw failure(.unsupportedMember, at: at, item: "value \(name)")
             }
+            try requireAvailableValue(name, base: base, of: parameter.valueType, at: at)
             return Expr(.integerLiteral(index, Double(index)), type: .int, position: at)
         case .valueChoice(let condition, let first, let second):
             let test = try coerceResolved(try resolveFolded(condition, expected: .bool), to: .bool, at: condition.position(using: self))

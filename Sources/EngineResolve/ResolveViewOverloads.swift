@@ -26,6 +26,28 @@ extension Resolver {
         return remaining.isEmpty ? result : nil
     }
 
+    func requireAvailable(_ api: ViewAPI, at: Int32) throws {
+        guard let introduced = api.introduced, introduced > system else { return }
+        let name = api.name == "init" ? api.owner : "\(api.owner).\(api.name)"
+        throw unavailable(name, since: introduced, at: at)
+    }
+
+    func requireAvailableValue(_ name: String, base: String? = nil, of type: String?, at: Int32) throws {
+        guard let type else { return }
+        let key = base == "Color" && (type == shapeStyleType || type == colorStyleType) ? "Color.\(name)" : name
+        guard let introduced = swiftUIValueAvailability[type]?[key], introduced > system else { return }
+        throw unavailable(".\(name)", since: introduced, at: at)
+    }
+
+    private func unavailable(_ name: String, since introduced: SystemVersion, at: Int32) -> ResolveAbort {
+        failure(
+            .unsupportedMember,
+            at: at,
+            item: "\(name), which needs system version \(introduced.major).\(introduced.minor) or later",
+            alternative: "this system runs \(system.major).\(system.minor), so use an API it has"
+        )
+    }
+
     func valueIndex(_ parameter: ViewAPIParameter, base: String?, name: String) -> Int? {
         guard let type = parameter.valueType, let names = swiftUIValues[type] else { return nil }
         if type == shapeStyleType || type == colorStyleType {
@@ -66,6 +88,8 @@ extension Resolver {
             return parameter.label.map(unboundedParameterLabels.contains) == true ? 2 : nil
         case (.unsupportedBuilder, .closure): return 0
         case (.unsupportedGeneric, .closure): return nil
+        case (.unsupportedRange, .closedRange), (.unsupportedRange, .unbridged): return 0
+        case (.unsupportedRange, _): return nil
         case (.unsupportedGeneric, _): return 0
         case (.localizedKey, .stringLiteral), (.localizedKey, .interpolatedLiteral): return 3
         case (.localizedResource, .stringLiteral), (.localizedResource, .interpolatedLiteral): return 1

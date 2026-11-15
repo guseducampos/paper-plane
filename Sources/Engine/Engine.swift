@@ -8,6 +8,7 @@ import EngineVM
 @_exported import struct EngineDiagnostics.Diagnostic
 @_exported import enum EngineDiagnostics.DiagnosticCode
 @_exported import struct EngineDiagnostics.SourceMap
+@_exported import struct EngineResolve.SystemVersion
 @_exported import struct EngineVM.ResourceLimits
 @_exported import struct EngineVM.ViewNode
 @_exported import enum EngineVM.ViewArgument
@@ -55,15 +56,15 @@ private final class CompilationResultBox: @unchecked Sendable {
     var result: (CompileResult, CompileTimings)?
 }
 
-public func compileProgram(source: String) -> CompileResult {
-    compileProgramTimed(source: source).result
+public func compileProgram(source: String, system: SystemVersion = .current) -> CompileResult {
+    compileProgramTimed(source: source, system: system).result
 }
 
-public func compileProgramTimed(source: String) -> (result: CompileResult, timings: CompileTimings) {
+public func compileProgramTimed(source: String, system: SystemVersion = .current) -> (result: CompileResult, timings: CompileTimings) {
     let box = CompilationResultBox()
     let finished = DispatchSemaphore(value: 0)
     let thread = Thread {
-        box.result = compileOnCurrentThread(source: source)
+        box.result = compileOnCurrentThread(source: source, system: system)
         finished.signal()
     }
     thread.stackSize = compilationStackBytes
@@ -72,14 +73,14 @@ public func compileProgramTimed(source: String) -> (result: CompileResult, timin
     return box.result ?? (.rejected([]), CompileTimings(parse: .zero, resolve: .zero, emit: .zero))
 }
 
-private func compileOnCurrentThread(source: String) -> (CompileResult, CompileTimings) {
+private func compileOnCurrentThread(source: String, system: SystemVersion) -> (CompileResult, CompileTimings) {
     let start = ContinuousClock.now
     let parsed = parse(source: source)
     let parsedAt = ContinuousClock.now
     guard parsed.diagnostics.isEmpty else {
         return (.rejected(parsed.diagnostics), CompileTimings(parse: parsedAt - start, resolve: .zero, emit: .zero))
     }
-    let resolution = resolve(parsed)
+    let resolution = resolve(parsed, system: system)
     let resolvedAt = ContinuousClock.now
     guard let resolved = resolution.program else {
         return (.rejected(resolution.diagnostics), CompileTimings(parse: parsedAt - start, resolve: resolvedAt - parsedAt, emit: .zero))

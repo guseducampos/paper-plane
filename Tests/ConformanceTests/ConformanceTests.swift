@@ -652,7 +652,7 @@ private func savedMismatch(_ program: ConformanceProgram, native: Data, engine: 
     return folder.path
 }
 
-private let maximumSweepDraws = 11000
+private let maximumSweepDraws = 13000
 private let drawsPerValue = 1
 private let drawsPerNumberStyle = 3
 
@@ -750,6 +750,8 @@ private let extremeViewExpressions: [String] = [
     String(repeating: "Gauge(value: 0.5) { ", count: 45) + "Text(\"deep\")" + String(repeating: " }", count: 45) + ".gaugeStyle(.linearCapacity)",
     String(repeating: "Label { ", count: 45) + "Text(\"deep\")" + String(repeating: " } icon: { Image(systemName: \"star\") }", count: 45) + ".labelStyle(.iconOnly)",
     String(repeating: "List { Form { ", count: 30) + "Text(\"deep\")" + String(repeating: " } }", count: 30),
+    String(repeating: "GlassEffectContainer { ", count: 45) + "Text(\"deep\").glassEffect()" + String(repeating: " }", count: 45),
+    String(repeating: "ArrangementView { ", count: 45) + "Text(\"deep\")" + String(repeating: " } secondary: { Text(\"s\") }", count: 45),
     "Toggle(\"t\", isOn: $on)" + String(repeating: ".toggleStyle(.switch)", count: 127),
     "Button(\"b\") { }" + String(repeating: ".buttonStyle(.bordered)", count: 127),
     "Gauge(value: 0.5) { Text(\"g\") }" + String(repeating: ".gaugeStyle(.linearCapacity)", count: 126),
@@ -1024,7 +1026,7 @@ private func argument(for parameter: APIParameter, label: SweepLabels, style: Sw
     case .chartBuilder: .views([label.mark])
     case .plottable: plotted(.double(1))
     case .shape, .insettableShape: label.shape.map { .view($0) }
-    case .unsupportedConcrete, .unsupportedGeneric, .unsupportedBuilder: nil
+    case .unsupportedConcrete, .unsupportedGeneric, .unsupportedBuilder, .unsupportedRange: nil
     }
 }
 

@@ -61,10 +61,6 @@ private func sdkPath() -> String? {
 }
 
 @Test(arguments: [
-    "@available(macOS 26.0, *)",
-    "@available(macOS 14.1, iOS 17.1, *)",
-    "@available(macOS, introduced: 14.4)",
-    "@available(anyAppleOS 27.1, *)",
     "@available(macOS, unavailable)",
     "@available(*, deprecated)",
     "@available(macOS, introduced: 10.15, deprecated: 12.0)",
@@ -82,6 +78,11 @@ func unavailableDeclarationsAreSkipped(attribute: String) {
 
 @Test(arguments: [
     "@available(macOS 10.15, iOS 13.0, *)",
+    "@available(macOS 15.4, iOS 18.4, *)",
+    "@available(macOS 26.0, *)",
+    "@available(macOS, introduced: 26.0)",
+    "@available(macOS 27.0, *)",
+    "@available(anyAppleOS 27.1, *)",
     "@available(macOS, introduced: 11.0, deprecated: 100000.0)",
 ])
 func availableDeclarationsAreKept(attribute: String) {
@@ -266,6 +267,11 @@ func availableDeclarationsAreKept(attribute: String) {
       public func presentationCornerRadius(_ radius: CGFloat?) -> some View
       public func toolbarTitleMenu(_ title: String) -> some View
       public func touchBarItemPrincipal(_ isOn: Bool) -> some View
+      public func windowResizeBehavior(_ isOn: Bool) -> some View
+      public func dialogPreventsAppTermination(_ isOn: Bool) -> some View
+      public func containerBackground(_ isOn: Bool) -> some View
+      public func onOpenURL(_ isOn: Bool) -> some View
+      public func tabBarMinimizeBehavior(_ isOn: Bool) -> some View
     }
     """)
     #expect(found.isEmpty)
@@ -384,13 +390,71 @@ func availableDeclarationsAreKept(attribute: String) {
     reader.read(["""
     public enum Side {
       case left
-      @available(macOS 26.0, *) case modern
+      @available(macOS, unavailable) case gone
     }
     extension View {
       public func side(_ side: Side) -> some View
     }
     """])
     #expect(reader.values == ["Side": ["left"]])
+}
+
+@Test func declarationsNewerThanTheMinimumRecordTheirVersion() {
+    var reader = InterfaceReader()
+    reader.read(["""
+    public enum Side {
+      case left
+      @available(macOS 27.0, iOS 27.0, *) case modern
+    }
+    @available(anyAppleOS 27.1, *)
+    public struct Glow {
+      public static let soft: Glow
+    }
+    @available(macOS 27.2, *)
+    public struct Panel : View {
+      public init(_ title: String)
+    }
+    extension View {
+      public func side(_ side: Side) -> some View
+      @available(macOS 26.0, *) public func current() -> some View
+      @available(macOS 26.1, *) public func later() -> some View
+      public func glow(_ glow: Glow) -> some View
+    }
+    @available(macOS, introduced: 27.0)
+    extension View {
+      public func grouped() -> some View
+    }
+    """])
+    let versions = Dictionary(uniqueKeysWithValues: reader.entries.map { ("\($0.owner).\($0.name)", $0.introduced) })
+    #expect(versions["View.side"] == .some(nil))
+    #expect(versions["View.current"] == .some(nil))
+    #expect(versions["View.later"] == SystemVersion(26, 1))
+    #expect(versions["View.glow"] == SystemVersion(27, 1))
+    #expect(versions["View.grouped"] == SystemVersion(27, 0))
+    #expect(versions["Panel.init"] == SystemVersion(27, 2))
+    #expect(reader.valueAvailability["Side"] == ["modern": SystemVersion(27, 0)])
+    #expect(reader.typeAvailability["Glow"] == SystemVersion(27, 1))
+}
+
+@Test func theBridgeChecksAvailabilityForNewerDeclarations() {
+    var reader = InterfaceReader()
+    reader.read(["""
+    public enum Side {
+      case left
+      @available(macOS 27.0, iOS 27.0, *) case modern
+    }
+    extension View {
+      public func side(_ side: Side) -> some View
+      @available(macOS 27.1, *) public func later() -> some View
+    }
+    """])
+    let bridge = writeBridge(reader.entries, values: reader.values, valueAvailability: reader.valueAvailability, typeAvailability: reader.typeAvailability)
+    #expect(bridge.contains("if #available(macOS 27.0, iOS 27.0, *) { return Side.modern } else { return Side.left }"))
+    #expect(bridge.contains("if #available(macOS 27.1, iOS 27.1, *) { return view0(node, tokens) } else { return AnyView(EmptyView()) }"))
+    #expect(bridge.contains("@available(macOS 27.1, iOS 27.1, *)\n@MainActor @inline(never)\nprivate func view0("))
+    let table = writeAPITable(reader.entries, concreteMethods: [:], values: reader.values, valueAvailability: reader.valueAvailability)
+    #expect(table.contains("\"Side\": [\"modern\": SystemVersion(27, 0)]"))
+    #expect(table.contains("introduced: SystemVersion(27, 1)"))
 }
 
 @Test func keywordNamesAreEscapedOnlyInTheBridge() {
@@ -672,8 +736,9 @@ extension ChartContent where Self : VectorizedChartContent {
     reader.read(frameworkInterfaces(sdk: sdk).compactMap { try? String(contentsOfFile: $0, encoding: .utf8) }, modules: bindingFrameworks)
     let owners = Set(reader.entries.filter { $0.isCallable && $0.isInitializer }.map(\.owner))
     let reviewed: Set<String> = [
-        "Angle", "AnyShape", "AreaMark", "BarMark", "Button", "Capsule", "Chart", "Circle", "Color", "ContainerRelativeShape",
-        "ControlGroup", "DisclosureGroup", "Divider", "Ellipse", "EmptyView", "Form", "Gauge", "Grid", "GridRow", "Group",
+        "Angle", "AnyShape", "AreaMark", "ArrangementView", "BarMark", "Button", "Capsule", "Chart", "Circle", "Color",
+        "ConcentricRectangle", "ContainerRelativeShape", "ControlGroup", "DefaultGlassEffectShape", "DisclosureGroup", "Divider",
+        "Ellipse", "EmptyView", "Form", "Gauge", "GlassEffectContainer", "Grid", "GridRow", "Group",
         "GroupBox", "HStack", "Image", "Label", "LabeledContent", "LazyHStack", "LazyVStack", "LineMark", "List", "Menu",
         "MenuButton", "NavigationLink", "NavigationStack", "Path", "PointMark", "ProgressView", "Rectangle", "RectangleMark",
         "RoundedRectangle", "RuleMark", "ScrollView", "Section", "Slider", "Spacer", "Stepper", "Text", "TextField", "Toggle",
@@ -691,6 +756,7 @@ extension ChartContent where Self : VectorizedChartContent {
     public struct Slider<Label> : View where Label : View {
       public init<V>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1) where V : BinaryFloatingPoint, V.Stride : BinaryFloatingPoint
       public init<V>(value: Binding<V>, in bounds: ClosedRange<V>, step: V.Stride = 1) where V : BinaryFloatingPoint, V.Stride : BinaryFloatingPoint
+      public init<V>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, enabledBounds: ClosedRange<V>? = nil, @ViewBuilder label: () -> Label) where V : BinaryFloatingPoint, V.Stride : BinaryFloatingPoint
     }
     public struct Meter : View {
       public init<V>(value: Binding<V>) where V : BinaryFloatingPoint

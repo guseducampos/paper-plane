@@ -4,8 +4,8 @@ The public API. A host app imports only this target, which connects the stages. 
 
 ## What it builds
 
-- `compileProgram(source:)`: source to a `CompiledProgram`, or diagnostics.
-- `compileProgramTimed(source:)`: the same, with how long parse, resolve and emit took, which `dui bench` reports.
+- `compileProgram(source:system:)`: source to a `CompiledProgram`, or diagnostics. `system` is the version of the system the program will run on, the current one by default; an API introduced after it is rejected with a diagnostic.
+- `compileProgramTimed(source:system:)`: the same, with how long parse, resolve and emit took, which `dui bench` reports.
 - `execute(_:limits:stepQuantum:)`: runs a `CompiledProgram`.
 - `runProgram(source:limits:stepQuantum:)`: both of the above.
 - `measureLeaks(source:)`: runs a program and reports what is still allocated.

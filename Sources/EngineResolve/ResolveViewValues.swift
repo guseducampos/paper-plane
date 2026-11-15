@@ -245,6 +245,7 @@ extension Resolver {
             guard let index = swiftUIValues[type]?.firstIndex(of: name) else {
                 throw failure(.unsupportedMember, at: at, item: "value \(type).\(name)")
             }
+            try requireAvailableValue(name, of: type, at: at)
             return Expr(.integerLiteral(index, Double(index)), type: .int, position: at)
         }
         guard let call = syntax.as(FunctionCallExprSyntax.self) else {
