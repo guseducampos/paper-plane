@@ -1766,7 +1766,7 @@
   {
     "file": "chart-axis-content.swift",
     "code": "unsupportedMember",
-    "line": 6,
+    "line": 9,
     "swiftcAccepts": true
   },
   {
@@ -2389,7 +2389,7 @@
   },
   {
     "file": "computed-value-chain-too-deep.swift",
-    "code": "unsupportedMember",
+    "code": "unsupportedSyntax",
     "line": 5,
     "swiftcAccepts": true
   },
@@ -4390,5 +4390,29 @@
     "code": "unsupportedMember",
     "line": 7,
     "swiftcAccepts": false
+  },
+  {
+    "file": "grid-item-flexible-with-minimum-above-maximum.swift",
+    "code": "wrongArguments",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "grid-item-flexible-with-a-computed-bound.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "grid-item-flexible-with-an-infinite-maximum.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "grid-item-adaptive.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

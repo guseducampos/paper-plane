@@ -231,7 +231,7 @@ extension Resolver {
         let takesRange = candidates.contains { api in api.parameters.contains { $0.kind == .intRange || $0.kind == .doubleRange } }
         let takesView = candidates.contains { api in api.parameters.contains { $0.kind == .viewValue } }
         let takesColors = candidates.contains { api in
-            api.parameters.contains { $0.kind == .colorArray || ($0.kind == .value && $0.valueType.map(swiftUIOptionSetTypes.contains) == true) }
+            api.parameters.contains { $0.kind == .valueArray || ($0.kind == .value && $0.valueType.map(swiftUIOptionSetTypes.contains) == true) }
         }
         let outerContext = viewArgumentContext
         defer { viewArgumentContext = outerContext }
@@ -275,7 +275,31 @@ extension Resolver {
             try unifyPlotted(groups[group] ?? [], group: group, at: at)
         }
         try requireAvailable(api, at: at)
+        if !isProbingValues, let ordered = swiftUIOrderedNumberParameters["\(api.owner).\(api.name)"] {
+            try requireOrderedLiterals(api, arguments: arguments, receiverCount: receiver == nil ? 0 : 1, ordered: ordered, at: at)
+        }
         return Expr(.view(api: api.id, arguments: arguments), type: .view, position: at)
+    }
+
+    private func requireOrderedLiterals(_ api: ViewAPI, arguments: [Expr?], receiverCount: Int, ordered: OrderedNumberParameters, at: Int32) throws {
+        guard let upperIndex = api.parameters.firstIndex(where: { $0.label == ordered.upper }),
+              let lowerIndex = api.parameters.firstIndex(where: { $0.label == ordered.lower }) else {
+            return
+        }
+        let name = "\(api.owner).\(api.name)"
+        let alternative = "write \(ordered.lower): and \(ordered.upper): as number literals with \(ordered.lower) at most \(ordered.upper)"
+        func literal(_ index: Int) throws -> Double? {
+            guard let value = arguments[index + receiverCount] else { return nil }
+            guard let number = literalNumber(value) else {
+                throw failure(.unsupportedSyntax, at: value.position, item: "computed \(api.parameters[index].label ?? "value") of \(name)", alternative: alternative)
+            }
+            return number
+        }
+        let upper = try literal(upperIndex)
+        let lower = try literal(lowerIndex) ?? ordered.lowerDefault
+        if let upper, let lower, !(lower <= upper) {
+            throw failure(.wrongArguments, at: at, item: "\(name) with \(ordered.lower) \(lower) above \(ordered.upper) \(upper)", alternative: alternative)
+        }
     }
 
     private func unifyPlotted(_ members: [(label: String?, value: Expr)], group: String, at: Int32) throws {

@@ -190,11 +190,14 @@ extension Resolver {
         case .valueMember(nil, _) where kind == .shape || kind == .insettableShape:
             return try shapeArgument(argument.syntax, insettable: kind == .insettableShape, at: at)
         case .valueExpression(let syntax):
-            if takesStyleValues(parameter), !probeValueExpression(syntax, parameter: parameter), probeStyleExpression(syntax) {
+            if takesStyleValues(parameter), !probeValueExpression(syntax, parameter: parameter), probeStyleExpression(syntax) || isStyleRooted(syntax) {
                 return try styleExpressionNode(syntax)
             }
             guard let rule = computedValueRule(parameter) else {
                 throw failure(.unsupportedMember, at: at, item: "computed value \(text(of: syntax))")
+            }
+            if rule.type == "Color", !takesStyleValues(parameter), isStyleRooted(syntax) {
+                throw failure(.unsupportedMember, at: at, item: "style \(text(of: syntax)) where only a Color is taken", alternative: "pass a Color, such as Color.blue")
             }
             return try valueExpressionNode(syntax, type: rule.type, root: rule.root)
         case .arrayLiteral(let syntax) where kind == .value:
@@ -203,8 +206,11 @@ extension Resolver {
             }
             return try optionSetNode(array, type: type)
         case .arrayLiteral(let syntax):
-            let colors = TypeRef.array(.swiftUIValue("Color"))
-            return try coerce(try expression(syntax, expected: colors), to: colors, syntax: syntax)
+            guard let type = parameter.valueType else {
+                throw failure(.unsupportedMember, at: at, item: "array \(text(of: syntax))")
+            }
+            let values = TypeRef.array(.swiftUIValue(type))
+            return try coerce(try expression(syntax, expected: values), to: values, syntax: syntax)
         case .valueMember(nil, let name) where kind == .styleValue:
             guard let index = valueIndex(parameter, base: nil, name: unbackticked(name)) else {
                 throw failure(.unsupportedMember, at: at, item: "style \(name)")

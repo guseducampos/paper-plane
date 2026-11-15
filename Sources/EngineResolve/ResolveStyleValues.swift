@@ -20,6 +20,15 @@ extension Resolver {
         }
     }
 
+    func isStyleRooted(_ syntax: ExprSyntax) -> Bool {
+        if isColorGradient(syntax) { return true }
+        switch valueRoot(of: syntax) {
+        case .implicit(let name)?: return styleFunctionOwners[name] != nil
+        case .named(let name)?: return swiftUIStyleTypes.contains(name) && isUnshadowedTypeName(name)
+        case nil: return false
+        }
+    }
+
     func probeStyleExpression(_ syntax: ExprSyntax) -> Bool {
         let key = ValueProbeKey(id: syntax.id, type: "ShapeStyle", root: .any)
         if let known = valueProbeResults[key] { return known }

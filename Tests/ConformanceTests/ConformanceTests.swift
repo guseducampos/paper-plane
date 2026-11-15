@@ -662,7 +662,7 @@ private func savedMismatch(_ program: ConformanceProgram, native: Data, engine: 
     return folder.path
 }
 
-private let maximumSweepDraws = 13000
+private let maximumSweepDraws = 14500
 private let drawsPerValue = 1
 private let drawsPerNumberStyle = 3
 
@@ -717,6 +717,16 @@ private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinc
     String(repeating: "Text(\"a \\(", count: 40) + "Text(\"deep\")" + String(repeating: ")\")", count: 40),
     String(repeating: "Grid { GridRow { ", count: 30) + "Text(\"deep\")" + String(repeating: " } }", count: 30),
     String(repeating: "ViewThatFits { ", count: 40) + "Text(\"deep\")" + String(repeating: " }", count: 40),
+    String(repeating: "LazyVGrid(columns: [GridItem()]) { ", count: 30) + "Text(\"deep\")" + String(repeating: " }", count: 30),
+    String(repeating: "LazyHGrid(rows: [GridItem(), GridItem()]) { ", count: 30) + "Text(\"deep\")" + String(repeating: " }", count: 30),
+    "LazyVGrid(columns: [GridItem(.fixed(1e9)), GridItem(.flexible(minimum: 1e9, maximum: 1e9), spacing: -1e9)], spacing: -1e9) { Text(\"a\"); Text(\"b\") }",
+    "LazyVGrid(columns: [GridItem(.fixed(-1e9)), GridItem(.flexible(minimum: -1e9, maximum: -1e9)), GridItem(.flexible(minimum: -1e9, maximum: 1e9))]) { Text(\"a\"); Text(\"b\") }",
+    "LazyVGrid(columns: Array(repeating: GridItem(.fixed(0)), count: 1000)) { Text(\"a\") }",
+    "LazyVGrid(columns: []) { Text(\"a\") }",
+    "LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0, maximum: 1e9), spacing: -1e9), count: 50)) { Text(\"a\") }.frame(width: 1e9)",
+    "LazyHGrid(rows: [GridItem(spacing: -1e9), GridItem(.fixed(1e-300), spacing: 1e9)], spacing: 1e9) { Text(\"a\"); Text(\"b\") }",
+    "LinearGradient(colors: [], startPoint: UnitPoint(x: 1e9, y: -1e9), endPoint: UnitPoint(x: -1e9, y: 1e9))",
+    "RadialGradient(colors: [.red], center: .center, startRadius: 1e9, endRadius: -1e9)",
     "Grid(horizontalSpacing: 1e9, verticalSpacing: -1e9) { GridRow { Text(\"a\"); Text(\"b\") } }",
     "Text(\"a\").frame(minWidth: 1e9, maxWidth: -1e9)",
     nested("ScrollView", 90),
@@ -1046,7 +1056,7 @@ private func argument(for parameter: APIParameter, label: SweepLabels, style: Sw
     case .plottable: plotted(.double(1))
     case .shape, .insettableShape: label.shape.map { .view($0) }
     case .viewValue: .view(label.view)
-    case .colorArray: .views([ViewNode(api: -11, arguments: [.int(1)]), ViewNode(api: -11, arguments: [.int(2)])])
+    case .valueArray: .views([ViewNode(api: -11, arguments: [.int(1)]), ViewNode(api: -11, arguments: [.int(2)])])
     case .unsupportedConcrete, .unsupportedGeneric, .unsupportedBuilder, .unsupportedRange: nil
     }
 }
@@ -1068,6 +1078,10 @@ private func node(
             case .string?: return plotted(.string("a"))
             default: break
             }
+        }
+        if let ordered = orderedNumberParameters["\(entry.owner).\(entry.name)"], entry.parameters.indices.contains(target),
+           let swept = entry.parameters[target].label, ordered.contains(swept), let label = parameter.label, ordered.contains(label) {
+            return value
         }
         return argument(for: parameter, label: label, style: style)
     }
@@ -1138,9 +1152,23 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
             }
         }
     }
-    func carried(_ value: ViewNode, of type: String) throws -> ViewNode {
-        let carrier = try #require(carriers[type], "no view modifier takes a \(type)")
-        return node(carrier.index, entries[carrier.index], label: label, replacing: carrier.position, with: .view(value))
+    func carried(_ value: ViewNode, of type: String, depth: Int = 0) throws -> ViewNode {
+        if let carrier = carriers[type] {
+            return node(carrier.index, entries[carrier.index], label: label, replacing: carrier.position, with: .view(value))
+        }
+        if let (index, entry) = entries.enumerated().first(where: { $0.element.isCallable && $0.element.result == .view && $0.element.isInitializer
+            && $0.element.parameters.contains { $0.kind == .valueArray && $0.valueType == type } }),
+           let position = entry.parameters.firstIndex(where: { $0.kind == .valueArray && $0.valueType == type }) {
+            return node(index, entry, label: label, replacing: position, with: .views([value]))
+        }
+        if depth < 3, let (index, entry) = entries.enumerated().first(where: { $0.element.isCallable && $0.element.result == .value
+            && $0.element.valueType != type && $0.element.parameters.contains { $0.kind == .value && $0.valueType == type } }),
+           let position = entry.parameters.firstIndex(where: { $0.kind == .value && $0.valueType == type }), let outer = entry.valueType {
+            let wrapped = node(index, entry, label: label, replacing: position, with: .view(value))
+            return try carried(wrapped, of: outer, depth: depth + 1)
+        }
+        Issue.record("no view modifier or container takes a \(type)")
+        throw CarrierMissing()
     }
     func drawable(_ swept: ViewNode, _ entry: APIEntry) throws -> ViewNode {
         if entry.result == .value {
@@ -1209,6 +1237,8 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
         }
     }
 }
+
+private struct CarrierMissing: Error {}
 
 private struct LinkProbe: View {
     @Environment(\.openURL) private var openURL

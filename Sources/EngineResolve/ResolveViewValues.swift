@@ -316,6 +316,10 @@ extension Resolver {
 
     private func valueCall(_ call: FunctionCallExprSyntax, _ candidates: [ViewAPI], receiver: Expr?, item: String) throws -> Expr {
         let at = position(of: call)
+        let member = item.hasSuffix(" arguments") ? String(item.dropLast(" arguments".count)) : item
+        if candidates.isEmpty, let alternative = swiftUIExcludedValueMembers[member] {
+            throw failure(.unsupportedMember, at: at, item: "value \(member), which the engine leaves out on purpose", alternative: alternative)
+        }
         guard !candidates.isEmpty else {
             throw failure(.unsupportedMember, at: at, item: item)
         }

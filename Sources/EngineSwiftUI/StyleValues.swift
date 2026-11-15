@@ -5,9 +5,9 @@ private let colorGradientAPI = -13
 
 extension ViewNode {
     @MainActor
-    func colors(_ index: Int, _ tokens: RenderContext) -> [Color]? {
+    func values<Value>(_ index: Int, _ tokens: RenderContext, _ decode: (ViewArgument?, RenderContext) -> Value?) -> [Value]? {
         guard index < arguments.count, case .views(let nodes)? = arguments[index] else { return nil }
-        return nodes.compactMap { valueArgument_Color(.view($0), tokens) }
+        return nodes.compactMap { decode(.view($0), tokens) }
     }
 }
 

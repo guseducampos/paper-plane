@@ -23,7 +23,7 @@ enum ViewParameterKind {
     case shape
     case insettableShape
     case viewValue
-    case colorArray
+    case valueArray
     case unsupportedConcrete
     case unsupportedGeneric
     case unsupportedRange
@@ -36,6 +36,12 @@ struct ViewAPIParameter {
     let hasDefault: Bool
     let valueType: String?
     let group: String?
+}
+
+struct OrderedNumberParameters {
+    let lower: String
+    let upper: String
+    let lowerDefault: Double?
 }
 
 struct ViewAPI {

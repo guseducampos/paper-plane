@@ -25,7 +25,7 @@ public enum ParameterKind: String, Sendable {
     case shape
     case insettableShape
     case viewValue
-    case colorArray
+    case valueArray
     case unsupportedConcrete
     case unsupportedGeneric
     case unsupportedRange
@@ -141,9 +141,17 @@ private func crashesTheHost(_ entry: APIEntry) -> Bool {
     switch (entry.owner, entry.name) {
     case ("Slider", "init"): entry.parameters.contains { $0.label == "step" || $0.label == "enabledBounds" }
     case ("View", "lineLimit"): entry.parameters.contains { $0.label == "reservesSpace" || $0.kind == .intRange }
-    default: false
+    default: excludedValueMembers["\(entry.owner).\(entry.name)"] != nil
     }
 }
+
+public let excludedValueMembers: [String: String] = [
+    "GridItem.Size.adaptive": "use .flexible() or .fixed(_:) columns",
+]
+
+public let orderedNumberParameters: [String: [String]] = [
+    "GridItem.Size.flexible": ["minimum", "maximum"],
+]
 
 public let excludedModifierPrefixes = [
     "allowsWindowActivationEvents",
@@ -286,8 +294,8 @@ func newer(_ first: APIVersion?, _ second: APIVersion?) -> APIVersion? {
 let shapeStyleColorType = "ShapeStyleColor"
 let shapeStyleType = "AnyShapeStyleValue"
 let colorStyleType = "ColorStyleValue"
-private let computedValueTypes: Set<String> = ["Font", "Color", "Angle", "UnitPoint", "Gradient"]
-public let computedOnlyValueTypes: Set<String> = ["Gradient"]
+private let computedValueTypes: Set<String> = ["Font", "Color", "Angle", "UnitPoint", "Gradient", "GridItem", "GridItem.Size"]
+public let computedOnlyValueTypes: Set<String> = ["Gradient", "GridItem", "GridItem.Size"]
 public let shapeProtocols: Set<String> = ["Shape", "InsettableShape"]
 private let shapeViewResults = ["_ShapeView<", "StrokeShapeView<", "StrokeBorderShapeView<"]
 private let shapeStyleRequirementPrefix = "whereSelf=="
@@ -356,7 +364,14 @@ private func styleProtocol(of type: String, context: GenericContext) -> String? 
     context.constraints[type]?.first { context.styleProtocols.contains($0) }
 }
 
+private func arrayElement(of type: String, context: GenericContext) -> String? {
+    guard type.hasPrefix("["), type.hasSuffix("]") else { return nil }
+    let element = String(type.dropFirst().dropLast())
+    return context.valueTypes.contains(element) && computedValueTypes.contains(element) ? element : nil
+}
+
 private func valueType(of type: String, context: GenericContext) -> String? {
+    if let element = arrayElement(of: type, context: context) { return element }
     let wrapped = type.hasSuffix("?") ? String(type.dropLast()) : type
     if let style = styleProtocol(of: type, context: context) { return style }
     if wrapped == "some ShapeStyle" { return shapeStyleType }
@@ -370,6 +385,9 @@ private func valueType(of type: String, context: GenericContext) -> String? {
 private func kind(of type: String, attributes: String, context: GenericContext) -> (ParameterKind, Bool) {
     if styleProtocol(of: type, context: context) != nil {
         return (.styleValue, false)
+    }
+    if arrayElement(of: type, context: context) != nil {
+        return (.valueArray, false)
     }
     if valueType(of: type, context: context) != nil {
         return (.value, type.hasSuffix("?"))
@@ -427,7 +445,6 @@ private func kind(of type: String, attributes: String, context: GenericContext) 
     case "Binding<Double>": return (.doubleBinding, false)
     case "ClosedRange<Int>": return (.intRange, false)
     case "ClosedRange<Double>": return (.doubleRange, false)
-    case "[Color]": return (.colorArray, false)
     default: return (.unsupportedConcrete, false)
     }
 }
@@ -998,7 +1015,7 @@ public struct InterfaceReader {
         let styleTables: Set<String> = [shapeStyleColorType, shapeStyleType, colorStyleType]
         var used = Set(entries.filter(\.isCallable).flatMap(\.parameters).compactMap(\.valueType))
         if !used.isDisjoint(with: styleTables) { used.insert("Color") }
-        let valueTypes = used.intersection(valueTypeNames).intersection(computedValueTypes)
+        let valueTypes = used.union(computedOnlyValueTypes).intersection(valueTypeNames).intersection(computedValueTypes)
         for index in entries.indices where entries[index].result == .view && entries[index].isInitializer {
             if valueTypes.contains(entries[index].owner) {
                 entries[index].valueType = entries[index].owner
@@ -1015,6 +1032,9 @@ public struct InterfaceReader {
         }
         for block in blocks {
             for member in block.members {
+                if let node = member.as(EnumDeclSyntax.self), valueTypes.contains("\(block.owner).\(node.name.text)") {
+                    collectEnumCaseEntries(node, owner: "\(block.owner).\(node.name.text)", context: context, module: block.module)
+                }
                 let firstNew = entries.count
                 if let node = member.as(FunctionDeclSyntax.self) {
                     collectValueFunction(node, owner: block.owner, context: context)
@@ -1026,6 +1046,34 @@ public struct InterfaceReader {
                     entries[index].module = block.module
                     entries[index].introduced = introducedAfterTheMinimum(member)
                 }
+            }
+        }
+    }
+
+    private mutating func collectEnumCaseEntries(_ node: EnumDeclSyntax, owner: String, context: GenericContext, module: String) {
+        guard isPublic(node.modifiers), isAvailable(node.attributes) else { return }
+        for member in flattenedMembers(node.memberBlock) {
+            guard let cases = member.as(EnumCaseDeclSyntax.self), isAvailable(cases.attributes) else { continue }
+            for element in cases.elements {
+                guard let clause = element.parameterClause else { continue }
+                let parameters = clause.parameters.map { parameter in
+                    let type = trimmed(parameter.type)
+                    let (parameterKind, isOptional) = kind(of: type, attributes: "", context: context)
+                    let label = parameter.firstName.flatMap { $0.text == "_" ? nil : $0.text }
+                    return APIParameter(
+                        label: label,
+                        kind: parameterKind,
+                        isOptional: isOptional,
+                        defaultText: parameter.defaultValue.map { trimmed($0.value) },
+                        valueType: valueType(of: type, context: context)
+                    )
+                }
+                var entry = APIEntry(owner: owner, name: element.name.text, parameters: parameters, result: .value)
+                entry.valueType = owner
+                entry.isStaticMember = true
+                entry.module = module
+                entry.introduced = introducedAfterTheMinimum(member)
+                entries.append(entry)
             }
         }
     }

@@ -2801,7 +2801,7 @@ func numberControlArgumentsBeyondTheLimitTrapOnTheFirstRender(declaration: Strin
     #expect(found?.alternative?.hasPrefix("use one of .accessoryBar") == true)
 }
 
-@Test func aWrongStyleLabelKeepsTheGeneralDiagnostic() {
+@Test func aWrongStyleLabelNamesTheLabelsThatExist() {
     let source = """
     import SwiftUI
 
@@ -2815,7 +2815,7 @@ func numberControlArgumentsBeyondTheLimitTrapOnTheFirstRender(declaration: Strin
         Issue.record("expected a rejection")
         return
     }
-    #expect(diagnostics.contains { $0.item == "buttonStyle arguments" })
+    #expect(diagnostics.contains { $0.item == "buttonStyle with arguments (style:)" && $0.alternative == "use the labels of one of (_:)" })
     #expect(!diagnostics.contains { $0.item.hasPrefix("style ") })
 }
 
@@ -3164,4 +3164,29 @@ func anAPINewerThanTheSystemIsRejected(view: String) throws {
         return
     }
     #expect(trap.reason == "call depth limit exceeded")
+}
+
+@Test(arguments: [
+    ("HStack(alignment: alignment) { Text(\"a\") }", "argument alignment: alignment of HStack", 7, 27),
+    ("Text(\"a\").animation(.default, value: flag)", "argument value: flag of animation, which an overload the engine does not support yet could take", 7, 46),
+    ("LinearGradient(stops: [], startPoint: .top, endPoint: .bottom)", "argument stops: [] of LinearGradient, whose type the engine does not support yet", 7, 31),
+    ("Text(\"a\").padding(top: 4)", "padding with arguments (top:)", 7, 9),
+])
+func aRejectedViewCallNamesTheArgumentNoOverloadTakes(call: String, item: String, line: Int, column: Int) {
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        let alignment: HorizontalAlignment = .leading
+        let flag = true
+        var body: some View {
+            \(call)
+        }
+    }
+    """
+    guard case .rejected(let diagnostics) = compileProgram(source: source) else {
+        Issue.record("expected a rejection")
+        return
+    }
+    #expect(diagnostics.contains { $0.item == item && $0.line == line && $0.column == column }, "\(diagnostics.map { "\($0.line):\($0.column) \($0.item)" })")
 }

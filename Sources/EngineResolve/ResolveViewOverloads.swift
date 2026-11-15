@@ -89,11 +89,12 @@ extension Resolver {
         case (.value, .arrayLiteral(let syntax)):
             guard let type = parameter.valueType, swiftUIOptionSetTypes.contains(type), let array = syntax.as(ArrayExprSyntax.self) else { return nil }
             return probes({ try self.optionSetNode(array, type: type) }) ? 2 : nil
-        case (.colorArray, .arrayLiteral(let syntax)):
-            return probes({ try self.expression(syntax, expected: .array(.swiftUIValue("Color"))) }) ? 2 : nil
-        case (.colorArray, .resolved(let value)):
-            guard case .array(let element) = solver.shallow(value.type) else { return nil }
-            return solver.shallow(element) == .swiftUIValue("Color") ? 2 : nil
+        case (.valueArray, .arrayLiteral(let syntax)):
+            guard let type = parameter.valueType else { return nil }
+            return probes({ try self.expression(syntax, expected: .array(.swiftUIValue(type))) }) ? 2 : nil
+        case (.valueArray, .resolved(let value)):
+            guard case .array(let element) = solver.shallow(value.type), let type = parameter.valueType else { return nil }
+            return solver.shallow(element) == .swiftUIValue(type) ? 2 : nil
         case (.value, .resolved(let value)):
             guard case .swiftUIValue(let type) = solver.shallow(value.type) else { return nil }
             return accepts(parameter.valueType, type) ? 2 : nil
@@ -188,9 +189,101 @@ extension Resolver {
             if let unknown = unknownStyle(candidates, values) {
                 throw failure(unknown.code, at: unknown.position, item: unknown.item, alternative: unknown.alternative)
             }
+            try explainMismatch(onThisSystem.isEmpty ? candidates : onThisSystem, values, item: item, at: at)
             throw failure(.unsupportedMember, at: at, item: item)
         }
         return api
+    }
+
+    private func affinity(_ parameter: ViewAPIParameter, _ value: ViewCallValue) -> Int {
+        switch (parameter.kind, value) {
+        case (.valueArray, .arrayLiteral): 2
+        case (.value, .arrayLiteral): parameter.valueType.map(swiftUIOptionSetTypes.contains) == true ? 2 : 0
+        case (.value, .valueExpression), (.value, .valueMember), (.value, .valueChoice): 2
+        case (.viewBuilder, .closure), (.chartBuilder, .closure), (.action, .closure): 2
+        case (.string, .stringLiteral), (.localizedKey, .stringLiteral), (.localizedKey, .interpolatedLiteral): 2
+        case (.shape, .shapeExpression), (.insettableShape, .shapeExpression), (.viewValue, .viewExpression): 2
+        default: 1
+        }
+    }
+
+    private func isSupported(_ kind: ViewParameterKind) -> Bool {
+        switch kind {
+        case .unsupportedConcrete, .unsupportedGeneric, .unsupportedRange, .unsupportedBuilder: false
+        default: true
+        }
+    }
+
+    private func explainMismatch(_ candidates: [ViewAPI], _ values: [ViewCallArgument], item: String, at: Int32) throws {
+        let callee = item.hasSuffix(" arguments") ? String(item.dropLast(" arguments".count)) : item
+        let bindable = candidates.compactMap { api in bound(api, values).map { (api: api, arguments: $0) } }
+        guard !bindable.isEmpty else {
+            let written = values.map { $0.isTrailing ? "{ }" : "\($0.label ?? "_"):" }.joined()
+            let known = candidates.prefix(4).map { api in
+                "(" + api.parameters.map { "\($0.label ?? "_"):" }.joined() + ")"
+            }
+            throw failure(
+                .unsupportedMember,
+                at: at,
+                item: "\(callee) with arguments (\(written))",
+                alternative: known.isEmpty ? nil : "use the labels of one of \(known.joined(separator: ", "))"
+            )
+        }
+        var failures: [(index: Int, parameter: ViewAPIParameter)] = []
+        for (api, arguments) in bindable {
+            for (parameter, argument) in zip(api.parameters, arguments) {
+                guard let argument, score(parameter, argument.value) == nil else { continue }
+                if let index = values.firstIndex(where: { $0.syntax.id == argument.syntax.id }) {
+                    failures.append((index, parameter))
+                }
+                break
+            }
+        }
+        guard failures.count == bindable.count, let first = failures.first, failures.allSatisfy({ $0.index == first.index }) else {
+            if failures.count < bindable.count {
+                let blocking = bindable.lazy.compactMap { api, arguments in
+                    zip(api.parameters, arguments).first { parameter, argument in argument != nil && !self.isSupported(parameter.kind) }?.1
+                }.first
+                if let blocking {
+                    let place = blocking.isTrailing ? "trailing closure" : blocking.label.map { "argument \($0):" } ?? "argument"
+                    throw failure(
+                        .unsupportedMember,
+                        at: position(of: blocking.syntax),
+                        item: "\(place) \(text(of: blocking.syntax)) of \(callee), which an overload the engine does not support yet could take",
+                        alternative: "leave it out or write the call another way"
+                    )
+                }
+                throw failure(
+                    .unsupportedMember,
+                    at: at,
+                    item: "\(callee) with these arguments, which an overload the engine does not support could also take",
+                    alternative: "pass different arguments, or write the call another way"
+                )
+            }
+            return
+        }
+        let argument = values[first.index]
+        let place = argument.isTrailing ? "trailing closure" : argument.label.map { "argument \($0):" } ?? "argument \(first.index + 1)"
+        let argumentAt = position(of: argument.syntax)
+        let candidatesForArgument = failures.filter { isSupported($0.parameter.kind) }
+        guard let supported = candidatesForArgument.max(by: { affinity($0.parameter, argument.value) < affinity($1.parameter, argument.value) })?.parameter else {
+            throw failure(
+                .unsupportedMember,
+                at: argumentAt,
+                item: "\(place) \(text(of: argument.syntax)) of \(callee), whose type the engine does not support yet"
+            )
+        }
+        let reported = diagnostics.count
+        var detail: String?
+        do {
+            _ = try viewArgument(argument, parameter: supported, at: argumentAt)
+        } catch {
+            guard diagnostics.count == reported + 1, let last = diagnostics.last, last.code == .typeMismatch else { throw error }
+            diagnostics.removeLast()
+            detail = last.item
+        }
+        let reason = detail.map { "no overload of \(callee) the engine supports takes it: \($0)" } ?? "no overload of \(callee) the engine supports takes it"
+        throw failure(.unsupportedMember, at: argumentAt, item: "\(place) \(text(of: argument.syntax)) of \(callee)", alternative: reason)
     }
 
     private func unknownStyle(_ candidates: [ViewAPI], _ values: [ViewCallArgument]) -> (code: DiagnosticCode, position: Int32, item: String, alternative: String)? {

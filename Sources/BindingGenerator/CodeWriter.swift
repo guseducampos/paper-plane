@@ -69,6 +69,14 @@ public func writeAPITable(
     output += "]\n\nlet swiftUIStyleTypes: Set<String> = [\(styleTypes.sorted().map { "\"\($0)\"" }.joined(separator: ", "))]\n"
     output += "\nlet swiftUIFirstClassValueTypes: Set<String> = [\(firstClassValueTypes.sorted().map { "\"\($0)\"" }.joined(separator: ", "))]\n"
     output += "\nlet swiftUIOptionSetTypes: Set<String> = [\(optionSetTypes.sorted().map { "\"\($0)\"" }.joined(separator: ", "))]\n"
+    let ordered = orderedNumberParameters.keys.sorted().compactMap { key -> String? in
+        guard let labels = orderedNumberParameters[key], labels.count == 2 else { return nil }
+        let lowerDefault = entries.first { "\($0.owner).\($0.name)" == key }?.parameters.first { $0.label == labels[0] }?.defaultText.flatMap(Double.init)
+        return "\"\(key)\": OrderedNumberParameters(lower: \"\(labels[0])\", upper: \"\(labels[1])\", lowerDefault: \(lowerDefault.map { "\($0)" } ?? "nil"))"
+    }
+    output += "\nlet swiftUIOrderedNumberParameters: [String: OrderedNumberParameters] = [\(ordered.isEmpty ? ":" : ordered.joined(separator: ", "))]\n"
+    let excluded = excludedValueMembers.keys.sorted().map { "\"\($0)\": \"\(excludedValueMembers[$0] ?? "")\"" }
+    output += "\nlet swiftUIExcludedValueMembers: [String: String] = [\(excluded.isEmpty ? ":" : excluded.joined(separator: ", "))]\n"
     output += "\nlet swiftUIValueAvailability: [String: [String: SystemVersion]] = [\n"
     for type in values.keys.sorted() {
         let versions = (valueAvailability[type] ?? [:]).filter { values[type]?.contains($0.key) == true }
@@ -132,14 +140,17 @@ private func argumentExpression(_ parameter: APIParameter, index: Int, plottable
     case .doubleRange: accessor = "node.doubleRange(\(index))"
     case .viewBuilder: return "{ ChildViews(nodes: node.views(\(index)), tokens: tokens) }"
     case .viewValue: return "renderView(node.view(\(index)), tokens)"
-    case .colorArray: accessor = "node.colors(\(index), tokens)"
+    case .valueArray:
+        guard let type = parameter.valueType else { return nil }
+        accessor = "node.values(\(index), tokens, \(valueArgumentFunction(type)))"
     case .value:
         guard let type = parameter.valueType else { return nil }
         accessor = "\(valueArgumentFunction(type))(node.argumentValue(\(index)), tokens)"
     case .unsupportedConcrete, .unsupportedGeneric, .unsupportedBuilder, .unsupportedRange: return nil
     }
     if parameter.isOptional { return accessor }
-    let fallback = parameter.valueType.map { computedOnlyFallbacks[$0] ?? "\(valueFunction($0))(0, tokens)" } ?? zeroValue(parameter.kind)
+    let valueFallback = parameter.kind == .valueArray ? nil : parameter.valueType.map { computedOnlyFallbacks[$0] ?? "\(valueFunction($0))(0, tokens)" }
+    let fallback = valueFallback ?? zeroValue(parameter.kind)
     let isStyle = parameter.valueType == shapeStyleType || parameter.valueType == colorStyleType
     let defaultValue = parameter.defaultText.map { isStyle && $0.hasPrefix(".") ? "AnyShapeStyle(\($0))" : $0 }
     return "(\(accessor) ?? \(defaultValue ?? fallback))"
@@ -240,7 +251,7 @@ private func valueSwitch(
 }
 
 private let colorQualifier = "Color."
-private let computedOnlyFallbacks = ["Gradient": "Gradient(colors: [])"]
+private let computedOnlyFallbacks = ["Gradient": "Gradient(colors: [])", "GridItem": "GridItem()", "GridItem.Size": ".flexible()"]
 private let emptyImage = "Image(size: CGSize(width: 0, height: 0)) { _ in }"
 
 private func zeroValue(_ kind: ParameterKind) -> String {
@@ -253,7 +264,7 @@ private func zeroValue(_ kind: ParameterKind) -> String {
     case .stringBinding: "Binding.constant(\"\")"
     case .intBinding: "Binding.constant(0)"
     case .doubleBinding: "Binding.constant(0.0)"
-    case .colorArray: "[]"
+    case .valueArray: "[]"
     case .intRange: "0...1"
     case .doubleRange: "0.0...1.0"
     default: "0"
