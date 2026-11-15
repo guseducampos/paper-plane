@@ -58,7 +58,7 @@ public enum APIResult: String, Sendable {
     case value
 }
 
-public struct SystemVersion: Sendable, Hashable, Comparable {
+public struct APIVersion: Sendable, Hashable, Comparable {
     public let major: Int
     public let minor: Int
 
@@ -67,12 +67,12 @@ public struct SystemVersion: Sendable, Hashable, Comparable {
         self.minor = minor
     }
 
-    public static func < (first: SystemVersion, second: SystemVersion) -> Bool {
+    public static func < (first: APIVersion, second: APIVersion) -> Bool {
         (first.major, first.minor) < (second.major, second.minor)
     }
 }
 
-public let minimumSystemVersion = SystemVersion(26, 0)
+public let minimumAPIVersion = APIVersion(26, 0)
 
 public struct APIEntry: Sendable, Equatable {
     public let owner: String
@@ -86,7 +86,7 @@ public struct APIEntry: Sendable, Equatable {
     public var hasReceiver = false
     public var isStaticMember = false
     public var isProperty = false
-    public var introduced: SystemVersion?
+    public var introduced: APIVersion?
 
     public init(owner: String, name: String, parameters: [APIParameter], result: APIResult, isDisfavored: Bool = false) {
         self.owner = owner
@@ -212,37 +212,42 @@ private func trimmed(_ node: some SyntaxProtocol) -> String {
     node.trimmedDescription
 }
 
+private let platformsThatDecide = ["*", "macOS", "anyAppleOS"]
+
 func isAvailable(_ attributes: AttributeListSyntax) -> Bool {
     for attribute in attributes {
         let text = trimmed(attribute).replacingOccurrences(of: " ", with: "")
         if text.hasPrefix("@_spi") { return false }
         guard text.hasPrefix("@available(") else { continue }
-        if text.hasPrefix("@available(*,deprecated") || text.hasPrefix("@available(*,unavailable") { return false }
-        if text.hasPrefix("@available(macOS,unavailable") || text.hasPrefix("@available(macOS,deprecated,") { return false }
-        if let range = text.range(of: "@available(macOS,") {
-            let details = text[range.upperBound...]
-            if let deprecated = details.range(of: "deprecated:"),
-               !details[deprecated.upperBound...].hasPrefix(softDeprecationVersion) {
-                return false
-            }
+        let details = text.dropFirst("@available(".count)
+        guard let platform = platformsThatDecide.first(where: { details.hasPrefix("\($0),") }) else { continue }
+        let terms = details.dropFirst(platform.count + 1).split(separator: ",")
+        if terms.contains(where: { $0 == "unavailable" || $0 == "deprecated" || $0.hasPrefix("unavailable)") || $0.hasPrefix("deprecated)") }) {
+            return false
+        }
+        if let deprecation = terms.first(where: { $0.hasPrefix("deprecated:") }),
+           !deprecation.dropFirst("deprecated:".count).hasPrefix(softDeprecationVersion) {
+            return false
         }
     }
     return true
 }
 
-private func version(_ text: Substring) -> SystemVersion? {
+private func version(_ text: Substring) -> APIVersion? {
     let parts = text.prefix { $0.isNumber || $0 == "." }.split(separator: ".").compactMap { Int($0) }
     guard let major = parts.first else { return nil }
-    return SystemVersion(major, parts.dropFirst().first ?? 0)
+    return APIVersion(major, parts.dropFirst().first ?? 0)
 }
 
-private func statedVersion(_ attributes: AttributeListSyntax) -> SystemVersion? {
-    var newest: SystemVersion?
+private func statedVersion(_ attributes: AttributeListSyntax) -> APIVersion? {
+    var newest: APIVersion?
     for attribute in attributes {
         let text = trimmed(attribute).replacingOccurrences(of: " ", with: "")
         guard text.hasPrefix("@available(") else { continue }
-        var found: SystemVersion?
-        if let range = text.range(of: "anyAppleOS") {
+        var found: APIVersion?
+        if let range = text.range(of: "anyAppleOS,") {
+            found = text[range.upperBound...].range(of: "introduced:").flatMap { version(text[$0.upperBound...]) }
+        } else if let range = text.range(of: "anyAppleOS") {
             found = version(text[range.upperBound...])
         } else if let range = text.range(of: "@available(macOS,") {
             found = text[range.upperBound...].range(of: "introduced:").flatMap { version(text[$0.upperBound...]) }
@@ -256,8 +261,8 @@ private func statedVersion(_ attributes: AttributeListSyntax) -> SystemVersion? 
     return newest
 }
 
-func introducedAfterTheMinimum(_ node: some SyntaxProtocol) -> SystemVersion? {
-    var newest: SystemVersion?
+func introducedAfterTheMinimum(_ node: some SyntaxProtocol) -> APIVersion? {
+    var newest: APIVersion?
     var current: Syntax? = Syntax(node)
     while let syntax = current {
         if let stated = syntax.asProtocol(WithAttributesSyntax.self).flatMap({ statedVersion($0.attributes) }),
@@ -266,10 +271,10 @@ func introducedAfterTheMinimum(_ node: some SyntaxProtocol) -> SystemVersion? {
         }
         current = syntax.parent
     }
-    return newest.flatMap { $0 > minimumSystemVersion ? $0 : nil }
+    return newest.flatMap { $0 > minimumAPIVersion ? $0 : nil }
 }
 
-func newer(_ first: SystemVersion?, _ second: SystemVersion?) -> SystemVersion? {
+func newer(_ first: APIVersion?, _ second: APIVersion?) -> APIVersion? {
     guard let first else { return second }
     guard let second else { return first }
     return max(first, second)
@@ -508,8 +513,8 @@ public struct InterfaceReader {
     private var insettableShapeProtocols: Set<String> = ["InsettableShape"]
     private var declaredValues: [String: Set<String>] = [:]
     private var ambiguousShapeStyles: Set<String> = []
-    public private(set) var valueAvailability: [String: [String: SystemVersion]] = [:]
-    public private(set) var typeAvailability: [String: SystemVersion] = [:]
+    public private(set) var valueAvailability: [String: [String: APIVersion]] = [:]
+    public private(set) var typeAvailability: [String: APIVersion] = [:]
 
     public init() {}
 
@@ -1068,7 +1073,7 @@ public struct InterfaceReader {
             .filter { !crashesTheHost($0) && hasBridgeableStyles($0) }
             .filter { callableNames.contains("\($0.owner).\($0.name)") }
             .filter { entry in !excludedModifierPrefixes.contains { entry.owner == "View" && entry.name.hasPrefix($0) } }
-            .sorted { $0.signature < $1.signature }
+            .sorted { ($0.signature, $0.introduced ?? minimumAPIVersion) < ($1.signature, $1.introduced ?? minimumAPIVersion) }
             .filter { seen.insert($0.signature).inserted }
     }
 }

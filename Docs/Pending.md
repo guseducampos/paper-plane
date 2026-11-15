@@ -12,6 +12,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 - Most callable generated APIs have no rendered program.
 - The bridge's availability checks use one version number for macOS and iOS. An API introduced at different numbers on the two would need both recorded before an iOS host builds.
+- An API newer than the system that is reached only inside an overload probe, such as a newer `Color` or `Font` method, would be rejected with the call's generic message, because probes discard diagnostics. No such API exists in the macOS 27.2 SDK.
 - A value or enum case newer than the system is rejected, but `swiftUIValues` still lists it in the choices a diagnostic suggests.
 - `AnyView`'s effect on SwiftUI identity is untested below the root view.
 - Interactive tests cannot drag a `Slider` or click a `Stepper`, so number bindings are covered by engine tests of the write path and by rendered programs, not by `swiftc` comparisons after a step.

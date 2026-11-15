@@ -90,6 +90,14 @@ enum ConformanceLayout {
         return try JSONDecoder().decode([RejectedExpectation].self, from: data)
     }
 
+    static func runsOnThisSystem(_ program: URL) -> Bool {
+        guard let folder = program.pathComponents.first(where: { $0.hasPrefix("System-") }) else { return true }
+        let parts = folder.dropFirst("System-".count).split(separator: ".").compactMap { Int($0) }
+        guard parts.count == 2 else { return true }
+        let system = ProcessInfo.processInfo.operatingSystemVersion
+        return (system.majorVersion, system.minorVersion) >= (parts[0], parts[1])
+    }
+
     static func programs(under directory: URL) -> [ConformanceProgram] {
         let resolvedRoot = conformanceRoot.resolvingSymlinksInPath()
         let options: FileManager.DirectoryEnumerationOptions = [.skipsHiddenFiles]
@@ -102,7 +110,7 @@ enum ConformanceLayout {
         }
         var found: [ConformanceProgram] = []
         while let next = enumerator.nextObject() {
-            guard let url = next as? URL, url.pathExtension == "swift" else { continue }
+            guard let url = next as? URL, url.pathExtension == "swift", runsOnThisSystem(url) else { continue }
             let resolved = url.resolvingSymlinksInPath()
             let relativePath = String(resolved.path.dropFirst(resolvedRoot.path.count + 1))
             found.append(ConformanceProgram(relativePath: relativePath, url: resolved))
@@ -667,7 +675,16 @@ private func nested(_ name: String, _ depth: Int) -> String {
 
 private let extremeDrawLimit = Duration.seconds(3)
 
-private let extremeViewExpressions: [String] = [
+private let extremeViewsSinceSystem27_1: [String] = [
+    String(repeating: "ArrangementView { ", count: 45) + "Text(\"deep\")" + String(repeating: " } secondary: { Text(\"s\") }", count: 45),
+]
+
+private let hasSystem27_1: Bool = {
+    let system = ProcessInfo.processInfo.operatingSystemVersion
+    return (system.majorVersion, system.minorVersion) >= (27, 1)
+}()
+
+private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinceSystem27_1 : []) + [
     "Text(\"a\").frame(width: 1e9, height: 1e9)",
     "Text(\"a\").opacity(-1).padding(-100000)",
     "ScrollView { LazyVStack(spacing: 1e9) { Text(\"a\"); Text(\"b\") } }.contentMargins(1e9)",
@@ -751,7 +768,6 @@ private let extremeViewExpressions: [String] = [
     String(repeating: "Label { ", count: 45) + "Text(\"deep\")" + String(repeating: " } icon: { Image(systemName: \"star\") }", count: 45) + ".labelStyle(.iconOnly)",
     String(repeating: "List { Form { ", count: 30) + "Text(\"deep\")" + String(repeating: " } }", count: 30),
     String(repeating: "GlassEffectContainer { ", count: 45) + "Text(\"deep\").glassEffect()" + String(repeating: " }", count: 45),
-    String(repeating: "ArrangementView { ", count: 45) + "Text(\"deep\")" + String(repeating: " } secondary: { Text(\"s\") }", count: 45),
     "Toggle(\"t\", isOn: $on)" + String(repeating: ".toggleStyle(.switch)", count: 127),
     "Button(\"b\") { }" + String(repeating: ".buttonStyle(.bordered)", count: 127),
     "Gauge(value: 0.5) { Text(\"g\") }" + String(repeating: ".gaugeStyle(.linearCapacity)", count: 126),

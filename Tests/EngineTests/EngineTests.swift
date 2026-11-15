@@ -14,7 +14,15 @@ private func corpusPrograms(_ directory: String) -> [URL] {
     let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)
     return (enumerator?.compactMap { $0 as? URL } ?? [])
         .filter { $0.pathExtension == "swift" }
+        .filter { systemVersionNeeded(by: $0).map { $0 <= .current } ?? true }
         .sorted { $0.path < $1.path }
+}
+
+private func systemVersionNeeded(by program: URL) -> SystemVersion? {
+    guard let folder = program.pathComponents.first(where: { $0.hasPrefix("System-") }) else { return nil }
+    let parts = folder.dropFirst("System-".count).split(separator: ".").compactMap { Int($0) }
+    guard parts.count == 2 else { return nil }
+    return SystemVersion(parts[0], parts[1])
 }
 
 private func load(_ url: URL) throws -> String {
@@ -2852,9 +2860,8 @@ func anAPINewerThanTheSystemIsRejected(view: String) throws {
         return
     }
     #expect(diagnostics.count == 1)
-    #expect(diagnostics.first?.code == .unsupportedMember)
+    #expect(diagnostics.first?.code == .newerThanSystem)
     #expect(diagnostics.first?.line == 5)
-    #expect(diagnostics.first?.item.contains("needs system version 27.") == true)
     guard case .compiled = compileProgram(source: program, system: SystemVersion(27, 2)) else {
         Issue.record("expected system 27.2 to accept it")
         return

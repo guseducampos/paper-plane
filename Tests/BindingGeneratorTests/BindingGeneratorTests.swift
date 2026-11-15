@@ -62,6 +62,9 @@ private func sdkPath() -> String? {
 
 @Test(arguments: [
     "@available(macOS, unavailable)",
+    "@available(anyAppleOS, unavailable)",
+    "@available(anyAppleOS, deprecated: 27.0, message: \"m\")",
+    "@available(anyAppleOS, deprecated, message: \"m\")",
     "@available(*, deprecated)",
     "@available(macOS, introduced: 10.15, deprecated: 12.0)",
     "@available(macOS, deprecated, introduced: 10.15)",
@@ -83,6 +86,7 @@ func unavailableDeclarationsAreSkipped(attribute: String) {
     "@available(macOS, introduced: 26.0)",
     "@available(macOS 27.0, *)",
     "@available(anyAppleOS 27.1, *)",
+    "@available(anyAppleOS, introduced: 27.0, deprecated: 100000.0)",
     "@available(macOS, introduced: 11.0, deprecated: 100000.0)",
 ])
 func availableDeclarationsAreKept(attribute: String) {
@@ -428,12 +432,12 @@ func availableDeclarationsAreKept(attribute: String) {
     let versions = Dictionary(uniqueKeysWithValues: reader.entries.map { ("\($0.owner).\($0.name)", $0.introduced) })
     #expect(versions["View.side"] == .some(nil))
     #expect(versions["View.current"] == .some(nil))
-    #expect(versions["View.later"] == SystemVersion(26, 1))
-    #expect(versions["View.glow"] == SystemVersion(27, 1))
-    #expect(versions["View.grouped"] == SystemVersion(27, 0))
-    #expect(versions["Panel.init"] == SystemVersion(27, 2))
-    #expect(reader.valueAvailability["Side"] == ["modern": SystemVersion(27, 0)])
-    #expect(reader.typeAvailability["Glow"] == SystemVersion(27, 1))
+    #expect(versions["View.later"] == APIVersion(26, 1))
+    #expect(versions["View.glow"] == APIVersion(27, 1))
+    #expect(versions["View.grouped"] == APIVersion(27, 0))
+    #expect(versions["Panel.init"] == APIVersion(27, 2))
+    #expect(reader.valueAvailability["Side"] == ["modern": APIVersion(27, 0)])
+    #expect(reader.typeAvailability["Glow"] == APIVersion(27, 1))
 }
 
 @Test func theBridgeChecksAvailabilityForNewerDeclarations() {

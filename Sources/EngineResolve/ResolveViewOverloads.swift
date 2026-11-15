@@ -41,7 +41,7 @@ extension Resolver {
 
     private func unavailable(_ name: String, since introduced: SystemVersion, at: Int32) -> ResolveAbort {
         failure(
-            .unsupportedMember,
+            .newerThanSystem,
             at: at,
             item: "\(name), which needs system version \(introduced.major).\(introduced.minor) or later",
             alternative: "this system runs \(system.major).\(system.minor), so use an API it has"
@@ -158,7 +158,8 @@ extension Resolver {
     }
 
     func select(_ candidates: [ViewAPI], _ values: [ViewCallArgument], item: String, at: Int32) throws -> ViewAPI {
-        guard let api = bestMatch(candidates, values) else {
+        let onThisSystem = candidates.filter { $0.introduced.map { $0 <= system } ?? true }
+        guard let api = bestMatch(onThisSystem, values) ?? bestMatch(candidates, values) else {
             if let unknown = unknownStyle(candidates, values) {
                 throw failure(unknown.code, at: unknown.position, item: unknown.item, alternative: unknown.alternative)
             }

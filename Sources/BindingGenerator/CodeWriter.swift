@@ -6,24 +6,24 @@ private func kindCase(_ kind: ParameterKind) -> String {
     ".\(kind.rawValue)"
 }
 
-private func versionLiteral(_ version: SystemVersion) -> String {
+private func versionLiteral(_ version: APIVersion) -> String {
     "SystemVersion(\(version.major), \(version.minor))"
 }
 
-private func availabilityCondition(_ version: SystemVersion) -> String {
+private func availabilityCondition(_ version: APIVersion) -> String {
     "macOS \(version.major).\(version.minor), iOS \(version.major).\(version.minor), *"
 }
 
-private func availabilityAttribute(_ version: SystemVersion?) -> String {
+private func availabilityAttribute(_ version: APIVersion?) -> String {
     version.map { "@available(\(availabilityCondition($0)))\n" } ?? ""
 }
 
-private func isNewer(_ inner: SystemVersion?, than outer: SystemVersion?) -> Bool {
+private func isNewer(_ inner: APIVersion?, than outer: APIVersion?) -> Bool {
     guard let inner else { return false }
     return outer.map { inner > $0 } ?? true
 }
 
-private func returning(_ value: String, since version: SystemVersion?, within outer: SystemVersion? = nil, otherwise fallback: String) -> String {
+private func returning(_ value: String, since version: APIVersion?, within outer: APIVersion? = nil, otherwise fallback: String) -> String {
     guard let version, isNewer(version, than: outer) else { return "return \(value)" }
     return "if #available(\(availabilityCondition(version))) { return \(value) } else { return \(fallback) }"
 }
@@ -36,7 +36,7 @@ public func writeAPITable(
     values: [String: [String]] = [:],
     shapeStyleTypes: [String: String] = [:],
     shapeTypes: [String: Bool] = [:],
-    valueAvailability: [String: [String: SystemVersion]] = [:]
+    valueAvailability: [String: [String: APIVersion]] = [:]
 ) -> String {
     let members = viewMemberNames.map { "\"\($0)\"" }.joined(separator: ", ")
     let chartsMembers = chartsViewMemberNames.map { "\"\($0)\"" }.joined(separator: ", ")
@@ -65,7 +65,7 @@ public func writeAPITable(
     for type in values.keys.sorted() {
         let versions = (valueAvailability[type] ?? [:]).filter { values[type]?.contains($0.key) == true }
         guard !versions.isEmpty else { continue }
-        let pairs = versions.keys.sorted().map { "\"\(unescaped($0))\": \(versionLiteral(versions[$0] ?? minimumSystemVersion))" }
+        let pairs = versions.keys.sorted().map { "\"\(unescaped($0))\": \(versionLiteral(versions[$0] ?? minimumAPIVersion))" }
         output += "    \"\(type)\": [\(pairs.joined(separator: ", "))],\n"
     }
     output += "]\n\nlet swiftUIEntries: [ViewAPI] = [\n"
@@ -152,7 +152,7 @@ private func valueResultType(_ type: String) -> String {
     }
 }
 
-private func valueArgumentSwitch(_ type: String, hasStatics: Bool, computedType: String?, since introduced: SystemVersion?) -> String {
+private func valueArgumentSwitch(_ type: String, hasStatics: Bool, computedType: String?, since introduced: APIVersion?) -> String {
     var output = "\(availabilityAttribute(introduced))@MainActor\nfunc \(valueArgumentFunction(type))(_ argument: ViewArgument?, _ tokens: RenderContext) -> \(valueResultType(type))? {\n    switch argument {\n"
     if hasStatics {
         output += "    case .int(let id)?: return \(valueFunction(type))(id, tokens)\n"
@@ -191,8 +191,8 @@ private func valueSwitch(
     _ type: String,
     names: [String],
     shapeStyleTypes: [String: String],
-    since introduced: SystemVersion?,
-    nameVersions: [String: SystemVersion]
+    since introduced: APIVersion?,
+    nameVersions: [String: APIVersion]
 ) -> String {
     let isShapeStyle = type == shapeStyleType || type == colorStyleType
     let result = isShapeStyle ? "AnyShapeStyle" : type == shapeStyleColorType ? "Color" : type
@@ -308,7 +308,7 @@ private func chartContentBody(_ entry: APIEntry) -> String {
     return output + "    }"
 }
 
-private func styleSwitch(_ entry: APIEntry, styleValues: [String: [String]], valueAvailability: [String: [String: SystemVersion]]) -> String {
+private func styleSwitch(_ entry: APIEntry, styleValues: [String: [String]], valueAvailability: [String: [String: APIVersion]]) -> String {
     let firstIndex = entry.isInitializer ? 0 : 1
     guard let position = entry.parameters.firstIndex(where: { $0.kind == .styleValue }),
           let names = entry.parameters[position].valueType.flatMap({ styleValues[$0] }) else {
@@ -332,8 +332,8 @@ public func writeBridge(
     values: [String: [String]] = [:],
     shapeStyleTypes: [String: String] = [:],
     shapeTypes: [String: Bool] = [:],
-    valueAvailability: [String: [String: SystemVersion]] = [:],
-    typeAvailability: [String: SystemVersion] = [:]
+    valueAvailability: [String: [String: APIVersion]] = [:],
+    typeAvailability: [String: APIVersion] = [:]
 ) -> String {
     let callable = entries.enumerated().filter { $0.element.isCallable }
     let shapeInits = callable.filter { ($0.element.isInitializer || $0.element.isStaticMember) && shapeTypes[$0.element.owner] != nil }
