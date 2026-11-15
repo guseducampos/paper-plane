@@ -4318,5 +4318,23 @@
     "code": "unsupportedType",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "private-equality-operator.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "private-inequality-operator.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "binding-projection-named-like-a-binding-member.swift",
+    "code": "unsupportedMember",
+    "line": 14,
+    "swiftcAccepts": false
   }
 ]

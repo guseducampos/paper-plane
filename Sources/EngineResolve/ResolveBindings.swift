@@ -14,6 +14,9 @@ extension Resolver {
         if name == "wrappedValue" || name == "projectedValue" {
             throw failure(.unsupportedMember, at: at, item: "\(name) of a binding", alternative: "read the state by its name, or pass the binding itself")
         }
+        if name == "transaction" || name == "animation" {
+            throw failure(.unsupportedMember, at: at, item: "\(name) of a binding, which is Binding's own member and not a projection", alternative: supportedProjections)
+        }
         switch solver.shallow(value) {
         case .structure(let structure):
             if let index = structure.fields.firstIndex(where: { $0.name == name && !$0.isStateBox }) {

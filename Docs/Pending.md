@@ -77,6 +77,8 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 ## Valid Swift still refused
 
+- A `private` or `fileprivate` `==` or `!=` in a type, which Swift uses only where it is visible, and `==` declared in an enum without payloads.
+- `.constant` with an integer expression that is not a bare literal, such as `Stepper("S", value: .constant(-7))`, which ties between the `Int` and `Double` entries.
 - A `static let` without a type annotation that reads a later unannotated `static let`, and `static var` or closure-typed `static let` in a `View` struct, which Swift allows because the struct is main-actor isolated.
 - `var body: Text` and other concrete body types, `Text` as a chart label or a `TextField` prompt, `Text + Text`, and `Text` methods on a value that is not written from `Text(...)` inside a SwiftUI call's arguments.
 - One-sided range patterns, such as `case 90...:` and `case ..<0:`, and range patterns over strings, such as `case "0"..."9":`, which the calculator in the census uses.

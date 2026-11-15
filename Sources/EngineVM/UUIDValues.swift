@@ -1,4 +1,5 @@
 import EngineBytecode
+import Foundation
 
 extension Machine {
     @inline(never)
@@ -68,35 +69,14 @@ private func appendHex(_ value: UInt64, into bytes: inout [UInt8], dashesAfter b
     }
 }
 
-private let dashPositions: Set<Int> = [8, 13, 18, 23]
-
 func parsedUUID(_ text: String) -> (high: Int, low: Int)? {
-    let bytes = Array(text.utf8.prefix { $0 != 0 })
-    guard bytes.count == 36 else { return nil }
-    var high: UInt64 = 0
-    var low: UInt64 = 0
-    var digits = 0
-    for (index, byte) in bytes.enumerated() {
-        if dashPositions.contains(index) {
-            guard byte == UInt8(ascii: "-") else { return nil }
-            continue
-        }
-        guard let nibble = hexValue(byte) else { return nil }
-        if digits < 16 {
-            high = high << 4 | UInt64(nibble)
-        } else {
-            low = low << 4 | UInt64(nibble)
-        }
-        digits += 1
+    guard let value = UUID(uuidString: text) else { return nil }
+    let (high, low) = withUnsafeBytes(of: value.uuid) { bytes in
+        (bigEndianWord(bytes[0..<8]), bigEndianWord(bytes[8..<16]))
     }
     return (Int(bitPattern: UInt(high)), Int(bitPattern: UInt(low)))
 }
 
-private func hexValue(_ byte: UInt8) -> UInt8? {
-    switch byte {
-    case UInt8(ascii: "0")...UInt8(ascii: "9"): byte - UInt8(ascii: "0")
-    case UInt8(ascii: "a")...UInt8(ascii: "f"): byte - UInt8(ascii: "a") + 10
-    case UInt8(ascii: "A")...UInt8(ascii: "F"): byte - UInt8(ascii: "A") + 10
-    default: nil
-    }
+private func bigEndianWord(_ bytes: Slice<UnsafeRawBufferPointer>) -> UInt64 {
+    bytes.reduce(0) { $0 << 8 | UInt64($1) }
 }
