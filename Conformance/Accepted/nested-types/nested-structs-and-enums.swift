@@ -84,3 +84,20 @@ for screen in screens {
 }
 let modes: [Screen.Mode] = [.read, .edit]
 print(modes.count)
+
+extension Weather {
+    func kindName() -> String {
+        let kind: Kind = current.kind
+        return kind.rawValue
+    }
+}
+
+extension Weather.Hourly {
+    var low: Double { temperatures.min() ?? 0 }
+
+    static func flat(_ value: Double) -> Self {
+        Self(temperatures: [value, value])
+    }
+}
+
+print(weather.kindName(), weather.hourly.low, Weather.Hourly.flat(4).peak)

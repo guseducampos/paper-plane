@@ -129,6 +129,14 @@ final class ModuleCompiler {
         }
     }
 
+    func typeName(of type: TypeRef) -> String {
+        switch resolved.resolved(type) {
+        case .structure(let declaration): declaration.name
+        case .enumeration(let declaration): declaration.name
+        default: "these"
+        }
+    }
+
     func captureLayout(rawSources: [UInt16], refSources: [UInt16]) -> Int {
         captureLayouts.append(CaptureLayout(rawSources: rawSources, refSources: refSources))
         return captureLayouts.count - 1

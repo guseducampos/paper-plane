@@ -11,35 +11,31 @@ extension Resolver {
     func checkEquality(_ comparison: Expr, operatorName: String, at position: Int32) {
         guard case .comparison(_, let lhs, let rhs) = comparison.kind, !solver.isPoisoned(lhs.type) else { return }
         let type = solver.shallow(lhs.type)
-        do {
-            if let custom = customOperator(operatorName, on: type) {
-                comparison.kind = .call(custom, [lhs, rhs])
-                return
-            }
-            try prepareEquality(of: type, operatorName: operatorName)
-        } catch let problem as EqualityProblem {
+        if let custom = customOperator(operatorName, on: type) {
+            comparison.kind = .call(custom, [lhs, rhs])
+            return
+        }
+        if let problem = equalityProblem(of: type, operatorName: operatorName) {
             report(problem.code, at: position, item: problem.item, alternative: problem.alternative)
-        } catch {}
+        }
     }
 
     func equalityProblem(of type: TypeRef, operatorName: String) -> EqualityProblem? {
         guard !solver.isPoisoned(type) else { return nil }
-        do {
+        do throws(EqualityProblem) {
             try prepareEquality(of: type, operatorName: operatorName)
             return nil
-        } catch let problem as EqualityProblem {
-            return problem
         } catch {
-            return nil
+            return error
         }
     }
 
-    private func prepareEquality(of type: TypeRef, operatorName: String) throws {
+    private func prepareEquality(of type: TypeRef, operatorName: String) throws(EqualityProblem) {
         var visited: Set<ObjectIdentifier> = []
         try prepareEquality(of: type, operatorName: operatorName, visited: &visited)
     }
 
-    private func prepareEquality(of type: TypeRef, operatorName: String, visited: inout Set<ObjectIdentifier>) throws {
+    private func prepareEquality(of type: TypeRef, operatorName: String, visited: inout Set<ObjectIdentifier>) throws(EqualityProblem) {
         switch solver.shallow(type) {
         case .int, .double, .bool, .string, .uuid:
             return
@@ -71,9 +67,8 @@ extension Resolver {
         }
     }
 
-    private func prepareNominalEquality(_ type: TypeRef, name: String, operatorName: String, visited: inout Set<ObjectIdentifier>) throws {
-        let identifier = nominalIdentifier(type)
-        guard visited.insert(identifier).inserted else { return }
+    private func prepareNominalEquality(_ type: TypeRef, name: String, operatorName: String, visited: inout Set<ObjectIdentifier>) throws(EqualityProblem) {
+        guard let identifier = nominalIdentity(type), visited.insert(identifier).inserted else { return }
         guard equatableDeclarations[identifier] != nil else {
             throw EqualityProblem(
                 code: .typeMismatch,
@@ -90,14 +85,6 @@ extension Resolver {
         }
         if equalityFunction(of: type) == nil {
             setEquality(synthesizedEquality(of: type), of: type)
-        }
-    }
-
-    private func nominalIdentifier(_ type: TypeRef) -> ObjectIdentifier {
-        switch type {
-        case .structure(let structure): ObjectIdentifier(structure)
-        case .enumeration(let enumeration): ObjectIdentifier(enumeration)
-        default: ObjectIdentifier(StructDecl.self)
         }
     }
 
@@ -160,7 +147,7 @@ extension Resolver {
     }
 
     private func synthesizedEquality(of type: TypeRef) -> FunctionDecl {
-        let position = equatableDeclarations[nominalIdentifier(type)]?.position ?? 0
+        let position = nominalIdentity(type).flatMap { equatableDeclarations[$0]?.position } ?? 0
         let function = FunctionDecl(name: "==", position: position)
         let lhs = Variable(name: "lhs", isMutable: false, type: type, owner: function)
         let rhs = Variable(name: "rhs", isMutable: false, type: type, owner: function)
