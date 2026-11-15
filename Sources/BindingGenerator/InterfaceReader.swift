@@ -299,7 +299,7 @@ public let computedOnlyValueTypes: Set<String> = ["Gradient", "GridItem", "GridI
 public let shapeProtocols: Set<String> = ["Shape", "InsettableShape"]
 private let shapeViewResults = ["_ShapeView<", "StrokeShapeView<", "StrokeBorderShapeView<"]
 private let shapeStyleRequirementPrefix = "whereSelf=="
-private let actionOwner = "Button"
+private let actionAPIs: Set<String> = ["Button.init", "View.onTapGesture", "View.onLongPressGesture", "View.onSubmit"]
 private let imageOwner = "Image"
 
 private func concreteResult(of owner: String) -> APIResult {
@@ -993,9 +993,9 @@ public struct InterfaceReader {
         }
     }
 
-    private func limitingControls(_ parameters: [APIParameter], owner: String) -> [APIParameter] {
+    private func limitingControls(_ parameters: [APIParameter], owner: String, name: String) -> [APIParameter] {
         parameters.map { parameter in
-            let isAllowedAction = parameter.kind == .action && owner == actionOwner
+            let isAllowedAction = parameter.kind == .action && actionAPIs.contains("\(owner).\(name)")
             let isAllowedBinding = bindingOwners[owner]?.contains(parameter.kind) == true
             guard parameter.kind.isControl, !isAllowedAction, !isAllowedBinding else { return parameter }
             return APIParameter(
@@ -1140,7 +1140,7 @@ public struct InterfaceReader {
                 APIEntry(
                     owner: owner,
                     name: "init",
-                    parameters: limitingControls(parameters(node.signature.parameterClause, context: local, substitutions: substitutions), owner: owner),
+                    parameters: limitingControls(parameters(node.signature.parameterClause, context: local, substitutions: substitutions), owner: owner, name: "init"),
                     result: result,
                     isDisfavored: isDisfavored(node.attributes)
                 )
@@ -1176,7 +1176,8 @@ public struct InterfaceReader {
                     name: name,
                     parameters: limitingControls(
                         parameters(node.signature.parameterClause, context: local, substitutions: substitutions, takesViews: owner == "View"),
-                        owner: owner
+                        owner: owner,
+                        name: name
                     ),
                     result: apiResult,
                     isDisfavored: isDisfavored(node.attributes)

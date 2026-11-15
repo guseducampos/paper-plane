@@ -1242,12 +1242,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "action-on-a-tap-gesture.swift",
-    "code": "unsupportedMember",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
     "file": "state-default-names-a-member.swift",
     "code": "unknownName",
     "line": 6,
@@ -4474,5 +4468,53 @@
     "code": "unsupportedType",
     "line": 8,
     "swiftcAccepts": false
+  },
+  {
+    "file": "drag-gesture.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "simultaneous-gesture.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "high-priority-gesture.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "magnification-gesture.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "gesture-state.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "tap-gesture-with-a-location.swift",
+    "code": "unsupportedMember",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "long-press-with-pressing-changes.swift",
+    "code": "unsupportedMember",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "menu-with-a-primary-action.swift",
+    "code": "unsupportedMember",
+    "line": 9,
+    "swiftcAccepts": true
   }
 ]

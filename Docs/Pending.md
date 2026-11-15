@@ -124,7 +124,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - `ForEach` with `$0`, with ids other than `Int`, `String`, `UUID` or a case of an enum without payloads, over a non-literal range without `id:`, and `onDelete` or `onMove`.
 - Printing, comparing or interpolating a SwiftUI value such as a `Color`, `Font` or `HorizontalAlignment`, `Color?` and other optional values as view arguments, and `ForEach` over `[Color]` by `\.self`.
 - Interpolating an enum or struct value into `Text`, as in `Text("\(plan)")`, because the engine cannot describe those types yet.
-- `onTapGesture`, `onLongPressGesture`, `onSubmit`, `Menu(primaryAction:)` and other non-`Button` actions, until each has an interactive program.
+- `Menu(primaryAction:)` and other actions besides `Button`, `onTapGesture`, `onLongPressGesture` and `onSubmit`, until each has an interactive program, a tap gesture whose closure takes the location, and `onLongPressGesture` with `onPressingChanged:`.
 - `@State var value = seed` where the default reads a top-level variable.
 - `insert(contentsOf:at:)`, `removeSubrange`, `removeAll(keepingCapacity:)` and other array mutations not listed in `EngineResolve`'s README, and `removeAll(where:)` or `sort` on a subscripted array such as `grid[0]`. `removeFirst()` on an empty array traps with Swift's index out of range message instead of its own.
 - Tuples beyond `enumerated()` pairs, and printing a pair. On an `enumerated()` sequence itself, `count`, `first`, `isEmpty`, `indices`, `firstIndex` and subscripts, which Swift 6.2 adds on newer systems; wrap it in `Array(...)` first.

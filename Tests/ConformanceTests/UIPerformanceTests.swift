@@ -123,6 +123,9 @@ func stepsJSON(_ steps: [InteractionStep]) -> String {
         case .press(let index): "\(index)"
         case .toggle(let index, let value): "{\"toggle\": \(index), \"to\": \(value)}"
         case .type(let index, let text): "{\"type\": \(index), \"text\": \(jsonString(text))}"
+        case .doubleClick(let index): "{\"doubleClick\": \(index)}"
+        case .hold(let index, let seconds): "{\"hold\": \(index), \"seconds\": \(seconds)}"
+        case .submit(let index): "{\"submit\": \(index)}"
         }
     }.joined(separator: ", ") + "]"
 }

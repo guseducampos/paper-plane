@@ -9,7 +9,7 @@ Hosts a running program in a live window for tests and `dui`, the way a host app
 - `LiveProgram.measure(_:)`: sends one real step and returns an `InteractionTiming`. `total` runs from the event that triggers the program until the new frame is drawn. `longestStall` is the longest time the main thread went without returning to the run loop, which is what a person sees as a freeze.
 - `timeSteps(of:steps:report:)`: shows a program, times its first frame and each step, and reports one line per measure in the same format as a `swiftc` timing build. It fails if a step finds no control, leaves the view unchanged, or the session leaks. `dui time` runs it in its own process.
 - `EngineControls`: finds the control a step means, by position in the tree.
-- `InteractionStep` decoding from the JSON form that `interactions.json` uses.
+- `InteractionStep` decoding from the JSON form that `interactions.json` uses. A double click, a held press and a submit find their control the same way as a press, a press and typing do.
 
 ## How it works
 

@@ -171,6 +171,7 @@ public final class ProgramModel: ObservableObject {
     private var pendingEvents: [ProgramEvent] = []
     private var pendingWrites: [Int: (value: ViewArgument, sequence: Int)] = [:]
     private var writeSequence = 0
+    private var isDraining = false
 
     public init(node: ViewNode?, handle: @escaping @MainActor ([ProgramEvent]) async -> ViewNode?) {
         self.node = node
@@ -179,8 +180,8 @@ public final class ProgramModel: ObservableObject {
 
     public func perform(_ action: Int) {
         pendingEvents.append(.action(action))
-        guard isIdle else { return }
         isIdle = false
+        guard !isDraining else { return }
         drainStartingNow()
     }
 
@@ -222,6 +223,9 @@ public final class ProgramModel: ObservableObject {
     }
 
     private func drain() async {
+        guard !isDraining else { return }
+        isDraining = true
+        defer { isDraining = false }
         while !pendingEvents.isEmpty {
             let batch = pendingEvents
             let lastSequenceInBatch = writeSequence

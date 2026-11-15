@@ -700,5 +700,69 @@
       0,
       1
     ]
+  },
+  {
+    "file": "tap-gestures-on-views.swift",
+    "steps": [
+      0,
+      0,
+      {
+        "doubleClick": 1
+      }
+    ]
+  },
+  {
+    "file": "long-press-gestures.swift",
+    "steps": [
+      {
+        "hold": 0,
+        "seconds": 0.8
+      },
+      {
+        "hold": 1,
+        "seconds": 0.5
+      },
+      {
+        "hold": 0,
+        "seconds": 0.8
+      }
+    ]
+  },
+  {
+    "file": "submit-text-fields.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "hi"
+      },
+      {
+        "submit": 0
+      },
+      {
+        "type": 1,
+        "text": "Ada"
+      },
+      {
+        "submit": 1
+      }
+    ]
+  },
+  {
+    "file": "tap-gestures-disabled-or-not-hit-tested.swift",
+    "steps": [
+      0,
+      1,
+      2,
+      0,
+      1
+    ]
+  },
+  {
+    "file": "tap-gestures-in-rows.swift",
+    "steps": [
+      0,
+      2,
+      3
+    ]
   }
 ]

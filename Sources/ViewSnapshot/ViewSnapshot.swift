@@ -135,8 +135,26 @@ final class RecordedSlot {
 
 public enum InteractionStep: Sendable, Equatable {
     case press(Int)
+    case doubleClick(Int)
+    case hold(Int, seconds: Double)
     case toggle(Int, to: Bool)
     case type(Int, text: String)
+    case submit(Int)
+
+    public var controlKind: ControlKind {
+        switch self {
+        case .press, .doubleClick, .hold: .action
+        case .toggle, .type, .submit: .binding
+        }
+    }
+
+    public var controlNumber: Int {
+        switch self {
+        case .press(let number), .doubleClick(let number), .hold(let number, _), .toggle(let number, _), .type(let number, _),
+             .submit(let number):
+            number
+        }
+    }
 }
 
 public struct RecordingButton<Label: View>: View {
@@ -233,6 +251,33 @@ extension RecordingTextField where Label == Text {
     }
 }
 
+extension View {
+    public func recordingOnTapGesture(count: Int = 1, perform action: @escaping () -> Void) -> some View {
+        RecordedControl(kind: .action, content: onTapGesture(count: count, perform: action))
+    }
+
+    public func recordingOnLongPressGesture(
+        minimumDuration: Double = 0.5,
+        maximumDistance: CGFloat = 10,
+        perform action: @escaping () -> Void
+    ) -> some View {
+        RecordedControl(kind: .action, content: onLongPressGesture(minimumDuration: minimumDuration, maximumDistance: maximumDistance, perform: action))
+    }
+
+    public func recordingOnSubmit(of triggers: SubmitTriggers = .text, _ action: @escaping () -> Void) -> some View {
+        RecordedControl(kind: .action, content: onSubmit(of: triggers, action))
+    }
+}
+
+public func withRecordingGestures(_ source: String) -> String {
+    var result = source
+    for name in ["onTapGesture", "onLongPressGesture", "onSubmit"] {
+        let recording = "recordingO" + name.dropFirst()
+        result = result.replacingOccurrences(of: "\\.\(name)\\b", with: ".\(recording)", options: .regularExpression)
+    }
+    return result
+}
+
 private struct RecordedControl: View {
     let content: AnyView
     @State private var slot: RecordedSlot
@@ -258,6 +303,7 @@ public struct InteractionTiming: Sendable {
 private let settledTicks = 2
 private let toggleBoxInset: CGFloat = 7
 private let deleteKeyCode: UInt16 = 51
+private let returnKeyCode: UInt16 = 36
 
 @MainActor
 public final class LiveSnapshot {
@@ -267,19 +313,21 @@ public final class LiveSnapshot {
     private let locate: (InteractionStep, ControlFrames) -> CGRect?
     public private(set) var firstDraw: Duration = .zero
 
-    public convenience init(_ view: some View) {
-        self.init(view) { step, frames in
-            switch step {
-            case .press(let number): frames.frames[ControlKey(kind: .action, number: number)]
-            case .toggle(let number, _), .type(let number, _): frames.frames[ControlKey(kind: .binding, number: number)]
-            }
+    public convenience init(_ view: some View, animates: Bool = false) {
+        self.init(view, animates: animates) { step, frames in
+            frames.frames[ControlKey(kind: step.controlKind, number: step.controlNumber)]
         }
     }
 
-    public init(_ view: some View, locate: @escaping (InteractionStep, ControlFrames) -> CGRect?) {
+    public init(_ view: some View, animates: Bool = false, locate: @escaping (InteractionStep, ControlFrames) -> CGRect?) {
         let application = NSApplication.shared
         application.setActivationPolicy(.accessory)
         let framed = view
+            .transaction { transaction in
+                guard !animates else { return }
+                transaction.animation = nil
+                transaction.disablesAnimations = true
+            }
             .environment(\.controlFrames, frames)
             .environment(\.colorScheme, .light)
             .background(Color.white)
@@ -310,13 +358,26 @@ public final class LiveSnapshot {
     public func begin(_ step: InteractionStep) -> ContinuousClock.Instant? {
         settle()
         guard let frame = locate(step, frames) else { return nil }
+        let center = CGPoint(x: frame.midX, y: frame.midY)
         switch step {
         case .press:
-            return click(at: CGPoint(x: frame.midX, y: frame.midY))
+            return click(at: center)
+        case .doubleClick:
+            click(at: center)
+            return click(at: center, count: 2)
+        case .hold(_, let seconds):
+            return click(at: center, holding: seconds)
         case .toggle:
             return click(at: CGPoint(x: frame.minX + toggleBoxInset, y: frame.midY))
+        case .submit:
+            click(at: center)
+            settle()
+            guard window.firstResponder is NSTextView else { return nil }
+            let start = ContinuousClock.now
+            press(key: "\r", code: returnKeyCode)
+            return start
         case .type(_, let text):
-            click(at: CGPoint(x: frame.midX, y: frame.midY))
+            click(at: center)
             settle()
             guard let editor = window.firstResponder as? NSTextView else { return nil }
             editor.isAutomaticSpellingCorrectionEnabled = false
@@ -373,11 +434,15 @@ public final class LiveSnapshot {
     }
 
     @discardableResult
-    private func click(at point: CGPoint) -> ContinuousClock.Instant {
+    private func click(at point: CGPoint, count: Int = 1, holding seconds: Double = 0) -> ContinuousClock.Instant {
         let location = host.convert(NSPoint(x: point.x, y: point.y), to: nil)
         var lastSent = ContinuousClock.now
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            settle()
+            if type == .leftMouseUp, seconds > 0 {
+                RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds))
+            } else if count == 1 {
+                settle()
+            }
             lastSent = .now
             guard let event = NSEvent.mouseEvent(
                 with: type,
@@ -387,7 +452,7 @@ public final class LiveSnapshot {
                 windowNumber: window.windowNumber,
                 context: nil,
                 eventNumber: 0,
-                clickCount: 1,
+                clickCount: count,
                 pressure: 1
             ) else { continue }
             window.sendEvent(event)

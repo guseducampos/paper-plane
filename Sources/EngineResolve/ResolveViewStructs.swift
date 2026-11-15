@@ -5,6 +5,10 @@ import SwiftSyntax
 
 private let rootViewName = "ContentView"
 
+let pendingPropertyWrapperAlternatives: [String: String] = [
+    "@GestureState": "the engine supports onTapGesture and onLongPressGesture with @State, and a Slider for dragging a value",
+]
+
 extension Resolver {
     func findSwiftUIImport(in tree: SourceFileSyntax) {
         let imported = tree.statements.compactMap { item -> String? in

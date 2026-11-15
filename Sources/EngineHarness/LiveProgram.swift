@@ -69,12 +69,12 @@ public final class LiveProgram {
 public enum EngineControls {
     public static func key(for step: InteractionStep, in node: ViewNode) -> ControlKey? {
         switch step {
-        case .press(let position):
+        case .press(let position), .doubleClick(let position), .hold(let position, _):
             return actionID(at: position, in: node).map { ControlKey(kind: .action, number: $0) }
         case .toggle(let position, _):
             guard let binding = binding(at: position, in: node), binding.isBool, binding.isUnique else { return nil }
             return ControlKey(kind: .binding, number: binding.id)
-        case .type(let position, _):
+        case .type(let position, _), .submit(let position):
             guard let binding = binding(at: position, in: node), !binding.isBool, binding.isUnique else { return nil }
             return ControlKey(kind: .binding, number: binding.id)
         }
@@ -145,6 +145,10 @@ extension InteractionStep: Decodable {
         case to
         case type
         case text
+        case doubleClick
+        case hold
+        case seconds
+        case submit
     }
 
     public init(from decoder: any Decoder) throws {
@@ -155,6 +159,12 @@ extension InteractionStep: Decodable {
         let container = try decoder.container(keyedBy: Keys.self)
         if let index = try container.decodeIfPresent(Int.self, forKey: .toggle) {
             self = .toggle(index, to: try container.decode(Bool.self, forKey: .to))
+        } else if let index = try container.decodeIfPresent(Int.self, forKey: .doubleClick) {
+            self = .doubleClick(index)
+        } else if let index = try container.decodeIfPresent(Int.self, forKey: .hold) {
+            self = .hold(index, seconds: try container.decode(Double.self, forKey: .seconds))
+        } else if let index = try container.decodeIfPresent(Int.self, forKey: .submit) {
+            self = .submit(index)
         } else {
             self = .type(try container.decode(Int.self, forKey: .type), text: try container.decode(String.self, forKey: .text))
         }

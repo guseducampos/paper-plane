@@ -175,7 +175,8 @@ extension Resolver {
             return
         }
         if !node.attributes.isEmpty, !isViewBuilderHelper(node, in: structure) {
-            report(.unsupportedSyntax, at: position(of: node), item: "attribute \(text(of: node.attributes))")
+            let attribute = text(of: node.attributes)
+            report(.unsupportedSyntax, at: position(of: node), item: "attribute \(attribute)", alternative: pendingPropertyWrapperAlternatives[attribute])
         }
         for binding in node.bindings where binding.accessorBlock == nil {
             guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self) else {

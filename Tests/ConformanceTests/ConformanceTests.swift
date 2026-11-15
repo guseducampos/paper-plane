@@ -25,6 +25,9 @@ extension InteractionStep {
     var swiftLiteral: String {
         switch self {
         case .press(let index): ".press(\(index))"
+        case .doubleClick(let index): ".doubleClick(\(index))"
+        case .hold(let index, let seconds): ".hold(\(index), seconds: \(seconds))"
+        case .submit(let index): ".submit(\(index))"
         case .toggle(let index, let value): ".toggle(\(index), to: \(value))"
         case .type(let index, let text): ".type(\(index), text: \(text.debugDescription))"
         }
@@ -360,11 +363,11 @@ enum NativeCompiler {
     }
 
     static func compiledInteractive(source: String, steps: [InteractionStep]) async throws -> URL {
-        try await compiledWithSnapshots(source: source + interactiveDriver(steps: steps), flavor: "interactive")
+        try await compiledWithSnapshots(source: withRecordingGestures(source) + interactiveDriver(steps: steps), flavor: "interactive")
     }
 
     static func compiledTimed(source: String, steps: [InteractionStep]) async throws -> URL {
-        try await compiledWithSnapshots(source: source + timingDriver(steps: steps), flavor: "timed")
+        try await compiledWithSnapshots(source: withRecordingGestures(source) + timingDriver(steps: steps), flavor: "timed")
     }
 
     private static func compiledWithSnapshots(source compiledSource: String, flavor: String) async throws -> URL {
@@ -662,6 +665,16 @@ private func savedMismatch(_ program: ConformanceProgram, native: Data, engine: 
     return folder.path
 }
 
+private func savedInteractiveMismatch(_ file: String, step: Int, native: Data?, engine: Data?) -> String {
+    guard let native, let engine, native != engine else { return "" }
+    let folder = ConformanceLayout.repositoryRoot.appending(path: ".build/rendered-failures")
+    let name = "Interactive-" + file.replacingOccurrences(of: ".swift", with: "") + "-\(step)"
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try? native.write(to: folder.appending(path: "\(name)-swiftc.png"))
+    try? engine.write(to: folder.appending(path: "\(name)-engine.png"))
+    return folder.path
+}
+
 private let maximumSweepDraws = 14500
 private let drawsPerValue = 1
 private let drawsPerNumberStyle = 3
@@ -883,7 +896,7 @@ private func waitUntilIdle(_ model: ProgramModel) async -> Bool {
 private func boundValue(after step: InteractionStep, in root: ViewNode) -> Bool? {
     let arguments = EngineControls.bindings(in: root)
     switch step {
-    case .press:
+    case .press, .doubleClick, .hold, .submit:
         return nil
     case .toggle(let position, let value):
         guard arguments.indices.contains(position), case .boolBinding(_, let current) = arguments[position] else { return false }
@@ -959,6 +972,7 @@ func checkInteractiveProgram(_ interaction: Interaction) async throws {
         return
     }
     let model = live.model
+    #expect(await live.waitUntilIdle(limit: mainActorWaitLimit))
     var images = [live.image()]
     for step in interaction.steps {
         if case .toggle(_, let value) = step, let before = model.node.flatMap({ boundValue(after: step, in: $0) }) {
@@ -973,7 +987,7 @@ func checkInteractiveProgram(_ interaction: Interaction) async throws {
     }
     for (index, image) in images.enumerated() {
         let expected = try? Data(contentsOf: directory.appending(path: "\(index).png"))
-        #expect(expected != nil && image == expected, "image \(index) differs")
+        #expect(expected != nil && image == expected, "image \(index) differs, saved in \(savedInteractiveMismatch(interaction.file, step: index, native: expected, engine: image))")
     }
     #expect(Set(images.compactMap { $0 }).count > 1, "the steps changed nothing")
     #expect(Data(live.session.takeOutput().utf8) == withoutFrameworkLogs(native.stdout))
