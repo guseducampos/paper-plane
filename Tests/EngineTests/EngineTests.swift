@@ -3190,3 +3190,26 @@ func aRejectedViewCallNamesTheArgumentNoOverloadTakes(call: String, item: String
     }
     #expect(diagnostics.contains { $0.item == item && $0.line == line && $0.column == column }, "\(diagnostics.map { "\($0.line):\($0.column) \($0.item)" })")
 }
+
+@Test(arguments: [
+    ("GeometryReader { proxy in Text(\"a\") }", "view GeometryReader, which the engine does not support yet", "frame(maxWidth: .infinity)"),
+    ("ScrollViewReader { proxy in Text(\"a\") }", "view ScrollViewReader, which the engine does not support yet", "ScrollView"),
+    ("AsyncImage(url: nil)", "view AsyncImage, which the engine does not support yet", "Image(systemName:)"),
+    ("Path { path in path.addEllipse(in: .zero) }", "view Path, which the engine does not support yet", "Rectangle()"),
+])
+func viewsLeftForLaterAreNamedWithAnAlternative(call: String, item: String, alternative: String) {
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        var body: some View {
+            \(call)
+        }
+    }
+    """
+    guard case .rejected(let diagnostics) = compileProgram(source: source) else {
+        Issue.record("expected a rejection")
+        return
+    }
+    #expect(diagnostics.contains { $0.code == .unsupportedType && $0.item == item && $0.alternative?.contains(alternative) == true })
+}

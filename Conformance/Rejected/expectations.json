@@ -4426,5 +4426,41 @@
     "code": "unsupportedMember",
     "line": 7,
     "swiftcAccepts": true
+  },
+  {
+    "file": "geometry-reader.swift",
+    "code": "unsupportedType",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "scroll-view-reader.swift",
+    "code": "unsupportedType",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "async-image.swift",
+    "code": "unsupportedType",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "color-picker.swift",
+    "code": "unsupportedType",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "path-from-a-closure.swift",
+    "code": "unsupportedType",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "custom-shape-struct.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
   }
 ]

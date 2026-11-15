@@ -75,11 +75,14 @@ extension Resolver {
             report(.typeMismatch, at: position, item: "raw type '\(name)' must appear first in the enum inheritance clause")
         }
         guard !conformances.unsupported.isEmpty else { return }
+        let isShape = conformances.unsupported.contains { $0 == "Shape" || $0 == "InsettableShape" }
         report(
             .unsupportedSyntax,
             at: conformances.unsupportedPosition ?? position,
-            item: "conformance to \(conformances.unsupported.joined(separator: ", "))",
-            alternative: "use View, Identifiable, Equatable, Hashable, CaseIterable, or a String or Int raw type"
+            item: isShape ? "custom Shape struct, which the engine does not support yet" : "conformance to \(conformances.unsupported.joined(separator: ", "))",
+            alternative: isShape
+                ? "draw with built-in shapes such as Rectangle(), Capsule() or RoundedRectangle(cornerRadius:), combined in stacks and overlays"
+                : "use View, Identifiable, Equatable, Hashable, CaseIterable, or a String or Int raw type"
         )
     }
 

@@ -56,6 +56,9 @@ extension Resolver {
         if name == "Chart", importsCharts, let first = call.arguments.first, first.label == nil {
             return (try chartOverData(call, at: at), name)
         }
+        if let alternative = pendingViewAlternatives[name], name != "Path" || !call.arguments.isEmpty || call.trailingClosure != nil {
+            throw failure(.unsupportedType, at: at, item: "view \(name), which the engine does not support yet", alternative: alternative)
+        }
         let candidates = importedAPIs("\(name).init").filter { !$0.isValueOnly }
         if candidates.contains(where: \.isChartContent) {
             throw failure(.unsupportedSyntax, at: at, item: "chart content \(name) outside a Chart", alternative: "put it inside Chart { }")
@@ -462,5 +465,13 @@ private let colorViewAPI = -9
 private let staticShapeNames = Set(swiftUIEntries.filter { $0.isStaticMember && swiftUIShapeTypes[$0.owner] != nil }.map(\.name))
 
 private let childViewTypePrefix = "struct:"
+
+private let pendingViewAlternatives: [String: String] = [
+    "GeometryReader": "size views with frame(maxWidth: .infinity) or frame(width:height:), or lay them out with Spacer in stacks",
+    "ScrollViewReader": "use a ScrollView without scrolling to a position from code",
+    "AsyncImage": "show Image(systemName:), because loading from the network needs a host capability",
+    "ColorPicker": "offer a few colors as buttons that set a Color in @State",
+    "Path": "draw with built-in shapes such as Rectangle(), Capsule() or RoundedRectangle(cornerRadius:)",
+]
 
 private let concreteTypesWithOwnMethods: Set<String> = ["Text", "Image"]
