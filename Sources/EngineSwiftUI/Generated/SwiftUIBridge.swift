@@ -1139,6 +1139,7 @@ func value_WritingToolsBehavior(_ id: Int, _ tokens: RenderContext) -> WritingTo
 func valueArgument_AccessibilityActionCategory(_ argument: ViewArgument?, _ tokens: RenderContext) -> AccessibilityActionCategory? {
     switch argument {
     case .int(let id)?: return value_AccessibilityActionCategory(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_AccessibilityActionCategory($0, tokens) }
     default: return nil
     }
 }
@@ -1147,6 +1148,7 @@ func valueArgument_AccessibilityActionCategory(_ argument: ViewArgument?, _ toke
 func valueArgument_AccessibilityChildBehavior(_ argument: ViewArgument?, _ tokens: RenderContext) -> AccessibilityChildBehavior? {
     switch argument {
     case .int(let id)?: return value_AccessibilityChildBehavior(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_AccessibilityChildBehavior($0, tokens) }
     default: return nil
     }
 }
@@ -1155,6 +1157,7 @@ func valueArgument_AccessibilityChildBehavior(_ argument: ViewArgument?, _ token
 func valueArgument_AccessibilityHeadingLevel(_ argument: ViewArgument?, _ tokens: RenderContext) -> AccessibilityHeadingLevel? {
     switch argument {
     case .int(let id)?: return value_AccessibilityHeadingLevel(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_AccessibilityHeadingLevel($0, tokens) }
     default: return nil
     }
 }
@@ -1163,6 +1166,7 @@ func valueArgument_AccessibilityHeadingLevel(_ argument: ViewArgument?, _ tokens
 func valueArgument_AccessibilityTextContentType(_ argument: ViewArgument?, _ tokens: RenderContext) -> AccessibilityTextContentType? {
     switch argument {
     case .int(let id)?: return value_AccessibilityTextContentType(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_AccessibilityTextContentType($0, tokens) }
     default: return nil
     }
 }
@@ -1171,6 +1175,7 @@ func valueArgument_AccessibilityTextContentType(_ argument: ViewArgument?, _ tok
 func valueArgument_Alignment(_ argument: ViewArgument?, _ tokens: RenderContext) -> Alignment? {
     switch argument {
     case .int(let id)?: return value_Alignment(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Alignment($0, tokens) }
     default: return nil
     }
 }
@@ -1179,6 +1184,7 @@ func valueArgument_Alignment(_ argument: ViewArgument?, _ tokens: RenderContext)
 func valueArgument_AlternatingRowBackgroundBehavior(_ argument: ViewArgument?, _ tokens: RenderContext) -> AlternatingRowBackgroundBehavior? {
     switch argument {
     case .int(let id)?: return value_AlternatingRowBackgroundBehavior(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_AlternatingRowBackgroundBehavior($0, tokens) }
     default: return nil
     }
 }
@@ -1204,6 +1210,7 @@ func valueArgument_AngularGradient(_ argument: ViewArgument?, _ tokens: RenderCo
 func valueArgument_Animation(_ argument: ViewArgument?, _ tokens: RenderContext) -> Animation? {
     switch argument {
     case .int(let id)?: return value_Animation(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Animation($0, tokens) }
     default: return nil
     }
 }
@@ -1212,6 +1219,7 @@ func valueArgument_Animation(_ argument: ViewArgument?, _ tokens: RenderContext)
 func valueArgument_AnnotationOverflowResolution(_ argument: ViewArgument?, _ tokens: RenderContext) -> AnnotationOverflowResolution? {
     switch argument {
     case .int(let id)?: return value_AnnotationOverflowResolution(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_AnnotationOverflowResolution($0, tokens) }
     default: return nil
     }
 }
@@ -1220,6 +1228,7 @@ func valueArgument_AnnotationOverflowResolution(_ argument: ViewArgument?, _ tok
 func valueArgument_AnnotationPosition(_ argument: ViewArgument?, _ tokens: RenderContext) -> AnnotationPosition? {
     switch argument {
     case .int(let id)?: return value_AnnotationPosition(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_AnnotationPosition($0, tokens) }
     default: return nil
     }
 }
@@ -1237,6 +1246,7 @@ func valueArgument_AnyShapeStyleValue(_ argument: ViewArgument?, _ tokens: Rende
 func valueArgument_AnyTransition(_ argument: ViewArgument?, _ tokens: RenderContext) -> AnyTransition? {
     switch argument {
     case .int(let id)?: return value_AnyTransition(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_AnyTransition($0, tokens) }
     default: return nil
     }
 }
@@ -1245,6 +1255,7 @@ func valueArgument_AnyTransition(_ argument: ViewArgument?, _ tokens: RenderCont
 func valueArgument_Axis(_ argument: ViewArgument?, _ tokens: RenderContext) -> Axis? {
     switch argument {
     case .int(let id)?: return value_Axis(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Axis($0, tokens) }
     default: return nil
     }
 }
@@ -1253,6 +1264,9 @@ func valueArgument_Axis(_ argument: ViewArgument?, _ tokens: RenderContext) -> A
 func valueArgument_Axis_Set(_ argument: ViewArgument?, _ tokens: RenderContext) -> Axis.Set? {
     switch argument {
     case .int(let id)?: return value_Axis_Set(id, tokens)
+    case .view(let node)? where node.api == optionSetAPI:
+        return Axis.Set(node.views(0).compactMap { valueArgument_Axis_Set(.view($0), tokens) })
+    case .view(let node)?: return node.staticValue.map { value_Axis_Set($0, tokens) }
     default: return nil
     }
 }
@@ -1261,6 +1275,7 @@ func valueArgument_Axis_Set(_ argument: ViewArgument?, _ tokens: RenderContext) 
 func valueArgument_BadgeProminence(_ argument: ViewArgument?, _ tokens: RenderContext) -> BadgeProminence? {
     switch argument {
     case .int(let id)?: return value_BadgeProminence(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_BadgeProminence($0, tokens) }
     default: return nil
     }
 }
@@ -1269,6 +1284,7 @@ func valueArgument_BadgeProminence(_ argument: ViewArgument?, _ tokens: RenderCo
 func valueArgument_BlendMode(_ argument: ViewArgument?, _ tokens: RenderContext) -> BlendMode? {
     switch argument {
     case .int(let id)?: return value_BlendMode(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_BlendMode($0, tokens) }
     default: return nil
     }
 }
@@ -1277,6 +1293,7 @@ func valueArgument_BlendMode(_ argument: ViewArgument?, _ tokens: RenderContext)
 func valueArgument_ButtonBorderShape(_ argument: ViewArgument?, _ tokens: RenderContext) -> ButtonBorderShape? {
     switch argument {
     case .int(let id)?: return value_ButtonBorderShape(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_ButtonBorderShape($0, tokens) }
     default: return nil
     }
 }
@@ -1285,6 +1302,7 @@ func valueArgument_ButtonBorderShape(_ argument: ViewArgument?, _ tokens: Render
 func valueArgument_ButtonRepeatBehavior(_ argument: ViewArgument?, _ tokens: RenderContext) -> ButtonRepeatBehavior? {
     switch argument {
     case .int(let id)?: return value_ButtonRepeatBehavior(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_ButtonRepeatBehavior($0, tokens) }
     default: return nil
     }
 }
@@ -1293,6 +1311,7 @@ func valueArgument_ButtonRepeatBehavior(_ argument: ViewArgument?, _ tokens: Ren
 func valueArgument_ButtonRole(_ argument: ViewArgument?, _ tokens: RenderContext) -> ButtonRole? {
     switch argument {
     case .int(let id)?: return value_ButtonRole(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_ButtonRole($0, tokens) }
     default: return nil
     }
 }
@@ -1301,6 +1320,7 @@ func valueArgument_ButtonRole(_ argument: ViewArgument?, _ tokens: RenderContext
 func valueArgument_ButtonSizing(_ argument: ViewArgument?, _ tokens: RenderContext) -> ButtonSizing? {
     switch argument {
     case .int(let id)?: return value_ButtonSizing(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_ButtonSizing($0, tokens) }
     default: return nil
     }
 }
@@ -1309,6 +1329,7 @@ func valueArgument_ButtonSizing(_ argument: ViewArgument?, _ tokens: RenderConte
 func valueArgument_Chart3DCameraProjection(_ argument: ViewArgument?, _ tokens: RenderContext) -> Chart3DCameraProjection? {
     switch argument {
     case .int(let id)?: return value_Chart3DCameraProjection(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Chart3DCameraProjection($0, tokens) }
     default: return nil
     }
 }
@@ -1317,6 +1338,7 @@ func valueArgument_Chart3DCameraProjection(_ argument: ViewArgument?, _ tokens: 
 func valueArgument_Chart3DPose(_ argument: ViewArgument?, _ tokens: RenderContext) -> Chart3DPose? {
     switch argument {
     case .int(let id)?: return value_Chart3DPose(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Chart3DPose($0, tokens) }
     default: return nil
     }
 }
@@ -1334,6 +1356,7 @@ func valueArgument_Color(_ argument: ViewArgument?, _ tokens: RenderContext) -> 
 func valueArgument_Color_RGBColorSpace(_ argument: ViewArgument?, _ tokens: RenderContext) -> Color.RGBColorSpace? {
     switch argument {
     case .int(let id)?: return value_Color_RGBColorSpace(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Color_RGBColorSpace($0, tokens) }
     default: return nil
     }
 }
@@ -1342,6 +1365,7 @@ func valueArgument_Color_RGBColorSpace(_ argument: ViewArgument?, _ tokens: Rend
 func valueArgument_ColorRenderingMode(_ argument: ViewArgument?, _ tokens: RenderContext) -> ColorRenderingMode? {
     switch argument {
     case .int(let id)?: return value_ColorRenderingMode(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_ColorRenderingMode($0, tokens) }
     default: return nil
     }
 }
@@ -1350,6 +1374,7 @@ func valueArgument_ColorRenderingMode(_ argument: ViewArgument?, _ tokens: Rende
 func valueArgument_ColorScheme(_ argument: ViewArgument?, _ tokens: RenderContext) -> ColorScheme? {
     switch argument {
     case .int(let id)?: return value_ColorScheme(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_ColorScheme($0, tokens) }
     default: return nil
     }
 }
@@ -1368,6 +1393,7 @@ func valueArgument_ColorStyleValue(_ argument: ViewArgument?, _ tokens: RenderCo
 func valueArgument_ContentMarginGuide(_ argument: ViewArgument?, _ tokens: RenderContext) -> ContentMarginGuide? {
     switch argument {
     case .int(let id)?: return value_ContentMarginGuide(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_ContentMarginGuide($0, tokens) }
     default: return nil
     }
 }
@@ -1376,6 +1402,7 @@ func valueArgument_ContentMarginGuide(_ argument: ViewArgument?, _ tokens: Rende
 func valueArgument_ContentMarginPlacement(_ argument: ViewArgument?, _ tokens: RenderContext) -> ContentMarginPlacement? {
     switch argument {
     case .int(let id)?: return value_ContentMarginPlacement(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_ContentMarginPlacement($0, tokens) }
     default: return nil
     }
 }
@@ -1384,6 +1411,7 @@ func valueArgument_ContentMarginPlacement(_ argument: ViewArgument?, _ tokens: R
 func valueArgument_ContentMode(_ argument: ViewArgument?, _ tokens: RenderContext) -> ContentMode? {
     switch argument {
     case .int(let id)?: return value_ContentMode(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_ContentMode($0, tokens) }
     default: return nil
     }
 }
@@ -1392,6 +1420,9 @@ func valueArgument_ContentMode(_ argument: ViewArgument?, _ tokens: RenderContex
 func valueArgument_ContentShapeKinds(_ argument: ViewArgument?, _ tokens: RenderContext) -> ContentShapeKinds? {
     switch argument {
     case .int(let id)?: return value_ContentShapeKinds(id, tokens)
+    case .view(let node)? where node.api == optionSetAPI:
+        return ContentShapeKinds(node.views(0).compactMap { valueArgument_ContentShapeKinds(.view($0), tokens) })
+    case .view(let node)?: return node.staticValue.map { value_ContentShapeKinds($0, tokens) }
     default: return nil
     }
 }
@@ -1400,6 +1431,7 @@ func valueArgument_ContentShapeKinds(_ argument: ViewArgument?, _ tokens: Render
 func valueArgument_ContentTransition(_ argument: ViewArgument?, _ tokens: RenderContext) -> ContentTransition? {
     switch argument {
     case .int(let id)?: return value_ContentTransition(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_ContentTransition($0, tokens) }
     default: return nil
     }
 }
@@ -1408,6 +1440,7 @@ func valueArgument_ContentTransition(_ argument: ViewArgument?, _ tokens: Render
 func valueArgument_ControlSize(_ argument: ViewArgument?, _ tokens: RenderContext) -> ControlSize? {
     switch argument {
     case .int(let id)?: return value_ControlSize(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_ControlSize($0, tokens) }
     default: return nil
     }
 }
@@ -1416,6 +1449,7 @@ func valueArgument_ControlSize(_ argument: ViewArgument?, _ tokens: RenderContex
 func valueArgument_DialogSeverity(_ argument: ViewArgument?, _ tokens: RenderContext) -> DialogSeverity? {
     switch argument {
     case .int(let id)?: return value_DialogSeverity(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_DialogSeverity($0, tokens) }
     default: return nil
     }
 }
@@ -1424,6 +1458,7 @@ func valueArgument_DialogSeverity(_ argument: ViewArgument?, _ tokens: RenderCon
 func valueArgument_DragDropPreviewsFormation(_ argument: ViewArgument?, _ tokens: RenderContext) -> DragDropPreviewsFormation? {
     switch argument {
     case .int(let id)?: return value_DragDropPreviewsFormation(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_DragDropPreviewsFormation($0, tokens) }
     default: return nil
     }
 }
@@ -1432,6 +1467,7 @@ func valueArgument_DragDropPreviewsFormation(_ argument: ViewArgument?, _ tokens
 func valueArgument_DynamicTypeSize(_ argument: ViewArgument?, _ tokens: RenderContext) -> DynamicTypeSize? {
     switch argument {
     case .int(let id)?: return value_DynamicTypeSize(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_DynamicTypeSize($0, tokens) }
     default: return nil
     }
 }
@@ -1440,6 +1476,7 @@ func valueArgument_DynamicTypeSize(_ argument: ViewArgument?, _ tokens: RenderCo
 func valueArgument_Edge_Corner_Style(_ argument: ViewArgument?, _ tokens: RenderContext) -> Edge.Corner.Style? {
     switch argument {
     case .int(let id)?: return value_Edge_Corner_Style(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Edge_Corner_Style($0, tokens) }
     default: return nil
     }
 }
@@ -1448,6 +1485,9 @@ func valueArgument_Edge_Corner_Style(_ argument: ViewArgument?, _ tokens: Render
 func valueArgument_Edge_Set(_ argument: ViewArgument?, _ tokens: RenderContext) -> Edge.Set? {
     switch argument {
     case .int(let id)?: return value_Edge_Set(id, tokens)
+    case .view(let node)? where node.api == optionSetAPI:
+        return Edge.Set(node.views(0).compactMap { valueArgument_Edge_Set(.view($0), tokens) })
+    case .view(let node)?: return node.staticValue.map { value_Edge_Set($0, tokens) }
     default: return nil
     }
 }
@@ -1464,6 +1504,9 @@ func valueArgument_EllipticalGradient(_ argument: ViewArgument?, _ tokens: Rende
 func valueArgument_EventModifiers(_ argument: ViewArgument?, _ tokens: RenderContext) -> EventModifiers? {
     switch argument {
     case .int(let id)?: return value_EventModifiers(id, tokens)
+    case .view(let node)? where node.api == optionSetAPI:
+        return EventModifiers(node.views(0).compactMap { valueArgument_EventModifiers(.view($0), tokens) })
+    case .view(let node)?: return node.staticValue.map { value_EventModifiers($0, tokens) }
     default: return nil
     }
 }
@@ -1472,6 +1515,9 @@ func valueArgument_EventModifiers(_ argument: ViewArgument?, _ tokens: RenderCon
 func valueArgument_FileDialogBrowserOptions(_ argument: ViewArgument?, _ tokens: RenderContext) -> FileDialogBrowserOptions? {
     switch argument {
     case .int(let id)?: return value_FileDialogBrowserOptions(id, tokens)
+    case .view(let node)? where node.api == optionSetAPI:
+        return FileDialogBrowserOptions(node.views(0).compactMap { valueArgument_FileDialogBrowserOptions(.view($0), tokens) })
+    case .view(let node)?: return node.staticValue.map { value_FileDialogBrowserOptions($0, tokens) }
     default: return nil
     }
 }
@@ -1480,6 +1526,9 @@ func valueArgument_FileDialogBrowserOptions(_ argument: ViewArgument?, _ tokens:
 func valueArgument_FocusInteractions(_ argument: ViewArgument?, _ tokens: RenderContext) -> FocusInteractions? {
     switch argument {
     case .int(let id)?: return value_FocusInteractions(id, tokens)
+    case .view(let node)? where node.api == optionSetAPI:
+        return FocusInteractions(node.views(0).compactMap { valueArgument_FocusInteractions(.view($0), tokens) })
+    case .view(let node)?: return node.staticValue.map { value_FocusInteractions($0, tokens) }
     default: return nil
     }
 }
@@ -1497,6 +1546,7 @@ func valueArgument_Font(_ argument: ViewArgument?, _ tokens: RenderContext) -> F
 func valueArgument_Font_Design(_ argument: ViewArgument?, _ tokens: RenderContext) -> Font.Design? {
     switch argument {
     case .int(let id)?: return value_Font_Design(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Font_Design($0, tokens) }
     default: return nil
     }
 }
@@ -1505,6 +1555,7 @@ func valueArgument_Font_Design(_ argument: ViewArgument?, _ tokens: RenderContex
 func valueArgument_Font_Leading(_ argument: ViewArgument?, _ tokens: RenderContext) -> Font.Leading? {
     switch argument {
     case .int(let id)?: return value_Font_Leading(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Font_Leading($0, tokens) }
     default: return nil
     }
 }
@@ -1513,6 +1564,7 @@ func valueArgument_Font_Leading(_ argument: ViewArgument?, _ tokens: RenderConte
 func valueArgument_Font_TextStyle(_ argument: ViewArgument?, _ tokens: RenderContext) -> Font.TextStyle? {
     switch argument {
     case .int(let id)?: return value_Font_TextStyle(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Font_TextStyle($0, tokens) }
     default: return nil
     }
 }
@@ -1521,6 +1573,7 @@ func valueArgument_Font_TextStyle(_ argument: ViewArgument?, _ tokens: RenderCon
 func valueArgument_Font_Weight(_ argument: ViewArgument?, _ tokens: RenderContext) -> Font.Weight? {
     switch argument {
     case .int(let id)?: return value_Font_Weight(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Font_Weight($0, tokens) }
     default: return nil
     }
 }
@@ -1529,6 +1582,7 @@ func valueArgument_Font_Weight(_ argument: ViewArgument?, _ tokens: RenderContex
 func valueArgument_Font_Width(_ argument: ViewArgument?, _ tokens: RenderContext) -> Font.Width? {
     switch argument {
     case .int(let id)?: return value_Font_Width(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Font_Width($0, tokens) }
     default: return nil
     }
 }
@@ -1537,6 +1591,7 @@ func valueArgument_Font_Width(_ argument: ViewArgument?, _ tokens: RenderContext
 func valueArgument_Glass(_ argument: ViewArgument?, _ tokens: RenderContext) -> Glass? {
     switch argument {
     case .int(let id)?: return value_Glass(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Glass($0, tokens) }
     default: return nil
     }
 }
@@ -1545,6 +1600,7 @@ func valueArgument_Glass(_ argument: ViewArgument?, _ tokens: RenderContext) -> 
 func valueArgument_GlassEffectTransition(_ argument: ViewArgument?, _ tokens: RenderContext) -> GlassEffectTransition? {
     switch argument {
     case .int(let id)?: return value_GlassEffectTransition(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_GlassEffectTransition($0, tokens) }
     default: return nil
     }
 }
@@ -1561,6 +1617,7 @@ func valueArgument_Gradient(_ argument: ViewArgument?, _ tokens: RenderContext) 
 func valueArgument_Gradient_ColorSpace(_ argument: ViewArgument?, _ tokens: RenderContext) -> Gradient.ColorSpace? {
     switch argument {
     case .int(let id)?: return value_Gradient_ColorSpace(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Gradient_ColorSpace($0, tokens) }
     default: return nil
     }
 }
@@ -1569,6 +1626,7 @@ func valueArgument_Gradient_ColorSpace(_ argument: ViewArgument?, _ tokens: Rend
 func valueArgument_HorizontalAlignment(_ argument: ViewArgument?, _ tokens: RenderContext) -> HorizontalAlignment? {
     switch argument {
     case .int(let id)?: return value_HorizontalAlignment(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_HorizontalAlignment($0, tokens) }
     default: return nil
     }
 }
@@ -1577,6 +1635,7 @@ func valueArgument_HorizontalAlignment(_ argument: ViewArgument?, _ tokens: Rend
 func valueArgument_HorizontalEdge(_ argument: ViewArgument?, _ tokens: RenderContext) -> HorizontalEdge? {
     switch argument {
     case .int(let id)?: return value_HorizontalEdge(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_HorizontalEdge($0, tokens) }
     default: return nil
     }
 }
@@ -1585,6 +1644,7 @@ func valueArgument_HorizontalEdge(_ argument: ViewArgument?, _ tokens: RenderCon
 func valueArgument_Image_DynamicRange(_ argument: ViewArgument?, _ tokens: RenderContext) -> Image.DynamicRange? {
     switch argument {
     case .int(let id)?: return value_Image_DynamicRange(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Image_DynamicRange($0, tokens) }
     default: return nil
     }
 }
@@ -1593,6 +1653,7 @@ func valueArgument_Image_DynamicRange(_ argument: ViewArgument?, _ tokens: Rende
 func valueArgument_Image_Interpolation(_ argument: ViewArgument?, _ tokens: RenderContext) -> Image.Interpolation? {
     switch argument {
     case .int(let id)?: return value_Image_Interpolation(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Image_Interpolation($0, tokens) }
     default: return nil
     }
 }
@@ -1601,6 +1662,7 @@ func valueArgument_Image_Interpolation(_ argument: ViewArgument?, _ tokens: Rend
 func valueArgument_Image_ResizingMode(_ argument: ViewArgument?, _ tokens: RenderContext) -> Image.ResizingMode? {
     switch argument {
     case .int(let id)?: return value_Image_ResizingMode(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Image_ResizingMode($0, tokens) }
     default: return nil
     }
 }
@@ -1609,6 +1671,7 @@ func valueArgument_Image_ResizingMode(_ argument: ViewArgument?, _ tokens: Rende
 func valueArgument_Image_Scale(_ argument: ViewArgument?, _ tokens: RenderContext) -> Image.Scale? {
     switch argument {
     case .int(let id)?: return value_Image_Scale(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Image_Scale($0, tokens) }
     default: return nil
     }
 }
@@ -1617,6 +1680,7 @@ func valueArgument_Image_Scale(_ argument: ViewArgument?, _ tokens: RenderContex
 func valueArgument_Image_TemplateRenderingMode(_ argument: ViewArgument?, _ tokens: RenderContext) -> Image.TemplateRenderingMode? {
     switch argument {
     case .int(let id)?: return value_Image_TemplateRenderingMode(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Image_TemplateRenderingMode($0, tokens) }
     default: return nil
     }
 }
@@ -1625,6 +1689,7 @@ func valueArgument_Image_TemplateRenderingMode(_ argument: ViewArgument?, _ toke
 func valueArgument_InterpolationMethod(_ argument: ViewArgument?, _ tokens: RenderContext) -> InterpolationMethod? {
     switch argument {
     case .int(let id)?: return value_InterpolationMethod(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_InterpolationMethod($0, tokens) }
     default: return nil
     }
 }
@@ -1633,6 +1698,7 @@ func valueArgument_InterpolationMethod(_ argument: ViewArgument?, _ tokens: Rend
 func valueArgument_LayoutDirectionBehavior(_ argument: ViewArgument?, _ tokens: RenderContext) -> LayoutDirectionBehavior? {
     switch argument {
     case .int(let id)?: return value_LayoutDirectionBehavior(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_LayoutDirectionBehavior($0, tokens) }
     default: return nil
     }
 }
@@ -1649,6 +1715,7 @@ func valueArgument_LinearGradient(_ argument: ViewArgument?, _ tokens: RenderCon
 func valueArgument_ListItemTint(_ argument: ViewArgument?, _ tokens: RenderContext) -> ListItemTint? {
     switch argument {
     case .int(let id)?: return value_ListItemTint(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_ListItemTint($0, tokens) }
     default: return nil
     }
 }
@@ -1657,6 +1724,7 @@ func valueArgument_ListItemTint(_ argument: ViewArgument?, _ tokens: RenderConte
 func valueArgument_MarkDimension(_ argument: ViewArgument?, _ tokens: RenderContext) -> MarkDimension? {
     switch argument {
     case .int(let id)?: return value_MarkDimension(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_MarkDimension($0, tokens) }
     default: return nil
     }
 }
@@ -1665,6 +1733,7 @@ func valueArgument_MarkDimension(_ argument: ViewArgument?, _ tokens: RenderCont
 func valueArgument_MarkStackingMethod(_ argument: ViewArgument?, _ tokens: RenderContext) -> MarkStackingMethod? {
     switch argument {
     case .int(let id)?: return value_MarkStackingMethod(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_MarkStackingMethod($0, tokens) }
     default: return nil
     }
 }
@@ -1673,6 +1742,7 @@ func valueArgument_MarkStackingMethod(_ argument: ViewArgument?, _ tokens: Rende
 func valueArgument_MaterialActiveAppearance(_ argument: ViewArgument?, _ tokens: RenderContext) -> MaterialActiveAppearance? {
     switch argument {
     case .int(let id)?: return value_MaterialActiveAppearance(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_MaterialActiveAppearance($0, tokens) }
     default: return nil
     }
 }
@@ -1681,6 +1751,7 @@ func valueArgument_MaterialActiveAppearance(_ argument: ViewArgument?, _ tokens:
 func valueArgument_MenuActionDismissBehavior(_ argument: ViewArgument?, _ tokens: RenderContext) -> MenuActionDismissBehavior? {
     switch argument {
     case .int(let id)?: return value_MenuActionDismissBehavior(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_MenuActionDismissBehavior($0, tokens) }
     default: return nil
     }
 }
@@ -1689,6 +1760,7 @@ func valueArgument_MenuActionDismissBehavior(_ argument: ViewArgument?, _ tokens
 func valueArgument_MenuOrder(_ argument: ViewArgument?, _ tokens: RenderContext) -> MenuOrder? {
     switch argument {
     case .int(let id)?: return value_MenuOrder(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_MenuOrder($0, tokens) }
     default: return nil
     }
 }
@@ -1697,6 +1769,7 @@ func valueArgument_MenuOrder(_ argument: ViewArgument?, _ tokens: RenderContext)
 func valueArgument_PaletteSelectionEffect(_ argument: ViewArgument?, _ tokens: RenderContext) -> PaletteSelectionEffect? {
     switch argument {
     case .int(let id)?: return value_PaletteSelectionEffect(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_PaletteSelectionEffect($0, tokens) }
     default: return nil
     }
 }
@@ -1705,6 +1778,9 @@ func valueArgument_PaletteSelectionEffect(_ argument: ViewArgument?, _ tokens: R
 func valueArgument_PinnedScrollableViews(_ argument: ViewArgument?, _ tokens: RenderContext) -> PinnedScrollableViews? {
     switch argument {
     case .int(let id)?: return value_PinnedScrollableViews(id, tokens)
+    case .view(let node)? where node.api == optionSetAPI:
+        return PinnedScrollableViews(node.views(0).compactMap { valueArgument_PinnedScrollableViews(.view($0), tokens) })
+    case .view(let node)?: return node.staticValue.map { value_PinnedScrollableViews($0, tokens) }
     default: return nil
     }
 }
@@ -1713,6 +1789,7 @@ func valueArgument_PinnedScrollableViews(_ argument: ViewArgument?, _ tokens: Re
 func valueArgument_PointerStyle(_ argument: ViewArgument?, _ tokens: RenderContext) -> PointerStyle? {
     switch argument {
     case .int(let id)?: return value_PointerStyle(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_PointerStyle($0, tokens) }
     default: return nil
     }
 }
@@ -1721,6 +1798,7 @@ func valueArgument_PointerStyle(_ argument: ViewArgument?, _ tokens: RenderConte
 func valueArgument_Prominence(_ argument: ViewArgument?, _ tokens: RenderContext) -> Prominence? {
     switch argument {
     case .int(let id)?: return value_Prominence(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Prominence($0, tokens) }
     default: return nil
     }
 }
@@ -1737,6 +1815,9 @@ func valueArgument_RadialGradient(_ argument: ViewArgument?, _ tokens: RenderCon
 func valueArgument_RedactionReasons(_ argument: ViewArgument?, _ tokens: RenderContext) -> RedactionReasons? {
     switch argument {
     case .int(let id)?: return value_RedactionReasons(id, tokens)
+    case .view(let node)? where node.api == optionSetAPI:
+        return RedactionReasons(node.views(0).compactMap { valueArgument_RedactionReasons(.view($0), tokens) })
+    case .view(let node)?: return node.staticValue.map { value_RedactionReasons($0, tokens) }
     default: return nil
     }
 }
@@ -1745,6 +1826,7 @@ func valueArgument_RedactionReasons(_ argument: ViewArgument?, _ tokens: RenderC
 func valueArgument_RoundedCornerStyle(_ argument: ViewArgument?, _ tokens: RenderContext) -> RoundedCornerStyle? {
     switch argument {
     case .int(let id)?: return value_RoundedCornerStyle(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_RoundedCornerStyle($0, tokens) }
     default: return nil
     }
 }
@@ -1753,6 +1835,9 @@ func valueArgument_RoundedCornerStyle(_ argument: ViewArgument?, _ tokens: Rende
 func valueArgument_SafeAreaRegions(_ argument: ViewArgument?, _ tokens: RenderContext) -> SafeAreaRegions? {
     switch argument {
     case .int(let id)?: return value_SafeAreaRegions(id, tokens)
+    case .view(let node)? where node.api == optionSetAPI:
+        return SafeAreaRegions(node.views(0).compactMap { valueArgument_SafeAreaRegions(.view($0), tokens) })
+    case .view(let node)?: return node.staticValue.map { value_SafeAreaRegions($0, tokens) }
     default: return nil
     }
 }
@@ -1761,6 +1846,7 @@ func valueArgument_SafeAreaRegions(_ argument: ViewArgument?, _ tokens: RenderCo
 func valueArgument_ScenePadding(_ argument: ViewArgument?, _ tokens: RenderContext) -> ScenePadding? {
     switch argument {
     case .int(let id)?: return value_ScenePadding(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_ScenePadding($0, tokens) }
     default: return nil
     }
 }
@@ -1769,6 +1855,7 @@ func valueArgument_ScenePadding(_ argument: ViewArgument?, _ tokens: RenderConte
 func valueArgument_ScrollAnchorRole(_ argument: ViewArgument?, _ tokens: RenderContext) -> ScrollAnchorRole? {
     switch argument {
     case .int(let id)?: return value_ScrollAnchorRole(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_ScrollAnchorRole($0, tokens) }
     default: return nil
     }
 }
@@ -1777,6 +1864,7 @@ func valueArgument_ScrollAnchorRole(_ argument: ViewArgument?, _ tokens: RenderC
 func valueArgument_ScrollBounceBehavior(_ argument: ViewArgument?, _ tokens: RenderContext) -> ScrollBounceBehavior? {
     switch argument {
     case .int(let id)?: return value_ScrollBounceBehavior(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_ScrollBounceBehavior($0, tokens) }
     default: return nil
     }
 }
@@ -1785,6 +1873,7 @@ func valueArgument_ScrollBounceBehavior(_ argument: ViewArgument?, _ tokens: Ren
 func valueArgument_ScrollDismissesKeyboardMode(_ argument: ViewArgument?, _ tokens: RenderContext) -> ScrollDismissesKeyboardMode? {
     switch argument {
     case .int(let id)?: return value_ScrollDismissesKeyboardMode(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_ScrollDismissesKeyboardMode($0, tokens) }
     default: return nil
     }
 }
@@ -1793,6 +1882,7 @@ func valueArgument_ScrollDismissesKeyboardMode(_ argument: ViewArgument?, _ toke
 func valueArgument_ScrollEdgeEffectStyle(_ argument: ViewArgument?, _ tokens: RenderContext) -> ScrollEdgeEffectStyle? {
     switch argument {
     case .int(let id)?: return value_ScrollEdgeEffectStyle(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_ScrollEdgeEffectStyle($0, tokens) }
     default: return nil
     }
 }
@@ -1801,6 +1891,7 @@ func valueArgument_ScrollEdgeEffectStyle(_ argument: ViewArgument?, _ tokens: Re
 func valueArgument_ScrollIndicatorVisibility(_ argument: ViewArgument?, _ tokens: RenderContext) -> ScrollIndicatorVisibility? {
     switch argument {
     case .int(let id)?: return value_ScrollIndicatorVisibility(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_ScrollIndicatorVisibility($0, tokens) }
     default: return nil
     }
 }
@@ -1818,6 +1909,7 @@ func valueArgument_ShapeStyleColor(_ argument: ViewArgument?, _ tokens: RenderCo
 func valueArgument_SpringLoadingBehavior(_ argument: ViewArgument?, _ tokens: RenderContext) -> SpringLoadingBehavior? {
     switch argument {
     case .int(let id)?: return value_SpringLoadingBehavior(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_SpringLoadingBehavior($0, tokens) }
     default: return nil
     }
 }
@@ -1826,6 +1918,7 @@ func valueArgument_SpringLoadingBehavior(_ argument: ViewArgument?, _ tokens: Re
 func valueArgument_SubmitLabel(_ argument: ViewArgument?, _ tokens: RenderContext) -> SubmitLabel? {
     switch argument {
     case .int(let id)?: return value_SubmitLabel(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_SubmitLabel($0, tokens) }
     default: return nil
     }
 }
@@ -1834,6 +1927,7 @@ func valueArgument_SubmitLabel(_ argument: ViewArgument?, _ tokens: RenderContex
 func valueArgument_SymbolColorRenderingMode(_ argument: ViewArgument?, _ tokens: RenderContext) -> SymbolColorRenderingMode? {
     switch argument {
     case .int(let id)?: return value_SymbolColorRenderingMode(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_SymbolColorRenderingMode($0, tokens) }
     default: return nil
     }
 }
@@ -1842,6 +1936,7 @@ func valueArgument_SymbolColorRenderingMode(_ argument: ViewArgument?, _ tokens:
 func valueArgument_SymbolRenderingMode(_ argument: ViewArgument?, _ tokens: RenderContext) -> SymbolRenderingMode? {
     switch argument {
     case .int(let id)?: return value_SymbolRenderingMode(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_SymbolRenderingMode($0, tokens) }
     default: return nil
     }
 }
@@ -1850,6 +1945,7 @@ func valueArgument_SymbolRenderingMode(_ argument: ViewArgument?, _ tokens: Rend
 func valueArgument_SymbolVariableValueMode(_ argument: ViewArgument?, _ tokens: RenderContext) -> SymbolVariableValueMode? {
     switch argument {
     case .int(let id)?: return value_SymbolVariableValueMode(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_SymbolVariableValueMode($0, tokens) }
     default: return nil
     }
 }
@@ -1858,6 +1954,7 @@ func valueArgument_SymbolVariableValueMode(_ argument: ViewArgument?, _ tokens: 
 func valueArgument_SymbolVariants(_ argument: ViewArgument?, _ tokens: RenderContext) -> SymbolVariants? {
     switch argument {
     case .int(let id)?: return value_SymbolVariants(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_SymbolVariants($0, tokens) }
     default: return nil
     }
 }
@@ -1866,6 +1963,7 @@ func valueArgument_SymbolVariants(_ argument: ViewArgument?, _ tokens: RenderCon
 func valueArgument_Text_AlignmentStrategy(_ argument: ViewArgument?, _ tokens: RenderContext) -> Text.AlignmentStrategy? {
     switch argument {
     case .int(let id)?: return value_Text_AlignmentStrategy(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Text_AlignmentStrategy($0, tokens) }
     default: return nil
     }
 }
@@ -1874,6 +1972,7 @@ func valueArgument_Text_AlignmentStrategy(_ argument: ViewArgument?, _ tokens: R
 func valueArgument_Text_Case(_ argument: ViewArgument?, _ tokens: RenderContext) -> Text.Case? {
     switch argument {
     case .int(let id)?: return value_Text_Case(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Text_Case($0, tokens) }
     default: return nil
     }
 }
@@ -1882,6 +1981,7 @@ func valueArgument_Text_Case(_ argument: ViewArgument?, _ tokens: RenderContext)
 func valueArgument_Text_LineStyle_Pattern(_ argument: ViewArgument?, _ tokens: RenderContext) -> Text.LineStyle.Pattern? {
     switch argument {
     case .int(let id)?: return value_Text_LineStyle_Pattern(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Text_LineStyle_Pattern($0, tokens) }
     default: return nil
     }
 }
@@ -1890,6 +1990,7 @@ func valueArgument_Text_LineStyle_Pattern(_ argument: ViewArgument?, _ tokens: R
 func valueArgument_Text_Scale(_ argument: ViewArgument?, _ tokens: RenderContext) -> Text.Scale? {
     switch argument {
     case .int(let id)?: return value_Text_Scale(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Text_Scale($0, tokens) }
     default: return nil
     }
 }
@@ -1898,6 +1999,7 @@ func valueArgument_Text_Scale(_ argument: ViewArgument?, _ tokens: RenderContext
 func valueArgument_Text_TruncationMode(_ argument: ViewArgument?, _ tokens: RenderContext) -> Text.TruncationMode? {
     switch argument {
     case .int(let id)?: return value_Text_TruncationMode(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Text_TruncationMode($0, tokens) }
     default: return nil
     }
 }
@@ -1906,6 +2008,7 @@ func valueArgument_Text_TruncationMode(_ argument: ViewArgument?, _ tokens: Rend
 func valueArgument_Text_WritingDirectionStrategy(_ argument: ViewArgument?, _ tokens: RenderContext) -> Text.WritingDirectionStrategy? {
     switch argument {
     case .int(let id)?: return value_Text_WritingDirectionStrategy(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Text_WritingDirectionStrategy($0, tokens) }
     default: return nil
     }
 }
@@ -1914,6 +2017,7 @@ func valueArgument_Text_WritingDirectionStrategy(_ argument: ViewArgument?, _ to
 func valueArgument_TextAlignment(_ argument: ViewArgument?, _ tokens: RenderContext) -> TextAlignment? {
     switch argument {
     case .int(let id)?: return value_TextAlignment(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_TextAlignment($0, tokens) }
     default: return nil
     }
 }
@@ -1923,6 +2027,7 @@ func valueArgument_TextAlignment(_ argument: ViewArgument?, _ tokens: RenderCont
 func valueArgument_TextInputBorderShape(_ argument: ViewArgument?, _ tokens: RenderContext) -> TextInputBorderShape? {
     switch argument {
     case .int(let id)?: return value_TextInputBorderShape(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_TextInputBorderShape($0, tokens) }
     default: return nil
     }
 }
@@ -1931,6 +2036,9 @@ func valueArgument_TextInputBorderShape(_ argument: ViewArgument?, _ tokens: Ren
 func valueArgument_TextInputFormattingControlPlacement_Set(_ argument: ViewArgument?, _ tokens: RenderContext) -> TextInputFormattingControlPlacement.Set? {
     switch argument {
     case .int(let id)?: return value_TextInputFormattingControlPlacement_Set(id, tokens)
+    case .view(let node)? where node.api == optionSetAPI:
+        return TextInputFormattingControlPlacement.Set(node.views(0).compactMap { valueArgument_TextInputFormattingControlPlacement_Set(.view($0), tokens) })
+    case .view(let node)?: return node.staticValue.map { value_TextInputFormattingControlPlacement_Set($0, tokens) }
     default: return nil
     }
 }
@@ -1939,6 +2047,7 @@ func valueArgument_TextInputFormattingControlPlacement_Set(_ argument: ViewArgum
 func valueArgument_TextSelectionAffinity(_ argument: ViewArgument?, _ tokens: RenderContext) -> TextSelectionAffinity? {
     switch argument {
     case .int(let id)?: return value_TextSelectionAffinity(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_TextSelectionAffinity($0, tokens) }
     default: return nil
     }
 }
@@ -1947,6 +2056,7 @@ func valueArgument_TextSelectionAffinity(_ argument: ViewArgument?, _ tokens: Re
 func valueArgument_TypesettingLanguage(_ argument: ViewArgument?, _ tokens: RenderContext) -> TypesettingLanguage? {
     switch argument {
     case .int(let id)?: return value_TypesettingLanguage(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_TypesettingLanguage($0, tokens) }
     default: return nil
     }
 }
@@ -1964,6 +2074,7 @@ func valueArgument_UnitPoint(_ argument: ViewArgument?, _ tokens: RenderContext)
 func valueArgument_VerticalAlignment(_ argument: ViewArgument?, _ tokens: RenderContext) -> VerticalAlignment? {
     switch argument {
     case .int(let id)?: return value_VerticalAlignment(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_VerticalAlignment($0, tokens) }
     default: return nil
     }
 }
@@ -1972,6 +2083,7 @@ func valueArgument_VerticalAlignment(_ argument: ViewArgument?, _ tokens: Render
 func valueArgument_VerticalEdge(_ argument: ViewArgument?, _ tokens: RenderContext) -> VerticalEdge? {
     switch argument {
     case .int(let id)?: return value_VerticalEdge(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_VerticalEdge($0, tokens) }
     default: return nil
     }
 }
@@ -1980,6 +2092,9 @@ func valueArgument_VerticalEdge(_ argument: ViewArgument?, _ tokens: RenderConte
 func valueArgument_VerticalEdge_Set(_ argument: ViewArgument?, _ tokens: RenderContext) -> VerticalEdge.Set? {
     switch argument {
     case .int(let id)?: return value_VerticalEdge_Set(id, tokens)
+    case .view(let node)? where node.api == optionSetAPI:
+        return VerticalEdge.Set(node.views(0).compactMap { valueArgument_VerticalEdge_Set(.view($0), tokens) })
+    case .view(let node)?: return node.staticValue.map { value_VerticalEdge_Set($0, tokens) }
     default: return nil
     }
 }
@@ -1988,6 +2103,7 @@ func valueArgument_VerticalEdge_Set(_ argument: ViewArgument?, _ tokens: RenderC
 func valueArgument_Visibility(_ argument: ViewArgument?, _ tokens: RenderContext) -> Visibility? {
     switch argument {
     case .int(let id)?: return value_Visibility(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_Visibility($0, tokens) }
     default: return nil
     }
 }
@@ -1996,6 +2112,7 @@ func valueArgument_Visibility(_ argument: ViewArgument?, _ tokens: RenderContext
 func valueArgument_WritingToolsBehavior(_ argument: ViewArgument?, _ tokens: RenderContext) -> WritingToolsBehavior? {
     switch argument {
     case .int(let id)?: return value_WritingToolsBehavior(id, tokens)
+    case .view(let node)?: return node.staticValue.map { value_WritingToolsBehavior($0, tokens) }
     default: return nil
     }
 }

@@ -117,6 +117,10 @@ extension Resolver {
         if node.genericArgumentClause != nil {
             throw failure(.unsupportedType, at: at, item: "type \(text(of: node))")
         }
+        let qualified = text(of: node)
+        if importsSwiftUI, firstClassValueTypes.contains(qualified), isUnshadowedValueType(qualified) {
+            return .swiftUIValue(qualified)
+        }
         let base = try resolveType(node.baseType)
         if let found = try qualifiedNestedType(name, in: base, at: at) { return found }
         if name == "ID", let identity = try identifiableIDType(of: base, at: at) { return identity }

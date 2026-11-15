@@ -37,7 +37,9 @@ public func writeAPITable(
     shapeStyleTypes: [String: String] = [:],
     shapeTypes: [String: Bool] = [:],
     valueAvailability: [String: [String: APIVersion]] = [:],
-    shapeStyleConformers: Set<String> = []
+    shapeStyleConformers: Set<String> = [],
+    firstClassValueTypes: Set<String> = [],
+    optionSetTypes: Set<String> = []
 ) -> String {
     let members = viewMemberNames.map { "\"\($0)\"" }.joined(separator: ", ")
     let chartsMembers = chartsViewMemberNames.map { "\"\($0)\"" }.joined(separator: ", ")
@@ -65,6 +67,8 @@ public func writeAPITable(
     let callableEntries = Array(entries.enumerated()).filter { $0.element.isCallable }
     let styleTypes = Set(styleEntries(callableEntries, shapeStyleConformers: shapeStyleConformers).compactMap { styleOwner($0.element, shapeStyleConformers: shapeStyleConformers) })
     output += "]\n\nlet swiftUIStyleTypes: Set<String> = [\(styleTypes.sorted().map { "\"\($0)\"" }.joined(separator: ", "))]\n"
+    output += "\nlet swiftUIFirstClassValueTypes: Set<String> = [\(firstClassValueTypes.sorted().map { "\"\($0)\"" }.joined(separator: ", "))]\n"
+    output += "\nlet swiftUIOptionSetTypes: Set<String> = [\(optionSetTypes.sorted().map { "\"\($0)\"" }.joined(separator: ", "))]\n"
     output += "\nlet swiftUIValueAvailability: [String: [String: SystemVersion]] = [\n"
     for type in values.keys.sorted() {
         let versions = (valueAvailability[type] ?? [:]).filter { values[type]?.contains($0.key) == true }
@@ -161,7 +165,14 @@ private func valueResultType(_ type: String) -> String {
     }
 }
 
-private func valueArgumentSwitch(_ type: String, hasStatics: Bool, computedType: String?, since introduced: APIVersion?, takesStyles: Bool = false) -> String {
+private func valueArgumentSwitch(
+    _ type: String,
+    hasStatics: Bool,
+    computedType: String?,
+    since introduced: APIVersion?,
+    takesStyles: Bool = false,
+    isOptionSet: Bool = false
+) -> String {
     var output = "\(availabilityAttribute(introduced))@MainActor\nfunc \(valueArgumentFunction(type))(_ argument: ViewArgument?, _ tokens: RenderContext) -> \(valueResultType(type))? {\n    switch argument {\n"
     if hasStatics {
         output += "    case .int(let id)?: return \(valueFunction(type))(id, tokens)\n"
@@ -170,6 +181,12 @@ private func valueArgumentSwitch(_ type: String, hasStatics: Bool, computedType:
         let wrap = valueResultType(type) == "AnyShapeStyle" ? ".map(AnyShapeStyle.init)" : ""
         let styles = takesStyles ? " ?? styleNode(node, tokens)" : ""
         output += "    case .view(let node)?: return \(valueNodeFunction(computedType))(node, tokens)\(wrap)\(styles)\n"
+    } else if hasStatics {
+        if isOptionSet {
+            output += "    case .view(let node)? where node.api == optionSetAPI:\n"
+            output += "        return \(type)(node.views(0).compactMap { \(valueArgumentFunction(type))(.view($0), tokens) })\n"
+        }
+        output += "    case .view(let node)?: return node.staticValue.map { \(valueFunction(type))($0, tokens) }\n"
     }
     output += "    default: return nil\n    }\n}\n\n"
     return output
@@ -372,7 +389,8 @@ public func writeBridge(
     shapeTypes: [String: Bool] = [:],
     valueAvailability: [String: [String: APIVersion]] = [:],
     typeAvailability: [String: APIVersion] = [:],
-    shapeStyleConformers: Set<String> = []
+    shapeStyleConformers: Set<String> = [],
+    optionSetTypes: Set<String> = []
 ) -> String {
     let callable = entries.enumerated().filter { $0.element.isCallable }
     let shapeInits = callable.filter { ($0.element.isInitializer || $0.element.isStaticMember) && shapeTypes[$0.element.owner] != nil }
@@ -391,7 +409,14 @@ public func writeBridge(
     for type in Set(values.keys).union(computed.keys).sorted() {
         let isStyle = [shapeStyleType, colorStyleType, shapeStyleColorType].contains(type)
         let computedType = isStyle ? (computed["Color"] == nil ? nil : "Color") : (computed[type] == nil ? nil : type)
-        output += valueArgumentSwitch(type, hasStatics: values[type] != nil, computedType: computedType, since: typeAvailability[type], takesStyles: type == shapeStyleType)
+        output += valueArgumentSwitch(
+            type,
+            hasStatics: values[type] != nil,
+            computedType: computedType,
+            since: typeAvailability[type],
+            takesStyles: type == shapeStyleType,
+            isOptionSet: optionSetTypes.contains(type)
+        )
     }
     for type in computed.keys.sorted() {
         output += "\(availabilityAttribute(typeAvailability[type]))@MainActor\nfunc \(valueNodeFunction(type))(_ node: ViewNode, _ tokens: RenderContext) -> \(type)? {\n"

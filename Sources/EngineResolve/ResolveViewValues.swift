@@ -20,6 +20,10 @@ extension Resolver {
     }
 
     func firstClassValue(_ syntax: ExprSyntax, expected: TypeRef?) throws -> Expr? {
+        if importsSwiftUI, let array = syntax.as(ArrayExprSyntax.self), let expected, case .swiftUIValue(let type) = solver.shallow(expected),
+           swiftUIOptionSetTypes.contains(type) {
+            return try optionSetNode(array, type: type)
+        }
         guard importsSwiftUI, let type = firstClassValueType(of: syntax, expected: expected) else { return nil }
         return firstClassValue(try valueExpressionNode(syntax, type: type, root: .any), type: type)
     }
@@ -72,10 +76,44 @@ extension Resolver {
             guard case .swiftUIValue(let name)? = type else { return nil }
             return name
         case .named(let name)?:
-            return firstClassValueTypes.contains(name) && isUnshadowedTypeName(name) ? name : nil
+            guard isUnshadowedTypeName(name) else { return nil }
+            return qualifiedValueTypeName(of: syntax)
         case nil:
             return nil
         }
+    }
+
+    func qualifiedValueTypeName(of syntax: ExprSyntax) -> String? {
+        var names: [String] = []
+        var current = syntax
+        while true {
+            if let call = current.as(FunctionCallExprSyntax.self) {
+                current = call.calledExpression
+            } else if let member = current.as(MemberAccessExprSyntax.self), let base = member.base {
+                names.append(member.declName.baseName.text)
+                current = base
+            } else if let reference = current.as(DeclReferenceExprSyntax.self) {
+                names.append(reference.baseName.text)
+                break
+            } else {
+                return nil
+            }
+        }
+        let path = Array(names.reversed())
+        for length in stride(from: path.count, through: 1, by: -1) {
+            let name = path.prefix(length).joined(separator: ".")
+            if firstClassValueTypes.contains(name) { return name }
+        }
+        return nil
+    }
+
+    func optionSetNode(_ array: ArrayExprSyntax, type: String) throws -> Expr {
+        let at = position(of: array)
+        let members = try array.elements.map { element in
+            try coerce(try expression(element.expression, expected: .swiftUIValue(type)), to: .swiftUIValue(type), syntax: element.expression)
+        }
+        let list = Expr(.arrayLiteral(members), type: .array(.swiftUIValue(type)), position: at)
+        return Expr(.view(api: optionSetAPI, arguments: [list]), type: .swiftUIValue(type), position: at)
     }
 
     private func methodChainLength(_ member: MemberAccessExprSyntax) -> Int {
@@ -149,6 +187,10 @@ extension Resolver {
             guard solver.shallow(value.type) == .swiftUIValue("Color") else { throw ResolveAbort() }
             return value
         }
+    }
+
+    func isUnshadowedValueType(_ name: String) -> Bool {
+        isUnshadowedTypeName(name.split(separator: ".").first.map(String.init) ?? name)
     }
 
     func isUnshadowedTypeName(_ name: String) -> Bool {
@@ -234,7 +276,7 @@ extension Resolver {
         if let member = syntax.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil {
             let name = member.declName.baseName.text
             if let base = member.base {
-                guard text(of: base) == type, isUnshadowedTypeName(type) else {
+                guard text(of: base) == type, isUnshadowedValueType(type) else {
                     throw failure(.unsupportedMember, at: at, item: "value \(text(of: member))")
                 }
             } else {
@@ -251,8 +293,7 @@ extension Resolver {
         guard let call = syntax.as(FunctionCallExprSyntax.self) else {
             throw failure(.unsupportedMember, at: at, item: "value \(text(of: syntax))")
         }
-        if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self), reference.baseName.text == type,
-           reference.argumentNames == nil {
+        if text(of: call.calledExpression) == type, isUnshadowedValueType(type) {
             let candidates = importedAPIs("\(type).init").filter { $0.valueType == type }
             return try valueCall(call, candidates, receiver: nil, item: "\(type) arguments")
         }
@@ -261,7 +302,7 @@ extension Resolver {
         }
         let name = callee.declName.baseName.text
         let item = "\(type).\(name) arguments"
-        if let base = callee.base, !(base.as(DeclReferenceExprSyntax.self)?.baseName.text == type && isUnshadowedTypeName(type)) {
+        if let base = callee.base, !(text(of: base) == type && isUnshadowedValueType(type)) {
             let receiver = try valueExpressionNode(base, type: type, root: root)
             let candidates = importedAPIs("\(type).\(name)").filter { $0.valueType == type && $0.hasReceiver }
             return try valueCall(call, candidates, receiver: receiver, item: item)
@@ -285,7 +326,8 @@ extension Resolver {
 }
 
 private let staticValueAPI = -11
-let firstClassValueTypes: Set<String> = ["Angle", "Color", "Font"]
+private let optionSetAPI = -14
+let firstClassValueTypes = swiftUIFirstClassValueTypes
 let localizedValueTypes: Set<String> = ["LocalizedStringKey", "LocalizedStringResource"]
 let textValueType = "Text"
 

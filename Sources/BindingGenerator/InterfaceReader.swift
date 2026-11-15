@@ -543,6 +543,8 @@ public struct InterfaceReader {
     private var ambiguousShapeStyles: Set<String> = []
     public private(set) var valueAvailability: [String: [String: APIVersion]] = [:]
     public private(set) var shapeStyleConformers: Set<String> = []
+    public private(set) var optionSetTypes: Set<String> = []
+    public private(set) var firstClassValueTypes: Set<String> = []
 
     private var valueTypeNames: Set<String> {
         Set(declaredValues.keys).union(computedOnlyValueTypes)
@@ -597,6 +599,10 @@ public struct InterfaceReader {
         values = declaredValues
             .filter { used.contains($0.key) }
             .mapValues { $0.sorted() }
+        let pseudoValueTypes: Set<String> = [shapeStyleType, colorStyleType, shapeStyleColorType]
+        let computedTypes = Set(entries.filter(\.isCallable).compactMap(\.valueType))
+        firstClassValueTypes = Set(values.keys).union(computedTypes).subtracting(pseudoValueTypes).subtracting(shapeStyleConformers.subtracting(["Color"]))
+        optionSetTypes.formIntersection(values.keys)
         styleValues = declaredStyleValues
             .filter { used.contains($0.key) && values[$0.key] == nil }
             .mapValues { names in names.sorted { $0.replacingOccurrences(of: "`", with: "") < $1.replacingOccurrences(of: "`", with: "") } }
@@ -606,6 +612,9 @@ public struct InterfaceReader {
         if let node = declaration.as(StructDeclSyntax.self) {
             guard isPublic(node.modifiers), isAvailable(node.attributes) else { return }
             typeAvailability[prefix + node.name.text] = introducedAfterTheMinimum(node)
+            if inherits(node.inheritanceClause, "OptionSet") {
+                optionSetTypes.insert(prefix + node.name.text)
+            }
             collectValueMembers(node.memberBlock, type: prefix + node.name.text)
         } else if let node = declaration.as(EnumDeclSyntax.self) {
             guard isPublic(node.modifiers), isAvailable(node.attributes) else { return }

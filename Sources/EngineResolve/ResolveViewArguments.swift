@@ -30,7 +30,7 @@ extension Resolver {
             return isValueExpressionShape(syntax) ? .valueExpression(syntax) : .unbridged
         }
         if let closure = syntax.as(ClosureExprSyntax.self) { return .closure(closure) }
-        if takesColors, syntax.is(ArrayExprSyntax.self) { return .colorArrayLiteral(syntax) }
+        if takesColors, syntax.is(ArrayExprSyntax.self) { return .arrayLiteral(syntax) }
         if isColorGradient(syntax) { return .valueExpression(syntax) }
         if let member = syntax.as(MemberAccessExprSyntax.self), isInfinity(member) { return .unboundedNumber }
         if let member = syntax.as(MemberAccessExprSyntax.self), let value = valueMember(member) { return value }
@@ -197,7 +197,12 @@ extension Resolver {
                 throw failure(.unsupportedMember, at: at, item: "computed value \(text(of: syntax))")
             }
             return try valueExpressionNode(syntax, type: rule.type, root: rule.root)
-        case .colorArrayLiteral(let syntax):
+        case .arrayLiteral(let syntax) where kind == .value:
+            guard let type = parameter.valueType, let array = syntax.as(ArrayExprSyntax.self) else {
+                throw failure(.unsupportedMember, at: at, item: "value \(text(of: syntax))")
+            }
+            return try optionSetNode(array, type: type)
+        case .arrayLiteral(let syntax):
             let colors = TypeRef.array(.swiftUIValue("Color"))
             return try coerce(try expression(syntax, expected: colors), to: colors, syntax: syntax)
         case .valueMember(nil, let name) where kind == .styleValue:
@@ -412,7 +417,7 @@ enum ViewCallValue {
     case constantBinding(ExprSyntax)
     case stringLiteralChoice(ExprSyntax)
     case viewExpression(ExprSyntax)
-    case colorArrayLiteral(ExprSyntax)
+    case arrayLiteral(ExprSyntax)
     case unbridged
 }
 

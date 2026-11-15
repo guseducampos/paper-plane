@@ -1086,12 +1086,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "value-array-of-edges.swift",
-    "code": "ambiguous",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
     "file": "value-backticked-name.swift",
     "code": "unsupportedMember",
     "line": 5,
@@ -4378,5 +4372,23 @@
     "code": "unsupportedMember",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "swiftui-values-compared.swift",
+    "code": "unsupportedType",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "swiftui-value-of-the-wrong-type-passed-on.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "option-set-with-a-value-of-another-type.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
   }
 ]

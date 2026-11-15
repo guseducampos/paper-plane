@@ -230,7 +230,9 @@ extension Resolver {
         let hasLocalizedOverload = candidates.contains { api in api.parameters.contains { $0.kind == .localizedKey || $0.kind == .localizedResource } }
         let takesRange = candidates.contains { api in api.parameters.contains { $0.kind == .intRange || $0.kind == .doubleRange } }
         let takesView = candidates.contains { api in api.parameters.contains { $0.kind == .viewValue } }
-        let takesColors = candidates.contains { api in api.parameters.contains { $0.kind == .colorArray } }
+        let takesColors = candidates.contains { api in
+            api.parameters.contains { $0.kind == .colorArray || ($0.kind == .value && $0.valueType.map(swiftUIOptionSetTypes.contains) == true) }
+        }
         let outerContext = viewArgumentContext
         defer { viewArgumentContext = outerContext }
         let owner = call.calledExpression.as(MemberAccessExprSyntax.self).map { ".\($0.declName.baseName.text)" }

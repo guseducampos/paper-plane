@@ -16,3 +16,5 @@ func specialStyle(_ node: ViewNode, _ tokens: RenderContext) -> AnyShapeStyle? {
     guard node.api == colorGradientAPI, let color = valueArgument_Color(node.argumentValue(0), tokens) else { return nil }
     return AnyShapeStyle(color.gradient)
 }
+
+let optionSetAPI = -14

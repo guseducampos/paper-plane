@@ -86,7 +86,10 @@ extension Resolver {
         case (.value, .valueExpression(let syntax)):
             if probeValueExpression(syntax, parameter: parameter) { return 2 }
             return takesStyleValues(parameter) && probeStyleExpression(syntax) ? 2 : nil
-        case (.colorArray, .colorArrayLiteral(let syntax)):
+        case (.value, .arrayLiteral(let syntax)):
+            guard let type = parameter.valueType, swiftUIOptionSetTypes.contains(type), let array = syntax.as(ArrayExprSyntax.self) else { return nil }
+            return probes({ try self.optionSetNode(array, type: type) }) ? 2 : nil
+        case (.colorArray, .arrayLiteral(let syntax)):
             return probes({ try self.expression(syntax, expected: .array(.swiftUIValue("Color"))) }) ? 2 : nil
         case (.colorArray, .resolved(let value)):
             guard case .array(let element) = solver.shallow(value.type) else { return nil }
