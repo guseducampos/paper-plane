@@ -207,6 +207,10 @@ extension Resolver {
         }
     }
 
+    private func spelling(of argument: ViewCallArgument) -> String {
+        argument.syntax.is(ClosureExprSyntax.self) ? "" : " \(text(of: argument.syntax))"
+    }
+
     private func labelsFit(_ api: ViewAPI, _ values: [ViewCallArgument]) -> Bool {
         var remaining = values[...]
         for parameter in api.parameters {
@@ -269,7 +273,7 @@ extension Resolver {
                     throw failure(
                         .unsupportedMember,
                         at: position(of: blocking.syntax),
-                        item: "\(place) \(text(of: blocking.syntax)) of \(callee), which an overload the engine does not support yet could take",
+                        item: "\(place)\(spelling(of: blocking)) of \(callee), which an overload the engine does not support yet could take",
                         alternative: "leave it out or write the call another way"
                     )
                 }
@@ -290,7 +294,7 @@ extension Resolver {
             throw failure(
                 .unsupportedMember,
                 at: argumentAt,
-                item: "\(place) \(text(of: argument.syntax)) of \(callee), whose type the engine does not support yet"
+                item: "\(place)\(spelling(of: argument)) of \(callee), whose type the engine does not support yet"
             )
         }
         let reported = diagnostics.count
@@ -303,7 +307,7 @@ extension Resolver {
             detail = last.item
         }
         let reason = detail.map { "no overload of \(callee) the engine supports takes it: \($0)" } ?? "no overload of \(callee) the engine supports takes it"
-        throw failure(.unsupportedMember, at: argumentAt, item: "\(place) \(text(of: argument.syntax)) of \(callee)", alternative: reason)
+        throw failure(.unsupportedMember, at: argumentAt, item: "\(place)\(spelling(of: argument)) of \(callee)", alternative: reason)
     }
 
     private func unknownStyle(_ candidates: [ViewAPI], _ values: [ViewCallArgument]) -> (code: DiagnosticCode, position: Int32, item: String, alternative: String)? {

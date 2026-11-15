@@ -76,7 +76,7 @@ extension Resolver {
             guard case .swiftUIValue(let name)? = type else { return nil }
             return name
         case .named(let name)?:
-            guard isUnshadowedTypeName(name) else { return nil }
+            guard firstClassValueRoots.contains(name), isUnshadowedTypeName(name) else { return nil }
             return qualifiedValueTypeName(of: syntax)
         case nil:
             return nil
@@ -332,6 +332,7 @@ extension Resolver {
 private let staticValueAPI = -11
 private let optionSetAPI = -14
 let firstClassValueTypes = swiftUIFirstClassValueTypes
+private let firstClassValueRoots = Set(firstClassValueTypes.map { $0.split(separator: ".").first.map(String.init) ?? $0 })
 let localizedValueTypes: Set<String> = ["LocalizedStringKey", "LocalizedStringResource"]
 let textValueType = "Text"
 

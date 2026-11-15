@@ -61,6 +61,10 @@ A mutating access to a box or global that can run user code sets an access flag,
 
 A `.library` builtin evaluates its arguments in order into one window of consecutive raw and reference registers and emits one `library` instruction with an `extended` word. A call that changes an array in place, such as `swapAt` or `append(contentsOf:)`, prepares the array as a place first, as `append` does, and passes its slot under the place's access. `Array(repeating:count:)` adds the element's raw and reference strides as constants, so the VM can copy any element type. `+` on arrays is a concatenation, and `+=` appends in place. `Substring` and `Character` compare and describe as strings.
 
+### View rows
+
+A `ForEach` row holds its children as one views array. When the row's body is a single array, such as the statements expression a builder with a `let` becomes, that array is the row's children itself; wrapping it in another array once made the VM read an array as a view and crash the host.
+
 ### Evaluation order
 
 Order follows Swift, and the conformance suite checks it:
