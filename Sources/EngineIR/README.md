@@ -4,8 +4,8 @@ The typed tree that `EngineResolve` produces and `EngineCompile` consumes. It ha
 
 ## What it builds
 
-- `TypeRef`: a type, including `.variable` while inference is in progress, `.view` for the result of a view's `body`, and `.swiftUIValue` for a `Color`, `Font` or `Angle` value, which is a view node at run time.
-- `StructDecl`, `EnumDecl`, `StructField`, `EnumCaseDecl`: user types.
+- `TypeRef`: a type, including `.variable` while inference is in progress, `.view` for the result of a view's `body`, `.swiftUIValue` for a `Color`, `Font` or `Angle` value, which is a view node at run time, and `.uuid` for Foundation's `UUID`, which is two raw slots.
+- `StructDecl`, `EnumDecl`, `StructField`, `EnumCaseDecl`: user types. A struct or an enum with payloads that is compared with `==` carries its `equality` function, the program's own `static func ==` or one the resolver synthesizes, which the compiler calls wherever it compares two such values.
 - `FunctionDecl`, `Variable`, `Parameter`: functions, closures and their storage.
 - `Expr`, `Stmt`, `Pattern`, `Condition`: code with every decision already made. A `.view` expression holds its API number and one optional value per parameter.
 - `ResolvedProgram`: the finished result.

@@ -42,11 +42,11 @@ extension Resolver {
             }
         case .structDecl(let node):
             if !isTopLevel {
-                throw failure(.unsupportedSyntax, at: position(of: node), item: "nested struct declaration")
+                throw failure(.unsupportedSyntax, at: position(of: node), item: "struct declared inside a function or closure", alternative: "declare it at the top level or inside a type")
             }
         case .enumDecl(let node):
             if !isTopLevel {
-                throw failure(.unsupportedSyntax, at: position(of: node), item: "nested enum declaration")
+                throw failure(.unsupportedSyntax, at: position(of: node), item: "enum declared inside a function or closure", alternative: "declare it at the top level or inside a type")
             }
         case .classDecl(let node):
             throw failure(.unsupportedSyntax, at: position(of: node), item: "class declaration", alternative: "use a struct")

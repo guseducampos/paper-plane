@@ -28,7 +28,7 @@ extension Resolver {
             staticFunctionOwners[ObjectIdentifier(getter)] = owner
             getter.isPrivate = node.modifiers.contains { $0.name.text == "private" }
             getter.isBelowInternalAccess = getter.isPrivate || node.modifiers.contains { $0.name.text == "fileprivate" }
-            let functionScope = Scope(parent: mainScope)
+            let functionScope = Scope(parent: memberScopeParent(of: owner))
             functionScope.staticOwner = owner
             let annotated: TypeRef?
             do {
@@ -166,9 +166,7 @@ extension Resolver {
     func staticType(named name: String) -> TypeRef? {
         if name == "Self", lookup("Self") == nil { return enclosingNominalType() }
         guard lookup(name) == nil else { return nil }
-        if let structure = structs[name] { return .structure(structure) }
-        if let enumeration = enums[name] { return .enumeration(enumeration) }
-        return nil
+        return nominalType(named: name)
     }
 
     func staticPropertyRead(_ name: String, of owner: TypeRef, at: Int32) throws -> Expr? {

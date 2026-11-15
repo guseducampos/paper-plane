@@ -2877,7 +2877,7 @@ func forEachWithoutAnIDSuggestsAFixForTheElementType(declaration: String, items:
 @Test(arguments: [
     ("List([1, 2], foo: 1) { item in Text(\"a\") }", "List argument foo"),
     ("List([1, 2], id: \\.self) { a, b in Text(\"a\") }", "List content takes 2 parameters, expected 1"),
-    ("List([\"a\"], id: \\.count.bitWidth) { item in Text(item) }", "List id \\.count.bitWidth"),
+    ("List([\"a\"], id: \\.count.bitWidth) { item in Text(item) }", "List id \\.count.bitWidth, because of Int.bitWidth"),
     ("List(5, id: \\.self) { item in Text(\"a\") }", "List over integer literal"),
 ])
 func listOverDataNamesListInEveryDiagnostic(view: String, item: String) {
@@ -3119,4 +3119,49 @@ func anAPINewerThanTheSystemIsRejected(view: String) throws {
         return
     }
     #expect(!diagnostics.isEmpty)
+}
+
+@Test func randomUUIDsHaveVersionFourAndTheRFCVariant() {
+    let source = "import SwiftUI\nfor _ in 0..<64 {\n    print(UUID().uuidString)\n}\n"
+    let result = runProgram(source: source)
+    let lines = result.output.split(separator: "\n").map { Array($0) }
+    #expect(lines.count == 64)
+    for line in lines {
+        #expect(line.count == 36)
+        #expect(line.count == 36 && line[14] == "4")
+        #expect(line.count == 36 && "89AB".contains(line[19]))
+    }
+    #expect(Set(lines.map { String($0) }).count == 64)
+}
+
+@Test func unboundedUUIDArrayStopsAtTheMemoryLimit() {
+    let source = "import SwiftUI\nvar ids = [UUID()]\nwhile true { ids.append(UUID()) }"
+    let result = runProgram(source: source, limits: ResourceLimits(maximumHeapBytes: 1 << 20))
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected a trap, got \(result.outcome)")
+        return
+    }
+    #expect(trap.reason == "memory limit exceeded")
+}
+
+@Test func deeplyNestedEqualityStopsAtTheCallDepthLimit() {
+    let source = """
+    struct Node: Equatable {
+        var children: [Node]
+    }
+
+    var first = Node(children: [])
+    var second = Node(children: [])
+    for _ in 0..<200_000 {
+        first = Node(children: [first])
+        second = Node(children: [second])
+    }
+    print(first == second)
+    """
+    let result = runProgram(source: source)
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected a trap, got \(result.outcome)")
+        return
+    }
+    #expect(trap.reason == "call depth limit exceeded")
 }

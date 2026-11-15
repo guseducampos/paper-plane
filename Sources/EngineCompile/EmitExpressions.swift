@@ -600,7 +600,7 @@ extension FunctionEmitter {
         let lhs = stableOperand(left, before: [right])
         let rhs = operand(right)
         switch resolved(left.type) {
-        case .optional:
+        case .optional, .uuid, .structure, .array:
             let matched = allocate(.rawSlot).raw
             emitEquality(type: left.type, left: lhs, right: rhs, into: matched)
             if case .notEqual = name {
@@ -612,6 +612,10 @@ extension FunctionEmitter {
             emitNumericComparison(name, lhs.raw, rhs.raw, into: target, equal: .eqDouble, notEqual: .neDouble, less: .ltDouble, lessOrEqual: .leDouble)
         case .string:
             emitStringComparison(name, lhs.ref, rhs.ref, into: target)
+        case .enumeration(let declaration) where declaration.hasPayloads:
+            let matched = allocate(.rawSlot).raw
+            emitEquality(type: left.type, left: lhs, right: rhs, into: matched)
+            emitOp(name == .notEqual ? .notBool : .moveRaw, target, matched)
         default:
             emitNumericComparison(name, lhs.raw, rhs.raw, into: target, equal: .eqInt, notEqual: .neInt, less: .ltInt, lessOrEqual: .leInt)
         }

@@ -102,6 +102,11 @@ extension Resolver {
             return try ternary(.leaf(node.condition), node.thenExpression, .leaf(node.elseExpression), expected: expected)
         case .ifExpr, .switchExpr:
             return try branchingValue(syntax, expected: expected)
+        case .keyPathExpr(let node):
+            if let expected, let function = try keyPathFunction(node, expected: expected) {
+                return function
+            }
+            throw keyPathOutsideAFunction(node)
         case .tryExpr(let node):
             throw failure(.unsupportedSyntax, at: position(of: node), item: "try")
         case .awaitExpr(let node):
@@ -295,7 +300,7 @@ extension Resolver {
         if name.hasPrefix("$") {
             throw failure(.unknownName, at: at, item: name)
         }
-        if structs[name] != nil || enums[name] != nil {
+        if structNamed(name) != nil || enumNamed(name) != nil {
             throw failure(.unsupportedSyntax, at: at, item: "type name \(name) used as a value")
         }
         throw failure(.unknownName, at: at, item: name)
@@ -310,21 +315,23 @@ extension Resolver {
         guard let baseSyntax = node.base else {
             return try implicitMember(name, arguments: nil, expected: expected, at: at)
         }
-        if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, let owner = staticType(named: typeName),
-           let read = try staticPropertyRead(name, of: owner, at: at) {
-            return read
-        }
-        if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, lookup(typeName) == nil {
-            if let enumeration = enums[typeName] {
+        if let owner = try typeReference(baseSyntax) {
+            if let read = try staticPropertyRead(name, of: owner, at: at) {
+                return read
+            }
+            if nestedType(name, in: owner) != nil {
+                throw failure(.unsupportedSyntax, at: at, item: "type name \(typeName(of: owner)).\(name) used as a value")
+            }
+            if case .enumeration(let enumeration) = solver.shallow(owner) {
                 if name == "allCases", let cases = try allCases(of: enumeration, at: at) {
                     return cases
                 }
                 return try enumConstruction(enumeration, name, arguments: nil, at: at)
             }
-            if structs[typeName] != nil {
-                throw failure(.unsupportedMember, at: at, item: "static member \(typeName).\(name)")
-            }
-            if ["Int", "Double", "String", "Bool"].contains(typeName) {
+            throw failure(.unsupportedMember, at: at, item: "static member \(typeName(of: owner)).\(name)")
+        }
+        if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, lookup(typeName) == nil {
+            if ["Int", "Double", "String", "Bool", uuidTypeName].contains(typeName) {
                 throw failure(.unsupportedMember, at: at, item: "\(typeName).\(name)")
             }
             if importsSwiftUI, typeName == "Binding" {
@@ -336,11 +343,15 @@ extension Resolver {
 
     func isInsideType(_ owner: TypeRef) -> Bool {
         let resolvedOwner = solver.shallow(owner)
-        if let fieldDefaultOwner, resolvedOwner == .structure(fieldDefaultOwner) { return true }
+        func encloses(_ type: TypeRef) -> Bool {
+            outerTypeChain(from: solver.shallow(type)).contains(resolvedOwner)
+        }
+        if let fieldDefaultOwner, encloses(.structure(fieldDefaultOwner)) { return true }
+        if let declarationContext, encloses(declarationContext) { return true }
         var function: FunctionDecl? = currentFunction
         while let current = function {
-            if let selfVariable = current.selfVariable, solver.shallow(selfVariable.type) == resolvedOwner { return true }
-            if let owner = staticFunctionOwners[ObjectIdentifier(current)], solver.shallow(owner) == resolvedOwner { return true }
+            if let selfVariable = current.selfVariable, encloses(selfVariable.type) { return true }
+            if let owner = staticFunctionOwners[ObjectIdentifier(current)], encloses(owner) { return true }
             function = current.parent
         }
         return false
@@ -407,6 +418,11 @@ extension Resolver {
             case "isEmpty": return Expr(.builtin(.stringIsEmpty, [base]), type: .bool, position: at)
             default: throw failure(.unsupportedMember, at: at, item: "String.\(name)")
             }
+        case .uuid:
+            guard name == "uuidString" else {
+                throw failure(.unsupportedMember, at: at, item: "UUID.\(name)", alternative: "read uuidString")
+            }
+            return Expr(.builtin(.uuidString, [base]), type: .string, position: at)
         case .stateBox:
             return try bindingMember(name, base: base, at: at)
         case .variable where solver.isPoisoned(base.type):
@@ -583,8 +599,9 @@ extension Resolver {
             let optionalType = isOptional(lhs.type) ? lhs.type : rhs.type
             lhs = try coerceResolved(lhs, to: optionalType, at: at)
             rhs = try coerceResolved(rhs, to: optionalType, at: at)
-            deferredChecks.append(.equatable(optionalType, operatorName: name, position: at))
-            return Expr(.comparison(operators[name] ?? .equal, lhs, rhs), type: .bool, position: at)
+            let comparison = Expr(.comparison(operators[name] ?? .equal, lhs, rhs), type: .bool, position: at)
+            deferredChecks.append(.equality(comparison, operatorName: name, position: at))
+            return comparison
         }
         if !solver.unify(lhs.type, rhs.type) {
             if solver.isPoisoned(lhs.type) || solver.isPoisoned(rhs.type) { throw ResolveAbort() }
@@ -596,8 +613,13 @@ extension Resolver {
         }
         lhs.type = rhs.type
         rhs.type = lhs.type
-        deferredChecks.append(.comparable(lhs.type, operatorName: name, position: at))
-        return Expr(.comparison(operators[name] ?? .equal, lhs, rhs), type: .bool, position: at)
+        let comparison = Expr(.comparison(operators[name] ?? .equal, lhs, rhs), type: .bool, position: at)
+        if name == "==" || name == "!=" {
+            deferredChecks.append(.equality(comparison, operatorName: name, position: at))
+        } else {
+            deferredChecks.append(.comparable(lhs.type, operatorName: name, position: at))
+        }
+        return comparison
     }
 
     private func isOptional(_ type: TypeRef) -> Bool {

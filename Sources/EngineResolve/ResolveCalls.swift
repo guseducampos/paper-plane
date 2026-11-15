@@ -94,8 +94,14 @@ extension Resolver {
             let function = try selectOverload(overloads, callArguments, name: name, at: at)
             return Expr(.call(function, try applied(function, callArguments, at: at)), type: function.result, position: at)
         }
-        if let structure = structs[name] {
-            return try structInitializer(structure, callArguments, at: at)
+        if let type = nominalType(named: name) {
+            return try nominalInitializer(type, callArguments, at: at)
+        }
+        if name == "Self", let owner = enclosingNominalType() {
+            return try nominalInitializer(owner, callArguments, at: at)
+        }
+        if name == uuidTypeName {
+            return try uuidInitializer(callArguments, at: at)
         }
         if name == "Array", callArguments.items.count == 1, let argument = callArguments.items.first, argument.label == nil {
             let value = try expression(argument.value)
@@ -107,9 +113,6 @@ extension Resolver {
             let store = Stmt.assign(target: Expr(.variable(copy), type: source.type, position: at), value: source, position: at)
             return Expr(.viewStatements([store], result: copy), type: source.type, position: at)
         }
-        if enums[name] != nil {
-            throw failure(.unsupportedSyntax, at: at, item: "enum initializer \(name)(...)")
-        }
         if importsSwiftUI, name == "Binding" {
             throw unsupportedBindingConstruction(nil, at: at)
         }
@@ -120,6 +123,47 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: at, item: "view \(name) outside a view builder", alternative: "write it inside var body")
         }
         return try builtinFunction(name, callArguments, at: at)
+    }
+
+    func nominalInitializer(_ type: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        switch solver.shallow(type) {
+        case .structure(let structure):
+            return try structInitializer(structure, callArguments, at: at)
+        case .enumeration(let enumeration):
+            return try rawValueInitializer(enumeration, callArguments, at: at)
+        default:
+            throw failure(.unsupportedSyntax, at: at, item: "initializer of \(solver.describe(type))")
+        }
+    }
+
+    private func rawValueInitializer(_ enumeration: EnumDecl, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        guard callArguments.items.count == 1, let argument = callArguments.items.first, argument.label == "rawValue" else {
+            throw failure(.unsupportedSyntax, at: at, item: "enum initializer \(enumeration.name)(...)", alternative: "write a case, as in \(enumeration.name).name")
+        }
+        guard let rawType = enumRawTypes[ObjectIdentifier(enumeration)] else {
+            throw failure(.unsupportedSyntax, at: at, item: "\(enumeration.name)(rawValue:) on an enum without a raw type", alternative: "declare a String or Int raw type, as in enum \(enumeration.name): String")
+        }
+        guard let initializer = synthesizedRawInitializers[ObjectIdentifier(enumeration)] else {
+            if let getter = members[ObjectIdentifier(enumeration)]?.computed["rawValue"], solver.isPoisoned(getter.result) { throw ResolveAbort() }
+            throw failure(.unsupportedSyntax, at: at, item: "\(enumeration.name)(rawValue:) on an enum that declares its own rawValue")
+        }
+        let value = try coerce(try expression(argument.value, expected: rawType), to: rawType, syntax: argument.value)
+        return Expr(.call(initializer, [value]), type: initializer.result, position: at)
+    }
+
+    private func uuidInitializer(_ callArguments: CallArguments, at: Int32) throws -> Expr {
+        guard importsSwiftUI else {
+            throw failure(.unknownName, at: at, item: uuidTypeName, alternative: uuidImportAlternative)
+        }
+        if callArguments.items.isEmpty {
+            return Expr(.builtin(.uuidRandom, []), type: .uuid, position: at)
+        }
+        guard callArguments.items.count == 1, let argument = callArguments.items.first, argument.label == "uuidString" else {
+            let labels = callArguments.items.map { "\($0.label ?? "_"):" }.joined()
+            throw failure(.unsupportedMember, at: at, item: "UUID(\(labels))", alternative: "write UUID() or UUID(uuidString:)")
+        }
+        let text = try coerce(try expression(argument.value, expected: .string), to: .string, syntax: argument.value)
+        return Expr(.builtin(.uuidParse, [text]), type: .optional(.uuid), position: at)
     }
 
     private func closureSpelling(of context: (owner: String, label: String?), view: String) -> String {
@@ -269,15 +313,23 @@ extension Resolver {
         guard let baseSyntax = node.base else {
             return try implicitMember(name, arguments: callArguments, expected: expected, at: at)
         }
-        if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, let owner = staticType(named: typeName),
-           let call = try staticMethodCall(name, of: owner, callArguments, at: at) {
-            return call
-        }
-        if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, lookup(typeName) == nil {
-            if let enumeration = enums[typeName] {
+        if let owner = try typeReference(baseSyntax) {
+            if let nested = try qualifiedNestedType(name, in: owner, at: at) {
+                return try nominalInitializer(nested, callArguments, at: at)
+            }
+            if let call = try staticMethodCall(name, of: owner, callArguments, at: at) {
+                return call
+            }
+            if name == "init" {
+                return try nominalInitializer(owner, callArguments, at: at)
+            }
+            if case .enumeration(let enumeration) = solver.shallow(owner) {
                 return try enumConstruction(enumeration, name, arguments: callArguments, at: at)
             }
-            if structs[typeName] != nil || ["Int", "Double", "String", "Bool", "Array"].contains(typeName) {
+            throw failure(.unsupportedMember, at: at, item: "static member \(typeName(of: owner)).\(name)")
+        }
+        if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, lookup(typeName) == nil {
+            if ["Int", "Double", "String", "Bool", "Array", uuidTypeName].contains(typeName) {
                 throw failure(.unsupportedMember, at: at, item: "static member \(typeName).\(name)")
             }
             if importsSwiftUI, typeName == "Binding" {
@@ -303,6 +355,8 @@ extension Resolver {
             return try arrayMethod(name, base: base, element: element, callArguments, at: at)
         case .string:
             return try stringMethod(name, base: base, callArguments, at: at)
+        case .uuid:
+            throw failure(.unsupportedMember, at: at, item: "UUID.\(name)", alternative: "read uuidString")
         case .stateBox:
             throw bindingMethodCall(name, base: base, at: at)
         case .bool where name == "toggle":

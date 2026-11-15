@@ -1253,6 +1253,10 @@ public final class Machine {
                 if let reason = performBinding(instruction, extended, raw: raw, refs: refs, position: positionFor(function: function, offset: pc - codeBase - 2)) {
                     return trapped(reason, function: function, offset: pc - codeBase - 2)
                 }
+            case .uuid:
+                let extended = pc.pointee
+                pc += 1
+                performUUID(instruction, extended, raw: raw, refs: refs)
             case .emit:
                 let line = stringValue(refs[a])
                 output += line
@@ -1366,6 +1370,8 @@ func appendDescription(
         text += raw.pointee != 0 ? "true" : "false"
     case .string:
         text += debug ? stringValue(refs.pointee).debugDescription : stringValue(refs.pointee)
+    case .uuid:
+        text += uuidString(high: raw.pointee, low: raw[1])
     case .optional(let wrapped):
         if raw.pointee == 0 {
             text += "nil"

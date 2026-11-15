@@ -63,7 +63,7 @@ struct RejectedExpectation: Decodable, Sendable, CustomTestStringConvertible {
 enum ConformanceLayout {
     static let areas = [
         "literals", "arithmetic", "control-flow", "functions", "closures", "structs",
-        "enums", "arrays", "optionals", "strings", "value-semantics",
+        "enums", "arrays", "optionals", "strings", "value-semantics", "uuid", "equality", "key-paths", "nested-types",
     ]
 
     static let repositoryRoot: URL = URL(fileURLWithPath: #filePath)

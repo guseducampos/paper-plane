@@ -344,7 +344,18 @@ extension FunctionEmitter {
             let text = stableOperand(arguments[0], before: [arguments[1]])
             let affix = operand(arguments[1])
             emitOp(builtinIsPrefix(builtin) ? .stringHasPrefix : .stringHasSuffix, target.raw, text.ref, affix.ref)
+        case .uuidRandom:
+            emitUUID(.random, target.raw, 0)
+        case .uuidString:
+            emitUUID(.string, target.ref, operand(arguments[0]).raw)
+        case .uuidParse:
+            emitUUID(.parse, target.raw, operand(arguments[0]).ref)
         }
+    }
+
+    private func emitUUID(_ operation: UUIDOperation, _ a: Int, _ b: Int) {
+        emitOp(.uuid, a, b)
+        append(Instruction(.extended, a: operation.rawValue))
     }
 
     private func builtinIsFirst(_ builtin: Builtin) -> Bool {
@@ -464,8 +475,9 @@ extension FunctionEmitter {
         switch resolved(value.type) {
         case .string: emitOp(.arrayContainsString, target, source.ref, needle.ref)
         case .double: emitOp(.arrayContainsDouble, target, source.ref, needle.raw)
-        case .optional: emitContainsLoop(array: source.ref, needle: needle, type: value.type, into: target)
-        default: emitOp(.arrayContainsRaw, target, source.ref, needle.raw)
+        case .int, .bool: emitOp(.arrayContainsRaw, target, source.ref, needle.raw)
+        case .enumeration(let declaration) where !declaration.hasPayloads: emitOp(.arrayContainsRaw, target, source.ref, needle.raw)
+        default: emitContainsLoop(array: source.ref, needle: needle, type: value.type, into: target)
         }
     }
 

@@ -24,7 +24,8 @@ flowchart TD
 | Resume | Pausing at quantums 1 and 3 across accepted and trapping programs changes neither output nor outcome. Quantums from -1 to 2 run each call once, and the step limit stops a program at any quantum |
 | Views | Building a root view leaves nothing allocated, and traps and step limits while building it are reported |
 | Actions | A runaway action stops at its limit, each action gets a full budget, a trap stops the program, unknown actions are ignored, and replaced closures are released. Ids follow the place in the tree: a stale action from a removed button runs nothing, a button after an `if` keeps its id, and the branches of an `if` never share one |
-| Limits | Infinite loops, unbounded recursion, allocation, string growth and printed output |
+| Limits | Infinite loops, unbounded recursion, allocation, string growth, a growing array of `UUID`s, equality nested past the call depth, and printed output |
+| Values | Random `UUID`s carry the version 4 and RFC 4122 variant bits |
 | Caller stack | Compiling deep source from a 64 KB thread, which overflows without the compile thread |
 | Hostile input | Operator chains, postfix chains, deep nesting, long `else if` chains, bracket nests, types and defaults that expand exponentially |
 

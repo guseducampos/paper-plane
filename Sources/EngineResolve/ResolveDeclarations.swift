@@ -8,12 +8,11 @@ extension Resolver {
             if case .decl(let declaration) = item.item { return declaration }
             return nil
         }
-        let declaredTypes = Set(declarations.compactMap { declaration -> String? in
-            declaration.as(StructDeclSyntax.self)?.name.text ?? declaration.as(EnumDeclSyntax.self)?.name.text
-        })
-        declareNominalNames(declarations, declaredTypes: declaredTypes)
-        resolveNominalShapes(declarations)
-        rejectInfiniteLayouts(declarations)
+        var declaredTypes: Set<String> = []
+        collectTypeNames(declarations, into: &declaredTypes)
+        declareNominalNames(declarations, outer: nil, declaredTypes: declaredTypes)
+        resolveNominalShapes()
+        rejectInfiniteLayouts()
         declareFunctionSignatures(declarations)
         resolveStaticInitializers()
         resolveParameterDefaults()
@@ -25,8 +24,19 @@ extension Resolver {
         checkEquatableConformances()
     }
 
-    private func declareNominalNames(_ declarations: [DeclSyntax], declaredTypes: Set<String>) {
+    private func collectTypeNames(_ declarations: [DeclSyntax], into names: inout Set<String>) {
         for declaration in declarations {
+            guard let block = memberBlock(of: declaration) else { continue }
+            if let name = declaration.as(StructDeclSyntax.self)?.name.text ?? declaration.as(EnumDeclSyntax.self)?.name.text {
+                names.insert(name)
+            }
+            collectTypeNames(nestedTypeDeclarations(in: block), into: &names)
+        }
+    }
+
+    private func declareNominalNames(_ declarations: [DeclSyntax], outer: TypeRef?, declaredTypes: Set<String>) {
+        for declaration in declarations {
+            var declared: TypeRef?
             if let node = declaration.as(StructDeclSyntax.self) {
                 let name = node.name.text
                 let conformances = declaredConformances(node.inheritanceClause, declaredTypes: declaredTypes, isEnum: false)
@@ -35,9 +45,10 @@ extension Resolver {
                 rejectUnsupportedModifiers(node.modifiers, allowing: [])
                 rejectNominalFeatures(node.genericParameterClause, node.genericWhereClause, node.attributes, position(of: node))
                 reportUnsupportedConformances(conformances, at: position(of: node))
-                rejectDuplicateType(name, at: position(of: node))
-                let structure = StructDecl(name: name)
-                structs[name] = structure
+                rejectDuplicateType(name, in: outer, at: position(of: node))
+                let structure = StructDecl(name: qualifiedTypeName(name, in: outer))
+                declared = .structure(structure)
+                allStructs.append(structure)
                 if conformsToView {
                     viewStructs[ObjectIdentifier(structure)] = position(of: node)
                 }
@@ -53,12 +64,42 @@ extension Resolver {
                 rejectUnsupportedModifiers(node.modifiers, allowing: [])
                 rejectNominalFeatures(node.genericParameterClause, node.genericWhereClause, node.attributes, position(of: node))
                 reportUnsupportedConformances(conformances, at: position(of: node))
-                rejectDuplicateType(name, at: position(of: node))
-                let enumeration = EnumDecl(name: name)
-                enums[name] = enumeration
+                rejectDuplicateType(name, in: outer, at: position(of: node))
+                let enumeration = EnumDecl(name: qualifiedTypeName(name, in: outer))
+                declared = .enumeration(enumeration)
+                allEnums.append(enumeration)
                 members[ObjectIdentifier(enumeration)] = NominalMembers()
                 registerEnumConformances(conformances, of: enumeration, modifiers: node.modifiers, at: position(of: node))
             }
+            guard let declared, let identity = nominalIdentity(declared), let block = memberBlock(of: declaration) else { continue }
+            let simpleName = declaration.as(StructDeclSyntax.self)?.name.text ?? declaration.as(EnumDeclSyntax.self)?.name.text ?? ""
+            register(declared, named: simpleName, in: outer, private: declaration.asProtocol(WithModifiersSyntax.self).map { hasModifier("private", $0.modifiers) } == true)
+            nominalDeclarations[identity] = declaration
+            nominalTypesBySyntax[declaration.id] = declared
+            nominals.append(NominalSyntax(node: declaration, type: declared, name: simpleName))
+            declareNominalNames(nestedTypeDeclarations(in: block), outer: declared, declaredTypes: declaredTypes)
+        }
+    }
+
+    private func qualifiedTypeName(_ name: String, in outer: TypeRef?) -> String {
+        guard let outer else { return name }
+        return "\(typeName(of: outer)).\(name)"
+    }
+
+    private func register(_ type: TypeRef, named name: String, in outer: TypeRef?, private isPrivate: Bool) {
+        guard let identity = nominalIdentity(type) else { return }
+        guard let outer, let outerIdentity = nominalIdentity(outer) else {
+            switch type {
+            case .structure(let structure): structs[name] = structure
+            case .enumeration(let enumeration): enums[name] = enumeration
+            default: break
+            }
+            return
+        }
+        nestedTypes[outerIdentity, default: [:]][name] = type
+        outerTypes[identity] = outer
+        if isPrivate {
+            privateNestedTypes.insert(identity)
         }
     }
 
@@ -75,8 +116,9 @@ extension Resolver {
         return text(of: annotation) == "some View"
     }
 
-    private func rejectDuplicateType(_ name: String, at position: Int32) {
-        if structs[name] != nil || enums[name] != nil {
+    private func rejectDuplicateType(_ name: String, in outer: TypeRef?, at position: Int32) {
+        let isTaken = outer.map { nestedType(name, in: $0) != nil } ?? (structs[name] != nil || enums[name] != nil)
+        if isTaken {
             report(.ambiguous, at: position, item: "invalid redeclaration of '\(name)'")
         }
     }
@@ -98,19 +140,29 @@ extension Resolver {
         }
     }
 
-    private func resolveNominalShapes(_ declarations: [DeclSyntax]) {
-        for declaration in declarations {
-            if let node = declaration.as(StructDeclSyntax.self), let structure = structs[node.name.text] {
-                for member in node.memberBlock.members {
+    private func resolveNominalShapes() {
+        for nominal in nominals {
+            shapeNominal(nominal.node, as: nominal.type)
+        }
+    }
+
+    func shapeNominal(_ declaration: DeclSyntax, as type: TypeRef) {
+        guard let identity = nominalIdentity(type), shapedNominals.insert(identity).inserted, let block = memberBlock(of: declaration) else { return }
+        withDeclarationContext(type) {
+            switch type {
+            case .structure(let structure):
+                for member in block.members {
                     resolveStoredProperty(member.decl, in: structure)
                 }
-            } else if let node = declaration.as(EnumDeclSyntax.self), let enumeration = enums[node.name.text] {
+            case .enumeration(let enumeration):
                 var elements: [(EnumCaseElementSyntax, EnumCaseDecl)] = []
-                for member in node.memberBlock.members {
+                for member in block.members {
                     elements += resolveEnumCases(member.decl, in: enumeration)
                 }
                 synthesizeRawValues(of: enumeration, from: elements)
                 synthesizeCaseFunctions(of: enumeration)
+            default:
+                break
             }
         }
     }
@@ -165,6 +217,14 @@ extension Resolver {
         }
     }
 
+    private func poisonIfUnresolved(_ type: TypeRef) {
+        var stored = type
+        if case .stateBox(let value) = stored { stored = value }
+        if case .variable = solver.shallow(stored) {
+            _ = solver.unify(stored, solver.freshPoison())
+        }
+    }
+
     private func isOptionalType(_ type: TypeRef) -> Bool {
         if case .optional = type { return true }
         return false
@@ -188,6 +248,7 @@ extension Resolver {
                 }
             } catch {
                 deferredChecks.removeAll()
+                poisonIfUnresolved(pending.field.type)
             }
             finishStatement(typeVariablesFrom: start)
         }
@@ -229,21 +290,12 @@ extension Resolver {
         name.count > 2 && name.hasPrefix("`") && name.hasSuffix("`") ? String(name.dropFirst().dropLast()) : name
     }
 
-    private func rejectInfiniteLayouts(_ declarations: [DeclSyntax]) {
-        for declaration in declarations {
-            var type: TypeRef?
-            var name = ""
-            if let node = declaration.as(StructDeclSyntax.self), let structure = structs[node.name.text] {
-                type = .structure(structure)
-                name = structure.name
-            } else if let node = declaration.as(EnumDeclSyntax.self), let enumeration = enums[node.name.text] {
-                type = .enumeration(enumeration)
-                name = enumeration.name
-            }
-            guard let type else { continue }
+    private func rejectInfiniteLayouts() {
+        for nominal in nominals {
+            let type = nominal.type
             var visited: Set<TypeRef> = []
             if storedTypes(of: type).contains(where: { containsByValue(type, in: $0, visited: &visited) }) {
-                report(.unsupportedType, at: position(of: declaration), item: "'\(name)' contains itself by value")
+                report(.unsupportedType, at: position(of: nominal.node), item: "'\(typeName(of: type))' contains itself by value")
                 poisonRecursiveStorage(of: type)
             }
         }
@@ -288,19 +340,37 @@ extension Resolver {
         for declaration in declarations {
             if let node = declaration.as(FunctionDeclSyntax.self) {
                 declareFunction(node, owner: nil)
-            } else if let node = declaration.as(StructDeclSyntax.self), let structure = structs[node.name.text] {
-                declareMembers(node.memberBlock, owner: .structure(structure))
-                addMemberwiseInitializer(for: structure)
-            } else if let node = declaration.as(EnumDeclSyntax.self), let enumeration = enums[node.name.text] {
-                declareMembers(node.memberBlock, owner: .enumeration(enumeration))
             } else if let node = declaration.as(ExtensionDeclSyntax.self) {
                 declareExtension(node)
+            } else {
+                declareNominalMembers(declaration)
             }
+        }
+    }
+
+    private func declareNominalMembers(_ declaration: DeclSyntax) {
+        guard let type = nominalTypesBySyntax[declaration.id], let block = memberBlock(of: declaration) else { return }
+        withDeclarationContext(type) {
+            declareMembers(block, owner: type)
+            if case .structure(let structure) = type {
+                addMemberwiseInitializer(for: structure)
+            }
+        }
+        for nested in nestedTypeDeclarations(in: block) {
+            declareNominalMembers(nested)
         }
     }
 
     private func declareExtension(_ node: ExtensionDeclSyntax) {
         let at = position(of: node)
+        if let member = node.extendedType.as(MemberTypeSyntax.self) {
+            guard let owner = try? resolveType(TypeSyntax(member)), nominalIdentity(owner) != nil else {
+                report(.unsupportedSyntax, at: at, item: "extension of \(text(of: node.extendedType))")
+                return
+            }
+            declareExtensionMembers(node, owner: owner)
+            return
+        }
         guard let extended = node.extendedType.as(IdentifierTypeSyntax.self), extended.genericArgumentClause == nil else {
             report(.unsupportedSyntax, at: at, item: "extension of \(text(of: node.extendedType))")
             return
@@ -319,6 +389,11 @@ extension Resolver {
             report(.unknownName, at: position(of: extended), item: name)
             return
         }
+        declareExtensionMembers(node, owner: owner)
+    }
+
+    private func declareExtensionMembers(_ node: ExtensionDeclSyntax, owner: TypeRef) {
+        let at = position(of: node)
         if let modifier = node.modifiers.first {
             report(.unsupportedSyntax, at: position(of: modifier), item: "modifier '\(text(of: modifier))' on an extension", alternative: "put the access level on each member")
         }
@@ -331,7 +406,9 @@ extension Resolver {
         if !node.attributes.isEmpty {
             report(.unsupportedSyntax, at: at, item: "attribute \(text(of: node.attributes))")
         }
-        declareMembers(node.memberBlock, owner: owner, isExtension: true)
+        withDeclarationContext(owner) {
+            declareMembers(node.memberBlock, owner: owner, isExtension: true)
+        }
     }
 
     private func declareMembers(_ block: MemberBlockSyntax, owner: TypeRef, isExtension: Bool = false) {
@@ -363,9 +440,36 @@ extension Resolver {
                 } else if isExtension {
                     report(.typeMismatch, at: position(of: member), item: "enum case in an extension")
                 }
+            case .structDecl, .enumDecl:
+                if isExtension {
+                    report(.unsupportedSyntax, at: position(of: member), item: "type declared in an extension", alternative: "declare it inside the type itself")
+                }
             default:
-                report(.unsupportedSyntax, at: position(of: member), item: "member declaration \(member.decl.kind)")
+                report(
+                    .unsupportedSyntax,
+                    at: position(of: member),
+                    item: "\(memberDeclarationKind(member.decl)) declared inside \(typeName(of: owner))",
+                    alternative: "declare a struct, enum, property, method or initializer"
+                )
             }
+        }
+    }
+
+    private func memberDeclarationKind(_ declaration: DeclSyntax) -> String {
+        switch declaration.as(DeclSyntaxEnum.self) {
+        case .classDecl: "class"
+        case .actorDecl: "actor"
+        case .protocolDecl: "protocol"
+        case .typeAliasDecl: "typealias"
+        case .associatedTypeDecl: "associatedtype"
+        case .subscriptDecl: "subscript"
+        case .deinitializerDecl: "deinit"
+        case .extensionDecl: "extension"
+        case .ifConfigDecl: "#if block"
+        case .macroExpansionDecl: "macro expansion"
+        case .operatorDecl: "operator"
+        case .precedenceGroupDecl: "precedence group"
+        default: "declaration"
         }
     }
 
@@ -390,7 +494,7 @@ extension Resolver {
         max(accessRank(modifiers), .fileprivate)
     }
 
-    private func hasModifier(_ name: String, _ modifiers: DeclModifierListSyntax) -> Bool {
+    func hasModifier(_ name: String, _ modifiers: DeclModifierListSyntax) -> Bool {
         modifiers.contains { $0.name.text == name }
     }
 
@@ -438,6 +542,7 @@ extension Resolver {
         let at = position(of: node)
         let function = FunctionDecl(name: node.name.text, position: at)
         function.parent = nil
+        rejectUnsupportedOperator(node, owner: owner, isStatic: isStatic)
         rejectUnsupportedModifiers(node.modifiers, allowing: owner == nil ? [] : (isStatic ? ["static"] : ["mutating"]))
         let returnsView = node.signature.returnClause.map { isViewHelper($0.type, owner: owner) } == true
         if isStatic, returnsView {
@@ -454,7 +559,7 @@ extension Resolver {
         }
         allFunctions.append(function)
 
-        let functionScope = Scope(parent: mainScope)
+        let functionScope = Scope(parent: memberScopeParent(of: owner))
         if case .structure(let structure)? = owner {
             fieldDefaultOwner = structure
         }
@@ -513,6 +618,15 @@ extension Resolver {
         })
     }
 
+    private func rejectUnsupportedOperator(_ node: FunctionDeclSyntax, owner: TypeRef?, isStatic: Bool) {
+        guard case .binaryOperator(let name) = node.name.tokenKind else { return }
+        if owner == nil {
+            report(.unsupportedSyntax, at: position(of: node.name), item: "operator \(name) declared at the top level", alternative: "declare it as a static func inside the type it compares")
+        } else if !isStatic || (name != "==" && name != "!=") {
+            report(.unsupportedSyntax, at: position(of: node.name), item: "operator \(name) declared in a type", alternative: "declare static func == or !=, or a method with a name")
+        }
+    }
+
     private func rejectDuplicateSignature(of function: FunctionDecl, owner: TypeRef?, isStatic: Bool = false) {
         let labels = function.parameters.map { $0.label ?? "_" }.joined(separator: ":")
         let types = function.parameters.map { solver.describe($0.variable.type) }.joined(separator: ",")
@@ -526,7 +640,7 @@ extension Resolver {
     private func inTypeScope<Value>(of owner: TypeRef?, _ body: () throws -> Value) rethrows -> Value {
         guard let owner else { return try body() }
         let outer = scope
-        let typeScope = Scope(parent: mainScope)
+        let typeScope = Scope(parent: memberScopeParent(of: owner))
         typeScope.staticOwner = owner
         scope = typeScope
         defer { scope = outer }
@@ -684,7 +798,7 @@ extension Resolver {
         }
         let function = FunctionDecl(name: "init", position: at)
         applyAccess(node.modifiers, to: function)
-        let functionScope = Scope(parent: mainScope)
+        let functionScope = Scope(parent: memberScopeParent(of: owner))
         defaultValueOwner = owner
         do {
             try fillSignature(of: function, node.signature.parameterClause, nil, scope: functionScope, defersDefaults: true)
@@ -743,7 +857,7 @@ extension Resolver {
         if binding.initializer != nil {
             report(.unsupportedSyntax, at: at, item: "computed property with an initial value")
         }
-        let functionScope = Scope(parent: mainScope)
+        let functionScope = Scope(parent: memberScopeParent(of: owner))
         let isViewBody = isViewHelper(annotation, owner: owner)
         let isBuilderBody = function.name == "body" || isBuilder
         do {

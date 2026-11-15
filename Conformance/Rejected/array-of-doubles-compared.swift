@@ -1,0 +1,2 @@
+let values = [1.5, 2.5]
+print(values == [1.5, 2.5])

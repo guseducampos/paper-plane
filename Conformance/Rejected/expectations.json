@@ -1560,12 +1560,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "foreach-nested-key-path.swift",
-    "code": "unsupportedSyntax",
-    "line": 16,
-    "swiftcAccepts": true
-  },
-  {
     "file": "foreach-double-id.swift",
     "code": "unsupportedType",
     "line": 8,
@@ -1582,12 +1576,6 @@
     "code": "unsupportedMember",
     "line": 13,
     "swiftcAccepts": false
-  },
-  {
-    "file": "foreach-computed-id.swift",
-    "code": "unsupportedSyntax",
-    "line": 13,
-    "swiftcAccepts": true
   },
   {
     "file": "foreach-literal-closed-range-without-id.swift",
@@ -1654,12 +1642,6 @@
     "code": "unsupportedSyntax",
     "line": 8,
     "swiftcAccepts": false
-  },
-  {
-    "file": "foreach-id-from-a-library-member.swift",
-    "code": "unsupportedSyntax",
-    "line": 8,
-    "swiftcAccepts": true
   },
   {
     "file": "foreach-over-a-double-range.swift",
@@ -2922,12 +2904,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "identifiable-with-a-computed-id.swift",
-    "code": "unsupportedSyntax",
-    "line": 3,
-    "swiftcAccepts": true
-  },
-  {
     "file": "identifiable-with-a-double-id.swift",
     "code": "unsupportedType",
     "line": 3,
@@ -2983,7 +2959,7 @@
   },
   {
     "file": "color-values-compared.swift",
-    "code": "typeMismatch",
+    "code": "unsupportedType",
     "line": 4,
     "swiftcAccepts": true
   },
@@ -3042,12 +3018,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "identifiable-enum-with-itself-as-the-id.swift",
-    "code": "unsupportedType",
-    "line": 1,
-    "swiftcAccepts": true
-  },
-  {
     "file": "equatable-struct-with-a-closure.swift",
     "code": "typeMismatch",
     "line": 1,
@@ -3069,12 +3039,6 @@
     "file": "enum-with-a-double-raw-type.swift",
     "code": "unsupportedSyntax",
     "line": 1,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "enum-raw-value-initializer.swift",
-    "code": "unsupportedSyntax",
-    "line": 5,
     "swiftcAccepts": true
   },
   {
@@ -3169,7 +3133,7 @@
   },
   {
     "file": "first-index-of-a-struct.swift",
-    "code": "unsupportedMember",
+    "code": "typeMismatch",
     "line": 6,
     "swiftcAccepts": false
   },
@@ -3294,12 +3258,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "first-index-of-an-equatable-struct.swift",
-    "code": "unsupportedMember",
-    "line": 6,
-    "swiftcAccepts": true
-  },
-  {
     "file": "static-stored-var.swift",
     "code": "typeMismatch",
     "line": 2,
@@ -3409,7 +3367,7 @@
   },
   {
     "file": "text-values-compared.swift",
-    "code": "typeMismatch",
+    "code": "unsupportedType",
     "line": 3,
     "swiftcAccepts": true
   },
@@ -3892,5 +3850,209 @@
     "code": "unsupportedSyntax",
     "line": 13,
     "swiftcAccepts": false
+  },
+  {
+    "file": "uuid-less-than.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "uuid-sorted.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "uuid-unsupported-member.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "uuid-without-an-import.swift",
+    "code": "unknownName",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "uuid-other-initializer.swift",
+    "code": "unsupportedMember",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "uuid-converted-to-a-string.swift",
+    "code": "typeMismatch",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "struct-equality-without-equatable.swift",
+    "code": "typeMismatch",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "enum-payload-equality-without-equatable.swift",
+    "code": "typeMismatch",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "contains-of-a-non-equatable-enum.swift",
+    "code": "typeMismatch",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "array-of-doubles-compared.swift",
+    "code": "unsupportedType",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "struct-with-a-color-compared.swift",
+    "code": "unsupportedType",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "custom-equality-without-equatable-and-not-equal.swift",
+    "code": "typeMismatch",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "array-of-custom-equality-compared.swift",
+    "code": "unsupportedType",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "struct-with-doubles-in-an-array-compared.swift",
+    "code": "unsupportedType",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "key-path-stored-in-a-variable.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "key-path-with-optional-chaining.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "key-path-with-a-subscript.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "key-path-with-the-wrong-type.swift",
+    "code": "typeMismatch",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "key-path-as-an-ordering.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "key-path-to-a-method.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "nested-type-in-a-function.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "nested-type-in-an-extension.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "private-nested-type-used-outside.swift",
+    "code": "unsupportedMember",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "nested-type-instance-member-from-inner.swift",
+    "code": "unknownName",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "typealias-inside-a-type.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "raw-value-initializer-without-a-raw-type.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "raw-value-initializer-with-the-wrong-label.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "identifiable-id-of-the-struct-itself.swift",
+    "code": "unsupportedType",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "id-type-of-a-type-that-is-not-identifiable.swift",
+    "code": "unknownName",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "self-outside-a-type.swift",
+    "code": "unknownName",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "decodable-conformance-position.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "qualified-nested-view-in-a-view-builder.swift",
+    "code": "unsupportedSyntax",
+    "line": 13,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "operator-declared-at-the-top-level.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "operator-other-than-equality-in-a-type.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
   }
 ]

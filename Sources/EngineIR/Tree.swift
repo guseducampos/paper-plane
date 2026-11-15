@@ -96,6 +96,9 @@ public enum Builtin {
     case stringLowercased
     case stringHasPrefix
     case stringHasSuffix
+    case uuidRandom
+    case uuidString
+    case uuidParse
 }
 
 public indirect enum ExprKind {

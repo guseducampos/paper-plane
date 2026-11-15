@@ -47,6 +47,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - A bridged `Binding` returns the value from the node it was built from, not a live read. Real typing could show an old value between a write and the next render, and no test types into a real field.
 - The `renderView` stack margin is tested only at 127 modifiers, on the test process's 8 MB main thread. A host with a smaller main thread stack is untested.
 - `-1` to `-12` mark interpolation, conditional, `ForEach`, plottable, formatted text, unbounded number, color view, closed range, static value and text part nodes. `-3`, `-4`, `-8`, `-10` and `-11` are defined in `EngineBytecode` and again in the targets that use them, `-1`, `-2`, `-7` and `-9` in two targets, and `-5` and `-6` in `EngineBytecode`.
+- A `UUID` row id becomes its 36-character string on every render, which allocates one string per row outside the slices.
 - A `ForEach` row's action identity hashes a string id byte by byte, while its view path uses Swift string equality, so two spellings of the same id that Swift treats as equal keep their state but get a new action id.
 - Action ids come from a 64-bit hash of the place in the tree. A removed place and a later new place with the same hash would share an id, so a stale closure could run the new action. The chance is about one in 2^64 per pair.
 - `ForEach` builds every row during `body`, even inside `LazyVStack`, where SwiftUI builds only rows on screen. A trap or the node limit in a hidden row stops the engine but not `swiftc`.
@@ -82,7 +83,8 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - `Text`, `Button` and other views with a ternary of string literals as their title, such as `Text(done ? "Done" : "Open")`, which Swift reads as a `LocalizedStringKey`.
 - `CGFloat` as a type and `CGFloat(x)` as a conversion, though Swift converts between it and `Double` implicitly.
 - `Image`'s own methods, such as `resizable()`, `renderingMode(_:)` and `symbolRenderingMode(_:)`, which Swift picks over the `View` modifiers.
-- `UUID` and other Foundation types, so `let id = UUID()` is not an `Identifiable` id yet.
+- Foundation types other than `UUID`, such as `Date` and `URL`, and `import Foundation` itself, so a `UUID` needs `import SwiftUI`.
+- `UUID` ordering with `<` and `sorted()`, which recent SDKs define through `Comparable`, `UUID(uuid:)`, `hashValue`, `description` and other members besides `uuidString`, and a `UUID` in a `switch` value pattern.
 - Passing an initial value for `@State` as an argument, and `@State` in a plain struct used by a view.
 - Secure text entry, which needs a host capability because `SecureField` would hand a password to the program.
 - Controls with a generic or other binding, such as `Picker`, `DatePicker` and `TextField(value:format:)`, `Slider` with `step:` and `lineLimit` with `reservesSpace:` or a range (on the safety list), `Slider` and `Stepper` with `onEditingChanged`, `Slider` over a `Float` or `CGFloat`, modifiers that take a binding, such as `.sheet(isPresented:)`, and bindings built with `Binding(get:set:)`, `Binding.constant` or `Binding($optional)`.
@@ -100,20 +102,23 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Charts: `Date` and other plottable types besides `Int`, `Double` and `String`, `Chart(data) { item in }` and other content closures with a parameter, interpolated `.value` labels, `chartXScale(domain:)` and other generic chart modifiers, axis content builders, `SectorMark`, and custom `ChartContent` structs.
 - `nil` as a branch of a ternary, as in `flag ? "a" : nil`.
 - An optional annotation on an optional binding, as in `if let y: Double? = [3].first`, where Swift promotes the value to a double optional.
-- `==` on structs and on enums with payloads that declare `Equatable`, `init?(rawValue:)`, `Double` and other raw types, and protocols other than `View`, `Identifiable`, `Equatable`, `Hashable` and `CaseIterable`, such as `Codable` and `Comparable`.
-- An `Identifiable` enum whose `id` is the enum itself, as in `var id: Self { self }`.
-- `ForEach` over enum cases by `\.self` identifies each row by the case's index. SwiftUI also uses a row's id as its implicit `tag`, so once `Picker` or another selection takes an enum, the id has to stay comparable with the selection.
+- `Double` and other raw types, and protocols other than `View`, `Identifiable`, `Equatable`, `Hashable` and `CaseIterable`, such as `Codable` and `Comparable`.
+- `init?(rawValue:)` on an enum that declares its own `rawValue`.
+- `==` on an array whose elements are not always equal to themselves, because they hold a `Double` somewhere or use a program-written `==`, also as a field compared by a synthesized `==`. Swift's `Array ==` returns `true` for two arrays that share storage without comparing elements, and the engine does not track storage identity as Swift does.
+- Operator functions other than a `static func ==` or `!=` inside the type it compares, such as a top-level `func ==` or a `static func +`, and a program-written `==` that takes another type, such as `(Point, Int)`.
+- Struct values in `switch` value patterns, which Swift matches through `Equatable`.
+- `ForEach` over enum cases by `\.self`, and an `Identifiable` enum identified by itself, as in `var id: Self { self }`, identify each row by the case's index. SwiftUI also uses a row's id as its implicit `tag`, so once `Picker` or another selection takes an enum, the id has to stay comparable with the selection.
+- An `Identifiable` struct or enum with payloads identified by itself, as in `var id: Self { self }`, because rows are keyed by a number or a string.
 - Reading a property of a `Color`, `Font` or `Angle` value, such as `turn.degrees`, and operators on them, such as `Angle + Angle`.
 - A stored property whose type is less visible than the property, such as an internal `let items: [Item]` of a `fileprivate struct Item`, is accepted, though Swift requires the property to be no more visible than its type.
 - A `public` view struct whose `body` is internal is accepted, though Swift requires `body` to be public.
-- `ForEach` with `$0`, with ids other than `Int`, `String` or a case of an enum without payloads, with a key path longer than one step, over a non-literal range without `id:`, and `onDelete` or `onMove`.
+- `ForEach` with `$0`, with ids other than `Int`, `String`, `UUID` or a case of an enum without payloads, over a non-literal range without `id:`, and `onDelete` or `onMove`.
 - Printing, comparing or interpolating a `Color`, `Font` or `Angle` value, `Color?` and other optional values as view arguments, and `ForEach` over `[Color]` by `\.self`.
 - Interpolating an enum or struct value into `Text`, as in `Text("\(plan)")`, because the engine cannot describe those types yet.
 - `onTapGesture`, `onLongPressGesture`, `onSubmit`, `Menu(primaryAction:)` and other non-`Button` actions, until each has an interactive program.
 - `@State var value = seed` where the default reads a top-level variable.
-- `firstIndex(of:)`, `contains` and `==` on structs and enums with payloads that declare `Equatable`.
 - Array mutations beyond `append`, `insert(_:at:)`, `remove(at:)`, `removeFirst()`, `removeLast()`, `removeAll()` and `removeAll(where:)`, such as `removeFirst(_:)`, `swapAt` and `sort()`, and `removeAll(where:)` on a subscripted array such as `grid[0]`. `removeFirst()` on an empty array traps with Swift's index out of range message instead of its own.
-- Tuples beyond `enumerated()` pairs, key paths through a pair such as `\.element.id`, and printing a pair. On an `enumerated()` sequence itself, `count`, `first`, `isEmpty`, `indices`, `firstIndex` and subscripts, which Swift 6.2 adds on newer systems; wrap it in `Array(...)` first.
+- Tuples beyond `enumerated()` pairs, and printing a pair. On an `enumerated()` sequence itself, `count`, `first`, `isEmpty`, `indices`, `firstIndex` and subscripts, which Swift 6.2 adds on newer systems; wrap it in `Array(...)` first.
 - A type annotation on a `for` loop's variable, as in `for value: Double in [1, 2]`.
 - Overloads that differ only by result type, for static functions as for methods, and a static method used as a value.
 - A static or stored property without a type annotation that something resolved earlier reads as another type, such as `static let a: Int? = b` above `static let b = 2`; annotating it fixes it.
@@ -128,3 +133,5 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Styles written as instances or built by a function, such as `.buttonStyle(BorderedButtonStyle())` or `.listStyle(.inset(alternatesRowBackgrounds: true))`, and custom style structs.
 - `List` and `ForEach` over data, `List(selection:)`, `Section(isExpanded:)` and other container initializers with a binding or a data collection, and initializers that take a view as an argument instead of a closure, such as `Section(header: Text("H"))`, which is reported with the closure spelling as the alternative.
 - `private(set)`, `var` globals read from `body`, and private members in parameter defaults.
+- Key paths stored in a variable or passed where a function of two parameters is expected, key paths with optional chaining, subscripts or methods, and key paths whose property type differs from the expected result only by optional promotion.
+- A type declared inside a function, closure or extension, a nested view written with its outer type in a view builder, such as `Screens.Home()`, `typealias` and other declarations inside a type, and the bare name `ID` inside an `Identifiable` type, which Swift reads as its associated type.

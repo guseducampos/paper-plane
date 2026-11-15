@@ -59,7 +59,7 @@ enum DeferredCheck {
     case describable(TypeRef, position: Int32)
     case numericArgument(TypeRef, item: String, position: Int32)
     case containable(TypeRef, method: String, position: Int32)
-    case equatable(TypeRef, operatorName: String, position: Int32)
+    case equality(Expr, operatorName: String, position: Int32)
     case stringConvertible(TypeRef, position: Int32)
     case sendableGlobal(Variable, position: Int32)
     case constantArithmetic(ArithmeticOperator, Expr, Expr, position: Int32)
@@ -113,6 +113,16 @@ final class Resolver {
 
     var structs: [String: StructDecl] = [:]
     var enums: [String: EnumDecl] = [:]
+    var allStructs: [StructDecl] = []
+    var allEnums: [EnumDecl] = []
+    var nominals: [NominalSyntax] = []
+    var nestedTypes: [ObjectIdentifier: [String: TypeRef]] = [:]
+    var outerTypes: [ObjectIdentifier: TypeRef] = [:]
+    var privateNestedTypes: Set<ObjectIdentifier> = []
+    var nominalDeclarations: [ObjectIdentifier: DeclSyntax] = [:]
+    var nominalTypesBySyntax: [SyntaxIdentifier: TypeRef] = [:]
+    var shapedNominals: Set<ObjectIdentifier> = []
+    var declarationContext: TypeRef?
     var members: [ObjectIdentifier: NominalMembers] = [:]
     var globalFunctions: [String: [FunctionDecl]] = [:]
     var allFunctions: [FunctionDecl] = []
@@ -163,6 +173,7 @@ final class Resolver {
     var caseIndexFunctions: [ObjectIdentifier: FunctionDecl] = [:]
     var computedAccess: [ObjectIdentifier: AccessRank] = [:]
     var synthesizedRawValues: Set<ObjectIdentifier> = []
+    var synthesizedRawInitializers: [ObjectIdentifier: FunctionDecl] = [:]
     var allCasesFunctions: [ObjectIdentifier: FunctionDecl] = [:]
     var statementNesting = 0
     var staticFlagDeclarations: [Stmt] = []
@@ -432,13 +443,10 @@ final class Resolver {
             }
         case .comparable(let type, let name, let position):
             let resolved = solver.shallow(type)
-            let isEquality = name == "==" || name == "!="
-            var isValid = resolved == .int || resolved == .double || resolved == .string
-            if isEquality {
-                if resolved == .bool { isValid = true }
-                if case .enumeration(let declaration) = resolved, !declaration.hasPayloads { isValid = true }
-            }
-            if !isValid && !solver.isPoisoned(type) {
+            let isValid = resolved == .int || resolved == .double || resolved == .string
+            if resolved == .uuid {
+                report(.unsupportedMember, at: position, item: "'\(name)' on UUID", alternative: "compare uuidString values, which order the same way")
+            } else if !isValid && !solver.isPoisoned(type) {
                 report(.typeMismatch, at: position, item: "'\(name)' cannot be applied to \(solver.describe(type))")
             }
         case .describable(let type, let position):
@@ -456,8 +464,8 @@ final class Resolver {
                 report(.typeMismatch, at: position, item: "\(item) requires Int or Double, got \(solver.describe(type))")
             }
         case .containable(let type, let method, let position):
-            if !isEquatable(type) && !solver.isPoisoned(type) {
-                report(.unsupportedMember, at: position, item: "\(method) on [\(solver.describe(type))]")
+            if let problem = equalityProblem(of: type, operatorName: method) {
+                report(problem.code, at: position, item: "\(method) on [\(solver.describe(type))]: \(problem.item)", alternative: problem.alternative)
             }
         case .stringConvertible(let type, let position):
             let resolved = solver.shallow(type)
@@ -472,10 +480,8 @@ final class Resolver {
             }
         case .constantArithmetic(let name, let left, let right, let position):
             checkConstantArithmetic(name, left, right, at: position)
-        case .equatable(let type, let name, let position):
-            if !isEquatable(type) && !solver.isPoisoned(type) {
-                report(.typeMismatch, at: position, item: "'\(name)' cannot be applied to \(solver.describe(type))")
-            }
+        case .equality(let comparison, let name, let position):
+            checkEquality(comparison, operatorName: name, at: position)
         case .inferred(let type, let item, let position):
             if solver.isUnresolved(type) && !solver.isPoisoned(type) {
                 report(.ambiguous, at: position, item: "cannot infer the type of \(item)")
@@ -527,15 +533,6 @@ final class Resolver {
         return result.overflow ? nil : result.partialValue
     }
 
-    private func isEquatable(_ type: TypeRef) -> Bool {
-        switch solver.shallow(type) {
-        case .int, .double, .bool, .string: true
-        case .optional(let wrapped): isEquatable(wrapped)
-        case .enumeration(let declaration): !declaration.hasPayloads
-        default: false
-        }
-    }
-
     private func isSwiftUIValue(_ type: TypeRef) -> Bool {
         switch solver.shallow(type) {
         case .swiftUIValue: true
@@ -546,7 +543,7 @@ final class Resolver {
 
     private func isDescribable(_ type: TypeRef) -> Bool {
         switch solver.shallow(type) {
-        case .int, .double, .bool, .string: true
+        case .int, .double, .bool, .string, .uuid: true
         case .array(let element): isDescribable(element)
         case .optional(let wrapped): isDescribable(wrapped)
         default: false

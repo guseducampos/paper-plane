@@ -49,7 +49,7 @@ extension Resolver {
         guard let base = member.base else { return .valueMember(base: nil, name: name) }
         let baseName = text(of: base)
         let root = baseName.split(separator: ".").first.map(String.init) ?? baseName
-        guard swiftUIValues[baseName] != nil, !isShapeStyle(baseName), structs[root] == nil, enums[root] == nil,
+        guard swiftUIValues[baseName] != nil, !isShapeStyle(baseName), structNamed(root) == nil, enumNamed(root) == nil,
               globalFunctions[root] == nil, lookup(root) == nil else {
             return nil
         }
@@ -96,8 +96,8 @@ extension Resolver {
         guard member.declName.baseName.text == "infinity", member.declName.argumentNames == nil else { return false }
         guard let base = member.base else { return true }
         let name = text(of: base)
-        return (name == "CGFloat" || name == "Double") && lookup(name) == nil && structs[name] == nil
-            && enums[name] == nil && globalFunctions[name] == nil
+        return (name == "CGFloat" || name == "Double") && lookup(name) == nil && structNamed(name) == nil
+            && enumNamed(name) == nil && globalFunctions[name] == nil
     }
 
     func valueChoice(_ syntax: ExprSyntax) throws -> ViewCallValue? {
@@ -317,7 +317,7 @@ extension Resolver {
                 throw failure(.unsupportedSyntax, at: at, item: "interpolation of \(solver.describe(part.type)) in a view")
             case .view, .function, .void, .stateBox, .variable:
                 throw failure(.unsupportedSyntax, at: at, item: "interpolation of \(solver.describe(part.type)) in a view", alternative: "use String(value)")
-            case .bool, .array, .optional, .structure, .enumeration:
+            case .bool, .uuid, .array, .optional, .structure, .enumeration:
                 let described = Expr(.interpolation([part]), type: .string, position: part.position)
                 return Expr(.view(api: stringPartAPI, arguments: [described]), type: .view, position: at)
             }

@@ -631,5 +631,42 @@
         "to": true
       }
     ]
+  },
+  {
+    "file": "uuid-row-state-follows-the-id.swift",
+    "steps": [
+      2,
+      2,
+      3,
+      0,
+      1
+    ]
+  },
+  {
+    "file": "uuid-rows-added-toggled-and-removed.swift",
+    "steps": [
+      0,
+      {
+        "toggle": 1,
+        "to": true
+      },
+      2,
+      3,
+      4,
+      1,
+      {
+        "toggle": 0,
+        "to": true
+      }
+    ]
+  },
+  {
+    "file": "identifiable-id-type-for-selection.swift",
+    "steps": [
+      2,
+      1,
+      3,
+      0
+    ]
   }
 ]

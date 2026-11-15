@@ -18,6 +18,8 @@ extension Resolver {
         switch syntax.as(TypeSyntaxEnum.self) {
         case .identifierType(let node):
             return try resolveNamedType(node)
+        case .memberType(let node):
+            return try resolveMemberType(node)
         case .arrayType(let node):
             return .array(try resolveType(node.element))
         case .optionalType(let node):
@@ -59,7 +61,7 @@ extension Resolver {
             }
             if name == "Array", types.count == 1 { return .array(types[0]) }
             if name == "Optional", types.count == 1 { return .optional(types[0]) }
-            if importsSwiftUI, name == "Binding", structs[name] == nil {
+            if importsSwiftUI, name == "Binding", nominalType(named: name) == nil {
                 throw failure(.unsupportedType, at: at, item: "type \(text(of: node))", alternative: bindingTypeAlternative)
             }
             throw failure(.unsupportedType, at: at, item: "type \(text(of: node))")
@@ -72,8 +74,19 @@ extension Resolver {
         case "Void": return .void
         default: break
         }
-        if let structure = structs[name] { return .structure(structure) }
-        if let enumeration = enums[name] { return .enumeration(enumeration) }
+        if let type = nominalType(named: name) { return type }
+        if name == "Self" {
+            guard let owner = currentTypeContext() else {
+                throw failure(.unknownName, at: at, item: name, alternative: "use Self only inside a struct or enum")
+            }
+            return owner
+        }
+        if name == uuidTypeName {
+            guard importsSwiftUI else {
+                throw failure(.unknownName, at: at, item: name, alternative: uuidImportAlternative)
+            }
+            return .uuid
+        }
         if importsSwiftUI, firstClassValueTypes.contains(name) || localizedValueTypes.contains(name) || name == textValueType { return .swiftUIValue(name) }
         if knownUnsupportedTypes.contains(name) || (importsSwiftUI && swiftUIViewNames.contains(name))
             || (importsCharts && chartsTypeNames.contains(name)) {
@@ -82,6 +95,9 @@ extension Resolver {
         throw failure(.unknownName, at: at, item: name)
     }
 }
+
+let uuidTypeName = "UUID"
+let uuidImportAlternative = "import SwiftUI, which brings Foundation's UUID"
 
 let knownUnsupportedTypes: Set<String> = [
     "Float", "Float16", "Float32", "Float64", "CGFloat", "Character", "Substring",

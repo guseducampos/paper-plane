@@ -113,6 +113,13 @@ public enum Opcode: UInt16, Sendable {
     case describe
     case emit
     case binding
+    case uuid
+}
+
+public enum UUIDOperation: UInt16, Sendable {
+    case random
+    case string
+    case parse
 }
 
 public enum BindingOperation: UInt16, Sendable {

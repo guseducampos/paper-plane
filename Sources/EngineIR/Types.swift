@@ -11,6 +11,7 @@ public indirect enum TypeRef: Hashable {
     case double
     case bool
     case string
+    case uuid
     case void
     case array(TypeRef)
     case optional(TypeRef)
@@ -56,6 +57,7 @@ public final class StructField {
 public final class StructDecl: Hashable {
     public let name: String
     public var fields: [StructField] = []
+    public var equality: FunctionDecl?
 
     public init(name: String) {
         self.name = name
@@ -95,6 +97,7 @@ public final class EnumCaseDecl {
 public final class EnumDecl: Hashable {
     public let name: String
     public var cases: [EnumCaseDecl] = []
+    public var equality: FunctionDecl?
 
     public init(name: String) {
         self.name = name

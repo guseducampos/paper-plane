@@ -22,48 +22,90 @@ extension Resolver {
     }
 
     func checkIdentifiableConformances() {
-        for structure in structs.values {
+        for structure in allStructs {
             guard let at = identifiableStructs[ObjectIdentifier(structure)] else { continue }
+            let required = identifiableAccess[ObjectIdentifier(structure)] ?? .internal
             guard let field = structure.fields.first(where: { $0.name == "id" && !$0.isStateBox }) else {
-                if members[ObjectIdentifier(structure)]?.computed["id"] != nil {
-                    report(.unsupportedSyntax, at: at, item: "computed id of an Identifiable type", alternative: "store the id: let id: Int")
-                } else {
-                    report(.typeMismatch, at: at, item: "type '\(structure.name)' does not conform to protocol 'Identifiable'", alternative: "add let id: Int")
+                guard let getter = members[ObjectIdentifier(structure)]?.computed["id"] else {
+                    report(.typeMismatch, at: at, item: "type '\(structure.name)' does not conform to protocol 'Identifiable'", alternative: "add let id = UUID()")
+                    continue
                 }
+                if getterAccessRank(getter) < required {
+                    report(.typeMismatch, at: at, item: "property 'id' must be declared \(required) to satisfy 'Identifiable'")
+                }
+                reportUnsupportedIdentity(getter.result, of: structure.name, at: at)
                 continue
             }
-            let required = identifiableAccess[ObjectIdentifier(structure)] ?? .internal
             if field.accessRank < required {
                 report(.typeMismatch, at: at, item: "property 'id' must be declared \(required) to satisfy 'Identifiable'")
             }
-            let type = solver.shallow(field.type)
-            if type != .int, type != .string, !solver.isPoisoned(field.type) {
-                report(.unsupportedType, at: at, item: "Identifiable id of type \(solver.describe(field.type))", alternative: "use an Int or String id")
-            }
+            reportUnsupportedIdentity(field.type, of: structure.name, at: at)
         }
     }
 
+    func reportUnsupportedIdentity(_ type: TypeRef, of owner: String, at: Int32) {
+        guard !solver.isPoisoned(type), identityKind(of: type) == nil else { return }
+        report(
+            .unsupportedType,
+            at: at,
+            item: "Identifiable id of type \(solver.describe(type)) in \(owner)",
+            alternative: "use an id of type \(supportedIdentityTypes)"
+        )
+    }
+
     func identifiableID(of base: Expr, at: Int32) throws -> Expr? {
+        let id: Expr
         if case .enumeration(let enumeration) = solver.shallow(base.type), identifiableEnums[ObjectIdentifier(enumeration)] != nil {
-            guard let getter = members[ObjectIdentifier(enumeration)]?.computed["id"], [.int, .string].contains(solver.shallow(getter.result)) else {
+            guard let getter = members[ObjectIdentifier(enumeration)]?.computed["id"] else { throw ResolveAbort() }
+            id = Expr(.call(getter, [base]), type: getter.result, position: at)
+        } else if case .structure(let structure) = solver.shallow(base.type), identifiableStructs[ObjectIdentifier(structure)] != nil {
+            if let index = structure.fields.firstIndex(where: { $0.name == "id" && !$0.isStateBox }) {
+                id = Expr(.field(base, index), type: structure.fields[index].type, position: at)
+            } else if let getter = members[ObjectIdentifier(structure)]?.computed["id"] {
+                id = Expr(.call(getter, [base]), type: getter.result, position: at)
+            } else {
                 throw ResolveAbort()
             }
-            return Expr(.call(getter, [base]), type: getter.result, position: at)
-        }
-        guard case .structure(let structure) = solver.shallow(base.type), identifiableStructs[ObjectIdentifier(structure)] != nil else {
+        } else {
             return nil
         }
-        guard let index = structure.fields.firstIndex(where: { $0.name == "id" && !$0.isStateBox }),
-              [.int, .string].contains(solver.shallow(structure.fields[index].type)) else {
-            throw ResolveAbort()
+        guard identityKind(of: id.type) != nil else { throw ResolveAbort() }
+        return try rowKey(id, owner: "Identifiable", at: at)
+    }
+
+    func identityKind(of type: TypeRef) -> IdentityKind? {
+        switch solver.shallow(type) {
+        case .int: .number
+        case .string: .text
+        case .uuid: .uuid
+        case .enumeration(let enumeration) where !enumeration.hasPayloads && caseIndexFunctions[ObjectIdentifier(enumeration)] != nil: .caseIndex(enumeration)
+        default: nil
         }
-        return Expr(.field(base, index), type: structure.fields[index].type, position: at)
+    }
+
+    func rowKey(_ id: Expr, owner: String, at: Int32) throws -> Expr {
+        switch identityKind(of: id.type) {
+        case .number?, .text?:
+            return id
+        case .uuid?:
+            return Expr(.builtin(.uuidString, [id]), type: .string, position: id.position)
+        case .caseIndex(let enumeration)?:
+            guard let index = caseIndex(of: id, in: enumeration) else { throw ResolveAbort() }
+            return index
+        case nil:
+            if solver.isPoisoned(id.type) { throw ResolveAbort() }
+            throw failure(.unsupportedType, at: at, item: "\(owner) id of type \(solver.describe(id.type))", alternative: "use an id of type \(supportedIdentityTypes)")
+        }
+    }
+
+    var supportedIdentityTypes: String {
+        "Int, String, UUID or an enum without payloads"
     }
 
     func isStateDeclaration(_ node: VariableDeclSyntax) -> Bool {
         guard importsSwiftUI, node.attributes.count == 1 else { return false }
         let wrapper = String(text(of: node.attributes).dropFirst())
-        return (wrapper == "State" || wrapper == "Binding") && structs[wrapper] == nil && enums[wrapper] == nil
+        return (wrapper == "State" || wrapper == "Binding") && nominalType(named: wrapper) == nil
     }
 
     func stateSlot(_ field: StructField, in structure: StructDecl, defaultValue: Expr) -> Expr {
@@ -321,4 +363,11 @@ extension Resolver {
         })
         return function
     }
+}
+
+enum IdentityKind {
+    case number
+    case text
+    case uuid
+    case caseIndex(EnumDecl)
 }

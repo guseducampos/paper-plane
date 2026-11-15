@@ -12,6 +12,7 @@ The contract between the compiler and the VM. It defines what a compiled program
 - `ValueDescriptor`: how to print a value, used by `print` and string interpolation.
 - `TrapReason`: every way a running program can stop abnormally.
 - `BindingOperation`: what a `binding` instruction does, named by its `extended` word: make a projection or a constant, read, take or store a value, or mark a root as being modified.
+- `UUIDOperation`: what a `uuid` instruction does, named by its `extended` word: make a random version 4 `UUID`, format one as its uppercase string, or parse a string into an optional one.
 
 ## How it works
 
@@ -35,12 +36,12 @@ Operands index one of two register banks, chosen by the opcode:
 
 | Bank | Holds |
 |---|---|
-| Raw | `Int`, `Double` bits, `Bool`, optional and enum tags |
+| Raw | `Int`, `Double` bits, `Bool`, optional and enum tags, the two 64-bit halves of a `UUID` |
 | Reference | Strings, arrays, closures, boxes for captured variables, views |
 
 `Instruction` is `@frozen` with `@inlinable` accessors, so the VM's dispatch loop has no call overhead across modules.
 
 ## Files
 
-- `Instruction.swift`: `Opcode`, `Instruction`, `TrapReason`, `BindingOperation`.
+- `Instruction.swift`: `Opcode`, `Instruction`, `TrapReason`, `BindingOperation`, `UUIDOperation`.
 - `Program.swift`: `FunctionCode`, `CaptureLayout`, `ValueDescriptor`, `Program`.

@@ -444,13 +444,6 @@ extension Resolver {
         return (.array(collection), element, false)
     }
 
-    private func isProgramType(_ type: TypeRef) -> Bool {
-        switch solver.shallow(type) {
-        case .structure, .enumeration: true
-        default: false
-        }
-    }
-
     private func isIntegerLiteral(_ value: Expr) -> Bool {
         if case .integerLiteral = value.kind { return true }
         return false
@@ -525,42 +518,27 @@ extension Resolver {
     }
 
     private func forEachID(_ syntax: ExprSyntax, element base: Expr, name owner: String, at: Int32) throws -> Expr {
-        guard let path = syntax.as(KeyPathExprSyntax.self), path.root == nil, path.components.count == 1,
-              let component = path.components.first, path.components.first?.period != nil,
-              case .property(let property) = component.component, property.declName.argumentNames == nil,
-              property.genericArgumentClause == nil else {
+        guard let path = syntax.as(KeyPathExprSyntax.self) else {
             throw failure(.unsupportedSyntax, at: at, item: "\(owner) id \(text(of: syntax))", alternative: "use id: \\.self or id: \\.field")
         }
-        let name = property.declName.baseName.text
-        let id: Expr
-        if name == "self", case .enumeration(let enumeration) = solver.shallow(base.type), let index = caseIndex(of: base, in: enumeration) {
-            id = index
-        } else if name == "self" {
-            id = base
-        } else if case .enumeration(let enumeration) = solver.shallow(base.type), let getter = enumKeyPathGetter(name, of: enumeration) {
-            id = Expr(.call(getter, [base]), type: getter.result, position: at)
-        } else if case .structure(let structure) = solver.shallow(base.type),
-                  let index = structure.fields.firstIndex(where: { $0.name == name && !$0.isStateBox }) {
-            try requireAccess(isPrivate: structure.fields[index].isPrivate, in: base.type, name, at: at)
-            id = Expr(.field(base, index), type: structure.fields[index].type, position: at)
-        } else if hasMember(name, on: base.type) || !isProgramType(base.type) {
-            throw failure(.unsupportedSyntax, at: at, item: "\(owner) id \\.\(name), which is not a stored field", alternative: "use id: \\.self or a stored field")
-        } else {
-            throw failure(.unknownName, at: at, item: "\\.\(name) on \(solver.describe(base.type))")
+        if let root = path.root {
+            let rootType = try resolveType(root)
+            guard solver.unify(rootType, base.type) else {
+                throw failure(.typeMismatch, at: at, item: "\(owner) id \(text(of: syntax)) starts from \(solver.describe(rootType)), expected \(solver.describe(base.type))")
+            }
         }
-        let type = solver.shallow(id.type)
-        guard type == .int || type == .string else {
-            throw failure(.unsupportedType, at: at, item: "\(owner) id of type \(solver.describe(id.type))", alternative: "use an Int or String id")
+        let names = try keyPathNames(path, owner: "\(owner) id")
+        let reported = diagnostics.count
+        let value: Expr
+        do {
+            value = try keyPathValue(names, from: base, at: at)
+        } catch {
+            if diagnostics.count == reported + 1, let detail = diagnostics.popLast() {
+                report(detail.code, at: at, item: "\(owner) id \(text(of: syntax)), because of \(detail.item)", alternative: detail.alternative)
+            }
+            throw error
         }
-        return id
-    }
-
-    private func enumKeyPathGetter(_ name: String, of enumeration: EnumDecl) -> FunctionDecl? {
-        let identifier = ObjectIdentifier(enumeration)
-        let isSynthesized = name == "rawValue" && enumRawTypes[identifier] != nil
-        let isIdentity = name == "id" && identifiableEnums[identifier] != nil
-        guard isSynthesized || isIdentity else { return nil }
-        return members[identifier]?.computed[name]
+        return try rowKey(value, owner: owner, at: at)
     }
 }
 

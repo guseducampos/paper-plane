@@ -39,12 +39,12 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: at, item: "expression \(text(of: syntax)) in a view builder")
         }
         let name = callee.baseName.text
-        if lookup(name) == nil, globalFunctions[name] == nil, let structure = structs[name],
+        if lookup(name) == nil, globalFunctions[name] == nil, let structure = structNamed(name),
            viewStructs[ObjectIdentifier(structure)] != nil {
             try rejectGlobalShadowedByViewMember(name, at: at)
             return (try childView(structure, call, at: at), childViewTypePrefix + name)
         }
-        if lookup(name) != nil || globalFunctions[name] != nil || structs[name] != nil || enums[name] != nil {
+        if lookup(name) != nil || globalFunctions[name] != nil || structNamed(name) != nil || enumNamed(name) != nil {
             throw failure(.unsupportedSyntax, at: at, item: "\(name) used as a view", alternative: "use a SwiftUI view")
         }
         if name == "ForEach" {
@@ -89,12 +89,20 @@ extension Resolver {
         guard let baseSyntax = member.base else {
             throw failure(.unsupportedSyntax, at: at, item: "modifier .\(name) without a view")
         }
+        if let owner = try typeReference(baseSyntax) {
+            throw failure(
+                .unsupportedSyntax,
+                at: at,
+                item: "view \(typeName(of: owner)).\(name) written with its outer type",
+                alternative: "use it unqualified inside \(typeName(of: owner)), or declare it at the top level"
+            )
+        }
         let base = try viewExpression(baseSyntax)
         let isText = base.concreteType == "Text"
         let textCandidates = isText ? importedAPIs("Text.\(name)") : []
         let viewCandidates = importedAPIs("View.\(name)")
         let isOwnMember = base.concreteType
-            .flatMap { $0.hasPrefix(childViewTypePrefix) ? structs[String($0.dropFirst(childViewTypePrefix.count))] : nil }
+            .flatMap { $0.hasPrefix(childViewTypePrefix) ? structNamed(String($0.dropFirst(childViewTypePrefix.count))) : nil }
             .map { hasMember(name, on: .structure($0)) } == true
         let shapeCandidates = shapeMemberCandidates(name, receiver: base.concreteType)
         if !shapeCandidates.isEmpty {
@@ -396,7 +404,7 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: at, item: "expression \(text(of: syntax)) in a Chart")
         }
         let name = callee.baseName.text
-        if lookup(name) != nil || globalFunctions[name] != nil || structs[name] != nil || enums[name] != nil {
+        if lookup(name) != nil || globalFunctions[name] != nil || structNamed(name) != nil || enumNamed(name) != nil {
             throw failure(.unsupportedSyntax, at: at, item: "\(name) used as chart content", alternative: "use a mark such as BarMark")
         }
         if name == "ForEach" {

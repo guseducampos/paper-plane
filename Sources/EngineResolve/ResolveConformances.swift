@@ -12,6 +12,7 @@ struct DeclaredConformances {
     var caseIterable = false
     var rawType: TypeRef?
     var unsupported: [String] = []
+    var unsupportedPosition: Int32?
     var misplacedRawType: String?
     var firstIsUnsupported = false
     var repeated: [String] = []
@@ -44,6 +45,7 @@ extension Resolver {
             }
             guard !declaredTypes.contains(name) else {
                 found.unsupported.append(name)
+                found.unsupportedPosition = found.unsupportedPosition ?? position(of: inherited.type)
                 found.firstIsUnsupported = found.firstIsUnsupported || index == 0
                 continue
             }
@@ -58,6 +60,7 @@ extension Resolver {
             case "String" where isEnum, "Int" where isEnum: found.misplacedRawType = name
             default:
                 found.unsupported.append(name)
+                found.unsupportedPosition = found.unsupportedPosition ?? position(of: inherited.type)
                 found.firstIsUnsupported = found.firstIsUnsupported || index == 0
             }
         }
@@ -74,7 +77,7 @@ extension Resolver {
         guard !conformances.unsupported.isEmpty else { return }
         report(
             .unsupportedSyntax,
-            at: position,
+            at: conformances.unsupportedPosition ?? position,
             item: "conformance to \(conformances.unsupported.joined(separator: ", "))",
             alternative: "use View, Identifiable, Equatable, Hashable, CaseIterable, or a String or Int raw type"
         )
@@ -166,6 +169,25 @@ extension Resolver {
         let getter = caseSwitchFunction(named: "rawValue", of: enumeration, result: rawType, values: values)
         synthesizedRawValues.insert(ObjectIdentifier(getter))
         members[ObjectIdentifier(enumeration)]?.computed["rawValue"] = getter
+        synthesizedRawInitializers[ObjectIdentifier(enumeration)] = rawValueInitializer(of: enumeration, rawType: rawType, values: values)
+    }
+
+    private func rawValueInitializer(of enumeration: EnumDecl, rawType: TypeRef, values: [Expr]) -> FunctionDecl {
+        let position = values.first?.position ?? 0
+        let function = FunctionDecl(name: "init(rawValue:)", position: position)
+        let rawValue = Variable(name: "rawValue", isMutable: false, type: rawType, owner: function)
+        let result = TypeRef.optional(.enumeration(enumeration))
+        function.parameters = [Parameter(label: "rawValue", variable: rawValue, defaultValue: nil)]
+        function.result = result
+        let subject = Expr(.variable(rawValue), type: rawType, position: position)
+        var cases = zip(enumeration.cases, values).map { enumCase, value in
+            let found = Expr(.optionalWrap(Expr(.enumCase(enumeration, enumCase.index, []), type: .enumeration(enumeration), position: position)), type: result, position: position)
+            return SwitchCase(patterns: [.value(value)], guardCondition: nil, body: [.returnValue(found, position: position)])
+        }
+        cases.append(SwitchCase(patterns: [.wildcard], guardCondition: nil, body: [.returnValue(Expr(.nilLiteral, type: result, position: position), position: position)]))
+        function.body = [.switchOver(subject, cases, target: JumpTarget())]
+        allFunctions.append(function)
+        return function
     }
 
     private func registerPoisonedRawValue(of enumeration: EnumDecl) {
@@ -253,7 +275,7 @@ extension Resolver {
     }
 
     func checkEnumConformances() {
-        for enumeration in enums.values {
+        for enumeration in allEnums {
             let identifier = ObjectIdentifier(enumeration)
             if let at = caseIterableEnums[identifier], enumeration.hasPayloads {
                 report(.typeMismatch, at: at, item: "type '\(enumeration.name)' does not conform to protocol 'CaseIterable'", alternative: "remove the cases' payloads")
@@ -299,25 +321,24 @@ extension Resolver {
         if getterAccessRank(getter) < required {
             report(.typeMismatch, at: at, item: "property 'id' must be declared \(required) to satisfy 'Identifiable'")
         }
-        let type = solver.shallow(getter.result)
-        if type != .int, type != .string, !solver.isPoisoned(getter.result) {
-            report(.unsupportedType, at: at, item: "Identifiable id of type \(solver.describe(getter.result))", alternative: "use an Int or String id")
-        }
+        reportUnsupportedIdentity(getter.result, of: enumeration.name, at: at)
     }
 
-    private func getterAccessRank(_ getter: FunctionDecl) -> AccessRank {
+    func getterAccessRank(_ getter: FunctionDecl) -> AccessRank {
         computedAccess[ObjectIdentifier(getter)] ?? .internal
     }
 
     func checkEquatableConformances() {
-        for structure in structs.values {
-            guard let declaration = equatableDeclarations[ObjectIdentifier(structure)] else { continue }
+        for structure in allStructs {
+            guard let declaration = equatableDeclarations[ObjectIdentifier(structure)],
+                  declaration.requiresHashable || customOperator("==", on: .structure(structure)) == nil else { continue }
             for field in structure.fields where !isEquatableStorage(field.type, hashable: declaration.requiresHashable) || field.isStateBox {
                 reportEquatableFailure(structure.name, field: field.name, declaration)
             }
         }
-        for enumeration in enums.values {
-            guard let declaration = equatableDeclarations[ObjectIdentifier(enumeration)] else { continue }
+        for enumeration in allEnums {
+            guard let declaration = equatableDeclarations[ObjectIdentifier(enumeration)],
+                  declaration.requiresHashable || customOperator("==", on: .enumeration(enumeration)) == nil else { continue }
             for enumCase in enumeration.cases {
                 for field in enumCase.payload where !isEquatableStorage(field.type, hashable: declaration.requiresHashable) {
                     reportEquatableFailure(enumeration.name, field: enumCase.name, declaration)
@@ -334,7 +355,7 @@ extension Resolver {
     private func isEquatableStorage(_ type: TypeRef, hashable: Bool) -> Bool {
         if solver.isPoisoned(type) { return true }
         switch solver.shallow(type) {
-        case .int, .double, .bool, .string:
+        case .int, .double, .bool, .string, .uuid:
             return true
         case .swiftUIValue(let name):
             return !hashable || hashableSwiftUIValues.contains(name)

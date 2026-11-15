@@ -548,6 +548,17 @@ extension FunctionEmitter {
             emitOp(.eqDouble, result, left.raw, right.raw)
         case .string:
             emitOp(.stringEqual, result, left.ref, right.ref)
+        case .uuid:
+            emitOp(.eqInt, result, left.raw, right.raw)
+            let highDiffers = emitJump(.jumpIfFalse, result)
+            emitOp(.eqInt, result, left.raw + 1, right.raw + 1)
+            patch(highDiffers)
+        case .structure(let declaration):
+            emitEqualityCall(declaration.equality, type: type, left: left, right: right, into: result)
+        case .enumeration(let declaration) where declaration.hasPayloads:
+            emitEqualityCall(declaration.equality, type: type, left: left, right: right, into: result)
+        case .array(let element):
+            emitArrayEquality(element: element, left: left.ref, right: right.ref, into: result)
         case .optional(let wrapped):
             emitOp(.eqInt, result, left.raw, right.raw)
             let tagsDiffer = emitJump(.jumpIfFalse, result)
@@ -557,6 +568,57 @@ extension FunctionEmitter {
             patch(bothNil)
         default:
             emitOp(.eqInt, result, left.raw, right.raw)
+        }
+    }
+
+    @inline(never)
+    private func emitEqualityCall(_ function: FunctionDecl?, type: TypeRef, left: Slots, right: Slots, into result: Int) {
+        guard let function else {
+            emitWide(.loadInt, result, 0)
+            return
+        }
+        let size = module.layouts.layout(of: type)
+        withTemporaries {
+            let window = allocate(size)
+            moveSlots(from: left, to: window, layout: size, consuming: false)
+            moveSlots(from: right, to: allocate(size), layout: size, consuming: false)
+            emitOp(.call, module.index(of: function), window.raw, window.ref)
+            rawTop = window.raw
+            refTop = window.ref
+            emitOp(.moveRaw, result, window.raw)
+        }
+    }
+
+    @inline(never)
+    private func emitArrayEquality(element: TypeRef, left: Int, right: Int, into result: Int) {
+        let size = module.layouts.layout(of: element)
+        withTemporaries {
+            let count = allocate(.rawSlot).raw
+            let otherCount = allocate(.rawSlot).raw
+            let index = allocate(.rawSlot).raw
+            let flag = allocate(.rawSlot).raw
+            emitOp(.arrayCount, count, left)
+            emitOp(.arrayCount, otherCount, right)
+            emitOp(.eqInt, result, count, otherCount)
+            let countsDiffer = emitJump(.jumpIfFalse, result)
+            emitWide(.loadInt, index, 0)
+            let start = code.count
+            emitOp(.ltInt, flag, index, count)
+            let exhausted = emitJump(.jumpIfFalse, flag)
+            withTemporaries {
+                let first = allocate(size)
+                let second = allocate(size)
+                emitArrayRead(array: left, index: index, into: first, layout: size, taking: false)
+                emitArrayRead(array: right, index: index, into: second, layout: size, taking: false)
+                emitEquality(type: element, left: first, right: second, into: result)
+            }
+            let mismatch = emitJump(.jumpIfFalse, result)
+            append(Instruction(.addIntImmediate, a: register(index), b: register(index), c: 1))
+            emitJumpBack(.jump, to: start)
+            patch(exhausted)
+            emitWide(.loadInt, result, 1)
+            patch(mismatch)
+            patch(countsDiffer)
         }
     }
 }
