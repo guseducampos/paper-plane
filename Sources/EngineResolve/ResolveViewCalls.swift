@@ -54,7 +54,7 @@ extension Resolver {
             return (try listOverData(call, at: at), name)
         }
         if name == "Chart", importsCharts, let first = call.arguments.first, first.label == nil {
-            throw failure(.unsupportedSyntax, at: at, item: "Chart with data", alternative: "write Chart { ForEach(data, id: \\.field) { item in ... } }")
+            return (try chartOverData(call, at: at), name)
         }
         let candidates = importedAPIs("\(name).init").filter { !$0.isValueOnly }
         if candidates.contains(where: \.isChartContent) {

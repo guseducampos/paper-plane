@@ -107,7 +107,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Shape views chained after `fill` or `stroke`, such as `Circle().fill(.red).stroke(.blue)`, shape-returning methods such as `trim`, `inset(by:)` and `stroke(lineWidth:)` without a style, generic shapes such as `RotatedShape`, and static shape members whose arguments the engine cannot bridge, such as `.rect(cornerSize:)`.
 - A ternary of views and a parenthesized view in a view builder other than a `Color`, such as `flag ? Text("a") : Text("b")`.
 - `@unknown default`, which behaves like `default` for the program's own enums.
-- Charts: `Date` and other plottable types besides `Int`, `Double` and `String`, `Chart(data) { item in }` and other content closures with a parameter, interpolated `.value` labels, `chartXScale(domain:)` and other generic chart modifiers, axis content builders, `SectorMark`, and custom `ChartContent` structs.
+- Charts: `Date` and other plottable types besides `Int`, `Double` and `String`, content closures with a parameter other than `Chart(data) { item in }`, interpolated `.value` labels, `chartXScale(domain:)` and other generic chart modifiers, axis content builders, `SectorMark`, and custom `ChartContent` structs.
 - `nil` as a branch of a ternary, as in `flag ? "a" : nil`.
 - An optional annotation on an optional binding, as in `if let y: Double? = [3].first`, where Swift promotes the value to a double optional.
 - `Double` and other raw types, and protocols other than `View`, `Identifiable`, `Equatable`, `Hashable` and `CaseIterable`, such as `Codable` and `Comparable`.

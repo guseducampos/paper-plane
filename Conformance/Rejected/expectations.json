@@ -1722,12 +1722,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "chart-with-data-and-a-closure.swift",
-    "code": "unsupportedSyntax",
-    "line": 13,
-    "swiftcAccepts": true
-  },
-  {
     "file": "chart-without-importing-charts.swift",
     "code": "unknownName",
     "line": 5,
@@ -4414,5 +4408,17 @@
     "code": "unsupportedMember",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "chart-over-data-with-a-view-in-the-row.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-over-data-without-a-row-parameter.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": false
   }
 ]

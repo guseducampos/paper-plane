@@ -395,6 +395,22 @@ extension Resolver {
         return Expr(.view(api: api.id, arguments: [childrenList([rows], at: at)]), type: .view, position: at)
     }
 
+    func chartOverData(_ call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
+        guard let api = importedAPIs("Chart.init").first(where: { api in
+            api.isCallable && api.parameters.count == 1 && api.parameters[0].kind == .chartBuilder
+        }) else {
+            throw failure(.unsupportedType, at: at, item: "view Chart")
+        }
+        viewDepth += 1
+        defer { viewDepth -= 1 }
+        let wasBuildingChart = isBuildingChart
+        isBuildingChart = true
+        defer { isBuildingChart = wasBuildingChart }
+        let rows = try forEachView(call, name: "Chart", at: at)
+        try requireAvailable(api, at: at)
+        return Expr(.view(api: api.id, arguments: [childrenList([rows], at: at)]), type: .view, position: at)
+    }
+
     private func forEachParameters(_ content: ClosureExprSyntax, name owner: String, at: Int32) throws -> [String?] {
         guard let signature = content.signature else {
             throw failure(.unsupportedSyntax, at: at, item: "\(owner) content without a named parameter", alternative: "write { item in ... }")
