@@ -84,7 +84,13 @@ extension Resolver {
         case (.insettableShape, .valueMember(nil, let name)):
             return staticShapeProperty(name).map { swiftUIShapeTypes[$0.owner] == true } == true ? 3 : nil
         case (.value, .valueExpression(let syntax)):
-            return probeValueExpression(syntax, parameter: parameter) ? 2 : nil
+            if probeValueExpression(syntax, parameter: parameter) { return 2 }
+            return takesStyleValues(parameter) && probeStyleExpression(syntax) ? 2 : nil
+        case (.colorArray, .colorArrayLiteral(let syntax)):
+            return probes({ try self.expression(syntax, expected: .array(.swiftUIValue("Color"))) }) ? 2 : nil
+        case (.colorArray, .resolved(let value)):
+            guard case .array(let element) = solver.shallow(value.type) else { return nil }
+            return solver.shallow(element) == .swiftUIValue("Color") ? 2 : nil
         case (.value, .resolved(let value)):
             guard case .swiftUIValue(let type) = solver.shallow(value.type) else { return nil }
             return accepts(parameter.valueType, type) ? 2 : nil

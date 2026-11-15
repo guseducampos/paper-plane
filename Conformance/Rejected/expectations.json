@@ -4354,5 +4354,29 @@
     "code": "unsupportedMember",
     "line": 5,
     "swiftcAccepts": false
+  },
+  {
+    "file": "gradient-with-stops.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "gradient-as-a-tint.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "radial-gradient-radius-beyond-the-limit.swift",
+    "code": "wrongArguments",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "style-from-an-any-gradient.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

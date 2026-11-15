@@ -1046,6 +1046,7 @@ private func argument(for parameter: APIParameter, label: SweepLabels, style: Sw
     case .plottable: plotted(.double(1))
     case .shape, .insettableShape: label.shape.map { .view($0) }
     case .viewValue: .view(label.view)
+    case .colorArray: .views([ViewNode(api: -11, arguments: [.int(1)]), ViewNode(api: -11, arguments: [.int(2)])])
     case .unsupportedConcrete, .unsupportedGeneric, .unsupportedBuilder, .unsupportedRange: nil
     }
 }
@@ -1142,7 +1143,11 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
         return node(carrier.index, entries[carrier.index], label: label, replacing: carrier.position, with: .view(value))
     }
     func drawable(_ swept: ViewNode, _ entry: APIEntry) throws -> ViewNode {
-        if entry.result == .value { return try carried(swept, of: entry.valueType ?? entry.owner) }
+        if entry.result == .value {
+            let type = entry.valueType ?? entry.owner
+            let isStyle = type != "Color" && reader.shapeStyleConformers.contains(type)
+            return try carried(swept, of: isStyle ? "AnyShapeStyleValue" : type)
+        }
         return entry.result == .chartContent ? wrapped(swept, in: chartIndex) : swept
     }
     for (index, entry) in entries.enumerated() where entry.isCallable {

@@ -23,6 +23,7 @@ enum ViewParameterKind {
     case shape
     case insettableShape
     case viewValue
+    case colorArray
     case unsupportedConcrete
     case unsupportedGeneric
     case unsupportedRange

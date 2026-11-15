@@ -36,7 +36,8 @@ public func writeAPITable(
     values: [String: [String]] = [:],
     shapeStyleTypes: [String: String] = [:],
     shapeTypes: [String: Bool] = [:],
-    valueAvailability: [String: [String: APIVersion]] = [:]
+    valueAvailability: [String: [String: APIVersion]] = [:],
+    shapeStyleConformers: Set<String> = []
 ) -> String {
     let members = viewMemberNames.map { "\"\($0)\"" }.joined(separator: ", ")
     let chartsMembers = chartsViewMemberNames.map { "\"\($0)\"" }.joined(separator: ", ")
@@ -61,7 +62,10 @@ public func writeAPITable(
     for name in shapeTypes.keys.sorted() {
         output += "    \"\(name)\": \(shapeTypes[name] ?? false),\n"
     }
-    output += "]\n\nlet swiftUIValueAvailability: [String: [String: SystemVersion]] = [\n"
+    let callableEntries = Array(entries.enumerated()).filter { $0.element.isCallable }
+    let styleTypes = Set(styleEntries(callableEntries, shapeStyleConformers: shapeStyleConformers).compactMap { styleOwner($0.element, shapeStyleConformers: shapeStyleConformers) })
+    output += "]\n\nlet swiftUIStyleTypes: Set<String> = [\(styleTypes.sorted().map { "\"\($0)\"" }.joined(separator: ", "))]\n"
+    output += "\nlet swiftUIValueAvailability: [String: [String: SystemVersion]] = [\n"
     for type in values.keys.sorted() {
         let versions = (valueAvailability[type] ?? [:]).filter { values[type]?.contains($0.key) == true }
         guard !versions.isEmpty else { continue }
@@ -124,13 +128,14 @@ private func argumentExpression(_ parameter: APIParameter, index: Int, plottable
     case .doubleRange: accessor = "node.doubleRange(\(index))"
     case .viewBuilder: return "{ ChildViews(nodes: node.views(\(index)), tokens: tokens) }"
     case .viewValue: return "renderView(node.view(\(index)), tokens)"
+    case .colorArray: accessor = "node.colors(\(index), tokens)"
     case .value:
         guard let type = parameter.valueType else { return nil }
         accessor = "\(valueArgumentFunction(type))(node.argumentValue(\(index)), tokens)"
     case .unsupportedConcrete, .unsupportedGeneric, .unsupportedBuilder, .unsupportedRange: return nil
     }
     if parameter.isOptional { return accessor }
-    let fallback = parameter.valueType.map { "\(valueFunction($0))(0, tokens)" } ?? zeroValue(parameter.kind)
+    let fallback = parameter.valueType.map { computedOnlyFallbacks[$0] ?? "\(valueFunction($0))(0, tokens)" } ?? zeroValue(parameter.kind)
     let isStyle = parameter.valueType == shapeStyleType || parameter.valueType == colorStyleType
     let defaultValue = parameter.defaultText.map { isStyle && $0.hasPrefix(".") ? "AnyShapeStyle(\($0))" : $0 }
     return "(\(accessor) ?? \(defaultValue ?? fallback))"
@@ -156,14 +161,15 @@ private func valueResultType(_ type: String) -> String {
     }
 }
 
-private func valueArgumentSwitch(_ type: String, hasStatics: Bool, computedType: String?, since introduced: APIVersion?) -> String {
+private func valueArgumentSwitch(_ type: String, hasStatics: Bool, computedType: String?, since introduced: APIVersion?, takesStyles: Bool = false) -> String {
     var output = "\(availabilityAttribute(introduced))@MainActor\nfunc \(valueArgumentFunction(type))(_ argument: ViewArgument?, _ tokens: RenderContext) -> \(valueResultType(type))? {\n    switch argument {\n"
     if hasStatics {
         output += "    case .int(let id)?: return \(valueFunction(type))(id, tokens)\n"
     }
     if let computedType {
         let wrap = valueResultType(type) == "AnyShapeStyle" ? ".map(AnyShapeStyle.init)" : ""
-        output += "    case .view(let node)?: return \(valueNodeFunction(computedType))(node, tokens)\(wrap)\n"
+        let styles = takesStyles ? " ?? styleNode(node, tokens)" : ""
+        output += "    case .view(let node)?: return \(valueNodeFunction(computedType))(node, tokens)\(wrap)\(styles)\n"
     }
     output += "    default: return nil\n    }\n}\n\n"
     return output
@@ -217,6 +223,7 @@ private func valueSwitch(
 }
 
 private let colorQualifier = "Color."
+private let computedOnlyFallbacks = ["Gradient": "Gradient(colors: [])"]
 private let emptyImage = "Image(size: CGSize(width: 0, height: 0)) { _ in }"
 
 private func zeroValue(_ kind: ParameterKind) -> String {
@@ -229,6 +236,7 @@ private func zeroValue(_ kind: ParameterKind) -> String {
     case .stringBinding: "Binding.constant(\"\")"
     case .intBinding: "Binding.constant(0)"
     case .doubleBinding: "Binding.constant(0.0)"
+    case .colorArray: "[]"
     case .intRange: "0...1"
     case .doubleRange: "0.0...1.0"
     default: "0"
@@ -332,6 +340,30 @@ private func styleSwitch(_ entry: APIEntry, styleValues: [String: [String]], val
     return output
 }
 
+private func styleOwner(_ entry: APIEntry, shapeStyleConformers: Set<String>) -> String? {
+    let owner = entry.result == .value ? entry.valueType : entry.isInitializer && entry.result == .view ? entry.owner : nil
+    guard let owner, owner != "Color", shapeStyleConformers.contains(owner) else { return nil }
+    return owner
+}
+
+func styleEntries(_ callable: [(offset: Int, element: APIEntry)], shapeStyleConformers: Set<String>) -> [(offset: Int, element: APIEntry)] {
+    callable.filter { styleOwner($0.element, shapeStyleConformers: shapeStyleConformers) != nil }
+}
+
+private func styleNodeFunction(_ callable: [(offset: Int, element: APIEntry)], shapeStyleConformers: Set<String>) -> String {
+    let styles = styleEntries(callable, shapeStyleConformers: shapeStyleConformers)
+    var output = "@MainActor\nfunc styleNode(_ node: ViewNode, _ tokens: RenderContext) -> AnyShapeStyle? {\n    switch node.api {\n"
+    for (index, entry) in styles {
+        let built = entry.result == .value ? "value\(index)(node, tokens).map(AnyShapeStyle.init)" : "AnyShapeStyle(style\(index)(node, tokens))"
+        output += "    case \(index): \(returning(built, since: entry.introduced, otherwise: "nil"))\n"
+    }
+    output += "    default: return specialStyle(node, tokens)\n    }\n}\n"
+    for (index, entry) in styles where entry.result == .view {
+        output += "\n\(availabilityAttribute(entry.introduced))@MainActor @inline(never)\nprivate func style\(index)(_ node: ViewNode, _ tokens: RenderContext) -> \(entry.owner) {\n    \(constructor(entry))\n}\n"
+    }
+    return output + "\n"
+}
+
 public func writeBridge(
     _ entries: [APIEntry],
     styleValues: [String: [String]] = [:],
@@ -339,7 +371,8 @@ public func writeBridge(
     shapeStyleTypes: [String: String] = [:],
     shapeTypes: [String: Bool] = [:],
     valueAvailability: [String: [String: APIVersion]] = [:],
-    typeAvailability: [String: APIVersion] = [:]
+    typeAvailability: [String: APIVersion] = [:],
+    shapeStyleConformers: Set<String> = []
 ) -> String {
     let callable = entries.enumerated().filter { $0.element.isCallable }
     let shapeInits = callable.filter { ($0.element.isInitializer || $0.element.isStaticMember) && shapeTypes[$0.element.owner] != nil }
@@ -358,7 +391,7 @@ public func writeBridge(
     for type in Set(values.keys).union(computed.keys).sorted() {
         let isStyle = [shapeStyleType, colorStyleType, shapeStyleColorType].contains(type)
         let computedType = isStyle ? (computed["Color"] == nil ? nil : "Color") : (computed[type] == nil ? nil : type)
-        output += valueArgumentSwitch(type, hasStatics: values[type] != nil, computedType: computedType, since: typeAvailability[type])
+        output += valueArgumentSwitch(type, hasStatics: values[type] != nil, computedType: computedType, since: typeAvailability[type], takesStyles: type == shapeStyleType)
     }
     for type in computed.keys.sorted() {
         output += "\(availabilityAttribute(typeAvailability[type]))@MainActor\nfunc \(valueNodeFunction(type))(_ node: ViewNode, _ tokens: RenderContext) -> \(type)? {\n"
@@ -371,6 +404,7 @@ public func writeBridge(
         }
         output += "    default: return nil\n    }\n}\n\n"
     }
+    output += styleNodeFunction(callable, shapeStyleConformers: shapeStyleConformers)
     output += "@MainActor\nfunc renderText(_ node: ViewNode, _ tokens: RenderContext) -> Text {\n    switch node.api {\n"
     for (index, entry) in callable where entry.result == .text {
         output += "    case \(index): \(returning("text\(index)(node, tokens)", since: entry.introduced, otherwise: "Text(verbatim: \"\")"))\n"

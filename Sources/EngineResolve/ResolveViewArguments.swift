@@ -4,7 +4,7 @@ import EngineIR
 import SwiftSyntax
 
 extension Resolver {
-    func classify(_ syntax: ExprSyntax, hasLocalizedOverload: Bool, takesRange: Bool, takesView: Bool = false) throws -> ViewCallValue {
+    func classify(_ syntax: ExprSyntax, hasLocalizedOverload: Bool, takesRange: Bool, takesView: Bool = false, takesColors: Bool = false) throws -> ViewCallValue {
         if let literal = syntax.as(StringLiteralExprSyntax.self) {
             if literal.segments.contains(where: { $0.as(ExpressionSegmentSyntax.self) != nil }) {
                 return .interpolatedLiteral
@@ -30,6 +30,8 @@ extension Resolver {
             return isValueExpressionShape(syntax) ? .valueExpression(syntax) : .unbridged
         }
         if let closure = syntax.as(ClosureExprSyntax.self) { return .closure(closure) }
+        if takesColors, syntax.is(ArrayExprSyntax.self) { return .colorArrayLiteral(syntax) }
+        if isColorGradient(syntax) { return .valueExpression(syntax) }
         if let member = syntax.as(MemberAccessExprSyntax.self), isInfinity(member) { return .unboundedNumber }
         if let member = syntax.as(MemberAccessExprSyntax.self), let value = valueMember(member) { return value }
         if let choice = try valueChoice(syntax) { return choice }
@@ -188,10 +190,16 @@ extension Resolver {
         case .valueMember(nil, _) where kind == .shape || kind == .insettableShape:
             return try shapeArgument(argument.syntax, insettable: kind == .insettableShape, at: at)
         case .valueExpression(let syntax):
+            if takesStyleValues(parameter), !probeValueExpression(syntax, parameter: parameter), probeStyleExpression(syntax) {
+                return try styleExpressionNode(syntax)
+            }
             guard let rule = computedValueRule(parameter) else {
                 throw failure(.unsupportedMember, at: at, item: "computed value \(text(of: syntax))")
             }
             return try valueExpressionNode(syntax, type: rule.type, root: rule.root)
+        case .colorArrayLiteral(let syntax):
+            let colors = TypeRef.array(.swiftUIValue("Color"))
+            return try coerce(try expression(syntax, expected: colors), to: colors, syntax: syntax)
         case .valueMember(nil, let name) where kind == .styleValue:
             guard let index = valueIndex(parameter, base: nil, name: unbackticked(name)) else {
                 throw failure(.unsupportedMember, at: at, item: "style \(name)")
@@ -404,6 +412,7 @@ enum ViewCallValue {
     case constantBinding(ExprSyntax)
     case stringLiteralChoice(ExprSyntax)
     case viewExpression(ExprSyntax)
+    case colorArrayLiteral(ExprSyntax)
     case unbridged
 }
 

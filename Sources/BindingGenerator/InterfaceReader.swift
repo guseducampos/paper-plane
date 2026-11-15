@@ -25,6 +25,7 @@ public enum ParameterKind: String, Sendable {
     case shape
     case insettableShape
     case viewValue
+    case colorArray
     case unsupportedConcrete
     case unsupportedGeneric
     case unsupportedRange
@@ -285,7 +286,8 @@ func newer(_ first: APIVersion?, _ second: APIVersion?) -> APIVersion? {
 let shapeStyleColorType = "ShapeStyleColor"
 let shapeStyleType = "AnyShapeStyleValue"
 let colorStyleType = "ColorStyleValue"
-private let computedValueTypes: Set<String> = ["Font", "Color", "Angle"]
+private let computedValueTypes: Set<String> = ["Font", "Color", "Angle", "UnitPoint", "Gradient"]
+public let computedOnlyValueTypes: Set<String> = ["Gradient"]
 public let shapeProtocols: Set<String> = ["Shape", "InsettableShape"]
 private let shapeViewResults = ["_ShapeView<", "StrokeShapeView<", "StrokeBorderShapeView<"]
 private let shapeStyleRequirementPrefix = "whereSelf=="
@@ -425,6 +427,7 @@ private func kind(of type: String, attributes: String, context: GenericContext) 
     case "Binding<Double>": return (.doubleBinding, false)
     case "ClosedRange<Int>": return (.intRange, false)
     case "ClosedRange<Double>": return (.doubleRange, false)
+    case "[Color]": return (.colorArray, false)
     default: return (.unsupportedConcrete, false)
     }
 }
@@ -524,6 +527,7 @@ public struct InterfaceReader {
     private var pendingExtensions: [ExtensionDeclSyntax] = []
     private var pendingProtocols: [ProtocolDeclSyntax] = []
     private var pendingEnums: [EnumDeclSyntax] = []
+    private var pendingStyleFunctions: [(node: ExtensionDeclSyntax, concreteType: String)] = []
     public private(set) var entries: [APIEntry] = []
     public private(set) var concreteMethods: [String: [String]] = [:]
     public private(set) var viewMemberNames: [String] = []
@@ -538,6 +542,11 @@ public struct InterfaceReader {
     private var declaredValues: [String: Set<String>] = [:]
     private var ambiguousShapeStyles: Set<String> = []
     public private(set) var valueAvailability: [String: [String: APIVersion]] = [:]
+    public private(set) var shapeStyleConformers: Set<String> = []
+
+    private var valueTypeNames: Set<String> {
+        Set(declaredValues.keys).union(computedOnlyValueTypes)
+    }
     public private(set) var typeAvailability: [String: APIVersion] = [:]
 
     public init() {}
@@ -577,8 +586,10 @@ public struct InterfaceReader {
         }.map(\.name.text))
         findViewTypes()
         findChartContentTypes()
+        findShapeStyleConformers()
         collectEntries()
         collectValueEntries()
+        collectStyleFunctions()
         collectConcreteMethods()
         collectViewMemberNames()
         entries = uniqueSortedEntries().map(withItsTypesAvailability)
@@ -606,6 +617,7 @@ public struct InterfaceReader {
             let compact = requirement.replacingOccurrences(of: " ", with: "")
             if owner == "ShapeStyle", compact.hasPrefix(shapeStyleRequirementPrefix) {
                 collectShapeStyles(node.memberBlock, concreteType: String(compact.dropFirst(shapeStyleRequirementPrefix.count)))
+                pendingStyleFunctions.append((node, String(compact.dropFirst(shapeStyleRequirementPrefix.count))))
             } else if owner.hasSuffix("Style"), compact.hasPrefix(shapeStyleRequirementPrefix) {
                 collectProtocolStyles(node.memberBlock, style: owner, concreteType: String(compact.dropFirst(shapeStyleRequirementPrefix.count)))
             } else if requirement.isEmpty {
@@ -728,6 +740,15 @@ public struct InterfaceReader {
         }
     }
 
+    private mutating func findShapeStyleConformers() {
+        for node in pendingStructs where isPublic(node.modifiers) && inherits(node.inheritanceClause, "ShapeStyle") {
+            shapeStyleConformers.insert(node.name.text)
+        }
+        for node in pendingExtensions where node.genericWhereClause == nil && inherits(node.inheritanceClause, "ShapeStyle") {
+            shapeStyleConformers.insert(trimmed(node.extendedType))
+        }
+    }
+
     private mutating func findChartContentTypes() {
         var conforming = Set<String>()
         for node in pendingExtensions where inherits(node.inheritanceClause, "ChartContent") && node.genericWhereClause == nil {
@@ -758,13 +779,13 @@ public struct InterfaceReader {
             let module = modules[DeclSyntax(node).id] ?? ""
             if let type = viewTypes[node.name.text] {
                 var context = type.constraints
-                context.valueTypes = Set(declaredValues.keys)
+                context.valueTypes = valueTypeNames
                 context.styleProtocols = styleProtocols
                 context.insettableShapeProtocols = insettableShapeProtocols
                 collectMembers(flattenedMembers(node.memberBlock), owner: node.name.text, context: context, module: module)
             } else if chartContentTypes.contains(node.name.text) {
                 var context = GenericContext()
-                context.valueTypes = Set(declaredValues.keys)
+                context.valueTypes = valueTypeNames
                 context.styleProtocols = styleProtocols
                 context.insettableShapeProtocols = insettableShapeProtocols
                 collectMembers(flattenedMembers(node.memberBlock), owner: node.name.text, context: context, module: module, result: .chartContent)
@@ -774,7 +795,7 @@ public struct InterfaceReader {
             let owner = trimmed(node.extendedType)
             if let type = viewTypes[owner], requiresOtherContent(node.genericWhereClause, of: type) { continue }
             var context = viewTypes[owner]?.constraints ?? GenericContext()
-            context.valueTypes = Set(declaredValues.keys)
+            context.valueTypes = valueTypeNames
             context.styleProtocols = styleProtocols
             context.insettableShapeProtocols = insettableShapeProtocols
             context.add(node.genericWhereClause)
@@ -962,13 +983,13 @@ public struct InterfaceReader {
 
     private mutating func collectValueEntries() {
         var context = GenericContext()
-        context.valueTypes = Set(declaredValues.keys)
+        context.valueTypes = valueTypeNames
         context.styleProtocols = styleProtocols
         context.insettableShapeProtocols = insettableShapeProtocols
         let styleTables: Set<String> = [shapeStyleColorType, shapeStyleType, colorStyleType]
         var used = Set(entries.filter(\.isCallable).flatMap(\.parameters).compactMap(\.valueType))
         if !used.isDisjoint(with: styleTables) { used.insert("Color") }
-        let valueTypes = used.intersection(declaredValues.keys).intersection(computedValueTypes)
+        let valueTypes = used.intersection(valueTypeNames).intersection(computedValueTypes)
         for index in entries.indices where entries[index].result == .view && entries[index].isInitializer {
             if valueTypes.contains(entries[index].owner) {
                 entries[index].valueType = entries[index].owner
@@ -996,6 +1017,36 @@ public struct InterfaceReader {
                     entries[index].module = block.module
                     entries[index].introduced = introducedAfterTheMinimum(member)
                 }
+            }
+        }
+    }
+
+    private mutating func collectStyleFunctions() {
+        var context = GenericContext()
+        context.valueTypes = valueTypeNames
+        context.styleProtocols = styleProtocols
+        context.insettableShapeProtocols = insettableShapeProtocols
+        for (node, concreteType) in pendingStyleFunctions where viewTypes[concreteType] != nil && concreteType != "Color" {
+            let module = modules[DeclSyntax(node).id] ?? ""
+            for member in flattenedMembers(node.memberBlock) {
+                guard let function = member.as(FunctionDeclSyntax.self), isPublic(function.modifiers), isAvailable(function.attributes),
+                      function.modifiers.contains(where: { $0.name.text == "static" }), function.genericParameterClause == nil,
+                      !hasEffects(function.signature.effectSpecifiers),
+                      let result = function.signature.returnClause.map({ trimmed($0.type) }), result == concreteType || result == "Self" else {
+                    continue
+                }
+                var entry = APIEntry(
+                    owner: concreteType,
+                    name: function.name.text,
+                    parameters: parameters(function.signature.parameterClause, context: context),
+                    result: .value,
+                    isDisfavored: isDisfavored(function.attributes)
+                )
+                entry.valueType = concreteType
+                entry.isStaticMember = true
+                entry.module = module
+                entry.introduced = introducedAfterTheMinimum(member)
+                entries.append(entry)
             }
         }
     }

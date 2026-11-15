@@ -16,6 +16,7 @@ The bridge stage. It turns a `ViewNode` from the VM into real SwiftUI views. It 
 - Newer APIs: a generated function for an API introduced after macOS 26.0 is marked `@available`, and its `switch` case reaches it through `if #available`, falling back to an empty view, an empty text or a plain rectangle. The fallback never draws, because the resolver rejects such an API on a system that lacks it and `compileProgram` never compiles for a system newer than the running one.
 - Color views: `SpecialView` draws a color view node, API -9, as the `Color` its value argument decodes to. It is written by hand because `Color.blue` as a view is a static member, not a call the generated table holds, and routing it through `Color.init<T>(_:)` would accept only the colors that the `ShapeStyle` extension declares, not `Color.primary` or `Color.accentColor`. Its `Color.clear` fallback is unreachable, because the resolver only builds the node from a resolved color.
 - Shapes: a shape method such as `fill` or `strokeBorder` rebuilds its receiver from the node as the concrete shape, with a generated `shape<N>` helper per shape initializer, and calls the method on it, because `renderView` returns `AnyView`, which is not a `Shape`. `shapeArgument` builds an `AnyShape` for a shape parameter such as `clipShape(_:)`.
+- Styles: `StyleValues.swift` holds `node.colors(_:_:)`, which decodes a `[Color]` argument, and `specialStyle`, which draws a color gradient node, API -13, as `color.gradient`. It is written by hand because `gradient` is a property of `Color` that returns another type, which the generated table does not hold.
 - `SandboxedContent`: discards URL opens for everything inside it. Without a handler it uses one shared `OpenURLAction`, because a new one on each update counts as an environment change for the whole tree.
 - `ViewNode.sharingUnchangedParts(of:)`: merges a new tree with the old one, reusing every unchanged subtree's storage. The result equals the new tree. `ForEach` rows are matched by id, so inserting a row keeps the rows after it shared.
 
@@ -46,5 +47,6 @@ A bridged control can show a value its node no longer holds: typed text that a l
 
 - `InterpretedView.swift`: the hand-written entry point, `DesignTokens`, `SandboxedContent` and `ChildViews`.
 - `NodeSharing.swift`: reusing unchanged subtrees between renders.
+- `StyleValues.swift`: `[Color]` arguments and the color gradient style.
 - `ChartContent.swift`: hand-written chart content: plottable values, `ChartChildren` and `SpecialChartContent`.
 - `Generated/SwiftUIBridge.swift`: generated calls into SwiftUI.

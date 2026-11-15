@@ -230,6 +230,7 @@ extension Resolver {
         let hasLocalizedOverload = candidates.contains { api in api.parameters.contains { $0.kind == .localizedKey || $0.kind == .localizedResource } }
         let takesRange = candidates.contains { api in api.parameters.contains { $0.kind == .intRange || $0.kind == .doubleRange } }
         let takesView = candidates.contains { api in api.parameters.contains { $0.kind == .viewValue } }
+        let takesColors = candidates.contains { api in api.parameters.contains { $0.kind == .colorArray } }
         let outerContext = viewArgumentContext
         defer { viewArgumentContext = outerContext }
         let owner = call.calledExpression.as(MemberAccessExprSyntax.self).map { ".\($0.declName.baseName.text)" }
@@ -244,7 +245,7 @@ extension Resolver {
             return ViewCallArgument(
                 label: argument.label?.text,
                 syntax: argument.expression,
-                value: try classify(argument.expression, hasLocalizedOverload: hasLocalizedOverload, takesRange: takesRange, takesView: takesView)
+                value: try classify(argument.expression, hasLocalizedOverload: hasLocalizedOverload, takesRange: takesRange, takesView: takesView, takesColors: takesColors)
             )
         }
         if let closure = call.trailingClosure {
@@ -432,7 +433,7 @@ private let plottableAPI = -6
 
 private let colorViewAPI = -9
 
-private let staticShapeNames = Set(swiftUIEntries.filter(\.isStaticMember).map(\.name))
+private let staticShapeNames = Set(swiftUIEntries.filter { $0.isStaticMember && swiftUIShapeTypes[$0.owner] != nil }.map(\.name))
 
 private let childViewTypePrefix = "struct:"
 
