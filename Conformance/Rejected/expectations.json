@@ -4810,5 +4810,59 @@
     "code": "unsupportedMember",
     "line": 7,
     "swiftcAccepts": false
+  },
+  {
+    "file": "toolbar-placement-top-bar-trailing.swift",
+    "code": "unsupportedMember",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "toolbar-placement-navigation-bar-trailing.swift",
+    "code": "unsupportedMember",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "toolbar-placement-bottom-bar.swift",
+    "code": "unsupportedMember",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "toolbar-hidden-for-the-window.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "toolbar-background.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "toolbar-with-an-if.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "toolbar-outside-a-stack.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "toolbar-with-too-many-items.swift",
+    "code": "unsupportedSyntax",
+    "line": 20,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "toolbar-mixing-views-and-items.swift",
+    "code": "typeMismatch",
+    "line": 9,
+    "swiftcAccepts": false
   }
 ]

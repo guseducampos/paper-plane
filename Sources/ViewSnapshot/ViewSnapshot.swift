@@ -398,6 +398,23 @@ public final class LiveSnapshot {
         perform(.press(index))
     }
 
+    public func frame(of key: ControlKey) -> CGRect? {
+        settle()
+        return frames.frames[key]
+    }
+
+    public var contentBounds: CGRect {
+        host.bounds
+    }
+
+    public var windowTitle: String {
+        window.title
+    }
+
+    public var windowHasToolbar: Bool {
+        window.toolbar != nil
+    }
+
     public func perform(_ step: InteractionStep) -> Bool {
         guard begin(step) != nil else { return false }
         settle()

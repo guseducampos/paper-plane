@@ -9,6 +9,7 @@ public final class LiveProgram {
     public let model: ProgramModel
     private let live: LiveSnapshot
     public let build: Duration
+    private var target: ControlKey?
 
     public init?(_ compiled: CompiledProgram, animates: Bool = false, showsNavigationBars: Bool = true) {
         let buildStart = ContinuousClock.now
@@ -32,9 +33,34 @@ public final class LiveProgram {
         }, showsNavigationBars: showsNavigationBars)
         self.session = session
         self.model = model
+        var located: (() -> ControlKey?)?
         live = LiveSnapshot(view, animates: animates) { step, frames in
-            model.node.flatMap { EngineControls.key(for: step, in: $0) }.flatMap { frames.frames[$0] }
+            if let key = located?() { return frames.frames[key] }
+            return model.node.flatMap { EngineControls.key(for: step, in: $0) }.flatMap { frames.frames[$0] }
         }
+        located = { [unowned self] in target }
+    }
+
+    public func perform(_ step: InteractionStep, onControl id: Int) -> Bool {
+        target = ControlKey(kind: step.controlKind, number: id)
+        defer { target = nil }
+        return live.perform(step)
+    }
+
+    public func frame(ofControl id: Int, isAction: Bool) -> CGRect? {
+        live.frame(of: ControlKey(kind: isAction ? .action : .binding, number: id))
+    }
+
+    public var contentBounds: CGRect {
+        live.contentBounds
+    }
+
+    public var windowTitle: String {
+        live.windowTitle
+    }
+
+    public var windowHasToolbar: Bool {
+        live.windowHasToolbar
     }
 
     public var firstFrame: Duration {

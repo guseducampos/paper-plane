@@ -966,6 +966,11 @@ struct LiveWindowTests {
         try await checkSelfFeedingCallbacks(fightingFocusProgram)
     }
 
+    @Test("A crowded navigation bar keeps its back button and toolbar items working and leaves the host window alone")
+    func aCrowdedNavigationBarKeepsItsControls() async throws {
+        try await checkCrowdedNavigationBar()
+    }
+
     @Test("A field cleared in the same batch as typing shows the cleared value")
     func aFieldClearedInTheSameBatchShowsTheClearedValue() async throws {
         try await checkFieldClearedInTheSameBatch()

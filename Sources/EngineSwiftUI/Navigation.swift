@@ -5,12 +5,18 @@ let navigationContainerAPI = -19
 let navigationScreenAPI = -20
 let navigationTitleAPI = -21
 let navigationLinkAPI = -22
+let toolbarAPI = -23
+let toolbarItemAPI = -24
 
 let navigationBarHeight: CGFloat = 38
+let navigationBarMinimumPushedWidth: CGFloat = 80
 
 struct NavigationBarContent: Equatable {
     var title: ViewNode?
     var subtitle: ViewNode?
+    var leading: [ViewNode] = []
+    var center: [ViewNode] = []
+    var trailing: [ViewNode] = []
 
     init(scanning nodes: [ViewNode]) {
         for node in nodes {
@@ -26,6 +32,17 @@ struct NavigationBarContent: Equatable {
             } else {
                 title = title ?? node.view(2)
             }
+        }
+        if node.api == toolbarAPI {
+            for item in node.views(1) {
+                switch item.int(0) {
+                case 1: leading += item.views(1)
+                case 2: center += item.views(1)
+                default: trailing += item.views(1)
+                }
+            }
+            scan(node.view(0))
+            return
         }
         for argument in node.arguments {
             switch argument {
@@ -80,6 +97,7 @@ extension ViewNode {
         switch api {
         case navigationContainerAPI: navigationLevels.map { .views($0.views) }
         case navigationScreenAPI: []
+        case toolbarAPI: [arguments.first ?? nil]
         default: arguments
         }
     }
@@ -128,29 +146,46 @@ struct NavigationBar: View {
 
     var body: some View {
         Color.clear
-            .frame(height: navigationBarHeight)
+            .frame(minWidth: isPushed ? navigationBarMinimumPushedWidth : 0, minHeight: navigationBarHeight, maxHeight: navigationBarHeight)
             .overlay(alignment: .top) {
                 VStack(spacing: 0) {
-                    titleRow.frame(height: navigationBarHeight - 1)
+                    titleRow
+                        .frame(minWidth: 0, maxWidth: .infinity, minHeight: navigationBarHeight - 1, maxHeight: navigationBarHeight - 1, alignment: .leading)
                     Divider()
                 }
             }
+            .clipped()
     }
 
     private var titleRow: some View {
-        ZStack {
-            titles
-                .padding(.horizontal, 72)
-            HStack(spacing: 8) {
+        HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 if isPushed {
                     backButton
                         .fixedSize()
-                        .layoutPriority(2)
+                        .layoutPriority(3)
                 }
-                Spacer(minLength: 0)
+                items(content.leading)
             }
-            .padding(.horizontal, 8)
+            .layoutPriority(2)
+            Spacer(minLength: 4)
+            if content.center.isEmpty {
+                titles
+            } else {
+                items(content.center)
+            }
+            Spacer(minLength: 4)
+            items(content.trailing)
+                .layoutPriority(1)
         }
+        .padding(.horizontal, 8)
+    }
+
+    private func items(_ nodes: [ViewNode]) -> some View {
+        HStack(spacing: 6) {
+            ChildViews(nodes: nodes, tokens: tokens)
+        }
+        .lineLimit(1)
     }
 
     @ViewBuilder

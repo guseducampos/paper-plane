@@ -904,5 +904,17 @@
       5,
       3
     ]
+  },
+  {
+    "file": "navigation-toolbar-buttons-stay-out-of-the-content.swift",
+    "steps": [
+      0,
+      0,
+      1,
+      2,
+      2,
+      3,
+      0
+    ]
   }
 ]

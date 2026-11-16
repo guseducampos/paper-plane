@@ -117,6 +117,9 @@ extension Resolver {
         if name == "focused" {
             return (try focusSite(receiver: base.expression, call: call, at: at), nil)
         }
+        if name == "toolbar" {
+            return (try toolbar(receiver: base.expression, call: call, at: at), nil)
+        }
         if name == "navigationDestination" {
             return (try navigationDestination(receiver: base.expression, call: call, at: at), nil)
         }
