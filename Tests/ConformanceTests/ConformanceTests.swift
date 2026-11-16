@@ -876,7 +876,15 @@ private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinc
     "TextField(\"a\", text: $s, axis: .vertical).lineLimit(-1_000_000_000)",
     "Slider(value: $v, in: -1e9...1e9)",
     "Stepper(\"s\", value: $n, in: 1_000_000_000...1_000_000_000, step: 1_000_000_000)",
-] + nestedPickers + extremePresentations
+] + nestedPickers + extremePresentations + extremeSplitViews
+
+private let extremeSplitViews: [String] = [
+    String(repeating: "NavigationSplitView { Text(\"s\") } detail: { ", count: maximumNavigationNesting) + "Text(\"deep\")"
+        + String(repeating: " }", count: maximumNavigationNesting),
+    String(repeating: "NavigationSplitView { Text(\"s\") } content: { NavigationStack { ", count: maximumNavigationNesting / 2) + "Text(\"deep\")"
+        + String(repeating: " } } detail: { Text(\"d\") }", count: maximumNavigationNesting / 2),
+    "NavigationSplitView { List(0..<500, id: \\.self) { index in Text(\"row \\(index)\") }.navigationTitle(String(repeating: \"t \", count: 400)) } detail: { Text(\"a\").frame(width: 1e9, height: 1e9) }",
+]
 
 private let extremePresentations: [String] = [
     "Text(\"a\").sheet(isPresented: .constant(true)) { Text(\"b\").frame(width: 1e9, height: 1e9) }",
