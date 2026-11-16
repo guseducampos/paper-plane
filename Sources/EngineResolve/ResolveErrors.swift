@@ -344,7 +344,7 @@ extension Resolver {
             return .enumCase(index, [.binding(try catchBinding(cast.name, type: type, sharing: &shared, at: at))])
         }
         if let expressionPattern = syntax.as(ExpressionPatternSyntax.self), let typeName = errorTypeName(of: expressionPattern.expression) {
-            guard let type = nominalType(named: typeName), let index = errorCaseIndex(of: type) else {
+            guard let type = nominalType(named: typeName) ?? foundationJSONType(named: typeName), let index = errorCaseIndex(of: type) else {
                 throw failure(.typeMismatch, at: at, item: "catch pattern \(text(of: syntax)) on a type that does not conform to Error")
             }
             let (inner, bindings) = try resolveCasePattern(syntax, type: type, sharing: shared)
@@ -471,6 +471,9 @@ extension Resolver {
     }
 
     private func localizedDescription(of value: Expr, at: Int32) -> Expr {
+        if isDecodingError(value.type) {
+            return decodingErrorDescription(value, at: at)
+        }
         let fallback = Expr(.stringLiteral(cancellationErrorDescription), type: .string, position: at)
         guard let getter = errorDescriptionGetter(of: value.type) else { return fallback }
         let description = Expr(.call(getter, [value]), type: getter.result, position: at)
@@ -485,6 +488,7 @@ extension Resolver {
     private func checkLocalizedDescription(_ use: LocalizedDescriptionUse) {
         for type in use.types {
             if case .structure(let structure) = type, structure === cancellationErrorDeclaration { continue }
+            if isDecodingError(type) { continue }
             guard let getter = errorDescriptionGetter(of: type) else {
                 report(
                     .unsupportedMember,

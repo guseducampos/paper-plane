@@ -191,6 +191,14 @@ final class Resolver {
     var structuresKeptAliveForTheirIdentifiers: [StructDecl] = []
     var dictionaryReads: [ObjectIdentifier: DictionaryRead] = [:]
     var foundationDates: FoundationDateTypes?
+    var foundationJSON: FoundationJSONTypes?
+    var usesJSONTape = false
+    var decodeFunctions: [ObjectIdentifier: FunctionDecl] = [:]
+    var decodablePlans: [ObjectIdentifier: DecodablePlan] = [:]
+    var decodableEnumPlans: [ObjectIdentifier: DecodableEnumPlan] = [:]
+    var decodableStructDeclarations: [(StructDecl, Int32)] = []
+    var decodableEnumDeclarations: [(EnumDecl, Int32)] = []
+    var codingKeyEnums: Set<ObjectIdentifier> = []
     var pairStructureIDs: Set<ObjectIdentifier> = []
     var enumeratedSequences: [ObjectIdentifier: StructDecl] = [:]
     var enumeratedSequenceIDs: Set<ObjectIdentifier> = []
@@ -262,6 +270,7 @@ final class Resolver {
         finishListEditing()
         let taskInvoker = makeTaskInvoker()
         finishTasks()
+        finishJSON()
         finishErrors()
         finishSelection()
         finishPresentations(rootView: rootView)

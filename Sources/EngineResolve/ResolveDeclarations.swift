@@ -22,6 +22,7 @@ extension Resolver {
         checkIdentifiableConformances()
         checkEnumConformances()
         checkEquatableConformances()
+        checkDecodableConformances()
         checkFocusStateTypes()
     }
 

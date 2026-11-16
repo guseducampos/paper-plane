@@ -2892,12 +2892,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "codable-conformance.swift",
-    "code": "unsupportedSyntax",
-    "line": 1,
-    "swiftcAccepts": true
-  },
-  {
     "file": "enum-with-a-double-raw-type.swift",
     "code": "unsupportedSyntax",
     "line": 1,
@@ -3868,12 +3862,6 @@
     "code": "unknownName",
     "line": 1,
     "swiftcAccepts": false
-  },
-  {
-    "file": "decodable-conformance-position.swift",
-    "code": "unsupportedSyntax",
-    "line": 2,
-    "swiftcAccepts": true
   },
   {
     "file": "qualified-nested-view-in-a-view-builder.swift",
@@ -5724,12 +5712,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "json-decoder.swift",
-    "code": "unknownName",
-    "line": 3,
-    "swiftcAccepts": true
-  },
-  {
     "file": "task-sleep-with-nanoseconds-from-a-variable.swift",
     "code": "unsupportedType",
     "line": 1,
@@ -5853,6 +5835,84 @@
     "file": "async-function-used-as-a-value.swift",
     "code": "asyncContext",
     "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "decodable-with-a-hand-written-init-from.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "codable-with-a-hand-written-encode-to.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-encoder.swift",
+    "code": "unknownName",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "property-list-decoder.swift",
+    "code": "unknownName",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "decodable-with-an-int-keyed-dictionary.swift",
+    "code": "unsupportedType",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "decoding-error-payload-bound.swift",
+    "code": "wrongArguments",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "decodable-enum-with-payloads.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "decode-without-try.swift",
+    "code": "unhandledError",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "coding-keys-naming-a-missing-property.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "coding-keys-leaving-out-a-property-without-a-default.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "decoding-error-printed.swift",
+    "code": "unsupportedType",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "data-bytes-read.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "data-from-contents-of-a-file.swift",
+    "code": "unsupportedMember",
+    "line": 3,
     "swiftcAccepts": true
   }
 ]

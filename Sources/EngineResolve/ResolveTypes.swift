@@ -92,6 +92,7 @@ extension Resolver {
         }
         if let type = nominalType(named: name) { return type }
         if let type = foundationDateType(named: name) { return type }
+        if let type = foundationJSONType(named: name) { return type }
         if name == "Self" {
             guard let owner = currentTypeContext() else {
                 throw failure(.unknownName, at: at, item: name, alternative: "use Self only inside a struct or enum")

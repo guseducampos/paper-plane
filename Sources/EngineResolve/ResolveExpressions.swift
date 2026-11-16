@@ -455,6 +455,12 @@ extension Resolver {
         if isCalendar(base.type), name != "timeZone" {
             throw failure(.unsupportedMember, at: at, item: "Calendar.\(name)", alternative: calendarAlternative)
         }
+        if isData(base.type) {
+            return try dataMember(name, base: base, at: at)
+        }
+        if isJSONDecoder(base.type) {
+            return try decoderMember(name, base: base, at: at)
+        }
         switch solver.shallow(base.type) {
         case .structure(let structure):
             if let index = structure.fields.firstIndex(where: { $0.name == name }) {

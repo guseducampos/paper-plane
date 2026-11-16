@@ -120,6 +120,9 @@ extension Resolver {
         if globalFunctions[name] == nil, let call = try foundationDateCall(name, callArguments, expected: expected, at: at) {
             return call
         }
+        if globalFunctions[name] == nil, let call = try foundationJSONCall(name, callArguments, at: at) {
+            return call
+        }
         if let overloads = globalFunctions[name] {
             let function = try selectOverload(overloads, callArguments, name: name, at: at)
             return Expr(.call(function, try applied(function, callArguments, at: at)), type: function.result, position: at)
@@ -242,6 +245,9 @@ extension Resolver {
         case "Int", "Double":
             return try numericConversion(name == "Int" ? .int : .double, callArguments, at: at)
         case "String":
+            if let conversion = try stringDataConversion(callArguments, at: at) {
+                return conversion
+            }
             return try stringInitializer(callArguments, at: at)
         default:
             if let call = try mathFunction(name, callArguments, at: at) {
@@ -378,6 +384,15 @@ extension Resolver {
         }
         if isCalendar(base.type) {
             return try calendarMethod(name, calendar: base, callArguments, at: at)
+        }
+        if isJSONDecoder(base.type) {
+            return try decoderMethod(name, base: base, callArguments, at: at)
+        }
+        if isData(base.type) {
+            throw failure(.unsupportedMember, at: at, item: "Data.\(name)", alternative: "use count or isEmpty, turn it into a String with String(decoding: data, as: UTF8.self), or decode it with JSONDecoder")
+        }
+        if solver.shallow(base.type) == .string, name == "data", importsSwiftUI {
+            return try stringToData(base, callArguments, at: at)
         }
         if isTimeZone(base.type) {
             throw failure(.unsupportedMember, at: at, item: "TimeZone.\(name)", alternative: "read identifier")

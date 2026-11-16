@@ -12,6 +12,8 @@ struct DeclaredConformances {
     var caseIterable = false
     var error = false
     var localizedError = false
+    var decodable = false
+    var codingKey = false
     var rawType: TypeRef?
     var unsupported: [String] = []
     var unsupportedPosition: Int32?
@@ -61,6 +63,9 @@ extension Resolver {
             case "LocalizedError" where importsSwiftUI:
                 found.error = true
                 found.localizedError = true
+            case "Decodable", "Codable": found.decodable = true
+            case "Encodable": break
+            case "CodingKey" where isEnum: found.codingKey = true
             case "String" where isEnum && index == 0: found.rawType = .string
             case "Int" where isEnum && index == 0: found.rawType = .int
             case "String" where isEnum, "Int" where isEnum: found.misplacedRawType = name
@@ -104,6 +109,12 @@ extension Resolver {
         }
         enumDeclarations[identifier] = EnumDeclaration(position: position, access: topLevelAccessRank(modifiers))
         registerErrorConformance(conformances, of: .enumeration(enumeration))
+        if conformances.decodable || conformances.codingKey {
+            registerDecodableEnum(enumeration, at: position)
+        }
+        if conformances.codingKey {
+            codingKeyEnums.insert(identifier)
+        }
         if conformances.caseIterable {
             caseIterableEnums[identifier] = position
         }
@@ -126,6 +137,9 @@ extension Resolver {
 
     func registerStructConformances(_ conformances: DeclaredConformances, of structure: StructDecl, at position: Int32) {
         registerErrorConformance(conformances, of: .structure(structure))
+        if conformances.decodable {
+            registerDecodableStruct(structure, at: position)
+        }
         if conformances.equatable || conformances.hashable {
             equatableDeclarations[ObjectIdentifier(structure)] = EquatableDeclaration(position: position, requiresHashable: conformances.hashable)
         }

@@ -96,6 +96,10 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case cancelTask
     case taskIsCancelled
     case durationNanoseconds
+    case dataFromString
+    case stringFromData
+    case stringDecodingData
+    case jsonDecode
 }
 
 extension LibraryFunction {

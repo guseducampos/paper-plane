@@ -1,0 +1,616 @@
+import EngineDiagnostics
+import EngineIR
+import Foundation
+import SwiftSyntax
+
+let decodingErrorCaseNames = ["typeMismatch", "valueNotFound", "keyNotFound", "dataCorrupted"]
+let keyDecodingStrategyNames = ["useDefaultKeys", "convertFromSnakeCase"]
+let dateDecodingStrategyNames = ["deferredToDate", "iso8601", "secondsSince1970", "millisecondsSince1970"]
+let jsonAlternative = "decode with try JSONDecoder().decode(Item.self, from: data), where Item is a struct or a String or Int raw value enum that declares Decodable or Codable"
+private let codingAlternative = "declare Decodable or Codable and let Swift synthesize the conformance, renaming keys with enum CodingKeys: String, CodingKey"
+
+final class FoundationJSONTypes {
+    let data: StructDecl
+    let decoder: StructDecl
+    let keyStrategy: EnumDecl
+    let dateStrategy: EnumDecl
+    let decodingError: EnumDecl
+    let tapeEntry: StructDecl
+    let outcome: StructDecl
+    let tape: Variable
+    let cursor: Variable
+
+    init(main: FunctionDecl) {
+        data = StructDecl(name: "Data")
+        data.fields = [StructField(name: " bytes", isMutable: false, type: .array(.int), hasDefault: false)]
+        keyStrategy = Self.enumeration("JSONDecoder.KeyDecodingStrategy", keyDecodingStrategyNames)
+        dateStrategy = Self.enumeration("JSONDecoder.DateDecodingStrategy", dateDecodingStrategyNames)
+        decoder = StructDecl(name: "JSONDecoder")
+        decoder.fields = [
+            StructField(name: " readKey", isMutable: false, type: .function(parameters: [], result: .enumeration(keyStrategy)), hasDefault: false),
+            StructField(name: " writeKey", isMutable: false, type: .function(parameters: [.enumeration(keyStrategy)], result: .void), hasDefault: false),
+            StructField(name: " readDate", isMutable: false, type: .function(parameters: [], result: .enumeration(dateStrategy)), hasDefault: false),
+            StructField(name: " writeDate", isMutable: false, type: .function(parameters: [.enumeration(dateStrategy)], result: .void), hasDefault: false),
+        ]
+        decodingError = EnumDecl(name: "DecodingError")
+        decodingError.cases = decodingErrorCaseNames.enumerated().map {
+            EnumCaseDecl(name: $0.element, index: $0.offset, payload: [EnumPayloadField(label: " description", type: .string)])
+        }
+        tapeEntry = StructDecl(name: " JSONTapeEntry")
+        tapeEntry.fields = [
+            StructField(name: "raw", isMutable: false, type: .int, hasDefault: false),
+            StructField(name: "text", isMutable: false, type: .string, hasDefault: false),
+        ]
+        outcome = StructDecl(name: " JSONDecodeOutcome")
+        outcome.fields = [
+            StructField(name: "status", isMutable: false, type: .int, hasDefault: false),
+            StructField(name: "tape", isMutable: false, type: .array(.structure(tapeEntry)), hasDefault: false),
+            StructField(name: "description", isMutable: false, type: .string, hasDefault: false),
+        ]
+        tape = Variable(name: "json.tape", isMutable: true, type: .array(.structure(tapeEntry)), owner: main)
+        cursor = Variable(name: "json.cursor", isMutable: true, type: .int, owner: main)
+        for variable in [tape, cursor] {
+            variable.isGlobal = true
+            variable.isFileScope = true
+        }
+    }
+
+    private static func enumeration(_ name: String, _ cases: [String]) -> EnumDecl {
+        let declaration = EnumDecl(name: name)
+        declaration.cases = cases.enumerated().map { EnumCaseDecl(name: $0.element, index: $0.offset, payload: []) }
+        return declaration
+    }
+}
+
+struct DecodablePlan {
+    let decodedFields: [(field: Int, key: String)]
+    let decodeOrder: [Int]
+}
+
+struct DecodableEnumPlan {
+    let rawValues: [RawValue]
+}
+
+private struct TapeReader {
+    let resolver: Resolver
+    let types: FoundationJSONTypes
+    let owner: FunctionDecl
+    let at: Int32
+
+    func local(_ type: TypeRef, mutable: Bool = false) -> Variable {
+        Variable(name: "", isMutable: mutable, type: type, owner: owner)
+    }
+
+    func read(_ variable: Variable) -> Expr {
+        Expr(.variable(variable), type: variable.type, position: at)
+    }
+
+    func integer(_ value: Int) -> Expr {
+        Expr(.integerLiteral(value, Double(value)), type: .int, position: at)
+    }
+
+    func entry() -> Expr {
+        let entryType = TypeRef.structure(types.tapeEntry)
+        let result = local(entryType, mutable: true)
+        let element = Expr(.subscriptGet(read(types.tape), read(types.cursor)), type: entryType, position: at)
+        return Expr(.viewStatements([
+            .assign(target: read(result), value: element, position: at),
+            .compoundAssign(.add, target: read(types.cursor), value: integer(1), position: at),
+        ], result: result), type: entryType, position: at)
+    }
+
+    func raw() -> Expr {
+        Expr(.field(entry(), 0), type: .int, position: at)
+    }
+
+    func text() -> Expr {
+        Expr(.field(entry(), 1), type: .string, position: at)
+    }
+
+    func relabeled(_ value: Expr, as type: TypeRef) -> Expr {
+        let result = local(value.type, mutable: true)
+        return Expr(.viewStatements([.assign(target: read(result), value: value, position: at)], result: result), type: type, position: at)
+    }
+
+    func value(_ type: TypeRef) -> Expr {
+        switch resolver.solver.shallow(type) {
+        case .int: return raw()
+        case .double: return relabeled(raw(), as: .double)
+        case .bool: return relabeled(raw(), as: .bool)
+        case .date: return relabeled(raw(), as: .date)
+        case .string: return text()
+        case .uuid:
+            let parsed = Expr(.builtin(.uuidParse, [text()]), type: .optional(.uuid), position: at)
+            return Expr(.forceUnwrap(parsed), type: .uuid, position: at)
+        case .optional(let wrapped):
+            let result = local(.optional(wrapped), mutable: true)
+            let present = Expr(.comparison(.notEqual, raw(), integer(0)), type: .bool, position: at)
+            return Expr(.viewStatements([
+                .assign(target: read(result), value: Expr(.nilLiteral, type: .optional(wrapped), position: at), position: at),
+                .ifElse([.boolean(present)], then: [
+                    .assign(target: read(result), value: Expr(.optionalWrap(value(wrapped)), type: .optional(wrapped), position: at), position: at),
+                ], otherwise: []),
+            ], result: result), type: .optional(wrapped), position: at)
+        case .array(let element):
+            return Expr(collected(element, count: raw(), build: { value(element) }).kind, type: .array(element), position: at)
+        case .sequence(.dictionary, let pairType):
+            guard case .structure(let pair) = resolver.solver.shallow(pairType), pair.fields.count == 2 else { return integer(0) }
+            let valueType = pair.fields[1].type
+            let entries = collected(pairType, count: raw()) {
+                Expr(.structInit(pair, [text(), value(valueType)]), type: pairType, position: at)
+            }
+            return relabeled(entries, as: type)
+        case .structure(let structure):
+            guard let function = resolver.decodeFunctions[ObjectIdentifier(structure)] else { return integer(0) }
+            return Expr(.call(function, []), type: type, position: at)
+        case .enumeration:
+            return relabeled(raw(), as: type)
+        default:
+            return integer(0)
+        }
+    }
+
+    private func collected(_ element: TypeRef, count: Expr, build: () -> Expr) -> Expr {
+        let total = local(.int)
+        let index = local(.int)
+        let result = local(.array(element), mutable: true)
+        let append = Expr(.builtin(.arrayAppend, [read(result), build()]), type: .void, position: at)
+        return Expr(.viewStatements([
+            .declare(total, count),
+            .assign(target: read(result), value: Expr(.arrayLiteral([]), type: .array(element), position: at), position: at),
+            .forRange(index, lower: integer(0), upper: read(total), inclusive: false, body: [.expression(append)], target: JumpTarget(), position: at),
+        ], result: result), type: .array(element), position: at)
+    }
+}
+
+extension Resolver {
+    var json: FoundationJSONTypes {
+        if let foundationJSON { return foundationJSON }
+        let made = FoundationJSONTypes(main: main)
+        for structure in [made.data, made.decoder, made.tapeEntry, made.outcome] {
+            members[ObjectIdentifier(structure)] = NominalMembers()
+        }
+        for enumeration in [made.keyStrategy, made.dateStrategy, made.decodingError] {
+            members[ObjectIdentifier(enumeration)] = NominalMembers()
+        }
+        nestedTypes[ObjectIdentifier(made.decoder), default: [:]]["KeyDecodingStrategy"] = .enumeration(made.keyStrategy)
+        nestedTypes[ObjectIdentifier(made.decoder), default: [:]]["DateDecodingStrategy"] = .enumeration(made.dateStrategy)
+        foundationJSON = made
+        registerErrorType(.enumeration(made.decodingError))
+        return made
+    }
+
+    func isFoundationJSONName(_ name: String) -> Bool {
+        importsSwiftUI && ["Data", "JSONDecoder", "DecodingError"].contains(name) && structs[name] == nil && enums[name] == nil && lookup(name) == nil
+    }
+
+    func foundationJSONType(named name: String) -> TypeRef? {
+        guard isFoundationJSONName(name) else { return nil }
+        switch name {
+        case "Data": return .structure(json.data)
+        case "JSONDecoder": return .structure(json.decoder)
+        default: return .enumeration(json.decodingError)
+        }
+    }
+
+    func isData(_ type: TypeRef) -> Bool {
+        guard let foundationJSON, case .structure(let structure) = solver.shallow(type) else { return false }
+        return structure === foundationJSON.data
+    }
+
+    func isJSONDecoder(_ type: TypeRef) -> Bool {
+        guard let foundationJSON, case .structure(let structure) = solver.shallow(type) else { return false }
+        return structure === foundationJSON.decoder
+    }
+
+    func isDecodingError(_ type: TypeRef) -> Bool {
+        guard let foundationJSON, case .enumeration(let enumeration) = solver.shallow(type) else { return false }
+        return enumeration === foundationJSON.decodingError
+    }
+
+    var dataType: TypeRef {
+        .structure(json.data)
+    }
+
+    func dataValue(bytes: Expr, at: Int32) -> Expr {
+        Expr(.structInit(json.data, [bytes]), type: dataType, position: at)
+    }
+
+    func foundationJSONCall(_ name: String, _ callArguments: CallArguments, at: Int32) throws -> Expr? {
+        guard isFoundationJSONName(name) else { return nil }
+        switch name {
+        case "Data":
+            return try dataInitializer(callArguments, at: at)
+        case "JSONDecoder":
+            guard callArguments.items.isEmpty else {
+                throw failure(.unsupportedMember, at: at, item: "JSONDecoder(\(labelList(callArguments)))", alternative: "write JSONDecoder() and set its strategies")
+            }
+            return newDecoder(at: at)
+        default:
+            throw failure(.unsupportedSyntax, at: at, item: "creating a DecodingError", alternative: "throw an error type of your own")
+        }
+    }
+
+    private func dataInitializer(_ callArguments: CallArguments, at: Int32) throws -> Expr {
+        if callArguments.items.isEmpty {
+            return dataValue(bytes: Expr(.arrayLiteral([]), type: .array(.int), position: at), at: at)
+        }
+        guard callArguments.items.count == 1, let argument = callArguments.items.first, argument.label == nil,
+              let member = argument.value.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "utf8", let base = member.base else {
+            throw failure(
+                .unsupportedMember, at: at, item: "Data(\(labelList(callArguments)))",
+                alternative: "write Data(text.utf8) or Data(); programs cannot read files or URLs into Data"
+            )
+        }
+        let text = try coerce(try expression(base, expected: .string), to: .string, syntax: base)
+        return library(.dataFromString, [text], dataType, at: at)
+    }
+
+    func stringDataConversion(_ callArguments: CallArguments, at: Int32) throws -> Expr? {
+        let labels = callArguments.items.map(\.label)
+        guard importsSwiftUI, labels == ["data", "encoding"] || labels == ["decoding", "as"] else { return nil }
+        let data = try coerce(try expression(callArguments.items[0].value, expected: dataType), to: dataType, syntax: callArguments.items[0].value)
+        let second = callArguments.items[1].value
+        if labels == ["data", "encoding"] {
+            guard isUTF8EncodingMember(second) else {
+                throw failure(.unsupportedMember, at: position(of: second), item: "String encoding \(text(of: second))", alternative: "use .utf8")
+            }
+            return library(.stringFromData, [data], .optional(.string), at: at)
+        }
+        guard text(of: second).replacingOccurrences(of: " ", with: "") == "UTF8.self" else {
+            throw failure(.unsupportedMember, at: position(of: second), item: "String(decoding:as: \(text(of: second)))", alternative: "use UTF8.self")
+        }
+        return library(.stringDecodingData, [data], .string, at: at)
+    }
+
+    private func isUTF8EncodingMember(_ syntax: ExprSyntax) -> Bool {
+        guard let member = syntax.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "utf8" else { return false }
+        return member.base == nil || member.base.map { text(of: $0) } == "String.Encoding"
+    }
+
+    func stringToData(_ base: Expr, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        guard callArguments.items.count == 1, callArguments.items[0].label == "using", isUTF8EncodingMember(callArguments.items[0].value) else {
+            throw failure(.unsupportedMember, at: at, item: "data(\(labelList(callArguments)))", alternative: "write text.data(using: .utf8) or Data(text.utf8)")
+        }
+        let made = library(.dataFromString, [base], dataType, at: at)
+        return Expr(.optionalWrap(made), type: .optional(dataType), position: at)
+    }
+
+    func dataMember(_ name: String, base: Expr, at: Int32) throws -> Expr {
+        let bytes = Expr(.field(base, 0), type: .array(.int), position: at)
+        switch name {
+        case "count": return Expr(.builtin(.arrayCount, [bytes]), type: .int, position: at)
+        case "isEmpty": return Expr(.builtin(.arrayIsEmpty, [bytes]), type: .bool, position: at)
+        default:
+            throw failure(.unsupportedMember, at: at, item: "Data.\(name)", alternative: "use count or isEmpty, turn it into a String with String(decoding: data, as: UTF8.self), or decode it with JSONDecoder")
+        }
+    }
+
+    private func newDecoder(at: Int32) -> Expr {
+        let types = json
+        let key = Variable(name: "", isMutable: true, type: .enumeration(types.keyStrategy), owner: currentFunction)
+        let date = Variable(name: "", isMutable: true, type: .enumeration(types.dateStrategy), owner: currentFunction)
+        let result = Variable(name: "", isMutable: true, type: .structure(types.decoder), owner: currentFunction)
+        key.isBoxed = true
+        date.isBoxed = true
+        func reader(_ variable: Variable) -> Expr {
+            navigationClosure(named: "read strategy", parameters: [], result: variable.type, capturing: [variable], at: at) { _ in
+                [.returnValue(Expr(.variable(variable), type: variable.type, position: at), position: at)]
+            }
+        }
+        func writer(_ variable: Variable) -> Expr {
+            navigationClosure(named: "write strategy", parameters: [variable.type], capturing: [variable], at: at) { parameters in
+                [.assign(target: Expr(.variable(variable), type: variable.type, position: at), value: Expr(.variable(parameters[0]), type: variable.type, position: at), position: at)]
+            }
+        }
+        return Expr(.viewStatements([
+            .declare(key, Expr(.enumCase(types.keyStrategy, 0, []), type: key.type, position: at)),
+            .declare(date, Expr(.enumCase(types.dateStrategy, 0, []), type: date.type, position: at)),
+            .assign(target: Expr(.variable(result), type: result.type, position: at), value: Expr(.structInit(types.decoder, [reader(key), writer(key), reader(date), writer(date)]), type: result.type, position: at), position: at),
+        ], result: result), type: result.type, position: at)
+    }
+
+    func decoderMember(_ name: String, base: Expr, at: Int32) throws -> Expr {
+        let types = json
+        switch name {
+        case "keyDecodingStrategy":
+            return Expr(.closureCall(Expr(.field(base, 0), type: types.decoder.fields[0].type, position: at), []), type: .enumeration(types.keyStrategy), position: at)
+        case "dateDecodingStrategy":
+            return Expr(.closureCall(Expr(.field(base, 2), type: types.decoder.fields[2].type, position: at), []), type: .enumeration(types.dateStrategy), position: at)
+        default:
+            throw failure(.unsupportedMember, at: at, item: "JSONDecoder.\(name)", alternative: "set keyDecodingStrategy or dateDecodingStrategy, and call decode(_:from:)")
+        }
+    }
+
+    func decoderStrategyWrite(_ place: Expr, operatorName: String, value: FoldedExpr, at: Int32) throws -> Stmt? {
+        guard case .closureCall(let reader, let arguments) = place.kind, arguments.isEmpty, case .field(let base, let index) = reader.kind,
+              isJSONDecoder(base.type), index == 0 || index == 2 else {
+            return nil
+        }
+        guard operatorName == "=" else {
+            throw failure(.typeMismatch, at: at, item: "'\(operatorName)' on a decoding strategy")
+        }
+        let strategyType = place.type
+        let newValue = try coerceResolved(try resolveFolded(value, expected: strategyType), to: strategyType, at: value.position(using: self))
+        let writer = Expr(.field(base, index + 1), type: json.decoder.fields[index + 1].type, position: at)
+        return .expression(Expr(.closureCall(writer, [newValue]), type: .void, position: at))
+    }
+
+    func decoderMethod(_ name: String, base: Expr, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        guard name == "decode" else {
+            throw failure(.unsupportedMember, at: at, item: "JSONDecoder.\(name)", alternative: jsonAlternative)
+        }
+        guard callArguments.items.count == 2, callArguments.items[0].label == nil, callArguments.items[1].label == "from" else {
+            throw failure(.wrongArguments, at: at, item: "decode(\(labelList(callArguments)))", alternative: jsonAlternative)
+        }
+        let target = try decodedType(callArguments.items[0].value)
+        guard let schema = decodingSchema(target) else {
+            throw failure(.unsupportedType, at: callArguments.items[0].position, item: "decoding \(solver.describe(target))", alternative: jsonAlternative)
+        }
+        guard isCoveredByTry else {
+            throw failure(.unhandledError, at: at, item: "call to decode can throw but is not marked with try", alternative: "write try decoder.decode(...), or try? to ignore errors")
+        }
+        try requireErrorHandled(at: at)
+        let types = json
+        let held = Variable(name: "", isMutable: false, type: base.type, owner: currentFunction)
+        let heldRead = Expr(.variable(held), type: base.type, position: at)
+        let data = try coerce(try expression(callArguments.items[1].value, expected: dataType), to: dataType, syntax: callArguments.items[1].value)
+        let reader = TapeReader(resolver: self, types: types, owner: currentFunction, at: at)
+        let keyIndex = reader.relabeled(try decoderMember("keyDecodingStrategy", base: heldRead, at: at), as: .int)
+        let dateIndex = reader.relabeled(try decoderMember("dateDecodingStrategy", base: heldRead, at: at), as: .int)
+        let outcome = Variable(name: "", isMutable: false, type: .structure(types.outcome), owner: currentFunction)
+        let outcomeRead = Expr(.variable(outcome), type: outcome.type, position: at)
+        let savedTape = Variable(name: "", isMutable: false, type: types.tape.type, owner: currentFunction)
+        let savedCursor = Variable(name: "", isMutable: false, type: .int, owner: currentFunction)
+        let result = Variable(name: "", isMutable: true, type: target, owner: currentFunction)
+        let call = library(.jsonDecode, [data, Expr(.stringLiteral(schema), type: .string, position: at), keyIndex, dateIndex], outcome.type, at: at)
+        let status = Expr(.field(outcomeRead, 0), type: .int, position: at)
+        let description = Expr(.field(outcomeRead, 2), type: .string, position: at)
+        let failed = Expr(.comparison(.notEqual, status, reader.integer(0)), type: .bool, position: at)
+        let throwing = decodingErrorCaseNames.indices.map { index -> SwitchCase in
+            let error = Expr(.enumCase(types.decodingError, index, [description]), type: .enumeration(types.decodingError), position: at)
+            let boxed = Expr(.enumCase(anyError, errorCaseIndex(of: .enumeration(types.decodingError)) ?? 0, [error]), type: anyErrorType, position: at)
+            return SwitchCase(patterns: [.value(reader.integer(index + 1))], guardCondition: nil, body: [.throwError(storeError(boxed, at: at))])
+        }
+        let tapeRead = Expr(.variable(types.tape), type: types.tape.type, position: at)
+        let cursorRead = Expr(.variable(types.cursor), type: .int, position: at)
+        usesJSONTape = true
+        return Expr(.viewStatements([
+            .declare(held, base),
+            .declare(outcome, call),
+            .ifElse([.boolean(failed)], then: [.switchOver(status, throwing + [SwitchCase(patterns: [.wildcard], guardCondition: nil, body: [.throwError(storeError(Expr(.enumCase(anyError, errorCaseIndex(of: .enumeration(types.decodingError)) ?? 0, [Expr(.enumCase(types.decodingError, 3, [description]), type: .enumeration(types.decodingError), position: at)]), type: anyErrorType, position: at), at: at))])], target: JumpTarget())], otherwise: []),
+            .declare(savedTape, tapeRead),
+            .declare(savedCursor, cursorRead),
+            .assign(target: tapeRead, value: Expr(.field(outcomeRead, 1), type: types.tape.type, position: at), position: at),
+            .assign(target: cursorRead, value: reader.integer(0), position: at),
+            .assign(target: Expr(.variable(result), type: target, position: at), value: reader.value(target), position: at),
+            .assign(target: tapeRead, value: Expr(.variable(savedTape), type: savedTape.type, position: at), position: at),
+            .assign(target: cursorRead, value: Expr(.variable(savedCursor), type: .int, position: at), position: at),
+        ], result: result), type: target, position: at)
+    }
+
+    private func decodedType(_ syntax: ExprSyntax) throws -> TypeRef {
+        guard let member = syntax.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "self", let base = member.base else {
+            throw failure(.unsupportedSyntax, at: position(of: syntax), item: "decoded type \(text(of: syntax))", alternative: "write the type followed by .self, as in [Post].self")
+        }
+        return try typeOfTypeExpression(base)
+    }
+
+    private func typeOfTypeExpression(_ syntax: ExprSyntax) throws -> TypeRef {
+        if let array = syntax.as(ArrayExprSyntax.self), array.elements.count == 1, let element = array.elements.first {
+            return .array(try typeOfTypeExpression(element.expression))
+        }
+        if let dictionary = syntax.as(DictionaryExprSyntax.self), case .elements(let elements) = dictionary.content, elements.count == 1, let pair = elements.first {
+            let key = try typeOfTypeExpression(pair.key)
+            let value = try typeOfTypeExpression(pair.value)
+            guard solver.shallow(key) == .string else {
+                throw failure(.unsupportedType, at: position(of: pair.key), item: "dictionary keyed by \(solver.describe(key)) in JSON", alternative: "decode [String: Value]")
+            }
+            return .sequence(.dictionary, .structure(keyValuePair(key: key, value: value)))
+        }
+        if let optional = syntax.as(OptionalChainingExprSyntax.self) {
+            return .optional(try typeOfTypeExpression(optional.expression))
+        }
+        if let typeExpression = syntax.as(TypeExprSyntax.self) {
+            return try resolveType(typeExpression.type)
+        }
+        if let reference = syntax.as(DeclReferenceExprSyntax.self) {
+            return try resolveType(TypeSyntax(IdentifierTypeSyntax(name: reference.baseName)))
+        }
+        if let member = syntax.as(MemberAccessExprSyntax.self), let base = member.base {
+            let owner = try typeOfTypeExpression(base)
+            if let nested = nestedType(member.declName.baseName.text, in: owner) { return nested }
+        }
+        throw failure(.unsupportedSyntax, at: position(of: syntax), item: "decoded type \(text(of: syntax))", alternative: "write the type followed by .self, as in [Post].self")
+    }
+
+    func decodingSchema(_ root: TypeRef) -> String? {
+        var nominals: [ObjectIdentifier: Int] = [:]
+        var entries: [[String: Any]] = []
+        func reference(_ type: TypeRef) -> String? {
+            switch solver.shallow(type) {
+            case .int: return "i"
+            case .double: return "d"
+            case .bool: return "b"
+            case .string: return "s"
+            case .date: return "t"
+            case .uuid: return "u"
+            case .optional(let wrapped): return reference(wrapped).map { "o" + $0 }
+            case .array(let element): return reference(element).map { "a" + $0 }
+            case .sequence(.dictionary, let pairType):
+                guard case .structure(let pair) = solver.shallow(pairType), pair.fields.count == 2, solver.shallow(pair.fields[0].type) == .string else { return nil }
+                return reference(pair.fields[1].type).map { "m" + $0 }
+            case .structure(let structure):
+                let identity = ObjectIdentifier(structure)
+                if let index = nominals[identity] { return "n\(index)" }
+                guard let plan = decodablePlans[identity] else { return nil }
+                let index = entries.count
+                nominals[identity] = index
+                entries.append([:])
+                var fields: [[String: Any]] = []
+                for decoded in plan.decodedFields {
+                    guard let fieldReference = reference(structure.fields[decoded.field].type) else { return nil }
+                    fields.append(["key": decoded.key, "type": fieldReference])
+                }
+                entries[index] = ["kind": "s", "fields": fields, "order": plan.decodeOrder]
+                return "n\(index)"
+            case .enumeration(let enumeration):
+                let identity = ObjectIdentifier(enumeration)
+                if let index = nominals[identity] { return "n\(index)" }
+                guard let plan = decodableEnumPlans[identity] else { return nil }
+                let index = entries.count
+                nominals[identity] = index
+                let strings = plan.rawValues.compactMap { value -> String? in if case .string(let text) = value { return text } else { return nil } }
+                let integers = plan.rawValues.compactMap { value -> Int? in if case .integer(let number) = value { return number } else { return nil } }
+                entries.append(strings.count == plan.rawValues.count ? ["kind": "e", "strings": strings] : ["kind": "e", "integers": integers])
+                return "n\(index)"
+            default:
+                return nil
+            }
+        }
+        guard let rootReference = reference(root),
+              let encoded = try? JSONSerialization.data(withJSONObject: ["root": rootReference, "types": entries], options: [.sortedKeys]) else {
+            return nil
+        }
+        return String(decoding: encoded, as: UTF8.self)
+    }
+
+    func registerDecodableStruct(_ structure: StructDecl, at position: Int32) {
+        decodableStructDeclarations.append((structure, position))
+    }
+
+    func registerDecodableEnum(_ enumeration: EnumDecl, at position: Int32) {
+        decodableEnumDeclarations.append((enumeration, position))
+    }
+
+    func checkDecodableConformances() {
+        for (enumeration, at) in decodableEnumDeclarations {
+            checkDecodableEnum(enumeration, at: at)
+        }
+        for (structure, at) in decodableStructDeclarations {
+            checkDecodableStruct(structure, at: at)
+        }
+        for (structure, at) in decodableStructDeclarations where decodablePlans[ObjectIdentifier(structure)] != nil {
+            let function = FunctionDecl(name: "decode \(structure.name)", position: at)
+            function.result = .structure(structure)
+            allFunctions.append(function)
+            decodeFunctions[ObjectIdentifier(structure)] = function
+        }
+        for (structure, at) in decodableStructDeclarations {
+            guard let plan = decodablePlans[ObjectIdentifier(structure)], let function = decodeFunctions[ObjectIdentifier(structure)] else { continue }
+            for decoded in plan.decodedFields where decodingSchema(structure.fields[decoded.field].type) == nil {
+                report(
+                    .unsupportedType, at: at,
+                    item: "field \(structure.fields[decoded.field].name) of type \(solver.describe(structure.fields[decoded.field].type)) in a Decodable type",
+                    alternative: "use Int, Double, Bool, String, Date, UUID, optionals, arrays, [String: Value], and Decodable structs and raw value enums"
+                )
+            }
+            let reader = TapeReader(resolver: self, types: json, owner: function, at: at)
+            let decodedIndexes = Set(plan.decodedFields.map(\.field))
+            let values = structure.fields.enumerated().map { index, field -> Expr in
+                decodedIndexes.contains(index) ? reader.value(field.type) : Expr(.fieldDefault(field), type: field.type, position: at)
+            }
+            function.body = [.returnValue(Expr(.structInit(structure, values), type: .structure(structure), position: at), position: at)]
+        }
+    }
+
+    private func checkDecodableEnum(_ enumeration: EnumDecl, at: Int32) {
+        let identity = ObjectIdentifier(enumeration)
+        let isCodingKeys = codingKeyEnums.contains(identity)
+        guard let rawType = isCodingKeys && enumRawTypes[identity] != .string ? .string : enumRawTypes[identity], !enumeration.hasPayloads, let syntax = nominalDeclarations[identity]?.as(EnumDeclSyntax.self) else {
+            report(.unsupportedSyntax, at: at, item: "Decodable enum \(enumeration.name) without a String or Int raw type", alternative: codingAlternative)
+            return
+        }
+        rejectHandWrittenCoding(syntax.memberBlock, name: enumeration.name)
+        var values: [RawValue] = []
+        var next = 0
+        for member in syntax.memberBlock.members {
+            guard let cases = member.decl.as(EnumCaseDeclSyntax.self) else { continue }
+            for element in cases.elements {
+                if rawType == .string {
+                    let literal = element.rawValue?.value.as(StringLiteralExprSyntax.self)
+                    values.append(.string(literal.map(literalText) ?? element.name.text))
+                } else {
+                    if let raw = element.rawValue?.value, let number = Int(text(of: raw).filter { $0 != "_" }) {
+                        next = number
+                    }
+                    values.append(.integer(next))
+                    next += 1
+                }
+            }
+        }
+        decodableEnumPlans[identity] = DecodableEnumPlan(rawValues: values)
+    }
+
+    private func literalText(_ literal: StringLiteralExprSyntax) -> String {
+        literal.segments.compactMap { $0.as(StringSegmentSyntax.self)?.content.text }.joined()
+    }
+
+    private func rejectHandWrittenCoding(_ block: MemberBlockSyntax, name: String) {
+        for member in block.members {
+            if let initializer = member.decl.as(InitializerDeclSyntax.self), initializer.signature.parameterClause.parameters.first?.firstName.text == "from" {
+                report(.unsupportedSyntax, at: position(of: initializer), item: "a hand-written init(from:) in \(name)", alternative: codingAlternative)
+            }
+            if let function = member.decl.as(FunctionDeclSyntax.self), function.name.text == "encode", function.signature.parameterClause.parameters.first?.firstName.text == "to" {
+                report(.unsupportedSyntax, at: position(of: function), item: "a hand-written encode(to:) in \(name)", alternative: codingAlternative)
+            }
+        }
+    }
+
+    private func checkDecodableStruct(_ structure: StructDecl, at: Int32) {
+        let identity = ObjectIdentifier(structure)
+        guard let syntax = nominalDeclarations[identity]?.as(StructDeclSyntax.self) else { return }
+        rejectHandWrittenCoding(syntax.memberBlock, name: structure.name)
+        if let field = structure.fields.first(where: \.isStateBox) {
+            report(.unsupportedSyntax, at: at, item: "property wrapper on \(field.name) in a Decodable type", alternative: codingAlternative)
+            return
+        }
+        var keys: [(name: String, key: String)] = structure.fields.map { ($0.name, $0.name) }
+        if case .enumeration(let codingKeys)? = nestedTypes[identity]?["CodingKeys"] {
+            guard let plan = decodableEnumPlans[ObjectIdentifier(codingKeys)], codingKeyEnums.contains(ObjectIdentifier(codingKeys)) else {
+                report(.unsupportedSyntax, at: at, item: "CodingKeys of \(structure.name) that is not enum CodingKeys: String, CodingKey", alternative: codingAlternative)
+                return
+            }
+            keys = zip(codingKeys.cases, plan.rawValues).map { enumCase, raw in
+                if case .string(let text) = raw { return (enumCase.name, text) }
+                return (enumCase.name, enumCase.name)
+            }
+            for key in keys where !structure.fields.contains(where: { $0.name == key.name }) {
+                report(.typeMismatch, at: at, item: "CodingKeys case \(key.name) does not match a stored property of \(structure.name)")
+                return
+            }
+            for field in structure.fields where !field.hasDefault && !keys.contains(where: { $0.name == field.name }) {
+                report(.typeMismatch, at: at, item: "stored property \(field.name) of \(structure.name) has no default and is not in CodingKeys, so Swift cannot synthesize Decodable")
+                return
+            }
+        }
+        var decoded: [(field: Int, key: String)] = []
+        for (index, field) in structure.fields.enumerated() {
+            guard let key = keys.first(where: { $0.name == field.name })?.key, field.isMutable || !field.hasDefault else { continue }
+            decoded.append((index, key))
+        }
+        let order = keys.compactMap { key in decoded.firstIndex { structure.fields[$0.field].name == key.name } }
+        decodablePlans[identity] = DecodablePlan(decodedFields: decoded, decodeOrder: order)
+    }
+
+    func finishJSON() {
+        guard let foundationJSON, usesJSONTape else { return }
+        main.body = [
+            .declare(foundationJSON.tape, Expr(.arrayLiteral([]), type: foundationJSON.tape.type, position: 0)),
+            .declare(foundationJSON.cursor, Expr(.integerLiteral(0, 0), type: .int, position: 0)),
+        ] + main.body
+    }
+
+    func decodingErrorDescription(_ value: Expr, at: Int32) -> Expr {
+        let result = Variable(name: "", isMutable: true, type: .string, owner: currentFunction)
+        let cases = json.decodingError.cases.map { errorCase -> SwitchCase in
+            let payload = Variable(name: "", isMutable: false, type: .string, owner: currentFunction)
+            return SwitchCase(
+                patterns: [.enumCase(errorCase.index, [.binding(payload)])],
+                guardCondition: nil,
+                body: [.assign(target: Expr(.variable(result), type: .string, position: at), value: Expr(.variable(payload), type: .string, position: at), position: at)]
+            )
+        }
+        return Expr(.viewStatements([.switchOver(value, cases, target: JumpTarget())], result: result), type: .string, position: at)
+    }
+}
