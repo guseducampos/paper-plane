@@ -19,6 +19,9 @@ extension Resolver {
             if let selfVariable = candidate.selfVariable, case .structure(let structure) = selfVariable.type, viewStructs[ObjectIdentifier(structure)] != nil {
                 return true
             }
+            if let selfVariable = candidate.selfVariable, classOwner(of: selfVariable.type)?.isMainActor == true {
+                return true
+            }
             current = candidate.parent
         }
         return false
@@ -29,7 +32,7 @@ extension Resolver {
         if isMainActorAttribute {
             if owner == nil, node.signature.effectSpecifiers?.asyncSpecifier != nil {
                 mainActorFunctions.insert(ObjectIdentifier(function))
-            } else if !isViewOwner(owner) {
+            } else if !isViewOwner(owner), !isMainActorClass(owner) {
                 report(.unsupportedSyntax, at: at, item: "@MainActor here", alternative: "write @MainActor only on an async function at the top level, or on a view and its methods, where it changes nothing")
             }
         }
@@ -37,8 +40,9 @@ extension Resolver {
             effectSpecifiers(node.signature.effectSpecifiers, of: function)
             return
         }
-        guard isViewOwner(owner) || (owner == nil && isMainActorAttribute) else {
-            report(.asyncContext, at: position(of: asyncSpecifier), item: "async function \(function.name), which Swift runs off the main actor", alternative: offMainActorAlternative)
+        guard isViewOwner(owner) || isMainActorClass(owner) || (owner == nil && isMainActorAttribute) else {
+            let alternative = isClassType(owner ?? .void) ? "mark the class @MainActor, so its async methods run on the main actor as the engine runs them" : offMainActorAlternative
+            report(.asyncContext, at: position(of: asyncSpecifier), item: "async function \(function.name), which Swift runs off the main actor", alternative: alternative)
             return
         }
         if node.modifiers.contains(where: { $0.name.text == "mutating" }) {

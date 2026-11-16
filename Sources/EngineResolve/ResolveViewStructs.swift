@@ -9,6 +9,10 @@ let focusStateWrapper = "FocusState"
 let pendingPropertyWrapperAlternatives: [String: String] = [
     "@GestureState": "the engine supports onTapGesture and onLongPressGesture with @State, and a Slider for dragging a value",
     "@Namespace": "matchedGeometryEffect is not supported; animate frame, offset or opacity with withAnimation, or use a transition",
+    "@StateObject": "mark the class @Observable and own it with @State private var model = Model()",
+    "@ObservedObject": "mark the class @Observable and pass it as let model: Model, or @Bindable var model: Model to bind its properties",
+    "@EnvironmentObject": "mark the class @Observable, put it in the environment with .environment(model), and read it with @Environment(Model.self)",
+    "@Published": "mark the class @Observable and declare a plain var",
 ]
 
 extension Resolver {
@@ -171,6 +175,7 @@ extension Resolver {
         field.isFocusState = isFocusState
         field.isPrivate = node.modifiers.contains { $0.name.text == "private" }
         structure.fields.append(field)
+        fieldPositions[ObjectIdentifier(field)] = at
         if isBinding { return }
         if isFocusState {
             focusStateFields.append((field, at))
@@ -186,6 +191,9 @@ extension Resolver {
     }
 
     func projectedState(_ name: String, at: Int32, allowingFocusState: Bool = false) throws -> Expr {
+        if let bindable = try bindableProjection(name, at: at) {
+            return bindable
+        }
         guard let selfVariable = enclosingSelf(withMember: name), case .structure(let structure) = solver.shallow(selfVariable.type),
               let index = structure.fields.firstIndex(where: { $0.name == name && $0.isStateBox }) else {
             let alternative = lookup(name) == nil ? nil : "only @State and @Binding properties have a $ projection; declare \(name) with @State, or pass the binding the view received"

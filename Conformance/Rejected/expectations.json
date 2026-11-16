@@ -1,11 +1,5 @@
 [
   {
-    "file": "class-declaration.swift",
-    "code": "unsupportedSyntax",
-    "line": 1,
-    "swiftcAccepts": true
-  },
-  {
     "file": "protocol-declaration.swift",
     "code": "unsupportedSyntax",
     "line": 1,
@@ -6040,5 +6034,227 @@
     "code": "ambiguous",
     "line": 6,
     "swiftcAccepts": false
+  },
+  {
+    "file": "class-async-method-off-the-main-actor.swift",
+    "code": "asyncContext",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-constrained-protocol.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-convenience-initializer.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-declared-in-a-function.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-deinit.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-did-set-observer.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-equatable-conformance.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-generic.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-identifiable-without-an-id.swift",
+    "code": "typeMismatch",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-identity-of-structs.swift",
+    "code": "typeMismatch",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "class-inheritance.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-interpolated.swift",
+    "code": "unsupportedType",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-lazy-property.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-main-actor-member-from-nonisolated-code.swift",
+    "code": "actorIsolation",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "class-method-declared-with-class.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-mirror.swift",
+    "code": "unknownName",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-mutating-method.swift",
+    "code": "typeMismatch",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "class-object-identifier.swift",
+    "code": "unknownName",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-observable-object.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-observation-ignored.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-override.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "class-printed.swift",
+    "code": "unsupportedType",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-self-used-in-its-initializer.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-static-stored-var.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "class-unowned-reference.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-unowned-unsafe.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-weak-reference.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-will-set-observer.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-without-initializers.swift",
+    "code": "typeMismatch",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "plain-class-global-read-in-a-view.swift",
+    "code": "unsupportedType",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "environment-of-a-plain-class.swift",
+    "code": "unsupportedType",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "observed-object-wrapper.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "environment-object-wrapper.swift",
+    "code": "wrongArguments",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "bindable-of-a-plain-class.swift",
+    "code": "typeMismatch",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "plain-class-held-in-state.swift",
+    "code": "unsupportedType",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "state-object-wrapper.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "plain-class-inside-an-observable-class.swift",
+    "code": "unsupportedType",
+    "line": 14,
+    "swiftcAccepts": true
   }
 ]

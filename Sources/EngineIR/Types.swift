@@ -61,6 +61,7 @@ public final class StructField {
     public var isStateBox = false
     public var isBinding = false
     public var isFocusState = false
+    public var isBindable = false
 
     public init(name: String, isMutable: Bool, type: TypeRef, hasDefault: Bool) {
         self.name = name
@@ -74,9 +75,17 @@ public final class StructDecl: Hashable {
     public let name: String
     public var fields: [StructField] = []
     public var equality: FunctionDecl?
+    public var classStorage: StructDecl?
+    public var isObservable = false
+    public var isMainActor = false
+    public var environmentKey = 0
 
     public init(name: String) {
         self.name = name
+    }
+
+    public var isClass: Bool {
+        classStorage != nil
     }
 
     public static func == (lhs: StructDecl, rhs: StructDecl) -> Bool {

@@ -1,3 +1,6 @@
+let objectStorageFunction: Int32 = -4
+private let cycleReleaseGuard: Int32 = 1 << 24
+
 enum ObjectKind: Int32 {
     case string
     case array
@@ -72,6 +75,7 @@ struct Heap {
     let maximumBytes: Int
     private var pendingDestruction: [ObjectPointer] = []
     private var isDestroying = false
+    private var objects: Set<ObjectPointer> = []
 
     init(maximumBytes: Int) {
         self.maximumBytes = maximumBytes
@@ -134,6 +138,34 @@ struct Heap {
         liveObjects += 1
         track(bytes: MemoryLayout<StorageObject>.size + (rawCount + refCount) * 8)
         return UnsafeMutableRawPointer(object).assumingMemoryBound(to: ObjectHeader.self)
+    }
+
+    mutating func makeObject(rawCount: Int, refCount: Int) -> Ref {
+        let made = makeStorage(function: objectStorageFunction, rawCount: rawCount, refCount: refCount)
+        if let made {
+            objects.insert(made)
+        }
+        return made
+    }
+
+    mutating func releaseObjectCycles() {
+        let remaining = Array(objects)
+        guard !remaining.isEmpty else { return }
+        for object in remaining {
+            object.pointee.referenceCount &+= cycleReleaseGuard
+        }
+        for object in remaining {
+            let storage = storagePointer(object)
+            for index in 0..<Int(storage.pointee.refCount) {
+                let child = storage.pointee.refs[index]
+                storage.pointee.refs[index] = nil
+                release(child)
+            }
+        }
+        for object in remaining {
+            object.pointee.referenceCount = 1
+            release(object)
+        }
     }
 
     mutating func reserve(_ array: UnsafeMutablePointer<ArrayObject>, capacity: Int) {
@@ -233,6 +265,9 @@ struct Heap {
     }
 
     private mutating func destroyStorage(_ storage: UnsafeMutablePointer<StorageObject>) {
+        if storage.pointee.function == objectStorageFunction {
+            objects.remove(UnsafeMutableRawPointer(storage).assumingMemoryBound(to: ObjectHeader.self))
+        }
         let refCount = Int(storage.pointee.refCount)
         let rawCount = Int(storage.pointee.rawCount)
         for index in 0..<refCount {

@@ -427,7 +427,7 @@ extension Resolver {
         if let declarationContext, encloses(declarationContext) { return true }
         var function: FunctionDecl? = currentFunction
         while let current = function {
-            if let selfVariable = current.selfVariable, encloses(selfVariable.type) { return true }
+            if let selfVariable = current.selfVariable, encloses(classOwner(of: selfVariable.type).map { .structure($0) } ?? selfVariable.type) { return true }
             if let owner = staticFunctionOwners[ObjectIdentifier(current)], encloses(owner) { return true }
             function = current.parent
         }
@@ -469,10 +469,13 @@ extension Resolver {
         }
         switch solver.shallow(base.type) {
         case .structure(let structure):
+            if structure.isClass {
+                requireMainActorClassAccess(structure, name, at: at)
+            }
             if let index = structure.fields.firstIndex(where: { $0.name == name }) {
                 let field = structure.fields[index]
-                try requireAccess(isPrivate: field.isPrivate, in: .structure(structure), name, at: at)
-                let read = Expr(.field(base, index), type: field.type, position: at)
+                try requireAccess(isPrivate: field.isPrivate, in: .structure(classOwners[ObjectIdentifier(structure)] ?? structure), name, at: at)
+                let read = Expr(.field(objectContents(base), index), type: field.type, position: at)
                 if case .stateBox(let value) = field.type, field.isStateBox {
                     return Expr(field.isBinding ? .bindingValue(read) : .stateValue(read), type: value, position: at)
                 }
@@ -491,6 +494,9 @@ extension Resolver {
             }
             if hasStaticMember(name, on: base.type) {
                 throw failure(.unknownName, at: at, item: "static member '\(name)' used on an instance", alternative: "write \(structure.name).\(name)")
+            }
+            if let failure = selfMemberInClassInitializer(name, of: structure, at: at) {
+                throw failure
             }
             throw failure(.unknownName, at: at, item: "\(structure.name).\(name)")
         case .enumeration(let enumeration):
@@ -645,6 +651,8 @@ extension Resolver {
             return try arithmetic(name, left, right, expected: expected, at: at)
         case "==", "!=", "<", "<=", ">", ">=":
             return try comparison(name, left, right, at: at)
+        case "===", "!==":
+            return try identityComparison(negated: name == "!==", left, right, at: at)
         case "&&":
             let lhs = try coerceResolved(try resolveFolded(left, expected: .bool), to: .bool, at: left.position(using: self))
             let rhs = try coerceResolved(try resolveFolded(right, expected: .bool), to: .bool, at: right.position(using: self))

@@ -6,6 +6,7 @@ Fixed programs for measuring the engine, so numbers can be compared between roun
 swift build -c release
 .build/release/dui bench Benchmarks/compile-500-lines.swift
 .build/release/dui bench Benchmarks/vm-loop-and-recursion.swift
+.build/release/dui bench Benchmarks/vm-object-properties.swift
 .build/release/dui bench Benchmarks/view-tree.swift
 .build/release/dui bench Benchmarks/ui-rows.swift
 .build/release/dui bench Benchmarks/ui-long-action.swift
@@ -32,6 +33,7 @@ Run each command five times and take the middle result, because one run is not r
 |---|---|---|---|---|
 | `compile-500-lines.swift` | Parse, resolve and compile | 2.89 ms compile | 15% | 10 ms |
 | `vm-loop-and-recursion.swift` | VM speed: 100 million loop iterations plus `fib(35)` | 1,956 ms run | 5% | None yet |
+| `vm-object-properties.swift` | Objects: 100 objects in an array, three property reads and up to three writes each, 100,000 times | 294 ms run | 5% | None yet |
 | `view-tree.swift` | Building a deep, wide view tree with 2,048 buttons, and rebuilding it after a press | 3.16 ms view, 2.99 ms rebuild | 15% | 16 ms |
 | `view-tree.swift`, UI | The same tree in a window: first frame, press to frame, longest stall | 550 ms, 142 ms, 109 ms | 50% | 16 ms stall |
 | `ui-rows.swift` | 200 rows, each with a toggle and an `if`, under a button and a text field | 0.97 ms view, 0.86 ms rebuild | 15% | 16 ms |
@@ -61,3 +63,5 @@ When this machine is busy, compare on another quiet Mac by building both commits
 Keying list editing marks by row id, so a stale edit always names the row it meant, adds a second `ForEach` of mark nodes to an editable list. On `ui-editable-rows.swift`, added in that round, the middle of five `dui bench` runs alternated with the previous binary moved the view from 0.52 to 0.67 ms and the rebuild from 0.45 to 0.60 ms; press to frame stayed at 83 ms, because SwiftUI's update dominates.
 
 Errors, tasks and failure positions, in the same round, left the other engine numbers within noise, as the middle of five runs alternated with the previous binary: VM 1905 to 1910 ms, compile-500-lines 3.11 to 3.18 ms, view-tree 2.73 to 2.79 ms view and 2.51 to 2.61 ms rebuild. The `suspend` case in the dispatch loop measured 1924 to 1963 ms on the VM benchmark in one session and 1905 to 1910 ms in a later one, so it is within the machine's noise.
+
+Classes, in round 13, left the VM benchmark within noise against a release build of the round's base commit, as the middle of five runs alternated: 1928 to 1935 ms. `vm-object-properties.swift` was added in that round at 294 ms; a field of an object is read and written as its own slots, not by copying the object.

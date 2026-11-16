@@ -33,6 +33,12 @@ extension FunctionEmitter {
                 return slots
             }
         case .field(let base, let index):
+            if case .structure(let structure) = resolved(base.type), case .stateValue(let box) = base.kind {
+                return boxFieldOperand(box, offset: module.layouts.fieldOffset(structure, index), layout: layout(of: expression))
+            }
+            if case .structure(let structure) = resolved(base.type), structure.isClass {
+                return boxFieldOperand(base, offset: module.layouts.fieldOffset(structure, index), layout: layout(of: expression))
+            }
             if case .structure(let structure) = resolved(base.type) {
                 return operand(base).advanced(by: module.layouts.fieldOffset(structure, index))
             }
@@ -47,6 +53,13 @@ extension FunctionEmitter {
         }
         let temporary = allocate(layout(of: expression))
         emit(expression, into: temporary)
+        return temporary
+    }
+
+    private func boxFieldOperand(_ box: Expr, offset: Layout, layout size: Layout) -> Slots {
+        let source = operand(box).ref
+        let temporary = allocate(size)
+        loadBoxField(source, offset: offset, into: temporary, layout: size, taking: false)
         return temporary
     }
 

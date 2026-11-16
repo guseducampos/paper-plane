@@ -110,6 +110,11 @@ public enum LibraryOperation: UInt16, Sendable, CaseIterable {
     case urlErrorDescription
     case jsonDecodeStart
     case jsonDecodeFinish
+    case makeObject
+    case objectsIdentical
+    case environmentPush
+    case environmentPop
+    case environmentRead
 }
 
 public enum TrimmedCharacters: Int, Sendable, CaseIterable {

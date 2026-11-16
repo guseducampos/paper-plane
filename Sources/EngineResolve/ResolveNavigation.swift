@@ -798,6 +798,11 @@ extension Resolver {
             report(.unsupportedSyntax, at: at, item: "@Environment needs a single var without a value")
             return
         }
+        if case .attribute(let attribute)? = node.attributes.first, case .argumentList(let arguments)? = attribute.arguments,
+           arguments.count == 1, let argument = arguments.first, argument.label == nil, isTypeSelf(argument.expression) {
+            environmentObjectProperty(node, binding: binding, name: identifier.identifier.text, type: argument.expression, in: structure)
+            return
+        }
         guard case .attribute(let attribute)? = node.attributes.first, case .argumentList(let arguments)? = attribute.arguments,
               arguments.count == 1, let argument = arguments.first, argument.label == nil,
               let path = argument.expression.as(KeyPathExprSyntax.self), path.root == nil, path.components.count == 1,

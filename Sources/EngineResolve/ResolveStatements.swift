@@ -49,7 +49,9 @@ extension Resolver {
                 throw failure(.unsupportedSyntax, at: position(of: node), item: "enum declared inside a function or closure", alternative: "declare it at the top level or inside a type")
             }
         case .classDecl(let node):
-            throw failure(.unsupportedSyntax, at: position(of: node), item: "class declaration", alternative: "use a struct")
+            if !isTopLevel {
+                throw failure(.unsupportedSyntax, at: position(of: node), item: "class declared inside a function or closure", alternative: "declare it at the top level")
+            }
         case .protocolDecl(let node):
             throw failure(.unsupportedSyntax, at: position(of: node), item: "protocol declaration")
         case .actorDecl(let node):
@@ -69,7 +71,8 @@ extension Resolver {
     }
 
     func variableDeclaration(_ node: VariableDeclSyntax, into resolved: inout [Stmt]) throws {
-        if !node.attributes.isEmpty {
+        let isBindable = isBindableAttribute(node.attributes)
+        if !node.attributes.isEmpty, !isBindable {
             throw failure(.unsupportedSyntax, at: position(of: node), item: "attribute \(text(of: node.attributes))")
         }
         if let modifier = node.modifiers.first {
@@ -81,7 +84,7 @@ extension Resolver {
                 alternative: isAsyncLet ? "await each call in turn, as in let first = await load(1)" : nil
             )
         }
-        let isMutable = node.bindingSpecifier.tokenKind == .keyword(.var)
+        let isMutable = node.bindingSpecifier.tokenKind == .keyword(.var) && !isBindable
         for binding in node.bindings {
             let start = solver.variableCount
             let at = position(of: binding)
@@ -127,6 +130,10 @@ extension Resolver {
                 }
                 deferredChecks.append(.inferred(value.type, item: "'\(name)'", position: at))
                 let variable = Variable(name: name, isMutable: isMutable, type: value.type, owner: currentFunction)
+                if isBindable {
+                    try requireBindableType(value.type, of: name, at: at)
+                    bindableLocals.insert(ObjectIdentifier(variable))
+                }
                 declare(variable, at: at)
                 resolved.append(.declare(variable, value))
                 finishStatement(typeVariablesFrom: start)

@@ -49,6 +49,7 @@ private let operatorTable: [String: (OperatorPrecedence, Associativity)] = [
     "??": (.nilCoalescing, .right),
     "as": (.casting, .left), "as?": (.casting, .left), "as!": (.casting, .left), "is": (.casting, .left),
     "==": (.comparison, .none), "!=": (.comparison, .none),
+    "===": (.comparison, .none), "!==": (.comparison, .none),
     "<": (.comparison, .none), "<=": (.comparison, .none),
     ">": (.comparison, .none), ">=": (.comparison, .none),
     "&&": (.conjunction, .left), "||": (.disjunction, .left),

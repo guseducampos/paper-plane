@@ -96,7 +96,8 @@ SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds
 ## Decisions that shape everything
 
 - **Static types only.** Every name, overload and type is settled before anything runs, so the VM needs no runtime type checks.
-- **Values are flattened.** A struct is a run of registers, not an object. Copying a struct copies slots, which gives value semantics without allocation.
+- **Values are flattened.** A struct is a run of registers, not an object. Copying a struct copies slots, which gives value semantics without allocation. A class instance is one reference to a heap object holding its flattened fields.
+- **Observation by rebuilding.** Every batch that runs program code rebuilds the whole tree, and SwiftUI diffs it. That shows an `@Observable` object's changes wherever SwiftUI would, because a class without `@Observable` cannot be reached from a view, so every value a `body` reads is tracked.
 - **Two register banks.** Numbers go in a raw bank and heap references in a reference bank, so numeric code never touches reference counts.
 - **Single-threaded VM.** Reference counts are non-atomic, and long programs run in short slices instead of on other threads.
 - **Rejection over divergence.** A program the engine cannot match exactly gets a diagnostic. It never runs with different behavior.
@@ -110,5 +111,5 @@ SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds
 ## Not built yet
 
 - Swift Charts beyond marks over `Int`, `Double` and `String` values, such as a `Date` axis
-- Protocols and result builders in general, generics, classes. `View` and view builders are the only cases handled so far
+- Protocols and result builders in general, generics, class inheritance. `View` and view builders are the only protocols handled so far; classes are single final classes, observed through `@Observable`
 - Incremental parsing for streaming

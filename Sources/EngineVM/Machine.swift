@@ -15,10 +15,16 @@ public struct ResourceLimits: Sendable {
 public struct MachineTrap: Sendable, Equatable {
     public let reason: TrapReason
     public let position: Int32
+    public let detail: String?
 
-    public init(reason: TrapReason, position: Int32) {
+    public init(reason: TrapReason, position: Int32, detail: String? = nil) {
         self.reason = reason
         self.position = position
+        self.detail = detail
+    }
+
+    public var message: String {
+        detail ?? reason.message
     }
 }
 
@@ -119,6 +125,7 @@ public final class Machine {
     var cancelledTasks: [Int] = []
     var suspension = Suspension(nanoseconds: 0, resultRegister: 0)
     var network = NetworkState()
+    var objects = ObjectState()
 
     public private(set) var output = ""
 
@@ -216,6 +223,8 @@ public final class Machine {
             heap.release(stringConstants[index])
             stringConstants[index] = nil
         }
+        releaseEnvironment()
+        heap.releaseObjectCycles()
     }
 
     public func takeOutput() -> String {
@@ -690,7 +699,7 @@ public final class Machine {
 
     private func trapped(_ reason: TrapReason, function: Int, offset: Int) -> MachineStatus {
         finished = true
-        return .trapped(MachineTrap(reason: reason, position: positionFor(function: function, offset: offset)))
+        return .trapped(MachineTrap(reason: reason, position: positionFor(function: function, offset: offset), detail: trapDetail(for: reason)))
     }
 
     @inline(never)

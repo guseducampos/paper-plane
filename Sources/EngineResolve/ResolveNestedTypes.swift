@@ -18,7 +18,7 @@ extension Resolver {
     }
 
     func memberBlock(of node: DeclSyntax) -> MemberBlockSyntax? {
-        node.as(StructDeclSyntax.self)?.memberBlock ?? node.as(EnumDeclSyntax.self)?.memberBlock
+        node.as(StructDeclSyntax.self)?.memberBlock ?? node.as(EnumDeclSyntax.self)?.memberBlock ?? node.as(ClassDeclSyntax.self)?.memberBlock
     }
 
     func nestedTypeDeclarations(in block: MemberBlockSyntax) -> [DeclSyntax] {

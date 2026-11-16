@@ -1122,5 +1122,81 @@
     "steps": [
       0
     ]
+  },
+  {
+    "file": "observable-store-in-state-shared-with-a-child.swift",
+    "steps": [
+      0,
+      0
+    ]
+  },
+  {
+    "file": "observable-bindable-controls.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "Bo"
+      },
+      {
+        "toggle": 1,
+        "to": true
+      }
+    ]
+  },
+  {
+    "file": "observable-environment-object.swift",
+    "steps": [
+      0,
+      1,
+      0
+    ]
+  },
+  {
+    "file": "observable-foreach-over-bindings.swift",
+    "steps": [
+      {
+        "toggle": 2,
+        "to": true
+      },
+      {
+        "toggle": 0,
+        "to": true
+      }
+    ]
+  },
+  {
+    "file": "observable-task-loads-into-a-store.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "observable-binding-through-a-nested-object.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "Bea"
+      }
+    ]
+  },
+  {
+    "file": "observable-objects-as-rows.swift",
+    "steps": [
+      {
+        "toggle": 0,
+        "to": true
+      },
+      0,
+      {
+        "toggle": 2,
+        "to": true
+      }
+    ]
+  },
+  {
+    "file": "observable-optional-environment-object.swift",
+    "steps": [
+      0
+    ]
   }
 ]

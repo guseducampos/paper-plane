@@ -134,10 +134,22 @@ final class FunctionEmitter {
     }
 
     private func emitImplicitReturn() {
-        if isInitializer, let selfVariable = function.selfVariable, case .slots(let slots)? = locals[ObjectIdentifier(selfVariable)] {
-            moveSlots(from: slots, to: resultSlots, layout: module.layouts.layout(of: selfVariable.type), consuming: false)
-        }
+        emitInitializerResult()
         append(Instruction(.ret, a: UInt16(truncatingIfNeeded: keepRefsOnReturn)))
+    }
+
+    func emitInitializerResult() {
+        guard isInitializer, let selfVariable = function.selfVariable, case .slots(let slots)? = locals[ObjectIdentifier(selfVariable)] else { return }
+        let selfLayout = module.layouts.layout(of: selfVariable.type)
+        guard case .structure(let owner) = module.resolved.resolved(function.result), owner.isClass else {
+            moveSlots(from: slots, to: resultSlots, layout: selfLayout, consuming: false)
+            return
+        }
+        withTemporaries {
+            let window = allocate(Layout(raw: 2 + selfLayout.raw, ref: selfLayout.ref))
+            moveSlots(from: slots, to: window.advanced(by: Layout(raw: 2, ref: 0)), layout: selfLayout, consuming: false)
+            emitObject(from: window, layout: selfLayout, into: resultSlots)
+        }
     }
 
     func bind(_ variable: Variable, to slots: Slots) {

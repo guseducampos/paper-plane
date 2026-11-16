@@ -177,6 +177,9 @@ final class Resolver {
     var viewStructs: [ObjectIdentifier: Int32] = [:]
     var identifiableStructs: [ObjectIdentifier: Int32] = [:]
     var identifiableAccess: [ObjectIdentifier: AccessRank] = [:]
+    var classOwners: [ObjectIdentifier: StructDecl] = [:]
+    var bindableLocals: Set<ObjectIdentifier> = []
+    var fieldPositions: [ObjectIdentifier: Int32] = [:]
     var identifiableEnums: [ObjectIdentifier: Int32] = [:]
     var enumRawTypes: [ObjectIdentifier: TypeRef] = [:]
     var caseIterableEnums: [ObjectIdentifier: Int32] = [:]
@@ -432,6 +435,7 @@ final class Resolver {
         if variable.isFileScope {
             variable.isGlobal = true
             requireMainActorAccess(to: variable)
+            rejectUnobservedGlobalReadInAView(variable)
             return
         }
         if variable.name == "self", variable.isMutable {
@@ -479,6 +483,8 @@ final class Resolver {
             return isSendable(wrapped, visited: &visited)
         case .function:
             return false
+        case .structure(let structure) where structure.isClass:
+            return structure.isMainActor
         case .structure(let structure):
             return structure.fields.allSatisfy { isSendable($0.type, visited: &visited) }
         case .enumeration(let enumeration):
@@ -665,6 +671,7 @@ final class Resolver {
         switch solver.shallow(type) {
         case .sequence(.indexSet, _): return "print Array(offsets)"
         case .sequence(.dictionary, _): return "print the keys in order with their values, as in print(dict.keys.sorted().map { \"\\($0): \\(dict[$0]!)\" })"
+        case _ where isClassType(type): return "print its properties; Swift prints an object as its module and class name"
         default: return "print its fields"
         }
     }
@@ -723,6 +730,7 @@ final class Resolver {
     private func isDescribedByItsFields(_ type: TypeRef) -> Bool {
         guard let identity = nominalIdentity(solver.shallow(type)) else { return false }
         if case .structure(let structure) = solver.shallow(type), structure === cancellationErrorDeclaration { return true }
+        if isClassType(type) { return false }
         return nominalDeclarations[identity] != nil && viewStructs[identity] == nil && outerTypes[identity] == nil
     }
 

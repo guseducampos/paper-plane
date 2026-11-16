@@ -33,6 +33,7 @@ Every type flattens to a count of raw and reference slots:
 | `String`, `Substring`, `Character`, arrays, slices, reversed collections, closures, views, `Color`, `Font`, `Angle` | 0 | 1 |
 | `T?` | 1 + T | T |
 | Struct | sum of fields | sum of fields |
+| Class | 0 | 1 |
 | Enum | 1 + largest payload | largest payload |
 
 ### Registers and calls
@@ -56,6 +57,10 @@ A mutating call moves `self` into the window and moves it back afterwards, which
 Assignment targets are described by a `Place`, because a write has two phases. Indexes are evaluated first, then the right-hand side, then the access happens. `withAccess` handles writing through locals, fields, array elements, unwrapped optionals, boxes and globals. `withRead` is the read-only version.
 
 A mutating access to a box or global that can run user code sets an access flag, so a conflicting read traps as compiled Swift does. An optional chain that modifies a variable while its own body reads an overlapping part of it, such as `values?[0] = values!.count`, is rejected with `overlappingAccess`, as `swiftc` rejects it statically. Paths through different stored fields of a local struct do not overlap, so `s.values?[0] = s.n` runs. A captured local is boxed, and its flag covers the whole variable, so a disjoint read in the chain's body, or a closure in it that captures the variable, would trap where `swiftc` runs; it is treated as a whole and rejected instead. A read through a local function call still traps at run time, as in `swiftc`. A subscript or force unwrap ends the path, because it accesses the whole value, so `xs[0].values?[0] = xs[1].n` is rejected. A top-level variable that only top-level code uses lives in registers with no flag, so it is treated as a whole, and the program is rejected where `swiftc` would trap at run time. One that a function or closure also uses is a global with a flag, and traps as in `swiftc`. Conflicts through a call or closure are left to the runtime flag.
+
+### Objects
+
+A class value is one reference slot. Its stored properties live in a storage object made by the `makeObject` library call from the storage struct's slots. A field of an object, written by the resolver as `.field(.stateValue(object), index)` or reached directly through a class-typed base, is a `boxField` place: reading it loads only that field's slots, and writing it takes and stores only them, so a large object is not copied for each access. An access that spans user code flags the whole object, as a `@State` box is flagged. A class initializer builds its storage in registers and returns a new object.
 
 ### Library calls
 

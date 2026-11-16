@@ -143,6 +143,9 @@ extension Resolver {
         if isListEditingModifier(name) {
             return (try listEditing(member, call, at: at), nil)
         }
+        if name == "environment", let object = environmentObjectArgument(call) {
+            return (try environmentObjectScope(baseSyntax, object: object, at: at), nil)
+        }
         let base = try viewExpression(baseSyntax)
         if name == "onChange" {
             return (try changeObserver(receiver: base.expression, call: call, at: at), nil)
@@ -633,6 +636,8 @@ let pendingNameAlternatives: [String: String] = [
     "WKWebView": "programs cannot show web pages; fetch the data with URLSession and show it with SwiftUI views",
     "NavigationPath": "the engine has no NavigationPath; bind NavigationStack(path:) to an array of one Hashable type, as in @State private var path: [Item] = []",
     "NotificationCenter": "the engine reaches the system only through host capabilities, and has no notifications",
+    "ObjectIdentifier": "compare objects with ===, or give the class an id property",
+    "Mirror": "read the properties by name",
 ]
 
 private let pendingModifierAlternatives: [String: String] = [

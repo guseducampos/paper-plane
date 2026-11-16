@@ -50,11 +50,15 @@ flowchart LR
 - **Copy on write:** arrays copy when mutated with a reference count above one, as Swift's do. `arrayInsert` and `arrayRemoveAt` shift the elements after the index in place and trap with `indexOutOfRange` outside `0...count` and `0..<count`. They run in non-inlined functions, to keep the dispatch loop small.
 - **Destruction:** releasing uses a worklist, so a long chain of closures cannot overflow the stack.
 - **Teardown:** `releaseAllValues` frees everything, and leak tests assert that nothing remains.
-- **Reference cycles:** these leak, as they do in compiled Swift.
+- **Reference cycles:** these leak while the program runs, as they do in compiled Swift, and count toward the memory limit. Objects of classes are storage made with `makeObject`, whose `function` field is -4, and the heap keeps a set of them, so `releaseAllValues` frees objects that only a cycle keeps alive: it holds every remaining object, empties their reference slots, then frees them.
 
 ### Views
 
 `makeView` builds a view as a storage object whose `function` field holds the index of its `ViewLayout`, which names the API and each argument's kind. Views use the same reference counts and limits as everything else. A numeric argument beyond ±1e9 traps, except inside text interpolation, as do infinity and NaN; of a tab node, API -27, only the badge count is checked, because its other numbers are flags and a selection value SwiftUI only compares, because SwiftUI can crash on extreme values and a program can compute one at runtime. The sweep test covers each number parameter up to 1e9. A literal `.infinity` for `frame`'s `maxWidth` or `maxHeight` reaches the VM as a marker view with API `unboundedNumberViewAPI`, which is not a number and is not checked, and `ViewNode.double` reads it as `.infinity`. A computed infinity still traps. The marker is a view node, so it counts toward the node and depth limits like any other. A computed value such as `.title.bold()` is also a view node, built by a value entry with `api >= 0`, so its numbers are checked and each link of a chain counts toward the depth limit. The resolver counts the same links inside one expression, including a chain of methods on a stored value such as `tint.opacity(0.5).opacity(0.5)`, so a chain written out where it is drawn that the VM would refuse is rejected at check time. A chain built up at run time, such as `tint = tint.opacity(0.9)` in a loop, or a long chain stored in a `let` and drawn deep in the tree, can still pass the check and then stop the tree with `viewTreeTooLarge` past the depth limit. A static value stored in a variable, such as `let tint: Color = .blue`, is a view node with API `staticValueViewAPI`, -11, holding the index of the static member, and `ViewNode.staticValue` reads it. Its index is not a number the program computed, so it is not checked. `beginCall` runs another function after the program finishes, sharing the same step limit, and `takeViewResult` copies the returned view into a `ViewNode` and releases it.
+
+### Objects
+
+`Objects.swift` runs the class operations: `makeObject` copies a storage struct's slots into a new object, `objectsIdentical` compares two optional references, and `environmentPush`, `environmentPop` and `environmentRead` keep the stack of objects that `.environment(_:)` put in scope while a tree is built, keyed by class. A read that finds nothing traps with `missingEnvironmentObject`, whose message names the class through `MachineTrap.detail`, or reads `nil` for an optional field. The stack is released with everything else.
 
 ### Globals
 
@@ -143,4 +147,5 @@ An action belongs to a place in the tree, and a render drops the actions of plac
 - `Tasks.swift`: task records, starting, suspending, resuming and cancelling tasks, and the task library operations.
 - `DescribedValues.swift`: printing structs, enums and `any Error` values.
 - `Transactions.swift`: the library operations behind `withAnimation`, and `takeTransaction()`.
-- `Heap.swift`: object layouts, allocation, reference counting.
+- `Heap.swift`: object layouts, allocation, reference counting, and the set of class objects freed at teardown.
+- `Objects.swift`: class objects, identity and the environment stack.

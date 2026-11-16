@@ -12,12 +12,15 @@ extension Resolver {
         collectTypeNames(declarations, into: &declaredTypes)
         declareNominalNames(declarations, outer: nil, declaredTypes: declaredTypes)
         resolveNominalShapes()
+        shareClassStorage()
         rejectInfiniteLayouts()
         declareFunctionSignatures(declarations)
         resolveStaticInitializers()
         resolveParameterDefaults()
         resolveFieldDefaults()
         rejectDefaultValuesThatContainThemselves()
+        checkBindableFields()
+        rejectUnobservedClassesInViews()
         checkViewConformances()
         checkIdentifiableConformances()
         checkEnumConformances()
@@ -29,7 +32,8 @@ extension Resolver {
     private func collectTypeNames(_ declarations: [DeclSyntax], into names: inout Set<String>) {
         for declaration in declarations {
             guard let block = memberBlock(of: declaration) else { continue }
-            if let name = declaration.as(StructDeclSyntax.self)?.name.text ?? declaration.as(EnumDeclSyntax.self)?.name.text {
+            if let name = declaration.as(StructDeclSyntax.self)?.name.text ?? declaration.as(EnumDeclSyntax.self)?.name.text
+                ?? declaration.as(ClassDeclSyntax.self)?.name.text {
                 names.insert(name)
             }
             collectTypeNames(nestedTypeDeclarations(in: block), into: &names)
@@ -60,6 +64,12 @@ extension Resolver {
                 }
                 members[ObjectIdentifier(structure)] = NominalMembers()
                 registerStructConformances(conformances, of: structure, at: position(of: node))
+            } else if let node = declaration.as(ClassDeclSyntax.self), outer == nil {
+                let structure = declareClass(node, declaredTypes: declaredTypes)
+                rejectDuplicateType(node.name.text, in: outer, at: position(of: node))
+                declared = .structure(structure)
+                allStructs.append(structure)
+                members[ObjectIdentifier(structure)] = NominalMembers()
             } else if let node = declaration.as(EnumDeclSyntax.self) {
                 let name = node.name.text
                 let conformances = declaredConformances(node.inheritanceClause, declaredTypes: declaredTypes, isEnum: true)
@@ -74,7 +84,8 @@ extension Resolver {
                 registerEnumConformances(conformances, of: enumeration, modifiers: node.modifiers, at: position(of: node))
             }
             guard let declared, let identity = nominalIdentity(declared), let block = memberBlock(of: declaration) else { continue }
-            let simpleName = declaration.as(StructDeclSyntax.self)?.name.text ?? declaration.as(EnumDeclSyntax.self)?.name.text ?? ""
+            let simpleName = declaration.as(StructDeclSyntax.self)?.name.text ?? declaration.as(EnumDeclSyntax.self)?.name.text
+                ?? declaration.as(ClassDeclSyntax.self)?.name.text ?? ""
             register(declared, named: simpleName, in: outer, private: declaration.asProtocol(WithModifiersSyntax.self).map { hasModifier("private", $0.modifiers) } == true)
             nominalDeclarations[identity] = declaration
             nominalTypesBySyntax[declaration.id] = declared
@@ -180,9 +191,11 @@ extension Resolver {
             resolveEnvironmentProperty(node, in: structure)
             return
         }
-        if !node.attributes.isEmpty, !isViewBuilderHelper(node, in: structure) {
+        let isBindable = isBindableAttribute(node.attributes) && viewStructs[ObjectIdentifier(structure)] != nil
+        if !node.attributes.isEmpty, !isBindable, !isViewBuilderHelper(node, in: structure) {
             let attribute = text(of: node.attributes)
-            report(.unsupportedSyntax, at: position(of: node), item: "attribute \(attribute)", alternative: pendingPropertyWrapperAlternatives[attribute])
+            let alternative = structure.isClass ? observableAlternative : pendingPropertyWrapperAlternatives[attribute]
+            report(.unsupportedSyntax, at: position(of: node), item: "attribute \(attribute)", alternative: alternative)
         }
         for binding in node.bindings where binding.accessorBlock == nil {
             guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self) else {
@@ -212,6 +225,8 @@ extension Resolver {
                 )
                 field.isPrivate = hasModifier("private", node.modifiers)
                 field.accessRank = accessRank(node.modifiers)
+                field.isBindable = isBindable
+                fieldPositions[ObjectIdentifier(field)] = position(of: binding)
                 structure.fields.append(field)
                 if let initializer {
                     pendingFieldDefaults.append(PendingFieldDefault(owner: structure, field: field, value: initializer, isAnnotated: annotated != nil))
@@ -333,6 +348,7 @@ extension Resolver {
         while case .optional(let wrapped) = type {
             type = solver.shallow(wrapped)
         }
+        if isClassType(type) { return false }
         if type == target { return true }
         guard visited.insert(type).inserted else { return false }
         return storedTypes(of: type).contains { containsByValue(target, in: $0, visited: &visited) }
@@ -365,7 +381,9 @@ extension Resolver {
         guard let type = nominalTypesBySyntax[declaration.id], let block = memberBlock(of: declaration) else { return }
         withDeclarationContext(type) {
             declareMembers(block, owner: type)
-            if case .structure(let structure) = type {
+            if case .structure(let structure) = type, structure.isClass {
+                addDefaultClassInitializer(for: structure, at: position(of: declaration))
+            } else if case .structure(let structure) = type {
                 addMemberwiseInitializer(for: structure)
             }
         }
@@ -491,7 +509,7 @@ extension Resolver {
         for modifier in modifiers {
             let name = modifier.name.text
             if (!allowed.contains(name) && !accessLevels.contains(name)) || modifier.detail != nil {
-                report(.unsupportedSyntax, at: position(of: modifier), item: "modifier '\(text(of: modifier))'", alternative: name == "nonisolated" ? concurrencyAlternative : nil)
+                report(.unsupportedSyntax, at: position(of: modifier), item: "modifier '\(text(of: modifier))'", alternative: name == "nonisolated" ? concurrencyAlternative : classModifierAlternatives[name])
             }
         }
     }
@@ -509,6 +527,11 @@ extension Resolver {
 
     func hasModifier(_ name: String, _ modifiers: DeclModifierListSyntax) -> Bool {
         modifiers.contains { $0.name.text == name }
+    }
+
+    private func propertyObserver(in accessors: AccessorBlockSyntax) -> AccessorDeclSyntax? {
+        guard case .accessors(let list) = accessors.accessors else { return nil }
+        return list.first { ["willSet", "didSet"].contains($0.accessorSpecifier.text) }
     }
 
     private func applyAccess(_ modifiers: DeclModifierListSyntax, to function: FunctionDecl) {
@@ -533,7 +556,14 @@ extension Resolver {
             report(.unsupportedSyntax, at: position(of: node), item: "computed property declared with let", alternative: "use var")
         }
         for binding in node.bindings {
-            if let accessors = binding.accessorBlock {
+            if let accessors = binding.accessorBlock, let observer = propertyObserver(in: accessors) {
+                report(
+                    .unsupportedSyntax,
+                    at: position(of: observer),
+                    item: "property observer \(observer.accessorSpecifier.text)",
+                    alternative: "change the property through a method that also does the extra work"
+                )
+            } else if let accessors = binding.accessorBlock {
                 declareComputedProperty(
                     binding,
                     accessors: accessors,
@@ -570,6 +600,9 @@ extension Resolver {
         applyAccess(node.modifiers, to: function)
         if isMutating(node.modifiers), case .structure(let structure)? = owner, structure.fields.contains(where: \.isStateBox) {
             report(.unsupportedSyntax, at: at, item: "mutating method in a view with @State")
+        }
+        if isMutating(node.modifiers), case .structure(let structure)? = owner, structure.isClass {
+            report(.typeMismatch, at: at, item: "'mutating' is not valid on instance methods in classes", alternative: "leave it out; a class method can change the object's properties")
         }
         allFunctions.append(function)
 
@@ -827,7 +860,7 @@ extension Resolver {
         } catch {}
         defaultValueOwner = nil
         function.result = owner
-        prepareSelf(of: function, owner: owner, isMutable: true, scope: functionScope)
+        prepareSelf(of: function, owner: structure.classStorage.map { .structure($0) } ?? owner, isMutable: true, scope: functionScope)
         function.isMutating = false
         allFunctions.append(function)
         let table = members[ObjectIdentifier(structure)]

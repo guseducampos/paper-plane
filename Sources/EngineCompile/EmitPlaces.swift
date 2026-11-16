@@ -4,6 +4,7 @@ import EngineIR
 indirect enum Place {
     case registers(Slots)
     case box(Int)
+    case boxField(Int, offset: Layout)
     case binding(Int)
     case global(Variable)
     case member(Place, base: Layout, offset: Layout)
@@ -51,6 +52,12 @@ extension FunctionEmitter {
             guard case .structure(let structure) = resolved(base.type) else {
                 return preparePlace(base, stableIndices: stableIndices)
             }
+            if case .stateValue(let box) = base.kind {
+                return .boxField(operand(box).ref, offset: module.layouts.fieldOffset(structure, index))
+            }
+            if structure.isClass {
+                return .boxField(operand(base).ref, offset: module.layouts.fieldOffset(structure, index))
+            }
             return .member(
                 preparePlace(base, stableIndices: stableIndices),
                 base: layout(of: base),
@@ -72,6 +79,24 @@ extension FunctionEmitter {
             return .element(place, index: position.raw)
         default:
             return .registers(operand(expression))
+        }
+    }
+
+    func loadBoxField(_ box: Int, offset: Layout, into target: Slots, layout: Layout, taking: Bool) {
+        for index in 0..<layout.raw {
+            emitOp(.boxLoadRaw, target.raw + index, box, offset.raw + index)
+        }
+        for index in 0..<layout.ref {
+            emitOp(taking ? .boxTakeRef : .boxLoadRef, target.ref + index, box, offset.ref + index)
+        }
+    }
+
+    func storeBoxField(_ box: Int, offset: Layout, from source: Slots, layout: Layout) {
+        for index in 0..<layout.raw {
+            emitOp(.boxStoreRaw, box, source.raw + index, offset.raw + index)
+        }
+        for index in 0..<layout.ref {
+            emitOp(.boxStoreRef, box, source.ref + index, offset.ref + index)
         }
     }
 
@@ -106,7 +131,7 @@ extension FunctionEmitter {
         case .variable(let variable):
             return StoragePath(root: variable, fields: [], indices: [])
         case .field(let base, let index):
-            guard case .structure = resolved(base.type), let path = storagePath(of: base) else { return nil }
+            guard case .structure(let structure) = resolved(base.type), !structure.isClass, let path = storagePath(of: base) else { return nil }
             return path.extended(by: index)
         case .forceUnwrap(let base):
             return storagePath(of: base)?.sealed()
@@ -136,6 +161,10 @@ extension FunctionEmitter {
             for offset in 0..<layout.ref {
                 emitOp(.boxLoadRef, temporary.ref + offset, box, offset)
             }
+            body(temporary)
+        case .boxField(let box, let offset):
+            let temporary = allocate(layout)
+            loadBoxField(box, offset: offset, into: temporary, layout: layout, taking: false)
             body(temporary)
         case .binding(let binding):
             let temporary = allocate(layout)
@@ -183,6 +212,17 @@ extension FunctionEmitter {
                 emitOp(.boxEndAccess, box)
             }
             storeBox(box, from: temporary, layout: layout)
+        case .boxField(let box, let offset):
+            let temporary = allocate(layout)
+            loadBoxField(box, offset: offset, into: temporary, layout: layout, taking: true)
+            if spansUserCode {
+                emitOp(.boxBeginAccess, box)
+            }
+            body(temporary)
+            if spansUserCode {
+                emitOp(.boxEndAccess, box)
+            }
+            storeBoxField(box, offset: offset, from: temporary, layout: layout)
         case .binding(let binding):
             let temporary = allocate(layout)
             emitBinding(.take, temporary.raw, temporary.ref, binding, layout.raw, layout.ref)
@@ -383,6 +423,10 @@ extension FunctionEmitter {
             emitRepeatingArray(arguments, into: target)
             return
         }
+        if function == .makeObject, let value = arguments.first {
+            emitMakeObject(value, into: target)
+            return
+        }
         guard function.mutatesFirstArgument, let array = arguments.first else {
             let window = emitLibraryArguments(arguments)
             emitLibraryInstruction(operation, target, window, place: 0)
@@ -404,6 +448,19 @@ extension FunctionEmitter {
         emitWide(.loadInt, header.raw + 1, element.raw)
         emitWide(.loadInt, header.raw + 2, element.ref)
         emitLibraryInstruction(.arrayRepeating, target, Slots(raw: header.raw, ref: value.ref), place: 0)
+    }
+
+    private func emitMakeObject(_ value: Expr, into target: Slots) {
+        let size = layout(of: value)
+        let window = allocate(Layout(raw: 2 + size.raw, ref: size.ref))
+        withTemporaries { emit(value, into: window.advanced(by: Layout(raw: 2, ref: 0))) }
+        emitObject(from: window, layout: size, into: target)
+    }
+
+    func emitObject(from window: Slots, layout size: Layout, into target: Slots) {
+        emitWide(.loadInt, window.raw, size.raw)
+        emitWide(.loadInt, window.raw + 1, size.ref)
+        emitLibraryInstruction(.makeObject, target, window, place: 0)
     }
 
     private func emitLibraryArguments(_ arguments: [Expr]) -> Slots {

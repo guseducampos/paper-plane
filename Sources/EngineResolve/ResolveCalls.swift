@@ -263,6 +263,11 @@ extension Resolver {
             if knownUnsupportedTypes.contains(name) {
                 throw failure(.unsupportedType, at: at, item: "type \(name)", alternative: unsupportedTypeAlternative(name))
             }
+            if let selfType = currentFunction.selfVariable?.type, case .structure(let storage) = solver.shallow(selfType),
+               let owner = classOwners[ObjectIdentifier(storage)], members[ObjectIdentifier(owner)]?.methods[name] != nil,
+               let failure = selfMemberInClassInitializer(name, of: storage, at: at) {
+                throw failure
+            }
             throw failure(.unknownName, at: at, item: name, alternative: importsSwiftUI ? pendingNameAlternatives[name] : nil)
         }
     }
@@ -315,7 +320,15 @@ extension Resolver {
             at: at
         )
         if !isMemberwise {
+            if structure.isClass {
+                requireMainActorClassAccess(structure, "init", at: at)
+            }
             return Expr(.call(function, values), type: .structure(structure), position: at)
+        }
+        if let storage = structure.classStorage {
+            requireMainActorClassAccess(structure, "init", at: at)
+            let defaults = storage.fields.map { Expr(.fieldDefault($0), type: $0.type, position: at) }
+            return newObject(structure, contents: Expr(.structInit(storage, defaults), type: .structure(storage), position: at), at: at)
         }
         if callArguments.items.isEmpty {
             let defaults = structure.fields.map { Expr(.fieldDefault($0), type: $0.type, position: at) }

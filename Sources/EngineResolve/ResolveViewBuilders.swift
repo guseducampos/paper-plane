@@ -126,7 +126,7 @@ extension Resolver {
 
     private func builderDeclaration(_ item: CodeBlockItemSyntax, into statements: inout [Stmt]) throws -> Bool {
         guard case .decl(let declaration) = item.item, let node = declaration.as(VariableDeclSyntax.self) else { return false }
-        guard node.bindingSpecifier.tokenKind == .keyword(.let) else {
+        guard node.bindingSpecifier.tokenKind == .keyword(.let) || isBindableAttribute(node.attributes) else {
             throw failure(.unsupportedSyntax, at: position(of: node), item: "var in a view builder", alternative: "use let")
         }
         var outerChecks = deferredChecks

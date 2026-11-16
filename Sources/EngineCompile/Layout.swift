@@ -63,11 +63,17 @@ final class LayoutTable {
             .empty
         case .optional(let wrapped):
             Layout.rawSlot + unboundedLayout(of: wrapped)
+        case .structure(let declaration) where declaration.isClass:
+            .refSlot
         case .structure(let declaration):
             structLayout(declaration).size
         case .enumeration(let declaration):
             enumLayout(declaration).size
         }
+    }
+
+    func objectLayout(_ declaration: StructDecl) -> Layout {
+        structLayout(declaration.classStorage ?? declaration).size
     }
 
     func canHoldNilReference(_ type: TypeRef) -> Bool {
@@ -76,6 +82,8 @@ final class LayoutTable {
             return true
         case .enumeration:
             return layout(of: type).ref > 0
+        case .structure(let declaration) where declaration.isClass:
+            return false
         case .structure(let declaration):
             if let known = nilableStructs[declaration] { return known }
             nilableStructs[declaration] = false

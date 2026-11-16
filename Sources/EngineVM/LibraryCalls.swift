@@ -38,7 +38,8 @@ extension Machine {
         if let reason = performTextOperation(operation, registers) ?? performNumberOperation(operation, registers)
             ?? performArrayOperation(operation, registers) ?? performTransactionOperation(operation, registers)
             ?? performTaskOperation(operation, registers)
-            ?? performDateOperation(operation, registers) ?? performJSONOperation(operation, registers) ?? performNetworkOperation(operation, registers) {
+            ?? performDateOperation(operation, registers) ?? performJSONOperation(operation, registers) ?? performNetworkOperation(operation, registers)
+            ?? performObjectOperation(operation, registers) {
             return reason
         }
         if stepsUsed >= limits.maximumSteps { return .stepLimitExceeded }

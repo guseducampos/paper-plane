@@ -214,6 +214,12 @@ An interpolated literal for a `LocalizedStringKey` parameter becomes a view node
 
 Failures throw `ResolveAbort` and stop only the current statement, so an agent sees every error in one pass. A variable whose declaration failed gets a poisoned type, which silences follow-on errors.
 
+### Classes and observation
+
+A `class` is a `StructDecl` with `classStorage`, a second `StructDecl` that shares its fields. The class's own type is a reference: a field read becomes `.field(.stateValue(object), index)` typed by the storage, so the compiler reads and writes the object's box like a `@State` box, and copying the value copies the reference. A class has no memberwise initializer: without an `init`, every stored property needs a default, and `Model()` builds the storage with the `makeObject` library call. Inside an `init`, `self` is the storage in registers, so definite initialization works as for a struct, and using `self` as an object before the end, such as calling a method, is rejected. `===` and `!==` compare two references, optional or not, with `objectsIdentical`. `final`, `@MainActor` and `@Observable` are read; inheritance, `override`, `deinit`, `weak`, `unowned`, `lazy`, property observers, `class` members, `convenience` and `required` initializers, generic classes, `Equatable` and `Hashable` classes, `Identifiable` without an `id`, `ObservableObject` with `@Published`, `@StateObject`, `@ObservedObject` and `@EnvironmentObject`, `@ObservationIgnored`, printing an object, `ObjectIdentifier` and `Mirror` are rejected, each naming the alternative. A method of a `@MainActor` class, and its initializer, used from code that does not run on the main actor is rejected as `swiftc` rejects it, and async methods need a `@MainActor` class.
+
+Observation: the engine rebuilds the whole tree after every batch that ran program code, so a view that reads an `@Observable` object shows its latest values wherever SwiftUI would rebuild it. That matches what a program can observe only when every value a `body` reads is tracked, so a class without `@Observable` that has a `var` and is reachable from a view's stored properties, through structs, enums, arrays, optionals or another object, or from a global a view reads, is rejected: SwiftUI would not show its changes. `@Bindable var model: Model` and a local `@Bindable var model = model` in a builder make `$model` the object itself typed as a binding root, so `$model.name`, `$model.items[index].done`, `ForEach($model.items)` and `$model.child.name`, which roots a new binding at the child object, are ordinary projections. `@Environment(Model.self)` is a field whose default reads the innermost object of that class from the machine's environment stack, `.environment(model)` pushes the object around the building of its receiver and pops it after, and a missing object traps with SwiftUI's message naming the class, or reads `nil` for `@Environment(Model.self) var model: Model?`.
+
 ### Initializers
 
 `InitializationFlow` runs on each `init` right after its body is resolved, over the typed tree. It follows every path through an `init`, using a fixed point for loops, and proves that all fields are assigned before `self` is used, that a `let` is assigned once, and that `self.init` runs exactly once.
@@ -246,6 +252,7 @@ Expression depth 128, view expression depth 128, type depth 32, and 1024 element
 - `Resolver.swift`: entry point, scopes, capture tracking, deferred checks.
 - `TypeSolver.swift`: type variables and unification.
 - `ResolveDeclarations.swift`: types, signatures, initializers, function bodies.
+- `ResolveClasses.swift`: class declarations, identity, `@Bindable`, environment objects and the rule against unobserved classes in views.
 - `ResolveStatements.swift`: statements, assignment and mutability, exit analysis.
 - `ResolveExpressions.swift`: literals, members, operators, optional chains.
 - `ResolveCalls.swift`: calls, overloads, builtins, closures.

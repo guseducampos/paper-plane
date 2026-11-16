@@ -25,6 +25,10 @@ extension Resolver {
             if let index = structure.fields.firstIndex(where: { $0.name == name && !$0.isStateBox }) {
                 let field = structure.fields[index]
                 try requireAccess(isPrivate: field.isPrivate, in: value, name, at: at)
+                if case .structure(let object) = solver.shallow(field.type), let storage = object.classStorage {
+                    let reference = Expr(.bindingValue(projected(base, .field(index), type: .stateBox(field.type), at: at)), type: field.type, position: at)
+                    return Expr(reference.kind, type: .stateBox(.structure(storage)), position: at)
+                }
                 guard field.isMutable else {
                     throw failure(.immutableAssignment, at: at, item: "'\(name)' is a let constant, so a binding cannot write it", alternative: "declare it with var")
                 }

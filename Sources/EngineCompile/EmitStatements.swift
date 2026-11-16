@@ -394,8 +394,8 @@ extension FunctionEmitter {
     }
 
     private func emitReturn(_ value: Expr?) {
-        if isInitializer, let selfVariable = function.selfVariable, case .slots(let slots)? = locals[ObjectIdentifier(selfVariable)] {
-            moveSlots(from: slots, to: resultSlots, layout: module.layouts.layout(of: selfVariable.type), consuming: false)
+        if isInitializer, function.selfVariable != nil {
+            emitInitializerResult()
         } else if let value {
             let layout = module.layouts.layout(of: value.type)
             if layout.total <= 1, writesDestinationLast(value) {

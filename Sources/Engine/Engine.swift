@@ -30,8 +30,8 @@ public struct RuntimeTrap: Sendable, Equatable {
         self.cause = cause
     }
 
-    init(_ cause: TrapReason, at position: SourcePosition) {
-        self.init(reason: cause.message, line: position.line, column: position.column, cause: cause)
+    init(_ cause: TrapReason, at position: SourcePosition, detail: String? = nil) {
+        self.init(reason: detail ?? cause.message, line: position.line, column: position.column, cause: cause)
     }
 
     public var failure: ProgramFailure? {
@@ -144,7 +144,7 @@ public func execute(_ compiled: CompiledProgram, limits: ResourceLimits = Resour
         RunResult(output: machine.takeOutput(), outcome: outcome, networkRefusals: ledger.refusals, refusedRequestCount: ledger.refusedCount)
     }
     func trapped(_ trap: MachineTrap) -> RunResult {
-        return finished(.trapped(RuntimeTrap(trap.reason, at: compiled.map.position(atUTF8Offset: trap.position))))
+        return finished(.trapped(RuntimeTrap(trap.reason, at: compiled.map.position(atUTF8Offset: trap.position), detail: trap.detail)))
     }
     while true {
         switch machine.run(stepQuantum: stepQuantum) {
@@ -345,7 +345,7 @@ public final class ProgramSession {
     }
 
     private func runtimeTrap(_ trap: MachineTrap) -> RuntimeTrap {
-        RuntimeTrap(trap.reason, at: map.position(atUTF8Offset: trap.position))
+        RuntimeTrap(trap.reason, at: map.position(atUTF8Offset: trap.position), detail: trap.detail)
     }
 
     public var failure: ProgramFailure? {
