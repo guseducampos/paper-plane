@@ -43,11 +43,14 @@ extension Resolver {
     private func splitColumn(_ closure: ClosureExprSyntax, at: Int32) throws -> Expr {
         let saved = splitColumnContext
         let stacks = lexicalNavigationStacks
+        let wasPathStack = innermostStackHasPath
         splitColumnContext = SplitColumnContext(stacks: 0, selectionTypes: [])
         lexicalNavigationStacks += 1
+        innermostStackHasPath = false
         defer {
             splitColumnContext = saved
             lexicalNavigationStacks = stacks
+            innermostStackHasPath = wasPathStack
         }
         let navigation = navigationEnvironment
         let savedContext = selectionLocal(.structure(navigation.context))

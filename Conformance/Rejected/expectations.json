@@ -5098,5 +5098,23 @@
     "code": "unsupportedType",
     "line": 18,
     "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-path-of-numbers-with-a-destination-link.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-path-of-a-type-that-is-not-hashable.swift",
+    "code": "unsupportedType",
+    "line": 10,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "navigation-path-that-is-not-an-array.swift",
+    "code": "unsupportedType",
+    "line": 6,
+    "swiftcAccepts": false
   }
 ]

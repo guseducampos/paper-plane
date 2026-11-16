@@ -941,5 +941,14 @@
       0,
       1
     ]
+  },
+  {
+    "file": "navigation-path-follows-the-program.swift",
+    "steps": [
+      0,
+      1,
+      5,
+      3
+    ]
   }
 ]

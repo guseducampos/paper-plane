@@ -479,11 +479,17 @@ extension Resolver {
     private func withPresentedContent<T>(_ body: () throws -> T) rethrows -> T {
         let wasInsideButton = isInsideButton
         let stacks = lexicalNavigationStacks
+        let wasPathStack = innermostStackHasPath
+        let column = splitColumnContext
         isInsideButton = false
         lexicalNavigationStacks = 0
+        innermostStackHasPath = false
+        splitColumnContext = nil
         defer {
             isInsideButton = wasInsideButton
             lexicalNavigationStacks = stacks
+            innermostStackHasPath = wasPathStack
+            splitColumnContext = column
         }
         return try body()
     }

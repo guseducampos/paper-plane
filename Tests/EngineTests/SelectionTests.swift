@@ -510,3 +510,103 @@ struct SplitViewSessionTests {
         #expect(pastLimit.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 }
+
+@MainActor
+@Suite(.serialized)
+struct NavigationPathSessionTests {
+    @Test func theBackButtonAndDismissRemoveTheLastValueOfThePath() async throws {
+        let session = try #require(selectionSession("""
+        struct Closer: View {
+            @Environment(\\.dismiss) private var dismiss
+            let number: Int
+
+            var body: some View {
+                Button("Close \\(number)") { dismiss() }
+            }
+        }
+
+        struct ContentView: View {
+            @State private var path: [Int] = [1, 2]
+
+            var body: some View {
+                NavigationStack(path: $path) {
+                    VStack {
+                        Text("Depth \\(path.count)")
+                        Button("Push") { path.append(path.count + 1) }
+                    }
+                    .navigationDestination(for: Int.self) { number in
+                        Closer(number: number)
+                    }
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        #expect(nodes(withAPI: navigationContainerViewAPI, in: node).first?.int(2) == 2)
+        let back = try #require(nodes(withAPI: navigationContainerViewAPI, in: node).first).action(3)
+        node = try #require(rendered(await session.handle([.action(back)])))
+        #expect(nodes(withAPI: navigationContainerViewAPI, in: node).first?.int(2) == 1)
+        #expect(texts(in: node).contains("1"))
+        node = try await press("Close 1", in: session, after: node)
+        #expect(nodes(withAPI: navigationContainerViewAPI, in: node).first?.int(2) == 0)
+        #expect(texts(in: node).contains("0"))
+        node = try await press("Push", in: session, after: node)
+        #expect(nodes(withAPI: navigationContainerViewAPI, in: node).first?.int(2) == 1)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+}
+
+@MainActor
+@Suite(.serialized)
+struct PresentedControlTests {
+    @Test func controlsInASheetWriteThePresentingViewsState() async throws {
+        let session = try #require(selectionSession("""
+        struct ContentView: View {
+            @State private var isShowing = true
+            @State private var isOn = false
+            @State private var name = ""
+            @State private var level = 1
+
+            var body: some View {
+                Text("State \\(isOn) \\(name) \\(level)")
+                    .sheet(isPresented: $isShowing) {
+                        Form {
+                            Toggle("On", isOn: $isOn)
+                            TextField("Name", text: $name)
+                            Picker("Level", selection: $level) {
+                                Text("One").tag(1)
+                                Text("Two").tag(2)
+                            }
+                        }
+                    }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        let layer = try #require(layers(in: node).first)
+        var toggle: Int?
+        var field: Int?
+        func visit(_ node: ViewNode) {
+            for argument in node.arguments {
+                switch argument {
+                case .boolBinding(let id, _)?: toggle = id
+                case .stringBinding(let id, _)?: field = id
+                case .view(let child)?: visit(child)
+                case .views(let children)?: children.forEach(visit)
+                default: continue
+                }
+            }
+        }
+        visit(layer)
+        let tags = nodes(withAPI: tagAPI, in: layer)
+        let toggleID = try #require(toggle)
+        let fieldID = try #require(field)
+        let events: [ProgramEvent] = [.write(toggleID, .bool(true)), .write(fieldID, .string("Ann")), .action(tags[1].action(3))]
+        node = try #require(rendered(await session.handle(events)))
+        let shown = texts(in: node)
+        #expect(shown.contains("Ann"))
+        #expect(shown.contains("2"))
+        #expect(nodes(withAPI: tagAPI, in: node).map { $0.bool(2) } == [false, true])
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+}

@@ -161,25 +161,21 @@ extension Resolver {
     }
 
     func navigationStack(_ call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
-        if let path = call.arguments.first(where: { $0.label?.text == "path" }) {
-            throw failure(
-                .unsupportedMember,
-                at: position(of: path),
-                item: "NavigationStack(path:)",
-                alternative: "use NavigationLink(value:) with navigationDestination(for:), or NavigationLink with a destination"
-            )
-        }
-        guard call.arguments.isEmpty, call.additionalTrailingClosures.isEmpty, let content = call.trailingClosure else {
-            throw failure(.unsupportedSyntax, at: at, item: "NavigationStack arguments", alternative: "write NavigationStack { content }")
+        let path = try navigationPath(call)
+        guard call.arguments.count == (path == nil ? 0 : 1), call.additionalTrailingClosures.isEmpty, let content = call.trailingClosure else {
+            throw failure(.unsupportedSyntax, at: at, item: "NavigationStack arguments", alternative: "write NavigationStack { content } or NavigationStack(path: $path) { content }")
         }
         let navigation = navigationEnvironment
         viewDepth += 1
         lexicalNavigationStacks += 1
         let column = enterStackInsideASplitColumn()
+        let wasPathStack = innermostStackHasPath
+        innermostStackHasPath = path != nil
         defer {
             viewDepth -= 1
             lexicalNavigationStacks -= 1
             splitColumnContext = column
+            innermostStackHasPath = wasPathStack
         }
         guard viewDepth <= maximumViewDepth else {
             throw failure(.unsupportedSyntax, at: at, item: "view expression is nested too deeply")
@@ -199,7 +195,9 @@ extension Resolver {
         let rootViews = navigationLocal(.array(.view))
         let collected = navigationLocal(.array(.view))
         let built = navigationLocal(.view, isMutable: true)
-        let pushClosure = navigationClosure(named: "push", parameters: [.enumeration(navigation.entry)], capturing: [box, serialBox], at: at) { parameters in
+        let pathLocal = path.map { navigationLocal($0.binding.type) }
+        let pushClosure = path.flatMap { path in pathLocal.map { pathPush(path, binding: $0, at: at) } }
+            ?? navigationClosure(named: "push", parameters: [.enumeration(navigation.entry)], capturing: [box, serialBox], at: at) { parameters in
             let counter = self.read(navigation.linkCounter, at)
             return [
                 .expression(Expr(.builtin(.arrayAppend, [entries(), self.read(parameters[0], at)]), type: .void, position: at)),
@@ -207,7 +205,8 @@ extension Resolver {
                 .expression(Expr(.builtin(.arrayAppend, [serials(), self.read(navigation.linkCounter, at)]), type: .void, position: at)),
             ]
         }
-        let truncateClosure = navigationClosure(named: "truncate", parameters: [.int], capturing: [box, serialBox], at: at) { parameters in
+        let truncateClosure = path.flatMap { path in pathLocal.map { pathTruncate(path, binding: $0, at: at) } }
+            ?? navigationClosure(named: "truncate", parameters: [.int], capturing: [box, serialBox], at: at) { parameters in
             let isLonger = Expr(.comparison(.greater, count(), self.read(parameters[0], at)), type: .bool, position: at)
             let removeLast = Expr(.builtin(.arrayRemoveLast, [entries()]), type: .enumeration(navigation.entry), position: at)
             let removeSerial = Expr(.builtin(.arrayRemoveLast, [serials()]), type: .int, position: at)
@@ -243,6 +242,7 @@ extension Resolver {
         let inScope: [Stmt] = [
             .declare(box, Expr(.stateSlot(index: 0, defaultValue: Expr(.arrayLiteral([]), type: navigation.entriesType, position: at)), type: box.type, position: at)),
             .declare(serialBox, Expr(.stateSlot(index: 1, defaultValue: Expr(.arrayLiteral([]), type: .array(.int), position: at)), type: serialBox.type, position: at)),
+        ] + pathReconciliation(path, binding: pathLocal, entries: box, serials: serialBox, at: at) + [
             .declare(push, pushClosure),
             .declare(truncate, truncateClosure),
             .declare(saved, read(navigation.current, at)),
@@ -356,6 +356,14 @@ extension Resolver {
         var inScope: [Stmt] = []
         switch parts.target {
         case .destination(let destination):
+            if innermostStackHasPath {
+                throw failure(
+                    .unsupportedSyntax,
+                    at: at,
+                    item: "NavigationLink with a destination in a NavigationStack(path:)",
+                    alternative: "push with NavigationLink(value:) of the path's type, or append to the path"
+                )
+            }
             let id = navigationLocal(.int)
             let index = navigationLocal(.int)
             inScope.append(.declare(id, nextLinkIdentity(navigation, at: at)))

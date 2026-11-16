@@ -582,7 +582,7 @@ let asyncWorkAlternative = "the engine does not run async work yet; a later roun
 
 let pendingNameAlternatives: [String: String] = [
     "Timer": timerAlternative,
-    "NavigationPath": "the engine has no NavigationPath or path binding yet; push with NavigationLink(value:) and navigationDestination(for:)",
+    "NavigationPath": "the engine has no NavigationPath; bind NavigationStack(path:) to an array of one Hashable type, as in @State private var path: [Item] = []",
     "NotificationCenter": "the engine reaches the system only through host capabilities, and has no notifications",
 ]
 

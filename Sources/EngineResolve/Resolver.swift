@@ -196,6 +196,7 @@ final class Resolver {
     var selection: SelectionEnvironment?
     var presentation: PresentationEnvironment?
     var splitColumnContext: SplitColumnContext?
+    var innermostStackHasPath = false
     var nextPickerIdentity = 0
     var usesSelection = false
     var lexicalNavigationStacks = 0
