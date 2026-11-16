@@ -184,6 +184,26 @@ extension RecordingButton where Label == Text {
     }
 }
 
+extension RecordingButton where Label == SwiftUI.Label<Text, Image> {
+    public init(_ titleKey: LocalizedStringKey, systemImage: String, action: @escaping @MainActor () -> Void) {
+        self.init(content: SwiftUI.Button(titleKey, systemImage: systemImage, action: action))
+    }
+
+    public init(_ titleKey: LocalizedStringKey, systemImage: String, role: ButtonRole?, action: @escaping @MainActor () -> Void) {
+        self.init(content: SwiftUI.Button(titleKey, systemImage: systemImage, role: role, action: action))
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, systemImage: String, action: @escaping @MainActor () -> Void) {
+        self.init(content: SwiftUI.Button(title, systemImage: systemImage, action: action))
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, systemImage: String, role: ButtonRole?, action: @escaping @MainActor () -> Void) {
+        self.init(content: SwiftUI.Button(title, systemImage: systemImage, role: role, action: action))
+    }
+}
+
 public struct RecordingToggle<Label: View>: View {
     private let control: RecordedControl
 
@@ -208,6 +228,17 @@ extension RecordingToggle where Label == Text {
     @_disfavoredOverload
     public init<S: StringProtocol>(_ title: S, isOn: Binding<Bool>) {
         self.init(content: SwiftUI.Toggle(title, isOn: isOn))
+    }
+}
+
+extension RecordingToggle where Label == SwiftUI.Label<Text, Image> {
+    public init(_ titleKey: LocalizedStringKey, systemImage: String, isOn: Binding<Bool>) {
+        self.init(content: SwiftUI.Toggle(titleKey, systemImage: systemImage, isOn: isOn))
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, systemImage: String, isOn: Binding<Bool>) {
+        self.init(content: SwiftUI.Toggle(title, systemImage: systemImage, isOn: isOn))
     }
 }
 

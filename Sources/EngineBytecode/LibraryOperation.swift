@@ -122,6 +122,7 @@ public enum NumberFormatKind: Int, Sendable {
     case number
     case percent
     case currency
+    case compactName
 }
 
 public enum FractionPrecision: Int, Sendable {

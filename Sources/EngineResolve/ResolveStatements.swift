@@ -329,6 +329,11 @@ extension Resolver {
             pendingLabel = node.label.text
             defer { pendingLabel = nil }
             return try controlStatement(node.statement)
+        case .deferStmt:
+            throw failure(
+                .unsupportedSyntax, at: position(of: syntax), item: "defer",
+                alternative: "write the cleanup where the work ends, before each return and in the catch, as in isLoading = false after the do and catch"
+            )
         default:
             throw failure(.unsupportedSyntax, at: position(of: syntax), item: "statement \(syntax.kind)")
         }
@@ -372,14 +377,17 @@ extension Resolver {
     }
 
     func conditions(_ list: ConditionElementListSyntax) throws -> [Condition] {
-        try list.map { element in
+        try list.flatMap { element -> [Condition] in
             switch element.condition {
             case .expression(let value):
-                return .boolean(try coerce(try expression(value, expected: .bool), to: .bool, syntax: value))
+                return [.boolean(try coerce(try expression(value, expected: .bool), to: .bool, syntax: value))]
             case .optionalBinding(let binding):
-                return try optionalBinding(binding)
+                if let names = tupleBindingNames(binding.pattern) {
+                    return try optionalTupleBinding(binding, names)
+                }
+                return [try optionalBinding(binding)]
             case .matchingPattern(let matching):
-                return try patternCondition(matching)
+                return [try patternCondition(matching)]
             default:
                 throw failure(.unsupportedSyntax, at: position(of: element), item: "condition \(text(of: element))", alternative: "use if let or a Bool condition")
             }
@@ -408,6 +416,52 @@ extension Resolver {
         guard token.tokenKind == .postfixQuestionMark, let chain = token.parent?.as(OptionalChainingExprSyntax.self) else { return false }
         guard let parent = chain.parent?.as(ExprSyntax.self) else { return true }
         return spineChild(of: parent)?.id != chain.id
+    }
+
+    private func tupleBindingNames(_ pattern: PatternSyntax) -> [String?]? {
+        if let tuple = pattern.as(TuplePatternSyntax.self) {
+            return tuple.elements.map { element -> String? in
+                if element.label != nil { return nil }
+                if let identifier = element.pattern.as(IdentifierPatternSyntax.self) { return identifier.identifier.text }
+                if element.pattern.is(WildcardPatternSyntax.self) { return "_" }
+                return nil
+            }
+        }
+        guard let tuple = pattern.as(ExpressionPatternSyntax.self)?.expression.as(TupleExprSyntax.self) else { return nil }
+        return tuple.elements.map { element -> String? in
+            if element.label != nil { return nil }
+            if let reference = element.expression.as(DeclReferenceExprSyntax.self) { return reference.baseName.text }
+            if element.expression.is(DiscardAssignmentExprSyntax.self) { return "_" }
+            if let inner = element.expression.as(PatternExprSyntax.self)?.pattern {
+                if let identifier = inner.as(IdentifierPatternSyntax.self) { return identifier.identifier.text }
+                if inner.is(WildcardPatternSyntax.self) { return "_" }
+            }
+            return nil
+        }
+    }
+
+    private func optionalTupleBinding(_ node: OptionalBindingConditionSyntax, _ names: [String?]) throws -> [Condition] {
+        let at = position(of: node)
+        let pattern = node.pattern
+        guard names.count == 2, names.allSatisfy({ $0 != nil }), node.typeAnnotation == nil, let initializer = node.initializer?.value else {
+            throw failure(.unsupportedSyntax, at: at, item: "pattern \(text(of: node.pattern))", alternative: "write if let (data, response) = try? await URLSession.shared.data(from: url)")
+        }
+        let value = try expression(initializer)
+        guard case .optional(let wrapped) = solver.shallow(value.type), isFetchResult(wrapped), case .structure(let structure) = solver.shallow(wrapped) else {
+            if solver.isPoisoned(value.type) { throw ResolveAbort() }
+            throw failure(.unsupportedType, at: at, item: "tuple pattern \(text(of: pattern)) on \(solver.describe(value.type))", alternative: "the engine destructures only the result of URLSession.shared.data(from:) and data(for:)")
+        }
+        let isMutable = node.bindingSpecifier.tokenKind == .keyword(.var)
+        let hidden = Variable(name: "", isMutable: false, type: wrapped, owner: currentFunction)
+        var resolved: [Condition] = [.optionalBinding(hidden, value)]
+        for (index, name) in names.enumerated() {
+            guard let name, name != "_" else { continue }
+            let field = structure.fields[index]
+            let variable = Variable(name: name, isMutable: isMutable, type: field.type, owner: currentFunction)
+            scope.variables[name] = variable
+            resolved.append(.pattern(.binding(variable), Expr(.field(Expr(.variable(hidden), type: wrapped, position: at), index), type: field.type, position: at)))
+        }
+        return resolved
     }
 
     private func optionalBinding(_ node: OptionalBindingConditionSyntax) throws -> Condition {

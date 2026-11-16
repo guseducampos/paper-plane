@@ -6,7 +6,7 @@ private let roundingRules: [String: Int] = [
     "toNearestOrAwayFromZero": 0, "toNearestOrEven": 1, "up": 2, "down": 3, "towardZero": 4, "awayFromZero": 5,
 ]
 private let maximumFractionLength = 15
-private let supportedStyles = "use .number, .percent or .currency(code:), optionally with .precision(.fractionLength(...))"
+private let supportedStyles = "use .number, .number.notation(.compactName), .percent or .currency(code:), optionally with .precision(.fractionLength(...))"
 
 struct NumberStyle {
     var kind = 0
@@ -105,6 +105,15 @@ extension Resolver {
             let name = callee.declName.baseName.text
             if callee.base == nil, name == "currency" {
                 return NumberStyle(kind: 2, currencyCode: try currencyCode(call, at: at))
+            }
+            if let base = callee.base, name == "notation", call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
+               let notation = argument.expression.as(MemberAccessExprSyntax.self), notation.base == nil, notation.declName.baseName.text == "compactName" {
+                var style = try numberStyle(base)
+                guard style.kind == 0 else {
+                    throw failure(.unsupportedMember, at: at, item: "format style \(text(of: syntax))", alternative: supportedStyles)
+                }
+                style.kind = 3
+                return style
             }
             if let base = callee.base, name == "precision" {
                 var style = try numberStyle(base)

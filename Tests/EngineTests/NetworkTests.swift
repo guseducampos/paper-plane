@@ -618,3 +618,24 @@ func headerValuesWithLineBreaksOrNulAreRefused(_ value: String) {
     #expect(transport.seen.count == 60)
     #expect(result.networkRefusals.map(\.reason) == Array(repeating: .tooManyRequests, count: 40))
 }
+
+@Test func anOptionalBindingDestructuresAFetch() {
+    let transport = StubTransport { request, _ in
+        request.url.path == "/missing" ? .failure(.notConnectedToInternet) : json("[{\"id\": 1, \"title\": \"Hello\"}]", url: request.url.absoluteString)
+    }
+    let result = run("""
+    if let (data, response) = try? await URLSession.shared.data(from: URL(string: "https://api.example.com/posts")!) {
+        print(data.count, (response as? HTTPURLResponse)?.statusCode ?? 0)
+    }
+    if let (data, _) = try? await URLSession.shared.data(from: URL(string: "https://api.example.com/missing")!) {
+        print("unexpected", data.count)
+    } else {
+        print("missing")
+    }
+    if var (data, _) = try? await URLSession.shared.data(from: URL(string: "https://api.example.com/posts")!), !data.isEmpty {
+        data = Data()
+        print(data.isEmpty)
+    }
+    """, transport: transport)
+    #expect(result.output == "29 200\nmissing\ntrue\n", "\(result.outcome)")
+}

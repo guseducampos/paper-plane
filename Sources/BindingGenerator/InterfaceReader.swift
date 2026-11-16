@@ -224,7 +224,7 @@ private func flattenedMembers(_ block: MemberBlockSyntax) -> [DeclSyntax] {
     }
 }
 
-private let fixingSameTypes: Set<String> = ["Text", "Image", "EmptyView", "Never"]
+private let fixingSameTypes: Set<String> = ["Text", "Image", "EmptyView", "Never", "Label<Text, Image>"]
 
 private func trimmed(_ node: some SyntaxProtocol) -> String {
     node.trimmedDescription

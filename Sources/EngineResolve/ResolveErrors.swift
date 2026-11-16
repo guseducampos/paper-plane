@@ -60,6 +60,10 @@ extension Resolver {
         return declaration
     }
 
+    var errorDescriptionAlternative: String {
+        "Foundation describes URLError and DecodingError in its own words, which the engine cannot match; show your own message, as in catch { message = \"Failed to load\" }, or print the program's own error types"
+    }
+
     func isAnyError(_ type: TypeRef) -> Bool {
         if case .enumeration(let declaration) = solver.shallow(type) { return declaration.isExistentialError }
         return false
@@ -107,6 +111,7 @@ extension Resolver {
         for use in localizedDescriptionUses {
             checkLocalizedDescription(use)
         }
+        checkErrorDescriptions()
     }
 
     private func read(_ variable: Variable, at: Int32) -> Expr {

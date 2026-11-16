@@ -1042,5 +1042,13 @@
       0,
       1
     ]
+  },
+  {
+    "file": "button-with-a-system-image.swift",
+    "steps": [
+      0,
+      0,
+      1
+    ]
   }
 ]

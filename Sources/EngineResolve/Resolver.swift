@@ -232,6 +232,7 @@ final class Resolver {
     var errorContexts: [ErrorContext] = []
     var localizedErrorTypes: Set<ObjectIdentifier> = []
     var localizedDescriptionUses: [LocalizedDescriptionUse] = []
+    var errorDescriptions: [(type: TypeRef, position: Int32, isInText: Bool)] = []
     var resolvedDefaultValues: [Expr] = []
     var navigation: NavigationEnvironment?
     var selection: SelectionEnvironment?
@@ -539,6 +540,10 @@ final class Resolver {
             } else if !isValid && !solver.isPoisoned(type) {
                 report(.typeMismatch, at: position, item: "'\(name)' cannot be applied to \(solver.describe(type))")
             }
+        case .describableInText(let type, let position) where isAnyError(type):
+            errorDescriptions.append((type, position, true))
+        case .describable(let type, let position) where isAnyError(type):
+            errorDescriptions.append((type, position, false))
         case .describableInText(let type, let position):
             if !isDescribable(type) || isComposite(type), !solver.isPoisoned(type) {
                 report(
@@ -662,6 +667,22 @@ final class Resolver {
         case .sequence(.dictionary, _): return "print the keys in order with their values, as in print(dict.keys.sorted().map { \"\\($0): \\(dict[$0]!)\" })"
         default: return "print its fields"
         }
+    }
+
+    func checkErrorDescriptions() {
+        for use in errorDescriptions where !solver.isPoisoned(use.type) {
+            if use.isInText {
+                report(.unsupportedType, at: use.position, item: "interpolating an error into Text", alternative: "interpolate error.localizedDescription, or show your own message")
+                continue
+            }
+            guard !isDescribable(use.type) || holdsFoundationError(use.type) else { continue }
+            report(.unsupportedType, at: use.position, item: "printing an error", alternative: errorDescriptionAlternative)
+        }
+    }
+
+    private func holdsFoundationError(_ type: TypeRef) -> Bool {
+        guard case .enumeration(let declaration) = solver.shallow(type) else { return false }
+        return declaration.cases.contains { $0.payload.contains { isURLError($0.type) || isDecodingError($0.type) } }
     }
 
     private func isDescribable(_ type: TypeRef) -> Bool {

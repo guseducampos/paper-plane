@@ -83,6 +83,9 @@ extension Machine {
         case .currency:
             let style = IntegerFormatStyle<Int>.Currency(code: registers.string(0))
             return value.formatted(precision.map { style.precision($0) } ?? style)
+        case .compactName:
+            let style = IntegerFormatStyle<Int>().notation(.compactName)
+            return value.formatted(precision.map { style.precision($0) } ?? style)
         case .number, nil:
             let style = IntegerFormatStyle<Int>()
             return value.formatted(precision.map { style.precision($0) } ?? style)
@@ -98,6 +101,9 @@ extension Machine {
             return value.formatted(precision.map { style.precision($0) } ?? style)
         case .currency:
             let style = FloatingPointFormatStyle<Double>.Currency(code: registers.string(0))
+            return value.formatted(precision.map { style.precision($0) } ?? style)
+        case .compactName:
+            let style = FloatingPointFormatStyle<Double>().notation(.compactName)
             return value.formatted(precision.map { style.precision($0) } ?? style)
         case .number, nil:
             let style = FloatingPointFormatStyle<Double>()

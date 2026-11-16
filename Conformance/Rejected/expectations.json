@@ -1410,12 +1410,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "toggle-with-a-system-image.swift",
-    "code": "unsupportedMember",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
     "file": "searchable-with-a-binding.swift",
     "code": "unsupportedMember",
     "line": 7,
@@ -3960,12 +3954,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "formatted-compact-notation.swift",
-    "code": "unsupportedMember",
-    "line": 2,
-    "swiftcAccepts": true
-  },
-  {
     "file": "formatted-array-list.swift",
     "code": "unsupportedMember",
     "line": 2,
@@ -5700,12 +5688,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "url-session.swift",
-    "code": "unsupportedSyntax",
-    "line": 10,
-    "swiftcAccepts": true
-  },
-  {
     "file": "task-sleep-with-nanoseconds-from-a-variable.swift",
     "code": "unsupportedType",
     "line": 1,
@@ -6000,12 +5982,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "optional-tuple-binding-of-a-fetch.swift",
-    "code": "unsupportedSyntax",
-    "line": 4,
-    "swiftcAccepts": true
-  },
-  {
     "file": "forced-cast.swift",
     "code": "unsupportedSyntax",
     "line": 5,
@@ -6028,5 +6004,23 @@
     "code": "asyncContext",
     "line": 4,
     "swiftcAccepts": false
+  },
+  {
+    "file": "printing-an-error-that-may-be-a-url-error.swift",
+    "code": "unsupportedType",
+    "line": 17,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "interpolating-a-decoding-error-into-a-message.swift",
+    "code": "unsupportedType",
+    "line": 16,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "if-let-tuple-pattern-on-an-enumerated-pair.swift",
+    "code": "unsupportedType",
+    "line": 2,
+    "swiftcAccepts": true
   }
 ]

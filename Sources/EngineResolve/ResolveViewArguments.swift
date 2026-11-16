@@ -59,7 +59,10 @@ extension Resolver {
         }
         let value = try expression(syntax)
         if solver.shallow(value.type) == .substring {
-            throw failure(.unsupportedType, at: position(of: syntax), item: "Substring \(text(of: syntax)) as a view argument", alternative: "wrap it in String(...)")
+            guard hasLocalizedOverload else {
+                throw failure(.unsupportedType, at: position(of: syntax), item: "Substring \(text(of: syntax)) where the view takes a String", alternative: "wrap it in String(...)")
+            }
+            return .resolved(Expr(.builtin(.stringConversion, [value]), type: .string, position: value.position))
         }
         return .resolved(value)
     }

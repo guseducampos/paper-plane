@@ -2595,10 +2595,16 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 55: if #available(macOS 27.1, iOS 27.1, *) { return view55(node, tokens) } else { return AnyView(EmptyView()) }
     case 63: return tokens.control(view63(node, tokens), node)
     case 66: return tokens.control(view66(node, tokens), node)
+    case 67: return tokens.control(view67(node, tokens), node)
+    case 68: return tokens.control(view68(node, tokens), node)
     case 69: return tokens.control(view69(node, tokens), node)
     case 72: return tokens.control(view72(node, tokens), node)
+    case 73: return tokens.control(view73(node, tokens), node)
+    case 74: return tokens.control(view74(node, tokens), node)
     case 75: return tokens.control(view75(node, tokens), node)
     case 78: return tokens.control(view78(node, tokens), node)
+    case 79: return tokens.control(view79(node, tokens), node)
+    case 80: return tokens.control(view80(node, tokens), node)
     case 82: return tokens.control(view82(node, tokens), node)
     case 84: return tokens.control(view84(node, tokens), node)
     case 85: return view85(node, tokens)
@@ -2692,8 +2698,11 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 308: return view308(node, tokens)
     case 342: return view342(node, tokens)
     case 345: return view345(node, tokens)
+    case 349: return view349(node, tokens)
     case 351: return view351(node, tokens)
+    case 355: return view355(node, tokens)
     case 357: return view357(node, tokens)
+    case 360: return view360(node, tokens)
     case 362: return view362(node, tokens)
     case 364: return view364(node, tokens)
     case 365: return view365(node, tokens)
@@ -2764,8 +2773,11 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 562: return tokens.control(view562(node, tokens), node)
     case 566: if #available(macOS 27.0, iOS 27.0, *) { return view566(node, tokens) } else { return AnyView(EmptyView()) }
     case 569: return tokens.control(view569(node, tokens), node)
+    case 571: return tokens.control(view571(node, tokens), node)
     case 575: return tokens.control(view575(node, tokens), node)
+    case 577: return tokens.control(view577(node, tokens), node)
     case 581: return tokens.control(view581(node, tokens), node)
+    case 583: return tokens.control(view583(node, tokens), node)
     case 586: return tokens.control(view586(node, tokens), node)
     case 589: return view589(node, tokens)
     case 591: return view591(node, tokens)
@@ -3820,6 +3832,16 @@ private func view66(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
+private func view67(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Button((node.key(0, tokens) ?? LocalizedStringKey("")), systemImage: (node.string(1) ?? ""), action: { tokens.perform(node.action(2)) }))
+}
+
+@MainActor @inline(never)
+private func view68(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Button((node.key(0, tokens) ?? LocalizedStringKey("")), systemImage: (node.string(1) ?? ""), role: valueArgument_ButtonRole(node.argumentValue(2), tokens), action: { tokens.perform(node.action(3)) }))
+}
+
+@MainActor @inline(never)
 private func view69(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Button((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), action: { tokens.perform(node.action(1)) }))
 }
@@ -3830,6 +3852,16 @@ private func view72(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
+private func view73(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Button((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), systemImage: (node.string(1) ?? ""), action: { tokens.perform(node.action(2)) }))
+}
+
+@MainActor @inline(never)
+private func view74(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Button((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), systemImage: (node.string(1) ?? ""), role: valueArgument_ButtonRole(node.argumentValue(2), tokens), action: { tokens.perform(node.action(3)) }))
+}
+
+@MainActor @inline(never)
 private func view75(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Button((node.string(0) ?? ""), action: { tokens.perform(node.action(1)) }))
 }
@@ -3837,6 +3869,16 @@ private func view75(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 @MainActor @inline(never)
 private func view78(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Button((node.string(0) ?? ""), role: valueArgument_ButtonRole(node.argumentValue(1), tokens), action: { tokens.perform(node.action(2)) }))
+}
+
+@MainActor @inline(never)
+private func view79(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Button((node.string(0) ?? ""), systemImage: (node.string(1) ?? ""), action: { tokens.perform(node.action(2)) }))
+}
+
+@MainActor @inline(never)
+private func view80(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Button((node.string(0) ?? ""), systemImage: (node.string(1) ?? ""), role: valueArgument_ButtonRole(node.argumentValue(2), tokens), action: { tokens.perform(node.action(3)) }))
 }
 
 @MainActor @inline(never)
@@ -4883,13 +4925,28 @@ private func view345(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
+private func view349(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Menu((node.key(0, tokens) ?? LocalizedStringKey("")), systemImage: (node.string(1) ?? ""), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+}
+
+@MainActor @inline(never)
 private func view351(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Menu((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
+private func view355(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Menu((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), systemImage: (node.string(1) ?? ""), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+}
+
+@MainActor @inline(never)
 private func view357(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Menu((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+}
+
+@MainActor @inline(never)
+private func view360(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Menu((node.string(0) ?? ""), systemImage: (node.string(1) ?? ""), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
@@ -5824,13 +5881,28 @@ private func view569(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 }
 
 @MainActor @inline(never)
+private func view571(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Toggle((node.key(0, tokens) ?? LocalizedStringKey("")), systemImage: (node.string(1) ?? ""), isOn: (tokens.boolBinding(node, 2) ?? Binding.constant(false))))
+}
+
+@MainActor @inline(never)
 private func view575(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Toggle((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), isOn: (tokens.boolBinding(node, 1) ?? Binding.constant(false))))
 }
 
 @MainActor @inline(never)
+private func view577(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Toggle((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), systemImage: (node.string(1) ?? ""), isOn: (tokens.boolBinding(node, 2) ?? Binding.constant(false))))
+}
+
+@MainActor @inline(never)
 private func view581(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(Toggle((node.string(0) ?? ""), isOn: (tokens.boolBinding(node, 1) ?? Binding.constant(false))))
+}
+
+@MainActor @inline(never)
+private func view583(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Toggle((node.string(0) ?? ""), systemImage: (node.string(1) ?? ""), isOn: (tokens.boolBinding(node, 2) ?? Binding.constant(false))))
 }
 
 @MainActor @inline(never)
