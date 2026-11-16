@@ -46,7 +46,8 @@ struct Interaction: Decodable, Sendable, CustomTestStringConvertible {
 
     static let all: [Interaction] = {
         let list = ConformanceLayout.interactiveDirectory.appending(path: "interactions.json")
-        return (try? Data(contentsOf: list)).flatMap { try? JSONDecoder().decode([Interaction].self, from: $0) } ?? []
+        let every = (try? Data(contentsOf: list)).flatMap { try? JSONDecoder().decode([Interaction].self, from: $0) } ?? []
+        return every.filter { ConformanceLayout.isSelected($0.file) }
     }()
 }
 
@@ -103,6 +104,12 @@ enum ConformanceLayout {
         return (system.majorVersion, system.minorVersion) >= (parts[0], parts[1])
     }
 
+    static let selection = ProcessInfo.processInfo.environment["DUI_ONLY"].map { $0.split(separator: ",").map(String.init) }
+
+    static func isSelected(_ path: String) -> Bool {
+        selection?.contains { path.contains($0) } ?? true
+    }
+
     static func programs(under directory: URL) -> [ConformanceProgram] {
         let resolvedRoot = conformanceRoot.resolvingSymlinksInPath()
         let options: FileManager.DirectoryEnumerationOptions = [.skipsHiddenFiles]
@@ -118,6 +125,7 @@ enum ConformanceLayout {
             guard let url = next as? URL, url.pathExtension == "swift", runsOnThisSystem(url) else { continue }
             let resolved = url.resolvingSymlinksInPath()
             let relativePath = String(resolved.path.dropFirst(resolvedRoot.path.count + 1))
+            guard isSelected(relativePath) else { continue }
             found.append(ConformanceProgram(relativePath: relativePath, url: resolved))
         }
         return found.sorted { $0.relativePath < $1.relativePath }
@@ -191,6 +199,36 @@ struct ProcessOutput: Sendable {
     let exit: ProgramExit
 
     var stderrText: String { String(decoding: stderr, as: UTF8.self) }
+}
+
+struct NativeRun: Sendable {
+    let directory: URL
+    let stdout: Data
+    let exit: ProgramExit
+}
+
+enum NativeRuns {
+    private static let outputName = "stdout"
+
+    static func result(of binary: URL, writing fileName: String?) async throws -> NativeRun {
+        let kept = URL(fileURLWithPath: binary.path + ".run")
+        if let stdout = try? Data(contentsOf: kept.appending(path: outputName)) {
+            return NativeRun(directory: kept, stdout: stdout, exit: .exited(0))
+        }
+        let fresh = URL(fileURLWithPath: binary.path + ".run-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: fresh, withIntermediateDirectories: true)
+        let target = fileName.map { fresh.appending(path: $0).path } ?? fresh.path
+        let output = try await ProcessRunner.run(executable: binary, arguments: [target], timeout: 60)
+        guard output.exit == .exited(0) else {
+            try? FileManager.default.removeItem(at: fresh)
+            return NativeRun(directory: fresh, stdout: output.stdout, exit: output.exit)
+        }
+        try output.stdout.write(to: fresh.appending(path: outputName))
+        if (try? FileManager.default.moveItem(at: fresh, to: kept)) == nil {
+            try? FileManager.default.removeItem(at: fresh)
+        }
+        return NativeRun(directory: kept, stdout: output.stdout, exit: output.exit)
+    }
 }
 
 enum ProcessRunner {
@@ -637,12 +675,9 @@ func frameworkLogLinesAreDropped() {
 func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
     let source = try program.source()
     let binary = try await NativeCompiler.compiledRenderer(source: source)
-    let imagePath = FileManager.default.temporaryDirectory
-        .appending(path: "dui-\(UUID().uuidString).png")
-    defer { try? FileManager.default.removeItem(at: imagePath) }
-    let native = try await ProcessRunner.run(executable: binary, arguments: [imagePath.path], timeout: 60)
+    let native = try await NativeRuns.result(of: binary, writing: "image.png")
     #expect(native.exit == .exited(0), "swiftc build ended with \(native.exit)")
-    let nativeImage = try Data(contentsOf: imagePath)
+    let nativeImage = try Data(contentsOf: native.directory.appending(path: "image.png"))
 
     guard case .compiled(let compiled) = compileProgram(source: source) else {
         Issue.record("engine rejected the program: \(runProgram(source: source).outcome.summary)")
@@ -1053,10 +1088,8 @@ struct LiveWindowTests {
 func checkInteractiveProgram(_ interaction: Interaction) async throws {
     let source = try String(contentsOf: interaction.url, encoding: .utf8)
     let binary = try await NativeCompiler.compiledInteractive(source: source, steps: interaction.steps)
-    let directory = FileManager.default.temporaryDirectory.appending(path: "dui-\(UUID().uuidString)")
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: directory) }
-    let native = try await ProcessRunner.run(executable: binary, arguments: [directory.path], timeout: 60)
+    let native = try await NativeRuns.result(of: binary, writing: nil)
+    let directory = native.directory
     #expect(native.exit == .exited(0), "swiftc build ended with \(native.exit)")
 
     guard case .compiled(let compiled) = compileProgram(source: source) else {
