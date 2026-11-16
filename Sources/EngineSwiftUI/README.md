@@ -54,7 +54,7 @@ A bridged control can show a value its node no longer holds: typed text that a l
 ## Files
 
 - `InterpretedView.swift`: the hand-written entry point, `DesignTokens`, `SandboxedContent` and `ChildViews`.
-- `Navigation.swift`: the contained navigation container, its bar, links and the scan for titles.
+- `Navigation.swift`: the contained navigation container, its bar with toolbar items and the search field, links, the scan for titles, and `TabView`.
 - `NodeSharing.swift`: reusing unchanged subtrees between renders.
 - `StyleValues.swift`: `[Color]` arguments and the color gradient style.
 - `ChartContent.swift`: hand-written chart content: plottable values, `ChartChildren` and `SpecialChartContent`.
