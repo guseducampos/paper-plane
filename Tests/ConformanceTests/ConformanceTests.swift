@@ -209,9 +209,13 @@ struct NativeRun: Sendable {
 
 enum NativeRuns {
     private static let outputName = "stdout"
+    private static let systemBuild: String = {
+        let digest = SHA256.hash(data: Data(ProcessInfo.processInfo.operatingSystemVersionString.utf8))
+        return digest.prefix(8).map { String(format: "%02x", $0) }.joined()
+    }()
 
     static func result(of binary: URL, writing fileName: String?) async throws -> NativeRun {
-        let kept = URL(fileURLWithPath: binary.path + ".run")
+        let kept = URL(fileURLWithPath: binary.path + ".run-on-\(systemBuild)")
         if let stdout = try? Data(contentsOf: kept.appending(path: outputName)) {
             return NativeRun(directory: kept, stdout: stdout, exit: .exited(0))
         }
@@ -1062,6 +1066,11 @@ struct LiveWindowTests {
     @Test("Sheets, alerts, dialogs and popovers open inside the program, run their callbacks and leave the host window alone")
     func presentationsOpenInsideTheProgram() async throws {
         try await checkPresentationsInsideTheProgram()
+    }
+
+    @Test("A presentation covers the whole program even when the root view is small")
+    func aPresentationCoversTheWholeProgram() async throws {
+        try await checkPresentationCoversTheWholeProgram()
     }
 
     @Test("Clicking rows of a List with a selection writes the id of the row clicked")

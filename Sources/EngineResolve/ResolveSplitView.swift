@@ -107,6 +107,9 @@ extension Resolver {
         if labels == ["value"], let closure = call.trailingClosure, closure.signature == nil, call.additionalTrailingClosures.isEmpty {
             label = childrenList(try viewBuilderChildren(closure.statements), at: at)
         } else if labels == [nil, "value"], call.trailingClosure == nil, let title = call.arguments.first?.expression {
+            if isTextValueSyntax(title) {
+                throw failure(.unsupportedSyntax, at: position(of: title), item: "NavigationLink with a Text title", alternative: "pass a string, or write NavigationLink(value:) { Text(...) }")
+            }
             label = childrenList([try titleText(title, owner: "NavigationLink", at: position(of: title))], at: at)
         } else {
             throw failure(.unsupportedSyntax, at: at, item: "NavigationLink arguments", alternative: columnLinkAlternative)

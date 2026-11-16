@@ -423,6 +423,8 @@ private func styleNodeFunction(_ callable: [(offset: Int, element: APIEntry)], s
     return output + "\n"
 }
 
+let viewsListingTheirContentAsElements: Set<String> = ["Group", "Section"]
+
 public func writeBridge(
     _ entries: [APIEntry],
     styleValues: [String: [String]] = [:],
@@ -440,6 +442,8 @@ public func writeBridge(
     var output = "import Charts\nimport EngineVM\nimport Foundation\nimport SwiftUI\n\n"
     let lifecycle = callable.filter { $0.element.runsItsActionWithoutAUser }.map { String($0.offset) }
     output += "let apisRunningTheirActionWithoutAUser: Set<Int> = [\(lifecycle.joined(separator: ", "))]\n\n"
+    let elementContainers = callable.filter { $0.element.isInitializer && viewsListingTheirContentAsElements.contains($0.element.owner) }.map { String($0.offset) }
+    output += "let apisListingTheirContentAsElements: Set<Int> = [\(elementContainers.joined(separator: ", "))]\n\n"
     for type in values.keys.sorted() {
         output += valueSwitch(
             type,

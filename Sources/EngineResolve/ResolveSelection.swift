@@ -198,7 +198,7 @@ extension Resolver {
         }
         let label: Expr
         if let title {
-            if title.is(FunctionCallExprSyntax.self), case .named(textValueType)? = valueRoot(of: title), isUnshadowedTypeName(textValueType) {
+            if isTextValueSyntax(title) {
                 throw failure(.typeMismatch, at: position(of: title), item: "Picker title \(text(of: title)), which is a Text", alternative: "pass a string, or write the Text in label: { }")
             }
             label = childrenList([try titleText(title, owner: "Picker", at: position(of: title))], at: at)
@@ -423,12 +423,23 @@ extension Resolver {
             }
             return otherwise
         }
-        let node = Expr(
-            .view(api: api, arguments: [selectionRead(subjectLocal, at), isTagged, isSelected ?? selectionFlag(false, at), action]),
+        let tagged = selectionLocal(.bool)
+        statements.append(.declare(tagged, isTagged))
+        let activeNode = Expr(
+            .view(api: api, arguments: [selectionRead(subjectLocal, at), selectionFlag(true, at), isSelected ?? selectionFlag(false, at), action]),
             type: .view,
             position: at
         )
-        statements.append(.assign(target: selectionRead(result, at), value: node, position: at))
+        let inactiveNode = Expr(
+            .view(api: api, arguments: [selectionRead(subjectLocal, at), selectionFlag(false, at), selectionFlag(false, at), nil]),
+            type: .view,
+            position: at
+        )
+        statements.append(.ifElse(
+            [.boolean(selectionRead(tagged, at))],
+            then: [.assign(target: selectionRead(result, at), value: activeNode, position: at)],
+            otherwise: [.assign(target: selectionRead(result, at), value: inactiveNode, position: at)]
+        ))
         return Expr(.viewStatements(statements, result: result), type: .view, position: at)
     }
 
@@ -444,11 +455,12 @@ extension Resolver {
     func selectionClosure(
         named name: String,
         parameters: [TypeRef],
+        result: TypeRef = .void,
         capturing captured: [Variable],
         at: Int32,
         body: ([Variable]) -> [Stmt]
     ) -> Expr {
-        navigationClosure(named: name, parameters: parameters, capturing: captured, at: at, body: body)
+        navigationClosure(named: name, parameters: parameters, result: result, capturing: captured, at: at, body: body)
     }
 
     func selectionRead(_ variable: Variable, _ at: Int32) -> Expr {

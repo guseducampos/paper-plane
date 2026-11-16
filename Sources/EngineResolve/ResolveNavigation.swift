@@ -668,13 +668,14 @@ extension Resolver {
     func navigationClosure(
         named name: String,
         parameters: [TypeRef],
+        result: TypeRef = .void,
         capturing captured: [Variable],
         at: Int32,
         body: ([Variable]) -> [Stmt]
     ) -> Expr {
         let function = FunctionDecl(name: name, position: at)
         function.parent = currentFunction
-        function.result = .void
+        function.result = result
         let variables = parameters.map { Variable(name: "", isMutable: false, type: $0, owner: function) }
         function.parameters = variables.map { Parameter(label: nil, variable: $0, defaultValue: nil) }
         for variable in captured {

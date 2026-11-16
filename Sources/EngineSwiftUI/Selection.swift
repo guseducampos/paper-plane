@@ -76,25 +76,33 @@ func selectedTag(in nodes: [ViewNode]) -> EngineTag? {
 
 private func selectedTag(below node: ViewNode) -> EngineTag? {
     if selectionContainerAPIs.contains(node.api) { return nil }
-    if node.api == tagAPI, node.isActiveTag, node.isSelectedTag {
-        return EngineTag(action: node.action(3))
-    }
-    if node.api == implicitTagAPI {
+    switch node.api {
+    case tagAPI where node.isActiveTag:
+        return node.isSelectedTag ? EngineTag(action: node.action(3)) : nil
+    case implicitTagAPI:
         for element in node.views(0) {
             if node.isActiveTag, node.isSelectedTag, !element.hasActiveExplicitTag { return EngineTag(action: node.action(3)) }
             if let found = selectedTag(below: element) { return found }
         }
         return nil
-    }
-    for argument in node.arguments {
-        switch argument {
-        case .view(let child)?:
-            if let found = selectedTag(below: child) { return found }
-        case .views(let children)?:
-            if let found = selectedTag(in: children) { return found }
-        default:
-            continue
+    case rowsAPI:
+        for row in node.views(0) {
+            if let found = selectedTag(in: row.views(1)) { return found }
         }
+        return nil
+    case branchesAPI:
+        return selectedTag(in: node.views(1))
+    case _ where apisListingTheirContentAsElements.contains(node.api):
+        return firstViewsArgument(of: node).flatMap { selectedTag(in: $0) }
+    default:
+        guard case .view(let receiver)? = node.argumentValue(0) else { return nil }
+        return selectedTag(below: receiver)
+    }
+}
+
+private func firstViewsArgument(of node: ViewNode) -> [ViewNode]? {
+    for argument in node.arguments {
+        if case .views(let children)? = argument { return children }
     }
     return nil
 }

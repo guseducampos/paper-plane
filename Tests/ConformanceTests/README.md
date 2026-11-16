@@ -52,7 +52,7 @@ To compare any behavior with `swiftc`, add a file and run the suite. Do not run 
 
 ## Details
 
-- **Cache:** keyed by a SHA-256 of the source, flavor and `swiftc --version`, so a warm run takes seconds.
+- **Cache:** binaries are keyed by a SHA-256 of the source, flavor and `swiftc --version`, and each binary's output and image are kept per build of the operating system, because rendered images come from the system's SwiftUI. A warm run takes seconds.
 - **Trap output:** a trapping binary loses buffered stdout, so trapping programs are compiled with unbuffered stdout. The program files stay clean.
 - **Rejection verdict:** judged with `-emit-sil`, because `-typecheck` misses missing-return errors.
 - **Concurrency:** `max(2, min(cores, 8))` `swiftc` processes run at once.
@@ -61,5 +61,5 @@ To compare any behavior with `swiftc`, add a file and run the suite. Do not run 
 
 - `ConformanceTests.swift`: the harness. Programs live in `Conformance/` at the repo root.
 - `NavigationLiveTests.swift`: the live tests of a crowded navigation bar, of switching tabs, and of typing into the search field, which also checks that a program with tabs, a title, a search field and a pushed screen leaves the host window's title and toolbar empty.
-- `SelectionLiveTests.swift`: the live tests that click a segment and a radio button of a `Picker`, and that open and close a sheet, an alert, a confirmation dialog and a popover through their buttons and the dimmed layer, and check the output SwiftUI's documented semantics give, a sheet's state starting fresh, and the host window staying without a sheet, a child window, a title or a toolbar.
+- `SelectionLiveTests.swift`: the live tests that click a segment and a radio button of a `Picker`, and that open and close a sheet, an alert, a confirmation dialog and a popover through their buttons and the dimmed layer, and check the output SwiftUI's documented semantics give, a sheet's state starting fresh, the host window staying without a sheet, a child window, a title or a toolbar, and a popover presented from a small root view covering the whole frame a host gives the program.
 - `UIPerformanceTests.swift`: the UI budgets and their check, the timing parser, a check that `dui` records the installed SDK, and tests of how the bridge shares unchanged subtrees, notifies and redraws.

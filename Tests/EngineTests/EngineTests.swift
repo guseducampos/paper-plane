@@ -3293,3 +3293,59 @@ func aComputedRotationAxisNumberBeyondTheLimitTraps(number: String) throws {
     #expect(trapReason(running.outcome) == "view argument is out of range")
     _ = running.close()
 }
+
+private let engineTargets = [
+    "Engine", "EngineSwiftUI", "EngineVM", "EngineResolve", "EngineCompile", "EngineBytecode", "EngineIR", "EngineParse", "EngineDiagnostics",
+]
+
+private let foundationTypesWithTheNSPrefix: Set<String> = ["NSString", "NSNumber", "NSAttributedString"]
+
+private func codeOutsideStringLiterals(_ line: Substring) -> String {
+    line.replacingOccurrences(of: #""(?:[^"\\]|\\.)*""#, with: "\"\"", options: .regularExpression)
+}
+
+private func appKitUses(in line: Substring) -> [String] {
+    let code = codeOutsideStringLiterals(line)
+    var found: [String] = []
+    if code.range(of: #"^\s*import\s+(AppKit|Cocoa)\b"#, options: .regularExpression) != nil {
+        found.append("import")
+    }
+    let tokens = code.split { !$0.isLetter && !$0.isNumber && $0 != "_" }
+    for token in tokens {
+        let name = String(token)
+        if name.hasPrefix("NS"), name.dropFirst(2).first?.isUppercase == true, !foundationTypesWithTheNSPrefix.contains(name) {
+            found.append(name)
+        }
+        if name == "nsColor" || name == "nsImage" || name == "nsFont" {
+            found.append(name)
+        }
+    }
+    return found
+}
+
+@Test func engineTargetsStayFreeOfAppKit() throws {
+    var offenders: [String] = []
+    for target in engineTargets {
+        let directory = repositoryRoot.appending(path: "Sources/\(target)")
+        let files = (FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? [])
+            .filter { $0.pathExtension == "swift" }
+        #expect(!files.isEmpty, "no sources found for \(target)")
+        for file in files {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            for (number, line) in source.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+                for use in appKitUses(in: line) {
+                    offenders.append("\(target)/\(file.lastPathComponent):\(number + 1) \(use)")
+                }
+            }
+        }
+    }
+    #expect(offenders.isEmpty, "AppKit in an engine target: \(offenders.joined(separator: ", "))")
+}
+
+@Test func theAppKitCheckFindsAppKitUses() {
+    #expect(appKitUses(in: "import AppKit") == ["import"])
+    #expect(appKitUses(in: "    .background(Color(nsColor: .windowBackgroundColor))") == ["nsColor"])
+    #expect(appKitUses(in: "let view = NSView()") == ["NSView"])
+    #expect(appKitUses(in: "let label = \"NSView nsColor\"").isEmpty)
+    #expect(appKitUses(in: "let text: NSString = \"\"").isEmpty)
+}

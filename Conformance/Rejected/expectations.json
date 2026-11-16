@@ -5236,5 +5236,59 @@
     "code": "unsupportedMember",
     "line": 7,
     "swiftcAccepts": true
+  },
+  {
+    "file": "sheet-arguments-out-of-order.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "alert-arguments-out-of-order.swift",
+    "code": "unsupportedMember",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "confirmation-dialog-arguments-out-of-order.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "picker-title-stored-as-text.swift",
+    "code": "typeMismatch",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "split-view-link-title-stored-as-text.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "picker-selection-of-an-enum-with-its-own-equality.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "alert-action-that-is-not-a-button.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "alert-message-that-is-not-text.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "confirmation-dialog-cancel-button-inside-an-if.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": true
   }
 ]

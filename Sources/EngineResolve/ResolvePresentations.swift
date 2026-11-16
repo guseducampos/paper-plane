@@ -31,6 +31,12 @@ final class PresentationEnvironment {
     let level: Variable
     let claimed: Variable
     let counter: Variable
+    let owners: Variable
+    let ownerChecks: Variable
+    let claims: Variable
+    let claimChecks: Variable
+
+    static var checkType: TypeRef { .function(parameters: [], result: .bool) }
 
     init(main: FunctionDecl) {
         layers = Variable(name: "presentation.layers", isMutable: true, type: .array(.view), owner: main)
@@ -38,7 +44,11 @@ final class PresentationEnvironment {
         level = Variable(name: "presentation.level", isMutable: true, type: .int, owner: main)
         claimed = Variable(name: "presentation.claimed", isMutable: true, type: .int, owner: main)
         counter = Variable(name: "presentation.counter", isMutable: true, type: .int, owner: main)
-        for variable in [layers, keys, level, claimed, counter] {
+        owners = Variable(name: "presentation.owners", isMutable: true, type: .array(.int), owner: main)
+        ownerChecks = Variable(name: "presentation.ownerChecks", isMutable: true, type: .array(Self.checkType), owner: main)
+        claims = Variable(name: "presentation.claims", isMutable: true, type: .array(.int), owner: main)
+        claimChecks = Variable(name: "presentation.claimChecks", isMutable: true, type: .array(Self.checkType), owner: main)
+        for variable in [layers, keys, level, claimed, counter, owners, ownerChecks, claims, claimChecks] {
             variable.isGlobal = true
             variable.isFileScope = true
         }
@@ -93,6 +103,8 @@ extension Resolver {
             position: at
         )
         let empty = { (type: TypeRef) in Expr(.arrayLiteral([]), type: type, position: at) }
+        let checksType = TypeRef.array(PresentationEnvironment.checkType)
+        let global = { (variable: Variable) in Expr(.variable(variable), type: variable.type, position: at) }
         let node = Expr(
             .view(api: presentationRootAPI, arguments: [Expr(.variable(content), type: .view, position: at), Expr(.arrayLiteral([rows]), type: .array(.view), position: at)]),
             type: .view,
@@ -103,7 +115,11 @@ extension Resolver {
             .assign(target: keys, value: empty(.array(.int)), position: at),
             .assign(target: Expr(.variable(presentation.level), type: .int, position: at), value: selectionInteger(0, at), position: at),
             .assign(target: Expr(.variable(presentation.claimed), type: .int, position: at), value: selectionInteger(0, at), position: at),
+            .assign(target: global(presentation.claims), value: empty(.array(.int)), position: at),
+            .assign(target: global(presentation.claimChecks), value: empty(checksType), position: at),
             .declare(content, body),
+            .assign(target: global(presentation.owners), value: global(presentation.claims), position: at),
+            .assign(target: global(presentation.ownerChecks), value: global(presentation.claimChecks), position: at),
             .returnValue(node, position: at),
         ]
         main.body = [
@@ -112,6 +128,10 @@ extension Resolver {
             .declare(presentation.level, selectionInteger(0, at)),
             .declare(presentation.claimed, selectionInteger(0, at)),
             .declare(presentation.counter, selectionInteger(0, at)),
+            .declare(presentation.owners, empty(.array(.int))),
+            .declare(presentation.ownerChecks, empty(checksType)),
+            .declare(presentation.claims, empty(.array(.int))),
+            .declare(presentation.claimChecks, empty(checksType)),
         ] + main.body
     }
 
@@ -150,12 +170,12 @@ extension Resolver {
         var onDismiss: ExprSyntax?
         for argument in arguments {
             switch argument.label {
-            case "isPresented"? where bindingSyntax == nil:
+            case "isPresented"? where bindingSyntax == nil && onDismiss == nil:
                 bindingSyntax = argument.syntax
-            case "item"? where bindingSyntax == nil:
+            case "item"? where bindingSyntax == nil && onDismiss == nil:
                 bindingSyntax = argument.syntax
                 isItem = true
-            case "onDismiss"? where kind == .sheet && onDismiss == nil:
+            case "onDismiss"? where kind == .sheet && onDismiss == nil && bindingSyntax != nil:
                 onDismiss = argument.syntax
             default:
                 throw failure(.unsupportedMember, at: position(of: argument.syntax), item: "\(owner)(\(argument.label ?? "_"):)", alternative: alternative)
@@ -176,6 +196,14 @@ extension Resolver {
         let owner = kind == .alert ? "alert" : "confirmationDialog"
         let (arguments, closures) = trailingClosures(call)
         if let first = arguments.first, first.label == "isPresented" {
+            if kind == .alert, arguments.contains(where: { $0.label == "error" }) {
+                throw failure(
+                    .unsupportedMember,
+                    at: position(of: first.syntax),
+                    item: "alert(isPresented:error:), which needs a LocalizedError the engine does not have yet",
+                    alternative: "keep the message in a String? and write .alert(\"Title\", isPresented: $isShowing, presenting: message) { _ in Button(\"OK\") { } } message: { Text($0) }"
+                )
+            }
             throw failure(
                 .unsupportedMember,
                 at: position(of: first.syntax),
@@ -187,7 +215,13 @@ extension Resolver {
         var bindingSyntax: ExprSyntax?
         var presenting: ExprSyntax?
         var showsTitle = true
+        var rank = 0
         for (index, argument) in arguments.enumerated() {
+            let argumentRank = alertArgumentRank(argument.label, index: index)
+            guard argumentRank > rank else {
+                throw failure(.unsupportedMember, at: position(of: argument.syntax), item: "\(owner)(\(argument.label ?? "_"):) out of order", alternative: alternative)
+            }
+            rank = argumentRank
             switch argument.label {
             case nil where index == 0:
                 title = argument.syntax
@@ -219,6 +253,10 @@ extension Resolver {
         guard let actions else {
             throw failure(.unsupportedSyntax, at: at, item: "\(owner) without actions", alternative: alternative)
         }
+        try checkDialogActions(actions.statements, owner: owner, allowsForEach: true)
+        if let message {
+            try checkDialogMessage(message.statements, owner: owner)
+        }
         let itemName = try closureParameter(actions, required: presenting != nil, owner: owner, alternative: alternative)
         if let message {
             _ = try closureParameter(message, required: presenting != nil, owner: owner, alternative: alternative)
@@ -228,6 +266,44 @@ extension Resolver {
             kind: kind, binding: binding, isItem: false, itemName: itemName, presenting: presenting, onDismiss: nil,
             title: title, showsTitle: showsTitle, content: actions, message: message
         )
+    }
+
+    private func alertArgumentRank(_ label: String?, index: Int) -> Int {
+        switch label {
+        case nil: index == 0 ? 1 : 0
+        case "isPresented"?: 2
+        case "titleVisibility"?: 3
+        case "presenting"?: 4
+        default: 5
+        }
+    }
+
+    private func checkDialogActions(_ statements: CodeBlockItemListSyntax, owner: String, allowsForEach: Bool) throws {
+        let alternative = "write only Button and TextField views directly in the actions, or a ForEach of buttons, as SwiftUI shows nothing else there"
+        for item in statements {
+            guard case .expr(let expression) = item.item else {
+                throw failure(.unsupportedSyntax, at: position(of: item), item: "\(owner) action \(text(of: item))", alternative: alternative)
+            }
+            if allowsForEach, let call = expression.as(FunctionCallExprSyntax.self), call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "ForEach",
+               let content = call.trailingClosure {
+                try checkDialogActions(content.statements, owner: owner, allowsForEach: false)
+                if hasCancelButton(content.statements) {
+                    throw failure(.unsupportedSyntax, at: position(of: content), item: "\(owner) cancel button inside ForEach", alternative: "put the Button(role: .cancel) beside the ForEach")
+                }
+                continue
+            }
+            guard case .named(let name)? = valueRoot(of: expression), ["Button", "TextField"].contains(name), isUnshadowedTypeName(name) else {
+                throw failure(.unsupportedSyntax, at: position(of: expression), item: "\(owner) action \(text(of: expression))", alternative: alternative)
+            }
+        }
+    }
+
+    private func checkDialogMessage(_ statements: CodeBlockItemListSyntax, owner: String) throws {
+        for item in statements {
+            guard case .expr(let expression) = item.item, case .named(textValueType)? = valueRoot(of: expression), isUnshadowedTypeName(textValueType) else {
+                throw failure(.unsupportedSyntax, at: position(of: item), item: "\(owner) message \(text(of: item))", alternative: "write a Text in the message, as SwiftUI shows nothing else there")
+            }
+        }
     }
 
     private func titleVisibility(_ syntax: ExprSyntax) throws -> Bool {
@@ -316,18 +392,21 @@ extension Resolver {
             onDismissLocal = local
         }
         let current = Expr(.bindingValue(selectionRead(bindingLocal, at)), type: boundType, position: at)
-        var isPresented: Expr = request.isItem
-            ? Expr(.isNil(current, negated: true), type: .bool, position: at)
-            : current
-        if let presentedData, case .optional = solver.shallow(presentedData.type) {
-            let hasData = Expr(.isNil(selectionRead(presentedData, at), negated: true), type: .bool, position: at)
-            isPresented = Expr(.logicalAnd(isPresented, hasData), type: .bool, position: at)
+        func presentedTest() -> Expr {
+            let value = Expr(.bindingValue(selectionRead(bindingLocal, at)), type: boundType, position: at)
+            var test: Expr = request.isItem ? Expr(.isNil(value, negated: true), type: .bool, position: at) : value
+            if let presentedData, case .optional = solver.shallow(presentedData.type) {
+                let hasData = Expr(.isNil(selectionRead(presentedData, at), negated: true), type: .bool, position: at)
+                test = Expr(.logicalAnd(test, hasData), type: .bool, position: at)
+            }
+            return test
         }
-        let level = { Expr(.variable(environment.level), type: .int, position: at) }
-        let claimed = { Expr(.variable(environment.claimed), type: .int, position: at) }
-        let isFree = Expr(.comparison(.equal, claimed(), level()), type: .bool, position: at)
         let shown = selectionLocal(.bool)
         let key = selectionLocal(.int)
+        let isFree = presentationLevelIsFree(environment, key: key, at: at)
+        let check = selectionClosure(named: "isStillPresented", parameters: [], result: .bool, capturing: [bindingLocal] + (presentedData.map { [$0] } ?? []), at: at) { _ in
+            [.returnValue(presentedTest(), position: at)]
+        }
         let close = selectionClosure(named: "closePresentation", parameters: [], capturing: [bindingLocal] + (computedCommit.map { [$0] } ?? []), at: at) { _ in
             let target = Expr(.bindingValue(self.selectionRead(bindingLocal, at)), type: boundType, position: at)
             let closed = request.isItem ? Expr(.nilLiteral, type: boundType, position: at) : self.selectionFlag(false, at)
@@ -339,11 +418,11 @@ extension Resolver {
         let closeLocal = selectionLocal(close.type)
         var inScope: [Stmt] = [
             .declare(key, presentationKey(environment, at: at)),
-            .declare(shown, Expr(.logicalAnd(isPresented, isFree), type: .bool, position: at)),
+            .declare(shown, Expr(.logicalAnd(presentedTest(), isFree), type: .bool, position: at)),
             .declare(closeLocal, close),
         ]
         let presented = try presentedLayer(request, environment: environment, navigation: navigation, binding: bindingLocal, boundType: boundType,
-                                           data: presentedData, close: closeLocal, key: key, at: at)
+                                           data: presentedData, close: closeLocal, key: key, check: check, at: at)
         inScope.append(.ifElse([.boolean(selectionRead(shown, at))], then: presented, otherwise: []))
         var keyInt: Expr?
         var keyString: Expr?
@@ -377,6 +456,22 @@ extension Resolver {
         return Expr(.viewStatements(outer, result: result), type: .view, position: at)
     }
 
+    private func presentationLevelIsFree(_ environment: PresentationEnvironment, key: Variable, at: Int32) -> Expr {
+        let level = { Expr(.variable(environment.level), type: .int, position: at) }
+        let claimed = Expr(.variable(environment.claimed), type: .int, position: at)
+        let owners = { Expr(.variable(environment.owners), type: environment.owners.type, position: at) }
+        let checks = Expr(.variable(environment.ownerChecks), type: environment.ownerChecks.type, position: at)
+        let unclaimedBefore = Expr(.comparison(.greaterOrEqual, level(), Expr(.builtin(.arrayCount, [owners()]), type: .int, position: at)), type: .bool, position: at)
+        let owner = Expr(.subscriptGet(owners(), level()), type: .int, position: at)
+        let ownedByThis = Expr(.comparison(.equal, owner, selectionRead(key, at)), type: .bool, position: at)
+        let ownerCheck = Expr(.subscriptGet(checks, level()), type: PresentationEnvironment.checkType, position: at)
+        let ownerStillPresents = Expr(.closureCall(ownerCheck, []), type: .bool, position: at)
+        let ownerLeft = Expr(.logicalNot(ownerStillPresents), type: .bool, position: at)
+        let available = Expr(.logicalOr(Expr(.logicalOr(unclaimedBefore, ownedByThis), type: .bool, position: at), ownerLeft), type: .bool, position: at)
+        let firstAtThisLevel = Expr(.comparison(.equal, claimed, level()), type: .bool, position: at)
+        return Expr(.logicalAnd(firstAtThisLevel, available), type: .bool, position: at)
+    }
+
     private func presentationKey(_ environment: PresentationEnvironment, at: Int32) -> Expr {
         let next = selectionLocal(.int, isMutable: true)
         let counter = Expr(.variable(environment.counter), type: .int, position: at)
@@ -406,6 +501,7 @@ extension Resolver {
         data: Variable?,
         close: Variable,
         key: Variable,
+        check: Expr,
         at: Int32
     ) throws -> [Stmt] {
         let level = { Expr(.variable(environment.level), type: .int, position: at) }
@@ -438,6 +534,8 @@ extension Resolver {
             .declare(ownLevel, level()),
             .expression(Expr(.builtin(.arrayAppend, [layers(), placeholder]), type: .void, position: at)),
             .expression(Expr(.builtin(.arrayAppend, [keys(), selectionRead(key, at)]), type: .void, position: at)),
+            .expression(Expr(.builtin(.arrayAppend, [Expr(.variable(environment.claims), type: environment.claims.type, position: at), selectionRead(key, at)]), type: .void, position: at)),
+            .expression(Expr(.builtin(.arrayAppend, [Expr(.variable(environment.claimChecks), type: environment.claimChecks.type, position: at), check]), type: .void, position: at)),
             .declare(savedContext, Expr(.variable(navigation.current), type: navigation.current.type, position: at)),
             .assign(target: Expr(.variable(navigation.current), type: navigation.current.type, position: at), value: presentedContext, position: at),
             .compoundAssign(.add, target: level(), value: selectionInteger(1, at), position: at),

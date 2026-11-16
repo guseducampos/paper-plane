@@ -5,6 +5,8 @@ import SwiftUI
 
 let apisRunningTheirActionWithoutAUser: Set<Int> = [803, 804]
 
+let apisListingTheirContentAsElements: Set<Int> = [239, 423, 425, 427, 429, 430, 431, 432]
+
 @MainActor
 func value_AccessibilityActionCategory(_ id: Int, _ tokens: RenderContext) -> AccessibilityActionCategory {
     switch id {

@@ -30,10 +30,6 @@ extension ViewNode {
         return .flag
     }
 
-    var presentationLayers: [ViewNode] {
-        views(1).flatMap { rows in rows.views(0).flatMap { $0.views(1) } }
-    }
-
     var layerArgumentsShownToTheUser: [ViewArgument?] {
         [argumentValue(2), argumentValue(4), argumentValue(5), argumentValue(6)]
     }
@@ -62,12 +58,10 @@ struct PresentationRoot: View {
     let tokens: RenderContext
 
     var body: some View {
-        NodeView(node: node.view(0), tokens: tokens)
-            .overlay {
-                ZStack {
-                    ChildViews(nodes: node.views(1), tokens: tokens)
-                }
-            }
+        ZStack {
+            NodeView(node: node.view(0), tokens: tokens)
+            ChildViews(nodes: node.views(1), tokens: tokens)
+        }
     }
 }
 
@@ -114,14 +108,14 @@ struct PresentationLayer: View {
             }
             .frame(minWidth: min(sheetMinimumWidth, width), maxWidth: width, maxHeight: height)
             .fixedSize()
-            .background(Color(nsColor: .windowBackgroundColor))
+            .background(.background)
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .shadow(radius: 12)
         case .alert, .confirmationDialog:
             dialog
                 .frame(width: min(dialogWidth, width))
                 .frame(maxHeight: height)
-                .background(Color(nsColor: .windowBackgroundColor))
+                .background(.background)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .shadow(radius: 12)
         }

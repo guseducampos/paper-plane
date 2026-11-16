@@ -275,3 +275,44 @@ func checkListSelectionClicks() async throws {
     #expect(live.session.takeOutput() == "selected 10\nselected 30\n")
     #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
+
+private let smallRootProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var peeking = true
+
+    var body: some View {
+        Button("Peek") { peeking = true }
+            .popover(isPresented: $peeking) {
+                VStack {
+                    Text("A card wider than the button that presents it")
+                    Button("Inside") { print("inside") }
+                }
+                .padding()
+            }
+            .onChange(of: peeking) { print("peeking \\(peeking)") }
+    }
+}
+"""
+
+@MainActor
+func checkPresentationCoversTheWholeProgram() async throws {
+    guard case .compiled(let compiled) = compileProgram(source: smallRootProgram), let live = LiveProgram(compiled, hostFrame: CGSize(width: 420, height: 320)) else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    #expect(await live.waitUntilIdle())
+    let bounds = live.contentBounds
+    let root = try #require(live.model.node)
+    let inside = try #require(action(labeled: "Inside", in: root))
+    let card = try #require(live.frame(ofControl: inside, isAction: true))
+    #expect(card.width > 20 && card.height > 10, "the card's button was squeezed to \(card)")
+    #expect(bounds.contains(CGPoint(x: card.midX, y: card.midY)), "the card's button at \(card) is outside the program at \(bounds)")
+    #expect(live.perform(.press(0), onControl: inside), "the card's button could not be clicked")
+    #expect(await live.waitUntilIdle())
+    live.click(at: CGPoint(x: bounds.minX + 4, y: bounds.maxY - 4))
+    #expect(await live.waitUntilIdle())
+    #expect(live.session.takeOutput() == "inside\npeeking false\n")
+    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+}

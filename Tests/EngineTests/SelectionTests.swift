@@ -1,6 +1,7 @@
 import Engine
 import EngineBytecode
 import EngineVM
+import Foundation
 import Testing
 
 private func selectionSession(_ body: String) -> ProgramSession? {
@@ -48,6 +49,18 @@ struct ContentView: View {
 }
 
 private let presentationLayerAPI = -32
+
+@Test func anAlertWithAnErrorNamesTheErrorAsTheReason() throws {
+    let source = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appending(path: "Conformance/Rejected/alert-with-an-error.swift"), encoding: .utf8)
+    guard case .rejected(let diagnostics) = compileProgram(source: source) else {
+        Issue.record("the alert with an error was not rejected")
+        return
+    }
+    let alert = try #require(diagnostics.first { $0.line == 12 })
+    #expect(alert.item.contains("error:"), "reason: \(alert.item)")
+    #expect(!alert.item.contains("deprecates"), "reason: \(alert.item)")
+}
 
 private func nodes(withAPI api: Int, in root: ViewNode) -> [ViewNode] {
     var found: [ViewNode] = []
@@ -347,6 +360,53 @@ struct PresentationSessionTests {
         let shown = layers(in: node)
         #expect(shown.count == 1)
         #expect(texts(in: shown[0]).contains("First sheet"))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func anOpenSheetKeepsItsLevelWhenAnEarlierPresentationAsksForIt() async throws {
+        let session = try #require(selectionSession("""
+        struct Editor: View {
+            @Binding var asking: Bool
+            @State private var count = 0
+
+            var body: some View {
+                VStack {
+                    Text("Count \\(count)")
+                    Button("Add") { count += 1 }
+                    Button("Ask") { asking = true }
+                }
+            }
+        }
+
+        struct ContentView: View {
+            @State private var asking = false
+            @State private var editing = false
+
+            var body: some View {
+                VStack {
+                    Text("Base").alert("Note", isPresented: $asking) { }
+                    Button("Edit") { editing = true }
+                        .sheet(isPresented: $editing, onDismiss: { print("sheet dismissed") }) { Editor(asking: $asking) }
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        node = try await press("Edit", in: session, after: node)
+        node = try await press("Add", in: session, after: node)
+        node = try await press("Ask", in: session, after: node)
+        let shown = layers(in: node)
+        #expect(shown.count == 1)
+        #expect(shown.first?.int(0) == 0, "the sheet was replaced by the alert")
+        #expect(texts(in: shown.first ?? node).contains("1"))
+        let presenters = nodes(withAPI: -31, in: node)
+        #expect(presenters.map { $0.bool(1) } == [false, true])
+        let closeSheet = try #require(shown.first).action(3)
+        node = try #require(rendered(await session.handle([.action(closeSheet)])))
+        let afterClose = layers(in: node)
+        #expect(afterClose.count == 1)
+        #expect(afterClose.first?.int(0) == 1, "the waiting alert did not show once the sheet closed")
+        #expect(session.takeOutput() == "")
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
