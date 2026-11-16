@@ -94,7 +94,9 @@ extension Resolver {
             let name = reference.baseName.text
             guard lookup(name) == nil else { return nil }
             if name == "Self" { return enclosingNominalType() }
-            return nominalType(named: name)
+            if let found = nominalType(named: name) { return found }
+            if name == "Calendar", let calendar = foundationDateType(named: name) { return calendar }
+            return nil
         }
         guard let member = syntax.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil, let base = member.base,
               let owner = try typeReference(base) else {

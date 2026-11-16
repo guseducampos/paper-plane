@@ -85,6 +85,7 @@ extension Resolver {
         default: break
         }
         if let type = nominalType(named: name) { return type }
+        if let type = foundationDateType(named: name) { return type }
         if name == "Self" {
             guard let owner = currentTypeContext() else {
                 throw failure(.unknownName, at: at, item: name, alternative: "use Self only inside a struct or enum")
@@ -122,7 +123,8 @@ let knownUnsupportedTypes: Set<String> = [
     "Float", "Float16", "Float32", "Float64", "CGFloat", "Character", "Substring",
     "Int8", "Int16", "Int32", "Int64", "UInt", "UInt8", "UInt16", "UInt32", "UInt64",
     "Range", "ClosedRange", "Any", "AnyObject", "Error", "Never",
-    "NumberFormatter", "DateFormatter", "Formatter", "NSString", "NSNumber", "NSAttributedString", "MeasurementFormatter",
+    "NumberFormatter", "DateFormatter", "ISO8601DateFormatter", "DateComponentsFormatter", "DateIntervalFormatter", "Formatter",
+    "Measurement", "Locale", "DateInterval", "NSString", "NSNumber", "NSAttributedString", "MeasurementFormatter",
     "ByteCountFormatter", "PersonNameComponentsFormatter", "ListFormatter", "RelativeDateTimeFormatter",
     "NSDictionary", "NSMutableDictionary", "NSSet", "NSMutableSet", "NSArray", "NSMutableArray",
 ]
@@ -133,7 +135,12 @@ func unsupportedTypeAlternative(_ name: String) -> String? {
     switch name {
     case "Character", "Substring": "use String, converting with String(...)"
     case "Range", "ClosedRange": "let the range's type be inferred, as in let hours = 0..<24"
-    case "NumberFormatter", "DateFormatter", "Formatter", "NSString", "NSNumber", "NSAttributedString", "MeasurementFormatter",
+    case "DateFormatter", "ISO8601DateFormatter", "DateComponentsFormatter", "DateIntervalFormatter":
+        "use date.formatted(...), as in date.formatted(date: .abbreviated, time: .shortened) or date.formatted(.iso8601)"
+    case "Measurement": "keep the number in a Double and format it with formatted()"
+    case "Locale": "format with the host's locale, which formatted() uses"
+    case "DateInterval": "keep the start and end as two Dates"
+    case "NumberFormatter", "Formatter", "NSString", "NSNumber", "NSAttributedString", "MeasurementFormatter",
          "ByteCountFormatter", "PersonNameComponentsFormatter", "ListFormatter", "RelativeDateTimeFormatter":
         "use value.formatted(...) or String(format:)"
     case _ where foundationCollectionTypes.contains(name): "use Swift's Dictionary, Set or Array"

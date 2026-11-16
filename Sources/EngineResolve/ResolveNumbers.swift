@@ -178,6 +178,9 @@ extension Resolver {
         let value = try expression(valueSyntax)
         solver.applyLiteralDefaults(from: start)
         let type = solver.shallow(value.type)
+        if type == .date {
+            return (formatIndex - 1, formatIndex, try formattedWithStyle(base: value, arguments[formatIndex].expression, at: at))
+        }
         guard type == .int || type == .double else {
             if solver.isPoisoned(value.type) { throw ResolveAbort() }
             throw failure(.unsupportedType, at: at, item: "format: for \(solver.describe(type))", alternative: "format an Int or a Double")

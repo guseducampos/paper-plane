@@ -15,6 +15,11 @@ extension Resolver {
             checkSetEquality(comparison, lhs, rhs, element: element, operatorName: operatorName, at: position)
             return
         }
+        if case .structure(let structure) = type, let foundationDates,
+           [foundationDates.calendar, foundationDates.timeZone, foundationDates.components].contains(where: { $0 === structure }) {
+            report(.unsupportedType, at: position, item: "'\(operatorName)' on \(structure.name)", alternative: "compare the parts you need, such as the time zone's identifier")
+            return
+        }
         if case .sequence(let kind, _) = type, [.dictionary, .dictionaryKeys, .dictionaryValues].contains(kind) {
             report(.unsupportedType, at: position, item: "'\(operatorName)' on \(solver.describe(type))", alternative: "compare the counts and the value for each key")
             return
@@ -61,7 +66,7 @@ extension Resolver {
 
     private func prepareEquality(of type: TypeRef, operatorName: String, visited: inout Set<ObjectIdentifier>) throws(EqualityProblem) {
         switch solver.shallow(type) {
-        case .int, .double, .bool, .string, .uuid, .substring, .character:
+        case .int, .double, .bool, .string, .uuid, .substring, .character, .date:
             return
         case .optional(let wrapped):
             try prepareEquality(of: wrapped, operatorName: operatorName, visited: &visited)

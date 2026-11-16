@@ -29,6 +29,7 @@ flowchart TD
 | `Rendered/Navigation/` | As `Rendered/`. The engine draws these with its navigation bar hidden, because a `swiftc` build's borderless test window shows no navigation chrome; everything below the bar is compared, the same for every interactive program |
 | `Rendered/Pickers/`, `Rendered/Lists/` | As `Rendered/`: `Picker`, `List(selection:)`, with one selected row or a `Set` of them, and `TabView(selection:)` are SwiftUI's own in both builds, over tags of every supported selection type |
 | `Rendered/Collections/` | As `Rendered/`: views built from sets and dictionaries, which show only order-independent results |
+| `Rendered/Dates/` | As `Rendered/`: date pickers in every macOS style, `Text(_:style:)` with `.date` and `.time`, `Text(_:format:)` and formatted dates, all from fixed dates. A rendered or interactive program that reads the clock, through `Date()`, `.now`, `timeIntervalSinceNow`, `isDateInToday` and its siblings, a relative format or a ticking text style, fails with a message asking for a fixed date, because its cached `swiftc` image would be stale |
 | `Rendered/Presentations/` | As `Rendered/`, with every presentation closed: a `swiftc` build's open sheet or alert is a window of its own, which a snapshot does not hold |
 | `Interactive/` | After each step in `interactions.json`, images are byte-identical, a toggle or typing step reached its value in the engine, and at the end output matches, nothing leaks, and the view has changed. When an image differs, both are saved in `.build/rendered-failures/` |
 | `Rejected/` | The engine refuses it with the expected code and line, and prints nothing |
@@ -53,7 +54,7 @@ To compare any behavior with `swiftc`, add a file and run the suite. Do not run 
 
 ## Details
 
-- **Cache:** binaries are keyed by a SHA-256 of the source, flavor and `swiftc --version`, and each binary's output and image are kept per build of the operating system, because rendered images come from the system's SwiftUI. A warm run takes seconds.
+- **Cache:** binaries are keyed by a SHA-256 of the source, flavor and `swiftc --version`, and each binary's output and image are kept per build of the operating system, time zone and locale, because rendered images come from the system's SwiftUI and dates format by zone and locale. A warm run takes seconds.
 - **Trap output:** a trapping binary loses buffered stdout, so trapping programs are compiled with unbuffered stdout. The program files stay clean.
 - **Rejection verdict:** judged with `-emit-sil`, because `-typecheck` misses missing-return errors.
 - **Concurrency:** `max(2, min(cores, 8))` `swiftc` processes run at once.
@@ -63,4 +64,5 @@ To compare any behavior with `swiftc`, add a file and run the suite. Do not run 
 - `ConformanceTests.swift`: the harness. Programs live in `Conformance/` at the repo root.
 - `NavigationLiveTests.swift`: the live tests of a crowded navigation bar, of switching tabs, and of typing into the search field, which also checks that a program with tabs, a title, a search field and a pushed screen leaves the host window's title and toolbar empty.
 - `SelectionLiveTests.swift`: the live tests that click a segment and a radio button of a `Picker`, rows of a `List` selecting one row or a `Set` of rows, and that open and close a sheet, an alert, a confirmation dialog and a popover through their buttons and the dimmed layer, and check the output SwiftUI's documented semantics give, a sheet's state starting fresh, the host window staying without a sheet, a child window, a title or a toolbar, and a popover presented from a small root view covering the whole frame a host gives the program.
+- `DateLiveTests.swift`: the live tests that click date pickers in every style and check that only their own overlay panel opens and closes again, that a date written to the picker's binding reaches the program, and that timer, relative and offset date texts tick without stalling the main thread.
 - `UIPerformanceTests.swift`: the UI budgets and their check, the timing parser, a check that `dui` records the installed SDK, and tests of how the bridge shares unchanged subtrees, notifies and redraws.

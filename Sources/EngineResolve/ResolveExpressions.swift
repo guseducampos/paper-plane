@@ -324,6 +324,9 @@ extension Resolver {
         guard let baseSyntax = node.base else {
             return try implicitMember(name, arguments: nil, expected: expected, at: at)
         }
+        if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, let value = try foundationStaticMember(typeName, name, at: at) {
+            return value
+        }
         if let owner = try typeReference(baseSyntax) {
             if let read = try staticPropertyRead(name, of: owner, at: at) {
                 return read
@@ -391,6 +394,12 @@ extension Resolver {
     }
 
     func valueMember(_ name: String, base: Expr, at: Int32) throws -> Expr {
+        if isTimeZone(base.type) {
+            return try timeZoneMember(name, base: base, at: at)
+        }
+        if isCalendar(base.type), name != "timeZone" {
+            throw failure(.unsupportedMember, at: at, item: "Calendar.\(name)", alternative: calendarAlternative)
+        }
         switch solver.shallow(base.type) {
         case .structure(let structure):
             if let index = structure.fields.firstIndex(where: { $0.name == name }) {
@@ -440,6 +449,8 @@ extension Resolver {
             return try numberMember(name, base: base, at: at)
         case .sequence(let kind, let element):
             return try sequenceMember(name, kind: kind, base: base, element: element, at: at)
+        case .date:
+            return try dateMember(name, base: base, at: at)
         case .range(let closed):
             return try rangeMember(name, closed: closed, base: base, at: at)
         case .uuid:
@@ -473,6 +484,9 @@ extension Resolver {
         }
         if case .stateBox(let wrapped) = type, name == "constant" {
             return try constantBinding(arguments, wrapped: wrapped, at: at)
+        }
+        if arguments == nil, let value = try foundationImplicitMember(name, type: type, at: at) {
+            return value
         }
         if let value = try staticImplicitMember(name, arguments: arguments, type: type, at: at) {
             return value
@@ -585,6 +599,9 @@ extension Resolver {
         let operators: [String: ArithmeticOperator] = ["+": .add, "-": .subtract, "*": .multiply, "/": .divide, "%": .remainder]
         let hint = expected.flatMap { solver.isUnresolved($0) ? nil : $0 }
         let lhs = try resolveFolded(left, expected: hint)
+        if solver.shallow(lhs.type) == .date {
+            return try dateArithmetic(name, left: lhs, right: try resolveFolded(right, expected: .double), at: at)
+        }
         let rhs = try resolveFolded(right, expected: lhs.type)
         if !solver.unify(lhs.type, rhs.type) {
             if solver.isPoisoned(lhs.type) || solver.isPoisoned(rhs.type) { throw ResolveAbort() }

@@ -418,6 +418,7 @@ extension FunctionEmitter {
     private func viewArgumentKind(of type: TypeRef) -> ViewArgumentKind {
         switch resolved(type) {
         case .double: .double
+        case .date: .date
         case .int: .int
         case .bool: .bool
         case .string: .string
@@ -427,6 +428,7 @@ extension FunctionEmitter {
         case .stateBox(let value) where resolved(value) == .string: .stringBinding
         case .stateBox(let value) where resolved(value) == .int: .intBinding
         case .stateBox(let value) where resolved(value) == .double: .doubleBinding
+        case .stateBox(let value) where resolved(value) == .date: .dateBinding
         default: .view
         }
     }
@@ -640,7 +642,7 @@ extension FunctionEmitter {
             } else {
                 emitOp(.moveRaw, target, matched)
             }
-        case .double:
+        case .double, .date:
             emitNumericComparison(name, lhs.raw, rhs.raw, into: target, equal: .eqDouble, notEqual: .neDouble, less: .ltDouble, lessOrEqual: .leDouble)
         case .string, .substring, .character:
             emitStringComparison(name, lhs.ref, rhs.ref, into: target)

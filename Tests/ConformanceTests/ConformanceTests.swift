@@ -68,7 +68,7 @@ enum ConformanceLayout {
     static let areas = [
         "literals", "arithmetic", "control-flow", "functions", "closures", "structs",
         "enums", "arrays", "optionals", "strings", "value-semantics", "uuid", "equality", "key-paths", "nested-types",
-        "numbers", "ranges", "sets", "dictionaries",
+        "numbers", "ranges", "sets", "dictionaries", "dates",
     ]
 
     static let repositoryRoot: URL = URL(fileURLWithPath: #filePath)
@@ -207,10 +207,32 @@ struct NativeRun: Sendable {
     let exit: ProgramExit
 }
 
+struct ClockReading: Error, CustomStringConvertible {
+    let spelling: String
+
+    static let spellings = [
+        "Date()", "Date.now", ".now", "timeIntervalSinceNow", "isDateInToday", "isDateInYesterday", "isDateInTomorrow", ".relative",
+        "style: .timer", "style: .offset",
+    ]
+
+    var description: String {
+        "the program reads the clock through \(spelling), so its output changes from run to run and a cached swiftc result would be stale; use a fixed date, as in Date(timeIntervalSince1970: 1_700_000_000), and cover the clock with a live engine test"
+    }
+
+    static func refuse(_ source: String) throws {
+        if let spelling = spellings.first(where: { source.contains($0) }) {
+            throw ClockReading(spelling: spelling)
+        }
+    }
+}
+
 enum NativeRuns {
     private static let outputName = "stdout"
     private static let systemBuild: String = {
-        let digest = SHA256.hash(data: Data(ProcessInfo.processInfo.operatingSystemVersionString.utf8))
+        let environment = [
+            ProcessInfo.processInfo.operatingSystemVersionString, TimeZone.current.identifier, Locale.current.identifier,
+        ].joined(separator: "\n")
+        let digest = SHA256.hash(data: Data(environment.utf8))
         return digest.prefix(8).map { String(format: "%02x", $0) }.joined()
     }()
 
@@ -674,10 +696,19 @@ func frameworkLogLinesAreDropped() {
     #expect(withoutFrameworkLogs(Data("x\n".utf8)) == Data("x\n".utf8))
 }
 
+@Test("Programs that read the clock are refused where a cached result would be compared")
+func programsThatReadTheClockAreRefused() {
+    #expect(throws: ClockReading.self) { try ClockReading.refuse("let now = Date()") }
+    #expect(throws: ClockReading.self) { try ClockReading.refuse("Text(start, style: .timer)") }
+    #expect(throws: ClockReading.self) { try ClockReading.refuse("Entry(date: .now)") }
+    #expect(throws: Never.self) { try ClockReading.refuse("let start = Date(timeIntervalSince1970: 1_700_000_000)") }
+}
+
 @MainActor
 @Test("Rendered program matches swiftc pixel for pixel", arguments: ConformanceLayout.renderedPrograms)
 func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
     let source = try program.source()
+    try ClockReading.refuse(source)
     let binary = try await NativeCompiler.compiledRenderer(source: source)
     let native = try await NativeRuns.result(of: binary, writing: "image.png")
     #expect(native.exit == .exited(0), "swiftc build ended with \(native.exit)")
@@ -909,6 +940,21 @@ private let nestedPickers: [String] = ["radioGroup", "segmented", "menu", "inlin
         + String(repeating: " }", count: maximumNavigationNesting),
     "Picker(\"p\", selection: $n) { ForEach(0..<500) { row in Text(\"row \\(row)\") } }.pickerStyle(.radioGroup)",
     "Picker(\"p\", selection: $n) { ForEach(0..<500) { row in Text(\"row \\(row)\") } }.pickerStyle(.segmented).frame(width: 1e9)",
+] + extremeDateViews
+
+private let farFuture = "Date(timeIntervalSince1970: 999_999_999_999)"
+private let farPast = "Date(timeIntervalSince1970: -990_000_000_000)"
+private let extremeDateViews: [String] = ["compact", "field", "stepperField", "graphical"].flatMap { style in
+    [
+        "DatePicker(\"d\", selection: .constant(\(farFuture))).datePickerStyle(.\(style))",
+        "DatePicker(\"d\", selection: .constant(\(farPast)), in: \(farPast)...\(farFuture)).datePickerStyle(.\(style))",
+        "DatePicker(\"d\", selection: .constant(\(farFuture)), in: \(farFuture)...\(farFuture), displayedComponents: .hourAndMinute).datePickerStyle(.\(style))",
+    ]
+} + ["time", "date", "relative", "offset", "timer"].flatMap { style in
+    ["Text(\(farFuture), style: .\(style))", "Text(\(farPast), style: .\(style))"]
+} + [
+    "Text(\(farFuture), format: .dateTime.year().month().day().hour().minute())",
+    "Text(\(farPast).formatted(date: .complete, time: .complete))",
 ]
 
 @MainActor
@@ -1083,6 +1129,16 @@ struct LiveWindowTests {
         try await checkListOfSeveralRowsClicks()
     }
 
+    @Test("A date picker writes its date and leaves the host window alone")
+    func aDatePickerStaysInsideTheProgram() async throws {
+        try await checkDatePickerStaysInsideTheProgram()
+    }
+
+    @Test("Timer, relative and offset date texts tick without blocking the main thread")
+    func liveDateTextsTick() async throws {
+        try await checkLiveDateTextsTickWithoutBlockingTheMainThread()
+    }
+
     @Test("A field cleared in the same batch as typing shows the cleared value")
     func aFieldClearedInTheSameBatchShowsTheClearedValue() async throws {
         try await checkFieldClearedInTheSameBatch()
@@ -1113,6 +1169,7 @@ struct LiveWindowTests {
 @MainActor
 func checkInteractiveProgram(_ interaction: Interaction) async throws {
     let source = try String(contentsOf: interaction.url, encoding: .utf8)
+    try ClockReading.refuse(source)
     let binary = try await NativeCompiler.compiledInteractive(source: source, steps: interaction.steps)
     let native = try await NativeRuns.result(of: binary, writing: nil)
     let directory = native.directory

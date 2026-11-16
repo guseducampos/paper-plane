@@ -358,7 +358,7 @@ extension Resolver {
     private func isEquatableStorage(_ type: TypeRef, hashable: Bool) -> Bool {
         if solver.isPoisoned(type) { return true }
         switch solver.shallow(type) {
-        case .int, .double, .bool, .string, .uuid:
+        case .int, .double, .bool, .string, .uuid, .date:
             return true
         case .swiftUIValue(let name):
             return hashableSwiftUIValues.contains(name)

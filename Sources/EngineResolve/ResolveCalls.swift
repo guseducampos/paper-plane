@@ -114,6 +114,9 @@ extension Resolver {
         case nil:
             break
         }
+        if globalFunctions[name] == nil, let call = try foundationDateCall(name, callArguments, expected: expected, at: at) {
+            return call
+        }
         if let overloads = globalFunctions[name] {
             let function = try selectOverload(overloads, callArguments, name: name, at: at)
             return Expr(.call(function, try applied(function, callArguments, at: at)), type: function.result, position: at)
@@ -342,6 +345,9 @@ extension Resolver {
             }
             throw failure(.unsupportedMember, at: at, item: "static member \(typeName(of: owner)).\(name)")
         }
+        if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, isFoundationDateName(typeName) {
+            throw failure(.unsupportedMember, at: at, item: "static method \(typeName).\(name)", alternative: typeName == dateTypeName ? "use Date() or Date(timeIntervalSince1970:)" : calendarAlternative)
+        }
         if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, lookup(typeName) == nil {
             if let call = try numberTypeStaticCall(typeName, name, callArguments, at: at) {
                 return call
@@ -364,6 +370,15 @@ extension Resolver {
     }
 
     private func methodCall(_ name: String, base: Expr, node: MemberAccessExprSyntax, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        if solver.shallow(base.type) == .date {
+            return try dateMethod(name, base: base, callArguments, at: at)
+        }
+        if isCalendar(base.type) {
+            return try calendarMethod(name, calendar: base, callArguments, at: at)
+        }
+        if isTimeZone(base.type) {
+            throw failure(.unsupportedMember, at: at, item: "TimeZone.\(name)", alternative: "read identifier")
+        }
         if let enumerated = enumeratedPairs(base) {
             guard enumeratedSequenceMethods.contains(name) else {
                 throw failure(.unsupportedMember, at: at, item: "\(name) on enumerated()", alternative: "wrap it in Array(...) first")

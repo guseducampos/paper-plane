@@ -125,6 +125,7 @@ final class ModuleCompiler {
         case .bool: .bool
         case .string, .substring, .character: .string
         case .uuid: .uuid
+        case .date: .date
         case .array(let element), .sequence(.arraySlice, let element), .sequence(.set, let element), .sequence(.dictionaryKeys, let element),
              .sequence(.dictionaryValues, let element):
             .array(valueDescriptor(for: element))

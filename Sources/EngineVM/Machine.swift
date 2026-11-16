@@ -24,6 +24,7 @@ public enum MachineStatus: Sendable, Equatable {
 }
 
 private let maximumViewNumber = 1e9
+private let maximumViewDateSeconds = 1e12
 private let maximumViewDepth = 130
 private let maximumViewNodes = 20_000
 
@@ -393,6 +394,9 @@ public final class Machine {
             if isChecked, kind == .int, Double(raw[nextRaw]).magnitude > maximumViewNumber {
                 isValid = false
             }
+            if kind == .date, !(abs(value) <= maximumViewDateSeconds) {
+                isValid = false
+            }
             nextRaw += 1
         }
         let rawCount = kinds.reduce(0) { $0 + (isRawViewArgument($1) ? 1 : 0) }
@@ -482,24 +486,24 @@ public final class Machine {
     }
 
     private func isRawViewArgument(_ kind: ViewArgumentKind?) -> Bool {
-        kind == .double || kind == .int || kind == .bool
+        kind == .double || kind == .int || kind == .bool || kind == .date
     }
 
     private func isRefViewArgument(_ kind: ViewArgumentKind?) -> Bool {
         kind == .string || kind == .view || kind == .views || kind == .action || kind == .boolBinding || kind == .stringBinding
-            || kind == .intBinding || kind == .doubleBinding
+            || kind == .intBinding || kind == .doubleBinding || kind == .dateBinding
     }
 
     private func viewArgument(_ kind: ViewArgumentKind, raw value: Int) -> ViewArgument {
         switch kind {
-        case .double: .double(Double(bitPattern: UInt64(bitPattern: Int64(value))))
+        case .double, .date: .double(Double(bitPattern: UInt64(bitPattern: Int64(value))))
         case .bool: .bool(value != 0)
         default: .int(value)
         }
     }
 
     private func isBindingViewArgument(_ kind: ViewArgumentKind) -> Bool {
-        kind == .boolBinding || kind == .stringBinding || kind == .intBinding || kind == .doubleBinding
+        kind == .boolBinding || kind == .stringBinding || kind == .intBinding || kind == .doubleBinding || kind == .dateBinding
     }
 
     private func bindingPlace(_ position: Int) -> UInt64 {
@@ -526,6 +530,10 @@ public final class Machine {
         case .intBinding:
             guard Double(value).magnitude <= maximumViewNumber else { return viewTreeFailure(.invalidViewArgument) }
             return .intBinding(id, value)
+        case .dateBinding:
+            let seconds = Double(bitPattern: UInt64(bitPattern: Int64(value)))
+            guard abs(seconds) <= maximumViewDateSeconds else { return viewTreeFailure(.invalidViewArgument) }
+            return .doubleBinding(id, seconds)
         default:
             let number = Double(bitPattern: UInt64(bitPattern: Int64(value)))
             guard abs(number) <= maximumViewNumber else { return viewTreeFailure(.invalidViewArgument) }
@@ -1428,6 +1436,8 @@ func appendDescription(
         text += debug ? stringValue(refs.pointee).debugDescription : stringValue(refs.pointee)
     case .uuid:
         text += uuidString(high: raw.pointee, low: raw[1])
+    case .date:
+        text += dateDescription(double(raw.pointee))
     case .optional(let wrapped):
         if raw.pointee == 0 {
             text += "nil"

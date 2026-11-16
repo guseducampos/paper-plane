@@ -387,6 +387,8 @@ extension Resolver {
                 throw failure(.unsupportedSyntax, at: at, item: "interpolation of \(solver.describe(part.type)) in a view")
             case .view, .function, .void, .stateBox, .variable, .sequence, .range:
                 throw failure(.unsupportedSyntax, at: at, item: "interpolation of \(solver.describe(part.type)) in a view", alternative: "use String(value)")
+            case .date:
+                throw failure(.unsupportedSyntax, at: at, item: "interpolation of a Date in a view", alternative: "interpolate date.formatted(...), or write Text(date, style: .date)")
             case .bool, .uuid, .array, .optional, .structure, .enumeration, .substring, .character:
                 let described = Expr(.interpolation([part]), type: .string, position: part.position)
                 return Expr(.view(api: stringPartAPI, arguments: [described]), type: .view, position: at)

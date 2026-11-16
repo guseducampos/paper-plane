@@ -189,6 +189,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case zeroStride
     case containersNestedTooDeeply
     case duplicateKeys
+    case invalidDate
 
     public var message: String {
         switch self {
@@ -214,6 +215,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .removeTooMany: "Can't remove more items from a collection than it contains"
         case .zeroStride: "Stride size must not be zero"
         case .duplicateKeys: "Dictionary literal contains duplicate keys"
+        case .invalidDate: "date or date components out of the range the engine passes to Foundation"
         case .containersNestedTooDeeply: "navigation stacks, split views, tab views, pickers or presentations are nested more than \(maximumCostlyContainerNesting) deep"
         }
     }

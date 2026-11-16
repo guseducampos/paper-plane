@@ -63,6 +63,36 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case arrayMoveFromOffsets
     case trapDuplicateKeys
     case findElement
+    case dateNow
+    case dateSince1970
+    case dateSinceNow
+    case dateDistantPast
+    case dateDistantFuture
+    case dateIntervalSince1970
+    case dateIntervalSinceNow
+    case dateIntervalSince
+    case dateAdding
+    case dateDescription
+    case timeZoneNamed
+    case timeZoneFromOffset
+    case timeZoneIdentifier
+    case calendarByAdding
+    case calendarStartOfDay
+    case calendarIsDateIn
+    case calendarIsSameDay
+    case calendarIsEqualTo
+    case calendarComponent
+    case calendarComponentsOf
+    case calendarComponentsBetween
+    case calendarDateFromComponents
+    case calendarByAddingComponents
+    case dateFormatted
+    case dateFormattedStyles
+    case dateFormattedFields
+    case dateFormattedRelative
+    case dateFormattedISO8601
+    case checkDateRange
+    case dateRowKey
 }
 
 extension LibraryFunction {

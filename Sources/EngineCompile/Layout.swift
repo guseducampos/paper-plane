@@ -51,7 +51,7 @@ final class LayoutTable {
 
     private func unboundedLayout(of type: TypeRef) -> Layout {
         switch program.resolved(type) {
-        case .int, .double, .bool:
+        case .int, .double, .bool, .date:
             .rawSlot
         case .uuid:
             Layout(raw: 2, ref: 0)

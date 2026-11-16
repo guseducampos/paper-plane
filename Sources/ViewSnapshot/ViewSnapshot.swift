@@ -428,6 +428,14 @@ public final class LiveSnapshot {
         window.attachedSheet != nil || !(window.childWindows ?? []).isEmpty
     }
 
+    public var windowHasSheet: Bool {
+        window.attachedSheet != nil
+    }
+
+    public var childWindowClassNames: [String] {
+        (window.childWindows ?? []).map { String(describing: type(of: $0)) }
+    }
+
     public func click(at point: CGPoint) {
         settle()
         click(at: point, count: 1)

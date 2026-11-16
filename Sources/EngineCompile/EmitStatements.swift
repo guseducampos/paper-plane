@@ -544,7 +544,7 @@ extension FunctionEmitter {
 
     func emitEquality(type: TypeRef, left: Slots, right: Slots, into result: Int) {
         switch module.resolved.resolved(type) {
-        case .double:
+        case .double, .date:
             emitOp(.eqDouble, result, left.raw, right.raw)
         case .string, .substring, .character:
             emitOp(.stringEqual, result, left.ref, right.ref)

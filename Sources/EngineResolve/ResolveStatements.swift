@@ -228,6 +228,10 @@ extension Resolver {
         guard let arithmetic = compoundOperators[operatorName] else {
             throw failure(.unsupportedSyntax, at: at, item: "operator \(operatorName)")
         }
+        if solver.shallow(place.type) == .date {
+            let seconds = try resolveFolded(value, expected: .double)
+            return .assign(target: place, value: try dateArithmetic(String(operatorName.dropLast()), left: place, right: seconds, at: at), position: at)
+        }
         let source = try resolveFolded(value, expected: place.type)
         let converted = try coerceResolved(source, to: place.type, at: value.position(using: self))
         let name = String(operatorName.dropLast())

@@ -257,6 +257,9 @@ extension Machine {
             leaf.raw?.pointee = number
         case (.doubleBinding, .double(let number)):
             leaf.raw?.pointee = Int(Int64(bitPattern: number.bitPattern))
+        case (.dateBinding, .double(let seconds)):
+            guard abs(seconds) <= 1e12 else { return .ignored }
+            leaf.raw?.pointee = Int(Int64(bitPattern: seconds.bitPattern))
         case (.stringBinding, .string(let text)):
             guard let slot = leaf.refs else { return .ignored }
             let string = heap.makeString(text)
@@ -271,7 +274,7 @@ extension Machine {
 
     private static func matches(_ kind: ViewArgumentKind, _ value: ViewArgument) -> Bool {
         switch (kind, value) {
-        case (.boolBinding, .bool), (.intBinding, .int), (.doubleBinding, .double), (.stringBinding, .string): true
+        case (.boolBinding, .bool), (.intBinding, .int), (.doubleBinding, .double), (.dateBinding, .double), (.stringBinding, .string): true
         default: false
         }
     }

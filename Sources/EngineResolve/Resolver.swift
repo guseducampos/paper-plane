@@ -187,6 +187,7 @@ final class Resolver {
     var tupleResultStructures: [String: StructDecl] = [:]
     var tupleStructureIDs: Set<ObjectIdentifier> = []
     var dictionaryReads: [ObjectIdentifier: DictionaryRead] = [:]
+    var foundationDates: FoundationDateTypes?
     var pairStructureIDs: Set<ObjectIdentifier> = []
     var enumeratedSequences: [ObjectIdentifier: StructDecl] = [:]
     var enumeratedSequenceIDs: Set<ObjectIdentifier> = []
@@ -478,7 +479,7 @@ final class Resolver {
             }
         case .comparable(let type, let name, let position):
             let resolved = solver.shallow(type)
-            let isValid = resolved == .int || resolved == .double || resolved == .string || resolved == .substring || resolved == .character
+            let isValid = resolved == .int || resolved == .double || resolved == .string || resolved == .substring || resolved == .character || resolved == .date
             if resolved == .uuid {
                 report(.unsupportedMember, at: position, item: "'\(name)' on UUID", alternative: "compare uuidString values, which order the same way")
             } else if !isValid && !solver.isPoisoned(type) {
@@ -602,7 +603,7 @@ final class Resolver {
 
     private func isDescribable(_ type: TypeRef) -> Bool {
         switch solver.shallow(type) {
-        case .int, .double, .bool, .string, .uuid, .substring, .character: true
+        case .int, .double, .bool, .string, .uuid, .substring, .character, .date: true
         case .array(let element), .sequence(.arraySlice, let element), .sequence(.set, let element), .sequence(.dictionaryKeys, let element),
              .sequence(.dictionaryValues, let element):
             isDescribable(element)

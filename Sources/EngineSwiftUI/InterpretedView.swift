@@ -102,6 +102,21 @@ struct RenderContext: Equatable {
         )
     }
 
+    func dateBinding(_ node: ViewNode, _ index: Int) -> Binding<Date>? {
+        guard let (id, value) = node.doubleBinding(index) else { return nil }
+        let write = write
+        let pendingValue = pendingValue
+        return Binding(
+            get: {
+                MainActor.assumeIsolated {
+                    if case .double(let pending)? = pendingValue(id) { return Date(timeIntervalSinceReferenceDate: pending) }
+                    return Date(timeIntervalSinceReferenceDate: value)
+                }
+            },
+            set: { newValue in MainActor.assumeIsolated { write(id, .double(newValue.timeIntervalSinceReferenceDate)) } }
+        )
+    }
+
     func doubleBinding(_ node: ViewNode, _ index: Int) -> Binding<Double>? {
         guard let (id, value) = node.doubleBinding(index) else { return nil }
         let write = write
@@ -461,6 +476,10 @@ struct SpecialView: View {
             PickerContainer(node: node, tokens: tokens)
         } else if node.api == formattedFieldAPI {
             tokens.control(AnyView(FormattedField(node: node, tokens: tokens)), node)
+        } else if node.api == datePickerAPI {
+            tokens.control(AnyView(DatePickerView(node: node, tokens: tokens)), node)
+        } else if node.api == dateTextAPI {
+            DateText(node: node)
         } else if node.api == computedBindingAPI {
             renderView(node.view(0), tokens.committing(node))
         } else if node.api == listEditingAPI {

@@ -4,7 +4,7 @@ import SwiftSyntax
 
 let setTypeName = "Set"
 let dictionaryTypeName = "Dictionary"
-let hashableKeyTypes = "an Int, a Double, a String, a Bool, a UUID, an enum without payloads, or a struct or enum that declares Hashable without its own =="
+let hashableKeyTypes = "an Int, a Double, a String, a Bool, a UUID, a Date, an enum without payloads, or a struct or enum that declares Hashable without its own =="
 
 extension Resolver {
     func isSetName(_ name: String) -> Bool {
@@ -78,7 +78,7 @@ extension Resolver {
 
     func isHashableKey(_ type: TypeRef) -> Bool {
         switch solver.shallow(type) {
-        case .int, .double, .string, .bool, .uuid:
+        case .int, .double, .string, .bool, .uuid, .date:
             return true
         case .enumeration(let enumeration) where !enumeration.hasPayloads:
             return true
@@ -130,7 +130,7 @@ extension Resolver {
         switch solver.shallow(type) {
         case .int, .bool: 0
         case .enumeration(let enumeration) where !enumeration.hasPayloads: 0
-        case .double: 1
+        case .double, .date: 1
         case .string: 2
         case .uuid: 3
         default: nil

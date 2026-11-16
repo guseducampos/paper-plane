@@ -89,6 +89,7 @@ extension Resolver {
         case .int: .number
         case .string: .text
         case .uuid: .uuid
+        case .date: .date
         case .enumeration(let enumeration) where !enumeration.hasPayloads && caseIndexFunctions[ObjectIdentifier(enumeration)] != nil: .caseIndex(enumeration)
         default: nil
         }
@@ -100,6 +101,8 @@ extension Resolver {
             return id
         case .uuid?:
             return Expr(.builtin(.uuidString, [id]), type: .string, position: id.position)
+        case .date?:
+            return library(.dateRowKey, [id], .int, at: id.position)
         case .caseIndex(let enumeration)?:
             guard let index = caseIndex(of: id, in: enumeration) else { throw ResolveAbort() }
             return index
@@ -110,7 +113,7 @@ extension Resolver {
     }
 
     var supportedIdentityTypes: String {
-        "Int, String, UUID or an enum without payloads"
+        "Int, String, UUID, Date or an enum without payloads"
     }
 
     func isStateDeclaration(_ node: VariableDeclSyntax) -> Bool {
@@ -402,5 +405,6 @@ enum IdentityKind {
     case number
     case text
     case uuid
+    case date
     case caseIndex(EnumDecl)
 }

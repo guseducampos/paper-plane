@@ -1023,5 +1023,16 @@
       0,
       1
     ]
+  },
+  {
+    "file": "date-state-moves-by-days.swift",
+    "steps": [
+      1,
+      0,
+      1,
+      0,
+      0,
+      1
+    ]
   }
 ]

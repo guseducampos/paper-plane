@@ -7,7 +7,7 @@ The contract between the compiler and the VM. It defines what a compiled program
 - `Opcode` and `Instruction`: the instruction set.
 - `FunctionCode`: one compiled function.
 - `Program`: everything needed to run, with no reference to source or syntax, including `rootSetup`, `rootView` and `actionInvoker`, the functions a host calls to set up the root view once, build it, and run an action.
-- `ViewLayout`: the API number and argument kinds of a `makeView` instruction.
+- `ViewLayout`: the API number and argument kinds of a `makeView` instruction. A `date` argument is a raw `Double` of seconds since the reference date, and a `dateBinding` a binding to one; the VM hands both to the bridge as doubles after checking them against ±1e12 seconds, instead of the ±1e9 every other view number gets, so dates after 2032 can be shown.
 - `CaptureLayout`: which registers a closure copies when it is created.
 - `ValueDescriptor`: how to print a value, used by `print` and string interpolation.
 - `TrapReason`: every way a running program can stop abnormally.
@@ -37,7 +37,7 @@ Operands index one of two register banks, chosen by the opcode:
 
 | Bank | Holds |
 |---|---|
-| Raw | `Int`, `Double` bits, `Bool`, optional and enum tags, the two 64-bit halves of a `UUID` |
+| Raw | `Int`, `Double` bits, `Bool`, a `Date`'s seconds since the reference date, optional and enum tags, the two 64-bit halves of a `UUID` |
 | Reference | Strings, arrays, closures, boxes for captured variables, views |
 
 `Instruction` is `@frozen` with `@inlinable` accessors, so the VM's dispatch loop has no call overhead across modules.

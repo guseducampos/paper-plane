@@ -12,6 +12,7 @@ public indirect enum TypeRef: Hashable {
     case bool
     case string
     case uuid
+    case date
     case void
     case array(TypeRef)
     case optional(TypeRef)

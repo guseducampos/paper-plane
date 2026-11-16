@@ -72,6 +72,14 @@ public final class LiveProgram {
         live.windowHasSheetOrChild
     }
 
+    public var windowHasSheet: Bool {
+        live.windowHasSheet
+    }
+
+    public var childWindowClassNames: [String] {
+        live.childWindowClassNames
+    }
+
     public var firstFrame: Duration {
         build + live.firstDraw
     }

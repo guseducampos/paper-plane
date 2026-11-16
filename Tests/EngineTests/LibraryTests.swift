@@ -1,5 +1,6 @@
 import Engine
 import EngineVM
+import Foundation
 import Testing
 
 private let hostileFormats = [
@@ -143,4 +144,61 @@ func growingSetsAndDictionariesStopAtTheMemoryLimit(_ statements: String) {
         return
     }
     #expect(trap.reason == "Dictionary literal contains duplicate keys")
+}
+
+@Test func theClockReadsTheHostsTime() {
+    let source = """
+    import SwiftUI
+    let now = Date()
+    print(now.timeIntervalSince1970)
+    print(Date.now.timeIntervalSince(now) >= 0, abs(now.timeIntervalSinceNow) < 5, Calendar.current.isDateInToday(now))
+    print(Calendar.current.isDateInTomorrow(Date(timeIntervalSinceNow: 86_400)), Calendar.current.isDateInYesterday(Date.now.addingTimeInterval(-86_400)))
+    print(now.formatted(.relative(presentation: .named)))
+    """
+    let before = Date().timeIntervalSince1970
+    let result = runProgram(source: source)
+    let after = Date().timeIntervalSince1970
+    guard case .completed = result.outcome else {
+        Issue.record("expected the program to run, got \(result.outcome)")
+        return
+    }
+    let lines = result.output.split(separator: "\n").map(String.init)
+    let printed = Double(lines.first ?? "") ?? 0
+    #expect(printed >= before - 1 && printed <= after + 1, "printed \(printed) outside \(before)...\(after)")
+    #expect(lines.dropFirst().first == "true true true")
+    #expect(lines.dropFirst(2).first == "true true")
+    #expect(lines.count == 4)
+}
+
+@Test(arguments: [
+    "print(Calendar.current.date(byAdding: .day, value: Int.max, to: Date(timeIntervalSince1970: 0)) == nil)",
+    "print(Calendar.current.startOfDay(for: Date(timeIntervalSince1970: Double.nan)))",
+    "print(Calendar.current.component(.year, from: Date(timeIntervalSince1970: -1e300)))",
+    "print(Calendar.current.date(from: DateComponents(year: Int.max)) == nil)",
+    "print(Date(timeIntervalSince1970: Double.infinity).formatted(date: .long, time: .complete))",
+    "print(Date(timeIntervalSince1970: 1e13).formatted(.dateTime.year()))",
+])
+func extremeDatesTrapWithoutCrashingTheHost(_ statement: String) {
+    let result = runProgram(source: "import SwiftUI\n" + statement)
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected a trap, got \(result.outcome)")
+        return
+    }
+    #expect(trap.reason == "date or date components out of the range the engine passes to Foundation")
+}
+
+@Test(arguments: [
+    "print(Calendar.current.date(byAdding: .year, value: 1_000_000_000, to: Date(timeIntervalSince1970: 0)) != nil)",
+    "print(Calendar.current.date(from: DateComponents(year: -1_000_000_000, month: 999_999_999)) != nil)",
+    "var c = Calendar(identifier: .gregorian)\nc.timeZone = TimeZone(secondsFromGMT: 50_400)!\nprint(c.component(.hour, from: Date(timeIntervalSince1970: 999_999_999_999)))",
+    "print(Date(timeIntervalSince1970: -999_999_999_999).formatted(), Date(timeIntervalSince1970: 999_999_999_999).formatted(.iso8601))",
+])
+func largeButAllowedDatesRunWithoutCrashingTheHost(_ statement: String) {
+    let result = runProgram(source: "import SwiftUI\n" + statement)
+    switch result.outcome {
+    case .completed, .trapped:
+        break
+    case .rejected(let diagnostics):
+        Issue.record("expected \(statement) to run, got \(diagnostics)")
+    }
 }

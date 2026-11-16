@@ -57,7 +57,7 @@ The root of a generated program is `struct ContentView: View`, which must be cre
 
 Treat every program as untrusted, since model output can be shaped by prompt injection from content the agent read.
 
-- Programs reach the system only through capabilities the host grants. They have no file, process or dynamic-loading access.
+- Programs reach the system only through capabilities the host grants. They have no file, process or dynamic-loading access. They can read the current time, and the host's time zone and locale through date formatting, and nothing else about the host.
 - Capabilities are async Swift APIs with narrow surfaces, for example `try await Location.current()`, instead of raw frameworks and delegate classes.
 - The host owns permission prompts and secrets. Secrets never enter interpreted code, so `SecureField` is excluded until secure entry is a host capability.
 - Grants are per program, and network grants are limited to an allowlist of domains, because location and network together can exfiltrate data.
@@ -101,6 +101,7 @@ Generated code is brand-neutral and uses semantic values such as `.font(.title2)
 - Differential tests are the definition of correct. Each conformance program is compiled with `swiftc` and run by the interpreter, then their output and rendered images are compared.
 - New language or API support starts with a failing conformance program.
 - A feature is done when its conformance programs pass and every unsupported variant has a test for its diagnostic.
+- Conformance programs print only results Swift defines: sets and dictionaries iterate in an order Swift leaves undefined, so print sorted elements, counts or membership, and the clock changes between runs, so use fixed dates such as `Date(timeIntervalSince1970: 1_700_000_000)` and cover the clock with live engine tests. The harness refuses rendered and interactive programs that read the clock.
 - Check behavior against `swiftc` through this suite. To compare a program, add it to the matching folder under `Conformance/` and run `swift test`, instead of running `swiftc` by hand in a script or an agent. The harness compiles, runs, caches and compares deterministically, and the check stays in the repo.
 - Every bug fix adds a conformance program or engine test that fails without the fix. If the behavior cannot be tested, try to make it testable, and otherwise name the exception in the report to the user.
 - Report the commands run and their results.

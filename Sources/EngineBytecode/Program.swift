@@ -45,12 +45,13 @@ public indirect enum ValueDescriptor: Sendable, Equatable {
     case bool
     case string
     case uuid
+    case date
     case array(ValueDescriptor)
     case optional(ValueDescriptor)
 
     public var rawStride: Int {
         switch self {
-        case .int, .double, .bool: 1
+        case .int, .double, .bool, .date: 1
         case .uuid: 2
         case .string, .array: 0
         case .optional(let wrapped): 1 + wrapped.rawStride
@@ -59,7 +60,7 @@ public indirect enum ValueDescriptor: Sendable, Equatable {
 
     public var refStride: Int {
         switch self {
-        case .int, .double, .bool, .uuid: 0
+        case .int, .double, .bool, .uuid, .date: 0
         case .string, .array: 1
         case .optional(let wrapped): wrapped.refStride
         }
@@ -78,6 +79,8 @@ public enum ViewArgumentKind: Sendable, Equatable {
     case stringBinding
     case intBinding
     case doubleBinding
+    case date
+    case dateBinding
 }
 
 public let conditionalViewAPI = -3

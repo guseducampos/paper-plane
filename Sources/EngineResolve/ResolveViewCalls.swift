@@ -78,6 +78,12 @@ extension Resolver {
         if name == "Picker" {
             return (try picker(call, at: at), name)
         }
+        if name == "DatePicker" {
+            return (try datePicker(call, at: at), name)
+        }
+        if name == "Text", isDateText(call) {
+            return (try dateText(call, at: at), "DateText")
+        }
         if name == "TabView" {
             return (try tabView(call, at: at), name)
         }
@@ -563,7 +569,6 @@ private let pendingViewAlternatives: [String: String] = [
     "ScrollViewReader": "use a ScrollView without scrolling to a position from code",
     "AsyncImage": "show Image(systemName:), because loading from the network needs a host capability",
     "ColorPicker": "offer a few colors as buttons that set a Color in @State",
-    "DatePicker": dateAlternative,
     "MultiDatePicker": dateAlternative,
     "ShareLink": "sharing reaches other apps, which needs a host capability; show the text to copy instead",
     "PhotosPicker": photoAlternative,
@@ -588,7 +593,7 @@ private let unavailableOnMacOSModifiers: [String: String] = [
 
 private let gestureAlternative = "the engine supports onTapGesture and onLongPressGesture, and a Slider for dragging a value"
 
-let dateAlternative = "the engine has no Date yet, which a later round adds; pick a day or an hour with a Picker or a Stepper over numbers until then"
+let dateAlternative = "use a DatePicker for one date, and keep several in a Set<Date> chosen through buttons"
 let fileAlternative = "programs have no file access; reading or writing files needs a host capability"
 let photoAlternative = "programs have no photo library access; choosing photos needs a host capability"
 

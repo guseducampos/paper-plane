@@ -211,6 +211,7 @@ final class TypeSolver {
         case .bool: "Bool"
         case .string: "String"
         case .uuid: "UUID"
+        case .date: "Date"
         case .void: "Void"
         case .view: "some View"
         case .swiftUIValue(let name): name

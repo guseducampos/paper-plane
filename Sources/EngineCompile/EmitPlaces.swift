@@ -459,7 +459,7 @@ extension FunctionEmitter {
         let isMinimum: Bool
         if case .minimum = builtin { isMinimum = true } else { isMinimum = false }
         let opcode: Opcode
-        if resolved(type) == .double {
+        if resolved(type) == .double || resolved(type) == .date {
             opcode = isMinimum ? .minDouble : .maxDouble
         } else {
             opcode = isMinimum ? .minInt : .maxInt
@@ -535,7 +535,7 @@ extension FunctionEmitter {
         let needle = operand(value)
         switch resolved(value.type) {
         case .string, .substring, .character: emitOp(.arrayContainsString, target, source.ref, needle.ref)
-        case .double: emitOp(.arrayContainsDouble, target, source.ref, needle.raw)
+        case .double, .date: emitOp(.arrayContainsDouble, target, source.ref, needle.raw)
         case .int, .bool: emitOp(.arrayContainsRaw, target, source.ref, needle.raw)
         case .enumeration(let declaration) where !declaration.hasPayloads: emitOp(.arrayContainsRaw, target, source.ref, needle.raw)
         default: emitContainsLoop(array: source.ref, needle: needle, type: value.type, into: target)
