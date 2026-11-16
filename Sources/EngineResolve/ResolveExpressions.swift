@@ -373,6 +373,9 @@ extension Resolver {
         if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, let value = try foundationStaticMember(typeName, name, at: at) {
             return value
         }
+        if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, let value = try networkStaticMember(typeName, name, at: at) {
+            return value
+        }
         if let value = try taskStaticMember(node, at: at) {
             return value
         }
@@ -457,6 +460,9 @@ extension Resolver {
         }
         if isData(base.type) {
             return try dataMember(name, base: base, at: at)
+        }
+        if let member = try networkMember(name, base: base, at: at) {
+            return member
         }
         if isJSONDecoder(base.type) {
             return try decoderMember(name, base: base, at: at)
@@ -651,6 +657,8 @@ extension Resolver {
             return try nilCoalescing(left, right, expected: expected, at: at)
         case "..<", "...":
             return try rangeValue(left, right, closed: name == "...", at: at)
+        case "as", "as?", "as!", "is":
+            return try castExpression(name, left, right, at: at)
         default:
             throw failure(.unsupportedSyntax, at: at, item: "operator \(name)")
         }

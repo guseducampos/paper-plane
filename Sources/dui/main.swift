@@ -23,13 +23,18 @@ func readSource(_ path: String) -> String? {
     return source
 }
 
-func run(_ path: String) -> Int32 {
+func run(_ path: String, policy: NetworkPolicy) -> Int32 {
     guard let source = readSource(path) else { return 2 }
     if case .compiled(let compiled) = compileProgram(source: source), compiled.hasRootView {
         return runView(compiled, path: path)
     }
-    let result = runProgram(source: source)
+    let transport = policy == .none ? nil : URLSessionTransport(limits: policy.limits)
+    let result = runProgram(source: source, network: NetworkAccess(policy: policy, transport: transport))
+    transport?.invalidate()
     print(result.output, terminator: "")
+    for refusal in result.networkRefusals {
+        printError("\(path): network refused: \(refusal.url) (\(refusal.reason))")
+    }
     switch result.outcome {
     case .completed:
         return 0
@@ -52,10 +57,14 @@ func runView(_ compiled: CompiledProgram, path: String) -> Int32 {
     return 1
 }
 
-func check(_ path: String) -> Int32 {
+func check(_ path: String, policy: NetworkPolicy) -> Int32 {
     guard let source = readSource(path) else { return 2 }
     switch compileProgram(source: source) {
-    case .compiled:
+    case .compiled(let compiled):
+        for warning in compiled.networkWarnings(for: policy) {
+            let host = warning.host.map { " (allow it with --allow-host \($0), or change the URL)" } ?? ""
+            printError("\(path):\(warning.line):\(warning.column): warning: networkNotAllowed: \(warning.url) \(warning.reason)\(host)")
+        }
         return 0
     case .rejected(let diagnostics):
         report(diagnostics, file: path)
@@ -176,7 +185,7 @@ func benchmark(_ path: String) -> Int32 {
 func render(_ path: String, to imagePath: String) -> Int32 {
     guard let source = readSource(path) else { return 2 }
     guard case .compiled(let compiled) = compileProgram(source: source) else {
-        return check(path)
+        return check(path, policy: .none)
     }
     let result = evaluateRootView(compiled)
     print(result.output, terminator: "")
@@ -204,7 +213,7 @@ func time(_ path: String, steps json: String) -> Int32 {
         return 2
     }
     guard case .compiled(let compiled) = compileProgram(source: source) else {
-        return check(path)
+        return check(path, policy: .none)
     }
     let failure = waitFor {
         await timeSteps(of: compiled, steps: steps) { print($0) }
@@ -214,7 +223,17 @@ func time(_ path: String, steps json: String) -> Int32 {
     return 1
 }
 
-let arguments = CommandLine.arguments
+var allowedHosts: [String] = []
+var arguments: [String] = []
+var remaining = CommandLine.arguments[...]
+while let next = remaining.popFirst() {
+    if next == "--allow-host", let host = remaining.popFirst() {
+        allowedHosts.append(host)
+    } else {
+        arguments.append(next)
+    }
+}
+let policy = allowedHosts.isEmpty ? NetworkPolicy.none : NetworkPolicy(allowedHosts: allowedHosts)
 if arguments.count == 4, arguments[1] == "time" {
     exit(MainActor.assumeIsolated { time(arguments[2], steps: arguments[3]) })
 }
@@ -222,15 +241,15 @@ if arguments.count == 4, arguments[1] == "render" {
     exit(MainActor.assumeIsolated { render(arguments[2], to: arguments[3]) })
 }
 guard arguments.count == 3 else {
-    printError("usage: dui run|check|bench <file.swift>, dui render <file.swift> <image.png>, or dui time <file.swift> <steps.json>")
+    printError("usage: dui run|check|bench <file.swift> [--allow-host host]..., dui render <file.swift> <image.png>, or dui time <file.swift> <steps.json>")
     exit(2)
 }
 
 switch arguments[1] {
 case "run":
-    exit(run(arguments[2]))
+    exit(run(arguments[2], policy: policy))
 case "check":
-    exit(check(arguments[2]))
+    exit(check(arguments[2], policy: policy))
 case "bench":
     exit(benchmark(arguments[2]))
 default:

@@ -1,9 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
-    @State private var color = Color.red
-
     var body: some View {
-        AsyncImage(url: nil)
+        AsyncImage(url: URL(string: "https://api.example.com/a.png"))
     }
 }

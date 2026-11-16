@@ -100,6 +100,14 @@ public enum LibraryOperation: UInt16, Sendable, CaseIterable {
     case stringFromData
     case stringDecodingData
     case jsonDecode
+    case urlParse
+    case urlHost
+    case urlAppendingPath
+    case urlAppendingQueryItems
+    case headerSet
+    case networkStart
+    case networkFinish
+    case urlErrorDescription
 }
 
 public enum TrimmedCharacters: Int, Sendable, CaseIterable {
@@ -128,3 +136,12 @@ public enum RoundingRuleCode: Int, Sendable, CaseIterable {
     case towardZero
     case awayFromZero
 }
+
+public let urlErrorCodes: [(name: String, code: Int)] = [
+    ("unknown", -1), ("cancelled", -999), ("badURL", -1000), ("timedOut", -1001), ("unsupportedURL", -1002), ("cannotFindHost", -1003),
+    ("cannotConnectToHost", -1004), ("networkConnectionLost", -1005), ("dnsLookupFailed", -1006), ("httpTooManyRedirects", -1007),
+    ("resourceUnavailable", -1008), ("notConnectedToInternet", -1009), ("redirectToNonExistentLocation", -1010), ("badServerResponse", -1011),
+    ("userCancelledAuthentication", -1012), ("userAuthenticationRequired", -1013), ("zeroByteResource", -1014), ("cannotDecodeRawData", -1015),
+    ("cannotDecodeContentData", -1016), ("cannotParseResponse", -1017), ("appTransportSecurityRequiresSecureConnection", -1022),
+    ("dataLengthExceedsMaximum", -1103), ("secureConnectionFailed", -1200), ("serverCertificateUntrusted", -1202),
+]

@@ -63,7 +63,7 @@ flowchart TD
 | `EngineResolve` | `ResolvedProgram`, with every name and type settled | [README](../Sources/EngineResolve/README.md) |
 | `EngineCompile` | `Program` bytecode from the typed tree | [README](../Sources/EngineCompile/README.md) |
 | `EngineVM` | `Machine`, which runs a `Program` | [README](../Sources/EngineVM/README.md) |
-| `Engine` | Public API over all stages | [README](../Sources/Engine/README.md) |
+| `Engine` | Public API over all stages, and the network policy and transport | [README](../Sources/Engine/README.md) |
 | `EngineSwiftUI` | `InterpretedView`, which turns a `ViewNode` into SwiftUI | [README](../Sources/EngineSwiftUI/README.md) |
 | `ViewSnapshot` | PNGs of SwiftUI views for tests and `dui render` | [README](../Sources/ViewSnapshot/README.md) |
 | `EngineHarness` | `LiveProgram`, which shows a running program in a live window and times real interactions, for tests, `dui bench` and `dui time` | [README](../Sources/EngineHarness/README.md) |

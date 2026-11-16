@@ -474,6 +474,9 @@ extension Resolver {
         if isDecodingError(value.type) {
             return decodingErrorDescription(value, at: at)
         }
+        if isURLError(value.type) {
+            return Expr(.field(value, 1), type: .string, position: at)
+        }
         let fallback = Expr(.stringLiteral(cancellationErrorDescription), type: .string, position: at)
         guard let getter = errorDescriptionGetter(of: value.type) else { return fallback }
         let description = Expr(.call(getter, [value]), type: getter.result, position: at)
@@ -488,7 +491,7 @@ extension Resolver {
     private func checkLocalizedDescription(_ use: LocalizedDescriptionUse) {
         for type in use.types {
             if case .structure(let structure) = type, structure === cancellationErrorDeclaration { continue }
-            if isDecodingError(type) { continue }
+            if isDecodingError(type) || isURLError(type) { continue }
             guard let getter = errorDescriptionGetter(of: type) else {
                 report(
                     .unsupportedMember,

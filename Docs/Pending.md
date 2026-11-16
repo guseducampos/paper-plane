@@ -5,7 +5,12 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 ## Safety
 
 - The host-surface safety list in `BindingGenerator` comes from review, not from tests that show each API reaching the host.
-- `Image("name")`, `Label(_:image:)`, `Color("name")` and `Text("key", tableName:)` read host assets and strings. Check again before programs get network access.
+- Host assets and strings, through `Image("name")`, `Color("name")` and any `Text` key, only draw, but they can change layout, and which rows of a lazy container SwiftUI calls `onAppear` for depends on layout, so a program could learn a few bits about them and send them out. `onScrollVisibilityChange` and similar callbacks would widen that channel and need the same check before they are allowed.
+- `AsyncImage` is rejected; showing remote pictures would need the same policy in the bridge.
+- Decoding runs in one library call on the main thread, so decoding a response near the 5 MB limit can stall it beyond 16 ms. Transfers, the policy and the copy of the body into the program do not.
+- `execute` waits on the calling thread for each request, so `dui run` and a host that uses `execute` block while a request runs.
+- Networking is compared with `swiftc` only through `URL`, `URLRequest` and `URLError` values in `Accepted/network/`, never through a request: a `swiftc` build would reach the real network. Engine tests answer requests with a stub transport, and `URLSessionTransport`'s limits, redirect check and ephemeral configuration are untested against a real server.
+- Hosts are matched in ASCII only; an internationalized host must be listed in punycode, and the transport's own reading of a punycode host is not compared.
 - `print` and other side effects in view closures are not comparable with `swiftc`. `Menu`, `GroupBox` and `contextMenu` give different output, and nothing rejects this yet.
 
 ## Coverage

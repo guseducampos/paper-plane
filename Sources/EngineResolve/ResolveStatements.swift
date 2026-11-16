@@ -92,7 +92,12 @@ extension Resolver {
             case .wildcardPattern:
                 name = "_"
             case .tuplePattern(let pattern):
-                throw failure(.unsupportedType, at: position(of: pattern), item: "tuple pattern \(text(of: pattern))")
+                guard binding.typeAnnotation == nil, binding.accessorBlock == nil, let initializer = binding.initializer?.value else {
+                    throw failure(.unsupportedType, at: position(of: pattern), item: "tuple pattern \(text(of: pattern))")
+                }
+                try tupleDeclaration(pattern, initializer: initializer, isMutable: isMutable, into: &resolved)
+                finishStatement(typeVariablesFrom: start)
+                continue
             default:
                 throw failure(.unsupportedSyntax, at: at, item: "pattern \(text(of: binding.pattern))")
             }

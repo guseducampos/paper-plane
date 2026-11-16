@@ -15,6 +15,8 @@ The public API. A host app imports only this target, which connects the stages. 
 - `ProgramSession.failure`: the `ProgramFailure` that stopped the program, a trap in an action, a task, a callback, a binding write or the view tree, or a limit, with the reason, line, column and the diagnostic text agents read; nil while it runs, after a cancelled task, and after `close()`.
 - `ProgramSession`: keeps one program alive for a view. It builds the root view, runs button actions and binding writes, and rebuilds the view. Each action and each rebuild gets its own step budget, `defaultEventSteps`. `handle(_:)` is the one a host uses: on the main actor it runs a batch of `ProgramEvent`s in order, then rebuilds once. An `actionGroup` runs its actions in order only when every one of them is in the current tree, and is skipped whole otherwise; the bridge sends a list edit, and an alert's action with its close, that way. Program code runs 10,000 steps at a time, and after about 8 ms of work, counted across events and across batches until the next real rest, it rests 1 ms on a dispatch timer, so the main thread stays free to draw and take input even when the caller is cancelled. Each batch adds a run-loop observer when it ends, replacing the previous one, and a batch that starts after the main thread has slept for at least the length of a rest starts a fresh count. A queued task or a plain run-loop pass is not enough, because both happen between two batches that run back to back, which would give each a full slice with no frame in between. Without that, the time a session sat idle counted as work, so the first batch after any pause rested at its first chance: SwiftUI then drew one frame without the batch's change, which cost `view-tree.swift` a whole extra layout. A call to `handle`, `perform` or `write` while a batch runs does nothing and returns the current outcome, so a host queues events. `close()` makes the outcome a "the session was closed" trap. During a batch it stops the batch at the next rest, and the batch then releases everything. `perform(action:)` and `write(binding:_:)` run synchronously, for tools and tests. Tasks: a task created by program code, a `.task` started by the bridge with `startTask(action:token:)`, or a sleep that ends, becomes a `resumeTask` event delivered through `taskReady`, which a host points at its own queue so tasks run in batches like any event, or, without one, handled by the session itself. A task runs in slices until it ends, traps or sleeps; a sleep schedules a wake on `clock`, and a cancelled task's sleep ends at once, through a wake scheduled with no delay, so a cancelled task that keeps looping returns to the run loop between sleeps instead of holding its batch. A `.task` started while 256 tasks are alive stops the program with `tooManyTasks`. `liveTaskCount` is 0 once the program has stopped. A run that awaits outside a task stops with `suspendedOutsideATask`, so every stop carries a `TrapReason` and a `ProgramFailure`. `cancelTask(token:)` cancels the task a `.task` started, and `taskFinished` tells the host when that task ends, so the bridge's SwiftUI task can return. A trap in a task stops the program like one in an action, and closing the session cancels every wake and finishes every token. `liveTaskCount` says how many tasks are alive, so a harness can wait for a program to settle. `startPendingTasks()` schedules tasks that top-level code created before the host was ready.
 
+- Networking, in `Network.swift`: `NetworkPolicy` lists the allowed hosts, an exact host or `*.domain` for its subdomains, with `NetworkLimits`; `.none`, the default, grants nothing. `NetworkTransport` is the protocol the engine sends requests through, with `URLSessionTransport` as the default, and `NetworkAccess` pairs a policy with a transport for `ProgramSession(_:network:)`, `execute(_:network:)` and `runProgram(source:network:)`. `ProgramSession.networkRefusals` and `networkRefused`, and `RunResult.networkRefusals`, report each refused request as a `NetworkRefusal` with the URL, its host and a `NetworkRefusalReason`. `CompiledProgram.networkWarnings(for:)` lists every literal `URL(string:)` the policy would refuse, with its line and column.
+
 It also re-exports `Diagnostic`, `DiagnosticCode`, `SourceMap`, `ResourceLimits`, `ViewNode`, `ViewArgument` and `ProgramEvent`.
 
 ## How it works
@@ -45,7 +47,34 @@ Compilation runs on its own thread with a 256 MB stack, and the caller waits for
 
 Trap positions come back from the VM as UTF-8 offsets, and this target turns them into line numbers using the `SourceMap` kept in `CompiledProgram`.
 
+## Network
+
+```mermaid
+sequenceDiagram
+    participant Task as Program task
+    participant Session as ProgramSession
+    participant Policy as NetworkPolicy
+    participant Transport as NetworkTransport
+    Task->>Session: suspends with a request record
+    Session->>Policy: URL, method, headers, body, rate
+    alt refused
+        Session-->>Task: URLError(.cannotConnectToHost) and a NetworkRefusal
+    else allowed
+        Session->>Transport: send, at most 6 at once, the rest wait
+        Transport->>Policy: every redirect target
+        Transport-->>Session: response on its own queue
+        Session-->>Task: resumeTask on the main queue
+    end
+```
+
+A request is a suspension like `Task.sleep`: the VM records the request and the task suspends, so the main thread never waits. The policy check runs in the session before the transport is called, and the transport asks the same policy about every redirect through a closure the session passes, so an installed transport cannot widen the policy. The policy parses with `URLComponents`, refuses a URL whose host `URL(string:)` reads differently, and matches the parsed host exactly, never a substring of the URL, so `https://api.example.com.evil.net`, `https://evil.net/?api.example.com`, `https://api.example.com@evil.net` and `https://evil.net#api.example.com` are refused. Hosts must be ASCII: an internationalized host is matched only in its punycode form, which the host lists, and a host with percent escapes is refused. Methods are `GET`, `POST`, `PUT`, `PATCH`, `DELETE` and `HEAD`. Programs may set ordinary headers, including `Authorization`, because a public API key is the program's own data and the session carries no credentials of the host's; `Host`, `Cookie`, `Cookie2`, `Set-Cookie`, `Connection`, `Content-Length`, `Keep-Alive`, `Transfer-Encoding`, `Upgrade`, `TE`, `Trailer`, `Expect` and any `Proxy-` or `Sec-` header are refused, because the host or the URL loading system owns them. A refused request, refused redirect or rate limit throws `URLError(.cannotConnectToHost)`, the error a `swiftc` build sees for a host it cannot reach.
+
+`URLSessionTransport` makes one ephemeral session per program: no cookie storage, no credential storage, no cache, an empty proxy dictionary, a 15 second timeout for each request and its whole transfer, client certificate and password challenges cancelled and server trust left to the system. It enforces the response limit, 5 MB, while the body arrives, cancelling the transfer the moment it would pass, so a huge body is never buffered. `NetworkLimits` also caps a request body at 1 MB, 6 requests in flight per program, with the rest waiting in order, and 60 requests a minute. Cancelling a task cancels its request; closing the session or a trap cancels every request. The response body is widened to the VM's byte array on the transport's thread, so the main thread only copies it.
+
+`execute`, which runs top-level code on a virtual clock, sends a request and waits for its answer on the calling thread, because it has no run loop to return to; a session never waits.
+
 ## Files
 
 - `Engine.swift`: all of the above except the clocks.
 - `Clocks.swift`: the clocks and the virtual scheduler of `execute`.
+- `Network.swift`: the policy, limits, refusals, the transport protocol and `URLSessionTransport`.

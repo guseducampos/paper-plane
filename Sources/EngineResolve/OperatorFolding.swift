@@ -24,6 +24,7 @@ enum OperatorPrecedence: Int {
     case conjunction
     case comparison
     case nilCoalescing
+    case casting
     case rangeFormation
     case addition
     case multiplication
@@ -46,6 +47,7 @@ private let operatorTable: [String: (OperatorPrecedence, Associativity)] = [
     "+": (.addition, .left), "-": (.addition, .left),
     "..<": (.rangeFormation, .none), "...": (.rangeFormation, .none),
     "??": (.nilCoalescing, .right),
+    "as": (.casting, .left), "as?": (.casting, .left), "as!": (.casting, .left), "is": (.casting, .left),
     "==": (.comparison, .none), "!=": (.comparison, .none),
     "<": (.comparison, .none), "<=": (.comparison, .none),
     ">": (.comparison, .none), ">=": (.comparison, .none),
@@ -97,6 +99,10 @@ extension Resolver {
             return .assign(position(of: node))
         case .unresolvedTernaryExpr(let node):
             return .ternary(node.thenExpression)
+        case .unresolvedAsExpr(let node):
+            return .named("as" + (node.questionOrExclamationMark?.text ?? ""), position(of: node))
+        case .unresolvedIsExpr(let node):
+            return .named("is", position(of: node))
         default:
             throw failure(.unsupportedSyntax, at: position(of: element), item: "operator \(text(of: element))")
         }

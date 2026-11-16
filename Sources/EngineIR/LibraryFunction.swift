@@ -100,6 +100,14 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case stringFromData
     case stringDecodingData
     case jsonDecode
+    case urlParse
+    case urlHost
+    case urlAppendingPath
+    case urlAppendingQueryItems
+    case headerSet
+    case networkStart
+    case networkFinish
+    case urlErrorDescription
 }
 
 extension LibraryFunction {
@@ -110,3 +118,11 @@ extension LibraryFunction {
         }
     }
 }
+
+public let urlErrorCodeNames = [
+    "unknown", "cancelled", "badURL", "timedOut", "unsupportedURL", "cannotFindHost", "cannotConnectToHost", "networkConnectionLost",
+    "dnsLookupFailed", "httpTooManyRedirects", "resourceUnavailable", "notConnectedToInternet", "redirectToNonExistentLocation",
+    "badServerResponse", "userCancelledAuthentication", "userAuthenticationRequired", "zeroByteResource", "cannotDecodeRawData",
+    "cannotDecodeContentData", "cannotParseResponse", "appTransportSecurityRequiresSecureConnection", "dataLengthExceedsMaximum",
+    "secureConnectionFailed", "serverCertificateUntrusted",
+]

@@ -8,8 +8,8 @@ The `dui` executable:
 
 | Command | What it does |
 |---|---|
-| `dui run <file.swift>` | Compiles and runs a program, printing its output. A program with `ContentView` builds its root view once, and a failure prints as `file:line:column: trap: message`, the line and column of the `ProgramFailure` |
-| `dui check <file.swift>` | Compiles only, printing diagnostics |
+| `dui run <file.swift> [--allow-host host]...` | Compiles and runs a program, printing its output. A program with `ContentView` builds its root view once, and a failure prints as `file:line:column: trap: message`, the line and column of the `ProgramFailure` |
+| `dui check <file.swift> [--allow-host host]...` | Compiles only, printing diagnostics, and a `warning: networkNotAllowed` line with the line and column of every literal `URL(string:)` whose host the policy refuses |
 | `dui bench <file.swift>` | Reports median compile time over 50 runs and median run time over 5. For a program with `ContentView`, it also reports building and rebuilding the view, and real UI timings: the first frame, the time from a click on the first button to the drawn frame, and the longest main-thread stall |
 | `dui time <file.swift> <steps.json>` | Shows the program in a window and prints `first <ms>`, then `step <total ms> <stall ms>` for each step. The UI performance test runs it, so the engine is timed in its own process like the `swiftc` build |
 | `dui render <file.swift> <image.png>` | Runs the program, builds `ContentView`, and writes a PNG of it |
@@ -28,6 +28,8 @@ flowchart LR
     engine --> stderr["Diagnostics and traps on stderr"]
     engine --> exit["Exit code"]
 ```
+
+`--allow-host` may be repeated; an entry `*.example.com` allows the subdomains of `example.com`. Without it a program has no network. `dui run` sends top-level requests through `URLSessionTransport` and prints each refusal.
 
 Diagnostics print as `file:line:column: code: item`, followed by an alternative in parentheses if one exists.
 

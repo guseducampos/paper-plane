@@ -118,6 +118,7 @@ public final class Machine {
     var createdTasks: [Int] = []
     var cancelledTasks: [Int] = []
     var suspension = Suspension(nanoseconds: 0, resultRegister: 0)
+    var network = NetworkState()
 
     public private(set) var output = ""
 

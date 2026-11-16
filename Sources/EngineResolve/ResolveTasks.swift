@@ -8,7 +8,7 @@ private let taskAlternative = "start async work with .task { } on a view, or Tas
 private let offMainActorAlternative = "declare the async function inside the view, or mark it @MainActor, so it runs on the main actor as the engine runs it"
 private let durationAlternative = "write Task.sleep(for: .seconds(1)) or .milliseconds(300)"
 let concurrencyAlternative = "the engine runs every program on the main actor; use .task { } with Task.sleep, or Task { } in an action"
-let networkingAlternative = "networking is not available yet; a later round adds it with a list of allowed domains"
+let networkingAlternative = "decode JSON with JSONDecoder, and fetch it with URLSession.shared.data(from:) from a host the program is allowed to reach"
 private let durationFactors: [String: Double] = ["seconds": 1e9, "milliseconds": 1e6, "microseconds": 1e3, "nanoseconds": 1]
 
 extension Resolver {

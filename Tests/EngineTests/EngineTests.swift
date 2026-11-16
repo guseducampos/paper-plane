@@ -1132,7 +1132,7 @@ final class MainThreadGaps {
 }
 
 @MainActor
-private func longestMainThreadGap(during work: () async -> Void) async -> Duration {
+func longestMainThreadGap(during work: () async -> Void) async -> Duration {
     let gaps = MainThreadGaps()
     let watcher = Task { @MainActor in
         var last = ContinuousClock.now
@@ -1154,7 +1154,7 @@ private func longestMainThreadGap(during work: () async -> Void) async -> Durati
     return gaps.longest
 }
 
-private let longGapLimit = Duration.milliseconds(40)
+let longGapLimit = Duration.milliseconds(40)
 
 private let spinningProgram = """
 import SwiftUI
@@ -3499,7 +3499,7 @@ private let engineTargets = [
     "Engine", "EngineSwiftUI", "EngineVM", "EngineResolve", "EngineCompile", "EngineBytecode", "EngineIR", "EngineParse", "EngineDiagnostics",
 ]
 
-private let foundationTypesWithTheNSPrefix: Set<String> = ["NSString", "NSNumber", "NSAttributedString"]
+private let foundationTypesWithTheNSPrefix: Set<String> = ["NSString", "NSNumber", "NSAttributedString", "NSObject", "NSLock", "NSURLAuthenticationMethodServerTrust"]
 
 private func codeOutsideStringLiterals(_ line: Substring) -> String {
     line.replacingOccurrences(of: #""(?:[^"\\]|\\.)*""#, with: "\"\"", options: .regularExpression)

@@ -123,6 +123,10 @@ extension Resolver {
         if globalFunctions[name] == nil, let call = try foundationJSONCall(name, callArguments, at: at) {
             return call
         }
+        if globalFunctions[name] == nil, let call = try foundationNetworkCall(name, callArguments, at: at) {
+            if name == "URL" { recordLiteralURL(callArguments) }
+            return call
+        }
         if let overloads = globalFunctions[name] {
             let function = try selectOverload(overloads, callArguments, name: name, at: at)
             return Expr(.call(function, try applied(function, callArguments, at: at)), type: function.result, position: at)
@@ -387,6 +391,9 @@ extension Resolver {
         }
         if isJSONDecoder(base.type) {
             return try decoderMethod(name, base: base, callArguments, at: at)
+        }
+        if let call = try networkMethod(name, base: base, callArguments, at: at) {
+            return call
         }
         if isData(base.type) {
             throw failure(.unsupportedMember, at: at, item: "Data.\(name)", alternative: "use count or isEmpty, turn it into a String with String(decoding: data, as: UTF8.self), or decode it with JSONDecoder")

@@ -375,6 +375,10 @@ extension FunctionEmitter {
             module.report(.unsupportedMember, at: currentPosition, item: "library function \(function) has no matching operation")
             return
         }
+        if function == .networkFinish || function == .urlErrorDescription, urlErrorCodes.map(\.name) != urlErrorCodeNames {
+            module.report(.unsupportedMember, at: currentPosition, item: "URLError codes in EngineIR and EngineBytecode differ")
+            return
+        }
         if function == .arrayRepeating {
             emitRepeatingArray(arguments, into: target)
             return

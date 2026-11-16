@@ -5,16 +5,22 @@ import SwiftSyntax
 
 struct ResolveAbort: Error {}
 
+public struct LiteralURL: Sendable, Equatable {
+    public let text: String
+    public let offset: Int32
+}
+
 public struct Resolution {
     public let program: ResolvedProgram?
     public let diagnostics: [Diagnostic]
+    public var literalURLs: [LiteralURL] = []
 }
 
 public func resolve(_ parsed: ParsedSource, system: SystemVersion = .current) -> Resolution {
     let resolver = Resolver(map: parsed.map, source: parsed.source, system: system)
     let program = resolver.run(parsed.tree)
     let diagnostics = resolver.diagnostics.sorted { ($0.line, $0.column) < ($1.line, $1.column) }
-    return Resolution(program: diagnostics.isEmpty ? program : nil, diagnostics: diagnostics)
+    return Resolution(program: diagnostics.isEmpty ? program : nil, diagnostics: diagnostics, literalURLs: resolver.literalURLs)
 }
 
 final class NominalMembers {
@@ -192,6 +198,9 @@ final class Resolver {
     var dictionaryReads: [ObjectIdentifier: DictionaryRead] = [:]
     var foundationDates: FoundationDateTypes?
     var foundationJSON: FoundationJSONTypes?
+    var foundationNetwork: FoundationNetworkTypes?
+    var usesNetwork = false
+    var literalURLs: [LiteralURL] = []
     var usesJSONTape = false
     var decodeFunctions: [ObjectIdentifier: FunctionDecl] = [:]
     var decodablePlans: [ObjectIdentifier: DecodablePlan] = [:]

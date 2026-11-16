@@ -342,6 +342,21 @@ extension Machine {
         slot.pointee = made
     }
 
+    func storeWidenedBytes(_ bytes: [Int], into slot: UnsafeMutablePointer<Ref>) {
+        let made = heap.makeArray(rawStride: 1, refStride: 0, capacity: bytes.count)
+        let array = arrayPointer(made)
+        if let raw = array.pointee.raw {
+            bytes.withUnsafeBufferPointer { buffer in
+                if let base = buffer.baseAddress {
+                    raw.update(from: base, count: buffer.count)
+                }
+            }
+        }
+        array.pointee.count = bytes.count
+        heap.release(slot.pointee)
+        slot.pointee = made
+    }
+
     private func decodeIntoTape(_ registers: LibraryRegisters) -> TrapReason? {
         let data = bytes(of: registers.refs[0])
         chargeWork(bytes: data.count)

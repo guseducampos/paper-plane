@@ -1,0 +1,152 @@
+import EngineBytecode
+import Foundation
+
+public struct NetworkRequestRecord: Sendable, Equatable {
+    public let id: Int
+    public let url: String
+    public let method: String
+    public let headers: [(name: String, value: String)]
+    public let body: Data?
+
+    public static func == (left: NetworkRequestRecord, right: NetworkRequestRecord) -> Bool {
+        left.id == right.id && left.url == right.url && left.method == right.method && left.body == right.body
+            && left.headers.map(\.name) == right.headers.map(\.name) && left.headers.map(\.value) == right.headers.map(\.value)
+    }
+}
+
+public enum NetworkResult: Sendable, Equatable {
+    case success(status: Int, bytes: [Int], url: String)
+    case failure(URLError.Code)
+
+    public static func success(status: Int, body: Data, url: String) -> NetworkResult {
+        .success(status: status, bytes: body.map(Int.init), url: url)
+    }
+}
+
+struct NetworkState {
+    var pending: NetworkRequestRecord?
+    var nextID = 1
+    var results: [Int: NetworkResult] = [:]
+}
+
+extension Machine {
+    public func takePendingRequest() -> NetworkRequestRecord? {
+        defer { network.pending = nil }
+        return network.pending
+    }
+
+    public func completeRequest(_ id: Int, with result: NetworkResult) {
+        network.results[id] = result
+    }
+
+    public func discardRequest(_ id: Int) {
+        network.results[id] = nil
+    }
+
+    func performNetworkOperation(_ operation: LibraryOperation, _ registers: LibraryRegisters) -> TrapReason? {
+        switch operation {
+        case .urlParse:
+            let text = registers.string(0)
+            chargeWork(bytes: text.utf8.count)
+            storeOptionalString(URL(string: text)?.absoluteString, registers: registers)
+        case .urlHost:
+            storeOptionalString(URL(string: registers.string(0))?.host, registers: registers)
+        case .urlAppendingPath:
+            let base = URL(string: registers.string(0))
+            storeString(base?.appending(path: registers.string(1)).absoluteString ?? registers.string(0), into: registers.resultRefs)
+        case .urlAppendingQueryItems:
+            storeString(appendingQueryItems(registers), into: registers.resultRefs)
+        case .headerSet:
+            storeStringArray(settingHeader(registers), into: registers.resultRefs)
+        case .networkStart:
+            return startRequest(registers)
+        case .networkFinish:
+            return finishRequest(registers)
+        case .urlErrorDescription:
+            let index = registers.raw[0]
+            let code = urlErrorCodes.indices.contains(index) ? urlErrorCodes[index].code : -1
+            storeString(URLError(URLError.Code(rawValue: code)).localizedDescription, into: registers.resultRefs)
+        default:
+            return nil
+        }
+        return nil
+    }
+
+    private func strings(of array: Ref) -> [String] {
+        guard array != nil else { return [] }
+        let object = arrayPointer(array)
+        guard let refs = object.pointee.refs else { return [] }
+        let stride = Int(object.pointee.refStride)
+        return (0..<object.pointee.count).map { stringValue(refs[$0 * stride]) }
+    }
+
+    private func appendingQueryItems(_ registers: LibraryRegisters) -> String {
+        let text = registers.string(0)
+        guard let base = URL(string: text) else { return text }
+        let object = arrayPointer(registers.refs[1])
+        var items: [URLQueryItem] = []
+        if let raw = object.pointee.raw, let refs = object.pointee.refs {
+            let rawStride = Int(object.pointee.rawStride)
+            let refStride = Int(object.pointee.refStride)
+            for index in 0..<object.pointee.count {
+                let name = stringValue(refs[index * refStride])
+                let value = raw[index * rawStride] != 0 ? stringValue(refs[index * refStride + 1]) : nil
+                items.append(URLQueryItem(name: name, value: value))
+            }
+        }
+        chargeWork(bytes: items.count * 64)
+        return base.appending(queryItems: items).absoluteString
+    }
+
+    private func settingHeader(_ registers: LibraryRegisters) -> [String] {
+        let flat = strings(of: registers.refs[0])
+        let name = registers.string(1)
+        var pairs = stride(from: 0, to: flat.count - 1, by: 2).map { (flat[$0], flat[$0 + 1]) }
+        pairs.removeAll { $0.0.caseInsensitiveCompare(name) == .orderedSame }
+        if registers.raw[0] != 0 {
+            pairs.append((name, stringValue(registers.refs[2])))
+        }
+        return pairs.flatMap { [$0.0, $0.1] }
+    }
+
+    private func startRequest(_ registers: LibraryRegisters) -> TrapReason? {
+        let url = registers.raw[0] != 0 ? registers.string(0) : ""
+        let method = registers.raw[1] != 0 ? registers.string(1) : "GET"
+        let body = registers.raw[2] != 0 ? bytes(of: registers.refs[2]) : nil
+        let flat = strings(of: registers.refs[3])
+        let headers = stride(from: 0, to: flat.count - 1, by: 2).map { (name: flat[$0], value: flat[$0 + 1]) }
+        chargeWork(bytes: (body?.count ?? 0) + url.utf8.count)
+        let id = network.nextID
+        network.nextID += 1
+        network.pending = NetworkRequestRecord(id: id, url: url, method: method, headers: headers, body: body)
+        registers.resultRaw[0] = id
+        return nil
+    }
+
+    private func finishRequest(_ registers: LibraryRegisters) -> TrapReason? {
+        let id = registers.raw[0]
+        let cancelled = registers.raw[1] != 0
+        let result = network.results.removeValue(forKey: id)
+        if network.pending?.id == id {
+            network.pending = nil
+        }
+        switch cancelled ? .failure(.cancelled) : result ?? .failure(.cancelled) {
+        case .success(let status, let bytes, let url):
+            chargeWork(bytes: bytes.count)
+            guard bytes.count * MemoryLayout<Int>.size <= remainingBytes() else { return .memoryLimitExceeded }
+            registers.resultRaw[0] = 0
+            registers.resultRaw[1] = status
+            storeWidenedBytes(bytes, into: registers.resultRefs)
+            storeString(url, into: registers.resultRefs + 1)
+            storeString("", into: registers.resultRefs + 2)
+        case .failure(let code):
+            let index = urlErrorCodes.firstIndex { $0.code == code.rawValue } ?? 0
+            registers.resultRaw[0] = index + 1
+            registers.resultRaw[1] = 0
+            storeBytes([UInt8](), into: registers.resultRefs)
+            storeString("", into: registers.resultRefs + 1)
+            storeString(URLError(code).localizedDescription, into: registers.resultRefs + 2)
+        }
+        return nil
+    }
+}
