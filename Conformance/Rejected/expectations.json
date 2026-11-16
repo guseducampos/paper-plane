@@ -6022,5 +6022,23 @@
     "code": "unsupportedType",
     "line": 2,
     "swiftcAccepts": true
+  },
+  {
+    "file": "substring-as-a-label-system-image.swift",
+    "code": "unsupportedType",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "substring-as-verbatim-text.swift",
+    "code": "unsupportedType",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "fetch-pair-binding-the-same-name-twice.swift",
+    "code": "ambiguous",
+    "line": 6,
+    "swiftcAccepts": false
   }
 ]

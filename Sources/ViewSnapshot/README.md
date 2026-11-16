@@ -29,7 +29,7 @@ flowchart LR
 
 A view wider or taller than 8192 points, or over 16 million square points, returns no image, so a program cannot force a huge allocation. `snapshotPNG(of:inFixedSize:)` draws at a fixed size instead, which is how a real window behaves, and the sweep test uses it.
 
-It uses `NSHostingView` instead of `ImageRenderer`, because `ImageRenderer` cannot draw AppKit-backed controls such as buttons on macOS.
+It uses `NSHostingView` instead of `ImageRenderer`, because `ImageRenderer` cannot draw AppKit-backed controls such as buttons on macOS. `cacheDisplay` does not draw what the window server composites, so the title of a `TabView`'s selected segment, which macOS 26 draws through a Liquid Glass portal layer, is missing from every snapshot, in `swiftc` builds and the engine alike.
 
 The conformance harness compiles this same file into each `swiftc` program, so both sides of a pixel comparison use identical rendering code.
 

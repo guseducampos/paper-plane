@@ -619,6 +619,25 @@ func headerValuesWithLineBreaksOrNulAreRefused(_ value: String) {
     #expect(result.networkRefusals.map(\.reason) == Array(repeating: .tooManyRequests, count: 40))
 }
 
+@Test func runningTopLevelCodeMeasuresTheRateLimitOnItsVirtualClock() {
+    let transport = StubTransport { _, _ in json("[]") }
+    let result = run("""
+    var failures = 0
+    for _ in 0..<60 {
+        if (try? await URLSession.shared.data(from: URL(string: "https://api.example.com/posts")!)) == nil {
+            failures += 1
+        }
+    }
+    try? await Task.sleep(for: .seconds(61))
+    if (try? await URLSession.shared.data(from: URL(string: "https://api.example.com/posts")!)) == nil {
+        failures += 1
+    }
+    print(failures)
+    """, transport: transport)
+    #expect(result.output == "0\n")
+    #expect(transport.seen.count == 61)
+}
+
 @Test func anOptionalBindingDestructuresAFetch() {
     let transport = StubTransport { request, _ in
         request.url.path == "/missing" ? .failure(.notConnectedToInternet) : json("[{\"id\": 1, \"title\": \"Hello\"}]", url: request.url.absoluteString)

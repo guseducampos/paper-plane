@@ -1322,6 +1322,98 @@ struct MainThreadTests {
         #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
+    @Test func aTaskWhoseLoopIterationsAreLongStillRestsWithinItsSlice() async throws {
+        let running = try #require(session("""
+        import SwiftUI
+
+        struct ContentView: View {
+            @State private var count = 0
+
+            var body: some View {
+                Button("Spin") {
+                    Task {
+                        var x = 0
+                        while !Task.isCancelled {
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            x = (x + count) % 1000 * 3
+                            count += 1
+                        }
+                    }
+                }
+            }
+        }
+        """, eventSteps: 200_000))
+        let id = try #require(actionIDs(running.outcome).first)
+        let gap = await longestMainThreadGap {
+            _ = await running.handle([.action(id)])
+            let deadline = ContinuousClock.now + .seconds(20)
+            while trapReason(running.outcome) == nil, ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+        }
+        #expect(trapReason(running.outcome) == TrapReason.stepLimitExceeded.message)
+        #expect(gap < longGapLimit, "the main thread stalled for \(gap)")
+        #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
     @Test func aCancelledTaskLoopingOnSleepLeavesTheMainThreadFree() async throws {
         let running = try #require(session("""
         import SwiftUI

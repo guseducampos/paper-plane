@@ -208,13 +208,15 @@ func render(_ path: String, to imagePath: String, live: Bool) -> Int32 {
     }
 }
 
+let renderSettlingLimit = Duration.seconds(3)
+
 @MainActor
 func renderAfterTasksSettle(_ compiled: CompiledProgram, path: String, to imagePath: String) -> Int32 {
     guard let live = LiveProgram(compiled) else {
         printError("\(path) has no struct ContentView: View, or it stopped while building")
         return 1
     }
-    let settled = waitFor { await live.waitUntilIdle() }
+    let settled = waitFor { await live.waitUntilIdle(limit: renderSettlingLimit) }
     print(live.session.takeOutput(), terminator: "")
     let image = live.image()
     let failure = live.session.failure
@@ -223,9 +225,12 @@ func renderAfterTasksSettle(_ compiled: CompiledProgram, path: String, to imageP
         printError("\(path):\(failure.line): trap: \(failure.message)")
         return 1
     }
-    guard settled, let image, FileManager.default.createFile(atPath: imagePath, contents: image) else {
-        printError("no image for \(imagePath): the program did not settle, or the file cannot be written")
+    guard let image, FileManager.default.createFile(atPath: imagePath, contents: image) else {
+        printError("no image for \(imagePath): the view is too large or the file cannot be written")
         return 1
+    }
+    if !settled {
+        printError("note: \(path) still had tasks running after \(renderSettlingLimit), so \(imagePath) shows the frame at that moment")
     }
     return 0
 }

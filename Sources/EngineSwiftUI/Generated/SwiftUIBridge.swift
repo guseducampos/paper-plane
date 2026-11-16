@@ -5266,12 +5266,14 @@ private func chart420(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 
 @MainActor @inline(never)
 private func view421(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ScrollView((valueArgument_Axis_Set(node.argumentValue(0), tokens) ?? .vertical), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    guard node.views(1).count == 1 else { return AnyView(ScrollView((valueArgument_Axis_Set(node.argumentValue(0), tokens) ?? .vertical), content: { ChildViews(nodes: node.views(1), tokens: tokens) })) }
+    return AnyView(ScrollView((valueArgument_Axis_Set(node.argumentValue(0), tokens) ?? .vertical), content: { NodeView(node: node.views(1)[0], tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func view422(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ScrollView((valueArgument_Axis_Set(node.argumentValue(0), tokens) ?? .vertical), showsIndicators: (node.bool(1) ?? true), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+    guard node.views(2).count == 1 else { return AnyView(ScrollView((valueArgument_Axis_Set(node.argumentValue(0), tokens) ?? .vertical), showsIndicators: (node.bool(1) ?? true), content: { ChildViews(nodes: node.views(2), tokens: tokens) })) }
+    return AnyView(ScrollView((valueArgument_Axis_Set(node.argumentValue(0), tokens) ?? .vertical), showsIndicators: (node.bool(1) ?? true), content: { NodeView(node: node.views(2)[0], tokens: tokens) }))
 }
 
 @MainActor @inline(never)

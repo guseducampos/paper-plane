@@ -451,6 +451,10 @@ extension Resolver {
             if solver.isPoisoned(value.type) { throw ResolveAbort() }
             throw failure(.unsupportedType, at: at, item: "tuple pattern \(text(of: pattern)) on \(solver.describe(value.type))", alternative: "the engine destructures only the result of URLSession.shared.data(from:) and data(for:)")
         }
+        let boundNames = names.compactMap { $0 }.filter { $0 != "_" }
+        if let repeated = boundNames.enumerated().first(where: { boundNames[..<$0.offset].contains($0.element) })?.element {
+            throw failure(.ambiguous, at: at, item: "invalid redeclaration of '\(repeated)'")
+        }
         let isMutable = node.bindingSpecifier.tokenKind == .keyword(.var)
         let hidden = Variable(name: "", isMutable: false, type: wrapped, owner: currentFunction)
         var resolved: [Condition] = [.optionalBinding(hidden, value)]

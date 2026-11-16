@@ -237,6 +237,52 @@ func checkDuiTimeFails(source: String, steps: String, message: String) async thr
     #expect(output.stderrText.contains(message), "\(output.stderrText)")
 }
 
+func checkDuiRenderLive(source: String, expectsNote: Bool) async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: "dui-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let program = directory.appending(path: "program.swift")
+    let image = directory.appending(path: "program.png")
+    try source.write(to: program, atomically: true, encoding: .utf8)
+    let start = ContinuousClock.now
+    let output = try await ProcessRunner.run(executable: duiExecutable, arguments: ["render", program.path, image.path, "--live"], timeout: 120)
+    #expect(output.exit == .exited(0), "\(output.stderrText)")
+    #expect(ContinuousClock.now - start < .seconds(20))
+    #expect(FileManager.default.fileExists(atPath: image.path))
+    #expect(output.stderrText.contains("still had tasks running") == expectsNote, "\(output.stderrText)")
+}
+
+let tickingProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var tick = 0
+
+    var body: some View {
+        Text("Tick \\(tick)")
+            .task {
+                while true {
+                    tick += 1
+                    try? await Task.sleep(for: .seconds(1))
+                }
+            }
+    }
+}
+"""
+
+let finishingTaskProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var loaded = false
+
+    var body: some View {
+        Text(loaded ? "Loaded" : "Loading")
+            .task { loaded = true }
+    }
+}
+"""
+
 let buttonThatChangesNothing = """
 import SwiftUI
 

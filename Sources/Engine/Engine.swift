@@ -139,6 +139,7 @@ public func execute(_ compiled: CompiledProgram, limits: ResourceLimits = Resour
     let machine = Machine(program: compiled.program, limits: limits)
     var scheduler = VirtualScheduler()
     var ledger = NetworkLedger()
+    let virtualStart = ContinuousClock.now
     func finished(_ outcome: RunOutcome) -> RunResult {
         RunResult(output: machine.takeOutput(), outcome: outcome, networkRefusals: ledger.refusals, refusedRequestCount: ledger.refusedCount)
     }
@@ -165,7 +166,7 @@ public func execute(_ compiled: CompiledProgram, limits: ResourceLimits = Resour
             guard machine.suspendCurrentTask() else { return trapped(MachineTrap(reason: .memoryLimitExceeded, position: 0)) }
             if let request {
                 if !machine.isTaskCancelled(task) {
-                    machine.completeRequest(request.id, with: sendAndWait(request, access: network, ledger: &ledger))
+                    machine.completeRequest(request.id, with: sendAndWait(request, access: network, ledger: &ledger, at: virtualStart + scheduler.elapsed))
                 }
                 scheduler.enqueue(task)
             } else if machine.isTaskCancelled(task), machine.beginTask(task, allowingSteps: machine.remainingSteps) {
@@ -202,7 +203,7 @@ public struct ViewResult: Sendable {
 
 public let defaultEventSteps = 50_000_000
 public let defaultSlice = Duration.milliseconds(8)
-private let sliceSteps = 10_000
+private let sliceSteps = 1_000
 private let decodedEntriesPerSlice = 20_000
 private let sliceRestMilliseconds = 1
 private let closedTrap = RuntimeTrap(reason: "the session was closed", line: 0)

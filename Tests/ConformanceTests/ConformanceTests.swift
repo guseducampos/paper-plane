@@ -1069,6 +1069,12 @@ struct LiveWindowTests {
         try await checkDuiTimeFails(source: source, steps: steps, message: "found no control")
     }
 
+    @Test("dui render --live draws a program whose task never ends, and one whose task ends")
+    func duiRenderLiveDrawsProgramsWithTasks() async throws {
+        try await checkDuiRenderLive(source: tickingProgram, expectsNote: true)
+        try await checkDuiRenderLive(source: finishingTaskProgram, expectsNote: false)
+    }
+
     @Test("Callbacks that feed themselves leave the main thread free")
     func callbacksThatFeedThemselvesLeaveTheMainThreadFree() async throws {
         try await checkSelfFeedingCallbacks()

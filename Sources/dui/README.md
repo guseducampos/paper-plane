@@ -12,7 +12,7 @@ The `dui` executable:
 | `dui check <file.swift> [--allow-host host]...` | Compiles only, printing diagnostics, and a `warning: networkNotAllowed` line with the line and column of every literal `URL(string:)` whose host the policy refuses |
 | `dui bench <file.swift>` | Reports median compile time over 50 runs and median run time over 5. For a program with `ContentView`, it also reports building and rebuilding the view, and real UI timings: the first frame, the time from a click on the first button to the drawn frame, and the longest main-thread stall |
 | `dui time <file.swift> <steps.json>` | Shows the program in a window and prints `first <ms>`, then `step <total ms> <stall ms>` for each step. The UI performance test runs it, so the engine is timed in its own process like the `swiftc` build |
-| `dui render <file.swift> <image.png> [--live]` | Runs the program, builds `ContentView`, and writes a PNG of it. A program with tasks, or any program with `--live`, is shown in a live off-screen window until no task is alive and then drawn, so `.task` results and AppKit-backed controls such as a `TabView`'s bar appear |
+| `dui render <file.swift> <image.png> [--live]` | Runs the program, builds `ContentView`, and writes a PNG of it. A program with tasks, or any program with `--live`, is shown in a live off-screen window until no task is alive and then drawn, so `.task` results and AppKit-backed controls such as a `TabView`'s bar appear. A program whose tasks are still alive after 3 seconds, such as a ticking timer, is drawn as it is then, with a note on standard error |
 
 Benchmark numbers only mean something from a release build: run `swift build -c release`, then `.build/release/dui bench <file.swift>`.
 

@@ -351,7 +351,14 @@ extension Resolver {
             return ViewCallArgument(
                 label: argument.label?.text,
                 syntax: argument.expression,
-                value: try classify(argument.expression, hasLocalizedOverload: hasLocalizedOverload, takesRange: takesRange, takesView: takesView, takesColors: takesColors)
+                value: try classify(
+                    argument.expression,
+                    hasLocalizedOverload: hasLocalizedOverload,
+                    takesRange: takesRange,
+                    takesView: takesView,
+                    takesColors: takesColors,
+                    convertsSubstring: hasLocalizedParameter(labeled: argument.label?.text, in: candidates)
+                )
             )
         }
         if let closure = call.trailingClosure {
@@ -361,6 +368,12 @@ extension Resolver {
             values.append(ViewCallArgument(label: extra.label.text, syntax: ExprSyntax(extra.closure), value: .closure(extra.closure)))
         }
         return values
+    }
+
+    private func hasLocalizedParameter(labeled label: String?, in candidates: [ViewAPI]) -> Bool {
+        candidates.contains { api in
+            api.parameters.contains { ($0.kind == .localizedKey || $0.kind == .localizedResource) && $0.label == label }
+        }
     }
 
     func view(_ api: ViewAPI, receiver: Expr?, _ values: [ViewCallArgument], at: Int32) throws -> Expr {

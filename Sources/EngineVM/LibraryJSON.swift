@@ -304,6 +304,10 @@ public struct JSONDecodeJob: Sendable {
 
     public func start(then deliver: @escaping @Sendable (JSONDecodeResult) -> Void) {
         let id = id
+        guard request.widenedBytes.count > maximumInlineDecodedBytes else {
+            deliver(JSONDecodeResult(id: id, tape: decodeJSONOnThisThread(request)))
+            return
+        }
         decodeJSONOnItsOwnThread(request) { tape in
             deliver(JSONDecodeResult(id: id, tape: tape))
         }
@@ -457,10 +461,11 @@ extension Machine {
     }
 
     private func decodingRequest(_ registers: LibraryRegisters) -> DecodingRequest? {
-        let bytes = widenedBytes(of: registers.refs[0])
-        chargeWork(bytes: bytes.count)
+        let count = arrayPointer(registers.refs[0]).pointee.count
+        chargeWork(bytes: count)
         network.sliceCharge += decodeSetupSteps
-        guard bytes.count <= maximumDecodedInputBytes, bytes.count * hostBytesPerDecodedInputByte <= remainingBytes(), let schema = parseDecodingSchema(registers.string(1)) else { return nil }
+        guard count <= maximumDecodedInputBytes, count * hostBytesPerDecodedInputByte <= remainingBytes(), let schema = parseDecodingSchema(registers.string(1)) else { return nil }
+        let bytes = widenedBytes(of: registers.refs[0])
         return DecodingRequest(widenedBytes: bytes, root: schema.root, nominals: schema.nominals, keyStrategy: registers.raw[0], dateStrategy: registers.raw[1])
     }
 

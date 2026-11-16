@@ -4,7 +4,14 @@ import EngineIR
 import SwiftSyntax
 
 extension Resolver {
-    func classify(_ syntax: ExprSyntax, hasLocalizedOverload: Bool, takesRange: Bool, takesView: Bool = false, takesColors: Bool = false) throws -> ViewCallValue {
+    func classify(
+        _ syntax: ExprSyntax,
+        hasLocalizedOverload: Bool,
+        takesRange: Bool,
+        takesView: Bool = false,
+        takesColors: Bool = false,
+        convertsSubstring: Bool? = nil
+    ) throws -> ViewCallValue {
         if let literal = syntax.as(StringLiteralExprSyntax.self) {
             if literal.segments.contains(where: { $0.as(ExpressionSegmentSyntax.self) != nil }) {
                 return .interpolatedLiteral
@@ -59,7 +66,7 @@ extension Resolver {
         }
         let value = try expression(syntax)
         if solver.shallow(value.type) == .substring {
-            guard hasLocalizedOverload else {
+            guard convertsSubstring ?? hasLocalizedOverload else {
                 throw failure(.unsupportedType, at: position(of: syntax), item: "Substring \(text(of: syntax)) where the view takes a String", alternative: "wrap it in String(...)")
             }
             return .resolved(Expr(.builtin(.stringConversion, [value]), type: .string, position: value.position))

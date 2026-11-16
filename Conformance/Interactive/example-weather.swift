@@ -112,7 +112,6 @@ struct HourlyView: View {
                     VStack(spacing: 8) {
                         Text(index == 0 ? "Now" : String(hourly.time[index].suffix(5)))
                             .font(.caption)
-                            .fixedSize()
                         Image(systemName: symbol(for: hourly.weather_code[index]))
                             .font(.title2)
                         Text(degrees(hourly.temperature_2m[index], fahrenheit: fahrenheit))

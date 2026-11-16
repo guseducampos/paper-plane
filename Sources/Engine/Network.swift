@@ -45,11 +45,14 @@ struct NetworkLedger {
     private(set) var refusedCount = 0
     private var admitted: [ContinuousClock.Instant] = []
 
-    mutating func admit(_ record: NetworkRequestRecord, policy: NetworkPolicy) -> NetworkRefusal? {
-        let now = ContinuousClock.now
+    mutating func admit(_ record: NetworkRequestRecord, policy: NetworkPolicy, at now: ContinuousClock.Instant = .now) -> NetworkRefusal? {
+        let limit = policy.limits.maximumRequestsPerMinute
         admitted.removeAll { now - $0 > .seconds(60) }
-        let reason = policy.refusal(for: record) ?? (admitted.count >= policy.limits.maximumRequestsPerMinute ? .tooManyRequests : nil)
+        let reason = policy.refusal(for: record) ?? (admitted.count >= limit ? .tooManyRequests : nil)
         admitted.append(now)
+        if admitted.count > limit {
+            admitted.removeFirst(admitted.count - max(limit, 0))
+        }
         return reason.map { refuse(record.url, $0, policy: policy) }
     }
 
@@ -429,9 +432,9 @@ final class BlockingResult: @unchecked Sendable {
     var response: NetworkResponse = .failure(.timedOut)
 }
 
-func sendAndWait(_ record: NetworkRequestRecord, access: NetworkAccess, ledger: inout NetworkLedger) -> NetworkResult {
+func sendAndWait(_ record: NetworkRequestRecord, access: NetworkAccess, ledger: inout NetworkLedger, at now: ContinuousClock.Instant) -> NetworkResult {
     let policy = access.policy
-    if ledger.admit(record, policy: policy) != nil {
+    if ledger.admit(record, policy: policy, at: now) != nil {
         return .failure(refusedRequestCode)
     }
     guard let transport = access.transport, let request = networkRequest(from: record) else {

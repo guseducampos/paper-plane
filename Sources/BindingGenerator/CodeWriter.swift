@@ -140,7 +140,8 @@ private func argumentExpression(
     index: Int,
     plottables: [String: String] = [:],
     style: String? = nil,
-    isUnattended: Bool = false
+    isUnattended: Bool = false,
+    isUnaryContent: Bool = false
 ) -> String? {
     guard parameter.isSupported else { return nil }
     let accessor: String
@@ -167,6 +168,7 @@ private func argumentExpression(
     case .intRange: accessor = "node.intRange(\(index))"
     case .doubleRange: accessor = "node.doubleRange(\(index))"
     case .axis: accessor = "node.axis(\(index))"
+    case .viewBuilder where isUnaryContent: return "{ NodeView(node: node.views(\(index))[0], tokens: tokens) }"
     case .viewBuilder: return "{ ChildViews(nodes: node.views(\(index)), tokens: tokens) }"
     case .viewValue: return "renderView(node.view(\(index)), tokens)"
     case .valueArray:
@@ -301,11 +303,18 @@ private func zeroValue(_ kind: ParameterKind) -> String {
     }
 }
 
-private func call(_ entry: APIEntry, firstIndex: Int, plottables: [String: String] = [:], style: String? = nil) -> String {
+private func call(_ entry: APIEntry, firstIndex: Int, plottables: [String: String] = [:], style: String? = nil, isUnaryContent: Bool = false) -> String {
     let arguments = entry.parameters.enumerated().compactMap { offset, parameter -> String? in
         let laterUnlabeled = entry.parameters[(offset + 1)...].contains { $0.isSupported && $0.label == nil }
         let keptDefault = laterUnlabeled ? parameter.defaultText : nil
-        let written = argumentExpression(parameter, index: offset + firstIndex, plottables: plottables, style: style, isUnattended: entry.runsItsActionWithoutAUser)
+        let written = argumentExpression(
+            parameter,
+            index: offset + firstIndex,
+            plottables: plottables,
+            style: style,
+            isUnattended: entry.runsItsActionWithoutAUser,
+            isUnaryContent: isUnaryContent
+        )
         guard let value = written ?? keptDefault else { return nil }
         return parameter.label.map { "\($0): \(value)" } ?? value
     }
@@ -342,12 +351,12 @@ private func insettableShapeSwitch(_ entry: APIEntry, index: Int, shapes: [(offs
     return output
 }
 
-private func expression(_ entry: APIEntry, plottables: [String: String] = [:], style: String? = nil) -> String {
+private func expression(_ entry: APIEntry, plottables: [String: String] = [:], style: String? = nil, isUnaryContent: Bool = false) -> String {
     if entry.isStaticMember {
         return constructor(entry)
     }
     if entry.isInitializer {
-        return "\(entry.owner)\(call(entry, firstIndex: 0, plottables: plottables, style: style))"
+        return "\(entry.owner)\(call(entry, firstIndex: 0, plottables: plottables, style: style, isUnaryContent: isUnaryContent))"
     }
     return "\(receiver(entry)).\(entry.name)\(call(entry, firstIndex: 1, plottables: plottables, style: style))"
 }
@@ -364,6 +373,15 @@ private func plottableGroups(_ entry: APIEntry) -> [(group: String, index: Int)]
 private func combinations(_ count: Int) -> [[String]] {
     guard count > 0 else { return [[]] }
     return combinations(count - 1).flatMap { prefix in plottableTypes.map { prefix + [$0] } }
+}
+
+private let unaryContentContainers: Set<String> = ["ScrollView"]
+
+private func unaryContentBody(_ entry: APIEntry) -> String {
+    let builders = entry.parameters.indices.filter { entry.parameters[$0].kind == .viewBuilder }
+    guard builders.count == 1, let content = builders.first else { return "AnyView(\(expression(entry)))" }
+    let single = "AnyView(\(expression(entry, isUnaryContent: true)))"
+    return "guard node.views(\(content)).count == 1 else { return AnyView(\(expression(entry))) }\n    return \(single)"
 }
 
 private func chartContentBody(_ entry: APIEntry) -> String {
@@ -535,6 +553,8 @@ public func writeBridge(
             (name, type, body) = ("view\(index)", "AnyView", insettableShapeSwitch(entry, index: shapeIndex, shapes: insettableInits, body: "AnyView(\(expression(entry)))"))
         case .view where entry.parameters.contains(where: { $0.kind == .styleValue }):
             (name, type, body) = ("view\(index)", "AnyView", styleSwitch(entry, styleValues: styleValues, valueAvailability: valueAvailability))
+        case .view where unaryContentContainers.contains(entry.owner) && entry.isInitializer:
+            (name, type, body) = ("view\(index)", "AnyView", unaryContentBody(entry))
         case .view: (name, type, body) = ("view\(index)", "AnyView", "AnyView(\(expression(entry)))")
         case .chartContent: (name, type, body) = ("chart\(index)", "AnyChartContent", chartContentBody(entry))
         case .value: (name, type, body) = ("value\(index)", "\(entry.valueType ?? entry.owner)?", valueCall(entry))
