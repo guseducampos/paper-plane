@@ -14,6 +14,7 @@ public enum DiagnosticCode: String, Sendable, CaseIterable {
     case invalidConstant
     case overlappingAccess
     case newerThanSystem
+    case unavailableOnPlatform
     case unhandledError
     case asyncContext
 }

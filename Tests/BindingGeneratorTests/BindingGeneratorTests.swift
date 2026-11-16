@@ -13,11 +13,11 @@ private func entries(_ interface: String) -> [APIEntry] {
     return reader.entries
 }
 
-private func sdkPath() -> String? {
+private func sdkPath(_ platform: InterfacePlatform = .macOS) -> String? {
     let process = Process()
     let pipe = Pipe()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
-    process.arguments = ["--sdk", "macosx", "--show-sdk-path"]
+    process.arguments = ["--sdk", sdkNames[platform] ?? "macosx", "--show-sdk-path"]
     process.standardOutput = pipe
     guard (try? process.run()) != nil else { return nil }
     let data = pipe.fileHandleForReading.readDataToEndOfFile()
@@ -25,10 +25,21 @@ private func sdkPath() -> String? {
     return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
-@Test func generatedFilesMatchTheGenerator() throws {
-    let sdk = try #require(sdkPath())
-    let interfaces = frameworkInterfaces(sdk: sdk).compactMap { try? String(contentsOfFile: $0, encoding: .utf8) }
-    let output = try #require(bindingOutputs(interfaces: interfaces))
+private func interfaces(_ platform: InterfacePlatform) throws -> [String] {
+    let sdk = try #require(sdkPath(platform))
+    return frameworkInterfaces(sdk: sdk, platform: platform).compactMap { try? String(contentsOfFile: $0, encoding: .utf8) }
+}
+
+private func model(_ interface: String) -> BindingModel {
+    var macOS = InterfaceReader(platform: .macOS)
+    macOS.read([interface])
+    var iOS = InterfaceReader(platform: .iOS)
+    iOS.read([interface])
+    return BindingModel(macOS: macOS, iOS: iOS)
+}
+
+@Test func generatedFilesMatchTheGeneratorForBothSDKs() throws {
+    let output = try #require(bindingOutputs(macOSInterfaces: try interfaces(.macOS), iOSInterfaces: try interfaces(.iOS)))
     for file in output.files {
         let onDisk = try String(contentsOf: repositoryRoot.appending(path: file.path), encoding: .utf8)
         #expect(onDisk == file.text, "\(file.path) is stale, so run swift run bindgen")
@@ -470,13 +481,73 @@ func availableDeclarationsAreKept(attribute: String) {
       @available(macOS 27.1, *) public func later() -> some View
     }
     """])
-    let bridge = writeBridge(reader.entries, values: reader.values, valueAvailability: reader.valueAvailability, typeAvailability: reader.typeAvailability)
+    let bridge = writeBridge(BindingModel(reader))
     #expect(bridge.contains("if #available(macOS 27.0, iOS 27.0, *) { return Side.modern } else { return Side.left }"))
     #expect(bridge.contains("if #available(macOS 27.1, iOS 27.1, *) { return view0(node, tokens) } else { return AnyView(EmptyView()) }"))
     #expect(bridge.contains("@available(macOS 27.1, iOS 27.1, *)\n@MainActor @inline(never)\nprivate func view0("))
-    let table = writeAPITable(reader.entries, concreteMethods: [:], values: reader.values, valueAvailability: reader.valueAvailability)
-    #expect(table.contains("\"Side\": [\"modern\": SystemVersion(27, 0)]"))
-    #expect(table.contains("introduced: SystemVersion(27, 1)"))
+    let table = writeAPITable(BindingModel(reader))
+    #expect(table.contains("\"Side\": [\"modern\": APIAvailability(macOS: SystemVersion(27, 0), iOS: SystemVersion(27, 0))]"))
+    #expect(table.contains("availability: APIAvailability(macOS: SystemVersion(27, 1), iOS: SystemVersion(27, 1))"))
+}
+
+@Test func anAPIOnOnePlatformIsGuardedByThatPlatform() {
+    let found = model("""
+    public enum Side {
+      case left
+      @available(macOS, unavailable) case top
+    }
+    extension View {
+      public func side(_ side: Side) -> some View
+      @available(iOS, unavailable) public func desk() -> some View
+      @available(macOS, unavailable) public func phone() -> some View
+    }
+    """)
+    let names = found.entries.map(\.name)
+    let desk = names.firstIndex(of: "desk") ?? -1
+    let phone = names.firstIndex(of: "phone") ?? -1
+    #expect(found.entries[desk].availability == Availability(macOS: .always, iOS: .unavailable))
+    #expect(found.entries[phone].availability == Availability(macOS: .unavailable, iOS: .always))
+    let bridge = writeBridge(found)
+    #expect(bridge.contains("#if os(macOS)\n    case \(desk): return view\(desk)(node, tokens)\n#endif\n"))
+    #expect(bridge.contains("#if os(iOS)\n    case \(phone): return view\(phone)(node, tokens)\n#endif\n"))
+    #expect(bridge.contains("#if os(macOS)\n@MainActor @inline(never)\nprivate func view\(desk)("))
+    #expect(bridge.contains("#if os(iOS)\n@MainActor @inline(never)\nprivate func view\(phone)("))
+    #expect(bridge.contains("#if os(iOS)\n    case 1: return Side.top\n#endif\n    default: return Side.left"))
+    let table = writeAPITable(found)
+    #expect(table.contains("name: \"desk\", module: \"\", isCallable: true, isText: false, isChartContent: false, isDisfavored: false, parameters: [], availability: APIAvailability(macOS: SystemVersion(26, 0), iOS: nil))"))
+    #expect(table.contains("name: \"phone\", module: \"\", isCallable: true, isText: false, isChartContent: false, isDisfavored: false, parameters: [], availability: APIAvailability(macOS: nil, iOS: SystemVersion(26, 0)))"))
+    #expect(table.contains("\"Side\": [\"top\": APIAvailability(macOS: nil, iOS: SystemVersion(26, 0))]"))
+}
+
+@Test func anAPIIntroducedAtDifferentVersionsChecksEachPlatformsVersion() {
+    let found = model("""
+    extension View {
+      @available(macOS 27.1, iOS 27.0, *) public func later() -> some View
+      @available(macOS 26.0, iOS 27.2, *) public func phoneLater() -> some View
+    }
+    """)
+    let bridge = writeBridge(found)
+    #expect(bridge.contains("if #available(macOS 27.1, iOS 27.0, *) { return view0(node, tokens) }"))
+    #expect(bridge.contains("if #available(iOS 27.2, *) { return view1(node, tokens) }"))
+    #expect(bridge.contains("@available(iOS 27.2, *)\n@MainActor @inline(never)\nprivate func view1("))
+    let table = writeAPITable(found)
+    #expect(table.contains("availability: APIAvailability(macOS: SystemVersion(27, 1), iOS: SystemVersion(27, 0))"))
+    #expect(table.contains("availability: APIAvailability(macOS: SystemVersion(26, 0), iOS: SystemVersion(27, 2))"))
+}
+
+@Test func aSignatureThatDiffersByPlatformGetsACallForEachPlatform() {
+    let found = model("""
+    extension View {
+      @available(iOS, unavailable) public func pad(_ length: Double) -> some View
+      @available(macOS, unavailable) public func pad(_ length: Int) -> some View
+    }
+    """)
+    #expect(found.entries.count == 2)
+    let doubleEntry = found.entries.firstIndex { $0.parameters.first?.kind == .double } ?? -1
+    let intEntry = found.entries.firstIndex { $0.parameters.first?.kind == .int } ?? -1
+    let bridge = writeBridge(found)
+    #expect(bridge.contains("#if os(macOS)\n@MainActor @inline(never)\nprivate func view\(doubleEntry)(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {\n    AnyView(renderView(node.view(0), tokens).pad((node.double(1) ?? 0)))\n}\n#endif\n"))
+    #expect(bridge.contains("#if os(iOS)\n@MainActor @inline(never)\nprivate func view\(intEntry)(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {\n    AnyView(renderView(node.view(0), tokens).pad((node.int(1) ?? 0)))\n}\n#endif\n"))
 }
 
 @Test func keywordNamesAreEscapedOnlyInTheBridge() {

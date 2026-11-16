@@ -10,6 +10,7 @@ import EngineVM
 @_exported import enum EngineDiagnostics.DiagnosticCode
 @_exported import struct EngineDiagnostics.SourceMap
 @_exported import struct EngineResolve.SystemVersion
+@_exported import enum EngineResolve.TargetPlatform
 @_exported import struct EngineVM.ResourceLimits
 @_exported import struct EngineVM.ViewNode
 @_exported import enum EngineVM.ViewArgument
@@ -91,15 +92,16 @@ private final class CompilationResultBox: @unchecked Sendable {
     var result: (CompileResult, CompileTimings)?
 }
 
-public func compileProgram(source: String, system: SystemVersion = .current) -> CompileResult {
-    compileProgramTimed(source: source, system: system).result
+public func compileProgram(source: String, system: SystemVersion? = nil, platform: TargetPlatform = .current) -> CompileResult {
+    compileProgramTimed(source: source, system: system, platform: platform).result
 }
 
-public func compileProgramTimed(source: String, system: SystemVersion = .current) -> (result: CompileResult, timings: CompileTimings) {
+public func compileProgramTimed(source: String, system: SystemVersion? = nil, platform: TargetPlatform = .current) -> (result: CompileResult, timings: CompileTimings) {
     let box = CompilationResultBox()
     let finished = DispatchSemaphore(value: 0)
+    let target = targetVersion(system, platform: platform)
     let thread = Thread {
-        box.result = compileOnCurrentThread(source: source, system: min(system, .current))
+        box.result = compileOnCurrentThread(source: source, system: target, platform: platform)
         finished.signal()
     }
     thread.stackSize = compilationStackBytes
@@ -108,14 +110,19 @@ public func compileProgramTimed(source: String, system: SystemVersion = .current
     return box.result ?? (.rejected([]), CompileTimings(parse: .zero, resolve: .zero, emit: .zero))
 }
 
-private func compileOnCurrentThread(source: String, system: SystemVersion) -> (CompileResult, CompileTimings) {
+private func targetVersion(_ requested: SystemVersion?, platform: TargetPlatform) -> SystemVersion {
+    guard platform == .current else { return requested ?? .newestInBindings(on: platform) }
+    return min(requested ?? .current, .current)
+}
+
+private func compileOnCurrentThread(source: String, system: SystemVersion, platform: TargetPlatform) -> (CompileResult, CompileTimings) {
     let start = ContinuousClock.now
     let parsed = parse(source: source)
     let parsedAt = ContinuousClock.now
     guard parsed.diagnostics.isEmpty else {
         return (.rejected(parsed.diagnostics), CompileTimings(parse: parsedAt - start, resolve: .zero, emit: .zero))
     }
-    let resolution = resolve(parsed, system: system)
+    let resolution = resolve(parsed, system: system, platform: platform)
     let resolvedAt = ContinuousClock.now
     guard let resolved = resolution.program else {
         return (.rejected(resolution.diagnostics), CompileTimings(parse: parsedAt - start, resolve: resolvedAt - parsedAt, emit: .zero))

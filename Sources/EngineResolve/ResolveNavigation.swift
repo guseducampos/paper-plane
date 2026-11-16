@@ -970,7 +970,7 @@ extension Resolver {
         }
         let name = member.declName.baseName.text
         if iOSToolbarPlacements.contains(name) {
-            throw failure(.unsupportedMember, at: at, item: "toolbar placement .\(name), which is unavailable on macOS", alternative: "use .primaryAction or .automatic")
+            throw unavailableOnMacOS("toolbar placement .\(name)", alternative: "use .primaryAction or .automatic", at: at)
         }
         guard let side = toolbarPlacements[name] else {
             throw failure(.unsupportedMember, at: at, item: "toolbar placement .\(name)", alternative: "use .automatic, .primaryAction, .confirmationAction, .cancellationAction, .navigation or .principal")

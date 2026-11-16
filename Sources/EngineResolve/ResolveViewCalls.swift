@@ -90,6 +90,9 @@ extension Resolver {
         if name == "Tab" {
             throw failure(.unsupportedSyntax, at: at, item: "Tab outside a TabView", alternative: "put each Tab directly inside TabView { }")
         }
+        if name == "EditButton", platform == .iOS {
+            throw notYetSupportedOnIOS("view EditButton", at: at)
+        }
         if let alternative = navigationViewAlternatives[name] {
             throw failure(.unsupportedType, at: at, item: "view \(name)", alternative: alternative)
         }
@@ -168,17 +171,17 @@ extension Resolver {
         if name == "tabViewStyle" {
             let style = call.arguments.first.map { text(of: $0.expression) } ?? ""
             if style == ".page" || style.hasPrefix(".page(") || style.hasPrefix("PageTabViewStyle") {
-                throw failure(.unsupportedMember, at: at, item: "tabViewStyle(\(style)), which is unavailable on macOS", alternative: "use the default TabView style, or step through pages with buttons")
+                throw unavailableOnMacOS("tabViewStyle(\(style))", alternative: "use the default TabView style, or step through pages with buttons", at: at)
             }
         }
         if name == "listStyle", let style = call.arguments.first.map({ text(of: $0.expression) }), [".insetGrouped", ".grouped"].contains(style) {
-            throw failure(.unsupportedMember, at: at, item: "listStyle(\(style)), which is unavailable on macOS", alternative: "use .inset, .sidebar or .plain")
+            throw unavailableOnMacOS("listStyle(\(style))", alternative: "use .inset, .sidebar or .plain", at: at)
         }
         if name == "environment", let key = call.arguments.first?.expression.as(KeyPathExprSyntax.self), text(of: key) == "\\.editMode" {
-            throw failure(.unsupportedMember, at: at, item: "environment value \\.editMode, which is unavailable on macOS", alternative: "leave it out; macOS lists delete and move rows without an edit mode")
+            throw unavailableOnMacOS("environment value \\.editMode", alternative: "leave it out; macOS lists delete and move rows without an edit mode", at: at)
         }
         if let alternative = unavailableOnMacOSModifiers[name] {
-            throw failure(.unsupportedMember, at: at, item: "view modifier \(name), which is unavailable on macOS", alternative: alternative)
+            throw unavailableOnMacOS("view modifier \(name)", alternative: alternative, at: at)
         }
         if name == "animation", call.arguments.contains(where: { $0.label?.text == "value" }) {
             return (try animationObserver(receiver: base.expression, call: call, at: at), nil)

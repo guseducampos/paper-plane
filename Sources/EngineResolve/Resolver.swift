@@ -16,8 +16,8 @@ public struct Resolution {
     public var literalURLs: [LiteralURL] = []
 }
 
-public func resolve(_ parsed: ParsedSource, system: SystemVersion = .current) -> Resolution {
-    let resolver = Resolver(map: parsed.map, source: parsed.source, system: system)
+public func resolve(_ parsed: ParsedSource, system: SystemVersion = .current, platform: TargetPlatform = .current) -> Resolution {
+    let resolver = Resolver(map: parsed.map, source: parsed.source, system: system, platform: platform)
     let program = resolver.run(parsed.tree)
     let diagnostics = resolver.diagnostics.sorted { ($0.line, $0.column) < ($1.line, $1.column) }
     return Resolution(program: diagnostics.isEmpty ? program : nil, diagnostics: diagnostics, literalURLs: resolver.literalURLs)
@@ -253,9 +253,11 @@ final class Resolver {
     var computedBindingSubstitutes: [SyntaxIdentifier: () -> Expr] = [:]
     var activeComputedCommit: Variable?
     let system: SystemVersion
+    let platform: TargetPlatform
 
-    init(map: SourceMap, source: String, system: SystemVersion) {
+    init(map: SourceMap, source: String, system: SystemVersion, platform: TargetPlatform = .current) {
         self.system = system
+        self.platform = platform
         self.map = map
         self.source = source.utf8
         main = FunctionDecl(name: "main", position: 0)

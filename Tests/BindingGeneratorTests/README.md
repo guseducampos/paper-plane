@@ -15,7 +15,8 @@ flowchart LR
     samples["Small sample interfaces"] --> rules["Reading rules"]
 ```
 
-- **Drift:** regenerating from the current SDK must match the committed files exactly.
+- **Drift:** regenerating from the current macOS and iOS SDKs must match the committed files exactly.
+- **Platforms:** an API on one platform only, one introduced at different versions, and one whose signature differs between them, each read from the same sample by a macOS and an iOS reader.
 - **Reading rules:** module selectors, `#if` clauses, availability, unsupported overloads and defaults, each on a small sample.
 
 Whether generated code behaves like Swift is checked by the `Rendered` conformance programs.

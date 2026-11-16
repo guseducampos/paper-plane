@@ -76,7 +76,7 @@ flowchart TD
 
 ## Generated bindings
 
-`swift run bindgen` reads `SwiftUICore`, `SwiftUI` and `Charts` interfaces at development time and writes two committed files: an API table for `EngineResolve` and a bridge for `EngineSwiftUI`. Calls into real SwiftUI must be compiled ahead of time, because the interpreter cannot compile anything while it runs. The API list is therefore fixed at build time, while programs stay free to change.
+`swift run bindgen` reads `SwiftUICore`, `SwiftUI` and `Charts` interfaces of the macOS and the iOS SDK at development time and writes two committed files, which record which platforms have each API and compile for both: an API table for `EngineResolve` and a bridge for `EngineSwiftUI`. Calls into real SwiftUI must be compiled ahead of time, because the interpreter cannot compile anything while it runs. The API list is therefore fixed at build time, while programs stay free to change.
 
 ```mermaid
 flowchart LR

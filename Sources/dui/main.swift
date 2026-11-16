@@ -57,9 +57,9 @@ func runView(_ compiled: CompiledProgram, path: String) -> Int32 {
     return 1
 }
 
-func check(_ path: String, policy: NetworkPolicy) -> Int32 {
+func check(_ path: String, policy: NetworkPolicy, platform: TargetPlatform = .current) -> Int32 {
     guard let source = readSource(path) else { return 2 }
-    switch compileProgram(source: source) {
+    switch compileProgram(source: source, platform: platform) {
     case .compiled(let compiled):
         for warning in compiled.networkWarnings(for: policy) {
             let host = warning.host.map { " (allow it with --allow-host \($0), or change the URL)" } ?? ""
@@ -254,16 +254,27 @@ func time(_ path: String, steps json: String) -> Int32 {
 }
 
 var allowedHosts: [String] = []
+var targetPlatform = TargetPlatform.current
 var arguments: [String] = []
 var remaining = CommandLine.arguments[...]
 while let next = remaining.popFirst() {
     if next == "--allow-host", let host = remaining.popFirst() {
         allowedHosts.append(host)
+    } else if next == "--platform" {
+        guard let name = remaining.popFirst(), let platform = TargetPlatform(argument: name) else {
+            printError("--platform takes ios or macos")
+            exit(2)
+        }
+        targetPlatform = platform
     } else {
         arguments.append(next)
     }
 }
 let policy = allowedHosts.isEmpty ? NetworkPolicy.none : NetworkPolicy(allowedHosts: allowedHosts)
+if targetPlatform != .current, arguments.count < 2 || arguments[1] != "check" {
+    printError("--platform works only with check, because only the platform the engine runs on can run a program")
+    exit(2)
+}
 if arguments.count == 4, arguments[1] == "time" {
     exit(MainActor.assumeIsolated { time(arguments[2], steps: arguments[3]) })
 }
@@ -271,7 +282,7 @@ if arguments.count == 4 || (arguments.count == 5 && arguments[4] == "--live"), a
     exit(MainActor.assumeIsolated { render(arguments[2], to: arguments[3], live: arguments.count == 5) })
 }
 guard arguments.count == 3 else {
-    printError("usage: dui run|check|bench <file.swift> [--allow-host host]..., dui render <file.swift> <image.png> [--live], or dui time <file.swift> <steps.json>")
+    printError("usage: dui run|check|bench <file.swift> [--allow-host host]..., dui check <file.swift> --platform ios|macos, dui render <file.swift> <image.png> [--live], or dui time <file.swift> <steps.json>")
     exit(2)
 }
 
@@ -279,7 +290,7 @@ switch arguments[1] {
 case "run":
     exit(run(arguments[2], policy: policy))
 case "check":
-    exit(check(arguments[2], policy: policy))
+    exit(check(arguments[2], policy: policy, platform: targetPlatform))
 case "bench":
     exit(benchmark(arguments[2]))
 default:

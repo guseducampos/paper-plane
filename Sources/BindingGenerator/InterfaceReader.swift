@@ -91,6 +91,7 @@ public struct APIEntry: Sendable, Equatable {
     public var isStaticMember = false
     public var isProperty = false
     public var introduced: APIVersion?
+    public var platforms: Availability?
 
     public init(owner: String, name: String, parameters: [APIParameter], result: APIResult, isDisfavored: Bool = false) {
         self.owner = owner
@@ -230,16 +231,23 @@ private func trimmed(_ node: some SyntaxProtocol) -> String {
     node.trimmedDescription
 }
 
-private let platformsThatDecide = ["*", "macOS", "anyAppleOS"]
+public enum InterfacePlatform: String, Sendable, CaseIterable {
+    case macOS
+    case iOS
 
-func isAvailable(_ attributes: AttributeListSyntax) -> Bool {
+    var platformsThatDecide: [String] {
+        ["*", rawValue, "anyAppleOS"]
+    }
+}
+
+func isAvailable(_ attributes: AttributeListSyntax, on platform: InterfacePlatform = .macOS) -> Bool {
     for attribute in attributes {
         let text = trimmed(attribute).replacingOccurrences(of: " ", with: "")
         if text.hasPrefix("@_spi") { return false }
         guard text.hasPrefix("@available(") else { continue }
         let details = text.dropFirst("@available(".count)
-        guard let platform = platformsThatDecide.first(where: { details.hasPrefix("\($0),") }) else { continue }
-        let terms = details.dropFirst(platform.count + 1).split(separator: ",")
+        guard let decider = platform.platformsThatDecide.first(where: { details.hasPrefix("\($0),") }) else { continue }
+        let terms = details.dropFirst(decider.count + 1).split(separator: ",")
         if terms.contains(where: { $0 == "unavailable" || $0 == "deprecated" || $0.hasPrefix("unavailable)") || $0.hasPrefix("deprecated)") }) {
             return false
         }
@@ -257,21 +265,30 @@ private func version(_ text: Substring) -> APIVersion? {
     return APIVersion(major, parts.dropFirst().first ?? 0)
 }
 
-private func statedVersion(_ attributes: AttributeListSyntax) -> APIVersion? {
+private func shorthandVersion(of platform: String, in arguments: Substring) -> APIVersion? {
+    for argument in arguments.split(separator: ",") where argument.hasPrefix(platform) {
+        let rest = argument.dropFirst(platform.count)
+        guard rest.first?.isNumber == true else { continue }
+        return version(rest)
+    }
+    return nil
+}
+
+private func introducedVersion(of platform: String, in arguments: Substring) -> APIVersion? {
+    guard arguments.hasPrefix("\(platform),"), let range = arguments.range(of: "introduced:") else { return nil }
+    return version(arguments[range.upperBound...])
+}
+
+private func statedVersion(_ attributes: AttributeListSyntax, on platform: InterfacePlatform) -> APIVersion? {
     var newest: APIVersion?
     for attribute in attributes {
         let text = trimmed(attribute).replacingOccurrences(of: " ", with: "")
         guard text.hasPrefix("@available(") else { continue }
-        var found: APIVersion?
-        if let range = text.range(of: "anyAppleOS,") {
-            found = text[range.upperBound...].range(of: "introduced:").flatMap { version(text[$0.upperBound...]) }
-        } else if let range = text.range(of: "anyAppleOS") {
-            found = version(text[range.upperBound...])
-        } else if let range = text.range(of: "@available(macOS,") {
-            found = text[range.upperBound...].range(of: "introduced:").flatMap { version(text[$0.upperBound...]) }
-        } else if let range = text.range(of: "macOS") {
-            found = version(text[range.upperBound...])
-        }
+        let arguments = text.dropFirst("@available(".count)
+        let found = introducedVersion(of: "anyAppleOS", in: arguments)
+            ?? shorthandVersion(of: "anyAppleOS", in: arguments)
+            ?? introducedVersion(of: platform.rawValue, in: arguments)
+            ?? shorthandVersion(of: platform.rawValue, in: arguments)
         if let found, newest.map({ found > $0 }) != false {
             newest = found
         }
@@ -279,11 +296,11 @@ private func statedVersion(_ attributes: AttributeListSyntax) -> APIVersion? {
     return newest
 }
 
-func introducedAfterTheMinimum(_ node: some SyntaxProtocol) -> APIVersion? {
+func introducedAfterTheMinimum(_ node: some SyntaxProtocol, on platform: InterfacePlatform = .macOS) -> APIVersion? {
     var newest: APIVersion?
     var current: Syntax? = Syntax(node)
     while let syntax = current {
-        if let stated = syntax.asProtocol(WithAttributesSyntax.self).flatMap({ statedVersion($0.attributes) }),
+        if let stated = syntax.asProtocol(WithAttributesSyntax.self).flatMap({ statedVersion($0.attributes, on: platform) }),
            newest.map({ stated > $0 }) != false {
             newest = stated
         }
@@ -594,8 +611,13 @@ public struct InterfaceReader {
         Set(declaredValues.keys).union(computedOnlyValueTypes)
     }
     public private(set) var typeAvailability: [String: APIVersion] = [:]
+    public private(set) var declaredTypes: Set<String> = []
 
-    public init() {}
+    public let platform: InterfacePlatform
+
+    public init(platform: InterfacePlatform = .macOS) {
+        self.platform = platform
+    }
 
     public mutating func read(_ interfaces: [String], modules names: [String] = []) {
         for (index, interface) in interfaces.enumerated() {
@@ -654,17 +676,19 @@ public struct InterfaceReader {
 
     private mutating func collectValues(in declaration: DeclSyntax, prefix: String) {
         if let node = declaration.as(StructDeclSyntax.self) {
-            guard isPublic(node.modifiers), isAvailable(node.attributes) else { return }
-            typeAvailability[prefix + node.name.text] = introducedAfterTheMinimum(node)
+            guard isPublic(node.modifiers), isAvailable(node.attributes, on: platform) else { return }
+            declaredTypes.insert(prefix + node.name.text)
+            typeAvailability[prefix + node.name.text] = introducedAfterTheMinimum(node, on: platform)
             if inherits(node.inheritanceClause, "OptionSet") {
                 optionSetTypes.insert(prefix + node.name.text)
             }
             collectValueMembers(node.memberBlock, type: prefix + node.name.text)
         } else if let node = declaration.as(EnumDeclSyntax.self) {
-            guard isPublic(node.modifiers), isAvailable(node.attributes) else { return }
-            typeAvailability[prefix + node.name.text] = introducedAfterTheMinimum(node)
+            guard isPublic(node.modifiers), isAvailable(node.attributes, on: platform) else { return }
+            declaredTypes.insert(prefix + node.name.text)
+            typeAvailability[prefix + node.name.text] = introducedAfterTheMinimum(node, on: platform)
             collectValueMembers(node.memberBlock, type: prefix + node.name.text)
-        } else if let node = declaration.as(ExtensionDeclSyntax.self), isAvailable(node.attributes) {
+        } else if let node = declaration.as(ExtensionDeclSyntax.self), isAvailable(node.attributes, on: platform) {
             let owner = trimmed(node.extendedType)
             let requirement = node.genericWhereClause.map(trimmed) ?? ""
             let compact = requirement.replacingOccurrences(of: " ", with: "")
@@ -681,7 +705,7 @@ public struct InterfaceReader {
 
     private mutating func collectShapeStyles(_ block: MemberBlockSyntax, concreteType: String) {
         for member in flattenedMembers(block) {
-            guard let node = member.as(VariableDeclSyntax.self), isPublic(node.modifiers), isAvailable(node.attributes),
+            guard let node = member.as(VariableDeclSyntax.self), isPublic(node.modifiers), isAvailable(node.attributes, on: platform),
                   node.modifiers.contains(where: { $0.name.text == "static" }) else { continue }
             for binding in node.bindings where binding.typeAnnotation.map({ trimmed($0.type) }) == concreteType {
                 let name = trimmed(binding.pattern)
@@ -691,10 +715,10 @@ public struct InterfaceReader {
                 }
                 shapeStyleTypes[name] = concreteType
                 declaredValues[shapeStyleType, default: []].insert(name)
-                valueAvailability[shapeStyleType, default: [:]][name] = introducedAfterTheMinimum(node)
+                valueAvailability[shapeStyleType, default: [:]][name] = introducedAfterTheMinimum(node, on: platform)
                 if concreteType == "Color" {
                     declaredValues[shapeStyleColorType, default: []].insert(name)
-                    valueAvailability[shapeStyleColorType, default: [:]][name] = introducedAfterTheMinimum(node)
+                    valueAvailability[shapeStyleColorType, default: [:]][name] = introducedAfterTheMinimum(node, on: platform)
                 }
             }
         }
@@ -702,13 +726,13 @@ public struct InterfaceReader {
 
     private mutating func collectProtocolStyles(_ block: MemberBlockSyntax, style: String, concreteType: String) {
         for member in flattenedMembers(block) {
-            guard let node = member.as(VariableDeclSyntax.self), isPublic(node.modifiers), isAvailable(node.attributes),
+            guard let node = member.as(VariableDeclSyntax.self), isPublic(node.modifiers), isAvailable(node.attributes, on: platform),
                   node.modifiers.contains(where: { $0.name.text == "static" }) else { continue }
             for binding in node.bindings where binding.typeAnnotation.map({ trimmed($0.type) }) == concreteType {
                 let name = trimmed(binding.pattern)
                 guard !name.hasPrefix("_"), hangingStyleValues[style]?.contains(name) != true else { continue }
                 declaredStyleValues[style, default: []].insert(name)
-                valueAvailability[style, default: [:]][name] = introducedAfterTheMinimum(node)
+                valueAvailability[style, default: [:]][name] = introducedAfterTheMinimum(node, on: platform)
             }
         }
     }
@@ -734,18 +758,18 @@ public struct InterfaceReader {
             if member.is(StructDeclSyntax.self) || member.is(EnumDeclSyntax.self) {
                 collectValues(in: member, prefix: "\(type).")
             } else if let node = member.as(EnumCaseDeclSyntax.self) {
-                for element in node.elements where element.parameterClause == nil && isAvailable(node.attributes) {
+                for element in node.elements where element.parameterClause == nil && isAvailable(node.attributes, on: platform) {
                     declaredValues[type, default: []].insert(element.name.text)
-                    valueAvailability[type, default: [:]][element.name.text] = introducedAfterTheMinimum(node)
+                    valueAvailability[type, default: [:]][element.name.text] = introducedAfterTheMinimum(node, on: platform)
                 }
-            } else if let node = member.as(VariableDeclSyntax.self), isPublic(node.modifiers), isAvailable(node.attributes),
+            } else if let node = member.as(VariableDeclSyntax.self), isPublic(node.modifiers), isAvailable(node.attributes, on: platform),
                       node.modifiers.contains(where: { $0.name.text == "static" }) {
                 for binding in node.bindings {
                     let name = trimmed(binding.pattern)
                     let annotation = binding.typeAnnotation.map { trimmed($0.type) }
                     if !name.hasPrefix("_"), annotation == (resultType ?? type) || annotation == "Self" {
                         declaredValues[type, default: []].insert(name)
-                        valueAvailability[type, default: [:]][name] = introducedAfterTheMinimum(node)
+                        valueAvailability[type, default: [:]][name] = introducedAfterTheMinimum(node, on: platform)
                     }
                 }
             }
@@ -764,7 +788,7 @@ public struct InterfaceReader {
             let name = node.name.text
             let isInsettable = insettable.contains(name) || inherits(node.inheritanceClause, "InsettableShape")
             guard isInsettable || shapes.contains(name) || inherits(node.inheritanceClause, "Shape"),
-                  !excludedViewTypes.contains(name), isAvailable(node.attributes) else {
+                  !excludedViewTypes.contains(name), isAvailable(node.attributes, on: platform) else {
                 continue
             }
             shapeTypes[name] = isInsettable
@@ -828,7 +852,7 @@ public struct InterfaceReader {
 
     private mutating func collectEntries() {
         for node in pendingStructs {
-            guard isAvailable(node.attributes) else { continue }
+            guard isAvailable(node.attributes, on: platform) else { continue }
             let module = modules[DeclSyntax(node).id] ?? ""
             if let type = viewTypes[node.name.text] {
                 var context = type.constraints
@@ -844,7 +868,7 @@ public struct InterfaceReader {
                 collectMembers(flattenedMembers(node.memberBlock), owner: node.name.text, context: context, module: module, result: .chartContent)
             }
         }
-        for node in pendingExtensions where isAvailable(node.attributes) {
+        for node in pendingExtensions where isAvailable(node.attributes, on: platform) {
             let owner = trimmed(node.extendedType)
             if let type = viewTypes[owner], requiresOtherContent(node.genericWhereClause, of: type) { continue }
             var context = viewTypes[owner]?.constraints ?? GenericContext()
@@ -899,17 +923,17 @@ public struct InterfaceReader {
     private mutating func collectStaticShapeMembers(_ members: [DeclSyntax], shape: String, context: GenericContext, module: String) {
         for member in members {
             if let node = member.as(VariableDeclSyntax.self), node.modifiers.contains(where: { $0.name.text == "static" }),
-               isPublic(node.modifiers), isAvailable(node.attributes), node.bindings.count == 1,
+               isPublic(node.modifiers), isAvailable(node.attributes, on: platform), node.bindings.count == 1,
                let name = node.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
                let type = node.bindings.first?.typeAnnotation.map({ trimmed($0.type) }), type == shape || type == "Self" {
                 var entry = APIEntry(owner: shape, name: name, parameters: [], result: .view)
                 entry.isStaticMember = true
                 entry.isProperty = true
                 entry.module = module
-                entry.introduced = introducedAfterTheMinimum(node)
+                entry.introduced = introducedAfterTheMinimum(node, on: platform)
                 entries.append(entry)
             } else if let node = member.as(FunctionDeclSyntax.self), node.modifiers.contains(where: { $0.name.text == "static" }),
-                      isPublic(node.modifiers), isAvailable(node.attributes), node.genericParameterClause == nil,
+                      isPublic(node.modifiers), isAvailable(node.attributes, on: platform), node.genericParameterClause == nil,
                       !hasEffects(node.signature.effectSpecifiers),
                       let result = node.signature.returnClause.map({ trimmed($0.type) }), result == shape || result == "Self" {
                 var entry = APIEntry(
@@ -921,7 +945,7 @@ public struct InterfaceReader {
                 )
                 entry.isStaticMember = true
                 entry.module = module
-                entry.introduced = introducedAfterTheMinimum(node)
+                entry.introduced = introducedAfterTheMinimum(node, on: platform)
                 entries.append(entry)
             }
         }
@@ -943,7 +967,7 @@ public struct InterfaceReader {
             }
             for index in firstNew..<entries.count {
                 entries[index].module = module
-                entries[index].introduced = introducedAfterTheMinimum(member)
+                entries[index].introduced = introducedAfterTheMinimum(member, on: platform)
             }
         }
     }
@@ -1049,10 +1073,10 @@ public struct InterfaceReader {
             }
         }
         var blocks: [(owner: String, members: [DeclSyntax], module: String, isViewType: Bool)] = []
-        for node in pendingStructs where valueTypes.contains(node.name.text) && isAvailable(node.attributes) {
+        for node in pendingStructs where valueTypes.contains(node.name.text) && isAvailable(node.attributes, on: platform) {
             blocks.append((node.name.text, flattenedMembers(node.memberBlock), modules[DeclSyntax(node).id] ?? "", viewTypes[node.name.text] != nil))
         }
-        for node in pendingExtensions where node.genericWhereClause == nil && isAvailable(node.attributes) {
+        for node in pendingExtensions where node.genericWhereClause == nil && isAvailable(node.attributes, on: platform) {
             let owner = trimmed(node.extendedType)
             guard valueTypes.contains(owner) else { continue }
             blocks.append((owner, flattenedMembers(node.memberBlock), modules[DeclSyntax(node).id] ?? "", viewTypes[owner] != nil))
@@ -1071,16 +1095,16 @@ public struct InterfaceReader {
                 }
                 for index in firstNew..<entries.count {
                     entries[index].module = block.module
-                    entries[index].introduced = introducedAfterTheMinimum(member)
+                    entries[index].introduced = introducedAfterTheMinimum(member, on: platform)
                 }
             }
         }
     }
 
     private mutating func collectEnumCaseEntries(_ node: EnumDeclSyntax, owner: String, context: GenericContext, module: String) {
-        guard isPublic(node.modifiers), isAvailable(node.attributes) else { return }
+        guard isPublic(node.modifiers), isAvailable(node.attributes, on: platform) else { return }
         for member in flattenedMembers(node.memberBlock) {
-            guard let cases = member.as(EnumCaseDeclSyntax.self), isAvailable(cases.attributes) else { continue }
+            guard let cases = member.as(EnumCaseDeclSyntax.self), isAvailable(cases.attributes, on: platform) else { continue }
             for element in cases.elements {
                 guard let clause = element.parameterClause else { continue }
                 let parameters = clause.parameters.map { parameter in
@@ -1099,7 +1123,7 @@ public struct InterfaceReader {
                 entry.valueType = owner
                 entry.isStaticMember = true
                 entry.module = module
-                entry.introduced = introducedAfterTheMinimum(member)
+                entry.introduced = introducedAfterTheMinimum(member, on: platform)
                 entries.append(entry)
             }
         }
@@ -1113,7 +1137,7 @@ public struct InterfaceReader {
         for (node, concreteType) in pendingStyleFunctions where viewTypes[concreteType] != nil && concreteType != "Color" {
             let module = modules[DeclSyntax(node).id] ?? ""
             for member in flattenedMembers(node.memberBlock) {
-                guard let function = member.as(FunctionDeclSyntax.self), isPublic(function.modifiers), isAvailable(function.attributes),
+                guard let function = member.as(FunctionDeclSyntax.self), isPublic(function.modifiers), isAvailable(function.attributes, on: platform),
                       function.modifiers.contains(where: { $0.name.text == "static" }), function.genericParameterClause == nil,
                       !hasEffects(function.signature.effectSpecifiers),
                       let result = function.signature.returnClause.map({ trimmed($0.type) }), result == concreteType || result == "Self" else {
@@ -1129,7 +1153,7 @@ public struct InterfaceReader {
                 entry.valueType = concreteType
                 entry.isStaticMember = true
                 entry.module = module
-                entry.introduced = introducedAfterTheMinimum(member)
+                entry.introduced = introducedAfterTheMinimum(member, on: platform)
                 entries.append(entry)
             }
         }
@@ -1137,7 +1161,7 @@ public struct InterfaceReader {
 
     private mutating func collectValueFunction(_ node: FunctionDeclSyntax, owner: String, context: GenericContext) {
         let name = node.name.text
-        guard isPublic(node.modifiers), isAvailable(node.attributes), !name.hasPrefix("_"), node.genericParameterClause == nil,
+        guard isPublic(node.modifiers), isAvailable(node.attributes, on: platform), !name.hasPrefix("_"), node.genericParameterClause == nil,
               !hasEffects(node.signature.effectSpecifiers),
               let result = node.signature.returnClause.map({ trimmed($0.type) }), result == owner || result == "Self" else {
             return
@@ -1155,7 +1179,7 @@ public struct InterfaceReader {
     }
 
     private mutating func collectInitializer(_ node: InitializerDeclSyntax, owner: String, context: GenericContext, result: APIResult) {
-        guard isPublic(node.modifiers), isAvailable(node.attributes), node.optionalMark == nil,
+        guard isPublic(node.modifiers), isAvailable(node.attributes, on: platform), node.optionalMark == nil,
               !hasEffects(node.signature.effectSpecifiers) else {
             return
         }
@@ -1177,7 +1201,7 @@ public struct InterfaceReader {
 
     private mutating func collectMethod(_ node: FunctionDeclSyntax, owner: String, context: GenericContext) {
         let name = node.name.text
-        guard isPublic(node.modifiers), isAvailable(node.attributes), !name.hasPrefix("_"),
+        guard isPublic(node.modifiers), isAvailable(node.attributes, on: platform), !name.hasPrefix("_"),
               !node.modifiers.contains(where: { $0.name.text == "static" }),
               !hasEffects(node.signature.effectSpecifiers),
               let result = node.signature.returnClause.map({ trimmed($0.type) }) else {

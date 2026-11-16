@@ -4,8 +4,8 @@ The public API. A host app imports only this target, which connects the stages. 
 
 ## What it builds
 
-- `compileProgram(source:system:)`: source to a `CompiledProgram`, or diagnostics. `system` is the version of the system the program will run on, the current one by default; an API introduced after it is rejected with a diagnostic. A version newer than the running system counts as the running one, so a compiled program never holds an API the bridge cannot reach.
-- `compileProgramTimed(source:system:)`: the same, with how long parse, resolve and emit took, which `dui bench` reports.
+- `compileProgram(source:system:platform:)`: source to a `CompiledProgram`, or diagnostics. `platform` is the platform the program will run on, `TargetPlatform.current` by default, and `system` its version, the current one by default; an API the platform lacks, or introduced after that version, is rejected with a diagnostic. On the running platform, a version newer than the running system counts as the running one, so a compiled program never holds an API the bridge cannot reach. For another platform, used to validate a program for iOS on a Mac, the default version is the newest that platform's bindings know, and such a program is only for checking, never for running here.
+- `compileProgramTimed(source:system:platform:)`: the same, with how long parse, resolve and emit took, which `dui bench` reports.
 - `execute(_:limits:stepQuantum:)`: runs a `CompiledProgram`. When top-level code awaits, a scheduler on a virtual clock runs the tasks it created and wakes sleeping tasks in the order of their deadlines, and the run ends when top-level code ends, as a `swiftc` build's process exits then.
 - `ProgramClock`, `HostClock` and `ManualClock`, in `Clocks.swift`: the clock a session schedules task wake-ups on. `HostClock`, the default, uses the main dispatch queue; `ManualClock` moves only when a test advances it.
 - `runProgram(source:limits:stepQuantum:)`: both of the above.

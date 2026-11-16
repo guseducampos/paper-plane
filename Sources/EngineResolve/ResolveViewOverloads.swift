@@ -27,20 +27,50 @@ extension Resolver {
     }
 
     func isOnThisSystem(_ api: ViewAPI) -> Bool {
-        api.introduced.map { $0 <= system } ?? true
+        isOnThisSystem(api.availability)
+    }
+
+    private func isOnThisSystem(_ availability: APIAvailability) -> Bool {
+        guard let introduced = availability.version(on: platform) else { return false }
+        if platform == .iOS, availability.isOnlyOnIOS { return false }
+        return introduced <= system
     }
 
     func requireAvailable(_ api: ViewAPI, at: Int32) throws {
-        guard let introduced = api.introduced, introduced > system else { return }
         let name = api.name == "init" ? api.owner : "\(api.owner).\(api.name)"
-        throw unavailable(name, since: introduced, at: at)
+        try requireAvailable(api.availability, name: name, alternativeKey: name, at: at)
     }
 
     func requireAvailableValue(_ name: String, base: String? = nil, of type: String?, at: Int32) throws {
         guard let type else { return }
         let key = base == "Color" && (type == shapeStyleType || type == colorStyleType) ? "Color.\(name)" : name
-        guard let introduced = swiftUIValueAvailability[type]?[key], introduced > system else { return }
-        throw unavailable(".\(name)", since: introduced, at: at)
+        guard let availability = swiftUIValueAvailability[type]?[key] else { return }
+        try requireAvailable(availability, name: ".\(name)", alternativeKey: "\(type).\(key)", at: at)
+    }
+
+    func unavailableOnMacOS(_ item: String, alternative: String?, at: Int32) -> ResolveAbort {
+        guard platform == .macOS else { return notYetSupportedOnIOS(item, at: at) }
+        return failure(.unsupportedMember, at: at, item: "\(item), which is unavailable on macOS", alternative: alternative)
+    }
+
+    func notYetSupportedOnIOS(_ item: String, at: Int32) -> ResolveAbort {
+        failure(.unsupportedMember, at: at, item: "\(item), which is not yet supported on iOS", alternative: "use an API that macOS and iOS share")
+    }
+
+    private func requireAvailable(_ availability: APIAvailability, name: String, alternativeKey: String, at: Int32) throws {
+        guard let introduced = availability.version(on: platform) else {
+            throw failure(
+                .unavailableOnPlatform,
+                at: at,
+                item: "\(name), which is unavailable on \(platform.rawValue)",
+                alternative: platformAlternatives[alternativeKey] ?? "use an API that \(platform.rawValue) has"
+            )
+        }
+        if platform == .iOS, availability.isOnlyOnIOS {
+            throw notYetSupportedOnIOS(name, at: at)
+        }
+        guard introduced > system else { return }
+        throw unavailable(name, since: introduced, at: at)
     }
 
     private func unavailable(_ name: String, since introduced: SystemVersion, at: Int32) -> ResolveAbort {

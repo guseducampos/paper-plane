@@ -23,7 +23,10 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Only `ScrollView` draws a lone child as one view; every other container still lays out its children in a `ForEach`, even one, where `swiftc` gives it a single view. That made a horizontal `ScrollView` truncate text in a `swiftc`-identical program, and other containers could differ the same way where no program shows it yet.
 
 - Most callable generated APIs have no rendered program.
-- The bridge's availability checks use one version number for macOS and iOS. An API introduced at different numbers on the two would need both recorded before an iOS host builds.
+- APIs and values only iOS has, 33 table entries such as `statusBarHidden`, `textInputAutocapitalization` and `listRowSpacing`, and values such as `ListStyle.insetGrouped` and `PickerStyle.wheel`, are in the table and the bridge but rejected on iOS as not yet supported, because the extreme-value sweep runs only on macOS. Part B of the iOS work enables them with rendered programs and an iOS sweep.
+- `concreteMethods` and the view member name sets are the union of both platforms, so a concrete-type method only iOS declares is also rejected on that receiver on macOS, where Swift would use the `View` method.
+- An entry the macOS reader drops because no overload of its name is callable on macOS, but whose name has callable overloads on iOS, appears as iOS-only, so on macOS it is reported as unavailable on macOS rather than as an unsupported overload.
+- The existing hand-written macOS rejections keep the code `unsupportedMember`, while the generated table's platform rejections use `unavailableOnPlatform`.
 - An API newer than the system that is reached only inside an overload probe, such as a newer `Color` or `Font` method, would be rejected with the call's generic message, because probes discard diagnostics. No such API exists in the macOS 27.2 SDK.
 - A value or enum case newer than the system is rejected, but `swiftUIValues` still lists it in the choices a diagnostic suggests.
 - `AnyView`'s effect on SwiftUI identity is untested below the root view.

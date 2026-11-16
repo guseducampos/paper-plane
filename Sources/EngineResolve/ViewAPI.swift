@@ -60,8 +60,47 @@ struct ViewAPI {
     var isValueOnly = false
     var isStaticMember = false
     var isProperty = false
-    var introduced: SystemVersion? = nil
+    var availability: APIAvailability = .everywhere
     var isImage = false
+}
+
+public enum TargetPlatform: String, Sendable, CaseIterable {
+    case macOS
+    case iOS
+
+    public static var current: TargetPlatform {
+        #if os(iOS)
+        .iOS
+        #else
+        .macOS
+        #endif
+    }
+
+    public init?(argument: String) {
+        switch argument.lowercased() {
+        case "macos": self = .macOS
+        case "ios": self = .iOS
+        default: return nil
+        }
+    }
+}
+
+struct APIAvailability: Sendable {
+    let macOS: SystemVersion?
+    let iOS: SystemVersion?
+
+    static let everywhere = APIAvailability(macOS: SystemVersion(26, 0), iOS: SystemVersion(26, 0))
+
+    func version(on platform: TargetPlatform) -> SystemVersion? {
+        switch platform {
+        case .macOS: macOS
+        case .iOS: iOS
+        }
+    }
+
+    var isOnlyOnIOS: Bool {
+        macOS == nil
+    }
 }
 
 let swiftUIAPIsByName = Dictionary(grouping: swiftUIEntries) { "\($0.owner).\($0.name)" }
@@ -86,4 +125,27 @@ public struct SystemVersion: Sendable, Hashable, Comparable {
         let version = ProcessInfo.processInfo.operatingSystemVersion
         return SystemVersion(version.majorVersion, version.minorVersion)
     }
+
+    public static func newestInBindings(on platform: TargetPlatform) -> SystemVersion {
+        let entryVersions = swiftUIEntries.compactMap { $0.availability.version(on: platform) }
+        let valueVersions = swiftUIValueAvailability.values.flatMap(\.values).compactMap { $0.version(on: platform) }
+        return (entryVersions + valueVersions).max() ?? APIAvailability.everywhere.macOS ?? SystemVersion(26, 0)
+    }
 }
+
+let platformAlternatives: [String: String] = [
+    "ToggleStyle.checkbox": "leave the toggle style out, or use .switch or .button",
+    "PickerStyle.radioGroup": "use .segmented, .menu or .inline",
+    "PrimitiveButtonStyle.link": "use .plain or .borderless",
+    "TextFieldStyle.squareBorder": "use .roundedBorder or .plain",
+    "ListStyle.bordered": "use .inset, .plain or .sidebar",
+    "DatePickerStyle.field": "use .compact or .graphical",
+    "DatePickerStyle.stepperField": "use .compact or .graphical",
+    "MenuButton": "use Menu",
+    "View.horizontalRadioGroupLayout": "use .pickerStyle(.segmented)",
+    "View.pointerStyle": "leave it out",
+    "View.focusSection": "leave it out",
+    "View.modifierKeyAlternate": "leave it out",
+    "View.alternatingRowBackgrounds": "leave it out",
+    "View.dialogSeverity": "leave it out",
+]

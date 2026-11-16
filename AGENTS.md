@@ -19,7 +19,7 @@ An interpreter, written in Swift, that runs agent-generated Swift and SwiftUI so
 - `Package.swift` does not read the filesystem to choose between them, because SwiftPM caches manifest results and would not notice a change.
 - Do not build these frameworks with library evolution. It makes parsing 14x slower, which breaks the 10 ms target.
 - Set `macOSSDKVersion` in `Package.swift` to the installed SDK after every Xcode update. `dui` records it as the SDK it was built with, because SwiftUI picks behavior by that version and SwiftPM's link would otherwise record the deployment target. A test fails when it falls behind.
-- Regenerate the SwiftUI bindings with `swift run bindgen` after every Xcode update. Files under `Generated/` are committed and never edited by hand, and a test fails when they fall behind the SDK.
+- Regenerate the SwiftUI bindings with `swift run bindgen` after every Xcode update. It reads the macOS and the iOS SDK, and records which platforms have each API from which version. Files under `Generated/` are committed and never edited by hand, and a test fails when they fall behind either SDK.
 - Test with `swift test`. Run a program with `swift run dui run <file.swift>`, check one with `swift run dui check <file.swift>`, and draw one with `swift run dui render <file.swift> <image.png>`.
 - Benchmark with `swift build -c release`, then `.build/release/dui bench <file.swift>`. `Benchmarks/README.md` lists the fixed programs and their baselines.
 

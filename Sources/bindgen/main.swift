@@ -13,15 +13,17 @@ func runTool(_ arguments: [String]) -> String? {
     return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
-guard let sdk = runTool(["--sdk", "macosx", "--show-sdk-path"]) else {
-    print("cannot find the macOS SDK")
-    exit(1)
+func interfaces(_ platform: InterfacePlatform) -> [String] {
+    guard let sdkName = sdkNames[platform], let sdk = runTool(["--sdk", sdkName, "--show-sdk-path"]), !sdk.isEmpty else {
+        print("cannot find the \(platform.rawValue) SDK")
+        exit(1)
+    }
+    return frameworkInterfaces(sdk: sdk, platform: platform).compactMap {
+        try? String(contentsOfFile: $0, encoding: .utf8)
+    }
 }
 
-let output = bindingOutputs(interfaces: frameworkInterfaces(sdk: sdk).compactMap {
-    try? String(contentsOfFile: $0, encoding: .utf8)
-})
-guard let output else {
+guard let output = bindingOutputs(macOSInterfaces: interfaces(.macOS), iOSInterfaces: interfaces(.iOS)) else {
     print("cannot read the framework interfaces")
     exit(1)
 }
