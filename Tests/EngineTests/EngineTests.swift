@@ -1322,6 +1322,44 @@ struct MainThreadTests {
         #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
+    @Test func aCancelledTaskLoopingOnSleepLeavesTheMainThreadFree() async throws {
+        let running = try #require(session("""
+        import SwiftUI
+
+        struct ContentView: View {
+            @State private var count = 0
+            @State private var job: Task<Void, Never>?
+
+            var body: some View {
+                VStack {
+                    Text("\\(count)")
+                    Button("Start") {
+                        job = Task {
+                            while true {
+                                count += 1
+                                try? await Task.sleep(for: .seconds(1))
+                            }
+                        }
+                    }
+                    Button("Stop") { job?.cancel() }
+                }
+            }
+        }
+        """))
+        let ids = actionIDs(running.outcome)
+        try #require(ids.count == 2)
+        _ = await running.handle([.action(ids[0])])
+        let countBefore = texts(in: try #require(renderedView(running.outcome))).first.flatMap { Int($0) } ?? 0
+        let gap = await longestMainThreadGap {
+            _ = await running.handle([.action(ids[1])])
+            try? await Task.sleep(for: .seconds(1))
+        }
+        let countAfter = texts(in: try #require(renderedView(running.outcome))).first.flatMap { Int($0) } ?? 0
+        #expect(countAfter > countBefore + 100, "the cancelled task stopped looping: \(countBefore) to \(countAfter)")
+        #expect(gap < longGapLimit, "the main thread stalled for \(gap)")
+        #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
     @Test func aCancelledCallerStillYields() async throws {
         let running = try #require(session(spinningProgram))
         let id = try #require(actionIDs(running.outcome).first)

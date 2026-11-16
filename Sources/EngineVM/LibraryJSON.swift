@@ -146,11 +146,18 @@ private struct SchemaValue: Decodable {
 }
 
 struct DecodingRequest: @unchecked Sendable {
-    let data: Data
+    let widenedBytes: [Int]
     let root: DecodingShape
     let nominals: [DecodingNominal]
     let keyStrategy: Int
     let dateStrategy: Int
+}
+
+struct TapeArrayInProgress {
+    let tape: DecodingTape
+    let array: Ref
+    let empty: Ref
+    var next = 0
 }
 
 struct DecodingTape: @unchecked Sendable {
@@ -254,14 +261,41 @@ private func appendTape(_ value: DecodedValue, to tape: inout DecodingTape) {
 func decodeJSON(_ request: DecodingRequest) -> DecodingTape {
     let box = TapeBox()
     let finished = DispatchSemaphore(value: 0)
-    let thread = Thread {
-        box.tape = decodeJSONOnThisThread(request)
+    decodeJSONOnItsOwnThread(request) { tape in
+        box.tape = tape
         finished.signal()
+    }
+    finished.wait()
+    return box.tape
+}
+
+private func decodeJSONOnItsOwnThread(_ request: DecodingRequest, then deliver: @escaping @Sendable (DecodingTape) -> Void) {
+    let thread = Thread {
+        deliver(decodeJSONOnThisThread(request))
     }
     thread.stackSize = decodingStackSize
     thread.start()
-    finished.wait()
-    return box.tape
+}
+
+public struct JSONDecodeJob: Sendable {
+    let id: Int
+    let request: DecodingRequest
+
+    public func perform() -> JSONDecodeResult {
+        JSONDecodeResult(id: id, tape: decodeJSON(request))
+    }
+
+    public func start(then deliver: @escaping @Sendable (JSONDecodeResult) -> Void) {
+        let id = id
+        decodeJSONOnItsOwnThread(request) { tape in
+            deliver(JSONDecodeResult(id: id, tape: tape))
+        }
+    }
+}
+
+public struct JSONDecodeResult: Sendable {
+    let id: Int
+    let tape: DecodingTape
 }
 
 private func decodeJSONOnThisThread(_ request: DecodingRequest) -> DecodingTape {
@@ -282,7 +316,8 @@ private func decodeJSONOnThisThread(_ request: DecodingRequest) -> DecodingTape 
     context.next = request.root
     decoder.userInfo[schemaKey] = context
     do {
-        let decoded = try decoder.decode(SchemaValue.self, from: request.data)
+        let data = Data(request.widenedBytes.lazy.map { UInt8(truncatingIfNeeded: $0) })
+        let decoded = try decoder.decode(SchemaValue.self, from: data)
         appendTape(decoded.value, to: &tape)
     } catch {
         tape = DecodingTape()
@@ -309,7 +344,17 @@ extension Machine {
             chargeWork(bytes: data.count)
             storeString(String(decoding: data, as: UTF8.self), into: registers.resultRefs)
         case .jsonDecode:
-            return decodeIntoTape(registers)
+            guard let request = decodingRequest(registers) else { return decodingRequestTrap(registers) }
+            return storeTape(decodeJSON(request), registers)
+        case .jsonDecodeStart:
+            guard let request = decodingRequest(registers) else { return decodingRequestTrap(registers) }
+            let id = network.nextID
+            network.nextID += 1
+            network.decodeRequests[id] = request
+            network.pendingDecode = id
+            registers.resultRaw[0] = id
+        case .jsonDecodeFinish:
+            return finishDecode(registers.raw[0], registers)
         default:
             return nil
         }
@@ -327,6 +372,14 @@ extension Machine {
             }
         }
         return data
+    }
+
+    private func widenedBytes(of array: Ref) -> [Int] {
+        let object = arrayPointer(array)
+        guard let raw = object.pointee.raw, object.pointee.count > 0 else { return [] }
+        let stride = Int(object.pointee.rawStride)
+        guard stride == 1 else { return (0..<object.pointee.count).map { raw[$0 * stride] } }
+        return Array(UnsafeBufferPointer(start: raw, count: object.pointee.count))
     }
 
     func storeBytes(_ bytes: some Collection<UInt8>, into slot: UnsafeMutablePointer<Ref>) {
@@ -357,34 +410,102 @@ extension Machine {
         slot.pointee = made
     }
 
-    private func decodeIntoTape(_ registers: LibraryRegisters) -> TrapReason? {
-        let data = bytes(of: registers.refs[0])
-        chargeWork(bytes: data.count)
-        guard let schema = parseDecodingSchema(registers.string(1)) else { return .invalidNumericConversion }
-        guard data.count <= remainingBytes() else { return .memoryLimitExceeded }
-        let tape = decodeJSON(DecodingRequest(data: data, root: schema.root, nominals: schema.nominals, keyStrategy: registers.raw[0], dateStrategy: registers.raw[1]))
-        stepsUsed += tape.raw.count
-        guard tape.raw.count * 2 * MemoryLayout<Int>.size <= remainingBytes() else { return .memoryLimitExceeded }
-        registers.resultRaw[0] = tape.status
-        let made = heap.makeArray(rawStride: 1, refStride: 1, capacity: tape.raw.count)
-        let array = arrayPointer(made)
-        if let raw = array.pointee.raw, let refs = array.pointee.refs {
-            let empty = heap.makeString("")
-            for index in tape.raw.indices {
-                raw[index] = tape.raw[index]
-                if let text = tape.text[index] {
-                    (refs + index).initialize(to: heap.makeString(text))
-                } else {
-                    retain(empty)
-                    (refs + index).initialize(to: empty)
-                }
-            }
-            heap.release(empty)
+    public func takePendingDecode() -> JSONDecodeJob? {
+        guard let id = network.pendingDecode else { return nil }
+        network.pendingDecode = nil
+        return network.decodeRequests[id].map { JSONDecodeJob(id: id, request: $0) }
+    }
+
+    public func completeDecode(_ result: JSONDecodeResult) {
+        guard network.decodeRequests[result.id] != nil else { return }
+        network.decodeResults[result.id] = result.tape
+    }
+
+    private func finishDecode(_ id: Int, _ registers: LibraryRegisters) -> TrapReason? {
+        if network.pendingDecode == id {
+            network.pendingDecode = nil
         }
-        array.pointee.count = tape.raw.count
+        let request = network.decodeRequests.removeValue(forKey: id)
+        if let progress = network.tapeInProgress, progress.id == id {
+            network.tapeInProgress = nil
+            var built = progress.built
+            fillTapeArray(&built, upTo: built.tape.raw.count)
+            return storeBuiltTape(built, registers)
+        }
+        if let tape = network.decodeResults.removeValue(forKey: id) {
+            return storeTape(tape, registers)
+        }
+        guard let request else { return .invalidNumericConversion }
+        return storeTape(decodeJSON(request), registers)
+    }
+
+    private func decodingRequest(_ registers: LibraryRegisters) -> DecodingRequest? {
+        let bytes = widenedBytes(of: registers.refs[0])
+        chargeWork(bytes: bytes.count)
+        guard bytes.count <= remainingBytes(), let schema = parseDecodingSchema(registers.string(1)) else { return nil }
+        return DecodingRequest(widenedBytes: bytes, root: schema.root, nominals: schema.nominals, keyStrategy: registers.raw[0], dateStrategy: registers.raw[1])
+    }
+
+    private func decodingRequestTrap(_ registers: LibraryRegisters) -> TrapReason {
+        parseDecodingSchema(registers.string(1)) == nil ? .invalidNumericConversion : .memoryLimitExceeded
+    }
+
+    private func storeTape(_ tape: DecodingTape, _ registers: LibraryRegisters) -> TrapReason? {
+        guard var built = beginTapeArray(tape) else { return .memoryLimitExceeded }
+        fillTapeArray(&built, upTo: tape.raw.count)
+        return storeBuiltTape(built, registers)
+    }
+
+    private func storeBuiltTape(_ built: TapeArrayInProgress, _ registers: LibraryRegisters) -> TrapReason? {
+        heap.release(built.empty)
+        registers.resultRaw[0] = built.tape.status
         heap.release(registers.resultRefs[0])
-        registers.resultRefs[0] = made
-        storeString(tape.description, into: registers.resultRefs + 1)
+        registers.resultRefs[0] = built.array
+        storeString(built.tape.description, into: registers.resultRefs + 1)
         return nil
+    }
+
+    private func beginTapeArray(_ tape: DecodingTape) -> TapeArrayInProgress? {
+        stepsUsed += tape.raw.count
+        guard tape.raw.count * 2 * MemoryLayout<Int>.size <= remainingBytes() else { return nil }
+        let made = heap.makeArray(rawStride: 1, refStride: 1, capacity: tape.raw.count)
+        return TapeArrayInProgress(tape: tape, array: made, empty: heap.makeString(""))
+    }
+
+    private func fillTapeArray(_ built: inout TapeArrayInProgress, upTo end: Int) {
+        let array = arrayPointer(built.array)
+        let stop = min(end, built.tape.raw.count)
+        guard let raw = array.pointee.raw, let refs = array.pointee.refs, built.next < stop else { return }
+        for index in built.next..<stop {
+            raw[index] = built.tape.raw[index]
+            if let text = built.tape.text[index] {
+                (refs + index).initialize(to: heap.makeString(text))
+            } else {
+                retain(built.empty)
+                (refs + index).initialize(to: built.empty)
+            }
+            array.pointee.count = index + 1
+        }
+        built.next = stop
+    }
+
+    public func prepareDecodedTape(entries: Int) -> Bool {
+        guard let id = network.tapeInProgress?.id ?? network.decodeResults.keys.first else { return true }
+        if network.tapeInProgress == nil {
+            guard let tape = network.decodeResults[id], let built = beginTapeArray(tape) else { return true }
+            network.decodeResults[id] = nil
+            network.tapeInProgress = (id, built)
+        }
+        guard var progress = network.tapeInProgress else { return true }
+        fillTapeArray(&progress.built, upTo: progress.built.next + entries)
+        network.tapeInProgress = progress
+        return progress.built.next >= progress.built.tape.raw.count
+    }
+
+    func releaseTapeInProgress() {
+        guard let progress = network.tapeInProgress else { return }
+        heap.release(progress.built.array)
+        heap.release(progress.built.empty)
+        network.tapeInProgress = nil
     }
 }

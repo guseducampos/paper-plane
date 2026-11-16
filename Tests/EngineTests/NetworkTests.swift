@@ -152,11 +152,18 @@ func theAllowlistAllowsListedHosts(_ url: String) {
     #expect(NetworkPolicy(allowedHosts: ["localhost"]).refusal(for: "https://localhost/x") == nil)
     #expect(NetworkPolicy(allowedHosts: ["*.0.0.1"]).refusal(for: "https://127.0.0.1/x") != nil)
     #expect(NetworkPolicy.none.refusal(for: "https://api.example.com/") == .noNetworkGranted)
-    #expect(NetworkPolicy(allowedHosts: [], allowsHTTPToLoopback: true).refusal(for: "http://127.0.0.1:8080/") == nil)
-    #expect(NetworkPolicy(allowedHosts: [], allowsHTTPToLoopback: true).refusal(for: "http://evil.net/") != nil)
+    let loopback = NetworkPolicy(allowedHosts: [], httpLoopbackOrigins: [LoopbackOrigin(host: "127.0.0.1", port: 8080)].compactMap { $0 })
+    #expect(loopback.refusal(for: "http://127.0.0.1:8080/") == nil)
+    #expect(loopback.refusal(for: "http://127.0.0.1:8081/") != nil)
+    #expect(loopback.refusal(for: "http://127.0.0.1/") != nil)
+    #expect(loopback.refusal(for: "http://localhost:8080/") != nil)
+    #expect(loopback.refusal(for: "https://127.0.0.1:8080/") != nil)
+    #expect(loopback.refusal(for: "http://evil.net:8080/") != nil)
+    #expect(LoopbackOrigin(host: "evil.net", port: 8080) == nil)
+    #expect(LoopbackOrigin(host: "127.0.0.1", port: 0) == nil)
 }
 
-private func fetchProgram(_ body: String) -> String {
+func fetchProgram(_ body: String) -> String {
     """
     import SwiftUI
 
@@ -352,13 +359,13 @@ func headersTheHostOwnsAreRefused(_ header: String) {
 }
 
 @MainActor
-private final class NetworkHarness {
+final class NetworkHarness {
     let session: ProgramSession
     let clock = ManualClock()
     var events: [ProgramEvent] = []
     var nextToken = 0
 
-    init?(_ body: String, policy: NetworkPolicy = allowed, transport: StubTransport) {
+    init?(_ body: String, policy: NetworkPolicy = allowed, transport: (any NetworkTransport)?) {
         guard case .compiled(let compiled) = compileProgram(source: fetchProgram(body)) else { return nil }
         session = ProgramSession(compiled, network: NetworkAccess(policy: policy, transport: transport))
         session.clock = clock
@@ -406,7 +413,7 @@ private final class NetworkHarness {
     }
 }
 
-private func actions(withAPI api: Int, in root: ViewNode) -> [Int] {
+func actions(withAPI api: Int, in root: ViewNode) -> [Int] {
     var found: [Int] = []
     func visit(_ node: ViewNode) {
         if node.api == api { found.append(node.action(1)) }
@@ -422,7 +429,7 @@ private func actions(withAPI api: Int, in root: ViewNode) -> [Int] {
     return found
 }
 
-private func buttonAction(in root: ViewNode) -> Int? {
+func buttonAction(in root: ViewNode) -> Int? {
     var found: Int?
     func visit(_ node: ViewNode) {
         guard found == nil else { return }

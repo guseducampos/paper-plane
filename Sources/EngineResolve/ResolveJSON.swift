@@ -375,9 +375,7 @@ extension Resolver {
         let tapeRead = Expr(.variable(types.tape), type: types.tape.type, position: at)
         let cursorRead = Expr(.variable(types.cursor), type: .int, position: at)
         usesJSONTape = true
-        return Expr(.viewStatements([
-            .declare(held, base),
-            .declare(outcome, call),
+        return Expr(.viewStatements([.declare(held, base)] + decodeStatements(call, into: outcome, at: at) + [
             .ifElse([.boolean(failed)], then: [.switchOver(status, throwing + [SwitchCase(patterns: [.wildcard], guardCondition: nil, body: [.throwError(storeError(Expr(.enumCase(anyError, errorCaseIndex(of: .enumeration(types.decodingError)) ?? 0, [Expr(.enumCase(types.decodingError, 3, [description]), type: .enumeration(types.decodingError), position: at)]), type: anyErrorType, position: at), at: at))])], target: JumpTarget())], otherwise: []),
             .declare(savedTape, tapeRead),
             .declare(savedCursor, cursorRead),
@@ -387,6 +385,17 @@ extension Resolver {
             .assign(target: tapeRead, value: Expr(.variable(savedTape), type: savedTape.type, position: at), position: at),
             .assign(target: cursorRead, value: Expr(.variable(savedCursor), type: .int, position: at), position: at),
         ], result: result), type: target, position: at)
+    }
+
+    private func decodeStatements(_ call: Expr, into outcome: Variable, at: Int32) -> [Stmt] {
+        guard currentFunction.isAsync, case .builtin(.library(.jsonDecode), let arguments) = call.kind else { return [.declare(outcome, call)] }
+        let job = Variable(name: "", isMutable: false, type: .int, owner: currentFunction)
+        let resumed = Variable(name: "", isMutable: false, type: .bool, owner: currentFunction)
+        return [
+            .declare(job, library(.jsonDecodeStart, arguments, .int, at: at)),
+            .declare(resumed, Expr(.builtin(.taskSleep, [integerConstant(0, at: at)]), type: .bool, position: at)),
+            .declare(outcome, library(.jsonDecodeFinish, [Expr(.variable(job), type: .int, position: at)], outcome.type, at: at)),
+        ]
     }
 
     private func decodedType(_ syntax: ExprSyntax) throws -> TypeRef {

@@ -108,6 +108,8 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case networkStart
     case networkFinish
     case urlErrorDescription
+    case jsonDecodeStart
+    case jsonDecodeFinish
 }
 
 extension LibraryFunction {

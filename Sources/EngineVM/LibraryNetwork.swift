@@ -27,6 +27,10 @@ struct NetworkState {
     var pending: NetworkRequestRecord?
     var nextID = 1
     var results: [Int: NetworkResult] = [:]
+    var pendingDecode: Int?
+    var decodeRequests: [Int: DecodingRequest] = [:]
+    var decodeResults: [Int: DecodingTape] = [:]
+    var tapeInProgress: (id: Int, built: TapeArrayInProgress)?
 }
 
 extension Machine {

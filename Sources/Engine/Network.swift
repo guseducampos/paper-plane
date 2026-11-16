@@ -7,8 +7,13 @@ public struct NetworkLimits: Sendable, Equatable {
     public var timeout: Duration = .seconds(15)
     public var maximumConcurrentRequests = 6
     public var maximumRequestsPerMinute = 60
+    public var maximumRedirects = 5
 
     public init() {}
+
+    var timeoutSeconds: Double {
+        max(Double(timeout.components.seconds) + Double(timeout.components.attoseconds) / 1e18, 0.001)
+    }
 }
 
 public enum NetworkRefusalReason: Sendable, Equatable {
@@ -45,21 +50,32 @@ private let hostOwnedHeaders: Set<String> = [
 private let allowedMethods: Set<String> = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"]
 private let loopbackHosts: Set<String> = ["127.0.0.1", "::1", "localhost"]
 
+public struct LoopbackOrigin: Sendable, Equatable {
+    public let host: String
+    public let port: Int
+
+    public init?(host: String, port: Int) {
+        guard let normalized = normalizedHost(host), loopbackHosts.contains(normalized), (1...65_535).contains(port) else { return nil }
+        self.host = normalized
+        self.port = port
+    }
+}
+
 public struct NetworkPolicy: Sendable, Equatable {
     public let allowedHosts: [String]
     public var limits: NetworkLimits
-    public let allowsHTTPToLoopback: Bool
+    public let httpLoopbackOrigins: [LoopbackOrigin]
 
     public static let none = NetworkPolicy(allowedHosts: [])
 
-    public init(allowedHosts: [String], limits: NetworkLimits = NetworkLimits(), allowsHTTPToLoopback: Bool = false) {
+    public init(allowedHosts: [String], limits: NetworkLimits = NetworkLimits(), httpLoopbackOrigins: [LoopbackOrigin] = []) {
         self.allowedHosts = allowedHosts.compactMap { normalizedPattern($0) }
         self.limits = limits
-        self.allowsHTTPToLoopback = allowsHTTPToLoopback
+        self.httpLoopbackOrigins = httpLoopbackOrigins
     }
 
     public func refusal(for text: String) -> NetworkRefusalReason? {
-        guard !allowedHosts.isEmpty || allowsHTTPToLoopback else { return .noNetworkGranted }
+        guard !allowedHosts.isEmpty || !httpLoopbackOrigins.isEmpty else { return .noNetworkGranted }
         guard let components = URLComponents(string: text), let url = URL(string: text), let scheme = components.scheme?.lowercased() else {
             return .invalidURL
         }
@@ -70,7 +86,7 @@ public struct NetworkPolicy: Sendable, Equatable {
               let host = normalizedHost(rawHost), url.host.flatMap(normalizedHost) == host else {
             return .invalidURL
         }
-        if scheme == "http", allowsHTTPToLoopback, loopbackHosts.contains(host) {
+        if scheme == "http", let port = components.port, httpLoopbackOrigins.contains(where: { $0.host == host && $0.port == port }) {
             return nil
         }
         guard scheme == "https" else { return .schemeNotAllowed(scheme) }
@@ -188,9 +204,11 @@ private final class TaskCancellation: NetworkCancellable, @unchecked Sendable {
 public final class URLSessionTransport: NSObject, NetworkTransport, URLSessionDataDelegate, @unchecked Sendable {
     private struct Transfer {
         let limit: Int
+        let redirectLimit: Int
         let allowsRedirect: @Sendable (URL) -> Bool
         let completion: @Sendable (NetworkResponse) -> Void
         var body = Data()
+        var redirects = 0
     }
 
     private let lock = NSLock()
@@ -207,8 +225,8 @@ public final class URLSessionTransport: NSObject, NetworkTransport, URLSessionDa
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         configuration.connectionProxyDictionary = [:]
-        configuration.timeoutIntervalForRequest = Double(limits.timeout.components.seconds)
-        configuration.timeoutIntervalForResource = Double(limits.timeout.components.seconds)
+        configuration.timeoutIntervalForRequest = limits.timeoutSeconds
+        configuration.timeoutIntervalForResource = limits.timeoutSeconds
         configuration.httpMaximumConnectionsPerHost = limits.maximumConcurrentRequests
         let queue = OperationQueue()
         queue.maxConcurrentOperationCount = 1
@@ -224,7 +242,7 @@ public final class URLSessionTransport: NSObject, NetworkTransport, URLSessionDa
         var made = URLRequest(url: request.url)
         made.httpMethod = request.method
         made.httpShouldHandleCookies = false
-        made.timeoutInterval = Double(limits.timeout.components.seconds)
+        made.timeoutInterval = limits.timeoutSeconds
         made.httpBody = request.body
         for header in request.headers {
             made.setValue(header.value, forHTTPHeaderField: header.name)
@@ -235,7 +253,9 @@ public final class URLSessionTransport: NSObject, NetworkTransport, URLSessionDa
         }
         let task = session.dataTask(with: made)
         lock.withLock {
-            transfers[task.taskIdentifier] = Transfer(limit: limits.maximumResponseBytes, allowsRedirect: allowsRedirect, completion: completion)
+            transfers[task.taskIdentifier] = Transfer(
+                limit: limits.maximumResponseBytes, redirectLimit: limits.maximumRedirects, allowsRedirect: allowsRedirect, completion: completion
+            )
         }
         task.resume()
         return TaskCancellation(task)
@@ -282,14 +302,27 @@ public final class URLSessionTransport: NSObject, NetworkTransport, URLSessionDa
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
         completionHandler: @escaping @Sendable (URLRequest?) -> Void
     ) {
-        let allows = lock.withLock { transfers[task.taskIdentifier]?.allowsRedirect }
-        guard let target = request.url, let allows, allows(target) else {
-            completionHandler(nil)
-            task.cancel()
-            finish(task, request.url.map { .redirectRefused($0) } ?? .failure(.badURL))
+        let check = lock.withLock { () -> (allows: @Sendable (URL) -> Bool, withinLimit: Bool)? in
+            guard var transfer = transfers[task.taskIdentifier] else { return nil }
+            transfer.redirects += 1
+            transfers[task.taskIdentifier] = transfer
+            return (transfer.allowsRedirect, transfer.redirects <= transfer.redirectLimit)
+        }
+        guard let check, check.withinLimit else {
+            refuseRedirect(task, completionHandler, .failure(.httpTooManyRedirects))
+            return
+        }
+        guard let target = request.url, check.allows(target) else {
+            refuseRedirect(task, completionHandler, request.url.map { .redirectRefused($0) } ?? .failure(.badURL))
             return
         }
         completionHandler(request)
+    }
+
+    private func refuseRedirect(_ task: URLSessionTask, _ completionHandler: @Sendable (URLRequest?) -> Void, _ response: NetworkResponse) {
+        completionHandler(nil)
+        task.cancel()
+        finish(task, response)
     }
 
     public func urlSession(
@@ -355,7 +388,7 @@ func sendAndWait(_ record: NetworkRequestRecord, access: NetworkAccess, refusals
         box.response = response
         done.signal()
     }
-    if done.wait(timeout: .now() + .seconds(Int(policy.limits.timeout.components.seconds) + 5)) == .timedOut {
+    if done.wait(timeout: .now() + policy.limits.timeoutSeconds + 5) == .timedOut {
         cancellation.cancel()
         return .failure(.timedOut)
     }

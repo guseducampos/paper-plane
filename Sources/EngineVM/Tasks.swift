@@ -141,6 +141,7 @@ extension Machine {
         }
         tasks = [:]
         currentTask = nil
+        releaseTapeInProgress()
     }
 
     func performTaskOperation(_ operation: LibraryOperation, _ registers: LibraryRegisters) -> TrapReason? {

@@ -153,6 +153,12 @@ public func execute(_ compiled: CompiledProgram, limits: ResourceLimits = Resour
             machine.finishCurrentTask()
         case .suspended:
             let task = machine.currentTask ?? mainTaskID
+            if let job = machine.takePendingDecode() {
+                guard machine.suspendCurrentTask() else { return trapped(MachineTrap(reason: .memoryLimitExceeded, position: 0)) }
+                machine.completeDecode(job.perform())
+                guard machine.beginTask(task, allowingSteps: machine.remainingSteps) else { return finished(.completed) }
+                continue
+            }
             let sleep = machine.pendingSleep
             let request = machine.takePendingRequest()
             guard machine.suspendCurrentTask() else { return trapped(MachineTrap(reason: .memoryLimitExceeded, position: 0)) }
@@ -196,6 +202,7 @@ public struct ViewResult: Sendable {
 public let defaultEventSteps = 50_000_000
 public let defaultSlice = Duration.milliseconds(8)
 private let sliceSteps = 10_000
+private let decodedEntriesPerSlice = 20_000
 private let sliceRestMilliseconds = 1
 private let closedTrap = RuntimeTrap(reason: "the session was closed", line: 0)
 
@@ -479,6 +486,25 @@ public final class ProgramSession {
                 finishTask(task)
                 return nil
             case .suspended:
+                if let job = machine.takePendingDecode() {
+                    guard machine.suspendCurrentTask() else {
+                        finishTask(task)
+                        return RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0, cause: .memoryLimitExceeded)
+                    }
+                    let result = await decodedAwayFromTheMainThread(job)
+                    if isClosed { return closedTrap }
+                    sliceStart = ContinuousClock.now
+                    machine.completeDecode(result)
+                    while !machine.prepareDecodedTape(entries: decodedEntriesPerSlice) {
+                        await restIfDue(slice)
+                        if isClosed { return closedTrap }
+                    }
+                    guard machine.beginTask(task, allowingSteps: machine.remainingSteps) else {
+                        finishTask(task)
+                        return nil
+                    }
+                    continue
+                }
                 let sleep = machine.pendingSleep
                 let request = machine.takePendingRequest()
                 guard machine.suspendCurrentTask() else {
@@ -498,6 +524,13 @@ public final class ProgramSession {
                 finishTask(task)
                 return trap
             }
+        }
+    }
+
+    @MainActor
+    private func decodedAwayFromTheMainThread(_ job: JSONDecodeJob) async -> JSONDecodeResult {
+        await withCheckedContinuation { (finished: CheckedContinuation<JSONDecodeResult, Never>) in
+            job.start { result in finished.resume(returning: result) }
         }
     }
 
@@ -540,7 +573,7 @@ public final class ProgramSession {
         let now = ContinuousClock.now
         requestStarts.removeAll { now - $0 > .seconds(60) }
         let reason = policy.refusal(for: request)
-            ?? (requestStarts.count + requestsInFlight.count >= policy.limits.maximumRequestsPerMinute ? .tooManyRequests : nil)
+            ?? (requestStarts.count >= policy.limits.maximumRequestsPerMinute ? .tooManyRequests : nil)
         if let reason {
             refuse(NetworkRefusal(url: request.url, host: policy.host(of: request.url), reason: reason))
             machine.completeRequest(request.id, with: .failure(refusedRequestCode))
