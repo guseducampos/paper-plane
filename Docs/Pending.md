@@ -174,7 +174,11 @@ The engine builds for the iOS simulator and runs programs in `DUIHost` (round 14
 - An enum used as a member base skips the check that a `View` member or `@State` storage shadows a global.
 - `guard let` and `guard case` accept a binding that redeclares a name already declared in the same scope, where Swift reports an invalid redeclaration.
 
+- `CGFloat` inside a binding, such as `@Binding var size: CGFloat` given `$size` of a `Double` state, which Swift rejects as a type mismatch (round 13 review finding 9).
+
 ## Valid Swift still refused
+
+- `final` on a member of a class, which Swift allows (round 13 review finding 10).
 
 - `self` as a value inside a class initializer, such as `let alias = self`, because the engine's initializer builds a copy of the storage, not the object. A `static let` of a non-`Sendable` type in a `@MainActor` struct or view, which Swift allows because the type is main-actor isolated; in a `@MainActor` class it works.
 - More than 32 `defer` statements in one function, or defers whose copies at every exit add up to more than 20,000 statements.

@@ -41,6 +41,10 @@ extension Resolver {
                 )
                 continue
             }
+            if written == "@Observable", !importsSwiftUI {
+                report(.unknownName, at: position(of: attribute), item: "attribute @Observable, which needs import SwiftUI", alternative: "add import SwiftUI at the top of the program")
+                continue
+            }
             if written == "@Observable" { structure.isObservable = true }
             if written == "@MainActor" { structure.isMainActor = true }
         }

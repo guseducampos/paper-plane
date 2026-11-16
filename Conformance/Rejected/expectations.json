@@ -6304,5 +6304,11 @@
     "code": "typeMismatch",
     "line": 2,
     "swiftcAccepts": false
+  },
+  {
+    "file": "observable-without-import-swiftui.swift",
+    "code": "unknownName",
+    "line": 1,
+    "swiftcAccepts": false
   }
 ]
