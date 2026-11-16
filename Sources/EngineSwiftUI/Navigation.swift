@@ -105,6 +105,7 @@ extension ViewNode {
         case navigationScreenAPI: []
         case toolbarAPI, searchableAPI, tagAPI, implicitTagAPI, presentationAPI: [arguments.first ?? nil]
         case presentationLayerAPI: layerArgumentsShownToTheUser
+        case selectionListAPI: [arguments.first ?? nil]
         case tabViewAPI: [.views(shownTabContent)]
         default: arguments
         }
@@ -274,11 +275,32 @@ struct TabViewContainer: View {
     let tokens: RenderContext
 
     var body: some View {
-        if node.int(0) == 0 {
+        if node.bool(3) == true {
+            taggedTabs
+        } else if node.int(0) == 0 {
             tabs
         } else {
             TabView {
                 ChildViews(nodes: node.views(1), tokens: tokens)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var taggedTabs: some View {
+        let perform = tokens.perform
+        let children = node.views(1)
+        if node.int(0) == 0 {
+            let selected = EngineTag(action: children.first { $0.bool(6) == true }?.action(7) ?? noSelectedTag.action)
+            TabView(selection: Binding(get: { selected }, set: { tag in MainActor.assumeIsolated { perform(tag.action) } })) {
+                ForEach(children.indices, id: \.self) { index in
+                    TabItem(node: children[index], value: EngineTag(action: children[index].action(7)), tokens: tokens).content
+                }
+            }
+        } else {
+            let selected = selectedTagAmongElements(children)?.tag ?? noSelectedTag
+            TabView(selection: Binding(get: { selected }, set: { tag in MainActor.assumeIsolated { perform(tag.action) } })) {
+                ChildViews(nodes: children, tokens: tokens)
             }
         }
     }
@@ -373,6 +395,9 @@ struct TabItem<Value: Hashable> {
 
 extension ViewNode {
     var shownTabContent: [ViewNode] {
+        if bool(3) == true {
+            return taggedTabContent
+        }
         guard int(0) == 0 else { return Array(views(1).prefix(1)) }
         let tabs = views(1)
         let selected: ViewNode?
@@ -382,5 +407,14 @@ extension ViewNode {
         default: selected = tabs.first
         }
         return selected?.views(3) ?? []
+    }
+
+    private var taggedTabContent: [ViewNode] {
+        let children = views(1)
+        if int(0) == 0 {
+            return (children.first { $0.bool(6) == true } ?? children.first)?.views(3) ?? []
+        }
+        if let selected = selectedTagAmongElements(children)?.element { return [selected] }
+        return Array(children.prefix(1))
     }
 }

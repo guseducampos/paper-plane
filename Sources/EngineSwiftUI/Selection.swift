@@ -4,13 +4,14 @@ import SwiftUI
 let tagAPI = -28
 let implicitTagAPI = -29
 let pickerAPI = -30
+let selectionListAPI = -34
 let noSelectedTag = EngineTag(action: Int.min)
 
 struct EngineTag: Hashable {
     let action: Int
 }
 
-private let selectionContainerAPIs: Set<Int> = [pickerAPI]
+private let selectionContainerAPIs: Set<Int> = [pickerAPI, selectionListAPI, tabViewAPI]
 
 extension ViewNode {
     var isActiveTag: Bool {
@@ -29,6 +30,41 @@ extension ViewNode {
             current = receiver
         }
     }
+}
+
+func selectedTagOnTheChain(of node: ViewNode) -> EngineTag? {
+    var current = node
+    while true {
+        if current.api == tagAPI, current.isActiveTag {
+            return current.isSelectedTag ? EngineTag(action: current.action(3)) : nil
+        }
+        guard case .view(let receiver)? = current.argumentValue(0) else { return nil }
+        current = receiver
+    }
+}
+
+private let rowsAPI = -4
+private let branchesAPI = -3
+
+func selectedTagAmongElements(_ nodes: [ViewNode]) -> (tag: EngineTag, element: ViewNode)? {
+    for node in nodes {
+        switch node.api {
+        case rowsAPI:
+            for row in node.views(0) {
+                if let found = selectedTagAmongElements(row.views(1)) { return found }
+            }
+        case branchesAPI:
+            if let found = selectedTagAmongElements(node.views(1)) { return found }
+        case implicitTagAPI:
+            for element in node.views(0) {
+                if let explicit = selectedTagOnTheChain(of: element) { return (explicit, element) }
+                if node.isActiveTag, node.isSelectedTag, !element.hasActiveExplicitTag { return (EngineTag(action: node.action(3)), element) }
+            }
+        default:
+            if let explicit = selectedTagOnTheChain(of: node) { return (explicit, node) }
+        }
+    }
+    return nil
 }
 
 func selectedTag(in nodes: [ViewNode]) -> EngineTag? {
@@ -108,5 +144,21 @@ struct PickerContainer: View {
             ChildViews(nodes: node.views(0), tokens: tokens)
         }
         tokens.decorate(AnyView(picker), ControlIdentity(isAction: false, id: node.int(2) ?? 0))
+    }
+}
+
+struct SelectionListContainer: View {
+    let node: ViewNode
+    let tokens: RenderContext
+
+    var body: some View {
+        let selected = selectedTag(in: node.views(0))
+        let perform = tokens.perform
+        let clear = node.action(1)
+        let selection = Binding<EngineTag?>(get: { selected }, set: { tag in MainActor.assumeIsolated { perform(tag?.action ?? clear) } })
+        let list = List(selection: selection) {
+            ChildViews(nodes: node.views(0), tokens: tokens)
+        }
+        tokens.decorate(AnyView(list), ControlIdentity(isAction: false, id: node.int(2) ?? 0))
     }
 }

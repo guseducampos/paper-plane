@@ -2658,12 +2658,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "list-with-a-selection.swift",
-    "code": "unsupportedMember",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
     "file": "progress-view-with-a-nil-value.swift",
     "code": "unsupportedMember",
     "line": 7,
@@ -4860,22 +4854,10 @@
     "swiftcAccepts": false
   },
   {
-    "file": "tab-view-selection-with-tags.swift",
-    "code": "unsupportedMember",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
     "file": "tab-outside-a-tab-view.swift",
     "code": "unsupportedSyntax",
     "line": 6,
     "swiftcAccepts": false
-  },
-  {
-    "file": "tab-view-selection-of-an-enum.swift",
-    "code": "unsupportedType",
-    "line": 12,
-    "swiftcAccepts": true
   },
   {
     "file": "tab-view-mixing-tabs-and-views.swift",
@@ -5086,5 +5068,23 @@
     "code": "unsupportedMember",
     "line": 7,
     "swiftcAccepts": false
+  },
+  {
+    "file": "list-with-a-set-selection.swift",
+    "code": "unsupportedType",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "list-with-a-required-selection.swift",
+    "code": "unsupportedType",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "tab-view-selection-of-a-struct.swift",
+    "code": "unsupportedType",
+    "line": 10,
+    "swiftcAccepts": true
   }
 ]

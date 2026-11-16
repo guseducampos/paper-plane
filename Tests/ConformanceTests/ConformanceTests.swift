@@ -1017,6 +1017,11 @@ struct LiveWindowTests {
         try await checkPresentationsInsideTheProgram()
     }
 
+    @Test("Clicking rows of a List with a selection writes the id of the row clicked")
+    func clickingRowsOfASelectionListWritesTheirIDs() async throws {
+        try await checkListSelectionClicks()
+    }
+
     @Test("A field cleared in the same batch as typing shows the cleared value")
     func aFieldClearedInTheSameBatchShowsTheClearedValue() async throws {
         try await checkFieldClearedInTheSameBatch()

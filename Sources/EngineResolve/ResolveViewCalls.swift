@@ -50,6 +50,9 @@ extension Resolver {
         if name == "ForEach" {
             return (try forEachView(call, at: at), name)
         }
+        if name == "List", call.arguments.contains(where: { $0.label?.text == "selection" }) {
+            return (try selectionList(call, at: at), name)
+        }
         if name == "List", let first = call.arguments.first, first.label == nil, call.trailingClosure?.signature != nil {
             return (insideList(try listOverData(call, at: at), at: at), name)
         }

@@ -319,7 +319,7 @@ extension Resolver {
         }
     }
 
-    func forEachView(_ call: FunctionCallExprSyntax, name: String = "ForEach", at: Int32) throws -> Expr {
+    func forEachView(_ call: FunctionCallExprSyntax, name: String = "ForEach", ignoring ignored: String? = nil, at: Int32) throws -> Expr {
         viewDepth += 1
         defer { viewDepth -= 1 }
         guard viewDepth <= maximumViewDepth else {
@@ -328,7 +328,7 @@ extension Resolver {
         if let extra = call.additionalTrailingClosures.first {
             throw failure(.unsupportedSyntax, at: position(of: extra), item: "multiple trailing closures")
         }
-        var arguments = Array(call.arguments)
+        var arguments = Array(call.arguments.filter { ignored == nil || $0.label?.text != ignored })
         var content = call.trailingClosure
         if content == nil, let last = arguments.last, last.label?.text == "content",
            let closure = last.expression.as(ClosureExprSyntax.self) {

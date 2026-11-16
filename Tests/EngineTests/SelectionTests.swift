@@ -383,3 +383,47 @@ struct PresentationSessionTests {
         #expect(pastLimit.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 }
+
+private let tagAPI = -28
+
+@MainActor
+@Suite(.serialized)
+struct SelectionSessionTests {
+    @Test func aTabTagAndAListRowWriteTheirValuesAndAListClears() async throws {
+        let session = try #require(selectionSession("""
+        enum Screen: Hashable {
+            case home, search
+        }
+
+        struct ContentView: View {
+            @State private var screen = Screen.home
+            @State private var picked: Int? = nil
+
+            var body: some View {
+                VStack {
+                    Text("Screen \\(screen == .search) \\(picked ?? -1)")
+                    TabView(selection: $screen) {
+                        Text("Home").tabItem { Text("H") }.tag(Screen.home)
+                        Text("Search").tabItem { Text("S") }.tag(Screen.search)
+                    }
+                    List(selection: $picked) {
+                        Text("Seven").tag(7)
+                    }
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        let tags = nodes(withAPI: tagAPI, in: node)
+        #expect(tags.map { $0.bool(1) } == [true, true, true])
+        #expect(tags.map { $0.bool(2) } == [true, false, false])
+        node = try #require(rendered(await session.handle([.action(tags[1].action(3)), .action(tags[2].action(3))])))
+        #expect(texts(in: node).contains("true"))
+        #expect(texts(in: node).contains("7"))
+        #expect(nodes(withAPI: tagAPI, in: node).map { $0.bool(2) } == [false, true, true])
+        let list = try #require(nodes(withAPI: -34, in: node).first)
+        node = try #require(rendered(await session.handle([.action(list.action(1))])))
+        #expect(texts(in: node).contains("-1"))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+}

@@ -916,6 +916,9 @@ extension Resolver {
             }
             selection = try tabSelection(argument.expression)
         }
+        if let selection, let valueType = selectionValueType(selection), !usesTabValues(content.statements) || ![.int, .string].contains(valueType) {
+            return try taggedTabView(content, selection: selection, valueType: valueType, at: at)
+        }
         viewDepth += 1
         defer { viewDepth -= 1 }
         guard viewDepth <= maximumViewDepth else {
@@ -937,9 +940,6 @@ extension Resolver {
             }
             throw failure(.typeMismatch, at: position(of: notTab), item: "TabView that mixes Tab with views", alternative: tabAlternative)
         }
-        if let selection {
-            throw failure(.unsupportedMember, at: selection.position, item: "TabView(selection:) with tabItem and tag", alternative: "write Tab(\"Home\", systemImage: \"house\", value: 0) { } for each tab")
-        }
         return tabViewNode(kind: 1, children: try viewBuilderChildren(content.statements), selection: nil, at: at)
     }
 
@@ -950,19 +950,74 @@ extension Resolver {
 
     private func tabSelection(_ syntax: ExprSyntax) throws -> Expr {
         let binding = try expression(syntax)
-        guard case .stateBox(let value) = solver.shallow(binding.type), [.int, .string].contains(solver.shallow(value)) else {
+        guard case .stateBox(let value) = solver.shallow(binding.type), isSelectionValue(value) else {
             if solver.isPoisoned(binding.type) { throw ResolveAbort() }
+            if case .stateBox(let value) = solver.shallow(binding.type), solver.isPoisoned(value) { throw ResolveAbort() }
             throw failure(
                 .unsupportedType,
                 at: position(of: syntax),
                 item: "TabView selection \(text(of: syntax))",
-                alternative: "select tabs with a binding to an Int or a String"
+                alternative: "select tabs with a binding to \(selectionValueTypes)"
             )
         }
         return binding
     }
 
-    private func selectionValueType(_ selection: Expr) -> TypeRef? {
+    private func usesTabValues(_ statements: CodeBlockItemListSyntax) -> Bool {
+        statements.contains { isTabCall($0) }
+    }
+
+    private func taggedTabView(_ content: ClosureExprSyntax, selection: Expr, valueType: TypeRef, at: Int32) throws -> Expr {
+        viewDepth += 1
+        defer { viewDepth -= 1 }
+        guard viewDepth <= maximumViewDepth else {
+            throw failure(.unsupportedSyntax, at: at, item: "view expression is nested too deeply")
+        }
+        let items = content.statements.filter { item in
+            if case .decl = item.item { return false }
+            return true
+        }
+        let tagged = selectionFlag(true, at)
+        guard items.contains(where: { isTabCall($0) }) else {
+            return try selectionContainer(binding: selection, valueType: valueType, at: at) { _ in
+                let children = childrenList(try viewBuilderChildren(content.statements), at: at)
+                let kind = Expr(.integerLiteral(1, 1), type: .int, position: at)
+                return Expr(.view(api: tabViewAPI, arguments: [kind, children, nil, tagged]), type: .view, position: at)
+            }
+        }
+        if let notTab = items.first(where: { !isTabCall($0) }) {
+            throw failure(.typeMismatch, at: position(of: notTab), item: "TabView that mixes Tab with views", alternative: tabAlternative)
+        }
+        return try selectionContainer(binding: selection, valueType: valueType, at: at) { _ in
+            let context = selectionContext(for: valueType)
+            let contextLocal = selectionLocal(context.variable.type)
+            var statements: [Stmt] = [.declare(contextLocal, selectionRead(context.variable, at))]
+            var tabs: [Expr] = []
+            for item in items {
+                guard case .expr(let expression) = item.item else { throw ResolveAbort() }
+                let built = try tab(expression, valueType: valueType, requiresValue: true)
+                guard case .view(let api, var arguments) = built.kind, arguments.count == 6, let value = arguments[4] else { throw ResolveAbort() }
+                let valueLocal = selectionLocal(valueType)
+                statements.append(.declare(valueLocal, value))
+                let values = Expr(.field(selectionRead(contextLocal, at), SelectionContextField.values.rawValue), type: context.type(of: .values), position: at)
+                let isSelected = Expr(.builtin(.arrayContains, [values, selectionRead(valueLocal, at)]), type: .bool, position: at)
+                let choose = selectionClosure(named: "chooseTab", parameters: [], capturing: [contextLocal, valueLocal], at: at) { _ in
+                    let select = Expr(.field(self.selectionRead(contextLocal, at), SelectionContextField.select.rawValue), type: context.type(of: .select), position: at)
+                    return [.expression(Expr(.closureCall(select, [self.selectionRead(valueLocal, at)]), type: .void, position: at))]
+                }
+                arguments[4] = nil
+                arguments += [isSelected, choose]
+                tabs.append(Expr(.view(api: api, arguments: arguments), type: .view, position: built.position))
+            }
+            let kind = Expr(.integerLiteral(0, 0), type: .int, position: at)
+            let node = Expr(.view(api: tabViewAPI, arguments: [kind, childrenList(tabs, at: at), nil, tagged]), type: .view, position: at)
+            let result = selectionLocal(.view, isMutable: true)
+            statements.append(.assign(target: selectionRead(result, at), value: node, position: at))
+            return Expr(.viewStatements(statements, result: result), type: .view, position: at)
+        }
+    }
+
+    func selectionValueType(_ selection: Expr) -> TypeRef? {
         guard case .stateBox(let value) = solver.shallow(selection.type) else { return nil }
         return solver.shallow(value)
     }

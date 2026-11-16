@@ -444,6 +444,8 @@ struct SpecialView: View {
             TaggedView(node: node, tokens: tokens)
         } else if node.api == implicitTagAPI {
             ImplicitlyTaggedViews(node: node, tokens: tokens)
+        } else if node.api == selectionListAPI {
+            SelectionListContainer(node: node, tokens: tokens)
         } else if node.api == pickerAPI {
             PickerContainer(node: node, tokens: tokens)
         } else if node.api == toolbarAPI || node.api == searchableAPI {
