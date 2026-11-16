@@ -49,6 +49,7 @@ public struct RunResult: Sendable {
     public let output: String
     public let outcome: RunOutcome
     public var networkRefusals: [NetworkRefusal] = []
+    public var refusedRequestCount = 0
 }
 
 public struct CompiledProgram: Sendable {
@@ -137,9 +138,9 @@ public func runProgram(source: String, limits: ResourceLimits = ResourceLimits()
 public func execute(_ compiled: CompiledProgram, limits: ResourceLimits = ResourceLimits(), stepQuantum: Int = .max, network: NetworkAccess = .none) -> RunResult {
     let machine = Machine(program: compiled.program, limits: limits)
     var scheduler = VirtualScheduler()
-    var refusals: [NetworkRefusal] = []
+    var ledger = NetworkLedger()
     func finished(_ outcome: RunOutcome) -> RunResult {
-        RunResult(output: machine.takeOutput(), outcome: outcome, networkRefusals: refusals)
+        RunResult(output: machine.takeOutput(), outcome: outcome, networkRefusals: ledger.refusals, refusedRequestCount: ledger.refusedCount)
     }
     func trapped(_ trap: MachineTrap) -> RunResult {
         return finished(.trapped(RuntimeTrap(trap.reason, at: compiled.map.position(atUTF8Offset: trap.position))))
@@ -164,7 +165,7 @@ public func execute(_ compiled: CompiledProgram, limits: ResourceLimits = Resour
             guard machine.suspendCurrentTask() else { return trapped(MachineTrap(reason: .memoryLimitExceeded, position: 0)) }
             if let request {
                 if !machine.isTaskCancelled(task) {
-                    machine.completeRequest(request.id, with: sendAndWait(request, access: network, refusals: &refusals))
+                    machine.completeRequest(request.id, with: sendAndWait(request, access: network, ledger: &ledger))
                 }
                 scheduler.enqueue(task)
             } else if machine.isTaskCancelled(task), machine.beginTask(task, allowingSteps: machine.remainingSteps) {
@@ -270,12 +271,13 @@ public final class ProgramSession {
     public var taskReady: (@MainActor (ProgramEvent) -> Void)?
     public var taskFinished: (@MainActor (Int) -> Void)?
     public var networkRefused: (@MainActor (NetworkRefusal) -> Void)?
-    public private(set) var networkRefusals: [NetworkRefusal] = []
+    public var networkRefusals: [NetworkRefusal] { ledger.refusals }
+    public var refusedRequestCount: Int { ledger.refusedCount }
+    private var ledger = NetworkLedger()
     private let networkAccess: NetworkAccess
     private var defaultTransport: URLSessionTransport?
     private var requestsInFlight: [Int: (id: Int, cancellation: any NetworkCancellable)] = [:]
     private var waitingRequests: [(task: Int, request: NetworkRequestRecord)] = []
-    private var requestStarts: [ContinuousClock.Instant] = []
 
     public init(
         _ compiled: CompiledProgram,
@@ -570,12 +572,8 @@ public final class ProgramSession {
             return
         }
         let policy = networkAccess.policy
-        let now = ContinuousClock.now
-        requestStarts.removeAll { now - $0 > .seconds(60) }
-        let reason = policy.refusal(for: request)
-            ?? (requestStarts.count >= policy.limits.maximumRequestsPerMinute ? .tooManyRequests : nil)
-        if let reason {
-            refuse(NetworkRefusal(url: request.url, host: policy.host(of: request.url), reason: reason))
+        if let refusal = ledger.admit(request, policy: policy) {
+            networkRefused?(refusal)
             machine.completeRequest(request.id, with: .failure(refusedRequestCode))
             wakeAtOnce(task)
             return
@@ -588,8 +586,8 @@ public final class ProgramSession {
     }
 
     @MainActor
-    private func refuse(_ refusal: NetworkRefusal) {
-        networkRefusals.append(refusal)
+    private func refuse(_ url: String, _ reason: NetworkRefusalReason) {
+        let refusal = ledger.refuse(url, reason, policy: networkAccess.policy)
         networkRefused?(refusal)
     }
 
@@ -601,7 +599,6 @@ public final class ProgramSession {
             wakeAtOnce(task)
             return
         }
-        requestStarts.append(.now)
         let relay = SessionRelay(self)
         let redirects = RedirectLog()
         let id = record.id
@@ -634,9 +631,8 @@ public final class ProgramSession {
     fileprivate func requestFinished(task: Int, id: Int, result: NetworkResult, redirects: [URL]) {
         guard !isClosed, requestsInFlight[task]?.id == id else { return }
         requestsInFlight[task] = nil
-        let policy = networkAccess.policy
         for url in redirects {
-            refuse(NetworkRefusal(url: url.absoluteString, host: policy.host(of: url.absoluteString), reason: .redirectNotAllowed(url.absoluteString)))
+            refuse(url.absoluteString, .redirectNotAllowed(url.absoluteString))
         }
         machine.completeRequest(id, with: result)
         deliver(.resumeTask(task))
@@ -647,7 +643,7 @@ public final class ProgramSession {
     private func startWaitingRequests() {
         while requestsInFlight.count < networkAccess.policy.limits.maximumConcurrentRequests, !waitingRequests.isEmpty {
             let next = waitingRequests.removeFirst()
-            beginRequest(next.request, for: next.task)
+            send(next.request, for: next.task)
         }
     }
 

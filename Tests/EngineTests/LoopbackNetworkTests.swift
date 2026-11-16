@@ -444,5 +444,46 @@ struct LoopbackNetworkTests {
         #expect(harness.session.liveObjects == 0)
         #expect(harness.session.failure == nil)
     }
+
+    @Test func aPasswordChallengeReturnsTheResponseAsSwiftDoes() async throws {
+        let server = try #require(LoopbackServer { _ in
+            .respond(status: 401, headers: [("WWW-Authenticate", "Basic realm=\"private\"")], body: Data("no".utf8))
+        })
+        defer { server.stop() }
+        let harness = try #require(NetworkHarness(fetchView("\(server.base)/private"), policy: loopbackPolicy([server]), transport: nil))
+        await harness.runViewTasks()
+        #expect(harness.shown == ["401 2"], "\(harness.session.takeOutput())")
+        #expect(harness.session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func requestsDoNotCarryTheHostAppsIdentity() async throws {
+        let server = try #require(LoopbackServer { _ in jsonReply("ok") })
+        defer { server.stop() }
+        let harness = try #require(NetworkHarness("""
+        struct ContentView: View {
+            @State private var status = "loading"
+
+            var body: some View {
+                Text(status)
+                    .task {
+                        _ = try? await URLSession.shared.data(from: URL(string: "\(server.base)/plain")!)
+                        var request = URLRequest(url: URL(string: "\(server.base)/own")!)
+                        request.setValue("Program/1", forHTTPHeaderField: "User-Agent")
+                        request.setValue("pt", forHTTPHeaderField: "Accept-Language")
+                        _ = try? await URLSession.shared.data(for: request)
+                        status = "done"
+                    }
+            }
+        }
+        """, policy: loopbackPolicy([server]), transport: nil))
+        await harness.runViewTasks()
+        let requests = server.requests
+        try #require(requests.count == 2)
+        #expect(requests[0].header("User-Agent") == programUserAgent)
+        #expect(requests[0].header("Accept-Language") == programAcceptLanguage)
+        #expect(requests[1].header("User-Agent") == "Program/1")
+        #expect(requests[1].header("Accept-Language") == "pt")
+        #expect(harness.session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
 }
 }

@@ -1360,6 +1360,43 @@ struct MainThreadTests {
         #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
+    @Test func manySmallDecodesLeaveTheMainThreadFree() async throws {
+        let running = try #require(session("""
+        import SwiftUI
+
+        func parse() -> Int {
+            (try? JSONDecoder().decode(Int.self, from: Data("1".utf8))) ?? 0
+        }
+
+        struct ContentView: View {
+            @State private var total = 0
+
+            var body: some View {
+                Button("Decode \\(total)") {
+                    Task {
+                        var sum = 0
+                        for _ in 0..<3_000 {
+                            sum += parse()
+                        }
+                        total = sum
+                    }
+                }
+            }
+        }
+        """))
+        let id = try #require(actionIDs(running.outcome).first)
+        let gap = await longestMainThreadGap {
+            _ = await running.handle([.action(id)])
+            let deadline = ContinuousClock.now + .seconds(30)
+            while running.liveTaskCount > 0, ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+        }
+        #expect(texts(in: try #require(renderedView(running.outcome))).first == "Decode 3000")
+        #expect(gap < longGapLimit, "the main thread stalled for \(gap)")
+        #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
     @Test func aCancelledCallerStillYields() async throws {
         let running = try #require(session(spinningProgram))
         let id = try #require(actionIDs(running.outcome).first)
@@ -3537,7 +3574,7 @@ private let engineTargets = [
     "Engine", "EngineSwiftUI", "EngineVM", "EngineResolve", "EngineCompile", "EngineBytecode", "EngineIR", "EngineParse", "EngineDiagnostics",
 ]
 
-private let foundationTypesWithTheNSPrefix: Set<String> = ["NSString", "NSNumber", "NSAttributedString", "NSObject", "NSLock", "NSURLAuthenticationMethodServerTrust"]
+private let foundationTypesWithTheNSPrefix: Set<String> = ["NSString", "NSNumber", "NSAttributedString", "NSObject", "NSLock", "NSURLAuthenticationMethodServerTrust", "NSURLAuthenticationMethodHTTPBasic", "NSURLAuthenticationMethodHTTPDigest", "NSURLAuthenticationMethodDefault"]
 
 private func codeOutsideStringLiterals(_ line: Substring) -> String {
     line.replacingOccurrences(of: #""(?:[^"\\]|\\.)*""#, with: "\"\"", options: .regularExpression)

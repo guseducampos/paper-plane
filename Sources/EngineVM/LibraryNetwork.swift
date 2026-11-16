@@ -31,9 +31,17 @@ struct NetworkState {
     var decodeRequests: [Int: DecodingRequest] = [:]
     var decodeResults: [Int: DecodingTape] = [:]
     var tapeInProgress: (id: Int, built: TapeArrayInProgress)?
+    var sliceCharge = 0
 }
 
 extension Machine {
+    @inline(never)
+    func takeSliceCharge(from budget: Int) -> Int {
+        let charge = network.sliceCharge
+        network.sliceCharge = 0
+        return max(budget &- charge, 1)
+    }
+
     public func takePendingRequest() -> NetworkRequestRecord? {
         defer { network.pending = nil }
         return network.pending

@@ -1349,6 +1349,9 @@ public final class Machine {
                 if let reason = performLibrary(instruction, extended, raw: raw, refs: refs) {
                     return trapped(reason, function: function, offset: pc - codeBase - 2)
                 }
+                if network.sliceCharge != 0 {
+                    budget = takeSliceCharge(from: budget)
+                }
             case .suspend:
                 stepsUsed += initialBudget &- budget
                 savedOffset = pc - codeBase

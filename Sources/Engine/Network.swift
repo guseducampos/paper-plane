@@ -35,6 +35,51 @@ public struct NetworkRefusal: Sendable, Equatable {
     public let reason: NetworkRefusalReason
 }
 
+public let maximumRecordedRefusals = 100
+private let maximumRecordedURLBytes = 1_024
+public let programUserAgent = "DynamicUI"
+public let programAcceptLanguage = "en"
+
+struct NetworkLedger {
+    private(set) var refusals: [NetworkRefusal] = []
+    private(set) var refusedCount = 0
+    private var admitted: [ContinuousClock.Instant] = []
+
+    mutating func admit(_ record: NetworkRequestRecord, policy: NetworkPolicy) -> NetworkRefusal? {
+        let now = ContinuousClock.now
+        admitted.removeAll { now - $0 > .seconds(60) }
+        let reason = policy.refusal(for: record) ?? (admitted.count >= policy.limits.maximumRequestsPerMinute ? .tooManyRequests : nil)
+        admitted.append(now)
+        return reason.map { refuse(record.url, $0, policy: policy) }
+    }
+
+    @discardableResult
+    mutating func refuse(_ url: String, _ reason: NetworkRefusalReason, policy: NetworkPolicy) -> NetworkRefusal {
+        let refusal = NetworkRefusal(url: truncated(url), host: policy.host(of: url).map(truncated), reason: truncatedReason(reason))
+        refusedCount += 1
+        if refusals.count < maximumRecordedRefusals {
+            refusals.append(refusal)
+        }
+        return refusal
+    }
+
+    private func truncated(_ text: String) -> String {
+        guard text.utf8.count > maximumRecordedURLBytes else { return text }
+        return String(decoding: text.utf8.prefix(maximumRecordedURLBytes - 3), as: UTF8.self).trimmingCharacters(in: CharacterSet(charactersIn: "\u{FFFD}")) + "..."
+    }
+
+    private func truncatedReason(_ reason: NetworkRefusalReason) -> NetworkRefusalReason {
+        switch reason {
+        case .hostNotAllowed(let host): .hostNotAllowed(truncated(host))
+        case .redirectNotAllowed(let url): .redirectNotAllowed(truncated(url))
+        case .headerNotAllowed(let name): .headerNotAllowed(truncated(name))
+        case .methodNotAllowed(let method): .methodNotAllowed(truncated(method))
+        case .schemeNotAllowed(let scheme): .schemeNotAllowed(truncated(scheme))
+        default: reason
+        }
+    }
+}
+
 public struct NetworkWarning: Sendable, Equatable {
     public let url: String
     public let host: String?
@@ -98,7 +143,8 @@ public struct NetworkPolicy: Sendable, Equatable {
         guard allowedMethods.contains(request.method.uppercased()) else { return .methodNotAllowed(request.method) }
         for header in request.headers {
             let name = header.name.lowercased()
-            if hostOwnedHeaders.contains(name) || name.hasPrefix("proxy-") || name.hasPrefix("sec-") {
+            if !isHeaderToken(header.name) || header.value.utf8.contains(where: { $0 == 13 || $0 == 10 || $0 == 0 })
+                || hostOwnedHeaders.contains(name) || name.hasPrefix("proxy-") || name.hasPrefix("sec-") {
                 return .headerNotAllowed(header.name)
             }
         }
@@ -120,6 +166,14 @@ public struct NetworkPolicy: Sendable, Equatable {
             }
             return pattern == host
         }
+    }
+}
+
+private let headerTokenSymbols = Set("!#$%&'*+-.^_`|~".utf8)
+
+private func isHeaderToken(_ name: String) -> Bool {
+    !name.isEmpty && name.utf8.allSatisfy { byte in
+        (48...57).contains(byte) || (65...90).contains(byte) || (97...122).contains(byte) || headerTokenSymbols.contains(byte)
     }
 }
 
@@ -228,6 +282,7 @@ public final class URLSessionTransport: NSObject, NetworkTransport, URLSessionDa
         configuration.timeoutIntervalForRequest = limits.timeoutSeconds
         configuration.timeoutIntervalForResource = limits.timeoutSeconds
         configuration.httpMaximumConnectionsPerHost = limits.maximumConcurrentRequests
+        configuration.httpAdditionalHeaders = ["User-Agent": programUserAgent, "Accept-Language": programAcceptLanguage]
         let queue = OperationQueue()
         queue.maxConcurrentOperationCount = 1
         session = URLSession(configuration: configuration, delegate: self, delegateQueue: queue)
@@ -329,8 +384,14 @@ public final class URLSessionTransport: NSObject, NetworkTransport, URLSessionDa
         _ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge,
         completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
     ) {
-        let isServerTrust = challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust
-        completionHandler(isServerTrust ? .performDefaultHandling : .cancelAuthenticationChallenge, nil)
+        switch challenge.protectionSpace.authenticationMethod {
+        case NSURLAuthenticationMethodServerTrust:
+            completionHandler(.performDefaultHandling, nil)
+        case NSURLAuthenticationMethodHTTPBasic, NSURLAuthenticationMethodHTTPDigest, NSURLAuthenticationMethodDefault:
+            completionHandler(.rejectProtectionSpace, nil)
+        default:
+            completionHandler(.cancelAuthenticationChallenge, nil)
+        }
     }
 
     public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
@@ -368,10 +429,9 @@ final class BlockingResult: @unchecked Sendable {
     var response: NetworkResponse = .failure(.timedOut)
 }
 
-func sendAndWait(_ record: NetworkRequestRecord, access: NetworkAccess, refusals: inout [NetworkRefusal]) -> NetworkResult {
+func sendAndWait(_ record: NetworkRequestRecord, access: NetworkAccess, ledger: inout NetworkLedger) -> NetworkResult {
     let policy = access.policy
-    if let reason = policy.refusal(for: record) {
-        refusals.append(NetworkRefusal(url: record.url, host: policy.host(of: record.url), reason: reason))
+    if ledger.admit(record, policy: policy) != nil {
         return .failure(refusedRequestCode)
     }
     guard let transport = access.transport, let request = networkRequest(from: record) else {
@@ -393,7 +453,7 @@ func sendAndWait(_ record: NetworkRequestRecord, access: NetworkAccess, refusals
         return .failure(.timedOut)
     }
     for url in redirects.urls {
-        refusals.append(NetworkRefusal(url: url.absoluteString, host: policy.host(of: url.absoluteString), reason: .redirectNotAllowed(url.absoluteString)))
+        ledger.refuse(url.absoluteString, .redirectNotAllowed(url.absoluteString), policy: policy)
     }
     return networkResult(of: box.response)
 }

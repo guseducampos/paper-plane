@@ -241,7 +241,7 @@ extension Resolver {
         members[ObjectIdentifier(enumeration)]?.computed["rawValue"] = getter
     }
 
-    private func rawValue(of element: EnumCaseElementSyntax, type: TypeRef, next: Int?, at: Int32) -> RawValue? {
+    func rawValue(of element: EnumCaseElementSyntax, type: TypeRef, next: Int?, at: Int32) -> RawValue? {
         guard let syntax = element.rawValue?.value else {
             if type == .string { return .string(unbacktickedCaseName(element.name.text)) }
             guard let next else {

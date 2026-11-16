@@ -102,3 +102,22 @@ func hostileJSONNeverCrashesTheHost(_ setup: String, _ type: String) {
     """
     #expect(measureLeaks(source: source) == LeakReport(liveObjects: 0, liveBytes: 0))
 }
+
+@Test(arguments: [(3_000_000, 1 << 26), (4_500_000, 1 << 30)])
+func inputThatWouldCostTheHostMoreThanTheLimitIsRefusedBeforeDecoding(values: Int, heapBytes: Int) {
+    let source = """
+    import SwiftUI
+
+    let text = "[" + String(repeating: "0,", count: \(values)) + "0]"
+    let numbers = try JSONDecoder().decode([Int].self, from: Data(text.utf8))
+    print(numbers.count)
+    """
+    let start = ContinuousClock.now
+    let result = runProgram(source: source, limits: ResourceLimits(maximumHeapBytes: heapBytes))
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected the memory limit, got \(result.outcome)")
+        return
+    }
+    #expect(trap.reason == "memory limit exceeded")
+    #expect(start.duration(to: .now) < .seconds(10), "the host decoded before refusing: \(start.duration(to: .now))")
+}

@@ -532,27 +532,20 @@ extension Resolver {
         }
         rejectHandWrittenCoding(syntax.memberBlock, name: enumeration.name)
         var values: [RawValue] = []
-        var next = 0
+        var next: Int? = 0
+        let reported = diagnostics.count
         for member in syntax.memberBlock.members {
             guard let cases = member.decl.as(EnumCaseDeclSyntax.self) else { continue }
             for element in cases.elements {
-                if rawType == .string {
-                    let literal = element.rawValue?.value.as(StringLiteralExprSyntax.self)
-                    values.append(.string(literal.map(literalText) ?? element.name.text))
-                } else {
-                    if let raw = element.rawValue?.value, let number = Int(text(of: raw).filter { $0 != "_" }) {
-                        next = number
-                    }
-                    values.append(.integer(next))
-                    next += 1
+                let value = rawValue(of: element, type: rawType, next: next, at: position(of: element)) ?? .string(unbacktickedCaseName(element.name.text))
+                if case .integer(let number) = value {
+                    next = number == Int.max ? nil : number + 1
                 }
+                values.append(value)
             }
         }
+        diagnostics.removeSubrange(reported...)
         decodableEnumPlans[identity] = DecodableEnumPlan(rawValues: values)
-    }
-
-    private func literalText(_ literal: StringLiteralExprSyntax) -> String {
-        literal.segments.compactMap { $0.as(StringSegmentSyntax.self)?.content.text }.joined()
     }
 
     private func rejectHandWrittenCoding(_ block: MemberBlockSyntax, name: String) {
@@ -574,15 +567,16 @@ extension Resolver {
             report(.unsupportedSyntax, at: at, item: "property wrapper on \(field.name) in a Decodable type", alternative: codingAlternative)
             return
         }
-        var keys: [(name: String, key: String)] = structure.fields.map { ($0.name, $0.name) }
+        var keys: [(name: String, key: String)] = structure.fields.map { ($0.name, unbacktickedCaseName($0.name)) }
         if case .enumeration(let codingKeys)? = nestedTypes[identity]?["CodingKeys"] {
             guard let plan = decodableEnumPlans[ObjectIdentifier(codingKeys)], codingKeyEnums.contains(ObjectIdentifier(codingKeys)) else {
                 report(.unsupportedSyntax, at: at, item: "CodingKeys of \(structure.name) that is not enum CodingKeys: String, CodingKey", alternative: codingAlternative)
                 return
             }
             keys = zip(codingKeys.cases, plan.rawValues).map { enumCase, raw in
-                if case .string(let text) = raw { return (enumCase.name, text) }
-                return (enumCase.name, enumCase.name)
+                let name = structure.fields.first { unbacktickedCaseName($0.name) == unbacktickedCaseName(enumCase.name) }?.name ?? enumCase.name
+                if case .string(let text) = raw { return (name, text) }
+                return (name, unbacktickedCaseName(enumCase.name))
             }
             for key in keys where !structure.fields.contains(where: { $0.name == key.name }) {
                 report(.typeMismatch, at: at, item: "CodingKeys case \(key.name) does not match a stored property of \(structure.name)")

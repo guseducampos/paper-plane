@@ -2,6 +2,10 @@ import EngineBytecode
 import Foundation
 
 private let decodingStackSize = 1 << 26
+private let maximumDecodedInputBytes = 8_000_000
+private let hostBytesPerDecodedInputByte = 64
+private let decodeSetupSteps = 1_000
+private let maximumInlineDecodedBytes = 256
 private let schemaKey = CodingUserInfoKey(rawValue: "dynamic-ui.decoding-schema")
 
 indirect enum DecodingShape: Sendable {
@@ -36,6 +40,7 @@ indirect enum DecodedValue {
 private final class DecodingContext: @unchecked Sendable {
     let nominals: [DecodingNominal]
     var next: DecodingShape = .int
+    var dictionaryElements: [DecodingShape] = []
 
     init(nominals: [DecodingNominal]) {
         self.nominals = nominals
@@ -57,6 +62,17 @@ private struct AnyKey: CodingKey {
     }
 }
 
+private struct DictionaryEntry: Decodable {
+    let value: DecodedValue
+
+    init(from decoder: any Decoder) throws {
+        guard let schemaKey, let context = decoder.userInfo[schemaKey] as? DecodingContext, let shape = context.dictionaryElements.last else {
+            throw DecodingError.dataCorrupted(DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "missing schema"))
+        }
+        value = try SchemaValue.decode(shape, from: decoder, context: context)
+    }
+}
+
 private struct SchemaValue: Decodable {
     let value: DecodedValue
 
@@ -72,7 +88,7 @@ private struct SchemaValue: Decodable {
         return try decode().value
     }
 
-    private static func decode(_ shape: DecodingShape, from decoder: any Decoder, context: DecodingContext) throws -> DecodedValue {
+    fileprivate static func decode(_ shape: DecodingShape, from decoder: any Decoder, context: DecodingContext) throws -> DecodedValue {
         switch shape {
         case .int:
             return .raw(try decoder.singleValueContainer().decode(Int.self))
@@ -99,12 +115,10 @@ private struct SchemaValue: Decodable {
             }
             return .list(items)
         case .dictionary(let element):
-            let container = try decoder.container(keyedBy: AnyKey.self)
-            var entries: [(String, DecodedValue)] = []
-            for key in container.allKeys {
-                entries.append((key.stringValue, try nested(element, context) { try container.decode(SchemaValue.self, forKey: key) }))
-            }
-            return .entries(entries)
+            context.dictionaryElements.append(element)
+            defer { context.dictionaryElements.removeLast() }
+            let table = try decoder.singleValueContainer().decode([String: DictionaryEntry].self)
+            return .entries(table.map { ($0.key, $0.value.value) })
         case .nominal(let index):
             guard context.nominals.indices.contains(index) else {
                 throw DecodingError.dataCorrupted(DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "unknown type"))
@@ -259,6 +273,9 @@ private func appendTape(_ value: DecodedValue, to tape: inout DecodingTape) {
 }
 
 func decodeJSON(_ request: DecodingRequest) -> DecodingTape {
+    if request.widenedBytes.count <= maximumInlineDecodedBytes, Thread.isMainThread {
+        return decodeJSONOnThisThread(request)
+    }
     let box = TapeBox()
     let finished = DispatchSemaphore(value: 0)
     decodeJSONOnItsOwnThread(request) { tape in
@@ -442,7 +459,8 @@ extension Machine {
     private func decodingRequest(_ registers: LibraryRegisters) -> DecodingRequest? {
         let bytes = widenedBytes(of: registers.refs[0])
         chargeWork(bytes: bytes.count)
-        guard bytes.count <= remainingBytes(), let schema = parseDecodingSchema(registers.string(1)) else { return nil }
+        network.sliceCharge += decodeSetupSteps
+        guard bytes.count <= maximumDecodedInputBytes, bytes.count * hostBytesPerDecodedInputByte <= remainingBytes(), let schema = parseDecodingSchema(registers.string(1)) else { return nil }
         return DecodingRequest(widenedBytes: bytes, root: schema.root, nominals: schema.nominals, keyStrategy: registers.raw[0], dateStrategy: registers.raw[1])
     }
 

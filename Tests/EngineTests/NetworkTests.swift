@@ -242,7 +242,7 @@ func aRefusedRequestThrowsURLErrorAndIsReported(_ url: String, _ reason: Network
     #expect(result.networkRefusals.map(\.reason) == [.noNetworkGranted])
 }
 
-@Test(arguments: ["Cookie", "Host", "Proxy-Authorization", "Content-Length", "Connection", "cookie"])
+@Test(arguments: ["Cookie", "Host", "Proxy-Authorization", "Content-Length", "Connection", "cookie", "Host ", " Cookie", "Cookie\\t", "X-A\\r\\nHost", "", "X(A)", "Ünicode"])
 func headersTheHostOwnsAreRefused(_ header: String) {
     let transport = StubTransport { _, _ in json("[]") }
     let result = run("""
@@ -252,7 +252,8 @@ func headersTheHostOwnsAreRefused(_ header: String) {
     """, transport: transport)
     #expect(result.output == "true\n")
     #expect(transport.seen.isEmpty)
-    #expect(result.networkRefusals.map(\.reason) == [.headerNotAllowed(header)])
+    let written = header.replacingOccurrences(of: "\\t", with: "\t").replacingOccurrences(of: "\\r", with: "\r").replacingOccurrences(of: "\\n", with: "\n")
+    #expect(result.networkRefusals.map(\.reason) == [.headerNotAllowed(written)])
 }
 
 @Test func aBodyOverTheLimitAndAnUnusualMethodAreRefused() {
@@ -569,4 +570,51 @@ struct NetworkSessionTests {
         #expect(harness.session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 }
+}
+
+@Test(arguments: ["a\\r\\nHost: evil.net", "a\\nb", "a\\u{0}b", "a\\rb"])
+func headerValuesWithLineBreaksOrNulAreRefused(_ value: String) {
+    let transport = StubTransport { _, _ in json("[]") }
+    let result = run("""
+    var request = URLRequest(url: URL(string: "https://api.example.com/posts")!)
+    request.setValue("\(value)", forHTTPHeaderField: "X-Value")
+    print((try? await URLSession.shared.data(for: request)) == nil)
+    """, transport: transport)
+    #expect(result.output == "true\n")
+    #expect(transport.seen.isEmpty)
+    #expect(result.networkRefusals.map(\.reason) == [.headerNotAllowed("X-Value")])
+}
+
+@Test func refusalsAreCountedCappedAndTruncated() {
+    let transport = StubTransport { _, _ in json("[]") }
+    let result = run("""
+    let path = String(repeating: "a", count: 100_000)
+    var failures = 0
+    for _ in 0..<10_000 {
+        if (try? await URLSession.shared.data(from: URL(string: "https://evil.net/" + path)!)) == nil {
+            failures += 1
+        }
+    }
+    print(failures)
+    """, policy: .none, transport: transport)
+    #expect(result.output == "10000\n")
+    #expect(result.refusedRequestCount == 10_000)
+    #expect(result.networkRefusals.count == maximumRecordedRefusals)
+    #expect(result.networkRefusals.allSatisfy { $0.url.utf8.count <= 1_024 })
+}
+
+@Test func runningTopLevelCodeKeepsTheRateLimit() {
+    let transport = StubTransport { _, _ in json("[]") }
+    let result = run("""
+    var failures = 0
+    for _ in 0..<100 {
+        if (try? await URLSession.shared.data(from: URL(string: "https://api.example.com/posts")!)) == nil {
+            failures += 1
+        }
+    }
+    print(failures)
+    """, transport: transport)
+    #expect(result.output == "40\n")
+    #expect(transport.seen.count == 60)
+    #expect(result.networkRefusals.map(\.reason) == Array(repeating: .tooManyRequests, count: 40))
 }
