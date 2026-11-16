@@ -11,6 +11,8 @@ A minimal SwiftUI app that runs one interpreted program, or a batch, inside the 
 - `DUI_MODE=batch`: `DUI_PROGRAM` names a list of files next to it; each runs to its end, as `dui run` does, and its output and status go to `<name>.out` and `<name>.status`.
 - `DUI_MODE=bench`: `DUI_PROGRAM` names a list of files; each is compiled 20 times and run 5 times, and the medians go to `log.txt`.
 
+`Scripts/test-ios.sh extreme` shows each program in `Scripts/ios-programs/extreme.txt` in `view` mode and checks that it draws within 40 seconds, or stops with the failure the list names.
+
 The app builds for macOS too, so the plain `swift build` covers it, but only the iOS simulator uses it. `Scripts/run-ios.sh` and `Scripts/test-ios.sh` assemble its `.app` bundle.
 
 ## How it works

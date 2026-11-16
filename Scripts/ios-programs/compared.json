@@ -23,10 +23,6 @@
     "steps": []
   },
   {
-    "file": "Conformance/Rendered/progress-views-and-gauges.swift",
-    "steps": []
-  },
-  {
     "file": "Conformance/Rendered/shapes-fills-strokes-and-clips.swift",
     "steps": []
   },
