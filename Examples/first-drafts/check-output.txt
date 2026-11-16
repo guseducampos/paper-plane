@@ -1,0 +1,82 @@
+== expenses.swift
+expenses.swift:42:1: unsupportedSyntax: class declaration (use a struct)
+expenses.swift:75:16: unknownName: ExpenseStore
+expenses.swift:87:61: unsupportedMember: currency style .currency(code: store.currency) (write .currency(code: "USD") with a three-letter code literal)
+expenses.swift:121:16: unknownName: ExpenseStore
+expenses.swift:157:5: unsupportedSyntax: attribute @Bindable
+expenses.swift:157:26: unknownName: ExpenseStore
+expenses.swift:158:5: unsupportedSyntax: attribute @AppStorage("showCents")
+expenses.swift:162:43: unknownName: $store (only @State and @Binding properties have a $ projection; declare store with @State, or pass the binding the view received)
+expenses.swift:181:32: unknownName: ExpenseStore
+expenses.swift:185:13: wrongArguments: no overload of SummaryView.init accepts these arguments
+== feed-reader.swift
+feed-reader.swift:30:1: unsupportedSyntax: class declaration (use a struct)
+feed-reader.swift:82:18: unknownName: Library
+feed-reader.swift:137:18: unknownName: Library
+feed-reader.swift:146:17: unsupportedMember: view modifier textSelection
+feed-reader.swift:168:34: unknownName: Library
+feed-reader.swift:174:13: wrongArguments: no overload of SidebarView.init accepts these arguments
+== food-truck.swift
+food-truck.swift:51:1: unsupportedSyntax: class declaration (use a struct)
+food-truck.swift:105:22: ambiguous: implicit member .background needs a contextual type
+food-truck.swift:110:16: unknownName: TruckModel
+food-truck.swift:169:16: unknownName: TruckModel
+food-truck.swift:185:20: unsupportedMember: style .grouped (use one of .automatic, .columns)
+food-truck.swift:191:16: unknownName: TruckModel
+food-truck.swift:207:13: wrongArguments: no overload of OrderDetailView.init accepts these arguments
+food-truck.swift:213:32: unknownName: TruckModel
+food-truck.swift:217:31: wrongArguments: no overload of DashboardView.init accepts these arguments
+== hacker-news.swift
+hacker-news.swift:13:9: missingReturn: missing return in function
+hacker-news.swift:14:53: unsupportedMember: URL.host() (use appending(path:) or appending(queryItems:))
+hacker-news.swift:15:16: unknownName: host
+hacker-news.swift:26:1: unsupportedSyntax: generic type declaration
+hacker-news.swift:29:17: unknownName: Value
+hacker-news.swift:33:1: unsupportedSyntax: class declaration (use a struct)
+hacker-news.swift:94:17: unknownName: HackerNewsClient
+hacker-news.swift:106:25: unsupportedType: view Link
+hacker-news.swift:143:33: unknownName: HackerNewsClient
+== landmarks.swift
+landmarks.swift:23:1: unsupportedSyntax: class declaration (use a struct)
+landmarks.swift:42:15: unsupportedType: type CGFloat
+landmarks.swift:91:5: unsupportedSyntax: @Environment with @Environment(ModelData.self) (the engine reads only \.dismiss, as in @Environment(\.dismiss) private var dismiss)
+landmarks.swift:95:9: unknownName: modelData
+landmarks.swift:99:9: unsupportedSyntax: var in a view builder (use let)
+landmarks.swift:127:5: unsupportedSyntax: @Environment with @Environment(ModelData.self) (the engine reads only \.dismiss, as in @Environment(\.dismiss) private var dismiss)
+landmarks.swift:131:9: unknownName: modelData
+landmarks.swift:141:21: unsupportedSyntax: NavigationLink in a NavigationSplitView column without a NavigationStack (select rows with List(items, selection: $selected) and NavigationLink(value:) of the selection's type, show the selection in detail:, or put a NavigationStack inside the column)
+landmarks.swift:180:5: unsupportedSyntax: @Environment with @Environment(ModelData.self) (the engine reads only \.dismiss, as in @Environment(\.dismiss) private var dismiss)
+landmarks.swift:185:25: unknownName: modelData
+landmarks.swift:196:36: unknownName: ModelData
+landmarks.swift:205:9: unsupportedMember: view modifier environment
+== reminders.swift
+reminders.swift:84:29: unsupportedType: range value as a view argument (use a range only where the view takes one, such as Slider(value:in:))
+reminders.swift:118:24: unsupportedMember: Array.indices
+reminders.swift:136:13: unsupportedMember: Button with these arguments, which an overload the engine does not support could also take (pass different arguments, or write the call another way)
+== repo-browser.swift
+repo-browser.swift:37:1: unsupportedSyntax: class declaration (use a struct)
+repo-browser.swift:78:14: unsupportedType: expression pattern on String?
+repo-browser.swift:103:17: unsupportedType: view AsyncImage, which the engine does not support yet (show Image(systemName:), because loading from the network needs a host capability)
+repo-browser.swift:140:21: unsupportedMember: value .quaternary here (write Color.quaternary)
+repo-browser.swift:163:21: unsupportedType: view Link
+repo-browser.swift:174:33: unknownName: RepositorySearch
+== scrums.swift
+scrums.swift:82:33: unsupportedMember: style .trailingIcon (use one of .automatic, .iconOnly, .titleAndIcon, .titleOnly)
+scrums.swift:91:32: unsupportedSyntax: conformance to LabelStyle (use View, Identifiable, Equatable, Hashable, CaseIterable, Error, LocalizedError, or a String or Int raw type)
+scrums.swift:92:34: unknownName: Configuration
+scrums.swift:93:9: unsupportedSyntax: view HStack outside a view builder (write it inside var body)
+scrums.swift:100:11: unknownName: LabelStyle
+scrums.swift:110:29: unsupportedSyntax: view Text passed as an argument (use a labeled trailing closure, as in Section { ... } header: { Text(...) })
+scrums.swift:184:17: unsupportedMember: Button with these arguments, which an overload the engine does not support could also take (pass different arguments, or write the call another way)
+scrums.swift:209:29: unsupportedSyntax: view Text passed as an argument (use a labeled trailing closure, as in Section { ... } header: { Text(...) })
+scrums.swift:269:17: unsupportedMember: view modifier listRowBackground
+== timeline.swift
+timeline.swift:22:1: unsupportedSyntax: class declaration (use a struct)
+timeline.swift:59:15: unsupportedType: type CGFloat
+timeline.swift:91:16: unknownName: TimelineModel
+timeline.swift:123:16: unknownName: TimelineModel
+timeline.swift:161:17: unsupportedType: view TextEditor
+timeline.swift:192:32: unknownName: TimelineModel
+== weather.swift
+weather.swift:58:1: unsupportedSyntax: class declaration (use a struct)
+weather.swift:169:32: unknownName: WeatherStore

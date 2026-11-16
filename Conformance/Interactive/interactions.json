@@ -1050,5 +1050,71 @@
       0,
       1
     ]
+  },
+  {
+    "file": "example-timeline.swift",
+    "steps": [
+      3,
+      5,
+      1
+    ]
+  },
+  {
+    "file": "example-hacker-news.swift",
+    "steps": [
+      1
+    ]
+  },
+  {
+    "file": "example-landmarks.swift",
+    "steps": [
+      {
+        "toggle": 0,
+        "to": true
+      },
+      0
+    ]
+  },
+  {
+    "file": "example-scrums.swift",
+    "steps": [
+      1
+    ]
+  },
+  {
+    "file": "example-food-truck.swift",
+    "steps": [
+      1,
+      0
+    ]
+  },
+  {
+    "file": "example-weather.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "example-repo-browser.swift",
+    "steps": [
+      2
+    ]
+  },
+  {
+    "file": "example-expenses.swift",
+    "steps": [
+      {
+        "toggle": 0,
+        "to": false
+      }
+    ]
+  },
+  {
+    "file": "action-closure-passed-through-two-child-views.swift",
+    "steps": [
+      0,
+      1,
+      1
+    ]
   }
 ]

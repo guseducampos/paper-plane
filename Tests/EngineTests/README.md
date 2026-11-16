@@ -50,4 +50,5 @@ A new crash or hang found in the engine gets a test here. A wrong result gets a 
 - `NavigationTests.swift`: the navigation group.
 - `SelectionTests.swift`: the selection and presentation group.
 - `TaskTests.swift`: the task group.
+- `ExamplesTests.swift`: every app in `Examples/` validates, renders and leaves nothing allocated, and each app that fetches shows its own error state when its host is not granted.
 - `ListEditingTests.swift`: list edits, including stale edits that name removed or moved rows.

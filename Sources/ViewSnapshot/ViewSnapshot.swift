@@ -182,6 +182,15 @@ extension RecordingButton where Label == Text {
     public init<S: StringProtocol>(_ title: S, action: @escaping @MainActor () -> Void) {
         self.init(content: SwiftUI.Button(title, action: action))
     }
+
+    public init(_ titleKey: LocalizedStringKey, role: ButtonRole?, action: @escaping @MainActor () -> Void) {
+        self.init(content: SwiftUI.Button(titleKey, role: role, action: action))
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, role: ButtonRole?, action: @escaping @MainActor () -> Void) {
+        self.init(content: SwiftUI.Button(title, role: role, action: action))
+    }
 }
 
 extension RecordingButton where Label == SwiftUI.Label<Text, Image> {

@@ -18,6 +18,10 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 ## Coverage
 
+- `Examples/feed-reader.swift` and `Examples/reminders.swift` use `NavigationSplitView`, so they are not compared with `swiftc`; `landmarks` and `scrums` are compared only interactively, because their static snapshots differed by a few pixels in a checkbox and in the `person.3` symbol. Several example flows were reordered so the harness can click them: `swiftc` interactive builds number a `NavigationLink` written in a view's body before the buttons of its child views, and a plain-style button is clicked at its center, which can fall between a label's icon and title.
+- In `Examples/weather.swift` the hour labels of a horizontal `ScrollView` truncated in the engine, "02:…", where the `swiftc` build drew them whole; `.fixedSize()` hides it. The cause in the bridge's layout is not found and no conformance program isolates it yet.
+- `dui render --live` drew the selected segment of a `TabView`'s bar without its title, in both the static and the live snapshot.
+
 - Most callable generated APIs have no rendered program.
 - The bridge's availability checks use one version number for macOS and iOS. An API introduced at different numbers on the two would need both recorded before an iOS host builds.
 - An API newer than the system that is reached only inside an overload probe, such as a newer `Color` or `Font` method, would be rejected with the call's generic message, because probes discard diagnostics. No such API exists in the macOS 27.2 SDK.
@@ -145,6 +149,8 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - `guard let` and `guard case` accept a binding that redeclares a name already declared in the same scope, where Swift reports an invalid redeclaration.
 
 ## Valid Swift still refused
+
+- Classes, and so `@Observable` models with `@Environment(Model.self)` and `@Bindable`: eight of ten example drafts and one census program kept their state that way, and moving it into `@State` structs was the main adaptation every time.
 
 - An `Equatable` or `Hashable` struct that stores a SwiftUI value other than `Color`, `Font` or `Angle`, such as `Alignment` or `Edge`, because the generated table does not say which value types are `Equatable`. A string literal passed to `Array(repeating:count:)`, `Optional`, `max` or `min` inside a title, which Swift may type as a `LocalizedStringKey`.
 - When two supported overloads tie, as for `Stepper("S", value: .constant(-7))`, the diagnostic blames an unsupported overload.

@@ -103,6 +103,10 @@ SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds
 - **Programs never touch the host window.** On macOS SwiftUI's navigation, toolbars and search reach the window that hosts the view, and sheets, alerts, dialogs and popovers block it, so they stay out of the generated bindings and the engine draws its own contained navigation and presentations inside the program's bounds.
 - **The host's library does the work.** String, number, formatting and array library calls run as one `library` instruction that calls the same Swift or Foundation function on the host, after checking Swift's preconditions, so results match `swiftc` and no input can trap the host.
 
+## Examples
+
+`Examples/` holds ten small apps, each the minimum screen of a well-known SwiftUI app, with their first drafts, screenshots and a table of what each needed; see its [README](../Examples/README.md). An engine test keeps them validating and rendering.
+
 ## Not built yet
 
 - Swift Charts beyond marks over `Int`, `Double` and `String` values, such as a `Date` axis

@@ -182,10 +182,13 @@ func benchmark(_ path: String) -> Int32 {
 }
 
 @MainActor
-func render(_ path: String, to imagePath: String) -> Int32 {
+func render(_ path: String, to imagePath: String, live: Bool) -> Int32 {
     guard let source = readSource(path) else { return 2 }
     guard case .compiled(let compiled) = compileProgram(source: source) else {
         return check(path, policy: .none)
+    }
+    if live || compiled.usesTasks {
+        return renderAfterTasksSettle(compiled, path: path, to: imagePath)
     }
     let result = evaluateRootView(compiled)
     print(result.output, terminator: "")
@@ -203,6 +206,28 @@ func render(_ path: String, to imagePath: String) -> Int32 {
         printError("\(path):\(trap.line): trap: \(trap.reason)")
         return 1
     }
+}
+
+@MainActor
+func renderAfterTasksSettle(_ compiled: CompiledProgram, path: String, to imagePath: String) -> Int32 {
+    guard let live = LiveProgram(compiled) else {
+        printError("\(path) has no struct ContentView: View, or it stopped while building")
+        return 1
+    }
+    let settled = waitFor { await live.waitUntilIdle() }
+    print(live.session.takeOutput(), terminator: "")
+    let image = live.image()
+    let failure = live.session.failure
+    _ = live.finish()
+    if let failure {
+        printError("\(path):\(failure.line): trap: \(failure.message)")
+        return 1
+    }
+    guard settled, let image, FileManager.default.createFile(atPath: imagePath, contents: image) else {
+        printError("no image for \(imagePath): the program did not settle, or the file cannot be written")
+        return 1
+    }
+    return 0
 }
 
 @MainActor
@@ -237,11 +262,11 @@ let policy = allowedHosts.isEmpty ? NetworkPolicy.none : NetworkPolicy(allowedHo
 if arguments.count == 4, arguments[1] == "time" {
     exit(MainActor.assumeIsolated { time(arguments[2], steps: arguments[3]) })
 }
-if arguments.count == 4, arguments[1] == "render" {
-    exit(MainActor.assumeIsolated { render(arguments[2], to: arguments[3]) })
+if arguments.count == 4 || (arguments.count == 5 && arguments[4] == "--live"), arguments[1] == "render" {
+    exit(MainActor.assumeIsolated { render(arguments[2], to: arguments[3], live: arguments.count == 5) })
 }
 guard arguments.count == 3 else {
-    printError("usage: dui run|check|bench <file.swift> [--allow-host host]..., dui render <file.swift> <image.png>, or dui time <file.swift> <steps.json>")
+    printError("usage: dui run|check|bench <file.swift> [--allow-host host]..., dui render <file.swift> <image.png> [--live], or dui time <file.swift> <steps.json>")
     exit(2)
 }
 
