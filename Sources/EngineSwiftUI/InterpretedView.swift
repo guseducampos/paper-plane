@@ -450,6 +450,8 @@ struct SpecialView: View {
             SelectionListContainer(node: node, tokens: tokens)
         } else if node.api == pickerAPI {
             PickerContainer(node: node, tokens: tokens)
+        } else if node.api == listEditingAPI {
+            EditableRows(node: node, tokens: tokens)
         } else if node.api == toolbarAPI || node.api == searchableAPI {
             renderView(node.view(0), tokens)
         } else if node.api == navigationScreenAPI || node.api == toolbarItemAPI || node.api == tabAPI {

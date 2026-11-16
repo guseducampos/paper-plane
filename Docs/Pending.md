@@ -18,6 +18,8 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Interactive tests cannot drag a `Slider` or click a `Stepper`, so number bindings are covered by engine tests of the write path and by rendered programs, not by `swiftc` comparisons after a step.
 - Interactive clicks do not reach controls inside a `List`, so row identity in `List(items)` is covered only by its shared `ForEach` path.
 - A row of a `List(selection:)` is clicked by a live engine test at a position measured from the list's frame, 24 points per row with the plain style, so another style or row height would need new positions. Rows chosen with the keyboard or with Command-click are not exercised.
+- No test deletes or moves a row with a real gesture. In a borderless offscreen window, the Delete key and the `delete:` action reached a selected engine `List` row without calling `onDelete`, and the interactive harness cannot send them to a `swiftc` build, so engine tests run the bridge's mark and commit actions and a rendered program compares the rows with `swiftc`. Whether SwiftUI groups a multi-row delete into one `onDelete` call on macOS, as the bridge passes it, is not compared.
+- `remove(atOffsets:)` and `move(fromOffsets:toOffset:)` trap on any negative offset, where a `swiftc` build ran on for a lone `-1` and trapped or aborted with others.
 - Interactive tests type only plain characters. Return, arrow keys, paste and input methods are not exercised.
 - Interactive toggle clicks assume the default checkbox style, 7 points from the leading edge, and a control scrolled out of the window cannot be clicked.
 - In `swiftc` interactive builds, controls are numbered by when their body first runs, so steps cannot follow a control that replaces another, such as a button swapped by an `if`. Numbering both builds by layout order would lift this.
@@ -163,7 +165,8 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Reading a property of a SwiftUI value, such as `turn.degrees`, other than `color.gradient` as a style, and operators on them, such as `Angle + Angle`.
 - A stored property whose type is less visible than the property, such as an internal `let items: [Item]` of a `fileprivate struct Item`, is accepted, though Swift requires the property to be no more visible than its type.
 - A `public` view struct whose `body` is internal is accepted, though Swift requires `body` to be public.
-- `ForEach` with `$0`, with ids other than `Int`, `String`, `UUID` or a case of an enum without payloads, over a non-literal range without `id:`, and `onDelete` or `onMove`.
+- `ForEach` with `$0`, with ids other than `Int`, `String`, `UUID` or a case of an enum without payloads, and over a non-literal range without `id:`.
+- `IndexSet` members besides `count`, `isEmpty`, `first`, `last`, `contains` and the listed sequence methods, such as `filter`, `insert` and `union`, `IndexSet(integersIn:)`, printing an `IndexSet` and comparing two with `==`.
 - Printing, comparing or interpolating a SwiftUI value such as a `Color`, `Font` or `HorizontalAlignment`, `Color?` and other optional values as view arguments, and `ForEach` over `[Color]` by `\.self`.
 - Interpolating an enum or struct value into `Text`, as in `Text("\(plan)")`, because the engine cannot describe those types yet.
 - `Menu(primaryAction:)` and other actions besides `Button`, `onTapGesture`, `onLongPressGesture` and `onSubmit`, until each has an interactive program, a tap gesture whose closure takes the location, and `onLongPressGesture` with `onPressingChanged:`.

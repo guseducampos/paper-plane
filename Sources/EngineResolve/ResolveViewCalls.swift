@@ -128,6 +128,9 @@ extension Resolver {
                 alternative: "use it unqualified inside \(typeName(of: owner)), or declare it at the top level"
             )
         }
+        if isListEditingModifier(name) {
+            return (try listEditing(member, call, at: at), nil)
+        }
         let base = try viewExpression(baseSyntax)
         if name == "onChange" {
             return (try changeObserver(receiver: base.expression, call: call, at: at), nil)
@@ -155,6 +158,9 @@ extension Resolver {
         }
         if name == "listStyle", let style = call.arguments.first.map({ text(of: $0.expression) }), [".insetGrouped", ".grouped"].contains(style) {
             throw failure(.unsupportedMember, at: at, item: "listStyle(\(style)), which is unavailable on macOS", alternative: "use .inset, .sidebar or .plain")
+        }
+        if name == "environment", let key = call.arguments.first?.expression.as(KeyPathExprSyntax.self), text(of: key) == "\\.editMode" {
+            throw failure(.unsupportedMember, at: at, item: "environment value \\.editMode, which is unavailable on macOS", alternative: "leave it out; macOS lists delete and move rows without an edit mode")
         }
         if let alternative = unavailableOnMacOSModifiers[name] {
             throw failure(.unsupportedMember, at: at, item: "view modifier \(name), which is unavailable on macOS", alternative: alternative)
@@ -560,6 +566,7 @@ private let pendingViewAlternatives: [String: String] = [
 
 private let navigationViewAlternatives: [String: String] = [
     "NavigationView": "NavigationView is deprecated; use NavigationStack",
+    "EditButton": "EditButton is unavailable on macOS; delete and move rows with ForEach's onDelete and onMove",
 ]
 
 private let unavailableOnMacOSModifiers: [String: String] = [

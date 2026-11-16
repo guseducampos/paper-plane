@@ -5146,5 +5146,65 @@
     "code": "unknownName",
     "line": 7,
     "swiftcAccepts": false
+  },
+  {
+    "file": "edit-button-on-macos.swift",
+    "code": "unsupportedType",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "edit-mode-environment-on-macos.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "refreshable-list.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "index-set-printed.swift",
+    "code": "unsupportedType",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "index-set-filter.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "index-set-integers-in-a-range.swift",
+    "code": "unsupportedMember",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "on-delete-on-a-list.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "on-delete-with-nil.swift",
+    "code": "unsupportedSyntax",
+    "line": 11,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "on-delete-written-twice.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "selection-set-of-ints.swift",
+    "code": "unsupportedType",
+    "line": 4,
+    "swiftcAccepts": true
   }
 ]

@@ -115,6 +115,12 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: position(of: node), item: "as cast")
         case .isExpr(let node):
             throw failure(.unsupportedSyntax, at: position(of: node), item: "is check")
+        case .genericSpecializationExpr(let node):
+            let name = text(of: node.expression)
+            if let alternative = unsupportedTypeAlternative(name), knownUnsupportedTypes.contains(name) {
+                throw failure(.unsupportedType, at: at, item: "type \(name)", alternative: alternative)
+            }
+            throw failure(.unsupportedSyntax, at: at, item: "expression \(text(of: syntax))")
         default:
             throw failure(.unsupportedSyntax, at: at, item: "expression \(text(of: syntax))")
         }

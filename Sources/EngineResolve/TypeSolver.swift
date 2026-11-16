@@ -202,6 +202,7 @@ final class TypeSolver {
         case .substring: "Substring"
         case .character: "Character"
         case .sequence(.arraySlice, let element): "ArraySlice<\(describe(element))>"
+        case .sequence(.indexSet, _): "IndexSet"
         case .sequence(.reversed, .character): "ReversedCollection<String>"
         case .sequence(.reversed, let element): "ReversedCollection<[\(describe(element))]>"
         case .range(let closed): closed ? "ClosedRange<Int>" : "Range<Int>"

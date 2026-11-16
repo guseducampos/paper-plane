@@ -103,6 +103,9 @@ extension Resolver {
         if name == uuidTypeName {
             return try uuidInitializer(callArguments, at: at)
         }
+        if isIndexSetName(name) {
+            return try indexSetInitializer(callArguments, at: at)
+        }
         if name == "Array" {
             return try arrayInitializer(callArguments, expected: expected, at: at)
         }
@@ -310,7 +313,7 @@ extension Resolver {
             if let call = try numberTypeStaticCall(typeName, name, callArguments, at: at) {
                 return call
             }
-            if ["Int", "Double", "String", "Bool", "Array", uuidTypeName].contains(typeName) {
+            if ["Int", "Double", "String", "Bool", "Array", uuidTypeName].contains(typeName) || isIndexSetName(typeName) {
                 throw failure(.unsupportedMember, at: at, item: "static member \(typeName).\(name)")
             }
             if importsSwiftUI, typeName == "Binding" {
@@ -390,6 +393,9 @@ extension Resolver {
 
     func arrayMethod(_ name: String, base: Expr, element: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
         if let call = try extendedArrayMethod(name, base: base, element: element, callArguments, at: at) {
+            return call
+        }
+        if let call = try offsetArrayMethod(name, base: base, callArguments, at: at) {
             return call
         }
         switch name {

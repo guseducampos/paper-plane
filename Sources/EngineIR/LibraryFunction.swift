@@ -58,12 +58,15 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case formatDouble
     case requestAnimation
     case requestPlainTransaction
+    case indexSetFromIntegers
+    case arrayRemoveAtOffsets
+    case arrayMoveFromOffsets
 }
 
 extension LibraryFunction {
     public var mutatesFirstArgument: Bool {
         switch self {
-        case .arrayShuffle, .arraySwapAt, .arrayAppendContents, .arrayRemoveFirst, .arrayRemoveLast: true
+        case .arrayShuffle, .arraySwapAt, .arrayAppendContents, .arrayRemoveFirst, .arrayRemoveLast, .arrayRemoveAtOffsets, .arrayMoveFromOffsets: true
         default: false
         }
     }

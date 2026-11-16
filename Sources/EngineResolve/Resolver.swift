@@ -201,6 +201,7 @@ final class Resolver {
     var usesSelection = false
     var lexicalNavigationStacks = 0
     var navigationListFlag: Variable?
+    var listEditingPendingOffsets: Variable?
     let system: SystemVersion
 
     init(map: SourceMap, source: String, system: SystemVersion) {
@@ -228,6 +229,7 @@ final class Resolver {
         }
         rejectRecursiveViewHelpers()
         finishNavigation()
+        finishListEditing()
         finishSelection()
         finishPresentations(rootView: rootView)
         allFunctions += synthesizedEqualities
@@ -481,7 +483,7 @@ final class Resolver {
                     .unsupportedType,
                     at: position,
                     item: "printing \(solver.describe(type))",
-                    alternative: isSwiftUIValue(type) ? nil : "print its fields"
+                    alternative: isSwiftUIValue(type) ? nil : solver.shallow(type) == .sequence(.indexSet, .int) ? "print Array(offsets)" : "print its fields"
                 )
             }
         case .numericArgument(let type, let item, let position):

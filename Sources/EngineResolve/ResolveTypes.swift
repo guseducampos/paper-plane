@@ -81,6 +81,9 @@ extension Resolver {
             }
             return owner
         }
+        if isIndexSetName(name) {
+            return indexSetType
+        }
         if name == uuidTypeName {
             guard importsSwiftUI else {
                 throw failure(.unknownName, at: at, item: name, alternative: uuidImportAlternative)
@@ -111,6 +114,7 @@ func unsupportedTypeAlternative(_ name: String) -> String? {
     switch name {
     case "Character", "Substring": "use String, converting with String(...)"
     case "Range", "ClosedRange": "let the range's type be inferred, as in let hours = 0..<24"
+    case "Set": "the engine has no Set yet; keep unique values in an array, and select one List row with an optional, as in @State private var selection: Int?"
     case "NumberFormatter", "DateFormatter", "Formatter", "NSString", "NSNumber", "NSAttributedString", "MeasurementFormatter",
          "ByteCountFormatter", "PersonNameComponentsFormatter", "ListFormatter", "RelativeDateTimeFormatter":
         "use value.formatted(...) or String(format:)"

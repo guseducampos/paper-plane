@@ -31,6 +31,7 @@ public indirect enum TypeRef: Hashable {
 public enum SequenceKind: Hashable, Sendable {
     case arraySlice
     case reversed
+    case indexSet
 }
 
 public enum AccessRank: Int, Comparable, Sendable {

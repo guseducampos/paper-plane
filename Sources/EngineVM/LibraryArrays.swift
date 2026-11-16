@@ -40,6 +40,12 @@ extension Machine {
             guard registers.raw[0] != 0 else { return .zeroStride }
         case .strideOverflows:
             registers.resultRaw[0] = registers.raw[0].addingReportingOverflow(registers.raw[1]).overflow ? 1 : 0
+        case .indexSetFromIntegers:
+            makeIndexSet(registers)
+        case .arrayRemoveAtOffsets:
+            return removeElements(atOffsets: registers)
+        case .arrayMoveFromOffsets:
+            return moveElements(fromOffsets: registers)
         default:
             return nil
         }
@@ -240,6 +246,51 @@ extension Machine {
         array.pointee.count = count
         chargeWork(bytes: size.partialValue)
         replace(registers.resultRefs, with: made)
+        return nil
+    }
+
+    private func integers(of array: Ref) -> [Int] {
+        let pointer = arrayPointer(array)
+        guard let raw = pointer.pointee.raw else { return [] }
+        return Array(UnsafeBufferPointer(start: raw, count: pointer.pointee.count))
+    }
+
+    private func makeIndexSet(_ registers: LibraryRegisters) {
+        let sorted = Array(Set(integers(of: registers.refs[0]))).sorted()
+        let made = heap.makeArray(rawStride: 1, refStride: 0, capacity: sorted.count)
+        let array = arrayPointer(made)
+        if let raw = array.pointee.raw {
+            raw.initialize(from: sorted, count: sorted.count)
+        }
+        array.pointee.count = sorted.count
+        chargeWork(bytes: sorted.count * 8)
+        replace(registers.resultRefs, with: made)
+    }
+
+    private func removeElements(atOffsets registers: LibraryRegisters) -> TrapReason? {
+        let offsets = integers(of: registers.refs[0])
+        guard offsets.allSatisfy({ $0 >= 0 }) else { return .indexOutOfRange }
+        let source = arrayPointer(registers.place.pointee)
+        let count = source.pointee.count
+        let removed = Set(offsets.filter { $0 < count })
+        guard !removed.isEmpty else { return nil }
+        let kept = (0..<count).filter { !removed.contains($0) }
+        replace(registers.place, with: copiedElements(of: source, indices: kept))
+        return nil
+    }
+
+    private func moveElements(fromOffsets registers: LibraryRegisters) -> TrapReason? {
+        let offsets = integers(of: registers.refs[0])
+        let destination = registers.raw[0]
+        let source = arrayPointer(registers.place.pointee)
+        let count = source.pointee.count
+        guard destination >= 0, destination <= count, offsets.allSatisfy({ $0 >= 0 }) else { return .indexOutOfRange }
+        let moved = offsets.filter { $0 < count }
+        guard !moved.isEmpty else { return nil }
+        let movedSet = Set(moved)
+        let staying = (0..<count).filter { !movedSet.contains($0) }
+        let order = staying.filter { $0 < destination } + moved + staying.filter { $0 >= destination }
+        replace(registers.place, with: copiedElements(of: source, indices: order))
         return nil
     }
 

@@ -38,11 +38,15 @@ extension Resolver {
         case "count", "isEmpty", "first", "last":
             return try valueMember(name, base: asArray(base, element: element), at: at)
         default:
+            if kind == .indexSet { throw unsupportedIndexSetMember(name, at: at) }
             throw failure(.unsupportedMember, at: at, item: "\(solver.describe(base.type)).\(name)", alternative: wrapInArray)
         }
     }
 
     func sequenceMethod(_ name: String, kind: SequenceKind, base: Expr, element: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        if kind == .indexSet, !indexSetMethodIsSupported(name) {
+            throw unsupportedIndexSetMember(name, at: at)
+        }
         guard sequenceMethods.contains(name) else {
             throw failure(.unsupportedMember, at: at, item: "\(solver.describe(base.type)).\(name)", alternative: wrapInArray)
         }
