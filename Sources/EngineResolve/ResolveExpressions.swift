@@ -269,7 +269,39 @@ extension Resolver {
             }
             return try projectedState(String(name.dropFirst()), at: at)
         }
+        if name.hasPrefix("$") {
+            try requireOwnShorthand(node, at: at)
+        }
         return try reference(to: name, at: at)
+    }
+
+    private func requireOwnShorthand(_ node: DeclReferenceExprSyntax, at: Int32) throws {
+        guard let closure = innermostClosure(of: Syntax(node)) else { return }
+        if closure.signature != nil {
+            throw failure(
+                .typeMismatch,
+                at: at,
+                item: "\(node.baseName.text) inside a closure that has explicit parameters",
+                alternative: "name the outer closure's parameter, as in { item in ... }, and use that name"
+            )
+        }
+        guard scopeDeclaring(node.baseName.text)?.shorthandClosure == closure.id else {
+            throw failure(
+                .typeMismatch,
+                at: at,
+                item: "\(node.baseName.text) inside a closure that takes no parameters",
+                alternative: "name the outer closure's parameter, as in { item in ... }, and use that name"
+            )
+        }
+    }
+
+    private func innermostClosure(of node: Syntax) -> ClosureExprSyntax? {
+        var current = node.parent
+        while let candidate = current {
+            if let closure = candidate.as(ClosureExprSyntax.self) { return closure }
+            current = candidate.parent
+        }
+        return nil
     }
 
     func reference(to name: String, at: Int32) throws -> Expr {

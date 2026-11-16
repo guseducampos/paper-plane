@@ -361,6 +361,7 @@ extension Resolver {
             solver.applyLiteralDefaults(from: firstVariable)
         }
         return try withScope {
+            if content.signature == nil { scope.shorthandClosure = content.id }
             let element = Variable(name: parameter ?? "_", isMutable: false, type: elementType, owner: currentFunction)
             if parameters.count == 2 {
                 guard isPair(elementType) else {
@@ -513,6 +514,7 @@ extension Resolver {
         let count = Expr(.builtin(.arrayCount, [Expr(.bindingValue(bindings), type: collection, position: at)]), type: .int, position: at)
         let dataScope = scope
         return try withScope {
+            if content.signature == nil { scope.shorthandClosure = content.id }
             let index = Variable(name: "$index", isMutable: false, type: .int, owner: currentFunction)
             let element: () throws -> Expr = { [unowned self] in
                 let collectionBinding = try self.inScope(dataScope) { try self.expression(data) }

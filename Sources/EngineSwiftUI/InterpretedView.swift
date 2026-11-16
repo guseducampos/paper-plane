@@ -236,7 +236,7 @@ public final class ProgramModel: ObservableObject {
 
     public func perform(contentsOf actions: [Int]) {
         guard !actions.isEmpty else { return }
-        pendingEvents.append(contentsOf: actions.map { .action($0) })
+        pendingEvents.append(.actionGroup(actions))
         isIdle = false
         guard !isDraining else { return }
         drainStartingNow()

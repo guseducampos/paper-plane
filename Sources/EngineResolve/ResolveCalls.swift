@@ -824,6 +824,7 @@ extension Resolver {
                 names.append((name, try parameter.type.map { try resolveType($0) }))
             }
         case nil:
+            closureScope.shorthandClosure = node.id
             let used = shorthandParameterCount(node)
             if let expected, expected.count != used {
                 throw failure(.typeMismatch, at: at, item: "closure uses \(used) arguments, its context expects \(expected.count)")

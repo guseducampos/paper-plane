@@ -493,6 +493,7 @@ extension Resolver {
         let item = Variable(name: names.element, isMutable: false, type: element, owner: currentFunction)
         let result = locals.variable("", initial.type)
         let body = try withScope { () throws -> [Stmt] in
+            if closure.signature == nil { scope.shorthandClosure = closure.id }
             if names.accumulator != "_" { scope.variables[names.accumulator] = accumulator }
             if names.element != "_" { scope.variables[names.element] = item }
             return statements(closure.statements, isTopLevel: false)

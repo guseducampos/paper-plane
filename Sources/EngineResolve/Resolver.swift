@@ -34,6 +34,7 @@ final class Scope {
     var staticOwner: TypeRef?
     var aliases: [String: (pair: Variable, field: Int)] = [:]
     var valueAliases: [String: () throws -> Expr] = [:]
+    var shorthandClosure: SyntaxIdentifier?
 
     init(parent: Scope?) {
         self.parent = parent
@@ -314,6 +315,17 @@ final class Resolver {
             }
             if let owner = candidate.staticOwner, hasMember(name, on: owner) {
                 return .misplacedMember(owner, isStatic: false)
+            }
+            current = candidate.parent
+        }
+        return nil
+    }
+
+    func scopeDeclaring(_ name: String) -> Scope? {
+        var current: Scope? = scope
+        while let candidate = current {
+            if candidate.variables[name] != nil || candidate.aliases[name] != nil || candidate.valueAliases[name] != nil {
+                return candidate
             }
             current = candidate.parent
         }

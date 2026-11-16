@@ -31,6 +31,25 @@ private func editableRows(in root: ViewNode) -> [ViewNode] {
     return found
 }
 
+private func markActions(_ marks: [ViewNode]) -> [Int] {
+    marks.flatMap { mark -> [Int] in
+        if case .action(let id)? = mark.arguments.first { return [id] }
+        return mark.views(0).flatMap { row in markActions(row.views(1)) }
+    }
+}
+
+private func firstAction(in node: ViewNode) -> Int? {
+    for argument in node.arguments {
+        switch argument {
+        case .action(let id)?: return id
+        case .view(let child)?: if let found = firstAction(in: child) { return found }
+        case .views(let children)?: if let found = children.lazy.compactMap(firstAction).first { return found }
+        default: continue
+        }
+    }
+    return nil
+}
+
 private struct EditingActions {
     let marks: [Int]
     let delete: Int?
@@ -38,17 +57,17 @@ private struct EditingActions {
 
     init?(_ node: ViewNode) {
         guard node.api == editableRowsAPI else { return nil }
-        marks = node.views(1).map { $0.action(0) }
+        marks = markActions(node.views(1))
         delete = node.arguments[2] == nil ? nil : node.action(2)
         move = node.arguments[3] == nil ? nil : node.action(3)
     }
 
     func deleting(_ offsets: [Int]) -> [ProgramEvent] {
-        offsets.map { .action(marks[$0]) } + (delete.map { [.action($0)] } ?? [])
+        [.actionGroup(offsets.map { marks[$0] } + (delete.map { [$0] } ?? []))]
     }
 
     func moving(_ offsets: [Int], to destination: Int) -> [ProgramEvent] {
-        (offsets + [destination]).map { .action(marks[$0]) } + (move.map { [.action($0)] } ?? [])
+        [.actionGroup((offsets + [destination]).map { marks[$0] } + (move.map { [$0] } ?? []))]
     }
 }
 
@@ -182,6 +201,52 @@ struct ListEditingSessionTests {
         #expect(session.takeOutput() == "menu ADA\n")
         _ = await session.handle([.action(actions[0])])
         #expect(session.takeOutput() == "swipe Ada\n")
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func staleEditsNamingARemovedRowDoNothing() async throws {
+        let session = try #require(editingSession(fruitList))
+        let node = try #require(rendered(session.outcome))
+        let old = try #require(editableRows(in: node).first.flatMap(EditingActions.init))
+        _ = await session.handle(old.deleting([0, 1, 2]))
+        #expect(session.takeOutput() == "delete [0, 1, 2]\n[\"Fig\"]\n")
+        let afterMove = await session.handle(old.moving([0], to: 4))
+        #expect(rendered(afterMove) != nil)
+        #expect(session.takeOutput() == "")
+        _ = await session.handle(old.deleting([2, 3]))
+        #expect(session.takeOutput() == "")
+        _ = await session.handle(old.moving([3], to: 4))
+        #expect(session.takeOutput() == "move [0] to 1\n[\"Fig\"]\n")
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aStaleDeleteAfterARowIsInsertedNamesTheSameRow() async throws {
+        let session = try #require(editingSession("""
+        struct ContentView: View {
+            @State private var fruits = ["Apple", "Pear"]
+
+            var body: some View {
+                VStack {
+                    Button("Add") { fruits.insert("Kiwi", at: 0) }
+                    List {
+                        ForEach(fruits, id: \\.self) { fruit in
+                            Text(fruit)
+                        }
+                        .onDelete { offsets in
+                            fruits.remove(atOffsets: offsets)
+                            print(fruits)
+                        }
+                    }
+                }
+            }
+        }
+        """))
+        let node = try #require(rendered(session.outcome))
+        let old = try #require(editableRows(in: node).first.flatMap(EditingActions.init))
+        let add = try #require(firstAction(in: node))
+        _ = await session.handle([.action(add)])
+        _ = await session.handle(old.deleting([0]))
+        #expect(session.takeOutput() == "[\"Kiwi\", \"Pear\"]\n")
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 }

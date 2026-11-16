@@ -5512,5 +5512,23 @@
     "code": "ambiguous",
     "line": 7,
     "swiftcAccepts": true
+  },
+  {
+    "file": "foreach-shorthand-inside-a-nested-view-builder.swift",
+    "code": "typeMismatch",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "foreach-shorthand-inside-a-closure-with-a-named-parameter.swift",
+    "code": "typeMismatch",
+    "line": 12,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "closure-shorthand-inside-a-closure-with-a-named-parameter.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
   }
 ]

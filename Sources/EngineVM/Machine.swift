@@ -368,6 +368,10 @@ public final class Machine {
         return true
     }
 
+    public func hasAction(_ index: Int) -> Bool {
+        actions.contains { $0.identity == index }
+    }
+
     public func allowSteps(_ steps: Int) {
         stepsUsed = max(limits.maximumSteps - steps, 0)
     }

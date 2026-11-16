@@ -178,6 +178,37 @@ struct PresentationSessionTests {
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
+    @Test func dismissInsideASheetWithAComputedBindingRunsItsSetter() async throws {
+        let session = try #require(selectionSession("""
+        struct Editor: View {
+            @Environment(\\.dismiss) private var dismiss
+
+            var body: some View {
+                Button("Done") { dismiss() }
+            }
+        }
+
+        struct ContentView: View {
+            @State private var isShowing = false
+
+            var body: some View {
+                Button("Show") { isShowing = true }
+                    .sheet(isPresented: Binding(get: { isShowing }, set: { value in
+                        print("set \\(value)")
+                        isShowing = value
+                    })) { Editor() }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        node = try await press("Show", in: session, after: node)
+        #expect(layers(in: node).count == 1)
+        node = try await press("Done", in: session, after: node)
+        #expect(layers(in: node).isEmpty)
+        #expect(session.takeOutput() == "set false\n")
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
     @Test func dismissPopsAPushedScreenInASheetBeforeItClosesTheSheet() async throws {
         let session = try #require(selectionSession("""
         struct Closer: View {

@@ -9,7 +9,7 @@ struct EditableRows: View {
 
     var body: some View {
         let rows = node.view(0).views(0)
-        let marks = node.views(1).map { $0.action(0) }
+        let marks = markActions(node.views(1))
         let tokens = tokens
         ForEach(rows, id: \.elementID) { row in
             ChildViews(nodes: row.views(1), tokens: tokens)
@@ -31,6 +31,13 @@ struct EditableRows: View {
     private func action(_ index: Int) -> Int? {
         guard node.arguments.count > index, node.arguments[index] != nil else { return nil }
         return node.action(index)
+    }
+}
+
+func markActions(_ marks: [ViewNode]) -> [Int] {
+    marks.flatMap { mark -> [Int] in
+        if case .action(let id)? = mark.arguments.first { return [id] }
+        return mark.views(0).flatMap { row in markActions(row.views(1)) }
     }
 }
 

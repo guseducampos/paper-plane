@@ -160,6 +160,7 @@ public enum ProgramEvent: Sendable, Equatable {
     case action(Int)
     case unattendedAction(Int)
     case write(Int, ViewArgument)
+    case actionGroup([Int])
 
     public var isUnattended: Bool {
         if case .unattendedAction = self { return true }

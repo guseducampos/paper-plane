@@ -279,6 +279,15 @@ public final class ProgramSession {
                     outcome = .trapped(trap)
                     return outcome
                 }
+            case .actionGroup(let indexes):
+                guard indexes.allSatisfy(machine.hasAction) else { continue }
+                for index in indexes where machine.beginAction(index, allowingSteps: eventSteps) {
+                    changed = true
+                    if let trap = await runInSlices(slice) {
+                        outcome = .trapped(trap)
+                        return outcome
+                    }
+                }
             case .write(let index, let value):
                 switch machine.writeBinding(index, value) {
                 case .ignored:
