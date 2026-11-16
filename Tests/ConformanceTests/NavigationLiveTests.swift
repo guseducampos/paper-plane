@@ -113,3 +113,61 @@ func checkCrowdedNavigationBar() async throws {
     #expect(live.session.takeOutput() == "added\ncancelled\n")
     #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
+
+
+private let tabSelectionProgram = """
+import SwiftUI
+
+struct Counter: View {
+    let name: String
+    let other: String
+    @Binding var selection: String
+    @State private var count = 0
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Text("\\(name) \\(count)")
+            Button("Add to \\(name)") {
+                count += 1
+                print("\\(name) \\(count)")
+            }
+            Button("Go to \\(other)") { selection = other }
+        }
+        .onAppear { print("appear \\(name)") }
+        .onDisappear { print("disappear \\(name)") }
+    }
+}
+
+struct ContentView: View {
+    @State private var selection = "first"
+
+    var body: some View {
+        TabView(selection: $selection) {
+            Tab("First", systemImage: "1.circle", value: "first") {
+                Counter(name: "first", other: "second", selection: $selection)
+            }
+            Tab("Second", systemImage: "2.circle", value: "second") {
+                Counter(name: "second", other: "first", selection: $selection)
+            }
+        }
+        .frame(width: 300, height: 200)
+    }
+}
+"""
+
+private let tabSelectionOutputOfSwiftc = "appear first\nfirst 1\nfirst 2\ndisappear first\nappear second\nsecond 1\ndisappear second\nappear first\nfirst 3\n"
+
+@MainActor
+func checkTabSwitchingKeepsState() async throws {
+    guard case .compiled(let compiled) = compileProgram(source: tabSelectionProgram), let live = LiveProgram(compiled) else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    #expect(await live.waitUntilIdle())
+    for step in [0, 0, 1, 0, 1, 0] {
+        #expect(live.perform(.press(step)))
+        #expect(await live.waitUntilIdle())
+    }
+    #expect(live.session.takeOutput() == tabSelectionOutputOfSwiftc)
+    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+}

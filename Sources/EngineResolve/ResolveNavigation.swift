@@ -893,3 +893,135 @@ extension Resolver {
         return side
     }
 }
+
+let tabViewAPI = -26
+let tabAPI = -27
+
+private let tabAlternative = "write TabView { Tab(\"Home\", systemImage: \"house\") { Home() } } or give each view .tabItem { Label(\"Home\", systemImage: \"house\") }"
+
+private struct TabArgument {
+    let label: String?
+    let syntax: ExprSyntax
+}
+
+extension Resolver {
+    func tabView(_ call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
+        guard let content = call.trailingClosure, content.signature == nil, call.additionalTrailingClosures.isEmpty else {
+            throw failure(.unsupportedSyntax, at: at, item: "TabView without a content closure", alternative: tabAlternative)
+        }
+        var selection: Expr?
+        for argument in call.arguments {
+            guard argument.label?.text == "selection" else {
+                throw failure(.unsupportedMember, at: position(of: argument), item: "TabView(\(argument.label?.text ?? "_"):)", alternative: tabAlternative)
+            }
+            selection = try tabSelection(argument.expression)
+        }
+        viewDepth += 1
+        defer { viewDepth -= 1 }
+        guard viewDepth <= maximumViewDepth else {
+            throw failure(.unsupportedSyntax, at: at, item: "view expression is nested too deeply")
+        }
+        let items = content.statements.filter { item in
+            if case .decl = item.item { return false }
+            return true
+        }
+        let usesTabs = items.contains { isTabCall($0) }
+        if usesTabs {
+            guard let notTab = items.first(where: { !isTabCall($0) }) else {
+                let valueType = selection.flatMap { selectionValueType($0) }
+                let tabs = try items.map { item -> Expr in
+                    guard case .expr(let expression) = item.item else { throw ResolveAbort() }
+                    return try tab(expression, valueType: valueType, requiresValue: selection != nil)
+                }
+                return tabViewNode(kind: 0, children: tabs, selection: selection, at: at)
+            }
+            throw failure(.typeMismatch, at: position(of: notTab), item: "TabView that mixes Tab with views", alternative: tabAlternative)
+        }
+        if let selection {
+            throw failure(.unsupportedMember, at: selection.position, item: "TabView(selection:) with tabItem and tag", alternative: "write Tab(\"Home\", systemImage: \"house\", value: 0) { } for each tab")
+        }
+        return tabViewNode(kind: 1, children: try viewBuilderChildren(content.statements), selection: nil, at: at)
+    }
+
+    private func tabViewNode(kind: Int, children: [Expr], selection: Expr?, at: Int32) -> Expr {
+        let kindValue = Expr(.integerLiteral(kind, Double(kind)), type: .int, position: at)
+        return Expr(.view(api: tabViewAPI, arguments: [kindValue, childrenList(children, at: at), selection]), type: .view, position: at)
+    }
+
+    private func tabSelection(_ syntax: ExprSyntax) throws -> Expr {
+        let binding = try expression(syntax)
+        guard case .stateBox(let value) = solver.shallow(binding.type), [.int, .string].contains(solver.shallow(value)) else {
+            if solver.isPoisoned(binding.type) { throw ResolveAbort() }
+            throw failure(
+                .unsupportedType,
+                at: position(of: syntax),
+                item: "TabView selection \(text(of: syntax))",
+                alternative: "select tabs with a binding to an Int or a String"
+            )
+        }
+        return binding
+    }
+
+    private func selectionValueType(_ selection: Expr) -> TypeRef? {
+        guard case .stateBox(let value) = solver.shallow(selection.type) else { return nil }
+        return solver.shallow(value)
+    }
+
+    private func isTabCall(_ item: CodeBlockItemSyntax) -> Bool {
+        guard case .expr(let expression) = item.item else { return false }
+        var current = expression
+        while let call = current.as(FunctionCallExprSyntax.self), let member = call.calledExpression.as(MemberAccessExprSyntax.self), let base = member.base {
+            current = base
+        }
+        guard let call = current.as(FunctionCallExprSyntax.self), let callee = call.calledExpression.as(DeclReferenceExprSyntax.self) else { return false }
+        return callee.baseName.text == "Tab" && isUnshadowedTypeName("Tab")
+    }
+
+    private func tab(_ syntax: ExprSyntax, valueType: TypeRef?, requiresValue: Bool) throws -> Expr {
+        let at = position(of: syntax)
+        guard let call = syntax.as(FunctionCallExprSyntax.self) else { throw ResolveAbort() }
+        if let member = call.calledExpression.as(MemberAccessExprSyntax.self), let base = member.base {
+            guard member.declName.baseName.text == "badge", call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
+                  call.trailingClosure == nil else {
+                throw failure(.unsupportedMember, at: at, item: "Tab modifier \(member.declName.baseName.text)", alternative: "the engine supports .badge(_:) with an Int on a Tab")
+            }
+            let inner = try tab(base, valueType: valueType, requiresValue: requiresValue)
+            let badge = try coerce(try expression(argument.expression, expected: .int), to: .int, syntax: argument.expression)
+            guard case .view(let api, var arguments) = inner.kind else { return inner }
+            arguments[5] = badge
+            return Expr(.view(api: api, arguments: arguments), type: .view, position: at)
+        }
+        var arguments = call.arguments.map { TabArgument(label: $0.label?.text, syntax: $0.expression) }
+        guard let content = call.trailingClosure, content.signature == nil, call.additionalTrailingClosures.isEmpty else {
+            throw failure(.unsupportedSyntax, at: at, item: "Tab without a content closure", alternative: tabAlternative)
+        }
+        guard arguments.count >= 2, arguments[0].label == nil, arguments[1].label == "systemImage" else {
+            throw failure(.unsupportedSyntax, at: at, item: "Tab arguments", alternative: "write Tab(\"Home\", systemImage: \"house\") { Home() }")
+        }
+        let title = arguments.removeFirst().syntax
+        let image = try coerce(try expression(arguments.removeFirst().syntax, expected: .string), to: .string, syntax: call)
+        var value: Expr?
+        if let next = arguments.first, next.label == "value" {
+            arguments.removeFirst()
+            guard let valueType else {
+                throw failure(.unsupportedMember, at: position(of: next.syntax), item: "Tab(value:) in a TabView without selection", alternative: "add TabView(selection: $selection)")
+            }
+            value = try coerce(try expression(next.syntax, expected: valueType), to: valueType, syntax: next.syntax)
+        }
+        if let extra = arguments.first {
+            throw failure(.unsupportedMember, at: position(of: extra.syntax), item: "Tab(\(extra.label ?? "_"):)", alternative: "write Tab(\"Home\", systemImage: \"house\", value: 0) { Home() }")
+        }
+        if requiresValue, value == nil {
+            throw failure(.unsupportedSyntax, at: at, item: "Tab without value: in a TabView with selection", alternative: "give each tab a value, as in Tab(\"Home\", systemImage: \"house\", value: 0)")
+        }
+        let titleText = try self.titleText(title, owner: "Tab", at: position(of: title))
+        guard case .view(let textAPI, let textArguments) = titleText.kind, let titleValue = textArguments.first ?? nil,
+              let selected = importedAPIs("Text.init").first(where: { $0.id == textAPI }) else {
+            throw failure(.unsupportedSyntax, at: position(of: title), item: "Tab title \(text(of: title))", alternative: "pass a string literal or a String")
+        }
+        let isKey = selected.parameters.first?.kind == .localizedKey
+        let views = try singleScreenContent(content.statements, owner: "Tab", at: position(of: content))
+        let keyFlag = Expr(.integerLiteral(isKey ? 1 : 0, isKey ? 1 : 0), type: .int, position: at)
+        return Expr(.view(api: tabAPI, arguments: [keyFlag, titleValue, image, views, value, nil]), type: .view, position: at)
+    }
+}

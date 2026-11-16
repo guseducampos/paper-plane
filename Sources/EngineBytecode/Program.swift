@@ -92,7 +92,8 @@ public let navigationContainerViewAPI = -19
 public let navigationScreenViewAPI = -20
 public let navigationLinkViewAPI = -22
 public let maximumCostlyContainerNesting = 12
-public let costlyContainerAPIs: Set<Int> = [navigationContainerViewAPI]
+public let tabViewViewAPI = -26
+public let costlyContainerAPIs: Set<Int> = [navigationContainerViewAPI, tabViewViewAPI]
 
 public struct ViewLayout: Sendable, Equatable {
     public let api: Int

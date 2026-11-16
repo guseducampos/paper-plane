@@ -775,6 +775,11 @@ private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinc
         + String(repeating: " }, label: { Text(\"b\") })", count: 45),
     nested("Form", 90),
     nested("NavigationStack", maximumNavigationNesting),
+    nested("TabView", maximumNavigationNesting),
+    String(repeating: "TabView { Tab(\"t\", systemImage: \"star\") { NavigationStack { ", count: maximumNavigationNesting / 2) + "Text(\"deep\")"
+        + String(repeating: " } } }", count: maximumNavigationNesting / 2),
+    String(repeating: "TabView { Text(\"a\").tabItem { Text(\"a\") }; NavigationStack { ", count: maximumNavigationNesting / 2) + "Text(\"deep\")"
+        + String(repeating: " } }", count: maximumNavigationNesting / 2),
     String(repeating: "NavigationStack { VStack { NavigationLink(\"a\") { Text(\"b\") }; ", count: maximumNavigationNesting) + "Text(\"deep\")"
         + String(repeating: " }.navigationTitle(\"t\") }", count: maximumNavigationNesting),
     nested("ViewThatFits", 90),
@@ -969,6 +974,11 @@ struct LiveWindowTests {
     @Test("A crowded navigation bar keeps its back button and toolbar items working and leaves the host window alone")
     func aCrowdedNavigationBarKeepsItsControls() async throws {
         try await checkCrowdedNavigationBar()
+    }
+
+    @Test("Switching tabs keeps each tab's state and runs onAppear and onDisappear as a swiftc build does")
+    func switchingTabsKeepsEachTabsState() async throws {
+        try await checkTabSwitchingKeepsState()
     }
 
     @Test("A field cleared in the same batch as typing shows the cleared value")

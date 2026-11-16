@@ -94,6 +94,42 @@ struct ContentView: View {
     #expect(pastLimit.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
+@Test func tabViewsAndStacksNestedThroughChildViewsStopAtTheLimit() throws {
+    let program = """
+    struct Nest: View {
+        let depth: Int
+
+        var body: some View {
+            TabView {
+                Tab("t", systemImage: "star") {
+                    NavigationStack {
+                        if depth > 0 {
+                            Nest(depth: depth - 1)
+                        } else {
+                            Text("deep")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    struct ContentView: View {
+        var body: some View { Nest(depth: DEPTH) }
+    }
+    """
+    let atLimit = try #require(navigationSession(program.replacingOccurrences(of: "DEPTH", with: "\(maximumCostlyContainerNesting / 2 - 1)")))
+    #expect(rendered(atLimit.outcome) != nil)
+    #expect(atLimit.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    let pastLimit = try #require(navigationSession(program.replacingOccurrences(of: "DEPTH", with: "\(maximumCostlyContainerNesting / 2)")))
+    guard case .trapped(let trap) = pastLimit.outcome else {
+        Issue.record("expected the nesting limit to trap")
+        return
+    }
+    #expect(trap.reason == TrapReason.containersNestedTooDeeply.message)
+    #expect(pastLimit.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
 @Test func navigationStacksThatRecurseWithoutEndStopAtTheLimit() throws {
     let session = try #require(navigationSession("""
     struct Loop: View {

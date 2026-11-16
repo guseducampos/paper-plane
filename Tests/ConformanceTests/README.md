@@ -57,5 +57,5 @@ To compare any behavior with `swiftc`, add a file and run the suite. Do not run 
 ## Files
 
 - `ConformanceTests.swift`: the harness. Programs live in `Conformance/` at the repo root.
-- `NavigationLiveTests.swift`: the live test of a crowded navigation bar.
+- `NavigationLiveTests.swift`: the live tests of a crowded navigation bar and of switching tabs.
 - `UIPerformanceTests.swift`: the UI budgets and their check, the timing parser, a check that `dui` records the installed SDK, and tests of how the bridge shares unchanged subtrees, notifies and redraws.

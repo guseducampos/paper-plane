@@ -62,6 +62,12 @@ extension Resolver {
         if name == "NavigationLink" {
             return (try navigationLink(call, at: at), name)
         }
+        if name == "TabView" {
+            return (try tabView(call, at: at), name)
+        }
+        if name == "Tab" {
+            throw failure(.unsupportedSyntax, at: at, item: "Tab outside a TabView", alternative: "put each Tab directly inside TabView { }")
+        }
         if let alternative = navigationViewAlternatives[name] {
             throw failure(.unsupportedType, at: at, item: "view \(name)", alternative: alternative)
         }
@@ -125,6 +131,12 @@ extension Resolver {
         }
         if name == "navigationTitle" || name == "navigationSubtitle" {
             return (try navigationTitle(receiver: base.expression, call: call, name: name, at: at), nil)
+        }
+        if name == "tabViewStyle" {
+            let style = call.arguments.first.map { text(of: $0.expression) } ?? ""
+            if style == ".page" || style.hasPrefix(".page(") || style.hasPrefix("PageTabViewStyle") {
+                throw failure(.unsupportedMember, at: at, item: "tabViewStyle(\(style)), which is unavailable on macOS", alternative: "use the default TabView style, or step through pages with buttons")
+            }
         }
         if let alternative = unavailableOnMacOSModifiers[name] {
             throw failure(.unsupportedMember, at: at, item: "view modifier \(name), which is unavailable on macOS", alternative: alternative)
@@ -545,6 +557,7 @@ private let pendingModifierAlternatives: [String: String] = [
     "phaseAnimator": "animate a state change with withAnimation or animation(_:value:)",
     "keyframeAnimator": "animate a state change with withAnimation or animation(_:value:)",
     "symbolEffect": "animate the image with scaleEffect or opacity and animation(_:value:)",
+    "tag": "select tabs with Tab(\"Home\", systemImage: \"house\", value: 0) { } in TabView(selection:); Picker comes in a later round",
 ]
 
 private let concreteTypesWithOwnMethods: Set<String> = ["Text", "Image"]

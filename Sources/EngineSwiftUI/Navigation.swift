@@ -25,7 +25,7 @@ struct NavigationBarContent: Equatable {
     }
 
     private mutating func scan(_ node: ViewNode) {
-        guard node.api != navigationContainerAPI else { return }
+        guard node.api != navigationContainerAPI, node.api != tabViewAPI else { return }
         if node.api == navigationTitleAPI {
             if node.int(1) == 1 {
                 subtitle = subtitle ?? node.view(2)
@@ -98,6 +98,7 @@ extension ViewNode {
         case navigationContainerAPI: navigationLevels.map { .views($0.views) }
         case navigationScreenAPI: []
         case toolbarAPI: [arguments.first ?? nil]
+        case tabViewAPI: [.views(shownTabContent)]
         default: arguments
         }
     }
@@ -234,5 +235,124 @@ struct NavigationLinkView: View {
         } else {
             button
         }
+    }
+}
+
+let tabViewAPI = -26
+let tabAPI = -27
+
+struct TabViewContainer: View {
+    let node: ViewNode
+    let tokens: RenderContext
+
+    var body: some View {
+        if node.int(0) == 0 {
+            tabs
+        } else {
+            TabView {
+                ChildViews(nodes: node.views(1), tokens: tokens)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var tabs: some View {
+        let tabs = node.views(1)
+        if let selection = tokens.intBinding(node, 2) {
+            TabView(selection: selection) {
+                ForEach(tabs.indices, id: \.self) { index in
+                    TabItem(node: tabs[index], value: tabs[index].int(4) ?? 0, tokens: tokens).content
+                }
+            }
+        } else if let selection = tokens.stringBinding(node, 2) {
+            TabView(selection: selection) {
+                ForEach(tabs.indices, id: \.self) { index in
+                    TabItem(node: tabs[index], value: tabs[index].string(4) ?? "", tokens: tokens).content
+                }
+            }
+        } else {
+            TabView {
+                ForEach(tabs.indices, id: \.self) { index in
+                    UnselectedTabItem(node: tabs[index], tokens: tokens).content
+                }
+            }
+        }
+    }
+}
+
+@MainActor
+struct UnselectedTabItem {
+    let node: ViewNode
+    let tokens: RenderContext
+
+    @TabContentBuilder<Never>
+    var content: some TabContent<Never> {
+        if let badge = node.int(5) {
+            labeled.badge(badge)
+        } else {
+            labeled
+        }
+    }
+
+    @TabContentBuilder<Never>
+    private var labeled: some TabContent<Never> {
+        let image = node.string(2) ?? ""
+        let views = node.views(3)
+        let tokens = tokens
+        if node.int(0) == 1, let key = node.key(1, tokens) {
+            Tab(key, systemImage: image) {
+                ChildViews(nodes: views, tokens: tokens)
+            }
+        } else {
+            Tab(node.string(1) ?? "", systemImage: image) {
+                ChildViews(nodes: views, tokens: tokens)
+            }
+        }
+    }
+}
+
+@MainActor
+struct TabItem<Value: Hashable> {
+    let node: ViewNode
+    let value: Value
+    let tokens: RenderContext
+
+    @TabContentBuilder<Value>
+    var content: some TabContent<Value> {
+        if let badge = node.int(5) {
+            labeled.badge(badge)
+        } else {
+            labeled
+        }
+    }
+
+    @TabContentBuilder<Value>
+    private var labeled: some TabContent<Value> {
+        let image = node.string(2) ?? ""
+        let views = node.views(3)
+        let tokens = tokens
+        if node.int(0) == 1, let key = node.key(1, tokens) {
+            Tab(key, systemImage: image, value: value) {
+                ChildViews(nodes: views, tokens: tokens)
+            }
+        } else {
+            Tab(node.string(1) ?? "", systemImage: image, value: value) {
+                ChildViews(nodes: views, tokens: tokens)
+            }
+        }
+    }
+}
+
+extension ViewNode {
+    var shownTabContent: [ViewNode] {
+        guard int(0) == 0 else { return Array(views(1).prefix(1)) }
+        let tabs = views(1)
+        let selected: ViewNode?
+        switch argumentValue(2) {
+        case .intBinding(_, let value)?: selected = tabs.first { $0.int(4) == value }
+        case .stringBinding(_, let value)?: selected = tabs.first { $0.string(4) == value }
+        default: selected = tabs.first
+        }
+        return selected?.views(3) ?? []
     }
 }
