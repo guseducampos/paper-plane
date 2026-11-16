@@ -473,7 +473,7 @@ public func writeBridge(
         let dispatched = isControl ? "tokens.control(\(call), node)" : isChart ? "tokens.chart(\(call))" : call
         output += "    case \(index): \(returning(dispatched, since: entry.introduced, otherwise: "AnyView(EmptyView())"))\n"
     }
-    output += "    default: return AnyView(SpecialView(node: node, tokens: tokens))\n    }\n}\n\n"
+    output += "    default: return specialView(node, tokens)\n    }\n}\n\n"
     output += "@MainActor\nfunc renderChartContent(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {\n    switch node.api {\n"
     for (index, entry) in callable where entry.result == .chartContent {
         output += "    case \(index): \(returning("chart\(index)(node, tokens)", since: entry.introduced, otherwise: "specialChartContent(node, tokens)"))\n"

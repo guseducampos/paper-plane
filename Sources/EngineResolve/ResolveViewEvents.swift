@@ -93,9 +93,11 @@ extension Resolver {
         node: (_ count: Expr, _ previous: Variable, _ current: Variable) -> Expr
     ) -> Expr {
         let previous = local(current.type)
+        let valueBeforeTheChange = local(current.type)
         let built = local(.view, isMutable: true)
         let result = local(.view, isMutable: true)
         let lastValue = { Expr(.stateValue(Expr(.stateSlot(index: 0, defaultValue: self.read(current, at)), type: .stateBox(current.type), position: at)), type: current.type, position: at) }
+        let reportedOldValue = { Expr(.stateValue(Expr(.stateSlot(index: 2, defaultValue: self.read(current, at)), type: .stateBox(current.type), position: at)), type: current.type, position: at) }
         let changeCount = { Expr(.stateValue(Expr(.stateSlot(index: 1, defaultValue: Expr(.integerLiteral(0, 0), type: .int, position: at)), type: .stateBox(.int), position: at)), type: .int, position: at) }
         let unchanged = Expr(.comparison(.equal, read(previous, at), read(current, at)), type: .bool, position: at)
         deferredChecks.append(.equality(unchanged, operatorName: "==", position: observedAt))
@@ -104,11 +106,15 @@ extension Resolver {
             .declare(previous, lastValue()),
             .ifElse(
                 [.boolean(Expr(.logicalNot(unchanged), type: .bool, position: at))],
-                then: [.assign(target: changeCount(), value: nextCount, position: at)],
+                then: [
+                    .assign(target: changeCount(), value: nextCount, position: at),
+                    .assign(target: reportedOldValue(), value: read(previous, at), position: at),
+                ],
                 otherwise: []
             ),
             .assign(target: lastValue(), value: read(current, at), position: at),
-            .assign(target: read(built, at), value: node(changeCount(), previous, current), position: at),
+            .declare(valueBeforeTheChange, reportedOldValue()),
+            .assign(target: read(built, at), value: node(changeCount(), valueBeforeTheChange, current), position: at),
         ]
         nextViewSite += 1
         let scoped = Expr(.viewScope(site: nextViewSite, Expr(.viewStatements(inScope, result: built), type: .view, position: at)), type: .view, position: at)

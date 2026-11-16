@@ -3266,3 +3266,25 @@ struct ContentView: View {
     #expect(running.takeTransaction() == .plain)
     #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
+
+@Test(arguments: ["2e9", "Double.nan", "-Double.infinity"])
+func aComputedRotationAxisNumberBeyondTheLimitTraps(number: String) throws {
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var tilt = \(number)
+
+        var body: some View {
+            Text("a").rotation3DEffect(.degrees(30), axis: (x: tilt, y: 0, z: 1))
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("the program was rejected")
+        return
+    }
+    let running = ProgramSession(compiled)
+    #expect(trapReason(running.outcome) == "view argument is out of range")
+    _ = running.close()
+}

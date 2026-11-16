@@ -3055,7 +3055,7 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 917: return view917(node, tokens)
     case 918: return view918(node, tokens)
     case 919: return view919(node, tokens)
-    default: return AnyView(SpecialView(node: node, tokens: tokens))
+    default: return specialView(node, tokens)
     }
 }
 

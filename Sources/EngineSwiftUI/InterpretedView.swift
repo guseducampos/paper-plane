@@ -365,6 +365,31 @@ struct NodeView: View, Equatable {
 private let conditionalAPI = -3
 private let forEachAPI = -4
 
+@MainActor @inline(never)
+func specialView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    guard node.api == changeObserverAPI else { return AnyView(SpecialView(node: node, tokens: tokens)) }
+    var observers: [ViewNode] = []
+    var observed = node
+    while observed.api == changeObserverAPI {
+        observers.append(observed)
+        observed = observed.view(0)
+    }
+    observers.reverse()
+    let counts = observers.map { $0.int(1) ?? 0 }
+    let hasInitial = observers.contains { $0.bool(2) == true }
+    return AnyView(
+        renderView(observed, tokens).onChange(of: counts, initial: hasInitial) { old, new in
+            for (index, observer) in observers.enumerated() {
+                let isInitial = old == new && observer.bool(2) == true
+                let hasChanged = old.count == new.count && old[index] != new[index]
+                if isInitial || hasChanged {
+                    tokens.performUnattended(observer.action(3))
+                }
+            }
+        }
+    )
+}
+
 struct SpecialView: View {
     let node: ViewNode
     let tokens: RenderContext
@@ -376,10 +401,6 @@ struct SpecialView: View {
             }
         } else if node.api == colorViewAPI {
             valueArgument_Color(node.argumentValue(0), tokens) ?? Color.clear
-        } else if node.api == changeObserverAPI {
-            renderView(node.view(0), tokens).onChange(of: node.int(1) ?? 0, initial: node.bool(2) ?? false) {
-                tokens.performUnattended(node.action(3))
-            }
         } else if node.api == animationObserverAPI {
             renderView(node.view(0), tokens).animation(valueArgument_Animation(node.argumentValue(1), tokens), value: node.int(2) ?? 0)
         } else if node.api == focusSiteAPI {

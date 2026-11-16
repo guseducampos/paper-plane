@@ -380,7 +380,7 @@ public final class Machine {
     ) -> Bool {
         let kinds = program.viewLayouts[layoutIndex].arguments
         let api = program.viewLayouts[layoutIndex].api
-        let isChecked = api >= 0 || api == plottableViewAPI || api == closedRangeViewAPI
+        let isChecked = api >= 0 || api == plottableViewAPI || api == closedRangeViewAPI || api == axisViewAPI
         var isValid = true
         var nextRaw = 0
         for kind in kinds where isRawViewArgument(kind) {

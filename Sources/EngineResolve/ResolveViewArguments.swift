@@ -271,10 +271,16 @@ extension Resolver {
         guard labels == axisLabels || labels.allSatisfy({ $0 == nil }) else {
             throw failure(.typeMismatch, at: position(of: tuple), item: "tuple \(text(of: tuple)) for an axis of (x:, y:, z:)", alternative: "write (x: 0, y: 1, z: 0)")
         }
-        let number = ViewAPIParameter(label: nil, kind: .cgFloat, hasDefault: false, valueType: nil, group: nil)
-        let parts = try tuple.elements.map { element in
-            let value = try classify(element.expression, hasLocalizedOverload: false, takesRange: false)
-            return try viewArgument(ViewCallArgument(label: nil, syntax: element.expression, value: value), parameter: number, at: position(of: element.expression))
+        let parts = try tuple.elements.map { element -> Expr in
+            let numberAt = position(of: element.expression)
+            if case .unboundedNumber = try classify(element.expression, hasLocalizedOverload: false, takesRange: false) {
+                throw failure(.wrongArguments, at: numberAt, item: "axis number \(text(of: element.expression)), which is not finite")
+            }
+            let value = try coerce(try expression(element.expression, expected: .double), to: .double, syntax: element.expression)
+            if !isProbingValues, let number = literalNumber(value), !(abs(number) <= maximumViewNumber) {
+                throw failure(.wrongArguments, at: numberAt, item: "view number \(text(of: element.expression)) is beyond the limit of 1e9")
+            }
+            return value
         }
         return Expr(.view(api: axisAPI, arguments: parts), type: .view, position: at)
     }

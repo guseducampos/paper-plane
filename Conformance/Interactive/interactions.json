@@ -916,5 +916,12 @@
       3,
       0
     ]
+  },
+  {
+    "file": "on-change-two-observers-of-one-value.swift",
+    "steps": [
+      0,
+      0
+    ]
   }
 ]

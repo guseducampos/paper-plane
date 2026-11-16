@@ -4948,5 +4948,17 @@
     "code": "unknownName",
     "line": 4,
     "swiftcAccepts": true
+  },
+  {
+    "file": "rotation-axis-with-an-infinite-number.swift",
+    "code": "wrongArguments",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "rotation-axis-with-an-integer-variable.swift",
+    "code": "typeMismatch",
+    "line": 7,
+    "swiftcAccepts": false
   }
 ]

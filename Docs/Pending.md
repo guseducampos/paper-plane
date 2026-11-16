@@ -23,6 +23,8 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 ## Engine
 
+- Two `onChange` observers written one after the other fire in source order, as in `swiftc`, because the bridge applies them as one modifier. With another modifier between them, such as `.onChange(of: a) { }.padding().onChange(of: b) { }`, the outer one fires first, where `swiftc` fires the inner one first.
+- An observed `NaN` bumps the change count on every render, and every action re-renders, so its `onChange` keeps firing where `swiftc` fires once. Two fields bound to one `Bool` focus state take focus from each other.
 - `onChange(of:)` fires when the engine's count of changes differs between two SwiftUI updates. If a value changes and changes back in two renders that SwiftUI draws as one update, the engine fires where a compiled program would not.
 - A callback that changes what it observes, such as `onChange(of: count) { count += 1 }` or an observed `NaN`, keeps running at SwiftUI's pace. The main thread stays free, but the program never becomes idle, and how often it fires is not compared with `swiftc`.
 - Removed views' actions are kept until a batch without unattended actions arrives, so an `onDisappear` delivered after a user event that arrived in between is dropped.
