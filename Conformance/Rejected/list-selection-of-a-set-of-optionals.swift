@@ -1,10 +1,9 @@
 import SwiftUI
 
 struct ContentView: View {
-    @State private var selection = Set<Int>()
-
+    @State private var selected: Set<Int?> = []
     var body: some View {
-        List(selection: $selection) {
+        List(selection: $selected) {
             Text("One").tag(1)
         }
     }

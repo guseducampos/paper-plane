@@ -125,7 +125,9 @@ final class ModuleCompiler {
         case .bool: .bool
         case .string, .substring, .character: .string
         case .uuid: .uuid
-        case .array(let element), .sequence(.arraySlice, let element): .array(valueDescriptor(for: element))
+        case .array(let element), .sequence(.arraySlice, let element), .sequence(.set, let element), .sequence(.dictionaryKeys, let element),
+             .sequence(.dictionaryValues, let element):
+            .array(valueDescriptor(for: element))
         case .optional(let wrapped): .optional(valueDescriptor(for: wrapped))
         default: .int
         }

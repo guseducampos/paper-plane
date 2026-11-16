@@ -109,4 +109,4 @@ SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds
 - Protocols and result builders in general, generics, classes. `View` and view builders are the only cases handled so far
 - `async`/`await` coroutines; pausing and resuming already exist in the VM
 - Incremental parsing for streaming
-- `Set`, `Dictionary`, `Date` and `Calendar`
+- `Date` and `Calendar`

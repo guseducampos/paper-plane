@@ -68,7 +68,7 @@ enum ConformanceLayout {
     static let areas = [
         "literals", "arithmetic", "control-flow", "functions", "closures", "structs",
         "enums", "arrays", "optionals", "strings", "value-semantics", "uuid", "equality", "key-paths", "nested-types",
-        "numbers", "ranges",
+        "numbers", "ranges", "sets", "dictionaries",
     ]
 
     static let repositoryRoot: URL = URL(fileURLWithPath: #filePath)
@@ -1076,6 +1076,11 @@ struct LiveWindowTests {
     @Test("Clicking rows of a List with a selection writes the id of the row clicked")
     func clickingRowsOfASelectionListWritesTheirIDs() async throws {
         try await checkListSelectionClicks()
+    }
+
+    @Test("Clicking rows of a List with a Set selection replaces the set with the row clicked")
+    func clickingRowsOfAListWithASetSelection() async throws {
+        try await checkListOfSeveralRowsClicks()
     }
 
     @Test("A field cleared in the same batch as typing shows the cleared value")

@@ -192,6 +192,9 @@ extension Resolver {
         let resolvedTarget = Result { try resolveFolded(target, expected: nil) }
         chain = nil
         let place = try resolvedTarget.get()
+        if context.links.isEmpty, let write = try dictionaryWrite(place, operatorName: operatorName, value: value, at: at) {
+            return write
+        }
         try requireMutable(place, at: at, item: text(of: target), allowsInitializerWrite: operatorName == "=")
         var statement = try storeStatement(operatorName, place: place, value: value, at: at)
         for link in context.links.reversed() {
@@ -216,7 +219,7 @@ extension Resolver {
         return .delegateInitialization(target: target, value: value, position: at)
     }
 
-    private func storeStatement(_ operatorName: String, place: Expr, value: FoldedExpr, at: Int32) throws -> Stmt {
+    func storeStatement(_ operatorName: String, place: Expr, value: FoldedExpr, at: Int32) throws -> Stmt {
         if operatorName == "=" {
             let source = try resolveFolded(value, expected: place.type)
             let converted = try coerceResolved(source, to: place.type, at: value.position(using: self))
@@ -265,6 +268,14 @@ extension Resolver {
         case .stateValue, .bindingValue:
             break
         default:
+            if dictionaryReads[ObjectIdentifier(place)] != nil {
+                throw failure(
+                    .unsupportedSyntax,
+                    at: position,
+                    item: "changing a dictionary value through its optional",
+                    alternative: "write dict[key, default: value] to change it in place, or assign dict[key] = value"
+                )
+            }
             throw failure(.immutableAssignment, at: position, item: "\(item) is not assignable")
         }
     }

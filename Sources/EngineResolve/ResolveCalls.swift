@@ -39,10 +39,34 @@ extension Resolver {
             return try memberCall(member, callArguments, expected: expected)
         case .arrayExpr(let type):
             return try emptyArrayCall(type, callArguments, at: at)
+        case .dictionaryExpr(let type):
+            return try emptyDictionaryCall(type, callArguments, at: at)
+        case .genericSpecializationExpr(let specialization):
+            return try specializedCall(specialization, callArguments, expected: expected, at: at)
         default:
             let callee = try expression(node.calledExpression)
             return try closureCall(callee, callArguments, at: at)
         }
+    }
+
+    private func specializedCall(_ node: GenericSpecializationExprSyntax, _ callArguments: CallArguments, expected: TypeRef?, at: Int32) throws -> Expr {
+        let name = text(of: node.expression)
+        let types = try node.genericArgumentClause.arguments.map { argument -> TypeRef in
+            guard case .type(let type) = argument.argument else {
+                throw failure(.unsupportedType, at: at, item: "generic argument \(text(of: argument))")
+            }
+            return try resolveType(type)
+        }
+        if isSetName(name), types.count == 1 {
+            return try setInitializer(callArguments, element: types[0], expected: expected, at: at)
+        }
+        if isDictionaryName(name), types.count == 2 {
+            return try dictionaryInitializer(callArguments, explicit: (types[0], types[1]), expected: expected, at: at)
+        }
+        if let alternative = unsupportedTypeAlternative(name), knownUnsupportedTypes.contains(name) {
+            throw failure(.unsupportedType, at: at, item: "type \(name)", alternative: alternative)
+        }
+        throw failure(.unsupportedSyntax, at: at, item: "expression \(text(of: node))")
     }
 
     private func emptyArrayCall(_ type: ArrayExprSyntax, _ callArguments: CallArguments, at: Int32) throws -> Expr {
@@ -105,6 +129,15 @@ extension Resolver {
         }
         if isIndexSetName(name) {
             return try indexSetInitializer(callArguments, at: at)
+        }
+        if isSetName(name) {
+            return try setInitializer(callArguments, element: nil, expected: expected, at: at)
+        }
+        if isDictionaryName(name) {
+            return try dictionaryInitializer(callArguments, explicit: nil, expected: expected, at: at)
+        }
+        if foundationCollectionTypes.contains(name) {
+            throw failure(.unsupportedType, at: at, item: "type \(name)", alternative: unsupportedTypeAlternative(name))
         }
         if name == "Array" {
             return try arrayInitializer(callArguments, expected: expected, at: at)
@@ -322,6 +355,15 @@ extension Resolver {
         }
         let base = try expression(baseSyntax)
         settleLiteralBase(base)
+        if let call = try mutatingCallThroughDictionary(base: base, name: name, at: at, call: { place in
+            try self.methodCall(name, base: place, node: node, callArguments, at: at)
+        }) {
+            return call
+        }
+        return try methodCall(name, base: base, node: node, callArguments, at: at)
+    }
+
+    private func methodCall(_ name: String, base: Expr, node: MemberAccessExprSyntax, _ callArguments: CallArguments, at: Int32) throws -> Expr {
         if let enumerated = enumeratedPairs(base) {
             guard enumeratedSequenceMethods.contains(name) else {
                 throw failure(.unsupportedMember, at: at, item: "\(name) on enumerated()", alternative: "wrap it in Array(...) first")

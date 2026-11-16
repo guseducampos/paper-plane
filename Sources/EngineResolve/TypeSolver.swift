@@ -22,6 +22,7 @@ final class TypeSolver {
     private(set) var nonDefaultLiterals = 0
     var optionalPromotions = 0
     var structuralPairs: Set<ObjectIdentifier> = []
+    var keyValuePairs: Set<ObjectIdentifier> = []
     private var pairUnificationDepth = 0
     private var occursDepth = 0
 
@@ -123,6 +124,13 @@ final class TypeSolver {
         case (.function(let leftParameters, let leftResult), .function(let rightParameters, let rightResult)):
             guard leftParameters.count == rightParameters.count else { return false }
             return zip(leftParameters, rightParameters).allSatisfy(unify) && unify(leftResult, rightResult)
+        case (.structure(let a), .structure(let b)) where a !== b && keyValuePairs.contains(ObjectIdentifier(a)):
+            guard keyValuePairs.contains(ObjectIdentifier(b)), a.fields.count == 2, b.fields.count == 2, pairUnificationDepth < maximumPairUnificationDepth else {
+                return false
+            }
+            pairUnificationDepth += 1
+            defer { pairUnificationDepth -= 1 }
+            return unify(a.fields[0].type, b.fields[0].type) && unify(a.fields[1].type, b.fields[1].type)
         case (.structure(let a), .structure(let b)) where a !== b:
             guard structuralPairs.contains(ObjectIdentifier(a)), structuralPairs.contains(ObjectIdentifier(b)),
                   a.fields.count == 2, b.fields.count == 2, pairUnificationDepth < maximumPairUnificationDepth else {
@@ -177,6 +185,8 @@ final class TypeSolver {
             parameters.contains { occurs(index, in: $0) } || occurs(index, in: result)
         case .structure(let structure) where structuralPairs.contains(ObjectIdentifier(structure)) && structure.fields.count == 2:
             occursInPair(index, structure.fields[1].type)
+        case .structure(let structure) where keyValuePairs.contains(ObjectIdentifier(structure)) && structure.fields.count == 2:
+            occursInPair(index, structure.fields[0].type) || occursInPair(index, structure.fields[1].type)
         default:
             false
         }
@@ -187,6 +197,11 @@ final class TypeSolver {
         occursDepth += 1
         defer { occursDepth -= 1 }
         return occurs(index, in: element)
+    }
+
+    private func describeDictionary(_ pair: TypeRef) -> String {
+        guard case .structure(let declaration) = shallow(pair), declaration.fields.count == 2 else { return "Dictionary" }
+        return "[\(describe(declaration.fields[0].type)): \(describe(declaration.fields[1].type))]"
     }
 
     func describe(_ type: TypeRef) -> String {
@@ -203,6 +218,10 @@ final class TypeSolver {
         case .character: "Character"
         case .sequence(.arraySlice, let element): "ArraySlice<\(describe(element))>"
         case .sequence(.indexSet, _): "IndexSet"
+        case .sequence(.set, let element): "Set<\(describe(element))>"
+        case .sequence(.dictionary, let pair): describeDictionary(pair)
+        case .sequence(.dictionaryKeys, let key): "Dictionary<\(describe(key)), _>.Keys"
+        case .sequence(.dictionaryValues, let value): "Dictionary<_, \(describe(value))>.Values"
         case .sequence(.reversed, .character): "ReversedCollection<String>"
         case .sequence(.reversed, let element): "ReversedCollection<[\(describe(element))]>"
         case .range(let closed): closed ? "ClosedRange<Int>" : "Range<Int>"
@@ -211,6 +230,8 @@ final class TypeSolver {
         case .optional(let wrapped): "\(describe(wrapped))?"
         case .function(let parameters, let result):
             "(\(parameters.map(describe).joined(separator: ", "))) -> \(describe(result))"
+        case .structure(let declaration) where keyValuePairs.contains(ObjectIdentifier(declaration)) && declaration.fields.count == 2:
+            "(key: \(describe(declaration.fields[0].type)), value: \(describe(declaration.fields[1].type)))"
         case .structure(let declaration): declaration.name
         case .enumeration(let declaration): declaration.name
         case .variable(let variable):

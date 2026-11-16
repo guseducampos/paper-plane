@@ -61,6 +61,8 @@ public enum LibraryOperation: UInt16, Sendable, CaseIterable {
     case indexSetFromIntegers
     case arrayRemoveAtOffsets
     case arrayMoveFromOffsets
+    case trapDuplicateKeys
+    case findElement
 }
 
 public enum TrimmedCharacters: Int, Sendable, CaseIterable {

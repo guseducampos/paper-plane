@@ -316,3 +316,44 @@ func checkPresentationCoversTheWholeProgram() async throws {
     #expect(live.session.takeOutput() == "inside\npeeking false\n")
     #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
+
+private let severalRowsProgram = """
+import SwiftUI
+
+struct Row: Identifiable {
+    let id: Int
+    let name: String
+}
+
+struct ContentView: View {
+    @State private var selected: Set<Int> = [20]
+    let rows = [Row(id: 10, name: "Ten"), Row(id: 20, name: "Twenty"), Row(id: 30, name: "Thirty")]
+
+    var body: some View {
+        List(rows, selection: $selected) { row in
+            Text(row.name)
+        }
+        .listStyle(.plain)
+        .frame(width: 200, height: 200)
+        .onChange(of: selected) { print("selected \\(selected.sorted())") }
+    }
+}
+"""
+
+@MainActor
+func checkListOfSeveralRowsClicks() async throws {
+    guard case .compiled(let compiled) = compileProgram(source: severalRowsProgram), let live = LiveProgram(compiled) else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    #expect(await live.waitUntilIdle())
+    let root = try #require(live.model.node)
+    let list = try #require(nodes(withAPI: selectionListAPI, in: root).first?.int(2))
+    let frame = try #require(live.frame(ofControl: list, isAction: false))
+    live.click(at: CGPoint(x: frame.midX, y: frame.minY + 12))
+    #expect(await live.waitUntilIdle())
+    live.click(at: CGPoint(x: frame.midX, y: frame.minY + 12 + 24 * 2))
+    #expect(await live.waitUntilIdle())
+    #expect(live.session.takeOutput() == "selected [10]\nselected [30]\n")
+    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+}

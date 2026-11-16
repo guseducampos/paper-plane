@@ -61,6 +61,8 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case indexSetFromIntegers
     case arrayRemoveAtOffsets
     case arrayMoveFromOffsets
+    case trapDuplicateKeys
+    case findElement
 }
 
 extension LibraryFunction {

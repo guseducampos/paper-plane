@@ -68,35 +68,50 @@ func selectedTagAmongElements(_ nodes: [ViewNode]) -> (tag: EngineTag, element: 
 }
 
 func selectedTag(in nodes: [ViewNode]) -> EngineTag? {
-    for node in nodes {
-        if let found = selectedTag(below: node) { return found }
-    }
-    return nil
+    var found: [EngineTag] = []
+    collectSelectedTags(in: nodes, into: &found, stopsAtFirst: true)
+    return found.first
 }
 
-private func selectedTag(below node: ViewNode) -> EngineTag? {
-    if selectionContainerAPIs.contains(node.api) { return nil }
+func selectedTags(in nodes: [ViewNode]) -> Set<EngineTag> {
+    var found: [EngineTag] = []
+    collectSelectedTags(in: nodes, into: &found, stopsAtFirst: false)
+    return Set(found)
+}
+
+private func collectSelectedTags(in nodes: [ViewNode], into found: inout [EngineTag], stopsAtFirst: Bool) {
+    for node in nodes {
+        collectSelectedTags(below: node, into: &found, stopsAtFirst: stopsAtFirst)
+        if stopsAtFirst, !found.isEmpty { return }
+    }
+}
+
+private func collectSelectedTags(below node: ViewNode, into found: inout [EngineTag], stopsAtFirst: Bool) {
+    if selectionContainerAPIs.contains(node.api) { return }
     switch node.api {
     case tagAPI where node.isActiveTag:
-        return node.isSelectedTag ? EngineTag(action: node.action(3)) : nil
+        if node.isSelectedTag { found.append(EngineTag(action: node.action(3))) }
     case implicitTagAPI:
         for element in node.views(0) {
-            if node.isActiveTag, node.isSelectedTag, !element.hasActiveExplicitTag { return EngineTag(action: node.action(3)) }
-            if let found = selectedTag(below: element) { return found }
+            if node.isActiveTag, node.isSelectedTag, !element.hasActiveExplicitTag {
+                found.append(EngineTag(action: node.action(3)))
+            } else {
+                collectSelectedTags(below: element, into: &found, stopsAtFirst: stopsAtFirst)
+            }
+            if stopsAtFirst, !found.isEmpty { return }
         }
-        return nil
     case rowsAPI:
         for row in node.views(0) {
-            if let found = selectedTag(in: row.views(1)) { return found }
+            collectSelectedTags(in: row.views(1), into: &found, stopsAtFirst: stopsAtFirst)
+            if stopsAtFirst, !found.isEmpty { return }
         }
-        return nil
     case branchesAPI:
-        return selectedTag(in: node.views(1))
+        collectSelectedTags(in: node.views(1), into: &found, stopsAtFirst: stopsAtFirst)
     case _ where apisListingTheirContentAsElements.contains(node.api):
-        return firstViewsArgument(of: node).flatMap { selectedTag(in: $0) }
+        collectSelectedTags(in: firstViewsArgument(of: node) ?? [], into: &found, stopsAtFirst: stopsAtFirst)
     default:
-        guard case .view(let receiver)? = node.argumentValue(0) else { return nil }
-        return selectedTag(below: receiver)
+        guard case .view(let receiver)? = node.argumentValue(0) else { return }
+        collectSelectedTags(below: receiver, into: &found, stopsAtFirst: stopsAtFirst)
     }
 }
 
@@ -169,14 +184,31 @@ struct SelectionListContainer: View {
     let tokens: RenderContext
 
     var body: some View {
+        let list = node.bool(3) == true ? AnyView(listOfMany) : AnyView(listOfOne)
+        tokens.decorate(list, ControlIdentity(isAction: false, id: node.int(2) ?? 0))
+    }
+
+    private var listOfOne: some View {
         let selected = selectedTag(in: node.views(0))
         let perform = tokens.perform
         let clear = node.action(1)
         let selection = Binding<EngineTag?>(get: { selected }, set: { tag in MainActor.assumeIsolated { perform(tag?.action ?? clear) } })
-        let list = List(selection: selection) {
+        return List(selection: selection) {
             ChildViews(nodes: node.views(0), tokens: tokens)
         }
-        tokens.decorate(AnyView(list), ControlIdentity(isAction: false, id: node.int(2) ?? 0))
+    }
+
+    private var listOfMany: some View {
+        let selected = selectedTags(in: node.views(0))
+        let performAll = tokens.performAll
+        let clear = node.action(1)
+        let selection = Binding<Set<EngineTag>>(get: { selected }, set: { tags in
+            let chosen = tags.map(\.action).sorted()
+            MainActor.assumeIsolated { performAll([clear] + chosen) }
+        })
+        return List(selection: selection) {
+            ChildViews(nodes: node.views(0), tokens: tokens)
+        }
     }
 }
 

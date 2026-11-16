@@ -46,6 +46,10 @@ extension Machine {
             return removeElements(atOffsets: registers)
         case .arrayMoveFromOffsets:
             return moveElements(fromOffsets: registers)
+        case .trapDuplicateKeys:
+            return .duplicateKeys
+        case .findElement:
+            findElement(registers)
         default:
             return nil
         }
@@ -313,5 +317,66 @@ extension Machine {
         chargeWork(bytes: count.0 * 8)
         replace(registers.resultRefs, with: made)
         return nil
+    }
+}
+
+enum ElementKeyKind: Int {
+    case raw
+    case double
+    case string
+    case uuid
+}
+
+extension Machine {
+    func findElement(_ registers: LibraryRegisters) {
+        let array = arrayPointer(registers.refs[0])
+        let count = array.pointee.count
+        let rawStride = Int(array.pointee.rawStride)
+        let refStride = Int(array.pointee.refStride)
+        var found = -1
+        var scanned = 0
+        switch ElementKeyKind(rawValue: registers.raw[0]) ?? .raw {
+        case .raw:
+            if let raw = array.pointee.raw {
+                let needle = registers.raw[1]
+                while scanned < count {
+                    if raw[scanned * rawStride] == needle { found = scanned; break }
+                    scanned += 1
+                }
+            }
+            chargeWork(bytes: scanned * 8)
+        case .double:
+            if let raw = array.pointee.raw {
+                let needle = doubleValue(registers.raw[1])
+                while scanned < count {
+                    if doubleValue(raw[scanned * rawStride]) == needle { found = scanned; break }
+                    scanned += 1
+                }
+            }
+            chargeWork(bytes: scanned * 8)
+        case .uuid:
+            if let raw = array.pointee.raw {
+                let high = registers.raw[1]
+                let low = registers.raw[2]
+                while scanned < count {
+                    if raw[scanned * rawStride] == high, raw[scanned * rawStride + 1] == low { found = scanned; break }
+                    scanned += 1
+                }
+            }
+            chargeWork(bytes: scanned * 16)
+        case .string:
+            if let refs = array.pointee.refs {
+                let needle = registers.string(1)
+                var bytes = 0
+                while scanned < count {
+                    let candidate = stringValue(refs[scanned * refStride])
+                    bytes += candidate.utf8.count + 8
+                    if candidate == needle { found = scanned; break }
+                    scanned += 1
+                }
+                chargeWork(bytes: bytes)
+            }
+        }
+        registers.resultRaw[0] = found
     }
 }

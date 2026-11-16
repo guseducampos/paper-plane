@@ -100,7 +100,7 @@ extension Resolver {
         case .closureExpr(let node):
             return try closure(node, expected: expected)
         case .dictionaryExpr(let node):
-            throw failure(.unsupportedType, at: position(of: node), item: "dictionary literal")
+            return try dictionaryLiteral(node, expected: expected)
         case .ternaryExpr(let node):
             return try ternary(.leaf(node.condition), node.thenExpression, .leaf(node.elseExpression), expected: expected)
         case .ifExpr, .switchExpr:
@@ -528,6 +528,9 @@ extension Resolver {
         if case .stateBox = solver.shallow(base.type), node.arguments.count == 1, let argument = node.arguments.first {
             return try bindingElement(base, argument, at: at)
         }
+        if dictionaryParts(base.type) != nil {
+            return try dictionarySubscript(node, base: base, at: at)
+        }
         guard case .array(let element) = solver.shallow(base.type) else {
             if solver.isPoisoned(base.type) { throw ResolveAbort() }
             if case .sequence = solver.shallow(base.type) {
@@ -853,6 +856,11 @@ extension Resolver {
         if let contextual, case .array(let expectedElement) = solver.shallow(contextual) {
             element = expectedElement
         }
+        var isSet = false
+        if let contextual, case .sequence(.set, let expectedElement) = solver.shallow(contextual) {
+            element = expectedElement
+            isSet = true
+        }
         var values: [Expr] = []
         values.reserveCapacity(node.elements.count)
         for item in node.elements {
@@ -861,7 +869,8 @@ extension Resolver {
         }
         let type = TypeRef.array(element)
         deferredChecks.append(.inferred(type, item: "array literal", position: at))
-        return Expr(.arrayLiteral(values), type: type, position: at)
+        let literal = Expr(.arrayLiteral(values), type: type, position: at)
+        return isSet ? setLiteral(literal, element: element, at: at) : literal
     }
 
     func rangeBounds(_ syntax: ExprSyntax) throws -> (lower: Expr, upper: Expr, inclusive: Bool)? {

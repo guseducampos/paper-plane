@@ -103,3 +103,44 @@ func libraryPreconditionsTrapWithoutCrashingTheHost(_ statement: String) {
         Issue.record("expected \(statement) to stop")
     }
 }
+
+@Test(arguments: [
+    "var keys: [Int: Int] = [:]\nfor index in 0..<1_000_000 { keys[index] = index }\nprint(keys.count)",
+    "var seen = Set<Int>()\nfor index in 0..<1_000_000 { seen.insert(index) }\nprint(seen.count)",
+    "let values = Array(0..<1_000_000)\nprint(Set(values).count)",
+    "let words = Array(repeating: \"a\", count: 1_000_000)\nprint(Dictionary(grouping: Array(0..<1_000_000), by: { $0 }).count, words.count)",
+    "let big = Set(0..<5_000)\nvar hits = 0\nfor _ in 0..<1_000 { if big.isSubset(of: big) { hits += 1 } }\nprint(hits)",
+])
+func largeSetsAndDictionariesStopAtTheStepLimit(_ statements: String) {
+    let start = ContinuousClock.now
+    let result = runProgram(source: statements, limits: ResourceLimits(maximumSteps: 2_000_000))
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected the step limit, got \(result.outcome)")
+        return
+    }
+    #expect(trap.reason == "step limit exceeded")
+    #expect(start.duration(to: .now) < .seconds(10), "a step-limited program ran for \(start.duration(to: .now))")
+}
+
+@Test(arguments: [
+    "var seen = Set<Int>()\nvar lists: [[Int]] = []\nvar index = 0\nwhile true { seen.insert(index); lists.append(Array(repeating: index, count: 100_000)); index += 1 }",
+    "var table: [Int: [Int]] = [:]\nvar index = 0\nwhile true { table[index] = Array(repeating: index, count: 10_000); index += 1 }",
+    "var table: [String: Int] = [:]\nvar text = \"a\"\nwhile true { text += text; table[text] = text.count }",
+])
+func growingSetsAndDictionariesStopAtTheMemoryLimit(_ statements: String) {
+    let result = runProgram(source: statements, limits: ResourceLimits(maximumHeapBytes: 1 << 24))
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected the memory limit, got \(result.outcome)")
+        return
+    }
+    #expect(trap.reason == "memory limit exceeded")
+}
+
+@Test func aDictionaryLiteralWithADuplicateKeyTrapsWithoutCrashingTheHost() {
+    let result = runProgram(source: "let key = 1\nlet values = [key: \"a\", 1: \"b\"]\nprint(values.count)")
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected a trap, got \(result.outcome)")
+        return
+    }
+    #expect(trap.reason == "Dictionary literal contains duplicate keys")
+}

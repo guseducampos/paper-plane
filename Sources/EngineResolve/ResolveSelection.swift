@@ -105,7 +105,7 @@ extension Resolver {
         }
     }
 
-    private func isSynthesizedHashable(_ type: TypeRef, identity: ObjectIdentifier) -> Bool {
+    func isSynthesizedHashable(_ type: TypeRef, identity: ObjectIdentifier) -> Bool {
         guard equatableDeclarations[identity]?.requiresHashable == true, customOperator("==", on: type) == nil else { return false }
         return equalityProblem(of: type, operatorName: "==") == nil
     }
@@ -221,6 +221,18 @@ extension Resolver {
         let alternative = "write List(selection: $selected) { ... } or List(items, selection: $selected) { item in ... } with an optional selection"
         guard let selectionArgument = call.arguments.first(where: { $0.label?.text == "selection" }) else { throw ResolveAbort() }
         let binding = try expression(selectionArgument.expression)
+        if case .stateBox(let bound) = solver.shallow(binding.type), case .sequence(.set, let valueType) = solver.shallow(bound) {
+            guard isSelectionValue(valueType), !isOptional(valueType) else {
+                if solver.isPoisoned(valueType) { throw ResolveAbort() }
+                throw failure(
+                    .unsupportedType,
+                    at: position(of: selectionArgument.expression),
+                    item: "List selection \(text(of: selectionArgument.expression)) of type \(solver.describe(binding.type))",
+                    alternative: "select rows through a binding to a Set of an Int, a Double, a String, a Bool, a UUID, an enum, or a struct that declares Hashable without its own =="
+                )
+            }
+            return try selectionListOfSet(call, binding: binding, valueType: valueType, at: at)
+        }
         guard case .stateBox(let bound) = solver.shallow(binding.type), case .optional(let valueType) = solver.shallow(bound), isSelectionValue(valueType) else {
             if solver.isPoisoned(binding.type) { throw ResolveAbort() }
             if case .stateBox(let bound) = solver.shallow(binding.type), solver.isPoisoned(bound) { throw ResolveAbort() }
@@ -228,7 +240,7 @@ extension Resolver {
                 .unsupportedType,
                 at: position(of: selectionArgument.expression),
                 item: "List selection \(text(of: selectionArgument.expression)) of type \(solver.describe(binding.type))",
-                alternative: "select one row through a binding to an optional of \(selectionValueTypes); several rows need a Set, which the engine does not have yet"
+                alternative: "select one row through a binding to an optional of \(selectionValueTypes), or several through a binding to a Set of one of them"
             )
         }
         let others = call.arguments.filter { $0.label?.text != "selection" }
@@ -245,8 +257,33 @@ extension Resolver {
         return list
     }
 
-    private func selectionListContainer(_ call: FunctionCallExprSyntax, binding: Expr, valueType: TypeRef, overData: Bool, alternative: String, at: Int32) throws -> Expr {
-        try selectionContainer(binding: binding, valueType: valueType, wrapsOptional: true, at: at) { bound in
+    private func selectionListOfSet(_ call: FunctionCallExprSyntax, binding: Expr, valueType: TypeRef, at: Int32) throws -> Expr {
+        let alternative = "write List(selection: $selected) { ... } or List(items, selection: $selected) { item in ... } with a Set selection"
+        let others = call.arguments.filter { $0.label?.text != "selection" }
+        let overData = others.first.map { $0.label == nil } ?? false
+        if !overData, let extra = others.first {
+            throw failure(.unsupportedMember, at: position(of: extra), item: "List(\(extra.label?.text ?? "_"):selection:)", alternative: alternative)
+        }
+        viewDepth += 1
+        defer { viewDepth -= 1 }
+        guard viewDepth <= maximumViewDepth else {
+            throw failure(.unsupportedSyntax, at: at, item: "view expression is nested too deeply")
+        }
+        return try withSelectionListType(valueType) {
+            try selectionListContainer(call, binding: binding, valueType: valueType, overData: overData, alternative: alternative, selectsMany: true, at: at)
+        }
+    }
+
+    private func selectionListContainer(
+        _ call: FunctionCallExprSyntax,
+        binding: Expr,
+        valueType: TypeRef,
+        overData: Bool,
+        alternative: String,
+        selectsMany: Bool = false,
+        at: Int32
+    ) throws -> Expr {
+        try selectionContainer(binding: binding, valueType: valueType, wrapsOptional: !selectsMany, selectsMany: selectsMany, at: at) { bound in
             let rows: Expr
             if overData {
                 rows = childrenList([try self.forEachView(call, name: "List", ignoring: "selection", at: at)], at: at)
@@ -257,15 +294,23 @@ extension Resolver {
                 rows = self.childrenList(try self.viewBuilderChildren(content.statements), at: at)
             }
             let clear = self.selectionClosure(named: "clearSelection", parameters: [], capturing: [bound], at: at) { _ in
-                [.assign(target: Expr(.bindingValue(self.selectionRead(bound, at)), type: .optional(valueType), position: at), value: Expr(.nilLiteral, type: .optional(valueType), position: at), position: at)]
+                if selectsMany {
+                    let elements = Expr(.bindingValue(self.selectionRead(bound, at)), type: .array(valueType), position: at)
+                    return [.expression(Expr(.builtin(.arrayRemoveAll, [elements]), type: .void, position: at))]
+                }
+                return [.assign(target: Expr(.bindingValue(self.selectionRead(bound, at)), type: .optional(valueType), position: at), value: Expr(.nilLiteral, type: .optional(valueType), position: at), position: at)]
             }
             self.nextPickerIdentity += 1
-            let node = Expr(.view(api: selectionListAPI, arguments: [rows, clear, self.selectionInteger(self.nextPickerIdentity, at)]), type: .view, position: at)
+            let node = Expr(
+                .view(api: selectionListAPI, arguments: [rows, clear, self.selectionInteger(self.nextPickerIdentity, at), self.selectionFlag(selectsMany, at)]),
+                type: .view,
+                position: at
+            )
             return self.insideList(node, at: at)
         }
     }
 
-    func selectionContainer(binding: Expr, valueType: TypeRef, wrapsOptional: Bool = false, at: Int32, build: (Variable) throws -> Expr) throws -> Expr {
+    func selectionContainer(binding: Expr, valueType: TypeRef, wrapsOptional: Bool = false, selectsMany: Bool = false, at: Int32, build: (Variable) throws -> Expr) throws -> Expr {
         let environment = selectionEnvironment
         let context = selectionContext(for: valueType)
         let boundValue = selectionLocal(binding.type)
@@ -273,8 +318,15 @@ extension Resolver {
         let owner = selectionLocal(.int)
         let saved = selectionLocal(context.variable.type)
         let savedOwner = selectionLocal(.int)
-        let boundType: TypeRef = wrapsOptional ? .optional(context.valueType) : context.valueType
+        let boundType: TypeRef = wrapsOptional ? .optional(context.valueType) : selectsMany ? setType(of: context.valueType) : context.valueType
         let select = selectionClosure(named: "select", parameters: [context.valueType], capturing: [boundValue], at: at) { parameters in
+            if selectsMany {
+                let elements = Expr(.bindingValue(self.selectionRead(boundValue, at)), type: .array(context.valueType), position: at)
+                let missing = self.isAbsent(self.hashedIndex(in: elements, element: context.valueType, of: self.selectionRead(parameters[0], at), keyed: false, at: at), at: at)
+                let elementsAgain = Expr(.bindingValue(self.selectionRead(boundValue, at)), type: .array(context.valueType), position: at)
+                let append = Expr(.builtin(.arrayAppend, [elementsAgain, self.selectionRead(parameters[0], at)]), type: .void, position: at)
+                return [.ifElse([.boolean(missing)], then: [.expression(append)], otherwise: [])]
+            }
             let written = wrapsOptional
                 ? Expr(.optionalWrap(self.selectionRead(parameters[0], at)), type: boundType, position: at)
                 : self.selectionRead(parameters[0], at)
@@ -282,7 +334,9 @@ extension Resolver {
         }
         let current = Expr(.bindingValue(selectionRead(boundValue, at)), type: boundType, position: at)
         let values: Expr
-        if wrapsOptional {
+        if selectsMany {
+            values = retyped(Expr(.bindingValue(selectionRead(boundValue, at)), type: .array(context.valueType), position: at), as: .array(context.valueType))
+        } else if wrapsOptional {
             let collected = selectionLocal(.array(context.valueType), isMutable: true)
             let unwrapped = selectionLocal(context.valueType)
             let append = Expr(.builtin(.arrayAppend, [selectionRead(collected, at), selectionRead(unwrapped, at)]), type: .void, position: at)

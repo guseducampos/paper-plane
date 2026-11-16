@@ -64,6 +64,7 @@ enum DeferredCheck {
     case sendableGlobal(Variable, position: Int32)
     case constantArithmetic(ArithmeticOperator, Expr, Expr, position: Int32)
     case inferred(TypeRef, item: String, position: Int32)
+    case hashableKey(TypeRef, item: String, position: Int32)
 }
 
 struct PendingStaticInitializer {
@@ -182,6 +183,10 @@ final class Resolver {
     var staticFlagDeclarations: [Stmt] = []
     var staticFunctionOwners: [ObjectIdentifier: TypeRef] = [:]
     var pairStructures: [TypeRef: StructDecl] = [:]
+    var keyValuePairStructures: [TypeRef: StructDecl] = [:]
+    var tupleResultStructures: [String: StructDecl] = [:]
+    var tupleStructureIDs: Set<ObjectIdentifier> = []
+    var dictionaryReads: [ObjectIdentifier: DictionaryRead] = [:]
     var pairStructureIDs: Set<ObjectIdentifier> = []
     var enumeratedSequences: [ObjectIdentifier: StructDecl] = [:]
     var enumeratedSequenceIDs: Set<ObjectIdentifier> = []
@@ -485,7 +490,7 @@ final class Resolver {
                     .unsupportedType,
                     at: position,
                     item: "printing \(solver.describe(type))",
-                    alternative: isSwiftUIValue(type) ? nil : solver.shallow(type) == .sequence(.indexSet, .int) ? "print Array(offsets)" : "print its fields"
+                    alternative: printingAlternative(type)
                 )
             }
         case .numericArgument(let type, let item, let position):
@@ -493,6 +498,8 @@ final class Resolver {
             if resolved != .int && resolved != .double && !solver.isPoisoned(type) {
                 report(.typeMismatch, at: position, item: "\(item) requires Int or Double, got \(solver.describe(type))")
             }
+        case .hashableKey(let type, let item, let position):
+            checkHashableKey(type, owner: item, at: position)
         case .containable(let type, let method, let position):
             if let problem = equalityProblem(of: type, operatorName: method) {
                 report(problem.code, at: position, item: "\(method) on [\(solver.describe(type))]: \(problem.item)", alternative: problem.alternative)
@@ -584,10 +591,21 @@ final class Resolver {
         }
     }
 
+    private func printingAlternative(_ type: TypeRef) -> String? {
+        if isSwiftUIValue(type) { return nil }
+        switch solver.shallow(type) {
+        case .sequence(.indexSet, _): return "print Array(offsets)"
+        case .sequence(.dictionary, _): return "print the keys in order with their values, as in print(dict.keys.sorted().map { \"\\($0): \\(dict[$0]!)\" })"
+        default: return "print its fields"
+        }
+    }
+
     private func isDescribable(_ type: TypeRef) -> Bool {
         switch solver.shallow(type) {
         case .int, .double, .bool, .string, .uuid, .substring, .character: true
-        case .array(let element), .sequence(.arraySlice, let element): isDescribable(element)
+        case .array(let element), .sequence(.arraySlice, let element), .sequence(.set, let element), .sequence(.dictionaryKeys, let element),
+             .sequence(.dictionaryValues, let element):
+            isDescribable(element)
         case .optional(let wrapped): isDescribable(wrapped)
         default: false
         }

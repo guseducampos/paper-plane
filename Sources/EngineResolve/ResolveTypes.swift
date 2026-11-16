@@ -22,6 +22,8 @@ extension Resolver {
             return try resolveMemberType(node)
         case .arrayType(let node):
             return .array(try resolveType(node.element))
+        case .dictionaryType(let node):
+            return try dictionaryTypeSyntax(node)
         case .optionalType(let node):
             return .optional(try resolveType(node.wrappedType))
         case .functionType(let node):
@@ -60,6 +62,14 @@ extension Resolver {
                 return try resolveType(type)
             }
             if name == "Array", types.count == 1 { return .array(types[0]) }
+            if isDictionaryName(name), types.count == 2 {
+                requireHashableKey(types[0], owner: "Dictionary key", at: at)
+                return dictionaryType(key: types[0], value: types[1])
+            }
+            if isSetName(name), types.count == 1 {
+                requireHashableKey(types[0], owner: "Set element", at: at)
+                return setType(of: types[0])
+            }
             if name == "Optional", types.count == 1 { return .optional(types[0]) }
             if importsSwiftUI, name == "Binding", nominalType(named: name) == nil {
                 throw failure(.unsupportedType, at: at, item: "type \(text(of: node))", alternative: bindingTypeAlternative)
@@ -84,6 +94,12 @@ extension Resolver {
         if isIndexSetName(name) {
             return indexSetType
         }
+        if isSetName(name) {
+            let element = solver.fresh()
+            requireHashableKey(element, owner: "Set element", at: at)
+            deferredChecks.append(.inferred(setType(of: element), item: "Set", position: at))
+            return setType(of: element)
+        }
         if name == uuidTypeName {
             guard importsSwiftUI else {
                 throw failure(.unknownName, at: at, item: name, alternative: uuidImportAlternative)
@@ -105,19 +121,22 @@ let uuidImportAlternative = "import SwiftUI, which brings Foundation's UUID"
 let knownUnsupportedTypes: Set<String> = [
     "Float", "Float16", "Float32", "Float64", "CGFloat", "Character", "Substring",
     "Int8", "Int16", "Int32", "Int64", "UInt", "UInt8", "UInt16", "UInt32", "UInt64",
-    "Dictionary", "Set", "Range", "ClosedRange", "Any", "AnyObject", "Error", "Never",
+    "Range", "ClosedRange", "Any", "AnyObject", "Error", "Never",
     "NumberFormatter", "DateFormatter", "Formatter", "NSString", "NSNumber", "NSAttributedString", "MeasurementFormatter",
     "ByteCountFormatter", "PersonNameComponentsFormatter", "ListFormatter", "RelativeDateTimeFormatter",
+    "NSDictionary", "NSMutableDictionary", "NSSet", "NSMutableSet", "NSArray", "NSMutableArray",
 ]
+
+let foundationCollectionTypes: Set<String> = ["NSDictionary", "NSMutableDictionary", "NSSet", "NSMutableSet", "NSArray", "NSMutableArray"]
 
 func unsupportedTypeAlternative(_ name: String) -> String? {
     switch name {
     case "Character", "Substring": "use String, converting with String(...)"
     case "Range", "ClosedRange": "let the range's type be inferred, as in let hours = 0..<24"
-    case "Set": "the engine has no Set yet; keep unique values in an array, and select one List row with an optional, as in @State private var selection: Int?"
     case "NumberFormatter", "DateFormatter", "Formatter", "NSString", "NSNumber", "NSAttributedString", "MeasurementFormatter",
          "ByteCountFormatter", "PersonNameComponentsFormatter", "ListFormatter", "RelativeDateTimeFormatter":
         "use value.formatted(...) or String(format:)"
+    case _ where foundationCollectionTypes.contains(name): "use Swift's Dictionary, Set or Array"
     default: nil
     }
 }

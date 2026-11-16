@@ -11,6 +11,14 @@ extension Resolver {
     func checkEquality(_ comparison: Expr, operatorName: String, at position: Int32) {
         guard case .comparison(_, let lhs, let rhs) = comparison.kind, !solver.isPoisoned(lhs.type) else { return }
         let type = solver.shallow(lhs.type)
+        if case .sequence(.set, let element) = type {
+            checkSetEquality(comparison, lhs, rhs, element: element, operatorName: operatorName, at: position)
+            return
+        }
+        if case .sequence(let kind, _) = type, [.dictionary, .dictionaryKeys, .dictionaryValues].contains(kind) {
+            report(.unsupportedType, at: position, item: "'\(operatorName)' on \(solver.describe(type))", alternative: "compare the counts and the value for each key")
+            return
+        }
         if let custom = customOperator(operatorName, on: type) {
             comparison.kind = .call(custom, [lhs, rhs])
             return
@@ -18,6 +26,22 @@ extension Resolver {
         if let problem = equalityProblem(of: type, operatorName: operatorName) {
             report(problem.code, at: position, item: problem.item, alternative: problem.alternative)
         }
+    }
+
+    private func checkSetEquality(_ comparison: Expr, _ lhs: Expr, _ rhs: Expr, element: TypeRef, operatorName: String, at position: Int32) {
+        var seen: Set<ObjectIdentifier> = []
+        guard isReflexive(element, visited: &seen) else {
+            report(
+                .unsupportedType,
+                at: position,
+                item: "'\(operatorName)' on \(solver.describe(lhs.type)), whose elements are not always equal to themselves, so Swift's shortcut for sets that share storage would change the result",
+                alternative: "compare the elements one by one"
+            )
+            return
+        }
+        let equal = setEquality(lhs, rhs, element: element, at: position)
+        guard case .comparison(let kind, _, _) = comparison.kind else { return }
+        comparison.kind = kind == .notEqual ? .logicalNot(equal) : equal.kind
     }
 
     func equalityProblem(of type: TypeRef, operatorName: String) -> EqualityProblem? {
@@ -56,12 +80,19 @@ extension Resolver {
         case .enumeration(let enumeration):
             try prepareNominalEquality(.enumeration(enumeration), name: enumeration.name, operatorName: operatorName, visited: &visited)
         case .structure(let structure):
-            if pairStructureIDs.contains(ObjectIdentifier(structure)) || enumeratedSequenceIDs.contains(ObjectIdentifier(structure)) {
+            if pairStructureIDs.contains(ObjectIdentifier(structure)) || enumeratedSequenceIDs.contains(ObjectIdentifier(structure))
+                || tupleStructureIDs.contains(ObjectIdentifier(structure)) {
                 throw EqualityProblem(code: .unsupportedType, item: "'\(operatorName)' on \(structure.name)", alternative: "compare the fields one by one")
             }
             try prepareNominalEquality(.structure(structure), name: structure.name, operatorName: operatorName, visited: &visited)
         case .swiftUIValue(let name):
             throw EqualityProblem(code: .unsupportedType, item: "comparing \(name) values", alternative: nil)
+        case .sequence(.set, _), .sequence(.dictionary, _):
+            throw EqualityProblem(
+                code: .unsupportedType,
+                item: "'\(operatorName)' on \(solver.describe(type)) inside another value",
+                alternative: "compare the collections directly with =="
+            )
         default:
             throw EqualityProblem(code: .typeMismatch, item: "'\(operatorName)' cannot be applied to \(solver.describe(type))", alternative: nil)
         }

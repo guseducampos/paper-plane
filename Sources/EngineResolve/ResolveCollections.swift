@@ -103,7 +103,7 @@ extension Resolver {
 
     func reduceLoop(base: Expr, element: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
         if callArguments.items.first?.label == "into" {
-            throw failure(.unsupportedMember, at: at, item: "reduce(into:_:)", alternative: "use reduce(_:_:) with a closure that returns the new value")
+            return try reduceInto(base: base, element: element, callArguments, at: at)
         }
         guard callArguments.items.count == 2, callArguments.items.allSatisfy({ $0.label == nil }) else {
             throw failure(.wrongArguments, at: at, item: "reduce takes an initial value and a closure")

@@ -32,6 +32,10 @@ public enum SequenceKind: Hashable, Sendable {
     case arraySlice
     case reversed
     case indexSet
+    case set
+    case dictionary
+    case dictionaryKeys
+    case dictionaryValues
 }
 
 public enum AccessRank: Int, Comparable, Sendable {

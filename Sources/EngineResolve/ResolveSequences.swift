@@ -34,6 +34,12 @@ extension Resolver {
     }
 
     func sequenceMember(_ name: String, kind: SequenceKind, base: Expr, element: TypeRef, at: Int32) throws -> Expr {
+        switch kind {
+        case .set: return try setMember(name, base: base, element: element, at: at)
+        case .dictionary: return try dictionaryMember(name, base: base, pair: element, at: at)
+        case .dictionaryKeys, .dictionaryValues: return try dictionaryViewMember(name, kind: kind, base: base, element: element, at: at)
+        default: break
+        }
         switch name {
         case "count", "isEmpty", "first", "last":
             return try valueMember(name, base: asArray(base, element: element), at: at)
@@ -44,6 +50,12 @@ extension Resolver {
     }
 
     func sequenceMethod(_ name: String, kind: SequenceKind, base: Expr, element: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        switch kind {
+        case .set: return try setMethod(name, base: base, element: element, callArguments, at: at)
+        case .dictionary: return try dictionaryMethod(name, base: base, pair: element, callArguments, at: at)
+        case .dictionaryKeys, .dictionaryValues: return try dictionaryViewMethod(name, kind: kind, base: base, element: element, callArguments, at: at)
+        default: break
+        }
         if kind == .indexSet, !indexSetMethodIsSupported(name) {
             throw unsupportedIndexSetMember(name, at: at)
         }

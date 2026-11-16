@@ -188,6 +188,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case removeTooMany
     case zeroStride
     case containersNestedTooDeeply
+    case duplicateKeys
 
     public var message: String {
         switch self {
@@ -212,6 +213,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .infiniteRandomRange: "There is no uniform distribution on an infinite range"
         case .removeTooMany: "Can't remove more items from a collection than it contains"
         case .zeroStride: "Stride size must not be zero"
+        case .duplicateKeys: "Dictionary literal contains duplicate keys"
         case .containersNestedTooDeeply: "navigation stacks, split views, tab views, pickers or presentations are nested more than \(maximumCostlyContainerNesting) deep"
         }
     }

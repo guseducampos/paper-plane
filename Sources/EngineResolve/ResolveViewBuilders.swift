@@ -462,6 +462,14 @@ extension Resolver {
         }
         let iterated = try expression(syntax)
         var collection = enumeratedPairs(iterated)?.pairs ?? iterated
+        if case .sequence(let kind, _) = solver.shallow(collection.type), [.set, .dictionary, .dictionaryKeys, .dictionaryValues].contains(kind) {
+            throw failure(
+                .unsupportedType,
+                at: at,
+                item: "\(owner) over \(solver.describe(collection.type)), which is not a random-access collection",
+                alternative: "sort it into an array first, as in \(owner)(values.sorted(), id: \\.self)"
+            )
+        }
         if case .sequence(_, let element) = solver.shallow(collection.type) {
             collection = asArray(collection, element: element)
         }

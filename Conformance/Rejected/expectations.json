@@ -36,18 +36,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "dictionary-type-annotation.swift",
-    "code": "unsupportedType",
-    "line": 1,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "set-type-annotation.swift",
-    "code": "unsupportedType",
-    "line": 1,
-    "swiftcAccepts": true
-  },
-  {
     "file": "float-type-annotation.swift",
     "code": "unsupportedType",
     "line": 1,
@@ -2568,12 +2556,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "reduce-into.swift",
-    "code": "unsupportedMember",
-    "line": 2,
-    "swiftcAccepts": true
-  },
-  {
     "file": "filter-with-a-where-label.swift",
     "code": "wrongArguments",
     "line": 2,
@@ -3625,8 +3607,8 @@
   },
   {
     "file": "projected-binding-through-a-dictionary-subscript.swift",
-    "code": "unsupportedType",
-    "line": 12,
+    "code": "unsupportedMember",
+    "line": 15,
     "swiftcAccepts": true
   },
   {
@@ -5034,12 +5016,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "list-with-a-set-selection.swift",
-    "code": "unsupportedType",
-    "line": 4,
-    "swiftcAccepts": true
-  },
-  {
     "file": "list-with-a-required-selection.swift",
     "code": "unsupportedType",
     "line": 6,
@@ -5178,12 +5154,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "selection-set-of-ints.swift",
-    "code": "unsupportedType",
-    "line": 4,
-    "swiftcAccepts": true
-  },
-  {
     "file": "foreach-content-with-two-shorthand-parameters.swift",
     "code": "typeMismatch",
     "line": 8,
@@ -5290,5 +5260,149 @@
     "code": "unsupportedSyntax",
     "line": 10,
     "swiftcAccepts": true
+  },
+  {
+    "file": "set-with-a-minimum-capacity.swift",
+    "code": "unsupportedMember",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "set-last-element.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "set-of-arrays.swift",
+    "code": "unsupportedType",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "set-of-optionals.swift",
+    "code": "unsupportedType",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "set-of-a-struct-with-its-own-equality.swift",
+    "code": "unsupportedType",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "set-of-doubles-compared.swift",
+    "code": "unsupportedType",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "set-inside-an-equatable-struct-compared.swift",
+    "code": "unsupportedType",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "foreach-over-a-set.swift",
+    "code": "unsupportedType",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "set-reversed.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "list-selection-of-a-set-of-optionals.swift",
+    "code": "unsupportedType",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "dictionary-default-reads-the-dictionary.swift",
+    "code": "overlappingAccess",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "dictionary-append-reads-the-dictionary.swift",
+    "code": "overlappingAccess",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "dictionary-printed.swift",
+    "code": "unsupportedType",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "dictionary-from-unique-keys-with-values.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "dictionaries-compared.swift",
+    "code": "unsupportedType",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "dictionary-optional-value-incremented.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "dictionary-optional-value-changed-through-a-chain.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "dictionary-keyed-by-arrays.swift",
+    "code": "unsupportedType",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "foreach-over-a-dictionary.swift",
+    "code": "unsupportedType",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "dictionary-merge.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "reduce-into-with-a-return.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "ns-dictionary.swift",
+    "code": "unsupportedType",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "ns-set.swift",
+    "code": "unsupportedType",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "dictionary-keys-last.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": false
   }
 ]

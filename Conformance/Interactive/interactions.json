@@ -1014,5 +1014,14 @@
       },
       0
     ]
+  },
+  {
+    "file": "set-toggles-and-dictionary-counts.swift",
+    "steps": [
+      0,
+      2,
+      0,
+      1
+    ]
   }
 ]
