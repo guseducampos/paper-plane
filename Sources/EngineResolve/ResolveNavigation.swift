@@ -217,9 +217,9 @@ extension Resolver {
             let call = Expr(.closureCall(self.read(truncate, at), [oneLess]), type: .void, position: at)
             return [.ifElse([.boolean(isPushed)], then: [.expression(call)], otherwise: [])]
         }
-        let ignoreDismiss = navigationClosure(named: "ignoreDismiss", parameters: [], capturing: [], at: at) { _ in [] }
+        let outerDismiss = Expr(.field(read(saved, at), NavigationContextField.dismiss.rawValue), type: navigation.type(of: .dismiss), position: at)
         let rootContext = Expr(
-            .structInit(navigation.context, [literal(true, at), entries(), serials(), integer(0, at), read(push, at), read(truncate, at), ignoreDismiss]),
+            .structInit(navigation.context, [literal(true, at), entries(), serials(), integer(0, at), read(push, at), read(truncate, at), outerDismiss]),
             type: .structure(navigation.context),
             position: at
         )

@@ -80,3 +80,155 @@ func checkPickerClicks() async throws {
     #expect(live.session.takeOutput() == "size 2\nsize 0\nmode third\n")
     #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
+
+private let presentationLayerAPI = -32
+
+private func texts(in root: ViewNode) -> [String] {
+    var found: [String] = []
+    func visit(_ node: ViewNode) {
+        for argument in node.arguments {
+            switch argument {
+            case .string(let text)?: found.append(text)
+            case .view(let child)?: visit(child)
+            case .views(let children)?: children.forEach(visit)
+            default: continue
+            }
+        }
+    }
+    visit(root)
+    return found
+}
+
+private func action(labeled label: String, in root: ViewNode) -> Int? {
+    var found: Int?
+    func visit(_ node: ViewNode) {
+        let ownTexts = node.arguments.compactMap { argument -> String? in
+            if case .string(let text)? = argument { return text }
+            return nil
+        }
+        if ownTexts.contains(label), let id = node.arguments.compactMap({ argument -> Int? in
+            if case .action(let id)? = argument { return id }
+            return nil
+        }).first {
+            found = id
+        }
+        for argument in node.arguments {
+            switch argument {
+            case .view(let child)?: visit(child)
+            case .views(let children)?: children.forEach(visit)
+            default: continue
+            }
+        }
+    }
+    visit(root)
+    return found
+}
+
+private let presentationProgram = """
+import SwiftUI
+
+struct Editor: View {
+    @Environment(\\.dismiss) private var dismiss
+    @State private var count = 0
+
+    var body: some View {
+        VStack {
+            Text("Count \\(count)")
+            Button("Add") {
+                count += 1
+                print("count \\(count)")
+            }
+            Button("Done") { dismiss() }
+        }
+        .padding()
+        .onAppear { print("editor appears") }
+        .onDisappear { print("editor disappears") }
+    }
+}
+
+struct ContentView: View {
+    @State private var editing = false
+    @State private var asking = false
+    @State private var choosing = false
+    @State private var peeking = false
+
+    var body: some View {
+        VStack {
+            Button("Edit") { editing = true }
+            Button("Ask") { asking = true }
+            Button("Choose") { choosing = true }
+            Button("Peek") { peeking = true }
+        }
+        .frame(width: 420, height: 320)
+        .sheet(isPresented: $editing, onDismiss: { print("sheet dismissed") }) {
+            Editor()
+        }
+        .alert("Note", isPresented: $asking) {
+        }
+        .confirmationDialog("Pick", isPresented: $choosing) {
+            Button("Red") { print("red while \\(choosing)") }
+        }
+        .popover(isPresented: $peeking) {
+            Text("Peek").padding()
+        }
+        .onChange(of: asking) { print("asking \\(asking)") }
+        .onChange(of: peeking) { print("peeking \\(peeking)") }
+    }
+}
+"""
+
+@MainActor
+private func press(_ label: String, in live: LiveProgram) async throws {
+    let root = try #require(live.model.node)
+    let id = try #require(action(labeled: label, in: root), "no button \(label)")
+    #expect(live.perform(.press(0), onControl: id), "\(label) could not be clicked")
+    #expect(await live.waitUntilIdle())
+}
+
+@MainActor
+private func closeOfTopLayer(in live: LiveProgram) throws -> Int {
+    let root = try #require(live.model.node)
+    return try #require(nodes(withAPI: presentationLayerAPI, in: root).last).action(3)
+}
+
+@MainActor
+func checkPresentationsInsideTheProgram() async throws {
+    guard case .compiled(let compiled) = compileProgram(source: presentationProgram), let live = LiveProgram(compiled) else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    #expect(await live.waitUntilIdle())
+    try await press("Edit", in: live)
+    try await press("Add", in: live)
+    try await press("Add", in: live)
+    #expect(!live.windowHasSheetOrChild)
+    try await press("Done", in: live)
+    let first = live.session.takeOutput()
+    #expect(first.hasPrefix("editor appears\ncount 1\ncount 2\n"), "printed \(first)")
+    #expect(first.contains("editor disappears\n") && first.contains("sheet dismissed\n"), "printed \(first)")
+    try await press("Edit", in: live)
+    try await press("Add", in: live)
+    try await press("Done", in: live)
+    let second = live.session.takeOutput()
+    #expect(second.hasPrefix("editor appears\ncount 1\n"), "the sheet's state did not start fresh: \(second)")
+    try await press("Ask", in: live)
+    #expect(live.perform(.press(0), onControl: try closeOfTopLayer(in: live)), "the alert's OK button could not be clicked")
+    #expect(await live.waitUntilIdle())
+    #expect(live.session.takeOutput() == "asking true\nasking false\n")
+    try await press("Choose", in: live)
+    try await press("Red", in: live)
+    #expect(live.session.takeOutput() == "red while true\n")
+    try await press("Choose", in: live)
+    #expect(live.perform(.press(0), onControl: try closeOfTopLayer(in: live)), "the dialog's Cancel button could not be clicked")
+    #expect(await live.waitUntilIdle())
+    #expect(nodes(withAPI: presentationLayerAPI, in: try #require(live.model.node)).isEmpty)
+    try await press("Peek", in: live)
+    let bounds = live.contentBounds
+    live.click(at: CGPoint(x: bounds.minX + 4, y: bounds.maxY - 4))
+    #expect(await live.waitUntilIdle())
+    #expect(live.session.takeOutput() == "peeking true\npeeking false\n")
+    #expect(live.windowTitle.isEmpty)
+    #expect(!live.windowHasToolbar)
+    #expect(!live.windowHasSheetOrChild)
+    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+}

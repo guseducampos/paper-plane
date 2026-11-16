@@ -415,6 +415,10 @@ public final class LiveSnapshot {
         window.toolbar != nil
     }
 
+    public var windowHasSheetOrChild: Bool {
+        window.attachedSheet != nil || !(window.childWindows ?? []).isEmpty
+    }
+
     public func click(at point: CGPoint) {
         settle()
         click(at: point, count: 1)

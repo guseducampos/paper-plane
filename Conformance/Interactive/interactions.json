@@ -933,5 +933,13 @@
       2,
       3
     ]
+  },
+  {
+    "file": "presentation-modifiers-stay-closed-while-state-changes.swift",
+    "steps": [
+      0,
+      0,
+      1
+    ]
   }
 ]

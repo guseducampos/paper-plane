@@ -103,7 +103,8 @@ extension ViewNode {
         switch api {
         case navigationContainerAPI: navigationLevels.map { .views($0.views) }
         case navigationScreenAPI: []
-        case toolbarAPI, searchableAPI, tagAPI, implicitTagAPI: [arguments.first ?? nil]
+        case toolbarAPI, searchableAPI, tagAPI, implicitTagAPI, presentationAPI: [arguments.first ?? nil]
+        case presentationLayerAPI: layerArgumentsShownToTheUser
         case tabViewAPI: [.views(shownTabContent)]
         default: arguments
         }

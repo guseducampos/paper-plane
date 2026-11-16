@@ -28,7 +28,8 @@ struct RenderContext: Equatable {
     let design: DesignTokens
     let owner: AnyObject
     var epoch = 0
-    let perform: @MainActor (Int) -> Void
+    var perform: @MainActor (Int) -> Void
+    var performInOrder: (@MainActor ([Int]) -> Void)?
     var performUnattended: @MainActor (Int) -> Void = { _ in }
     let write: @MainActor (Int, ViewArgument) -> Void
     var pendingValue: @MainActor (Int) -> ViewArgument? = { _ in nil }
@@ -39,6 +40,15 @@ struct RenderContext: Equatable {
     func control(_ view: AnyView, _ node: ViewNode) -> AnyView {
         guard let decorateControl, let identity = node.controlIdentity else { return view }
         return decorateControl(view, identity)
+    }
+
+    @MainActor
+    func performAll(_ actions: [Int]) {
+        guard let performInOrder else {
+            actions.forEach(perform)
+            return
+        }
+        performInOrder(actions)
     }
 
     @MainActor
@@ -150,6 +160,7 @@ public struct InterpretedView: View {
         epoch: Int = 0,
         tokens: DesignTokens,
         perform: @escaping @MainActor (Int) -> Void,
+        performInOrder: (@MainActor ([Int]) -> Void)? = nil,
         performUnattended: (@MainActor (Int) -> Void)? = nil,
         write: @escaping @MainActor (Int, ViewArgument) -> Void,
         pendingValue: @escaping @MainActor (Int) -> ViewArgument?,
@@ -162,6 +173,7 @@ public struct InterpretedView: View {
             owner: owner,
             epoch: epoch,
             perform: perform,
+            performInOrder: performInOrder,
             performUnattended: performUnattended ?? perform,
             write: write,
             pendingValue: pendingValue,
@@ -199,6 +211,14 @@ public final class ProgramModel: ObservableObject {
 
     public func perform(_ action: Int) {
         pendingEvents.append(.action(action))
+        isIdle = false
+        guard !isDraining else { return }
+        drainStartingNow()
+    }
+
+    public func perform(contentsOf actions: [Int]) {
+        guard !actions.isEmpty else { return }
+        pendingEvents.append(contentsOf: actions.map { .action($0) })
         isIdle = false
         guard !isDraining else { return }
         drainStartingNow()
@@ -313,6 +333,7 @@ public struct ProgramView: View {
                 epoch: model.epoch,
                 tokens: tokens,
                 perform: { model.perform($0) },
+                performInOrder: { model.perform(contentsOf: $0) },
                 performUnattended: { model.performUnattended($0) },
                 write: { model.write($0, $1) },
                 pendingValue: { model.pendingValue($0) },
@@ -413,6 +434,12 @@ struct SpecialView: View {
             tokens.control(AnyView(NavigationLinkView(node: node, tokens: tokens)), node)
         } else if node.api == tabViewAPI {
             TabViewContainer(node: node, tokens: tokens)
+        } else if node.api == presentationAPI {
+            PresentedReceiver(node: node, tokens: tokens)
+        } else if node.api == presentationRootAPI {
+            PresentationRoot(node: node, tokens: tokens)
+        } else if node.api == presentationLayerAPI {
+            PresentationLayer(node: node, tokens: tokens)
         } else if node.api == tagAPI {
             TaggedView(node: node, tokens: tokens)
         } else if node.api == implicitTagAPI {

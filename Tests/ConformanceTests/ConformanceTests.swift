@@ -841,7 +841,18 @@ private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinc
     "TextField(\"a\", text: $s, axis: .vertical).lineLimit(-1_000_000_000)",
     "Slider(value: $v, in: -1e9...1e9)",
     "Stepper(\"s\", value: $n, in: 1_000_000_000...1_000_000_000, step: 1_000_000_000)",
-] + nestedPickers
+] + nestedPickers + extremePresentations
+
+private let extremePresentations: [String] = [
+    "Text(\"a\").sheet(isPresented: .constant(true)) { Text(\"b\").frame(width: 1e9, height: 1e9) }",
+    "Text(\"a\").popover(isPresented: .constant(true)) { Text(\"b\").frame(width: -1e9, height: 1e9) }",
+    String(repeating: "Text(\"a\").sheet(isPresented: .constant(true)) { ", count: maximumNavigationNesting) + "Text(\"deep\")"
+        + String(repeating: " }", count: maximumNavigationNesting),
+    "Text(\"a\").alert(\"t\", isPresented: .constant(true)) { ForEach(0..<500) { index in Button(\"b \\(index)\") { } } } message: { Text(String(repeating: \"long \", count: 2000)) }",
+    "Text(\"a\").confirmationDialog(String(repeating: \"title \", count: 2000), isPresented: .constant(true), titleVisibility: .visible) { ForEach(0..<500) { index in Button(\"b \\(index)\") { } } }",
+    "VStack { ForEach(0..<300) { index in Text(\"\\(index)\").sheet(isPresented: .constant(true)) { Text(\"s\") } } }",
+    "Text(\"a\").sheet(isPresented: .constant(true)) { NavigationStack { List(0..<500, id: \\.self) { index in NavigationLink(\"row \\(index)\") { Text(\"d\") } }.navigationTitle(String(repeating: \"t \", count: 400)) } }",
+]
 
 private let nestedPickers: [String] = ["radioGroup", "segmented", "menu", "inline", "automatic", "palette"].map { style in
     String(repeating: "Picker(\"p\", selection: $n) { Text(\"a\").tag(0); ", count: maximumNavigationNesting) + "Text(\"deep\").tag(1)"
@@ -999,6 +1010,11 @@ struct LiveWindowTests {
     @Test("Clicking a segment and a radio button of a Picker writes the tag of the row clicked")
     func clickingAPickerWritesTheTagOfTheRowClicked() async throws {
         try await checkPickerClicks()
+    }
+
+    @Test("Sheets, alerts, dialogs and popovers open inside the program, run their callbacks and leave the host window alone")
+    func presentationsOpenInsideTheProgram() async throws {
+        try await checkPresentationsInsideTheProgram()
     }
 
     @Test("A field cleared in the same batch as typing shows the cleared value")

@@ -100,7 +100,7 @@ SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds
 - **Two register banks.** Numbers go in a raw bank and heap references in a reference bank, so numeric code never touches reference counts.
 - **Single-threaded VM.** Reference counts are non-atomic, and long programs run in short slices instead of on other threads.
 - **Rejection over divergence.** A program the engine cannot match exactly gets a diagnostic. It never runs with different behavior.
-- **Programs never touch the host window.** On macOS SwiftUI's navigation, toolbars and search reach the window that hosts the view, so they stay out of the generated bindings and the engine draws its own contained navigation inside the program's bounds.
+- **Programs never touch the host window.** On macOS SwiftUI's navigation, toolbars and search reach the window that hosts the view, and sheets, alerts, dialogs and popovers block it, so they stay out of the generated bindings and the engine draws its own contained navigation and presentations inside the program's bounds.
 - **The host's library does the work.** String, number, formatting and array library calls run as one `library` instruction that calls the same Swift or Foundation function on the host, after checking Swift's preconditions, so results match `swiftc` and no input can trap the host.
 
 ## Not built yet

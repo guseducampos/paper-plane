@@ -159,6 +159,9 @@ extension Resolver {
         let isOwnMember = base.concreteType
             .flatMap { $0.hasPrefix(childViewTypePrefix) ? structNamed(String($0.dropFirst(childViewTypePrefix.count))) : nil }
             .map { hasMember(name, on: .structure($0)) } == true
+        if presentationModifierNames.contains(name), !isOwnMember {
+            return (try presentationModifier(receiver: base.expression, call: call, name: name, at: at), nil)
+        }
         if name == "tag", !isOwnMember {
             return (try taggedView(receiver: base.expression, call: call, at: at), nil)
         }
@@ -560,8 +563,6 @@ private let unavailableOnMacOSModifiers: [String: String] = [
     "fullScreenCover": "use .sheet(isPresented:) { }, which the engine draws inside the program's bounds",
 ]
 
-private let presentationAlternative = "the engine does not present sheets, alerts, dialogs or popovers yet; show the content in a NavigationLink destination or inline"
-
 private let gestureAlternative = "the engine supports onTapGesture and onLongPressGesture, and a Slider for dragging a value"
 
 let dateAlternative = "the engine has no Date yet, which a later round adds; pick a day or an hour with a Picker or a Stepper over numbers until then"
@@ -593,10 +594,6 @@ private let pendingModifierAlternatives: [String: String] = [
     "fileMover": fileAlternative,
     "photosPicker": photoAlternative,
     "inspector": "the engine has no inspector column; show the details in a sheet, or beside the content in an HStack",
-    "sheet": presentationAlternative,
-    "alert": presentationAlternative,
-    "confirmationDialog": presentationAlternative,
-    "popover": presentationAlternative,
 ]
 
 private let concreteTypesWithOwnMethods: Set<String> = ["Text", "Image"]

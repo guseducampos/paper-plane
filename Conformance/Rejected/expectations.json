@@ -1410,12 +1410,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "sheet-with-a-binding.swift",
-    "code": "unsupportedMember",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
     "file": "text-field-with-a-number-format.swift",
     "code": "unsupportedMember",
     "line": 7,
@@ -4920,24 +4914,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "alert-is-not-presented-yet.swift",
-    "code": "unsupportedMember",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "confirmation-dialog-is-not-presented-yet.swift",
-    "code": "unsupportedMember",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "popover-is-not-presented-yet.swift",
-    "code": "unsupportedMember",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
     "file": "list-style-inset-grouped-on-macos.swift",
     "code": "unsupportedMember",
     "line": 5,
@@ -5044,5 +5020,71 @@
     "code": "unsupportedMember",
     "line": 6,
     "swiftcAccepts": true
+  },
+  {
+    "file": "presentation-detents-in-a-sheet.swift",
+    "code": "unsupportedMember",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "interactive-dismiss-disabled-in-a-sheet.swift",
+    "code": "unsupportedMember",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "sheet-item-that-is-not-identifiable.swift",
+    "code": "unsupportedType",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "sheet-with-a-content-closure-and-a-label.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "alert-with-an-alert-value-is-deprecated.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "alert-with-an-error.swift",
+    "code": "unsupportedMember",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "alert-presenting-without-a-parameter.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "alert-with-a-binding-to-an-int.swift",
+    "code": "typeMismatch",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "popover-with-an-arrow-edge.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "confirmation-dialog-with-a-computed-title-visibility.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "sheet-dismissed-with-on-dismiss-on-a-popover.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
   }
 ]

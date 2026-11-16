@@ -194,6 +194,7 @@ final class Resolver {
     var resolvedDefaultValues: [Expr] = []
     var navigation: NavigationEnvironment?
     var selection: SelectionEnvironment?
+    var presentation: PresentationEnvironment?
     var nextPickerIdentity = 0
     var usesSelection = false
     var lexicalNavigationStacks = 0
@@ -226,6 +227,7 @@ final class Resolver {
         rejectRecursiveViewHelpers()
         finishNavigation()
         finishSelection()
+        finishPresentations(rootView: rootView)
         allFunctions += synthesizedEqualities
         rejectBindingsUsedAsValues(in: allFunctions)
         return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]))

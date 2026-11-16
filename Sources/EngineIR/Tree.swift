@@ -99,6 +99,7 @@ public enum Builtin {
     case uuidRandom
     case uuidString
     case uuidParse
+    case trapIfContainersNestTooDeeply
     case library(LibraryFunction)
 }
 

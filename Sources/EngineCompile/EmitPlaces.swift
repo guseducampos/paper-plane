@@ -354,7 +354,16 @@ extension FunctionEmitter {
             emitUUID(.parse, target.raw, operand(arguments[0]).ref)
         case .library(let function):
             emitLibrary(function, arguments, into: target)
+        case .trapIfContainersNestTooDeeply:
+            emitNestingCheck(operand(arguments[0]).raw)
         }
+    }
+
+    @inline(never)
+    private func emitNestingCheck(_ isTooDeep: Int) {
+        let isShallow = emitJump(.jumpIfFalse, isTooDeep)
+        emitOp(.trap, Int(TrapReason.containersNestedTooDeeply.rawValue))
+        patch(isShallow)
     }
 
     private func emitLibrary(_ function: LibraryFunction, _ arguments: [Expr], into target: Slots) {

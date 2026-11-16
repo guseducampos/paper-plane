@@ -59,5 +59,5 @@ To compare any behavior with `swiftc`, add a file and run the suite. Do not run 
 
 - `ConformanceTests.swift`: the harness. Programs live in `Conformance/` at the repo root.
 - `NavigationLiveTests.swift`: the live tests of a crowded navigation bar, of switching tabs, and of typing into the search field, which also checks that a program with tabs, a title, a search field and a pushed screen leaves the host window's title and toolbar empty.
-- `SelectionLiveTests.swift`: the live test that clicks a segment and a radio button of a `Picker` and checks the output SwiftUI semantics give.
+- `SelectionLiveTests.swift`: the live tests that click a segment and a radio button of a `Picker`, and that open and close a sheet, an alert, a confirmation dialog and a popover through their buttons and the dimmed layer, and check the output SwiftUI's documented semantics give, a sheet's state starting fresh, and the host window staying without a sheet, a child window, a title or a toolbar.
 - `UIPerformanceTests.swift`: the UI budgets and their check, the timing parser, a check that `dui` records the installed SDK, and tests of how the bridge shares unchanged subtrees, notifies and redraws.

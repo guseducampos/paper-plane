@@ -46,3 +46,340 @@ struct ContentView: View {
     #expect(trap.reason == TrapReason.containersNestedTooDeeply.message)
     #expect(pastLimit.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
+
+private let presentationLayerAPI = -32
+
+private func nodes(withAPI api: Int, in root: ViewNode) -> [ViewNode] {
+    var found: [ViewNode] = []
+    func visit(_ node: ViewNode) {
+        if node.api == api { found.append(node) }
+        for argument in node.arguments {
+            switch argument {
+            case .view(let child)?: visit(child)
+            case .views(let children)?: children.forEach(visit)
+            default: continue
+            }
+        }
+    }
+    visit(root)
+    return found
+}
+
+private func texts(in root: ViewNode) -> [String] {
+    var found: [String] = []
+    func visit(_ node: ViewNode) {
+        for argument in node.arguments {
+            switch argument {
+            case .string(let text)?: found.append(text)
+            case .int(let number)? where node.api == -1: found.append("\(number)")
+            case .view(let child)?: visit(child)
+            case .views(let children)?: children.forEach(visit)
+            default: continue
+            }
+        }
+    }
+    visit(root)
+    return found
+}
+
+private func action(labeled label: String, in root: ViewNode) -> Int? {
+    var found: Int?
+    func visit(_ node: ViewNode) {
+        let ownTexts = node.arguments.compactMap { argument -> String? in
+            switch argument {
+            case .string(let text)?: text
+            case .view(let child)? where child.api == -1: texts(in: child).joined()
+            default: nil
+            }
+        }
+        if node.api == navigationLinkViewAPI, texts(in: node).contains(label) {
+            found = node.action(1)
+        } else if ownTexts.contains(label), let id = node.arguments.compactMap({ argument -> Int? in
+            if case .action(let id)? = argument { return id }
+            return nil
+        }).first {
+            found = id
+        }
+        for argument in node.arguments {
+            switch argument {
+            case .view(let child)?: visit(child)
+            case .views(let children)?: children.forEach(visit)
+            default: continue
+            }
+        }
+    }
+    visit(root)
+    return found
+}
+
+private func layers(in root: ViewNode) -> [ViewNode] {
+    nodes(withAPI: presentationLayerAPI, in: root)
+}
+
+@MainActor
+private func press(_ label: String, in session: ProgramSession, after node: ViewNode) async throws -> ViewNode {
+    let id = try #require(action(labeled: label, in: node), "no button \(label)")
+    return try #require(rendered(await session.handle([.action(id)])))
+}
+
+@MainActor
+@Suite(.serialized)
+struct PresentationSessionTests {
+    @Test func aSheetBuildsItsContentOnlyWhilePresentedAndStartsFreshEachTime() async throws {
+        let session = try #require(selectionSession("""
+        struct Counter: View {
+            @Environment(\\.dismiss) private var dismiss
+            @State private var count = 0
+
+            var body: some View {
+                VStack {
+                    Text("Count \\(count)")
+                    Button("Add") { count += 1 }
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+
+        struct ContentView: View {
+            @State private var isShowing = false
+
+            var body: some View {
+                Button("Show") { isShowing = true }
+                    .sheet(isPresented: $isShowing) { Counter() }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        #expect(layers(in: node).isEmpty)
+        #expect(!texts(in: node).contains("Count "))
+        node = try await press("Show", in: session, after: node)
+        #expect(layers(in: node).count == 1)
+        node = try await press("Add", in: session, after: node)
+        node = try await press("Add", in: session, after: node)
+        #expect(texts(in: layers(in: node)[0]).contains("2"))
+        node = try await press("Done", in: session, after: node)
+        #expect(layers(in: node).isEmpty)
+        node = try await press("Show", in: session, after: node)
+        #expect(texts(in: layers(in: node)[0]).contains("0"))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func dismissPopsAPushedScreenInASheetBeforeItClosesTheSheet() async throws {
+        let session = try #require(selectionSession("""
+        struct Closer: View {
+            @Environment(\\.dismiss) private var dismiss
+            let name: String
+
+            var body: some View {
+                Button("Close \\(name)") { dismiss() }
+            }
+        }
+
+        struct ContentView: View {
+            @State private var isShowing = true
+
+            var body: some View {
+                Text("Main \\(isShowing)")
+                    .sheet(isPresented: $isShowing) {
+                        NavigationStack {
+                            VStack {
+                                Closer(name: "root")
+                                NavigationLink("Push") { Closer(name: "pushed") }
+                            }
+                        }
+                    }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        node = try await press("Push", in: session, after: node)
+        #expect(nodes(withAPI: navigationContainerViewAPI, in: node).first?.int(2) == 1)
+        node = try await press("Close pushed", in: session, after: node)
+        #expect(layers(in: node).count == 1)
+        #expect(nodes(withAPI: navigationContainerViewAPI, in: node).first?.int(2) == 0)
+        node = try await press("Close root", in: session, after: node)
+        #expect(layers(in: node).isEmpty)
+        #expect(texts(in: node).contains("false"))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aSheetPresentedFromASheetClosesOnItsOwn() async throws {
+        let session = try #require(selectionSession("""
+        struct Inner: View {
+            @Environment(\\.dismiss) private var dismiss
+
+            var body: some View {
+                Button("Close inner") { dismiss() }
+            }
+        }
+
+        struct Outer: View {
+            @State private var showsInner = false
+
+            var body: some View {
+                Button("Open inner") { showsInner = true }
+                    .sheet(isPresented: $showsInner) { Inner() }
+            }
+        }
+
+        struct ContentView: View {
+            @State private var showsOuter = true
+
+            var body: some View {
+                Text("Main")
+                    .sheet(isPresented: $showsOuter) { Outer() }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        #expect(layers(in: node).count == 1)
+        node = try await press("Open inner", in: session, after: node)
+        let opened = layers(in: node)
+        #expect(opened.map { $0.int(1) } == [0, 1], "levels \(opened.map { $0.int(1) })")
+        node = try await press("Close inner", in: session, after: node)
+        #expect(layers(in: node).count == 1)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func anItemSheetFollowsItsItemAndClosesByClearingIt() async throws {
+        let session = try #require(selectionSession("""
+        struct Photo: Identifiable {
+            let id: Int
+            let name: String
+        }
+
+        struct Detail: View {
+            let photo: Photo
+            @State private var likes = 0
+
+            var body: some View {
+                VStack {
+                    Text("\\(photo.name) \\(likes)")
+                    Button("Like") { likes += 1 }
+                }
+            }
+        }
+
+        struct ContentView: View {
+            @State private var selected: Photo?
+
+            var body: some View {
+                VStack {
+                    Button("First") { selected = Photo(id: 1, name: "first") }
+                    Button("Second") { selected = Photo(id: 2, name: "second") }
+                    Button("Clear") { selected = nil }
+                }
+                .sheet(item: $selected) { photo in
+                    VStack {
+                        Detail(photo: photo)
+                        Button("Second") { selected = Photo(id: 2, name: "second") }
+                    }
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        node = try await press("First", in: session, after: node)
+        node = try await press("Like", in: session, after: node)
+        #expect(texts(in: layers(in: node)[0]).contains(" "))
+        #expect(texts(in: layers(in: node)[0]).contains("first"))
+        let liked = texts(in: layers(in: node)[0])
+        #expect(liked.contains("1"))
+        let second = try #require(action(labeled: "Second", in: layers(in: node)[0]))
+        node = try #require(rendered(await session.handle([.action(second)])))
+        let switched = texts(in: layers(in: node)[0])
+        #expect(switched.contains("second"))
+        #expect(switched.contains("0"))
+        let close = try #require(layers(in: node).first).action(3)
+        node = try #require(rendered(await session.handle([.action(close)])))
+        #expect(layers(in: node).isEmpty)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func anAlertActionRunsBeforeTheAlertCloses() async throws {
+        let session = try #require(selectionSession("""
+        struct ContentView: View {
+            @State private var isAsking = true
+            @State private var answer = "none"
+
+            var body: some View {
+                Text("Answer \\(answer)")
+                    .alert("Delete?", isPresented: $isAsking) {
+                        Button("Delete", role: .destructive) {
+                            answer = "deleted while \\(isAsking)"
+                            print(answer)
+                        }
+                        Button("Cancel", role: .cancel) { }
+                    } message: {
+                        Text("This cannot be undone.")
+                    }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        let layer = try #require(layers(in: node).first)
+        #expect(layer.int(0) == 1)
+        #expect(texts(in: layer).contains("This cannot be undone."))
+        #expect(layer.bool(7) == true)
+        let delete = try #require(action(labeled: "Delete", in: layer))
+        node = try #require(rendered(await session.handle([.action(delete), .action(layer.action(3))])))
+        #expect(layers(in: node).isEmpty)
+        #expect(session.takeOutput() == "deleted while true\n")
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func onlyTheFirstOfTwoSheetsPresentedAtOnceIsBuilt() async throws {
+        let session = try #require(selectionSession("""
+        struct ContentView: View {
+            @State private var first = true
+            @State private var second = true
+
+            var body: some View {
+                VStack {
+                    Text("A").sheet(isPresented: $first) { Text("First sheet") }
+                    Text("B").sheet(isPresented: $second) { Text("Second sheet") }
+                }
+            }
+        }
+        """))
+        let node = try #require(rendered(session.outcome))
+        let shown = layers(in: node)
+        #expect(shown.count == 1)
+        #expect(texts(in: shown[0]).contains("First sheet"))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func sheetsPresentedFromSheetsStopAtTheLimit() async throws {
+        let program = """
+        struct Nest: View {
+            let depth: Int
+            @State private var isShowing = true
+
+            var body: some View {
+                Text("Level \\(depth)")
+                    .sheet(isPresented: $isShowing) {
+                        if depth > 0 {
+                            Nest(depth: depth - 1)
+                        } else {
+                            Text("deep")
+                        }
+                    }
+            }
+        }
+
+        struct ContentView: View {
+            var body: some View { Nest(depth: DEPTH) }
+        }
+        """
+        let atLimit = try #require(selectionSession(program.replacingOccurrences(of: "DEPTH", with: "\(maximumCostlyContainerNesting - 1)")))
+        #expect(rendered(atLimit.outcome).map { layers(in: $0).count } == maximumCostlyContainerNesting)
+        #expect(atLimit.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+        let pastLimit = try #require(selectionSession(program.replacingOccurrences(of: "DEPTH", with: "\(maximumCostlyContainerNesting)")))
+        guard case .trapped(let trap) = pastLimit.outcome else {
+            Issue.record("expected the nesting limit to trap")
+            return
+        }
+        #expect(trap.reason == TrapReason.containersNestedTooDeeply.message)
+        #expect(pastLimit.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+}

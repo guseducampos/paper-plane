@@ -59,7 +59,7 @@ A mutating access to a box or global that can run user code sets an access flag,
 
 ### Library calls
 
-A `.library` builtin evaluates its arguments in order into one window of consecutive raw and reference registers and emits one `library` instruction with an `extended` word. A call that changes an array in place, such as `swapAt` or `append(contentsOf:)`, prepares the array as a place first, as `append` does, and passes its slot under the place's access. `Array(repeating:count:)` adds the element's raw and reference strides as constants, so the VM can copy any element type. `+` on arrays is a concatenation, and `+=` appends in place. `Substring` and `Character` compare and describe as strings.
+A `trapIfContainersNestTooDeeply` builtin, which the resolver emits before a presentation builds its content, jumps over a `trap` with `containersNestedTooDeeply` when its argument is false, so a chain of presentations stops at the same limit as nested containers. A `.library` builtin evaluates its arguments in order into one window of consecutive raw and reference registers and emits one `library` instruction with an `extended` word. A call that changes an array in place, such as `swapAt` or `append(contentsOf:)`, prepares the array as a place first, as `append` does, and passes its slot under the place's access. `Array(repeating:count:)` adds the element's raw and reference strides as constants, so the VM can copy any element type. `+` on arrays is a concatenation, and `+=` appends in place. `Substring` and `Character` compare and describe as strings.
 
 ### View rows
 

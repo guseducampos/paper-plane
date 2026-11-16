@@ -67,6 +67,10 @@ public final class LiveProgram {
         live.windowHasToolbar
     }
 
+    public var windowHasSheetOrChild: Bool {
+        live.windowHasSheetOrChild
+    }
+
     public var firstFrame: Duration {
         build + live.firstDraw
     }
