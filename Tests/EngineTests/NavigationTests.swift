@@ -149,6 +149,7 @@ struct ContentView: View {
     #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
+extension OneAtATimeOnTheMainActor {
 @MainActor
 @Suite(.serialized)
 struct NavigationSessionTests {
@@ -322,4 +323,5 @@ struct NavigationSessionTests {
         #expect(shown == ["int ", "square ", "string seven", "topic about", "uuid E621E1F8-C36C-495A-93FC-0C247A3E6E5F"].sorted())
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
+}
 }

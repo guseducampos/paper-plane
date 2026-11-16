@@ -1261,9 +1261,53 @@ private func node(
     return ViewNode(api: index, arguments: (entry.isInitializer || entry.isStaticMember ? [] : [.view(receiver)]) + parameters)
 }
 
+struct SweepRecord {
+    private static let sources = ["Sources/EngineSwiftUI", "Sources/EngineVM", "Sources/EngineBytecode", "Sources/BindingGenerator", "Tests/ConformanceTests/ConformanceTests.swift"]
+    private let marker: URL
+
+    init(sdk: String) {
+        var hash = SHA256()
+        hash.update(data: Data("\(sdk)\n\(ProcessInfo.processInfo.operatingSystemVersionString)\n".utf8))
+        for path in Self.swiftFiles() {
+            hash.update(data: Data(path.utf8))
+            hash.update(data: (try? Data(contentsOf: ConformanceLayout.repositoryRoot.appending(path: path))) ?? Data())
+        }
+        let name = hash.finalize().map { String(format: "%02x", $0) }.joined()
+        marker = NativeCompiler.cacheRoot.appending(path: "sweep-passed-\(name)")
+    }
+
+    private static func swiftFiles() -> [String] {
+        sources.flatMap { source -> [String] in
+            guard !source.hasSuffix(".swift") else { return [source] }
+            let directory = ConformanceLayout.repositoryRoot.appending(path: source)
+            let found = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []
+            return found.filter { $0.pathExtension == "swift" }.map { source + String($0.path.dropFirst(directory.path.count)) }
+        }.sorted()
+    }
+
+    var hasPassedForTheseSources: Bool {
+        ProcessInfo.processInfo.environment["DUI_FULL_SWEEP"] == nil && FileManager.default.fileExists(atPath: marker.path)
+    }
+
+    func markPassed() {
+        try? FileManager.default.createDirectory(at: NativeCompiler.cacheRoot, withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: marker.path, contents: Data())
+    }
+}
+
 @MainActor
 @Test("Every generated API with a number survives extreme values")
 func everyGeneratedAPISurvivesExtremeNumbers() throws {
+    let record = SweepRecord(sdk: try xcrunSDKPath())
+    guard !record.hasPassedForTheseSources else { return }
+    if try sweepDrawsEveryAPIWithExtremeNumbers() {
+        record.markPassed()
+    }
+}
+
+@MainActor
+private func sweepDrawsEveryAPIWithExtremeNumbers() throws -> Bool {
+    var everythingDrew = true
     var remainingDraws = maximumSweepDraws
     let sdk = try xcrunSDKPath()
     var reader = InterfaceReader()
@@ -1371,7 +1415,7 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
                 let cost = isSampled ? drawsPerValue : isChart ? drawsPerChartNumber : drawsPerNumberStyle * styles.count
                 guard remainingDraws >= cost else {
                     Issue.record("the sweep ran out of draws at \(entry.owner).\(entry.name)")
-                    return
+                    return false
                 }
                 remainingDraws -= cost
                 if isSampled {
@@ -1379,6 +1423,7 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
                         let swept = try drawable(node(index, entry, label: label, replacing: position, with: value), entry)
                         let image = snapshotPNG(of: InterpretedView(node: swept), inFixedSize: CGSize(width: 100, height: 100))
                         #expect(image != nil, "\(entry.owner).\(entry.name) drew nothing")
+                        everythingDrew = everythingDrew && image != nil
                     }
                     continue
                 }
@@ -1390,6 +1435,7 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
                         _ = snapshotPNG(of: InterpretedView(node: swept))
                         let image = snapshotPNG(of: InterpretedView(node: swept), inFixedSize: CGSize(width: 400, height: 400))
                         #expect(image != nil, "\(entry.owner).\(entry.name) drew nothing")
+                        everythingDrew = everythingDrew && image != nil
                     }
                     continue
                 }
@@ -1401,11 +1447,13 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
                         let alone = snapshotPNG(of: InterpretedView(node: swept), inFixedSize: fixedSize)
                         let inGrid = snapshotPNG(of: InterpretedView(node: grid(swept)), inFixedSize: fixedSize)
                         #expect(alone != nil && inGrid != nil, "\(entry.owner).\(entry.name) drew nothing")
+                        everythingDrew = everythingDrew && alone != nil && inGrid != nil
                     }
                 }
             }
         }
     }
+    return everythingDrew
 }
 
 private struct CarrierMissing: Error {}

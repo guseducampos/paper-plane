@@ -122,6 +122,7 @@ private func press(_ label: String, in session: ProgramSession, after node: View
     return try #require(rendered(await session.handle([.action(id)])))
 }
 
+extension OneAtATimeOnTheMainActor {
 @MainActor
 @Suite(.serialized)
 struct PresentationSessionTests {
@@ -383,9 +384,11 @@ struct PresentationSessionTests {
         #expect(pastLimit.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 }
+}
 
 private let tagAPI = -28
 
+extension OneAtATimeOnTheMainActor {
 @MainActor
 @Suite(.serialized)
 struct SelectionSessionTests {
@@ -427,7 +430,9 @@ struct SelectionSessionTests {
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 }
+}
 
+extension OneAtATimeOnTheMainActor {
 @MainActor
 @Suite(.serialized)
 struct SplitViewSessionTests {
@@ -510,7 +515,9 @@ struct SplitViewSessionTests {
         #expect(pastLimit.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 }
+}
 
+extension OneAtATimeOnTheMainActor {
 @MainActor
 @Suite(.serialized)
 struct NavigationPathSessionTests {
@@ -555,7 +562,9 @@ struct NavigationPathSessionTests {
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 }
+}
 
+extension OneAtATimeOnTheMainActor {
 @MainActor
 @Suite(.serialized)
 struct PresentedControlTests {
@@ -609,4 +618,5 @@ struct PresentedControlTests {
         #expect(nodes(withAPI: tagAPI, in: node).map { $0.bool(2) } == [false, true])
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
+}
 }

@@ -1119,6 +1119,10 @@ private func renderedView(_ outcome: ViewOutcome) -> ViewNode? {
     return nil
 }
 
+@Suite(.serialized)
+enum OneAtATimeOnTheMainActor {}
+
+extension OneAtATimeOnTheMainActor {
 @MainActor
 @Suite(.serialized)
 struct MainThreadTests {
@@ -1337,6 +1341,7 @@ struct MainThreadTests {
         #expect(running.takeOutput() == "render\n")
         #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
+}
 }
 
 @MainActor
