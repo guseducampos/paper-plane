@@ -28,7 +28,7 @@ struct NavigationBarContent: Equatable {
     }
 
     private mutating func scan(_ node: ViewNode) {
-        guard node.api != navigationContainerAPI, node.api != tabViewAPI else { return }
+        guard node.api != navigationContainerAPI, node.api != tabViewAPI, node.api != splitViewAPI else { return }
         if node.api == navigationTitleAPI {
             if node.int(1) == 1 {
                 subtitle = subtitle ?? node.view(2)

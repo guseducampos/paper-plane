@@ -63,7 +63,13 @@ extension Resolver {
             return (try navigationStack(call, at: at), name)
         }
         if name == "NavigationLink" {
+            if let selectionRow = try splitColumnLink(call, at: at) {
+                return (selectionRow, name)
+            }
             return (try navigationLink(call, at: at), name)
+        }
+        if name == "NavigationSplitView" {
+            return (try navigationSplitView(call, at: at), name)
         }
         if name == "Picker" {
             return (try picker(call, at: at), name)
@@ -554,7 +560,6 @@ private let pendingViewAlternatives: [String: String] = [
 
 private let navigationViewAlternatives: [String: String] = [
     "NavigationView": "NavigationView is deprecated; use NavigationStack",
-    "NavigationSplitView": "use NavigationStack with NavigationLink",
 ]
 
 private let unavailableOnMacOSModifiers: [String: String] = [

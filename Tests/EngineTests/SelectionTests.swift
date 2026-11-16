@@ -427,3 +427,86 @@ struct SelectionSessionTests {
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 }
+
+@MainActor
+@Suite(.serialized)
+struct SplitViewSessionTests {
+    @Test func aSidebarRowSelectsWhatTheDetailShows() async throws {
+        let session = try #require(selectionSession("""
+        struct User: Identifiable, Hashable {
+            let id: Int
+            let name: String
+        }
+
+        struct ContentView: View {
+            @State private var selected: User?
+            @State private var noteID: Int?
+            let users = [User(id: 1, name: "Ann"), User(id: 2, name: "Bea")]
+
+            var body: some View {
+                NavigationSplitView {
+                    List(users, selection: $selected) { user in
+                        NavigationLink(value: user) { Text(user.name) }
+                    }
+                    .navigationTitle("Users")
+                } content: {
+                    List(selection: $noteID) {
+                        Text("Note one").tag(1)
+                    }
+                } detail: {
+                    if let selected {
+                        NavigationStack {
+                            NavigationLink("More about \\(selected.name)") { Text("Details") }
+                        }
+                    } else {
+                        Text("Select a user")
+                    }
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        #expect(texts(in: node).contains("Select a user"))
+        let rows = nodes(withAPI: tagAPI, in: node)
+        #expect(rows.count == 3)
+        node = try #require(rendered(await session.handle([.action(rows[1].action(3))])))
+        #expect(nodes(withAPI: tagAPI, in: node).map { $0.bool(2) } == [false, true, false])
+        #expect(!texts(in: node).contains("Select a user"))
+        #expect(nodes(withAPI: navigationContainerViewAPI, in: node).count == 1)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func splitViewsNestedThroughChildViewsStopAtTheLimit() throws {
+        let program = """
+        struct Nest: View {
+            let depth: Int
+
+            var body: some View {
+                NavigationSplitView {
+                    Text("Sidebar")
+                } detail: {
+                    if depth > 0 {
+                        Nest(depth: depth - 1)
+                    } else {
+                        Text("deep")
+                    }
+                }
+            }
+        }
+
+        struct ContentView: View {
+            var body: some View { Nest(depth: DEPTH) }
+        }
+        """
+        let atLimit = try #require(selectionSession(program.replacingOccurrences(of: "DEPTH", with: "\(maximumCostlyContainerNesting - 1)")))
+        #expect(rendered(atLimit.outcome) != nil)
+        #expect(atLimit.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+        let pastLimit = try #require(selectionSession(program.replacingOccurrences(of: "DEPTH", with: "\(maximumCostlyContainerNesting)")))
+        guard case .trapped(let trap) = pastLimit.outcome else {
+            Issue.record("expected the nesting limit to trap")
+            return
+        }
+        #expect(trap.reason == TrapReason.containersNestedTooDeeply.message)
+        #expect(pastLimit.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+}

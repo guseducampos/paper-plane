@@ -195,6 +195,7 @@ final class Resolver {
     var navigation: NavigationEnvironment?
     var selection: SelectionEnvironment?
     var presentation: PresentationEnvironment?
+    var splitColumnContext: SplitColumnContext?
     var nextPickerIdentity = 0
     var usesSelection = false
     var lexicalNavigationStacks = 0

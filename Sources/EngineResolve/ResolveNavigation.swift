@@ -175,9 +175,11 @@ extension Resolver {
         let navigation = navigationEnvironment
         viewDepth += 1
         lexicalNavigationStacks += 1
+        let column = enterStackInsideASplitColumn()
         defer {
             viewDepth -= 1
             lexicalNavigationStacks -= 1
+            splitColumnContext = column
         }
         guard viewDepth <= maximumViewDepth else {
             throw failure(.unsupportedSyntax, at: at, item: "view expression is nested too deeply")

@@ -46,7 +46,7 @@ final class SelectionEnvironment {
     }
 }
 
-let selectionValueTypes = "an Int, a Double, a String, a Bool, a UUID, an enum without payloads, or an optional of one of them"
+let selectionValueTypes = "an Int, a Double, a String, a Bool, a UUID, an enum, a struct that declares Hashable without its own ==, or an optional of one of them"
 private let pickerAlternative = "write Picker(\"Title\", selection: $value) { Text(\"A\").tag(0) } or Picker(selection: $value) { ... } label: { Text(\"Title\") }"
 private let inactiveOwner = -1
 
@@ -77,14 +77,23 @@ extension Resolver {
         switch solver.shallow(type) {
         case .int, .double, .string, .bool, .uuid:
             return true
+        case .enumeration(let enumeration) where !enumeration.hasPayloads:
+            return true
         case .enumeration(let enumeration):
-            return !enumeration.hasPayloads
+            return isSynthesizedHashable(.enumeration(enumeration), identity: ObjectIdentifier(enumeration))
+        case .structure(let structure):
+            return isSynthesizedHashable(.structure(structure), identity: ObjectIdentifier(structure))
         case .optional(let wrapped):
             if case .optional = solver.shallow(wrapped) { return false }
             return isSelectionValue(wrapped)
         default:
             return false
         }
+    }
+
+    private func isSynthesizedHashable(_ type: TypeRef, identity: ObjectIdentifier) -> Bool {
+        guard equatableDeclarations[identity]?.requiresHashable == true, customOperator("==", on: type) == nil else { return false }
+        return equalityProblem(of: type, operatorName: "==") == nil
     }
 
     func selectionContext(for type: TypeRef) -> SelectionContext {
@@ -218,7 +227,12 @@ extension Resolver {
         guard viewDepth <= maximumViewDepth else {
             throw failure(.unsupportedSyntax, at: at, item: "view expression is nested too deeply")
         }
-        let list = try selectionContainer(binding: binding, valueType: valueType, wrapsOptional: true, at: at) { bound in
+        let list = try withSelectionListType(valueType) { try selectionListContainer(call, binding: binding, valueType: valueType, overData: overData, alternative: alternative, at: at) }
+        return list
+    }
+
+    private func selectionListContainer(_ call: FunctionCallExprSyntax, binding: Expr, valueType: TypeRef, overData: Bool, alternative: String, at: Int32) throws -> Expr {
+        try selectionContainer(binding: binding, valueType: valueType, wrapsOptional: true, at: at) { bound in
             let rows: Expr
             if overData {
                 rows = childrenList([try self.forEachView(call, name: "List", ignoring: "selection", at: at)], at: at)
@@ -235,7 +249,6 @@ extension Resolver {
             let node = Expr(.view(api: selectionListAPI, arguments: [rows, clear, self.selectionInteger(self.nextPickerIdentity, at)]), type: .view, position: at)
             return self.insideList(node, at: at)
         }
-        return list
     }
 
     func selectionContainer(binding: Expr, valueType: TypeRef, wrapsOptional: Bool = false, at: Int32, build: (Variable) throws -> Expr) throws -> Expr {
@@ -323,6 +336,7 @@ extension Resolver {
     }
 
     private func isTagValue(_ type: TypeRef) -> Bool {
+        if isSelectionValue(type) { return true }
         switch solver.shallow(type) {
         case .structure(let structure):
             return equatableDeclarations[ObjectIdentifier(structure)]?.requiresHashable == true

@@ -105,7 +105,16 @@ struct TaggedView: View {
 
     var body: some View {
         if node.isActiveTag {
-            renderView(node.view(0), tokens).tag(EngineTag(action: node.action(3)), includeOptional: false)
+            subject.tag(EngineTag(action: node.action(3)), includeOptional: false)
+        } else {
+            subject
+        }
+    }
+
+    @ViewBuilder
+    private var subject: some View {
+        if case .views(let views)? = node.argumentValue(0) {
+            ChildViews(nodes: views, tokens: tokens)
         } else {
             renderView(node.view(0), tokens)
         }
@@ -160,5 +169,48 @@ struct SelectionListContainer: View {
             ChildViews(nodes: node.views(0), tokens: tokens)
         }
         tokens.decorate(AnyView(list), ControlIdentity(isAction: false, id: node.int(2) ?? 0))
+    }
+}
+
+let splitViewAPI = -35
+let splitSidebarWidth: CGFloat = 200
+let splitContentWidth: CGFloat = 240
+
+struct SplitViewContainer: View {
+    let node: ViewNode
+    let tokens: RenderContext
+
+    var body: some View {
+        HStack(spacing: 0) {
+            SplitColumn(views: node.views(0), tokens: tokens)
+                .frame(width: splitSidebarWidth)
+            Divider()
+            if case .views(let content)? = node.argumentValue(1) {
+                SplitColumn(views: content, tokens: tokens)
+                    .frame(width: splitContentWidth)
+                Divider()
+            }
+            SplitColumn(views: node.views(2), tokens: tokens)
+                .frame(minWidth: 0, maxWidth: .infinity)
+        }
+    }
+}
+
+struct SplitColumn: View {
+    let views: [ViewNode]
+    let tokens: RenderContext
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if tokens.showsNavigationBars, !holdsItsOwnStack {
+                NavigationBar(content: NavigationBarContent(scanning: views), isPushed: false, back: -1, tokens: tokens)
+            }
+            ChildViews(nodes: views, tokens: tokens)
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+        }
+    }
+
+    private var holdsItsOwnStack: Bool {
+        views.count == 1 && views.first?.api == navigationContainerAPI
     }
 }

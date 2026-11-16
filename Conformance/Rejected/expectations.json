@@ -4758,12 +4758,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "navigation-split-view.swift",
-    "code": "unsupportedType",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
     "file": "navigation-stack-with-several-root-views.swift",
     "code": "unsupportedSyntax",
     "line": 7,
@@ -4918,12 +4912,6 @@
     "code": "typeMismatch",
     "line": 7,
     "swiftcAccepts": false
-  },
-  {
-    "file": "picker-selection-of-a-struct.swift",
-    "code": "unsupportedType",
-    "line": 10,
-    "swiftcAccepts": true
   },
   {
     "file": "picker-selection-of-a-double-optional.swift",
@@ -5082,9 +5070,33 @@
     "swiftcAccepts": true
   },
   {
-    "file": "tab-view-selection-of-a-struct.swift",
+    "file": "navigation-split-view-with-column-visibility.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-split-view-link-without-a-selection.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-split-view-link-of-another-type.swift",
+    "code": "typeMismatch",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-split-view-style.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "picker-selection-of-a-struct-with-its-own-equality.swift",
     "code": "unsupportedType",
-    "line": 10,
+    "line": 18,
     "swiftcAccepts": true
   }
 ]

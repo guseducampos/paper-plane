@@ -1,9 +1,12 @@
 import SwiftUI
 
 struct ContentView: View {
+
     var body: some View {
         NavigationSplitView {
-            Text("Sidebar")
+            List {
+                NavigationLink("Open") { Text("Detail") }
+            }
         } detail: {
             Text("Detail")
         }

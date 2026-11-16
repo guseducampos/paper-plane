@@ -2,6 +2,14 @@ import SwiftUI
 
 struct Choice: Hashable {
     let number: Int
+
+    static func == (lhs: Choice, rhs: Choice) -> Bool {
+        lhs.number % 2 == rhs.number % 2
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(number % 2)
+    }
 }
 
 struct ContentView: View {

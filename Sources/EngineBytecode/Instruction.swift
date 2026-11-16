@@ -212,7 +212,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .infiniteRandomRange: "There is no uniform distribution on an infinite range"
         case .removeTooMany: "Can't remove more items from a collection than it contains"
         case .zeroStride: "Stride size must not be zero"
-        case .containersNestedTooDeeply: "navigation stacks, tab views, pickers or presentations are nested more than \(maximumCostlyContainerNesting) deep"
+        case .containersNestedTooDeeply: "navigation stacks, split views, tab views, pickers or presentations are nested more than \(maximumCostlyContainerNesting) deep"
         }
     }
 }
