@@ -3,6 +3,7 @@ import EngineIR
 import SwiftSyntax
 
 let taskModifierAPI = -42
+let refreshableAPI = -43
 let taskHandleName = "Task"
 private let taskAlternative = "start async work with .task { } on a view, or Task { } in an action"
 private let offMainActorAlternative = "declare the async function inside the view, or mark it @MainActor, so it runs on the main actor as the engine runs it"
@@ -304,6 +305,23 @@ extension Resolver {
         pendingClosureEffects = ClosureEffects(isAsync: true, isThrowing: false)
         let action = try closure(closureSyntax, expected: .function(parameters: [], result: .void))
         return Expr(.view(api: taskModifierAPI, arguments: [receiver, action, key]), type: .view, position: at)
+    }
+
+    func refreshableModifier(receiver: Expr, call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
+        var closureSyntax = call.trailingClosure
+        for argument in call.arguments {
+            guard argument.label?.text == "action", closureSyntax == nil, let written = argument.expression.as(ClosureExprSyntax.self) else {
+                throw failure(.unsupportedSyntax, at: position(of: argument), item: "refreshable argument \(argument.label?.text ?? "_")", alternative: "write .refreshable { await load() }")
+            }
+            closureSyntax = written
+        }
+        guard let closureSyntax, call.additionalTrailingClosures.isEmpty else {
+            throw failure(.unsupportedSyntax, at: at, item: "refreshable without a closure", alternative: "write .refreshable { await load() }")
+        }
+        usesTasks = true
+        pendingClosureEffects = ClosureEffects(isAsync: true, isThrowing: false)
+        let action = try closure(closureSyntax, expected: .function(parameters: [], result: .void))
+        return Expr(.view(api: refreshableAPI, arguments: [receiver, action]), type: .view, position: at)
     }
 
     private func taskKey(_ syntax: ExprSyntax, at: Int32) throws -> Expr {

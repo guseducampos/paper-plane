@@ -1,4 +1,5 @@
 import Engine
+import EngineDiagnostics
 import Testing
 
 private func diagnostics(_ body: String, platform: TargetPlatform) -> [Diagnostic] {
@@ -62,10 +63,54 @@ private func compiles(_ body: String, platform: TargetPlatform) -> Bool {
     #expect(found.first?.item.contains("unavailable on macOS") == true)
 }
 
-@Test func aModifierOnlyIOSHasIsNotYetSupportedOnIOS() {
+@Test func statusBarHiddenIsRejectedOnIOSBecauseItReachesTheHost() {
     let found = diagnostics("Text(\"Hi\").statusBarHidden()", platform: .iOS)
     #expect(found.first?.code == .unsupportedMember)
-    #expect(found.first?.item.contains("not yet supported on iOS") == true)
+    #expect(found.first?.item.contains("outside the program's bounds") == true)
+}
+
+@Test func theIOSOnlyAPIsPrototypesUseCompileForIOS() {
+    let programs = [
+        "List { Text(\"a\") }.listStyle(.insetGrouped)",
+        "List { Text(\"a\") }.listStyle(.grouped)",
+        "Picker(\"P\", selection: $choice) { Text(\"A\").tag(0) }.pickerStyle(.wheel)",
+        "NavigationStack { Form { Picker(\"P\", selection: $choice) { Text(\"A\").tag(0) }.pickerStyle(.navigationLink) } }",
+        "TextField(\"N\", text: .constant(\"\")).keyboardType(.decimalPad).textContentType(.givenName).textInputAutocapitalization(.never)",
+        "NavigationStack { List { Text(\"a\") }.toolbar { EditButton() } }",
+        "List { Text(\"a\") }.listRowSpacing(4).listSectionSpacing(.compact)",
+        "List { Text(\"a\") }.refreshable { flag.toggle() }",
+        "Text(\"a\").background(Color(.systemGroupedBackground)).foregroundStyle(Color(uiColor: .secondaryLabel))",
+        "ContentUnavailableView { Label(\"None\", systemImage: \"tray\") } description: { Text(\"Add one\") }",
+        "List { Section(header: Text(\"H\"), footer: Text(\"F\")) { Text(\"a\") } }",
+    ]
+    for program in programs {
+        #expect(diagnostics(program, platform: .iOS).isEmpty, "\(program): \(diagnostics(program, platform: .iOS))")
+        #expect(diagnostics(program, platform: .macOS).first.map { [.unavailableOnPlatform, .unsupportedMember].contains($0.code) } != false, "\(program) on macOS")
+    }
+}
+
+@Test func theIOSAPIsLeftOutHaveDiagnostics() {
+    let rejected: [(String, DiagnosticCode, String)] = [
+        ("TextField(\"N\", text: .constant(\"\")).textContentType(.password)", .unsupportedMember, "marks a secret"),
+        ("TextField(\"N\", text: .constant(\"\")).textContentType(.oneTimeCode)", .unsupportedMember, "marks a secret"),
+        ("List { Text(\"a\") }.environment(\\.editMode, .constant(.active))", .unsupportedMember, "editMode"),
+        ("ContentUnavailableView(\"None\", systemImage: \"tray\")", .unsupportedMember, "title and an image"),
+        ("Text(\"a\").foregroundStyle(Color(uiColor: .systemPurpleish))", .unsupportedMember, "UIKit color"),
+        ("NavigationStack { Text(\"a\").navigationDestination(isPresented: $flag) { Text(\"b\") } }", .unsupportedMember, "navigationDestination(isPresented:)"),
+        ("Text(\"a\").sheet(isPresented: $flag) { Text(\"b\").presentationDetents([.medium]) }", .unsupportedMember, "does not bridge yet"),
+        ("Button(\"a\") { flag.toggle() }.sensoryFeedback(.success, trigger: flag)", .unsupportedMember, "sensoryFeedback"),
+        ("List { Text(\"a\").listRowBackground(Color.yellow) }", .unsupportedMember, "listRowBackground"),
+        ("Text(\"a\").lineLimit(2...4)", .unsupportedType, "range"),
+        ("NavigationStack { Text(\"a\").toolbar { ToolbarItem(placement: .navigationBarLeading) { Text(\"b\") } } }", .unsupportedMember, "navigationBarLeading"),
+        ("NavigationStack { Text(\"a\").navigationBarItems(trailing: Text(\"b\")) }", .unsupportedMember, "deprecated"),
+    ]
+    for (program, code, text) in rejected {
+        let found = diagnostics(program, platform: .iOS)
+        #expect(found.first?.code == code, "\(program): \(found)")
+        #expect(found.first.map { $0.item.contains(text) } == true, "\(program): \(found)")
+    }
+    let refreshable = diagnostics("List { Text(\"a\") }.refreshable { flag.toggle() }", platform: .macOS)
+    #expect(refreshable.first?.code == .unsupportedMember)
 }
 
 @Test func theHandWrittenMacOSRejectionsAreUnavailableOnMacOS() {

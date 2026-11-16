@@ -153,5 +153,78 @@
   {
     "file": "Conformance/iOS/Rendered/navigation-large-and-inline-titles.swift",
     "steps": []
+  },
+  {
+    "file": "Conformance/iOS/Rendered/list-styles-inset-grouped-and-grouped.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/iOS/Rendered/list-styles-plain-and-sidebar.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/iOS/Rendered/picker-styles-on-a-phone.swift",
+    "steps": [
+      {
+        "element": "Large"
+      },
+      {
+        "element": "Flavor list"
+      },
+      {
+        "element": "Berry"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Rendered/picker-wheel.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/iOS/Rendered/system-colors-through-each-api.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/iOS/Rendered/content-unavailable-and-list-layout.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/iOS/Interactive/text-input-traits.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "a@b.c"
+      },
+      {
+        "type": 1,
+        "text": "12345"
+      },
+      {
+        "type": 2,
+        "text": "ada lovelace"
+      },
+      {
+        "submit": 2
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/edit-button-and-swipe-to-delete.swift",
+    "steps": [
+      {
+        "element": "Edit"
+      },
+      {
+        "element": "Done"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/refreshable-list.swift",
+    "steps": [
+      {
+        "element": "Add"
+      }
+    ]
   }
 ]

@@ -2,6 +2,18 @@ import EngineVM
 import SwiftUI
 
 let taskModifierAPI = -42
+let refreshableAPI = -43
+
+struct RefreshableModifier: View {
+    let node: ViewNode
+    let tokens: RenderContext
+
+    var body: some View {
+        let action = node.action(1)
+        let start = tokens.startTask
+        renderView(node.view(0), tokens).refreshable { await start(action) }
+    }
+}
 
 struct TaskModifier: View {
     let node: ViewNode

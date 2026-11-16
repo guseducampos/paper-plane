@@ -38,6 +38,9 @@ extension Resolver {
         guard let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), callee.argumentNames == nil else {
             throw failure(.unsupportedSyntax, at: at, item: "expression \(text(of: syntax)) in a view builder")
         }
+        if callee.baseName.text == "Color", isUnshadowedTypeName("Color"), let color = try systemColor(call, at: at) {
+            return (Expr(.view(api: colorViewAPI, arguments: [color]), type: .view, position: at), "Color")
+        }
         let name = callee.baseName.text
         if lookup(name) == nil, globalFunctions[name] == nil, let structure = structNamed(name),
            viewStructs[ObjectIdentifier(structure)] != nil {
@@ -90,9 +93,6 @@ extension Resolver {
         if name == "Tab" {
             throw failure(.unsupportedSyntax, at: at, item: "Tab outside a TabView", alternative: "put each Tab directly inside TabView { }")
         }
-        if name == "EditButton", platform == .iOS {
-            throw notYetSupportedOnIOS("view EditButton", at: at)
-        }
         if name == "EditButton", platform == .macOS {
             throw unavailableOnPlatform("view EditButton", alternative: "delete and move rows with ForEach's onDelete and onMove, which macOS offers without an edit mode", at: at)
         }
@@ -103,6 +103,17 @@ extension Resolver {
             throw failure(.unsupportedType, at: at, item: "view \(name), which the engine does not support yet", alternative: alternative)
         }
         let candidates = importedAPIs("\(name).init").filter { !$0.isValueOnly }
+        if !candidates.isEmpty, candidates.allSatisfy({ $0.availability.version(on: platform) == nil }) {
+            throw unavailableOnPlatform("view \(name)", alternative: platformAlternatives[name] ?? "use a view that \(platform.rawValue) has", at: at)
+        }
+        if name == "ContentUnavailableView", call.trailingClosure == nil {
+            throw failure(
+                .unsupportedMember,
+                at: at,
+                item: "ContentUnavailableView with a title and an image",
+                alternative: "write ContentUnavailableView { Label(\"No items\", systemImage: \"tray\") } description: { Text(\"Add one to start\") }"
+            )
+        }
         if candidates.contains(where: \.isChartContent) {
             throw failure(.unsupportedSyntax, at: at, item: "chart content \(name) outside a Chart", alternative: "put it inside Chart { }")
         }
@@ -177,11 +188,22 @@ extension Resolver {
                 throw unavailableOnPlatform("tabViewStyle(\(style))", alternative: "use the default TabView style, or step through pages with buttons", at: at)
             }
         }
-        if name == "listStyle", let style = call.arguments.first.map({ text(of: $0.expression) }), [".insetGrouped", ".grouped"].contains(style) {
-            throw unavailableOnMacOS("listStyle(\(style))", alternative: "use .inset, .sidebar or .plain", at: at)
+        if platform == .macOS, name == "listStyle", let style = call.arguments.first.map({ text(of: $0.expression) }), [".insetGrouped", ".grouped"].contains(style) {
+            throw unavailableOnPlatform("listStyle(\(style))", alternative: "use .inset, .sidebar or .plain", at: at)
         }
         if name == "environment", let key = call.arguments.first?.expression.as(KeyPathExprSyntax.self), text(of: key) == "\\.editMode" {
-            throw unavailableOnMacOS("environment value \\.editMode", alternative: "leave it out; macOS lists delete and move rows without an edit mode", at: at)
+            if platform == .macOS {
+                throw unavailableOnPlatform("environment value \\.editMode", alternative: "leave it out; macOS lists delete and move rows without an edit mode", at: at)
+            }
+            throw failure(.unsupportedMember, at: at, item: "environment value \\.editMode", alternative: "put an EditButton in the toolbar, which switches the list's edit mode itself")
+        }
+        if name == "statusBarHidden", platform == .iOS {
+            throw failure(
+                .unsupportedMember,
+                at: at,
+                item: "view modifier statusBarHidden, which would hide the host app's status bar, outside the program's bounds",
+                alternative: "leave it out; the host owns the status bar"
+            )
         }
         if platform == .macOS, let alternative = unavailableOnMacOSModifiers[name] {
             throw unavailableOnPlatform("view modifier \(name)", alternative: alternative, at: at)
@@ -206,6 +228,12 @@ extension Resolver {
         if name == "task", !isOwnMember {
             return (try taskModifier(receiver: base.expression, call: call, at: at), nil)
         }
+        if name == "keyboardType" || name == "textContentType", !isOwnMember {
+            return (try textInputModifier(receiver: base.expression, call: call, name: name, at: at), nil)
+        }
+        if name == "refreshable", platform == .iOS, !isOwnMember {
+            return (try refreshableModifier(receiver: base.expression, call: call, at: at), nil)
+        }
         if name == "tag", !isOwnMember {
             return (try taggedView(receiver: base.expression, call: call, at: at), nil)
         }
@@ -220,6 +248,14 @@ extension Resolver {
         }
         let isDeclaredOnReceiver = isOwnMember || base.concreteType.flatMap { swiftUIConcreteMethods[$0] }?.contains(name) == true
         guard !textCandidates.isEmpty || !viewCandidates.isEmpty, name != "init", !isDeclaredOnReceiver else {
+            if !isDeclaredOnReceiver, name.hasPrefix("presentation"), platform == .iOS {
+                throw failure(
+                    .unsupportedMember,
+                    at: at,
+                    item: "view modifier \(name), which the engine does not bridge yet",
+                    alternative: "leave it out; the sheet opens at its full height"
+                )
+            }
             if !isDeclaredOnReceiver, name.hasPrefix("presentation") {
                 throw failure(
                     .unsupportedMember,
@@ -634,6 +670,12 @@ let timerAlternative = "the engine has no timers; tick with .task { while !Task.
 let refreshableAlternative = "macOS has no pull to refresh, so refreshable never runs there; add a Button that starts Task { await load() }"
 
 let pendingNameAlternatives: [String: String] = [
+    "UIScreen": "programs cannot read the screen; let SwiftUI size views with frame(maxWidth: .infinity), Spacer and stacks",
+    "UIDevice": "programs cannot read the device; design one layout that adapts with stacks and ViewThatFits",
+    "UIApplication": "programs cannot reach the host app; open links and change settings through a host capability",
+    "UIColor": "use Color(.systemBackground) or another system color by name, or a SwiftUI color such as Color.secondary",
+    "UIFont": "use Font, such as .font(.title2) or .font(.system(size: 17))",
+    "UIImage": "use Image(systemName:) or Image(\"name\")",
     "Timer": timerAlternative,
     "DispatchQueue": concurrencyAlternative,
     "AsyncStream": concurrencyAlternative,
@@ -655,6 +697,8 @@ let pendingNameAlternatives: [String: String] = [
 ]
 
 private let pendingModifierAlternatives: [String: String] = [
+    "listRowBackground": "leave it out, or color the row's own content with .background(...)",
+    "sensoryFeedback": "leave it out; the engine plays no haptics yet",
     "gesture": gestureAlternative,
     "simultaneousGesture": gestureAlternative,
     "highPriorityGesture": gestureAlternative,
@@ -672,3 +716,56 @@ private let pendingModifierAlternatives: [String: String] = [
 ]
 
 private let concreteTypesWithOwnMethods: Set<String> = ["Text", "Image"]
+
+let keyboardTypeAPI = -45
+let textContentTypeAPI = -46
+
+let keyboardTypeNames = [
+    "default", "asciiCapable", "numbersAndPunctuation", "URL", "numberPad", "phonePad", "namePhonePad",
+    "emailAddress", "decimalPad", "twitter", "webSearch", "asciiCapableNumberPad",
+]
+
+let textContentTypeNames = [
+    "name", "namePrefix", "givenName", "middleName", "familyName", "nameSuffix", "nickname", "jobTitle",
+    "organizationName", "location", "fullStreetAddress", "streetAddressLine1", "streetAddressLine2",
+    "addressCity", "addressState", "addressCityAndState", "sublocality", "countryName", "postalCode",
+    "telephoneNumber", "emailAddress", "URL", "username",
+]
+
+private let secretContentTypes: Set<String> = [
+    "password", "newPassword", "oneTimeCode", "creditCardNumber", "creditCardSecurityCode", "creditCardExpiration",
+    "creditCardExpirationMonth", "creditCardExpirationYear", "creditCardName", "creditCardGivenName",
+    "creditCardMiddleName", "creditCardFamilyName", "creditCardType", "cellularEID", "cellularIMEI",
+]
+
+extension Resolver {
+    func textInputModifier(receiver: Expr, call: FunctionCallExprSyntax, name: String, at: Int32) throws -> Expr {
+        let alternative = name == "keyboardType" ? "write .keyboardType(.numberPad)" : "write .textContentType(.emailAddress)"
+        guard platform == .iOS else {
+            throw unavailableOnPlatform("view modifier \(name)", alternative: "leave it out; macOS has no on-screen keyboard", at: at)
+        }
+        guard call.arguments.count == 1, call.trailingClosure == nil, let argument = call.arguments.first, argument.label == nil,
+              let member = argument.expression.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil else {
+            throw failure(.unsupportedSyntax, at: at, item: "arguments of \(name)", alternative: alternative)
+        }
+        let value = member.declName.baseName.text
+        let expectedBase = name == "keyboardType" ? "UIKeyboardType" : "UITextContentType"
+        if let base = member.base, text(of: base) != expectedBase {
+            throw failure(.unsupportedSyntax, at: position(of: argument.expression), item: "\(name) \(text(of: argument.expression))", alternative: alternative)
+        }
+        if name == "textContentType", secretContentTypes.contains(value) {
+            throw failure(
+                .unsupportedMember,
+                at: position(of: argument.expression),
+                item: "textContentType(.\(value)), which marks a secret",
+                alternative: "programs never handle passwords, codes or card numbers; the host owns secrets"
+            )
+        }
+        let names = name == "keyboardType" ? keyboardTypeNames : textContentTypeNames
+        guard let index = names.firstIndex(of: value) else {
+            throw failure(.unsupportedMember, at: position(of: argument.expression), item: "\(name)(.\(value))", alternative: "use one of \(names.map { ".\($0)" }.joined(separator: ", "))")
+        }
+        let api = name == "keyboardType" ? keyboardTypeAPI : textContentTypeAPI
+        return Expr(.view(api: api, arguments: [receiver, Expr(.integerLiteral(index, Double(index)), type: .int, position: at)]), type: .view, position: at)
+    }
+}

@@ -196,6 +196,10 @@ public let excludedModifierPrefixes = [
     "window",
 ]
 
+private let initializersTakingViews: Set<String> = ["Section"]
+
+public let nativeViewTypesOnIOS: Set<String> = ["ContentUnavailableView"]
+
 public let nativeModifiersOnIOS: Set<String> = [
     "interactiveDismissDisabled",
     "navigationBarBackButtonHidden",
@@ -786,6 +790,10 @@ public struct InterfaceReader {
         }
     }
 
+    private func isExcludedViewType(_ name: String) -> Bool {
+        excludedViewTypes.contains(name) && !(platform == .iOS && nativeViewTypesOnIOS.contains(name))
+    }
+
     private mutating func findShapeTypes() {
         var insettable = Set<String>()
         var shapes = Set<String>()
@@ -813,7 +821,7 @@ public struct InterfaceReader {
         }
         for node in pendingStructs where !node.name.text.hasPrefix("_") && isPublic(node.modifiers) {
             guard conforming.contains(node.name.text) || inherits(node.inheritanceClause, "View"),
-                  !excludedViewTypes.contains(node.name.text) else {
+                  !isExcludedViewType(node.name.text) else {
                 continue
             }
             var context = GenericContext()
@@ -1201,7 +1209,11 @@ public struct InterfaceReader {
                 APIEntry(
                     owner: owner,
                     name: "init",
-                    parameters: limitingControls(parameters(node.signature.parameterClause, context: local, substitutions: substitutions), owner: owner, name: "init"),
+                    parameters: limitingControls(
+                        parameters(node.signature.parameterClause, context: local, substitutions: substitutions, takesViews: initializersTakingViews.contains(owner)),
+                        owner: owner,
+                        name: "init"
+                    ),
                     result: result,
                     isDisfavored: isDisfavored(node.attributes)
                 )

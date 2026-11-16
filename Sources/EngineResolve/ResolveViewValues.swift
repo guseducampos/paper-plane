@@ -317,6 +317,9 @@ extension Resolver {
     private func valueCall(_ call: FunctionCallExprSyntax, _ candidates: [ViewAPI], receiver: Expr?, item: String) throws -> Expr {
         let at = position(of: call)
         let member = item.hasSuffix(" arguments") ? String(item.dropLast(" arguments".count)) : item
+        if member == "Color", let system = try systemColor(call, at: at) {
+            return system
+        }
         if candidates.isEmpty, let alternative = swiftUIExcludedValueMembers[member] {
             throw failure(.unsupportedMember, at: at, item: "value \(member), which the engine leaves out on purpose", alternative: alternative)
         }
@@ -326,6 +329,45 @@ extension Resolver {
         let values = try viewArguments(call, candidates: candidates)
         let api = try select(candidates, values, item: item, at: at)
         return try view(api, receiver: receiver, values, at: at)
+    }
+}
+
+let systemColorNames = [
+    "systemBackground", "secondarySystemBackground", "tertiarySystemBackground",
+    "systemGroupedBackground", "secondarySystemGroupedBackground", "tertiarySystemGroupedBackground",
+    "label", "secondaryLabel", "tertiaryLabel", "quaternaryLabel",
+    "systemFill", "secondarySystemFill", "tertiarySystemFill", "quaternarySystemFill",
+    "placeholderText", "separator", "opaqueSeparator", "link",
+    "systemGray", "systemGray2", "systemGray3", "systemGray4", "systemGray5", "systemGray6",
+    "systemRed", "systemOrange", "systemYellow", "systemGreen", "systemMint", "systemTeal",
+    "systemCyan", "systemBlue", "systemIndigo", "systemPurple", "systemPink", "systemBrown",
+    "black", "white", "gray", "darkGray", "lightGray", "red", "green", "blue", "orange", "yellow",
+    "purple", "brown", "cyan", "magenta", "clear",
+]
+private let systemColorAPI = -44
+
+extension Resolver {
+    func systemColor(_ call: FunctionCallExprSyntax, at: Int32) throws -> Expr? {
+        guard call.arguments.count == 1, call.trailingClosure == nil, let argument = call.arguments.first,
+              argument.label == nil || argument.label?.text == "uiColor",
+              let member = argument.expression.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
+              member.base == nil || member.base.map({ text(of: $0) }) == "UIColor" else {
+            return nil
+        }
+        let name = member.declName.baseName.text
+        if argument.label == nil, member.base == nil, swiftUIValues["Color"]?.contains(name) == true { return nil }
+        guard platform == .iOS else {
+            throw unavailableOnPlatform("Color(\(text(of: argument)))", alternative: "use a SwiftUI color such as Color.secondary or Color.gray", at: at)
+        }
+        guard let index = systemColorNames.firstIndex(of: name) else {
+            throw failure(
+                .unsupportedMember,
+                at: position(of: argument.expression),
+                item: "UIKit color .\(name)",
+                alternative: "use a system color such as .systemBackground, .secondarySystemBackground, .label or .systemGray6"
+            )
+        }
+        return Expr(.view(api: systemColorAPI, arguments: [Expr(.integerLiteral(index, Double(index)), type: .int, position: at)]), type: .view, position: at)
     }
 }
 

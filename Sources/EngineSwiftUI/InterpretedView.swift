@@ -646,6 +646,10 @@ struct SpecialView: View {
             EditableRows(node: node, tokens: tokens)
         } else if node.api == taskModifierAPI {
             TaskModifier(node: node, tokens: tokens)
+        } else if node.api == refreshableAPI {
+            RefreshableModifier(node: node, tokens: tokens)
+        } else if node.api == keyboardTypeAPI || node.api == textContentTypeAPI {
+            TextInputModifier(node: node, tokens: tokens)
         } else if node.api == toolbarAPI || node.api == searchableAPI {
             renderView(node.view(0), tokens)
         } else if node.api == navigationScreenAPI || node.api == toolbarItemAPI || node.api == tabAPI {

@@ -538,7 +538,7 @@ public func writeBridge(
         for (index, entry) in computed[type] ?? [] {
             function += caseLine("\(index)", "value\(index)(node, tokens)", since: entry.availability, within: typeVersion, otherwise: "nil")
         }
-        function += "    default: return nil\n    }\n}\n"
+        function += type == "Color" ? "    default: return specialColor(node, tokens)\n    }\n}\n" : "    default: return nil\n    }\n}\n"
         output += platformGuard(function, typeVersion) + "\n"
     }
     output += styleNodeFunction(callable, shapeStyleConformers: shapeStyleConformers)

@@ -2598,12 +2598,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "section-with-a-header-view.swift",
-    "code": "unsupportedSyntax",
-    "line": 6,
-    "swiftcAccepts": true
-  },
-  {
     "file": "section-with-is-expanded.swift",
     "code": "unsupportedMember",
     "line": 8,
@@ -6346,5 +6340,59 @@
     "code": "unsupportedType",
     "line": 9,
     "swiftcAccepts": true
+  },
+  {
+    "file": "keyboard-type-on-macos.swift",
+    "code": "unavailableOnPlatform",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "text-content-type-on-macos.swift",
+    "code": "unavailableOnPlatform",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "system-color-on-macos.swift",
+    "code": "unavailableOnPlatform",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "ui-color-initializer-on-macos.swift",
+    "code": "unavailableOnPlatform",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "content-unavailable-view-on-macos.swift",
+    "code": "unavailableOnPlatform",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "picker-style-wheel-on-macos.swift",
+    "code": "unavailableOnPlatform",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "list-row-spacing-on-macos.swift",
+    "code": "unavailableOnPlatform",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "text-input-autocapitalization-on-macos.swift",
+    "code": "unavailableOnPlatform",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "ui-screen-bounds.swift",
+    "code": "unknownName",
+    "line": 5,
+    "swiftcAccepts": false
   }
 ]

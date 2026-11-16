@@ -3047,7 +3047,7 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
     struct ContentView: View {
         var body: some View {
             List {
-                Section(header: Text("H")) {
+                GroupBox(label: Text("H")) {
                     Text("a")
                 }
             }
@@ -3058,7 +3058,7 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
         Issue.record("expected a rejection")
         return
     }
-    #expect(diagnostics.contains { $0.item == "view Text passed as an argument" && $0.alternative?.contains("Section { ... } header: { Text(...) }") == true })
+    #expect(diagnostics.contains { $0.item == "view Text passed as an argument" && $0.alternative?.contains("GroupBox { ... } label: { Text(...) }") == true })
 }
 
 @Test func aViewOutsideAViewBuilderStillSuggestsTheBody() {
@@ -3068,7 +3068,7 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
     struct ContentView: View {
         var body: some View {
             List {
-                Section(header: Text("H")) { Text("a") }
+                GroupBox(label: Text("H")) { Text("a") }
             }
         }
     }
