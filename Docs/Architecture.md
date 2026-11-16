@@ -69,6 +69,7 @@ flowchart TD
 | `EngineHarness` | `LiveProgram`, which shows a running program in a live window and times real interactions, for tests, `dui bench` and `dui time` | [README](../Sources/EngineHarness/README.md) |
 | `BindingGenerator` | Reads `.swiftinterface` files and writes the API table and bridge | [README](../Sources/BindingGenerator/README.md) |
 | `bindgen` | The command that regenerates the bindings | [README](../Sources/bindgen/README.md) |
+| `DUIHost` | A minimal SwiftUI app that runs programs in the iOS simulator for `Scripts/run-ios.sh` and `Scripts/test-ios.sh` | [README](../Sources/DUIHost/README.md) |
 | `dui` | Command-line tool: `run`, `check`, `bench`, `render`, `time` | [README](../Sources/dui/README.md) |
 | `BindingGeneratorTests` | Generator rules, and drift from the SDK | [README](../Tests/BindingGeneratorTests/README.md) |
 | `EngineTests` | Heap, resume, limit and hostile-input tests | [README](../Tests/EngineTests/README.md) |
@@ -101,7 +102,7 @@ SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds
 - **Two register banks.** Numbers go in a raw bank and heap references in a reference bank, so numeric code never touches reference counts.
 - **Single-threaded VM.** Reference counts are non-atomic, and long programs run in short slices instead of on other threads.
 - **Rejection over divergence.** A program the engine cannot match exactly gets a diagnostic. It never runs with different behavior.
-- **Programs never touch the host window.** On macOS SwiftUI's navigation, toolbars and search reach the window that hosts the view, and sheets, alerts, dialogs and popovers block it, so they stay out of the generated bindings and the engine draws its own contained navigation and presentations inside the program's bounds.
+- **Programs never touch the host window on macOS.** On iOS the owner chose native navigation and presentations, which a later round builds behind `#if os(iOS)`. On macOS SwiftUI's navigation, toolbars and search reach the window that hosts the view, and sheets, alerts, dialogs and popovers block it, so they stay out of the generated bindings and the engine draws its own contained navigation and presentations inside the program's bounds.
 - **The host's library does the work.** String, number, formatting and array library calls run as one `library` instruction that calls the same Swift or Foundation function on the host, after checking Swift's preconditions, so results match `swiftc` and no input can trap the host.
 
 ## Examples

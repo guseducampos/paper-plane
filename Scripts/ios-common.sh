@@ -1,0 +1,121 @@
+#!/bin/bash
+set -euo pipefail
+
+REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+readonly REPO_ROOT
+readonly BUNDLE_ID=org.dynamicui.host
+readonly IOS_SCRATCH="$REPO_ROOT/.build/ios"
+readonly IOS_CONFIGURATION=${DUI_IOS_CONFIGURATION:-release}
+readonly IOS_DEVICE_NAME=${DUI_IOS_DEVICE:-iPhone 17}
+readonly IOS_RUNTIME=${DUI_IOS_RUNTIME:-iOS 27.2}
+readonly SIMCTL_DEADLINE=120
+APP="$IOS_SCRATCH/DUIHost.app"
+DEVICE=""
+BOOTED_BY_US=0
+
+simctl() {
+    timeout "$SIMCTL_DEADLINE" xcrun simctl "$@"
+}
+
+minimum_ios() {
+    sed -n 's/^let minimumIOSVersion = "\(.*\)"$/\1/p' "$REPO_ROOT/Package.swift"
+}
+
+build_host() {
+    local sdk
+    sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+    timeout 900 swift build --package-path "$REPO_ROOT" --scratch-path "$IOS_SCRATCH" -c "$IOS_CONFIGURATION" \
+        --triple "arm64-apple-ios$(minimum_ios)-simulator" --sdk "$sdk" --product DUIHost >&2
+    local products
+    products=$(swift build --package-path "$REPO_ROOT" --scratch-path "$IOS_SCRATCH" -c "$IOS_CONFIGURATION" \
+        --triple "arm64-apple-ios$(minimum_ios)-simulator" --sdk "$sdk" --show-bin-path)
+    rm -rf "$APP"
+    mkdir -p "$APP"
+    cp "$products/DUIHost" "$APP/DUIHost"
+    write_info_plist "$APP/Info.plist"
+    codesign --force --sign - "$APP" >/dev/null 2>&1
+}
+
+write_info_plist() {
+    cat > "$1" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleExecutable</key><string>DUIHost</string>
+    <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
+    <key>CFBundleName</key><string>DUIHost</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>1.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleSupportedPlatforms</key><array><string>iPhoneSimulator</string></array>
+    <key>MinimumOSVersion</key><string>$(minimum_ios)</string>
+    <key>LSRequiresIPhoneOS</key><true/>
+    <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+    <key>UILaunchScreen</key><dict/>
+    <key>UIApplicationSupportsIndirectInputEvents</key><true/>
+</dict>
+</plist>
+PLIST
+}
+
+find_device() {
+    DEVICE=$(simctl list devices available | sed -n "/-- $IOS_RUNTIME --/,/^--/p" \
+        | grep -F "    $IOS_DEVICE_NAME (" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+    if [ -z "$DEVICE" ]; then
+        echo "no $IOS_DEVICE_NAME on $IOS_RUNTIME; this script never creates or downloads one" >&2
+        return 1
+    fi
+}
+
+boot_device() {
+    if simctl list devices booted | grep -q "$DEVICE"; then
+        return
+    fi
+    local other
+    other=$(simctl list devices booted | grep -cE '\([0-9A-F-]{36}\) \(Booted\)' || true)
+    if [ "$other" -gt 0 ]; then
+        echo "another simulator is booted; shut it down first, because only one may run" >&2
+        return 1
+    fi
+    simctl boot "$DEVICE"
+    BOOTED_BY_US=1
+    timeout 300 xcrun simctl bootstatus "$DEVICE" -b >/dev/null
+}
+
+shutdown_if_booted_by_us() {
+    if [ "$BOOTED_BY_US" = 1 ] && [ -n "$DEVICE" ]; then
+        simctl shutdown "$DEVICE" || true
+    fi
+}
+
+install_host() {
+    simctl install "$DEVICE" "$APP"
+}
+
+container() {
+    simctl get_app_container "$DEVICE" "$BUNDLE_ID" data
+}
+
+launch_host() {
+    local mode=$1 program=$2 results=$3
+    SIMCTL_CHILD_DUI_MODE="$mode" SIMCTL_CHILD_DUI_PROGRAM="$program" SIMCTL_CHILD_DUI_RESULTS="$results" \
+        simctl launch --terminate-running-process "$DEVICE" "$BUNDLE_ID" >/dev/null
+}
+
+wait_for_done() {
+    local log=$1 seconds=$2
+    local waited=0
+    while [ "$waited" -lt $((seconds * 10)) ]; do
+        if [ -f "$log" ] && grep -qx done "$log"; then
+            return 0
+        fi
+        sleep 0.1
+        waited=$((waited + 1))
+    done
+    return 1
+}
+
+terminate_host() {
+    simctl terminate "$DEVICE" "$BUNDLE_ID" >/dev/null 2>&1 || true
+}

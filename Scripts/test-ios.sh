@@ -1,0 +1,151 @@
+#!/bin/bash
+set -euo pipefail
+source "$(dirname "$0")/ios-common.sh"
+
+readonly RESULTS="$IOS_SCRATCH/test-results"
+readonly SCREENSHOTS="$IOS_SCRATCH/screenshots"
+readonly EXAMPLE_SCREENSHOTS="$REPO_ROOT/Examples/screenshots/ios"
+readonly SAMPLE_LIST="$REPO_ROOT/Scripts/ios-programs/sample.txt"
+readonly MACOS_ONLY_LIST="$REPO_ROOT/Scripts/ios-programs/macos-only.txt"
+readonly DUI="$REPO_ROOT/.build/release/dui"
+failures=0
+
+flat_name() {
+    echo "${1#Conformance/}" | sed 's|/|__|g'
+}
+
+note_failure() {
+    echo "FAIL $*" | tee -a "$RESULTS/summary.txt"
+    failures=$((failures + 1))
+}
+
+macos_reference() {
+    timeout 900 swift build --package-path "$REPO_ROOT" -c release --product dui >&2
+    mkdir -p "$RESULTS/macos"
+    local file name status
+    while IFS= read -r file; do
+        name=$(flat_name "$file")
+        status=0
+        (cd "$REPO_ROOT" && timeout 60 "$DUI" run "$file" > "$RESULTS/macos/$name.out" 2> "$RESULTS/macos/$name.err") || status=$?
+        echo "$status" > "$RESULTS/macos/$name.status"
+    done < "$RESULTS/accepted.txt"
+}
+
+check_for_ios() {
+    local file=$1 name=$2
+    if ! (cd "$REPO_ROOT" && timeout 60 "$DUI" check "$file" --platform ios > "$RESULTS/check/$name.txt" 2>&1); then
+        note_failure "$file does not validate for iOS: $(head -3 "$RESULTS/check/$name.txt" | tr '\n' ' ')"
+        return 1
+    fi
+}
+
+check_rejected_for_ios() {
+    local file=$1 name
+    name=$(flat_name "$file")
+    if (cd "$REPO_ROOT" && timeout 60 "$DUI" check "$file" --platform ios > "$RESULTS/check/$name.txt" 2>&1); then
+        note_failure "$file uses macOS-only APIs but validates for iOS"
+    elif ! grep -q 'unavailableOnPlatform' "$RESULTS/check/$name.txt"; then
+        note_failure "$file is rejected for iOS without unavailableOnPlatform: $(head -1 "$RESULTS/check/$name.txt")"
+    else
+        echo "rejected for iOS as expected: $(head -1 "$RESULTS/check/$name.txt")" >> "$RESULTS/summary.txt"
+    fi
+}
+
+run_accepted_batch() {
+    local data=$1
+    rm -rf "$data/Documents/accepted" "$data/Documents/results/accepted"
+    mkdir -p "$data/Documents/accepted"
+    local file name
+    : > "$data/Documents/accepted/list.txt"
+    while IFS= read -r file; do
+        name=$(flat_name "$file")
+        cp "$REPO_ROOT/$file" "$data/Documents/accepted/$name"
+        echo "$name" >> "$data/Documents/accepted/list.txt"
+    done < "$RESULTS/accepted.txt"
+    launch_host batch accepted/list.txt results/accepted
+    if ! wait_for_done "$data/Documents/results/accepted/log.txt" 1200; then
+        note_failure "the Accepted batch did not finish within 20 minutes"
+    fi
+    terminate_host
+    local matched=0 total=0 ios_status
+    while IFS= read -r file; do
+        name=$(flat_name "$file")
+        total=$((total + 1))
+        ios_status=$(head -1 "$data/Documents/results/accepted/$name.status" 2>/dev/null || echo missing)
+        if [ "$(cat "$RESULTS/macos/$name.status")" != 0 ]; then
+            note_failure "$file does not complete on macOS either"
+        elif [ "$ios_status" != completed ]; then
+            note_failure "$file on iOS: $(tr '\n' ' ' < "$data/Documents/results/accepted/$name.status" 2>/dev/null)"
+        elif ! cmp -s "$RESULTS/macos/$name.out" "$data/Documents/results/accepted/$name.out"; then
+            note_failure "$file prints differently on iOS"
+            cp "$data/Documents/results/accepted/$name.out" "$RESULTS/$name.ios.out"
+        else
+            matched=$((matched + 1))
+        fi
+    done < "$RESULTS/accepted.txt"
+    echo "Accepted: $matched of $total print exactly what the macOS engine prints" | tee -a "$RESULTS/summary.txt"
+}
+
+show_program() {
+    local data=$1 file=$2 screenshot=$3
+    local name
+    name=$(flat_name "$file")
+    rm -rf "$data/Documents/results/$name"
+    mkdir -p "$data/Documents/programs" "$(dirname "$screenshot")"
+    cp "$REPO_ROOT/$file" "$data/Documents/programs/$name"
+    launch_host view "programs/$name" "results/$name"
+    local log="$data/Documents/results/$name/log.txt"
+    if ! wait_for_done "$log" 20; then
+        note_failure "$file did not finish within 20 seconds on iOS"
+    fi
+    simctl io "$DEVICE" screenshot "$screenshot" >/dev/null 2>&1 || note_failure "$file: no screenshot"
+    terminate_host
+    mkdir -p "$RESULTS/views"
+    cp "$log" "$RESULTS/views/$name.log" 2>/dev/null || true
+    if ! grep -qx "first frame drawn" "$log" 2>/dev/null; then
+        note_failure "$file drew no first frame on iOS: $(tr '\n' ' ' < "$log" 2>/dev/null)"
+    elif grep -q '^failure' "$log"; then
+        note_failure "$file reported a failure on iOS: $(grep '^failure' "$log")"
+    else
+        echo "ok $file" >> "$RESULTS/summary.txt"
+    fi
+}
+
+run_benchmarks() {
+    local data=$1
+    rm -rf "$data/Documents/bench" "$data/Documents/results/bench"
+    mkdir -p "$data/Documents/bench"
+    cp "$REPO_ROOT/Benchmarks/compile-500-lines.swift" "$REPO_ROOT/Benchmarks/vm-loop-and-recursion.swift" "$data/Documents/bench/"
+    printf 'compile-500-lines.swift\nvm-loop-and-recursion.swift\n' > "$data/Documents/bench/list.txt"
+    launch_host bench bench/list.txt results/bench
+    wait_for_done "$data/Documents/results/bench/log.txt" 600 || note_failure "the benchmarks did not finish within 10 minutes"
+    terminate_host
+    grep 'median' "$data/Documents/results/bench/log.txt" | sed 's/^/iOS simulator, /' | tee -a "$RESULTS/summary.txt" || true
+}
+
+trap 'terminate_host; shutdown_if_booted_by_us' EXIT
+rm -rf "$RESULTS"
+mkdir -p "$RESULTS/check" "$SCREENSHOTS" "$EXAMPLE_SCREENSHOTS"
+(cd "$REPO_ROOT" && find Conformance/Accepted -name '*.swift' | sort) > "$RESULTS/accepted.txt"
+macos_reference
+while IFS= read -r file; do check_for_ios "$file" "$(flat_name "$file")" || true; done < "$SAMPLE_LIST"
+while IFS= read -r file; do check_rejected_for_ios "$file"; done < "$MACOS_ONLY_LIST"
+for file in "$REPO_ROOT"/Examples/*.swift; do
+    check_for_ios "Examples/$(basename "$file")" "example-$(basename "$file")" || true
+done
+build_host
+find_device
+boot_device
+install_host
+data=$(container)
+run_accepted_batch "$data"
+while IFS= read -r file; do
+    show_program "$data" "$file" "$SCREENSHOTS/$(flat_name "$file" | sed 's/\.swift$/.png/')"
+done < "$SAMPLE_LIST"
+for file in "$REPO_ROOT"/Examples/*.swift; do
+    show_program "$data" "Examples/$(basename "$file")" "$EXAMPLE_SCREENSHOTS/$(basename "$file" .swift).png"
+done
+run_benchmarks "$data"
+echo "$(grep -c '^ok ' "$RESULTS/summary.txt") programs drew a first frame on iOS with no failure"
+echo "$failures failures; details in $RESULTS/summary.txt"
+[ "$failures" = 0 ]

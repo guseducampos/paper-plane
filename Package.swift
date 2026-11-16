@@ -67,6 +67,7 @@ let package = Package(
             exclude: documentation,
             linkerSettings: recordsSDKVersion
         ),
+        .executableTarget(name: "DUIHost", dependencies: ["Engine", "EngineSwiftUI"], exclude: documentation),
         .testTarget(name: "BindingGeneratorTests", dependencies: ["BindingGenerator"], exclude: documentation),
         .testTarget(name: "EngineTests", dependencies: ["Engine", "EngineBytecode", "EngineVM"], exclude: documentation),
         .testTarget(name: "ConformanceTests", dependencies: ["Engine", "EngineSwiftUI", "EngineHarness", "ViewSnapshot", "BindingGenerator", "dui"], exclude: documentation),
