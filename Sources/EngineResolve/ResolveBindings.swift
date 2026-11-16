@@ -123,6 +123,8 @@ extension Resolver {
             checkBindingUse(value, allowed: isStateBoxField(target))
         case .expression(let value):
             checkBindingUse(value, allowed: false)
+        case .declare(let variable, let value):
+            checkBindingUse(value, allowed: internalBindingLocals.contains(ObjectIdentifier(variable)))
         default:
             for expression in statement.expressions {
                 checkBindingUse(expression, allowed: false)

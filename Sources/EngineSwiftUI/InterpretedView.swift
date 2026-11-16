@@ -344,12 +344,41 @@ struct SpecialView: View {
             renderView(node.view(0), tokens).onChange(of: node.int(1) ?? 0, initial: node.bool(2) ?? false) {
                 tokens.performUnattended(node.action(3))
             }
+        } else if node.api == focusSiteAPI {
+            FocusSite(node: node, tokens: tokens)
         } else if node.api != conditionalAPI {
             renderText(node, tokens)
         } else if node.int(0) == 0 {
             ChildViews(nodes: node.views(1), tokens: tokens)
         } else {
             ChildViews(nodes: node.views(1), tokens: tokens)
+        }
+    }
+}
+
+struct FocusSite: View {
+    let node: ViewNode
+    let tokens: RenderContext
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        let isWanted = node.bool(1) ?? false
+        renderView(node.view(0), tokens)
+            .focused($isFocused)
+            .onChange(of: isFocused) { _, focused in
+                guard focused != isWanted else { return }
+                performAfterThisUpdate(node.action(focused ? 2 : 3))
+            }
+            .onChange(of: isWanted, initial: true) { _, wanted in
+                guard wanted != isFocused else { return }
+                isFocused = wanted
+            }
+    }
+
+    private func performAfterThisUpdate(_ action: Int) {
+        let perform = tokens.performUnattended
+        RunLoop.main.perform {
+            MainActor.assumeIsolated { perform(action) }
         }
     }
 }
@@ -371,6 +400,7 @@ private let formattedTextPartAPI = -7
 private let colorViewAPI = -9
 private let textPartAPI = -12
 private let changeObserverAPI = -15
+private let focusSiteAPI = -16
 
 extension ViewNode {
     func cgFloat(_ index: Int) -> CGFloat? {
@@ -472,7 +502,7 @@ public struct ControlIdentity: Sendable, Hashable {
 
 extension ViewNode {
     public var runsItsActionWithoutAUser: Bool {
-        api == changeObserverAPI || apisRunningTheirActionWithoutAUser.contains(api)
+        api == changeObserverAPI || api == focusSiteAPI || apisRunningTheirActionWithoutAUser.contains(api)
     }
 
     var controlIdentity: ControlIdentity? {

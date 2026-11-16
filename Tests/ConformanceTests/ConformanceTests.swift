@@ -936,6 +936,11 @@ struct LiveWindowTests {
         try await checkSelfFeedingCallbacks()
     }
 
+    @Test("Focus sites that fight over one focus state leave the main thread free")
+    func focusSitesThatFightLeaveTheMainThreadFree() async throws {
+        try await checkSelfFeedingCallbacks(fightingFocusProgram)
+    }
+
     @Test("A field cleared in the same batch as typing shows the cleared value")
     func aFieldClearedInTheSameBatchShowsTheClearedValue() async throws {
         try await checkFieldClearedInTheSameBatch()

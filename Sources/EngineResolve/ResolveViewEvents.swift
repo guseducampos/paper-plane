@@ -3,6 +3,8 @@ import EngineIR
 import SwiftSyntax
 
 private let changeObserverAPI = -15
+private let focusSiteAPI = -16
+private let focusAlternative = "pass $name of a @FocusState property, as in .focused($isFocused) or .focused($field, equals: .email)"
 
 private struct EventArgument {
     let label: String?
@@ -79,9 +81,9 @@ extension Resolver {
         return Expr(.viewStatements(body, result: result), type: .view, position: at)
     }
 
-    private func eventArguments(_ call: FunctionCallExprSyntax) throws -> [EventArgument] {
+    private func eventArguments(_ call: FunctionCallExprSyntax, of modifier: String = "onChange") throws -> [EventArgument] {
         if let extra = call.additionalTrailingClosures.first {
-            throw failure(.unsupportedSyntax, at: position(of: extra), item: "trailing closure \(extra.label.text): of onChange")
+            throw failure(.unsupportedSyntax, at: position(of: extra), item: "trailing closure \(extra.label.text): of \(modifier)")
         }
         var arguments = call.arguments.map { EventArgument(label: $0.label?.text, syntax: $0.expression) }
         if let trailing = call.trailingClosure {
@@ -130,6 +132,118 @@ extension Resolver {
         function.captures = captured
         let call = Expr(.closureCall(read(action, at), values.map { read($0, at) }), type: .void, position: at)
         function.body = [.expression(call)]
+        allFunctions.append(function)
+        return Expr(.closure(function), type: function.functionType, position: at)
+    }
+
+    func checkFocusStateTypes() {
+        for (field, at) in focusStateFields {
+            guard case .stateBox(let value) = field.type, !solver.isPoisoned(value) else { continue }
+            switch solver.shallow(value) {
+            case .bool:
+                continue
+            case .optional(let wrapped):
+                if isSupportedFocusValue(wrapped) { continue }
+                report(.unsupportedType, at: at, item: "@FocusState of type \(solver.describe(value))", alternative: "use Bool, or an optional enum without payloads such as Field?")
+            default:
+                report(.typeMismatch, at: at, item: "@FocusState of type \(solver.describe(value)), which FocusState cannot create", alternative: "use Bool, or an optional such as Field?")
+            }
+        }
+    }
+
+    private func isSupportedFocusValue(_ type: TypeRef) -> Bool {
+        if case .enumeration(let enumeration) = solver.shallow(type) { return !enumeration.hasPayloads }
+        return false
+    }
+
+    func focusSite(receiver: Expr, call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
+        let arguments = try eventArguments(call, of: "focused")
+        guard let first = arguments.first, first.label == nil, arguments.count <= 2,
+              arguments.count == 1 || arguments.last?.label == "equals" else {
+            throw failure(.unsupportedMember, at: at, item: "arguments of focused", alternative: focusAlternative)
+        }
+        let box = try focusStateProjection(first.syntax)
+        guard case .stateBox(let valueType) = box.type else { throw ResolveAbort() }
+        let isOptional = if case .optional = solver.shallow(valueType) { true } else { false }
+        guard arguments.count == 2, let equals = arguments.last else {
+            guard !isOptional else {
+                throw failure(.typeMismatch, at: position(of: first.syntax), item: "focused(_:) with an optional focus state", alternative: "write .focused(\(text(of: first.syntax)), equals: value)")
+            }
+            return focusSiteNode(receiver: receiver, box: box, target: nil, at: at)
+        }
+        guard isOptional else {
+            throw failure(.unsupportedMember, at: position(of: equals.syntax), item: "focused(_:equals:) with a Bool focus state", alternative: "write .focused(\(text(of: first.syntax)))")
+        }
+        let target = try coerce(try expression(equals.syntax, expected: valueType), to: valueType, syntax: equals.syntax)
+        return focusSiteNode(receiver: receiver, box: box, target: target, at: at)
+    }
+
+    private func focusStateProjection(_ syntax: ExprSyntax) throws -> Expr {
+        guard let reference = syntax.as(DeclReferenceExprSyntax.self), reference.argumentNames == nil,
+              reference.baseName.text.hasPrefix("$"), reference.baseName.text.count > 1 else {
+            throw failure(.unsupportedSyntax, at: position(of: syntax), item: "argument \(text(of: syntax)) of focused", alternative: focusAlternative)
+        }
+        let name = String(reference.baseName.text.dropFirst())
+        let at = position(of: syntax)
+        let projection = try projectedState(name, at: at, allowingFocusState: true)
+        guard case .field(let base, let index) = projection.kind, case .structure(let structure) = solver.shallow(base.type),
+              structure.fields[index].isFocusState else {
+            throw failure(.typeMismatch, at: at, item: "$\(name) passed to focused, which takes a FocusState binding", alternative: "declare \(name) with @FocusState")
+        }
+        return projection
+    }
+
+    private func focusSiteNode(receiver: Expr, box: Expr, target: Expr?, at: Int32) -> Expr {
+        guard case .stateBox(let valueType) = box.type else { return receiver }
+        let focusedView = local(.view)
+        let boxValue = local(box.type)
+        internalBindingLocals.insert(ObjectIdentifier(boxValue))
+        let targetValue = target.map { local($0.type) }
+        let result = local(.view, isMutable: true)
+        let current = { Expr(.stateValue(self.read(boxValue, at)), type: valueType, position: at) }
+        let isTarget = { () -> Expr in
+            guard let targetValue else { return current() }
+            let comparison = Expr(.comparison(.equal, current(), self.read(targetValue, at)), type: .bool, position: at)
+            self.deferredChecks.append(.equality(comparison, operatorName: "==", position: at))
+            return comparison
+        }
+        let focusedValue = targetValue.map { read($0, at) } ?? Expr(.boolLiteral(true), type: .bool, position: at)
+        let onFocus: [Stmt] = [.assign(target: current(), value: focusedValue, position: at)]
+        let onBlur: [Stmt]
+        if targetValue == nil {
+            onBlur = [.assign(target: current(), value: Expr(.boolLiteral(false), type: .bool, position: at), position: at)]
+        } else {
+            let cleared: [Stmt] = [.assign(target: current(), value: Expr(.nilLiteral, type: valueType, position: at), position: at)]
+            onBlur = [.ifElse([.boolean(isTarget())], then: cleared, otherwise: [])]
+        }
+        let captured = [boxValue] + (targetValue.map { [$0] } ?? [])
+        let node = Expr(
+            .view(api: focusSiteAPI, arguments: [
+                read(focusedView, at),
+                isTarget(),
+                closure(named: "onFocus", capturing: captured, body: onFocus, at: at),
+                closure(named: "onBlur", capturing: captured, body: onBlur, at: at),
+            ]),
+            type: .view,
+            position: at
+        )
+        var body: [Stmt] = [.declare(focusedView, receiver), .declare(boxValue, box)]
+        if let target, let targetValue {
+            body.append(.declare(targetValue, target))
+        }
+        body.append(.assign(target: read(result, at), value: node, position: at))
+        return Expr(.viewStatements(body, result: result), type: .view, position: at)
+    }
+
+    private func closure(named name: String, capturing captured: [Variable], body: [Stmt], at: Int32) -> Expr {
+        let function = FunctionDecl(name: name, position: at)
+        function.parent = currentFunction
+        function.result = .void
+        for variable in captured {
+            variable.isCaptured = true
+        }
+        function.captures = captured
+        function.body = body
         allFunctions.append(function)
         return Expr(.closure(function), type: function.functionType, position: at)
     }

@@ -4,6 +4,7 @@ import EngineIR
 import SwiftSyntax
 
 private let rootViewName = "ContentView"
+let focusStateWrapper = "FocusState"
 
 let pendingPropertyWrapperAlternatives: [String: String] = [
     "@GestureState": "the engine supports onTapGesture and onLongPressGesture with @State, and a Slider for dragging a value",
@@ -109,7 +110,7 @@ extension Resolver {
     func isStateDeclaration(_ node: VariableDeclSyntax) -> Bool {
         guard importsSwiftUI, node.attributes.count == 1 else { return false }
         let wrapper = String(text(of: node.attributes).dropFirst())
-        return (wrapper == "State" || wrapper == "Binding") && nominalType(named: wrapper) == nil
+        return (wrapper == "State" || wrapper == "Binding" || wrapper == focusStateWrapper) && nominalType(named: wrapper) == nil
     }
 
     func stateSlot(_ field: StructField, in structure: StructDecl, defaultValue: Expr) -> Expr {
@@ -131,8 +132,15 @@ extension Resolver {
             report(.unsupportedSyntax, at: at, item: "\(wrapper) needs a single var")
             return
         }
+        let isFocusState = wrapper == "@\(focusStateWrapper)"
+        if isFocusState, binding.initializer != nil || binding.typeAnnotation == nil {
+            let item = binding.initializer != nil ? "default value of @FocusState, which has no initializer that takes one" : "@FocusState without a type"
+            report(.typeMismatch, at: at, item: item, alternative: "write @FocusState private var name: Bool, or name: Field? for an enum Field")
+            return
+        }
         let isOptional = binding.typeAnnotation?.type.is(OptionalTypeSyntax.self) == true
-        if isBinding ? binding.initializer != nil || binding.typeAnnotation == nil : binding.initializer == nil && !isOptional {
+        let lacksRequiredParts = isBinding ? binding.initializer != nil || binding.typeAnnotation == nil : binding.initializer == nil && !isOptional
+        if !isFocusState, lacksRequiredParts {
             report(.unsupportedSyntax, at: at, item: isBinding ? "@Binding needs a type and no default" : "@State needs a default value")
             return
         }
@@ -151,9 +159,16 @@ extension Resolver {
         let field = StructField(name: name, isMutable: false, type: .stateBox(type), hasDefault: !isBinding)
         field.isStateBox = true
         field.isBinding = isBinding
+        field.isFocusState = isFocusState
         field.isPrivate = node.modifiers.contains { $0.name.text == "private" }
         structure.fields.append(field)
         if isBinding { return }
+        if isFocusState {
+            focusStateFields.append((field, at))
+            let initial = isOptional ? Expr(.nilLiteral, type: type, position: at) : Expr(.boolLiteral(false), type: .bool, position: at)
+            field.defaultValue = stateSlot(field, in: structure, defaultValue: initial)
+            return
+        }
         if let initializer = binding.initializer?.value {
             pendingFieldDefaults.append(PendingFieldDefault(owner: structure, field: field, value: initializer, isAnnotated: binding.typeAnnotation != nil))
         } else {
@@ -161,11 +176,19 @@ extension Resolver {
         }
     }
 
-    func projectedState(_ name: String, at: Int32) throws -> Expr {
+    func projectedState(_ name: String, at: Int32, allowingFocusState: Bool = false) throws -> Expr {
         guard let selfVariable = enclosingSelf(withMember: name), case .structure(let structure) = solver.shallow(selfVariable.type),
               let index = structure.fields.firstIndex(where: { $0.name == name && $0.isStateBox }) else {
             let alternative = lookup(name) == nil ? nil : "only @State and @Binding properties have a $ projection; declare \(name) with @State, or pass the binding the view received"
             throw failure(.unknownName, at: at, item: "$\(name)", alternative: alternative)
+        }
+        if structure.fields[index].isFocusState, !allowingFocusState {
+            throw failure(
+                .unsupportedSyntax,
+                at: at,
+                item: "$\(name), a FocusState binding, outside .focused",
+                alternative: "pass $\(name) to .focused(_:) or .focused(_:equals:), and read or set \(name) itself elsewhere"
+            )
         }
         recordUse(of: selfVariable)
         let base = Expr(.variable(selfVariable), type: selfVariable.type, position: at)

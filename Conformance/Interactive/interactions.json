@@ -803,5 +803,26 @@
       4,
       5
     ]
+  },
+  {
+    "file": "focus-state-follows-fields.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "Ada"
+      },
+      {
+        "submit": 0
+      },
+      2,
+      {
+        "type": 2,
+        "text": "hi"
+      },
+      {
+        "submit": 2
+      },
+      3
+    ]
   }
 ]

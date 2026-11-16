@@ -601,9 +601,28 @@ struct ContentView: View {
 }
 """
 
+let fightingFocusProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @FocusState private var flag: Bool
+    @State private var first = ""
+    @State private var second = ""
+
+    var body: some View {
+        VStack {
+            TextField("First", text: $first).focused($flag)
+            TextField("Second", text: $second).focused($flag)
+        }
+        .onAppear { flag = true }
+        .onChange(of: flag) { flag.toggle() }
+    }
+}
+"""
+
 @MainActor
-func checkSelfFeedingCallbacks() async throws {
-    guard case .compiled(let compiled) = compileProgram(source: selfFeedingCallbacksProgram), let live = LiveProgram(compiled) else {
+func checkSelfFeedingCallbacks(_ source: String = selfFeedingCallbacksProgram) async throws {
+    guard case .compiled(let compiled) = compileProgram(source: source), let live = LiveProgram(compiled) else {
         Issue.record("engine did not produce a view")
         return
     }

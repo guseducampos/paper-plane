@@ -22,6 +22,7 @@ extension Resolver {
         checkIdentifiableConformances()
         checkEnumConformances()
         checkEquatableConformances()
+        checkFocusStateTypes()
     }
 
     private func collectTypeNames(_ declarations: [DeclSyntax], into names: inout Set<String>) {

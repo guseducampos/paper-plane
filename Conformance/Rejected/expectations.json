@@ -4546,5 +4546,47 @@
     "code": "unsupportedSyntax",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "focus-state-binding-passed-to-a-toggle.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "focus-state-with-a-default-value.swift",
+    "code": "typeMismatch",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "focus-state-of-a-plain-int.swift",
+    "code": "typeMismatch",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "focus-state-of-an-optional-int.swift",
+    "code": "unsupportedType",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "focused-without-equals-on-an-optional.swift",
+    "code": "typeMismatch",
+    "line": 13,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "focused-equals-on-a-bool.swift",
+    "code": "unsupportedMember",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "focused-with-a-state-binding.swift",
+    "code": "typeMismatch",
+    "line": 9,
+    "swiftcAccepts": false
   }
 ]

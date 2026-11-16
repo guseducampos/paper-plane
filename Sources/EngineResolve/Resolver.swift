@@ -139,6 +139,8 @@ final class Resolver {
     var initializerSelf: Variable?
     var signatures: Set<String> = []
     var pendingFieldDefaults: [PendingFieldDefault] = []
+    var focusStateFields: [(field: StructField, position: Int32)] = []
+    var internalBindingLocals: Set<ObjectIdentifier> = []
     var chainBases: [ObjectIdentifier: Expr] = [:]
     var speculationBudget = 4096
     var expressionDepth = 0

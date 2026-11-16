@@ -130,6 +130,10 @@ An interpolated literal for a `LocalizedStringKey` parameter becomes a view node
 
 `onChange(of:)`, in `ResolveViewEvents.swift`, takes a value the engine can compare with `==` as Swift does, an optional `initial:`, and a closure with no parameters or two. It becomes a view scope holding two state slots: the value seen by the previous render and a count of changes. Each render compares the two with the program's own equality, bumps the count when they differ, stores the new value, and builds a change observer node, API -15, around the receiver with the count and the action. A closure with parameters is wrapped in one that captures the previous and current values of that render. `onChange(of:perform:)`, which SwiftUI deprecates, and a closure with one parameter are rejected.
 
+### Focus
+
+`@FocusState` is a view's state box, like `@State`, with no default value, because `FocusState` has none: `false` for `Bool` and `nil` for an optional. Its type must be `Bool` or an optional enum without payloads; another optional, such as `Int?`, is rejected with `unsupportedType`, and a type `FocusState` cannot create, a default value or a missing type with `typeMismatch`, as `swiftc` rejects them. Reading and assigning it work as for `@State`. `$name` of a focus state is allowed only as the first argument of `.focused`, in `ResolveViewEvents.swift`: `.focused($flag)` for a `Bool` and `.focused($field, equals: value)` for an optional. Each becomes a focus site node, API -16, around the receiver, holding whether the program's value selects this site and two closures: one that sets the value to the site's own, `true` or `value`, and one that clears it, `false`, or `nil` when it still equals `value`. The state box is held in a local the closures capture, which `internalBindingLocals` exempts from the check that bindings are not stored. `.focused` with an argument that is not a focus state's projection, `.focused($optional)` and `.focused($flag, equals:)` are rejected.
+
 ### Access
 
 `private` is enforced. A private field, computed property, method or initializer can be used only inside its type, including from closures, local functions and field defaults there. Inaccessible overloads are removed before selection. A memberwise initializer stays usable outside as long as the call passes no private field and every private field has a default. `private(set)` is rejected, because reads and writes would need separate rules.
@@ -175,7 +179,7 @@ Expression depth 128, view expression depth 128, type depth 32, and 1024 element
 - `ResolveViewBuilders.swift`: view builder bodies, `if` and `switch` branches, declarations in builders, child views and `ForEach`.
 - `ResolveViewCalls.swift`: view expressions, modifiers, shapes, view arguments, the lowered view call and chart content.
 - `ResolveStyleValues.swift`: gradients and other styles that are not a `Color`.
-- `ResolveViewEvents.swift`: `onChange(of:)` lowered to a change observer.
+- `ResolveViewEvents.swift`: `onChange(of:)` lowered to a change observer, and `.focused` lowered to a focus site.
 - `ResolveViewOverloads.swift`: scoring and selecting among the generated API overloads, and style unification.
 - `ResolveViewArguments.swift`: classifying and lowering view arguments, ranges, value choices, localized strings and interpolation.
 - `ResolveViewArgumentViews.swift`: views passed to modifier parameters generic over `View`.
