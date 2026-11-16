@@ -562,6 +562,9 @@ extension Resolver {
         }
         let isBuilder = returnsView && isViewBuilderAttribute(node.attributes)
         rejectFunctionFeatures(node, at: at, allowsViewBuilder: isBuilder)
+        if node.signature.effectSpecifiers?.asyncSpecifier == nil {
+            effectSpecifiers(node.signature.effectSpecifiers, of: function)
+        }
         if returnsView, isMutating(node.modifiers) {
             report(.unsupportedSyntax, at: at, item: "mutating method that returns a view")
         }
@@ -667,7 +670,7 @@ extension Resolver {
         if node.genericParameterClause != nil || node.genericWhereClause != nil {
             report(.unsupportedSyntax, at: position, item: "generic function")
         }
-        if let effects = node.signature.effectSpecifiers, effects.asyncSpecifier != nil || effects.throwsClause != nil {
+        if let effects = node.signature.effectSpecifiers, effects.asyncSpecifier != nil {
             report(.unsupportedSyntax, at: position, item: "effect specifier \(text(of: effects))")
         }
         if !node.attributes.isEmpty, !allowsViewBuilder {
@@ -812,13 +815,14 @@ extension Resolver {
             report(.unsupportedSyntax, at: at, item: "failable initializer")
         }
         rejectUnsupportedModifiers(node.modifiers, allowing: [])
-        if node.signature.effectSpecifiers != nil || !node.attributes.isEmpty || node.genericParameterClause != nil {
+        if node.signature.effectSpecifiers?.asyncSpecifier != nil || !node.attributes.isEmpty || node.genericParameterClause != nil {
             report(.unsupportedSyntax, at: at, item: "initializer with effects, attributes or generics")
         }
         if structure.fields.contains(where: \.isStateBox) {
             report(.unsupportedSyntax, at: at, item: "initializer in a view with @State or @Binding")
         }
         let function = FunctionDecl(name: "init", position: at)
+        effectSpecifiers(node.signature.effectSpecifiers, of: function)
         applyAccess(node.modifiers, to: function)
         let functionScope = Scope(parent: memberScopeParent(of: owner))
         defaultValueOwner = owner

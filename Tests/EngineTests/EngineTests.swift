@@ -2087,6 +2087,61 @@ func childStateSurvivesPausing(stepQuantum: Int) throws {
     #expect(trap.line == 1)
 }
 
+@Test func errorsThrownThroughDeepRecursionStopAtTheCallDepthLimitOrUnwindEveryFrame() {
+    let source = """
+    struct Bottom: Error {
+        let depth: Int
+    }
+    func down(_ n: Int) throws -> Int {
+        if n == 0 { throw Bottom(depth: n) }
+        return try down(n - 1) + 1
+    }
+    do {
+        print(try down(DEPTH))
+    } catch {
+        print("caught", error)
+    }
+    """
+    let unwound = runProgram(source: source.replacingOccurrences(of: "DEPTH", with: "400"), limits: ResourceLimits(maximumCallDepth: 500))
+    guard case .completed = unwound.outcome else {
+        Issue.record("expected the error to unwind every frame, got \(unwound.outcome)")
+        return
+    }
+    #expect(unwound.output == "caught Bottom(depth: 0)\n")
+    let tooDeep = runProgram(source: source.replacingOccurrences(of: "DEPTH", with: "600"), limits: ResourceLimits(maximumCallDepth: 500))
+    guard case .trapped(let trap) = tooDeep.outcome else {
+        Issue.record("expected a trap, got \(tooDeep.outcome)")
+        return
+    }
+    #expect(trap.reason == "call depth limit exceeded")
+    #expect(measureLeaks(source: source.replacingOccurrences(of: "DEPTH", with: "400")) == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func aLoopOfThrowsAndCatchesStopsAtTheStepLimit() {
+    let source = """
+    enum Again: Error {
+        case again(String)
+    }
+    func fail(_ label: String) throws {
+        throw Again.again(label)
+    }
+    var caught = 0
+    while true {
+        do {
+            try fail("round")
+        } catch {
+            caught += 1
+        }
+    }
+    """
+    let result = runProgram(source: source, limits: ResourceLimits(maximumSteps: 100_000), stepQuantum: 7)
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected a trap, got \(result.outcome)")
+        return
+    }
+    #expect(trap.reason == "step limit exceeded")
+}
+
 @Test func unboundedAllocationStopsAtTheMemoryLimit() {
     let source = "var values = [1]\nwhile true { values.append(1) }"
     let result = runProgram(source: source, limits: ResourceLimits(maximumHeapBytes: 1 << 20))

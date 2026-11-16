@@ -39,6 +39,38 @@ public struct CaptureLayout: Sendable {
     }
 }
 
+public struct DescribedStride: Sendable, Equatable {
+    public let raw: Int
+    public let ref: Int
+
+    public init(raw: Int, ref: Int) {
+        self.raw = raw
+        self.ref = ref
+    }
+}
+
+public struct DescribedField: Sendable, Equatable {
+    public let label: String?
+    public let descriptor: ValueDescriptor
+    public let offset: DescribedStride
+
+    public init(label: String?, descriptor: ValueDescriptor, offset: DescribedStride) {
+        self.label = label
+        self.descriptor = descriptor
+        self.offset = offset
+    }
+}
+
+public struct DescribedCase: Sendable, Equatable {
+    public let name: String
+    public let fields: [DescribedField]
+
+    public init(name: String, fields: [DescribedField]) {
+        self.name = name
+        self.fields = fields
+    }
+}
+
 public indirect enum ValueDescriptor: Sendable, Equatable {
     case int
     case double
@@ -48,6 +80,9 @@ public indirect enum ValueDescriptor: Sendable, Equatable {
     case date
     case array(ValueDescriptor)
     case optional(ValueDescriptor)
+    case structure(name: String, fields: [DescribedField], stride: DescribedStride)
+    case enumeration(cases: [DescribedCase], stride: DescribedStride)
+    case anyOf([ValueDescriptor], stride: DescribedStride)
 
     public var rawStride: Int {
         switch self {
@@ -55,6 +90,7 @@ public indirect enum ValueDescriptor: Sendable, Equatable {
         case .uuid: 2
         case .string, .array: 0
         case .optional(let wrapped): 1 + wrapped.rawStride
+        case .structure(_, _, let stride), .enumeration(_, let stride), .anyOf(_, let stride): stride.raw
         }
     }
 
@@ -63,6 +99,7 @@ public indirect enum ValueDescriptor: Sendable, Equatable {
         case .int, .double, .bool, .uuid, .date: 0
         case .string, .array: 1
         case .optional(let wrapped): wrapped.refStride
+        case .structure(_, _, let stride), .enumeration(_, let stride), .anyOf(_, let stride): stride.ref
         }
     }
 }

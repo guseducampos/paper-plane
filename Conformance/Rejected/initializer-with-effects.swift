@@ -1,5 +1,5 @@
 struct Point {
     var x: Int
-    init() throws { x = 1 }
+    init() async { x = 1 }
 }
 print(1)

@@ -43,6 +43,8 @@ Types may still contain variables after resolving. `ResolvedProgram.resolved(_:)
 
 `.keyedViewScope(key:_:)` enters a view position keyed by an `Int` under the current one, as a `ForEach` row does, so state inside it follows the key; navigation keys each pushed value screen by its entry's serial with it.
 
+Errors have their own nodes: `checkedCall` wraps a call to a throwing function with the read of the hidden flag that says it threw, `optionalTry` and `forcedTry` are `try?` and `try!`, `throwError` stores an error and leaves through the innermost handler, and `doCatch` holds a `do` body and the dispatch that runs when it throws. `FunctionDecl.isThrowing` and `isAsync` record a function's effects, and `EnumDecl.isExistentialError` marks the synthesized `any Error` enum.
+
 One expression holds statements: `.viewStatements(body, result:)` runs statements that assign `result`, and its value is `result`. View builders use it for an `if` or `switch`, whose branches assign their view, and the resolver uses it for higher-order array methods lowered to loops and for view builders that declare `let`s, despite the name.
 
 ## Files

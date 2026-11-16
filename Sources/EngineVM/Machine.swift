@@ -1468,6 +1468,12 @@ func appendDescription(
             }
         }
         text += "]"
+    case .structure(let name, let fields, _):
+        appendStructure(name, fields, raw: raw, refs: refs, to: &text)
+    case .enumeration(let cases, _):
+        appendEnumeration(cases, raw: raw, refs: refs, to: &text)
+    case .anyOf(let cases, _):
+        appendAnyOf(cases, raw: raw, refs: refs, to: &text)
     }
 }
 

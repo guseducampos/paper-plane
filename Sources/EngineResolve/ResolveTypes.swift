@@ -38,6 +38,8 @@ extension Resolver {
                 throw failure(.unsupportedSyntax, at: position(of: node), item: "type attribute \(text(of: node))")
             }
             return try resolveType(node.baseType)
+        case .someOrAnyType(let node) where node.someOrAnySpecifier.tokenKind == .keyword(.any) && text(of: node.constraint) == "Error":
+            return anyErrorType
         case .tupleType(let node):
             if node.elements.count == 1, let element = node.elements.first, element.firstName == nil {
                 return try resolveType(element.type)
@@ -82,6 +84,7 @@ extension Resolver {
         case "Bool": return .bool
         case "String": return .string
         case "Void": return .void
+        case "Error": return anyErrorType
         default: break
         }
         if let type = nominalType(named: name) { return type }
@@ -122,7 +125,7 @@ let uuidImportAlternative = "import SwiftUI, which brings Foundation's UUID"
 let knownUnsupportedTypes: Set<String> = [
     "Float", "Float16", "Float32", "Float64", "CGFloat", "Character", "Substring",
     "Int8", "Int16", "Int32", "Int64", "UInt", "UInt8", "UInt16", "UInt32", "UInt64",
-    "Range", "ClosedRange", "Any", "AnyObject", "Error", "Never",
+    "Range", "ClosedRange", "Any", "AnyObject", "Never",
     "NumberFormatter", "DateFormatter", "ISO8601DateFormatter", "DateComponentsFormatter", "DateIntervalFormatter", "Formatter",
     "Measurement", "Locale", "DateInterval", "NSString", "NSNumber", "NSAttributedString", "MeasurementFormatter",
     "ByteCountFormatter", "PersonNameComponentsFormatter", "ListFormatter", "RelativeDateTimeFormatter",

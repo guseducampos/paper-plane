@@ -302,6 +302,10 @@ extension Resolver {
             return .breakTo(try jumpTarget(label: node.label?.text, requiresLoop: false, at: position(of: node)))
         case .continueStmt(let node):
             return .continueTo(try jumpTarget(label: node.label?.text, requiresLoop: true, at: position(of: node)))
+        case .throwStmt(let node):
+            return try throwStatement(node)
+        case .doStmt(let node):
+            return try doStatement(node)
         case .labeledStmt(let node):
             if jumps.contains(where: { $0.label == node.label.text }) {
                 throw failure(.ambiguous, at: position(of: node), item: "label '\(node.label.text)' is already in use")
@@ -734,8 +738,12 @@ extension Resolver {
 
     private func stmtExits(_ statement: Stmt, countingJumps: Bool) -> Bool {
         switch statement {
-        case .returnValue:
+        case .returnValue, .throwError:
             return true
+        case .doCatch(let body, let dispatch):
+            guard alwaysExits(body, countingJumps: countingJumps) else { return false }
+            guard case .switchOver(_, let cases, _)? = dispatch.last else { return false }
+            return cases.allSatisfy { alwaysExits($0.body, countingJumps: countingJumps) }
         case .breakTo, .continueTo:
             return countingJumps
         case .ifElse(let conditions, let then, let otherwise):
@@ -773,6 +781,8 @@ extension Resolver {
                 return containsBreak(inner, target: target)
             case .forRange(_, _, _, _, let inner, _, _):
                 return containsBreak(inner, target: target)
+            case .doCatch(let inner, let dispatch):
+                return containsBreak(inner, target: target) || containsBreak(dispatch, target: target)
             default:
                 return false
             }

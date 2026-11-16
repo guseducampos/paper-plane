@@ -190,6 +190,8 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case containersNestedTooDeeply
     case duplicateKeys
     case invalidDate
+    case errorNotHandled
+    case errorAtTopLevel
 
     public var message: String {
         switch self {
@@ -216,6 +218,8 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .zeroStride: "Stride size must not be zero"
         case .duplicateKeys: "Dictionary literal contains duplicate keys"
         case .invalidDate: "date or date components out of the range the engine passes to Foundation"
+        case .errorNotHandled: "'try!' expression unexpectedly raised an error"
+        case .errorAtTopLevel: "error raised at top level"
         case .containersNestedTooDeeply: "navigation stacks, split views, tab views, pickers or presentations are nested more than \(maximumCostlyContainerNesting) deep"
         }
     }

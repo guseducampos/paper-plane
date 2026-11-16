@@ -76,6 +76,10 @@ Order follows Swift, and the conformance suite checks it:
 - Closure callees and non-mutating method bases load before their arguments.
 - A value read in place is copied first if a later operand could mutate it.
 
+### Errors
+
+Errors need no new instructions. Each function keeps a stack of error exits while it is emitted: a `doCatch` or an `optionalTry` pushes a jump target, a `forcedTry` pushes a trap with `errorNotHandled`, and below them a throwing function returns at once, leaving its result slots as they are for the caller to discard, `main` traps with `errorAtTopLevel`, and any other function traps with `errorNotHandled`, which the resolver makes unreachable. A `checkedCall` emits its call, then reads the hidden flag and jumps to the innermost exit when it is set; a `throwError` stores the error and jumps the same way. A jump to a `doCatch` or `optionalTry` clears the reference registers above its scope, as `break` does, so a throw from the middle of an expression or a loop releases every temporary. A throwing call inside an optional chain that changes a value would leave the value taken out of its box, so the compiler rejects it.
+
 ## Limits
 
 A function may use at most 65,535 registers in each bank. A single value may use at most 16,384 slots. Emission stops after about one million expressions, because field defaults expand inline and can grow exponentially.
@@ -88,6 +92,7 @@ A function may use at most 65,535 registers in each bank. A single value may use
 - `EmitStatements.swift`: control flow, loops, `switch`, patterns.
 - `EmitExpressions.swift`: expressions and calls.
 - `EmitPlaces.swift`: places, assignment, mutating calls, builtins.
+- `EmitErrors.swift`: the error handlers of `checkedCall`, `throwError`, `doCatch`, `optionalTry` and `forcedTry`.
 
 ### Equality
 

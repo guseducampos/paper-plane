@@ -124,5 +124,6 @@ An action belongs to a place in the tree, and a render drops the actions of plac
 - `LibraryArrays.swift`: slices, concatenation, shuffling, swapping, removal, repeated arrays, ranges, strides and the element search behind sets and dictionaries.
 - `LibraryDates.swift`: the clock, dates, time zones, calendars and date formatting.
 - `ViewNode.swift`: the view tree handed to the bridge, and `BatchTransaction`.
+- `DescribedValues.swift`: printing structs, enums and `any Error` values.
 - `Transactions.swift`: the library operations behind `withAnimation`, and `takeTransaction()`.
 - `Heap.swift`: object layouts, allocation, reference counting.

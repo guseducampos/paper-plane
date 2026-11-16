@@ -60,18 +60,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "throwing-function.swift",
-    "code": "unsupportedSyntax",
-    "line": 1,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "do-catch.swift",
-    "code": "unsupportedSyntax",
-    "line": 4,
-    "swiftcAccepts": true
-  },
-  {
     "file": "defer-statement.swift",
     "code": "unsupportedSyntax",
     "line": 2,
@@ -5530,5 +5518,107 @@
     "code": "typeMismatch",
     "line": 2,
     "swiftcAccepts": false
+  },
+  {
+    "file": "throwing-call-without-try.swift",
+    "code": "unhandledError",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "try-in-a-function-that-does-not-throw.swift",
+    "code": "unhandledError",
+    "line": 10,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "throw-in-a-function-that-does-not-throw.swift",
+    "code": "unhandledError",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "catch-that-is-not-exhaustive-in-a-function-that-does-not-throw.swift",
+    "code": "unhandledError",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "try-in-a-button-action.swift",
+    "code": "unhandledError",
+    "line": 14,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "rethrowing-function.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "typed-throws.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "throwing-closure-type.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "throwing-function-used-as-a-value.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "throw-a-value-that-is-not-an-error.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "try-in-a-property-initializer.swift",
+    "code": "unhandledError",
+    "line": 10,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "localized-description-without-localized-error.swift",
+    "code": "unsupportedMember",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "localized-description-that-can-be-nil.swift",
+    "code": "unsupportedMember",
+    "line": 18,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "error-interpolated-into-text.swift",
+    "code": "unsupportedType",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "error-cast-with-as-question-mark.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "result-type.swift",
+    "code": "unsupportedType",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "throwing-call-inside-a-mutating-optional-chain.swift",
+    "code": "unsupportedSyntax",
+    "line": 19,
+    "swiftcAccepts": true
   }
 ]

@@ -44,6 +44,8 @@ public final class FunctionDecl {
     public var selfReference: Variable?
     public var isPrivate = false
     public var isBelowInternalAccess = false
+    public var isThrowing = false
+    public var isAsync = false
 
     public init(name: String, position: Int32) {
         self.name = name
@@ -148,6 +150,9 @@ public indirect enum ExprKind {
     case keyedViewScope(key: Expr, Expr)
     case forEachViews(element: Variable, source: ForEachSource, id: Expr, body: [Expr])
     case viewStatements([Stmt], result: Variable)
+    case checkedCall(Expr, failed: Expr)
+    case optionalTry(Expr, recover: Stmt)
+    case forcedTry(Expr)
 }
 
 public enum ProjectionStep {
@@ -228,6 +233,8 @@ public enum Stmt {
     case block([Stmt])
     case localFunction(Variable, FunctionDecl)
     case optionalChained(base: Expr, binding: Variable, body: [Stmt])
+    indirect case throwError(Stmt)
+    case doCatch(body: [Stmt], dispatch: [Stmt])
 }
 
 public struct ResolvedProgram {

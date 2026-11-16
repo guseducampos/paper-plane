@@ -114,6 +114,7 @@ public final class EnumDecl: Hashable {
     public let name: String
     public var cases: [EnumCaseDecl] = []
     public var equality: FunctionDecl?
+    public var isExistentialError = false
 
     public init(name: String) {
         self.name = name

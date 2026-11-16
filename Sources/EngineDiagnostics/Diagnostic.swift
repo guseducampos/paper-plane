@@ -14,6 +14,8 @@ public enum DiagnosticCode: String, Sendable, CaseIterable {
     case invalidConstant
     case overlappingAccess
     case newerThanSystem
+    case unhandledError
+    case asyncContext
 }
 
 public struct SourcePosition: Sendable, Hashable {

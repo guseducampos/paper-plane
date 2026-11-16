@@ -130,6 +130,11 @@ final class InitializationFlow {
         case .optionalChained(let base, _, let body):
             read(base, state)
             return merged([state, walk(body, state)])
+        case .throwError(let store):
+            _ = walk(store, state)
+            return .unreachable
+        case .doCatch(let body, let dispatch):
+            return merged([walk(body, state), walk(dispatch, state)])
         }
     }
 

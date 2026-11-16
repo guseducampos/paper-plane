@@ -155,6 +155,8 @@ extension FunctionEmitter {
     }
 
     func withAccess(_ place: Place, layout: Layout, spansUserCode: Bool = false, _ body: (Slots) -> Void) {
+        if spansUserCode { userCodeAccessDepth += 1 }
+        defer { if spansUserCode { userCodeAccessDepth -= 1 } }
         switch place {
         case .registers(let slots):
             body(slots)

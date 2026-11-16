@@ -7,6 +7,11 @@ enum LocalStorage {
     case boxed(Int)
 }
 
+enum ErrorExit {
+    case jump(JumpTarget)
+    case trap(TrapReason)
+}
+
 struct JumpScope {
     let target: JumpTarget
     let refTop: Int
@@ -31,6 +36,8 @@ final class FunctionEmitter {
     var keepRefsOnReturn = 0
     var hasOverflowed = false
     var selfClosureSlot: Int?
+    var errorExits: [ErrorExit] = []
+    var userCodeAccessDepth = 0
 
     init(module: ModuleCompiler, function: FunctionDecl) {
         self.module = module

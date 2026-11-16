@@ -9,7 +9,7 @@ The contract between the compiler and the VM. It defines what a compiled program
 - `Program`: everything needed to run, with no reference to source or syntax, including `rootSetup`, `rootView` and `actionInvoker`, the functions a host calls to set up the root view once, build it, and run an action.
 - `ViewLayout`: the API number and argument kinds of a `makeView` instruction. A `date` argument is a raw `Double` of seconds since the reference date, and a `dateBinding` a binding to one; the VM hands both to the bridge as doubles after checking them against ±1e12 seconds, instead of the ±1e9 every other view number gets, so dates after 2032 can be shown.
 - `CaptureLayout`: which registers a closure copies when it is created.
-- `ValueDescriptor`: how to print a value, used by `print` and string interpolation.
+- `ValueDescriptor`: how to print a value, used by `print` and string interpolation. A struct prints its name and fields, an enum its case name and payload, and `anyOf` the value inside `any Error`, each with the strides and offsets of its parts.
 - `TrapReason`: every way a running program can stop abnormally.
 - `BindingOperation`: what a `binding` instruction does, named by its `extended` word: make a projection or a constant, read, take or store a value, or mark a root as being modified.
 - `LibraryOperation`: what a `library` instruction does, named by its `extended` word, with the small code tables its arguments use: `TrimmedCharacters`, `NumberFormatKind`, `FractionPrecision` and `RoundingRuleCode`. Its cases match `LibraryFunction` in `EngineIR` one for one, by name and raw value; the compiler refuses a mismatch.

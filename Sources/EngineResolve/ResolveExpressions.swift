@@ -25,6 +25,9 @@ extension Resolver {
         }
         if solver.unify(actual, target) { return value }
         if solver.isPoisoned(actual) || solver.isPoisoned(target) { throw ResolveAbort() }
+        if isAnyError(target), let index = errorCaseIndex(of: actual) {
+            return Expr(.enumCase(anyError, index, [value]), type: target, position: value.position)
+        }
         throw failure(
             .typeMismatch,
             at: position,
@@ -38,7 +41,9 @@ extension Resolver {
         guard expressionDepth <= maximumExpressionDepth else {
             throw failure(.unsupportedSyntax, at: position(of: syntax), item: "expression is nested too deeply")
         }
-        return try dispatchExpression(syntax, expected: expected)
+        let value = try dispatchExpression(syntax, expected: expected)
+        guard let callee = throwingCallee(of: value) else { return value }
+        return try checkedThrowingCall(value, callee: callee)
     }
 
     private func dispatchExpression(_ syntax: ExprSyntax, expected: TypeRef?) throws -> Expr {
@@ -111,7 +116,7 @@ extension Resolver {
             }
             throw keyPathOutsideAFunction(node)
         case .tryExpr(let node):
-            throw failure(.unsupportedSyntax, at: position(of: node), item: "try")
+            return try tryExpression(node, expected: expected)
         case .awaitExpr(let node):
             throw failure(.unsupportedSyntax, at: position(of: node), item: "await")
         case .asExpr(let node):
@@ -191,7 +196,9 @@ extension Resolver {
                 }
                 let value = try expression(element.expression)
                 let isTextInKey = node.id == formattedKeyLiteral && solver.shallow(value.type) == .swiftUIValue(textValueType)
-                if !isTextInKey {
+                if node.id == formattedKeyLiteral, !isTextInKey {
+                    deferredChecks.append(.describableInText(value.type, position: position(of: element)))
+                } else if !isTextInKey {
                     deferredChecks.append(.describable(value.type, position: position(of: element)))
                 }
                 parts.append(value)
@@ -336,6 +343,9 @@ extension Resolver {
             guard overloads.count == 1 else {
                 throw failure(.ambiguous, at: at, item: "ambiguous use of \(name)")
             }
+            if overloads[0].isThrowing {
+                throw failure(.unsupportedSyntax, at: at, item: "throwing function \(name) used as a value", alternative: "call it inside a closure, as in { try? \(name)() }")
+            }
             return Expr(.functionReference(overloads[0]), type: overloads[0].functionType, position: at)
         }
         if name.hasPrefix("$") {
@@ -426,6 +436,9 @@ extension Resolver {
     }
 
     func valueMember(_ name: String, base: Expr, at: Int32) throws -> Expr {
+        if let member = try errorMember(name, base: base, at: at) {
+            return member
+        }
         if isTimeZone(base.type) {
             return try timeZoneMember(name, base: base, at: at)
         }
@@ -947,6 +960,9 @@ extension Resolver {
         }
         guard !method.isMutating else {
             throw failure(.unsupportedSyntax, at: at, item: "mutating method \(name) used as a value")
+        }
+        guard !method.isThrowing else {
+            throw failure(.unsupportedSyntax, at: at, item: "throwing method \(name) used as a value", alternative: "call it inside a closure, as in { try? \(name)() }")
         }
         guard method.result != .view else {
             throw failure(.unsupportedMember, at: at, item: "view helper \(name) used as a value", alternative: "use it directly in a view builder")

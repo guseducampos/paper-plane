@@ -210,6 +210,14 @@ extension FunctionEmitter {
             }
         case .defaultArgument(let value):
             emit(value, into: target)
+        case .checkedCall(let call, let failed):
+            emitCheckedCall(call, failed: failed, into: target)
+        case .optionalTry(let value, let recover):
+            emitOptionalTry(value, recover: recover, into: target)
+        case .forcedTry(let value):
+            errorExits.append(.trap(.errorNotHandled))
+            emit(value, into: target)
+            errorExits.removeLast()
         }
     }
 

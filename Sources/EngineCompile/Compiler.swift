@@ -130,8 +130,44 @@ final class ModuleCompiler {
              .sequence(.dictionaryValues, let element):
             .array(valueDescriptor(for: element))
         case .optional(let wrapped): .optional(valueDescriptor(for: wrapped))
+        case .structure(let declaration): structureDescriptor(declaration, type: type)
+        case .enumeration(let declaration) where declaration.isExistentialError: existentialDescriptor(declaration, type: type)
+        case .enumeration(let declaration): enumerationDescriptor(declaration, type: type)
         default: .int
         }
+    }
+
+    private func stride(of type: TypeRef) -> DescribedStride {
+        let size = layouts.layout(of: type)
+        return DescribedStride(raw: size.raw, ref: size.ref)
+    }
+
+    private func described(_ offset: Layout) -> DescribedStride {
+        DescribedStride(raw: offset.raw, ref: offset.ref)
+    }
+
+    private func structureDescriptor(_ declaration: StructDecl, type: TypeRef) -> ValueDescriptor {
+        let fields = declaration.fields.enumerated().map { index, field in
+            DescribedField(label: field.name, descriptor: valueDescriptor(for: field.type), offset: described(layouts.fieldOffset(declaration, index)))
+        }
+        return .structure(name: declaration.name, fields: fields, stride: stride(of: type))
+    }
+
+    private func enumerationDescriptor(_ declaration: EnumDecl, type: TypeRef) -> ValueDescriptor {
+        let cases = declaration.cases.map { enumCase in
+            DescribedCase(name: enumCase.name, fields: enumCase.payload.enumerated().map { index, field in
+                DescribedField(
+                    label: field.label,
+                    descriptor: valueDescriptor(for: field.type),
+                    offset: described(layouts.payloadOffset(declaration, caseIndex: enumCase.index, field: index))
+                )
+            })
+        }
+        return .enumeration(cases: cases, stride: stride(of: type))
+    }
+
+    private func existentialDescriptor(_ declaration: EnumDecl, type: TypeRef) -> ValueDescriptor {
+        .anyOf(declaration.cases.map { valueDescriptor(for: $0.payload.first?.type ?? .void) }, stride: stride(of: type))
     }
 
     func typeName(of type: TypeRef) -> String {

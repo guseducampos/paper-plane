@@ -10,6 +10,8 @@ struct DeclaredConformances {
     var equatable = false
     var hashable = false
     var caseIterable = false
+    var error = false
+    var localizedError = false
     var rawType: TypeRef?
     var unsupported: [String] = []
     var unsupportedPosition: Int32?
@@ -55,6 +57,10 @@ extension Resolver {
             case "Equatable": found.equatable = true
             case "Hashable": found.hashable = true
             case "CaseIterable" where isEnum: found.caseIterable = true
+            case "Error": found.error = true
+            case "LocalizedError" where importsSwiftUI:
+                found.error = true
+                found.localizedError = true
             case "String" where isEnum && index == 0: found.rawType = .string
             case "Int" where isEnum && index == 0: found.rawType = .int
             case "String" where isEnum, "Int" where isEnum: found.misplacedRawType = name
@@ -82,7 +88,7 @@ extension Resolver {
             item: isShape ? "custom Shape struct, which the engine does not support yet" : "conformance to \(conformances.unsupported.joined(separator: ", "))",
             alternative: isShape
                 ? "draw with built-in shapes such as Rectangle(), Capsule() or RoundedRectangle(cornerRadius:), combined in stacks and overlays"
-                : "use View, Identifiable, Equatable, Hashable, CaseIterable, or a String or Int raw type"
+                : "use View, Identifiable, Equatable, Hashable, CaseIterable, Error, LocalizedError, or a String or Int raw type"
         )
     }
 
@@ -95,6 +101,7 @@ extension Resolver {
             enumsWithUnreadRawType.insert(identifier)
         }
         enumDeclarations[identifier] = EnumDeclaration(position: position, access: topLevelAccessRank(modifiers))
+        registerErrorConformance(conformances, of: .enumeration(enumeration))
         if conformances.caseIterable {
             caseIterableEnums[identifier] = position
         }
@@ -107,7 +114,16 @@ extension Resolver {
         }
     }
 
+    private func registerErrorConformance(_ conformances: DeclaredConformances, of type: TypeRef) {
+        guard conformances.error, let identity = nominalIdentity(type) else { return }
+        registerErrorType(type)
+        if conformances.localizedError {
+            localizedErrorTypes.insert(identity)
+        }
+    }
+
     func registerStructConformances(_ conformances: DeclaredConformances, of structure: StructDecl, at position: Int32) {
+        registerErrorConformance(conformances, of: .structure(structure))
         if conformances.equatable || conformances.hashable {
             equatableDeclarations[ObjectIdentifier(structure)] = EquatableDeclaration(position: position, requiresHashable: conformances.hashable)
         }

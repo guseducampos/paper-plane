@@ -58,6 +58,7 @@ enum DeferredCheck {
     case arithmetic(TypeRef, operatorName: String, position: Int32)
     case comparable(TypeRef, operatorName: String, position: Int32)
     case describable(TypeRef, position: Int32)
+    case describableInText(TypeRef, position: Int32)
     case numericArgument(TypeRef, item: String, position: Int32)
     case containable(TypeRef, method: String, position: Int32)
     case equality(Expr, operatorName: String, position: Int32)
@@ -198,6 +199,13 @@ final class Resolver {
     var defaultValueOwner: TypeRef?
     var voidBranchingClosures: Set<SyntaxIdentifier> = []
     var pendingParameterDefaults: [PendingParameterDefault] = []
+    var anyErrorDeclaration: EnumDecl?
+    var isResolvingTopLevelStatements = false
+    var cancellationErrorDeclaration: StructDecl?
+    var errorRegisters: ErrorRegisters?
+    var errorContexts: [ErrorContext] = []
+    var localizedErrorTypes: Set<ObjectIdentifier> = []
+    var localizedDescriptionUses: [LocalizedDescriptionUse] = []
     var resolvedDefaultValues: [Expr] = []
     var navigation: NavigationEnvironment?
     var selection: SelectionEnvironment?
@@ -229,7 +237,9 @@ final class Resolver {
         collectDeclarations(tree)
         let rootView = makeRootView()
         let actionInvoker = rootView == nil ? nil : makeActionInvoker()
+        isResolvingTopLevelStatements = true
         let topLevel = statements(tree.statements, isTopLevel: true)
+        isResolvingTopLevelStatements = false
         main.body = staticFlagDeclarations + topLevel
         var index = 0
         while index < deferredBodies.count {
@@ -239,6 +249,7 @@ final class Resolver {
         rejectRecursiveViewHelpers()
         finishNavigation()
         finishListEditing()
+        finishErrors()
         finishSelection()
         finishPresentations(rootView: rootView)
         allFunctions += synthesizedEqualities
@@ -497,6 +508,15 @@ final class Resolver {
             } else if !isValid && !solver.isPoisoned(type) {
                 report(.typeMismatch, at: position, item: "'\(name)' cannot be applied to \(solver.describe(type))")
             }
+        case .describableInText(let type, let position):
+            if !isDescribable(type) || isComposite(type), !solver.isPoisoned(type) {
+                report(
+                    .unsupportedType,
+                    at: position,
+                    item: "interpolating \(solver.describe(type)) into Text",
+                    alternative: isAnyError(type) ? "interpolate error.localizedDescription" : printingAlternative(type)
+                )
+            }
         case .describable(let type, let position):
             if !isDescribable(type) && !solver.isPoisoned(type) {
                 report(
@@ -620,6 +640,45 @@ final class Resolver {
              .sequence(.dictionaryValues, let element):
             isDescribable(element)
         case .optional(let wrapped): isDescribable(wrapped)
+        case .structure, .enumeration: isDescribableComposite(type, isExistential: false)
+        default: false
+        }
+    }
+
+    private func isComposite(_ type: TypeRef) -> Bool {
+        switch solver.shallow(type) {
+        case .structure, .enumeration: true
+        case .array(let element), .optional(let element): isComposite(element)
+        default: false
+        }
+    }
+
+    private func isDescribableComposite(_ type: TypeRef, isExistential: Bool) -> Bool {
+        switch solver.shallow(type) {
+        case .enumeration(let declaration) where declaration.isExistentialError:
+            return !isExistential && declaration.cases.allSatisfy { $0.payload.allSatisfy { isDescribableComposite($0.type, isExistential: true) } }
+        case .enumeration(let declaration):
+            guard isDescribedByItsFields(type) else { return false }
+            return declaration.cases.allSatisfy { $0.payload.allSatisfy { isDescribedInsideAComposite($0.type) } }
+        case .structure(let declaration):
+            guard isDescribedByItsFields(type) else { return false }
+            return declaration.fields.allSatisfy { !$0.isStateBox && isDescribedInsideAComposite($0.type) }
+        default:
+            return false
+        }
+    }
+
+    private func isDescribedByItsFields(_ type: TypeRef) -> Bool {
+        guard let identity = nominalIdentity(solver.shallow(type)) else { return false }
+        if case .structure(let structure) = solver.shallow(type), structure === cancellationErrorDeclaration { return true }
+        return nominalDeclarations[identity] != nil && viewStructs[identity] == nil && outerTypes[identity] == nil
+    }
+
+    private func isDescribedInsideAComposite(_ type: TypeRef) -> Bool {
+        switch solver.shallow(type) {
+        case .int, .double, .bool, .string: true
+        case .array(let element): isDescribedInsideAComposite(element)
+        case .optional(let wrapped): isDescribedInsideAComposite(wrapped)
         default: false
         }
     }

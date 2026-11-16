@@ -46,6 +46,11 @@ extension FunctionEmitter {
             emitLocalFunction(variable, declaration)
         case .optionalChained(let base, let binding, let body):
             emitOptionalChained(base, binding, body)
+        case .throwError(let store):
+            emit(store)
+            emitErrorExit()
+        case .doCatch(let body, let dispatch):
+            emitDoCatch(body, dispatch)
         }
     }
 
@@ -373,7 +378,7 @@ extension FunctionEmitter {
         }
     }
 
-    private func emitExit(target: JumpTarget, isBreak: Bool) {
+    func emitExit(target: JumpTarget, isBreak: Bool) {
         guard let position = jumpScopes.lastIndex(where: { $0.target === target }) else { return }
         let scopeTop = jumpScopes[position].refTop
         let live = refTop - scopeTop

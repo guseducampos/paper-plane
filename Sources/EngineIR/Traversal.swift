@@ -52,6 +52,12 @@ extension Expr {
             return source.expressions + [id] + body
         case .viewStatements(let body, _):
             return body.flatMap(\.expressions)
+        case .checkedCall(let call, let failed):
+            return [call, failed]
+        case .optionalTry(let value, let recover):
+            return [value] + recover.expressions
+        case .forcedTry(let value):
+            return [value]
         }
     }
 
@@ -155,6 +161,10 @@ extension Stmt {
             return body.flatMap(\.expressions)
         case .optionalChained(let base, _, let body):
             return [base] + body.flatMap(\.expressions)
+        case .throwError(let store):
+            return store.expressions
+        case .doCatch(let body, let dispatch):
+            return body.flatMap(\.expressions) + dispatch.flatMap(\.expressions)
         }
     }
 }
