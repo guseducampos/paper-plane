@@ -272,4 +272,54 @@ struct NavigationSessionTests {
         #expect(!counts.contains(.int(2)))
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
+
+    @Test func valuesOfEachSupportedTypePushTheirOwnDestination() async throws {
+        let session = try #require(navigationSession("""
+        enum Topic: Hashable {
+            case about
+        }
+
+        enum Shape: Hashable {
+            case square(Int)
+        }
+
+        struct ContentView: View {
+            let id = UUID(uuidString: "E621E1F8-C36C-495A-93FC-0C247A3E6E5F")!
+
+            var body: some View {
+                NavigationStack {
+                    VStack {
+                        NavigationLink("Number", value: 7)
+                        NavigationLink("Text", value: "seven")
+                        NavigationLink("Identifier", value: id)
+                        NavigationLink("Topic", value: Topic.about)
+                        NavigationLink("Shape", value: Shape.square(3))
+                    }
+                    .navigationDestination(for: Int.self) { number in Text("int \\(number)") }
+                    .navigationDestination(for: String.self) { text in Text("string \\(text)") }
+                    .navigationDestination(for: UUID.self) { value in Text("uuid \\(value.uuidString)") }
+                    .navigationDestination(for: Topic.self) { topic in Text(topic == .about ? "topic about" : "other") }
+                    .navigationDestination(for: Shape.self) { shape in
+                        switch shape {
+                        case .square(let side): Text("square \\(side)")
+                        }
+                    }
+                }
+            }
+        }
+        """))
+        let first = try #require(rendered(session.outcome))
+        let pushes = pushActions(in: first)
+        #expect(pushes.count == 5)
+        var node = first
+        for push in pushes {
+            node = try #require(rendered(await session.handle([.action(push)])))
+        }
+        #expect(depth(of: node) == 5)
+        let screens = nodes(withAPI: navigationScreenViewAPI, in: node)
+        #expect(screens.count == 5)
+        let shown = screens.map { texts(in: $0).joined() }.sorted()
+        #expect(shown == ["int ", "square ", "string seven", "topic about", "uuid E621E1F8-C36C-495A-93FC-0C247A3E6E5F"].sorted())
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
 }

@@ -141,6 +141,9 @@ extension Resolver {
                 throw failure(.unsupportedMember, at: at, item: "tabViewStyle(\(style)), which is unavailable on macOS", alternative: "use the default TabView style, or step through pages with buttons")
             }
         }
+        if name == "listStyle", let style = call.arguments.first.map({ text(of: $0.expression) }), [".insetGrouped", ".grouped"].contains(style) {
+            throw failure(.unsupportedMember, at: at, item: "listStyle(\(style)), which is unavailable on macOS", alternative: "use .inset, .sidebar or .plain")
+        }
         if let alternative = unavailableOnMacOSModifiers[name] {
             throw failure(.unsupportedMember, at: at, item: "view modifier \(name), which is unavailable on macOS", alternative: alternative)
         }
@@ -539,6 +542,8 @@ private let unavailableOnMacOSModifiers: [String: String] = [
     "fullScreenCover": "the engine does not present screens yet; use NavigationLink",
 ]
 
+private let presentationAlternative = "the engine does not present sheets, alerts, dialogs or popovers yet; show the content in a NavigationLink destination or inline"
+
 private let gestureAlternative = "the engine supports onTapGesture and onLongPressGesture, and a Slider for dragging a value"
 
 let timerAlternative = "the engine has no timers yet; a later round adds .task with Task.sleep, which is how a timer will be written"
@@ -546,6 +551,7 @@ let asyncWorkAlternative = "the engine does not run async work yet; a later roun
 
 let pendingNameAlternatives: [String: String] = [
     "Timer": timerAlternative,
+    "NavigationPath": "the engine has no NavigationPath or path binding yet; push with NavigationLink(value:) and navigationDestination(for:)",
     "NotificationCenter": "the engine reaches the system only through host capabilities, and has no notifications",
 ]
 
@@ -560,6 +566,10 @@ private let pendingModifierAlternatives: [String: String] = [
     "phaseAnimator": "animate a state change with withAnimation or animation(_:value:)",
     "keyframeAnimator": "animate a state change with withAnimation or animation(_:value:)",
     "symbolEffect": "animate the image with scaleEffect or opacity and animation(_:value:)",
+    "sheet": presentationAlternative,
+    "alert": presentationAlternative,
+    "confirmationDialog": presentationAlternative,
+    "popover": presentationAlternative,
     "tag": "select tabs with Tab(\"Home\", systemImage: \"house\", value: 0) { } in TabView(selection:); Picker comes in a later round",
 ]
 
