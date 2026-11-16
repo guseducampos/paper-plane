@@ -986,8 +986,12 @@ private func boundValue(after step: InteractionStep, in root: ViewNode) -> Bool?
         guard arguments.indices.contains(position), case .boolBinding(_, let current) = arguments[position] else { return false }
         return current == value
     case .type(let position, let text):
-        guard arguments.indices.contains(position), case .stringBinding(_, let current) = arguments[position] else { return false }
-        return current == text
+        guard arguments.indices.contains(position) else { return false }
+        switch arguments[position] {
+        case .stringBinding(_, let current): return current == text
+        case .intBinding, .doubleBinding: return nil
+        default: return false
+        }
     }
 }
 

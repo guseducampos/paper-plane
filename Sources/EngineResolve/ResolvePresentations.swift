@@ -292,6 +292,8 @@ extension Resolver {
     }
 
     private func presentation(receiver: Expr, request: PresentationRequest, at: Int32) throws -> Expr {
+        let computedCommit = activeComputedCommit
+        activeComputedCommit = nil
         let environment = presentationEnvironment
         let navigation = navigationEnvironment
         guard case .stateBox(let boundType) = solver.shallow(request.binding.type) else { throw ResolveAbort() }
@@ -326,10 +328,13 @@ extension Resolver {
         let isFree = Expr(.comparison(.equal, claimed(), level()), type: .bool, position: at)
         let shown = selectionLocal(.bool)
         let key = selectionLocal(.int)
-        let close = selectionClosure(named: "closePresentation", parameters: [], capturing: [bindingLocal], at: at) { _ in
+        let close = selectionClosure(named: "closePresentation", parameters: [], capturing: [bindingLocal] + (computedCommit.map { [$0] } ?? []), at: at) { _ in
             let target = Expr(.bindingValue(self.selectionRead(bindingLocal, at)), type: boundType, position: at)
             let closed = request.isItem ? Expr(.nilLiteral, type: boundType, position: at) : self.selectionFlag(false, at)
-            return [.assign(target: target, value: closed, position: at)]
+            let commit = computedCommit.map { commit -> Stmt in
+                .expression(Expr(.closureCall(self.selectionRead(commit, at), []), type: .void, position: at))
+            }
+            return [.assign(target: target, value: closed, position: at)] + (commit.map { [$0] } ?? [])
         }
         let closeLocal = selectionLocal(close.type)
         var inScope: [Stmt] = [

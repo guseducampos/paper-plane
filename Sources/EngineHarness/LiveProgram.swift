@@ -143,7 +143,7 @@ public enum EngineControls {
         func visit(_ node: ViewNode) {
             for argument in node.argumentsShownToTheUser {
                 switch argument {
-                case let binding? where binding.isBinding: found.append(binding)
+                case let binding? where binding.isBinding || (node.isFormattedField && binding.isNumberBinding): found.append(binding)
                 case .view(let child)?: visit(child)
                 case .views(let children)?: children.forEach(visit)
                 default: break
@@ -159,7 +159,7 @@ public enum EngineControls {
         guard arguments.indices.contains(position) else { return nil }
         let ids = arguments.map { argument -> Int in
             switch argument {
-            case .boolBinding(let id, _), .stringBinding(let id, _): id
+            case .boolBinding(let id, _), .stringBinding(let id, _), .intBinding(let id, _), .doubleBinding(let id, _): id
             default: -1
             }
         }
@@ -176,6 +176,13 @@ extension ViewArgument {
     public var isBinding: Bool {
         switch self {
         case .boolBinding, .stringBinding: true
+        default: false
+        }
+    }
+
+    var isNumberBinding: Bool {
+        switch self {
+        case .intBinding, .doubleBinding: true
         default: false
         }
     }

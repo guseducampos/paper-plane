@@ -1410,12 +1410,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "text-field-with-a-number-format.swift",
-    "code": "unsupportedMember",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
     "file": "toggle-with-a-global-bool-binding.swift",
     "code": "unknownName",
     "line": 7,
@@ -1488,12 +1482,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "toggle-with-a-get-set-binding.swift",
-    "code": "unsupportedSyntax",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
     "file": "foreach-dynamic-range-without-id.swift",
     "code": "unsupportedSyntax",
     "line": 8,
@@ -1508,12 +1496,6 @@
   {
     "file": "foreach-double-id.swift",
     "code": "unsupportedType",
-    "line": 8,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "foreach-shorthand-argument.swift",
-    "code": "unsupportedSyntax",
     "line": 8,
     "swiftcAccepts": true
   },
@@ -4218,12 +4200,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "text-field-with-a-value-format.swift",
-    "code": "unsupportedMember",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
     "file": "text-with-an-unsupported-format-style.swift",
     "code": "unsupportedMember",
     "line": 5,
@@ -5205,6 +5181,60 @@
     "file": "selection-set-of-ints.swift",
     "code": "unsupportedType",
     "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "foreach-content-with-two-shorthand-parameters.swift",
+    "code": "typeMismatch",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "foreach-content-that-ignores-its-parameter.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "binding-get-set-passed-to-a-child.swift",
+    "code": "unsupportedSyntax",
+    "line": 15,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "binding-get-set-stored-in-a-let.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "binding-get-set-for-a-picker-selection.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-field-number-format-with-a-prompt.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-field-number-format-over-a-string.swift",
+    "code": "unsupportedType",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "text-field-number-format-with-a-text-title.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "text-field-with-a-grouping-format.swift",
+    "code": "unsupportedMember",
+    "line": 7,
     "swiftcAccepts": true
   }
 ]

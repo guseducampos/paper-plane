@@ -95,8 +95,10 @@ extension Resolver {
         if name == "constant" {
             return failure(.unsupportedSyntax, at: at, item: "Binding.constant", alternative: "write .constant(value) where a binding is expected")
         }
-        let item = name.map { "Binding.\($0)" } ?? "Binding(get:set:) and other Binding initializers"
-        return failure(.unsupportedSyntax, at: at, item: item, alternative: "bind to @State or @Binding with $name, or use .constant(value)")
+        guard let name else {
+            return failure(.unsupportedSyntax, at: at, item: "Binding(get:set:) here, or another Binding initializer", alternative: computedBindingAlternative)
+        }
+        return failure(.unsupportedSyntax, at: at, item: "Binding.\(name)", alternative: "bind to @State or @Binding with $name, or use .constant(value)")
     }
 
     func parameterType(_ syntax: TypeSyntax) throws -> TypeRef {

@@ -42,6 +42,9 @@ extension Resolver {
     }
 
     private func dispatchExpression(_ syntax: ExprSyntax, expected: TypeRef?) throws -> Expr {
+        if let substitute = computedBindingSubstitute(syntax) {
+            return substitute
+        }
         if let context = chain, let root = context.root, !isOnSpine(syntax, of: root) {
             chain = nil
             defer { chain = context }

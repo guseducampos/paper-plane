@@ -796,7 +796,7 @@ extension Resolver {
         }
     }
 
-    private func shorthandParameterCount(_ node: ClosureExprSyntax) -> Int {
+    func shorthandParameterCount(_ node: ClosureExprSyntax) -> Int {
         let finder = ShorthandFinder(viewMode: .sourceAccurate)
         finder.walk(node.statements)
         return finder.count

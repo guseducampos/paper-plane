@@ -319,6 +319,8 @@ extension Resolver {
         }
     }
 
+    private var shorthandElement: String { "$0" }
+
     func forEachView(_ call: FunctionCallExprSyntax, name: String = "ForEach", ignoring ignored: String? = nil, at: Int32) throws -> Expr {
         viewDepth += 1
         defer { viewDepth -= 1 }
@@ -349,7 +351,7 @@ extension Resolver {
         if let bindings = try bindingCollection(data.expression) {
             return try forEachOverBindings(bindings, data: data.expression, parameters: parameters, id: idArgument?.expression, content: content, name: name, at: at)
         }
-        if let projected = parameters.compactMap({ $0 }).first(where: { $0.hasPrefix("$") }) {
+        if let projected = parameters.compactMap({ $0 }).first(where: { $0.hasPrefix("$") && $0 != shorthandElement }) {
             throw failure(.unsupportedSyntax, at: at, item: "\(name) parameter \(projected) over values that are not a binding", alternative: "loop over a binding, as in \(name)($items) { $item in ... }")
         }
         let parameter = parameters.count == 1 ? parameters[0] : "$pair"
@@ -419,7 +421,14 @@ extension Resolver {
 
     private func forEachParameters(_ content: ClosureExprSyntax, name owner: String, at: Int32) throws -> [String?] {
         guard let signature = content.signature else {
-            throw failure(.unsupportedSyntax, at: at, item: "\(owner) content without a named parameter", alternative: "write { item in ... }")
+            switch shorthandParameterCount(content) {
+            case 1:
+                return [shorthandElement]
+            case 0:
+                throw failure(.unsupportedSyntax, at: at, item: "\(owner) content without a parameter", alternative: "write { item in ... } or use $0")
+            default:
+                throw failure(.typeMismatch, at: at, item: "\(owner) content that uses $1, which takes one parameter", alternative: "use $0, or name the parameter as in { item in ... }")
+            }
         }
         guard signature.attributes.isEmpty, signature.capture == nil, signature.effectSpecifiers == nil, signature.returnClause == nil,
               case .simpleInput(let names)? = signature.parameterClause, names.count == 1 || names.count == 2 else {
@@ -505,7 +514,7 @@ extension Resolver {
             let value: () throws -> Expr = { Expr(.bindingValue(try element()), type: elementType, position: at) }
             if let parameter = parameters[0] {
                 scope.valueAliases[parameter] = element
-                if parameter.hasPrefix("$") {
+                if parameter.hasPrefix("$"), parameter != shorthandElement {
                     scope.valueAliases[String(parameter.dropFirst())] = value
                 }
             }

@@ -330,7 +330,7 @@ extension Resolver {
         )
     }
 
-    private func isTextValueSyntax(_ syntax: ExprSyntax) -> Bool {
+    func isTextValueSyntax(_ syntax: ExprSyntax) -> Bool {
         if syntax.is(FunctionCallExprSyntax.self), case .named(textValueType)? = valueRoot(of: syntax), isUnshadowedTypeName(textValueType) {
             return true
         }

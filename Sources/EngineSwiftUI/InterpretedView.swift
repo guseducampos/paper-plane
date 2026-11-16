@@ -31,7 +31,8 @@ struct RenderContext: Equatable {
     var perform: @MainActor (Int) -> Void
     var performInOrder: (@MainActor ([Int]) -> Void)?
     var performUnattended: @MainActor (Int) -> Void = { _ in }
-    let write: @MainActor (Int, ViewArgument) -> Void
+    var write: @MainActor (Int, ViewArgument) -> Void
+    var writeThenPerform: (@MainActor (Int, ViewArgument, Int) -> Void)?
     var pendingValue: @MainActor (Int) -> ViewArgument? = { _ in nil }
     var decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
     var showsNavigationBars = true
@@ -163,6 +164,7 @@ public struct InterpretedView: View {
         performInOrder: (@MainActor ([Int]) -> Void)? = nil,
         performUnattended: (@MainActor (Int) -> Void)? = nil,
         write: @escaping @MainActor (Int, ViewArgument) -> Void,
+        writeThenPerform: (@MainActor (Int, ViewArgument, Int) -> Void)? = nil,
         pendingValue: @escaping @MainActor (Int) -> ViewArgument?,
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?,
         showsNavigationBars: Bool = true
@@ -176,6 +178,7 @@ public struct InterpretedView: View {
             performInOrder: performInOrder,
             performUnattended: performUnattended ?? perform,
             write: write,
+            writeThenPerform: writeThenPerform,
             pendingValue: pendingValue,
             decorateControl: decorateControl,
             showsNavigationBars: showsNavigationBars
@@ -235,6 +238,11 @@ public final class ProgramModel: ObservableObject {
         writeSequence += 1
         pendingWrites[binding] = (value, writeSequence)
         enqueue(.write(binding, value))
+    }
+
+    public func write(_ binding: Int, _ value: ViewArgument, thenPerforming action: Int) {
+        write(binding, value)
+        pendingEvents.append(.action(action))
     }
 
     private func publish(_ updated: ViewNode) {
@@ -336,6 +344,7 @@ public struct ProgramView: View {
                 performInOrder: { model.perform(contentsOf: $0) },
                 performUnattended: { model.performUnattended($0) },
                 write: { model.write($0, $1) },
+                writeThenPerform: { model.write($0, $1, thenPerforming: $2) },
                 pendingValue: { model.pendingValue($0) },
                 decorateControl: decorateControl,
                 showsNavigationBars: showsNavigationBars
@@ -450,6 +459,10 @@ struct SpecialView: View {
             SelectionListContainer(node: node, tokens: tokens)
         } else if node.api == pickerAPI {
             PickerContainer(node: node, tokens: tokens)
+        } else if node.api == formattedFieldAPI {
+            tokens.control(AnyView(FormattedField(node: node, tokens: tokens)), node)
+        } else if node.api == computedBindingAPI {
+            renderView(node.view(0), tokens.committing(node))
         } else if node.api == listEditingAPI {
             EditableRows(node: node, tokens: tokens)
         } else if node.api == toolbarAPI || node.api == searchableAPI {

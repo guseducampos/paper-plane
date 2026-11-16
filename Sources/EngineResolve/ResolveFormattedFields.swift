@@ -1,0 +1,62 @@
+import EngineDiagnostics
+import EngineIR
+import SwiftSyntax
+
+let formattedFieldAPI = -39
+
+private let formattedFieldAlternative = "write TextField(\"Amount\", value: $amount, format: .number) with an Int or Double binding"
+
+extension Resolver {
+    func isFormattedTextField(_ call: FunctionCallExprSyntax) -> Bool {
+        call.arguments.contains { $0.label?.text == "format" }
+    }
+
+    func formattedTextField(_ call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
+        let arguments = Array(call.arguments)
+        guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+              arguments.map({ $0.label?.text }) == [nil, "value", "format"] else {
+            let labels = arguments.map { "\($0.label?.text ?? "_"):" }.joined()
+            throw failure(.unsupportedMember, at: at, item: "TextField(\(labels))", alternative: formattedFieldAlternative)
+        }
+        try requireFoundation("TextField(value:format:)", at: at)
+        let titleSyntax = arguments[0].expression
+        if isTextValueSyntax(titleSyntax) {
+            throw failure(.unsupportedSyntax, at: position(of: titleSyntax), item: "TextField with a Text title", alternative: "pass a string as the title")
+        }
+        let style = try numberStyle(arguments[2].expression)
+        return try controlWithComputedBinding(call, at: at) {
+            let binding = try expression(arguments[1].expression)
+            let bound = solver.shallow(binding.type)
+            guard case .stateBox(let value) = bound, [.int, .double].contains(solver.shallow(value)) else {
+                if solver.isPoisoned(bound) { throw ResolveAbort() }
+                throw failure(
+                    .unsupportedType,
+                    at: position(of: arguments[1].expression),
+                    item: "TextField value \(text(of: arguments[1].expression)) of type \(solver.describe(bound))",
+                    alternative: formattedFieldAlternative
+                )
+            }
+            let title = try titleText(titleSyntax, owner: "TextField", at: position(of: titleSyntax))
+            guard case .view(let textAPI, let textArguments) = title.kind, let titleValue = textArguments.first ?? nil,
+                  let selected = importedAPIs("Text.init").first(where: { $0.id == textAPI }) else {
+                throw failure(.unsupportedSyntax, at: position(of: titleSyntax), item: "TextField title \(text(of: titleSyntax))", alternative: "pass a string literal or a String")
+            }
+            let isKey = selected.parameters.first?.kind == .localizedKey
+            let integer = { (value: Int) in Expr(.integerLiteral(value, Double(value)), type: .int, position: at) }
+            return Expr(
+                .view(api: formattedFieldAPI, arguments: [
+                    integer(isKey ? 1 : 0),
+                    titleValue,
+                    binding,
+                    integer(style.kind),
+                    Expr(.stringLiteral(style.currencyCode), type: .string, position: at),
+                    integer(style.precision),
+                    integer(style.minimum),
+                    integer(style.maximum),
+                ]),
+                type: .view,
+                position: at
+            )
+        }
+    }
+}

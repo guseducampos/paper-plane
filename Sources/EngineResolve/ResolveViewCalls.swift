@@ -50,10 +50,14 @@ extension Resolver {
         if name == "ForEach" {
             return (try forEachView(call, at: at), name)
         }
+        if name == "TextField", isFormattedTextField(call) {
+            return (try formattedTextField(call, at: at), name)
+        }
         if name == "List", call.arguments.contains(where: { $0.label?.text == "selection" }) {
             return (try selectionList(call, at: at), name)
         }
-        if name == "List", let first = call.arguments.first, first.label == nil, call.trailingClosure?.signature != nil {
+        if name == "List", let first = call.arguments.first, first.label == nil, let rows = call.trailingClosure,
+           rows.signature != nil || shorthandParameterCount(rows) > 0 {
             return (insideList(try listOverData(call, at: at), at: at), name)
         }
         if name == "Chart", importsCharts, let first = call.arguments.first, first.label == nil {
@@ -99,12 +103,14 @@ extension Resolver {
         if name == "Button", isInsideButton {
             throw failure(.unsupportedSyntax, at: at, item: "Button inside a Button", alternative: "put the buttons side by side")
         }
-        let values = try viewArguments(call, candidates: candidates)
-        let api = try select(candidates, values, item: "\(name) arguments", at: at)
-        let wasInsideButton = isInsideButton
-        isInsideButton = isInsideButton || name == "Button"
-        defer { isInsideButton = wasInsideButton }
-        let built = try view(api, receiver: nil, values, at: at)
+        let built = try controlWithComputedBinding(call, at: at) {
+            let values = try viewArguments(call, candidates: candidates)
+            let api = try select(candidates, values, item: "\(name) arguments", at: at)
+            let wasInsideButton = isInsideButton
+            isInsideButton = isInsideButton || name == "Button"
+            defer { isInsideButton = wasInsideButton }
+            return try view(api, receiver: nil, values, at: at)
+        }
         return (name == "List" ? insideList(built, at: at) : built, name)
     }
 
@@ -175,7 +181,9 @@ extension Resolver {
             .flatMap { $0.hasPrefix(childViewTypePrefix) ? structNamed(String($0.dropFirst(childViewTypePrefix.count))) : nil }
             .map { hasMember(name, on: .structure($0)) } == true
         if presentationModifierNames.contains(name), !isOwnMember {
-            return (try presentationModifier(receiver: base.expression, call: call, name: name, at: at), nil)
+            return (try presentationWithComputedBinding(call, at: at) {
+                try presentationModifier(receiver: base.expression, call: call, name: name, at: at)
+            }, nil)
         }
         if name == "tag", !isOwnMember {
             return (try taggedView(receiver: base.expression, call: call, at: at), nil)

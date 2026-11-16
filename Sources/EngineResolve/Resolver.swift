@@ -202,6 +202,8 @@ final class Resolver {
     var lexicalNavigationStacks = 0
     var navigationListFlag: Variable?
     var listEditingPendingOffsets: Variable?
+    var computedBindingSubstitutes: [SyntaxIdentifier: () -> Expr] = [:]
+    var activeComputedCommit: Variable?
     let system: SystemVersion
 
     init(map: SourceMap, source: String, system: SystemVersion) {

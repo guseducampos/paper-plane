@@ -249,6 +249,15 @@ extension RecordingTextField where Label == Text {
     public init<S: StringProtocol>(_ title: S, text: Binding<String>, axis: Axis) {
         self.init(content: SwiftUI.TextField(title, text: text, axis: axis))
     }
+
+    public init<F: ParseableFormatStyle>(_ titleKey: LocalizedStringKey, value: Binding<F.FormatInput>, format: F) where F.FormatOutput == String {
+        self.init(content: SwiftUI.TextField(titleKey, value: value, format: format))
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol, F: ParseableFormatStyle>(_ title: S, value: Binding<F.FormatInput>, format: F) where F.FormatOutput == String {
+        self.init(content: SwiftUI.TextField(title, value: value, format: format))
+    }
 }
 
 public struct RecordingNavigationLink<Label: View, Destination: View>: View {

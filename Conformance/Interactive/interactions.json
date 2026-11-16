@@ -971,5 +971,48 @@
       0,
       1
     ]
+  },
+  {
+    "file": "binding-get-set-on-controls.swift",
+    "steps": [
+      {
+        "toggle": 0,
+        "to": true
+      },
+      0,
+      {
+        "toggle": 0,
+        "to": false
+      },
+      {
+        "type": 1,
+        "text": "Grace"
+      },
+      0
+    ]
+  },
+  {
+    "file": "text-fields-with-number-formats.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "12.5"
+      },
+      0,
+      {
+        "type": 1,
+        "text": "abc"
+      },
+      0,
+      {
+        "type": 1,
+        "text": "42"
+      },
+      {
+        "type": 2,
+        "text": "20%"
+      },
+      0
+    ]
   }
 ]
