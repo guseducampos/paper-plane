@@ -193,6 +193,8 @@ extension FunctionEmitter {
             emitWide(.viewEnter, 0, site)
             emit(inner, into: target)
             emitOp(.viewExit)
+        case .keyedViewScope(let key, let inner):
+            emitKeyedViewScope(key, inner, into: target)
         case .forEachViews(let element, let source, let id, let body):
             emitForEachViews(element, source, id: id, body: body, into: target.ref)
         case .viewStatements(let body, let result):
@@ -488,6 +490,17 @@ extension FunctionEmitter {
         emitOp(.makeView, target, rawTop, rows)
         emitOp(.extended, module.viewLayout(api: forEachViewAPI, arguments: [.views]))
         release(rawMark: rawMark, refMark: refMark)
+    }
+
+    private func emitKeyedViewScope(_ key: Expr, _ inner: Expr, into target: Slots) {
+        let rawMark = rawTop
+        let refMark = refTop
+        let slot = allocate(.rawSlot)
+        emit(key, into: slot)
+        emitOp(.viewEnterKey, slot.raw, 0)
+        release(rawMark: rawMark, refMark: refMark)
+        emit(inner, into: target)
+        emitOp(.viewExit)
     }
 
     private func emitRowViews(_ body: [Expr], into target: Int) {

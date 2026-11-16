@@ -38,6 +38,8 @@ extension Expr {
             return [value]
         case .projection(let base, let steps):
             return [base] + steps.compactMap(\.index)
+        case .keyedViewScope(let key, let value):
+            return [key, value]
         case .arithmetic(_, let left, let right), .comparison(_, let left, let right), .logicalAnd(let left, let right),
              .logicalOr(let left, let right), .nilCoalesce(let left, let right), .optionalFallback(let left, let right),
              .subscriptGet(let left, let right):

@@ -63,6 +63,8 @@ A `.library` builtin evaluates its arguments in order into one window of consecu
 
 ### View rows
 
+A keyed view scope evaluates its key into a temporary, enters it with `viewEnterKey`, emits its body and exits, the same instructions a `ForEach` row uses.
+
 A `ForEach` row holds its children as one views array. When the row's body is a single array, such as the statements expression a builder with a `let` becomes, that array is the row's children itself; wrapping it in another array once made the VM read an array as a view and crash the host.
 
 ### Evaluation order

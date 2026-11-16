@@ -41,6 +41,8 @@ Types may still contain variables after resolving. `ResolvedProgram.resolved(_:)
 
 `.stateValue` reads a `@State` box. `.bindingValue` reads or writes through a binding, which may be a box, a `.projection` (a base binding plus `ProjectionStep`s of stored fields and array indexes) or a `.constantBinding`.
 
+`.keyedViewScope(key:_:)` enters a view position keyed by an `Int` under the current one, as a `ForEach` row does, so state inside it follows the key; navigation keys each pushed value screen by its entry's serial with it.
+
 One expression holds statements: `.viewStatements(body, result:)` runs statements that assign `result`, and its value is `result`. View builders use it for an `if` or `switch`, whose branches assign their view, and the resolver uses it for higher-order array methods lowered to loops and for view builders that declare `let`s, despite the name.
 
 ## Files

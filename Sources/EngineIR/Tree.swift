@@ -144,6 +144,7 @@ public indirect enum ExprKind {
     case constantBinding(Expr)
     case stateSlot(index: Int, defaultValue: Expr)
     case viewScope(site: Int, Expr)
+    case keyedViewScope(key: Expr, Expr)
     case forEachViews(element: Variable, source: ForEachSource, id: Expr, body: [Expr])
     case viewStatements([Stmt], result: Variable)
 }

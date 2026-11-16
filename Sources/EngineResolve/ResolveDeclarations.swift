@@ -175,6 +175,10 @@ extension Resolver {
             resolveStateProperty(node, in: structure)
             return
         }
+        if isEnvironmentDeclaration(node) {
+            resolveEnvironmentProperty(node, in: structure)
+            return
+        }
         if !node.attributes.isEmpty, !isViewBuilderHelper(node, in: structure) {
             let attribute = text(of: node.attributes)
             report(.unsupportedSyntax, at: position(of: node), item: "attribute \(attribute)", alternative: pendingPropertyWrapperAlternatives[attribute])

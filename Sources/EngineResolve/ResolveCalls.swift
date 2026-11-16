@@ -479,6 +479,9 @@ extension Resolver {
     }
 
     private func closureCall(_ callee: Expr, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        if let action = try environmentActionCall(callee, callArguments, at: at) {
+            return action
+        }
         guard case .function(let parameters, let result) = solver.shallow(callee.type) else {
             if solver.isPoisoned(callee.type) { throw ResolveAbort() }
             throw failure(.typeMismatch, at: at, item: "cannot call a value of type \(solver.describe(callee.type))")
