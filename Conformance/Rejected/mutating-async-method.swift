@@ -5,8 +5,9 @@ struct ContentView: View {
 
     var body: some View {
         Text("\(count)")
-            .task {
-                count = 1
-            }
+    }
+
+    mutating func bump() async {
+        count += 1
     }
 }

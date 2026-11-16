@@ -82,13 +82,15 @@ extension Resolver {
         }
         guard !conformances.unsupported.isEmpty else { return }
         let isShape = conformances.unsupported.contains { $0 == "Shape" || $0 == "InsettableShape" }
+        let isCoding = conformances.unsupported.contains { ["Codable", "Decodable", "Encodable"].contains($0) }
+        let alternative = isShape
+            ? "draw with built-in shapes such as Rectangle(), Capsule() or RoundedRectangle(cornerRadius:), combined in stacks and overlays"
+            : isCoding ? networkingAlternative : "use View, Identifiable, Equatable, Hashable, CaseIterable, Error, LocalizedError, or a String or Int raw type"
         report(
             .unsupportedSyntax,
             at: conformances.unsupportedPosition ?? position,
             item: isShape ? "custom Shape struct, which the engine does not support yet" : "conformance to \(conformances.unsupported.joined(separator: ", "))",
-            alternative: isShape
-                ? "draw with built-in shapes such as Rectangle(), Capsule() or RoundedRectangle(cornerRadius:), combined in stacks and overlays"
-                : "use View, Identifiable, Equatable, Hashable, CaseIterable, Error, LocalizedError, or a String or Int raw type"
+            alternative: alternative
         )
     }
 

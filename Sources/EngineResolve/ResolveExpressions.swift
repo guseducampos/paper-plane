@@ -41,7 +41,8 @@ extension Resolver {
         guard expressionDepth <= maximumExpressionDepth else {
             throw failure(.unsupportedSyntax, at: position(of: syntax), item: "expression is nested too deeply")
         }
-        let value = try dispatchExpression(syntax, expected: expected)
+        let dispatched = try dispatchExpression(syntax, expected: expected)
+        let value = syntax.is(FunctionCallExprSyntax.self) ? try checkedAsyncCall(dispatched) : dispatched
         guard let callee = throwingCallee(of: value) else { return value }
         return try checkedThrowingCall(value, callee: callee)
     }
@@ -118,7 +119,7 @@ extension Resolver {
         case .tryExpr(let node):
             return try tryExpression(node, expected: expected)
         case .awaitExpr(let node):
-            throw failure(.unsupportedSyntax, at: position(of: node), item: "await")
+            return try awaitExpression(node, expected: expected)
         case .asExpr(let node):
             throw failure(.unsupportedSyntax, at: position(of: node), item: "as cast")
         case .isExpr(let node):
@@ -369,6 +370,9 @@ extension Resolver {
         if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, let value = try foundationStaticMember(typeName, name, at: at) {
             return value
         }
+        if let value = try taskStaticMember(node, at: at) {
+            return value
+        }
         if let owner = try typeReference(baseSyntax) {
             if let read = try staticPropertyRead(name, of: owner, at: at) {
                 return read
@@ -438,6 +442,9 @@ extension Resolver {
     func valueMember(_ name: String, base: Expr, at: Int32) throws -> Expr {
         if let member = try errorMember(name, base: base, at: at) {
             return member
+        }
+        if case .structure(let structure) = solver.shallow(base.type), structure === taskHandleDeclaration {
+            throw failure(.unsupportedMember, at: at, item: "Task.\(name)", alternative: "keep the task's result in @State, and call cancel() to stop it")
         }
         if isTimeZone(base.type) {
             return try timeZoneMember(name, base: base, at: at)

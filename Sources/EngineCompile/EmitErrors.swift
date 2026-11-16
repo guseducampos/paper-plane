@@ -24,6 +24,18 @@ extension FunctionEmitter {
         }
     }
 
+    func emitSuspension(nanoseconds: Int, into target: Int) {
+        if userCodeAccessDepth > 0 {
+            module.report(
+                .unsupportedSyntax,
+                at: currentPosition,
+                item: "await inside an optional chain that changes a value",
+                alternative: "await first and store the result in a let"
+            )
+        }
+        emitOp(.suspend, target, nanoseconds)
+    }
+
     func emitCheckedCall(_ call: Expr, failed: Expr, into target: Slots) {
         emit(call, into: target)
         let flag: Int = withTemporaries {

@@ -1034,5 +1034,13 @@
       0,
       1
     ]
+  },
+  {
+    "file": "tasks-write-state-after-short-sleeps.swift",
+    "steps": [
+      0,
+      0,
+      1
+    ]
   }
 ]

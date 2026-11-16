@@ -200,6 +200,14 @@ final class Resolver {
     var voidBranchingClosures: Set<SyntaxIdentifier> = []
     var pendingParameterDefaults: [PendingParameterDefault] = []
     var anyErrorDeclaration: EnumDecl?
+    var mainActorFunctions: Set<ObjectIdentifier> = []
+    var awaitContexts: [FunctionDecl] = []
+    var usesTasks = false
+    var usesTopLevelAwait = false
+    var topLevelAwaitPosition: Int32?
+    var taskHandleDeclaration: StructDecl?
+    var pendingClosureEffects: ClosureEffects?
+    var rootViewExists = false
     var isResolvingTopLevelStatements = false
     var cancellationErrorDeclaration: StructDecl?
     var errorRegisters: ErrorRegisters?
@@ -235,7 +243,9 @@ final class Resolver {
         findSwiftUIImport(in: tree)
         usesSelection = programUsesSelection
         collectDeclarations(tree)
+        _ = anyError
         let rootView = makeRootView()
+        rootViewExists = rootView != nil
         let actionInvoker = rootView == nil ? nil : makeActionInvoker()
         isResolvingTopLevelStatements = true
         let topLevel = statements(tree.statements, isTopLevel: true)
@@ -249,12 +259,14 @@ final class Resolver {
         rejectRecursiveViewHelpers()
         finishNavigation()
         finishListEditing()
+        let taskInvoker = makeTaskInvoker()
+        finishTasks()
         finishErrors()
         finishSelection()
         finishPresentations(rootView: rootView)
         allFunctions += synthesizedEqualities
         rejectBindingsUsedAsValues(in: allFunctions)
-        return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]))
+        return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, taskInvoker: taskInvoker, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]))
     }
 
     func report(_ code: DiagnosticCode, at position: Int32, item: String, alternative: String? = nil) {

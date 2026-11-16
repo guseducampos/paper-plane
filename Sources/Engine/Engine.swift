@@ -37,6 +37,10 @@ public struct CompiledProgram: Sendable {
     public var hasRootView: Bool {
         program.rootView != nil
     }
+
+    public var usesTasks: Bool {
+        program.taskInvoker != nil
+    }
 }
 
 public enum CompileResult: Sendable {
@@ -102,18 +106,40 @@ public func runProgram(source: String, limits: ResourceLimits = ResourceLimits()
 
 public func execute(_ compiled: CompiledProgram, limits: ResourceLimits = ResourceLimits(), stepQuantum: Int = .max) -> RunResult {
     let machine = Machine(program: compiled.program, limits: limits)
+    var scheduler = VirtualScheduler()
+    func finished(_ outcome: RunOutcome) -> RunResult {
+        RunResult(output: machine.takeOutput(), outcome: outcome)
+    }
+    func trapped(_ trap: MachineTrap) -> RunResult {
+        let position = compiled.map.position(atUTF8Offset: trap.position)
+        return finished(.trapped(RuntimeTrap(reason: trap.reason.message, line: position.line)))
+    }
     while true {
         switch machine.run(stepQuantum: stepQuantum) {
         case .paused:
             continue
         case .completed:
-            return RunResult(output: machine.takeOutput(), outcome: .completed)
+            guard let task = machine.currentTask, task != mainTaskID else { return finished(.completed) }
+            machine.finishCurrentTask()
+        case .suspended:
+            let task = machine.currentTask ?? mainTaskID
+            let sleep = machine.pendingSleep
+            guard machine.suspendCurrentTask() else { return trapped(MachineTrap(reason: .memoryLimitExceeded, position: 0)) }
+            if machine.isTaskCancelled(task), machine.beginTask(task, allowingSteps: machine.remainingSteps) {
+                continue
+            }
+            scheduler.sleep(task, nanoseconds: sleep)
         case .trapped(let trap):
-            let position = compiled.map.position(atUTF8Offset: trap.position)
-            return RunResult(
-                output: machine.takeOutput(),
-                outcome: .trapped(RuntimeTrap(reason: trap.reason.message, line: position.line))
-            )
+            return trapped(trap)
+        }
+        for task in machine.takeCreatedTasks() {
+            scheduler.enqueue(task)
+        }
+        for task in machine.takeCancelledTasks() where machine.isTaskSuspended(task) {
+            scheduler.wake(task)
+        }
+        guard let next = scheduler.next(), machine.beginTask(next, allowingSteps: machine.remainingSteps) else {
+            return finished(.completed)
         }
     }
 }
@@ -175,6 +201,12 @@ private final class MainThreadIdle {
     }
 }
 
+enum RunEnd {
+    case completed
+    case suspended
+    case trapped(RuntimeTrap)
+}
+
 public final class ProgramSession {
     private let machine: Machine
     private let map: SourceMap
@@ -185,6 +217,14 @@ public final class ProgramSession {
     private var isClosed = false
     private var sliceStart = ContinuousClock.now
     private let idleAfterBatch = MainThreadIdle()
+    private var hostClock: ProgramClock?
+    private var wakes: [Int: ScheduledWake] = [:]
+    private var tasksByToken: [Int: Int] = [:]
+    private var tokensByTask: [Int: Int] = [:]
+    private var internalQueue: [ProgramEvent] = []
+    private var isDrainingInternalQueue = false
+    public var taskReady: (@MainActor (ProgramEvent) -> Void)?
+    public var taskFinished: (@MainActor (Int) -> Void)?
 
     public init(
         _ compiled: CompiledProgram,
@@ -196,28 +236,53 @@ public final class ProgramSession {
         map = compiled.map
         self.eventSteps = eventSteps
         self.stepQuantum = stepQuantum
-        if let trap = runToEnd() ?? setUpRootView() {
+        if let trap = trapOf(runToEnd()) ?? setUpRootView() {
             outcome = .trapped(trap)
         } else {
             evaluate()
         }
     }
 
+    @MainActor
+    public var clock: ProgramClock {
+        get {
+            if let hostClock { return hostClock }
+            let made = HostClock()
+            hostClock = made
+            return made
+        }
+        set { hostClock = newValue }
+    }
+
+    public var liveTaskCount: Int {
+        isClosed ? 0 : machine.liveTaskCount
+    }
+
+    private func trapOf(_ end: RunEnd) -> RuntimeTrap? {
+        switch end {
+        case .completed: nil
+        case .suspended: RuntimeTrap(reason: suspendedOutsideATask, line: 0)
+        case .trapped(let trap): trap
+        }
+    }
+
     private func setUpRootView() -> RuntimeTrap? {
         guard let function = machine.rootSetupFunction else { return nil }
         machine.beginCall(function: function)
-        return runToEnd()
+        return trapOf(runToEnd())
     }
 
-    private func runToEnd() -> RuntimeTrap? {
+    private func runToEnd() -> RunEnd {
         while true {
             switch machine.run(stepQuantum: stepQuantum) {
             case .paused:
                 continue
             case .completed:
-                return nil
+                return .completed
+            case .suspended:
+                return .suspended
             case .trapped(let trap):
-                return runtimeTrap(trap)
+                return .trapped(runtimeTrap(trap))
             }
         }
     }
@@ -245,18 +310,25 @@ public final class ProgramSession {
     }
 
     @MainActor
-    private func runInSlices(_ slice: Duration) async -> RuntimeTrap? {
+    private func runInSlices(_ slice: Duration) async -> RunEnd {
         while true {
             switch machine.run(stepQuantum: min(stepQuantum, sliceSteps)) {
             case .paused:
                 await restIfDue(slice)
-                if isClosed { return closedTrap }
+                if isClosed { return .trapped(closedTrap) }
             case .completed:
-                return nil
+                return .completed
+            case .suspended:
+                return .suspended
             case .trapped(let trap):
-                return runtimeTrap(trap)
+                return .trapped(runtimeTrap(trap))
             }
         }
+    }
+
+    @MainActor
+    private func runCode(_ slice: Duration) async -> RuntimeTrap? {
+        trapOf(await runInSlices(slice))
     }
 
     @MainActor
@@ -275,17 +347,15 @@ public final class ProgramSession {
             case .action(let index), .unattendedAction(let index):
                 guard machine.beginAction(index, allowingSteps: eventSteps, afterRemoval: event != .action(index)) else { continue }
                 changed = true
-                if let trap = await runInSlices(slice) {
-                    outcome = .trapped(trap)
-                    return outcome
+                if let trap = await runCode(slice) {
+                    return stop(trap)
                 }
             case .actionGroup(let indexes):
                 guard indexes.allSatisfy(machine.hasAction) else { continue }
                 for index in indexes where machine.beginAction(index, allowingSteps: eventSteps) {
                     changed = true
-                    if let trap = await runInSlices(slice) {
-                        outcome = .trapped(trap)
-                        return outcome
+                    if let trap = await runCode(slice) {
+                        return stop(trap)
                     }
                 }
             case .write(let index, let value):
@@ -293,26 +363,158 @@ public final class ProgramSession {
                 case .ignored:
                     continue
                 case .exceededMemory:
-                    outcome = .trapped(RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0))
-                    return outcome
+                    return stop(RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0))
                 case .trapped(let trap):
-                    outcome = .trapped(runtimeTrap(trap))
-                    return outcome
+                    return stop(runtimeTrap(trap))
                 case .written:
                     changed = true
                 }
+            case .startTask(let action, let token):
+                guard let task = machine.makeTask(fromAction: action) else {
+                    taskFinished?(token)
+                    continue
+                }
+                tasksByToken[token] = task
+                tokensByTask[task] = token
+                changed = true
+                if let trap = await runTask(task, slice: slice) {
+                    return stop(trap)
+                }
+            case .resumeTask(let task):
+                wakes[task] = nil
+                guard machine.hasTask(task), !machine.isTaskRunning(task) else { continue }
+                changed = true
+                if let trap = await runTask(task, slice: slice) {
+                    return stop(trap)
+                }
+            case .cancelTask(let token):
+                guard let task = tasksByToken[token] else { continue }
+                machine.cancelTask(task)
             }
+            scheduleTaskChanges()
             await restIfDue(slice)
             if isClosed {
-                outcome = .trapped(closedTrap)
-                return outcome
+                return stop(closedTrap)
             }
         }
+        scheduleTaskChanges()
         guard changed, let function = machine.rootViewFunction else { return outcome }
         machine.allowSteps(eventSteps)
         machine.beginCall(function: function)
-        finishEvaluation(await runInSlices(slice))
+        finishEvaluation(await runCode(slice))
+        scheduleTaskChanges()
         return outcome
+    }
+
+    @MainActor
+    private func stop(_ trap: RuntimeTrap) -> ViewOutcome {
+        outcome = .trapped(trap)
+        cancelWakes()
+        return outcome
+    }
+
+    @MainActor
+    private func runTask(_ task: Int, slice: Duration) async -> RuntimeTrap? {
+        guard machine.beginTask(task, allowingSteps: eventSteps) else { return nil }
+        while true {
+            switch await runInSlices(slice) {
+            case .completed:
+                machine.finishCurrentTask()
+                finishTask(task)
+                return nil
+            case .suspended:
+                let sleep = machine.pendingSleep
+                guard machine.suspendCurrentTask() else {
+                    finishTask(task)
+                    return RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0)
+                }
+                if machine.isTaskCancelled(task), machine.beginTask(task, allowingSteps: eventSteps) {
+                    continue
+                }
+                wakes[task] = clock.schedule(after: .nanoseconds(sleep)) { [weak self] in
+                    self?.deliver(.resumeTask(task))
+                }
+                return nil
+            case .trapped(let trap):
+                finishTask(task)
+                return trap
+            }
+        }
+    }
+
+    @MainActor
+    private func finishTask(_ task: Int) {
+        wakes[task]?.cancel()
+        wakes[task] = nil
+        guard let token = tokensByTask.removeValue(forKey: task) else { return }
+        tasksByToken[token] = nil
+        taskFinished?(token)
+    }
+
+    @MainActor
+    private func scheduleTaskChanges() {
+        for task in machine.takeCreatedTasks() {
+            deliver(.resumeTask(task))
+        }
+        for task in machine.takeCancelledTasks() where machine.isTaskSuspended(task) {
+            wakes[task]?.cancel()
+            wakes[task] = nil
+            deliver(.resumeTask(task))
+        }
+    }
+
+    @MainActor
+    public func startPendingTasks() {
+        guard case .rendered = outcome, !isClosed else { return }
+        scheduleTaskChanges()
+    }
+
+    @MainActor
+    private func deliver(_ event: ProgramEvent) {
+        guard !isClosed else { return }
+        if let taskReady {
+            taskReady(event)
+            return
+        }
+        internalQueue.append(event)
+        guard !isDrainingInternalQueue else { return }
+        isDrainingInternalQueue = true
+        Task { @MainActor [weak self] in
+            await self?.drainInternalQueue()
+        }
+    }
+
+    @MainActor
+    private func drainInternalQueue() async {
+        defer { isDrainingInternalQueue = false }
+        while !internalQueue.isEmpty, !isClosed {
+            guard !isHandling else {
+                await Task.yield()
+                continue
+            }
+            let batch = internalQueue
+            internalQueue = []
+            _ = await handle(batch)
+        }
+    }
+
+    @MainActor
+    private func cancelWakes() {
+        for token in releaseTaskBookkeeping() {
+            taskFinished?(token)
+        }
+    }
+
+    private func releaseTaskBookkeeping() -> [Int] {
+        for wake in wakes.values {
+            wake.cancel()
+        }
+        wakes = [:]
+        let tokens = Array(tasksByToken.keys)
+        tasksByToken = [:]
+        tokensByTask = [:]
+        internalQueue = []
+        return tokens
     }
 
     public func takeTransaction() -> BatchTransaction {
@@ -334,7 +536,7 @@ public final class ProgramSession {
             return
         }
         machine.beginCall(function: function)
-        finishEvaluation(runToEnd())
+        finishEvaluation(trapOf(runToEnd()))
     }
 
     private func finishEvaluation(_ trap: RuntimeTrap?) {
@@ -352,7 +554,7 @@ public final class ProgramSession {
     @discardableResult
     public func perform(action index: Int) -> ViewOutcome {
         guard case .rendered = outcome, !isHandling, !isClosed, machine.beginAction(index, allowingSteps: eventSteps) else { return outcome }
-        if let trap = runToEnd() {
+        if let trap = trapOf(runToEnd()) {
             outcome = .trapped(trap)
         } else {
             machine.allowSteps(eventSteps)
@@ -389,6 +591,10 @@ public final class ProgramSession {
     public func close() -> LeakReport {
         isClosed = true
         outcome = .trapped(closedTrap)
+        let tokens = releaseTaskBookkeeping()
+        if let finished = taskFinished, !tokens.isEmpty, Thread.isMainThread {
+            MainActor.assumeIsolated { tokens.forEach(finished) }
+        }
         if !isHandling {
             machine.releaseAllValues()
         }
@@ -396,6 +602,8 @@ public final class ProgramSession {
         return LeakReport(liveObjects: statistics.liveObjects, liveBytes: statistics.liveBytes)
     }
 }
+
+private let suspendedOutsideATask = "the program awaited outside a task"
 
 public func evaluateRootView(
     _ compiled: CompiledProgram,

@@ -15,11 +15,17 @@ public struct ResourceLimits: Sendable {
 public struct MachineTrap: Sendable, Equatable {
     public let reason: TrapReason
     public let position: Int32
+
+    public init(reason: TrapReason, position: Int32) {
+        self.reason = reason
+        self.position = position
+    }
 }
 
 public enum MachineStatus: Sendable, Equatable {
     case completed
     case paused
+    case suspended
     case trapped(MachineTrap)
 }
 
@@ -104,6 +110,12 @@ public final class Machine {
     private var currentViewPath = 0
     private var nextViewPath = 1
     public private(set) var viewTreeProblem: TrapReason?
+    var tasks: [Int: TaskRecord] = [:]
+    var nextTaskID = 1
+    public internal(set) var currentTask: Int?
+    var createdTasks: [Int] = []
+    var cancelledTasks: [Int] = []
+    var suspension = Suspension(nanoseconds: 0, resultRegister: 0)
 
     public private(set) var output = ""
 
@@ -184,6 +196,7 @@ public final class Machine {
     public func releaseAllValues() {
         releaseActions()
         releaseRemovedActions()
+        releaseTasks()
         for reference in viewStates.values {
             heap.release(reference)
         }
@@ -1325,6 +1338,10 @@ public final class Machine {
                 if let reason = performLibrary(instruction, extended, raw: raw, refs: refs) {
                     return trapped(reason, function: function, offset: pc - codeBase - 2)
                 }
+            case .suspend:
+                stepsUsed += initialBudget &- budget
+                savedOffset = pc - codeBase
+                return suspend(nanoseconds: raw[b], resultRegister: frame.rawBase + a)
             case .emit:
                 let line = stringValue(refs[a])
                 output += line
@@ -1334,6 +1351,86 @@ public final class Machine {
                 if heap.isOverLimit { return trapped(.memoryLimitExceeded, function: function, offset: pc - codeBase - 1) }
             }
         }
+    }
+
+    @inline(never)
+    private func suspend(nanoseconds: Int, resultRegister: Int) -> MachineStatus {
+        suspension = Suspension(nanoseconds: nanoseconds, resultRegister: resultRegister)
+        return .suspended
+    }
+
+    @inline(never)
+    func saveStack() -> SavedStack? {
+        let top = frames[depth]
+        let topFunction = functions[Int(top.function)]
+        let rawExtent = top.rawBase + topFunction.rawSlots
+        let refExtent = top.refBase + topFunction.refSlots
+        let frameCount = depth + 1
+        let storage = heap.makeStorage(function: savedStackFunction, rawCount: frameCount * savedFrameWords + rawExtent, refCount: refExtent)
+        let saved = storagePointer(storage)
+        for index in 0..<frameCount {
+            let frame = frames[index]
+            let base = index * savedFrameWords
+            saved.pointee.raw[base] = Int(frame.function)
+            saved.pointee.raw[base + 1] = Int(frame.returnOffset)
+            saved.pointee.raw[base + 2] = frame.rawBase
+            saved.pointee.raw[base + 3] = frame.refBase
+        }
+        (saved.pointee.raw + frameCount * savedFrameWords).update(from: rawStack, count: rawExtent)
+        for index in 0..<refExtent {
+            saved.pointee.refs[index] = refStack[index]
+            refStack[index] = nil
+        }
+        finished = true
+        guard !heap.isOverLimit else {
+            heap.release(storage)
+            return nil
+        }
+        return SavedStack(storage: storage, frameCount: frameCount, rawExtent: rawExtent, refExtent: refExtent, offset: savedOffset)
+    }
+
+    @inline(never)
+    func restoreStack(_ stack: SavedStack) {
+        let saved = storagePointer(stack.storage)
+        ensureStack(raw: stack.rawExtent, ref: stack.refExtent)
+        while stack.frameCount + 1 >= frameCapacity {
+            depth = 0
+            growFrames()
+        }
+        for index in 0..<stack.frameCount {
+            let base = index * savedFrameWords
+            frames[index] = CallFrame(
+                function: Int32(saved.pointee.raw[base]),
+                returnOffset: Int32(saved.pointee.raw[base + 1]),
+                rawBase: saved.pointee.raw[base + 2],
+                refBase: saved.pointee.raw[base + 3]
+            )
+        }
+        rawStack.update(from: saved.pointee.raw + stack.frameCount * savedFrameWords, count: stack.rawExtent)
+        for index in 0..<stack.refExtent {
+            heap.release(refStack[index])
+            refStack[index] = saved.pointee.refs[index]
+            saved.pointee.refs[index] = nil
+        }
+        heap.release(stack.storage)
+        depth = stack.frameCount - 1
+        savedOffset = stack.offset
+        finished = false
+        currentViewPath = 0
+        viewPathStack = []
+    }
+
+    func recordedClosure(_ index: Int) -> Ref? {
+        (actions.first(where: { $0.identity == index }) ?? removedActions.last(where: { $0.identity == index }))?.closure
+    }
+
+    func replaceFirstReference(with value: Ref) {
+        heap.release(refStack[0])
+        refStack[0] = value
+    }
+
+    func writeRaw(_ value: Int, at register: Int) {
+        rawStack[register] = value
     }
 
     private func pauseOrTrap(stepsSpent: Int, offset: Int, function: Int, stepQuantum: Int) -> MachineStatus {

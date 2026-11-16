@@ -490,7 +490,7 @@ extension Resolver {
         for modifier in modifiers {
             let name = modifier.name.text
             if (!allowed.contains(name) && !accessLevels.contains(name)) || modifier.detail != nil {
-                report(.unsupportedSyntax, at: position(of: modifier), item: "modifier '\(text(of: modifier))'")
+                report(.unsupportedSyntax, at: position(of: modifier), item: "modifier '\(text(of: modifier))'", alternative: name == "nonisolated" ? concurrencyAlternative : nil)
             }
         }
     }
@@ -562,9 +562,7 @@ extension Resolver {
         }
         let isBuilder = returnsView && isViewBuilderAttribute(node.attributes)
         rejectFunctionFeatures(node, at: at, allowsViewBuilder: isBuilder)
-        if node.signature.effectSpecifiers?.asyncSpecifier == nil {
-            effectSpecifiers(node.signature.effectSpecifiers, of: function)
-        }
+        declareAsyncEffects(node, of: function, owner: owner, at: at)
         if returnsView, isMutating(node.modifiers) {
             report(.unsupportedSyntax, at: at, item: "mutating method that returns a view")
         }
@@ -670,10 +668,7 @@ extension Resolver {
         if node.genericParameterClause != nil || node.genericWhereClause != nil {
             report(.unsupportedSyntax, at: position, item: "generic function")
         }
-        if let effects = node.signature.effectSpecifiers, effects.asyncSpecifier != nil {
-            report(.unsupportedSyntax, at: position, item: "effect specifier \(text(of: effects))")
-        }
-        if !node.attributes.isEmpty, !allowsViewBuilder {
+        if !node.attributes.isEmpty, !allowsViewBuilder, text(of: node.attributes) != "@MainActor" {
             report(.unsupportedSyntax, at: position, item: "attribute \(text(of: node.attributes))")
         }
     }

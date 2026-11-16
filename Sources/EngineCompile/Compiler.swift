@@ -65,6 +65,7 @@ final class ModuleCompiler {
             rootView: resolved.rootView.map(index(of:)),
             actionInvoker: resolved.actionInvoker.map(index(of:)),
             rootSetup: resolved.rootSetup.map(index(of:)),
+            taskInvoker: resolved.taskInvoker.map(index(of:)),
             viewLayouts: viewLayouts,
             buttonAPIs: resolved.buttonAPIs
         )

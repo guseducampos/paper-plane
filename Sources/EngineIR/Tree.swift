@@ -102,6 +102,7 @@ public enum Builtin {
     case uuidString
     case uuidParse
     case trapIfContainersNestTooDeeply
+    case taskSleep
     case library(LibraryFunction)
 }
 
@@ -244,6 +245,7 @@ public struct ResolvedProgram {
     public let rootView: FunctionDecl?
     public let actionInvoker: FunctionDecl?
     public let rootSetup: FunctionDecl?
+    public let taskInvoker: FunctionDecl?
     public let buttonAPIs: Set<Int>
 
     public init(
@@ -253,6 +255,7 @@ public struct ResolvedProgram {
         rootView: FunctionDecl?,
         actionInvoker: FunctionDecl?,
         rootSetup: FunctionDecl?,
+        taskInvoker: FunctionDecl? = nil,
         buttonAPIs: Set<Int>
     ) {
         self.main = main
@@ -261,6 +264,7 @@ public struct ResolvedProgram {
         self.rootView = rootView
         self.actionInvoker = actionInvoker
         self.rootSetup = rootSetup
+        self.taskInvoker = taskInvoker
         self.buttonAPIs = buttonAPIs
     }
 

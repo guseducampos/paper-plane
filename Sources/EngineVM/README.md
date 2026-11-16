@@ -5,7 +5,7 @@ The stage that runs programs. It executes bytecode, owns the program's memory, a
 ## What it builds
 
 - `Machine`: created from a `Program`. `run(stepQuantum:)` executes until the program stops or pauses.
-- `MachineStatus`: `completed`, `paused` or `trapped`.
+- `MachineStatus`: `completed`, `paused`, `suspended` or `trapped`.
 - `ResourceLimits`: steps, call depth and memory.
 - `HeapStatistics`: live objects and bytes, used by leak tests.
 - `ViewNode`: a view tree copied out of the VM for the bridge.
@@ -97,13 +97,18 @@ A box or global under a mutating call carries an access flag. Touching it during
 
 Arithmetic overflow, division by zero, bad indexes, nil unwraps and invalid conversions all return `.trapped` with the source offset of the failing instruction. They never crash the host.
 
+### Tasks
+
+A task is a coroutine with its own stack. The `suspend` instruction, which `Task.sleep` compiles to, records how long to sleep and which register takes the result, and `run` returns `suspended`. The host then calls `suspendCurrentTask()`, which copies the frames and every register the stack uses into one storage object on the heap, so a sleeping task is charged to the memory limit, counted by leak tests and freed by `releaseAllValues`, and leaves the machine free for actions, renders and other tasks. `beginTask(_:allowingSteps:)` starts a task from its closure through the program's task invoker, or copies a saved stack back and writes into the result register whether the task was cancelled. Each run of a task gets the event's step allowance, and the step and call depth limits hold as in any run. `startTask` registers a new task and the host learns of it through `takeCreatedTasks()`; `cancelTask` marks a task cancelled, and `takeCancelledTasks()` tells the host to wake it. `Task.isCancelled` reads the task that is running, and is false outside one. Top-level code that awaits is task 0. At most 256 tasks, `maximumLiveTasks`, may be created and not yet finished at once; one more traps with `tooManyTasks`. Sleeps are clamped to between 0 and 1e18 nanoseconds, and a duration that is not finite traps with `invalidNumericConversion`. The machine never reads a clock; the host decides when a task wakes.
+
 ## Limits
 
 | Limit | Default | Covers |
 |---|---|---|
 | Steps | 2 billion | Calls and backward jumps |
 | Call depth | 100,000 | Nested calls |
-| Memory | 1 GiB | Heap, both stacks and unread printed output |
+| Memory | 1 GiB | Heap, both stacks, saved task stacks and unread printed output |
+| Live tasks | 256 | Tasks created and not finished, sleeping or not |
 
 ## Actions of removed views
 
@@ -124,6 +129,7 @@ An action belongs to a place in the tree, and a render drops the actions of plac
 - `LibraryArrays.swift`: slices, concatenation, shuffling, swapping, removal, repeated arrays, ranges, strides and the element search behind sets and dictionaries.
 - `LibraryDates.swift`: the clock, dates, time zones, calendars and date formatting.
 - `ViewNode.swift`: the view tree handed to the bridge, and `BatchTransaction`.
+- `Tasks.swift`: task records, starting, suspending, resuming and cancelling tasks, and the task library operations.
 - `DescribedValues.swift`: printing structs, enums and `any Error` values.
 - `Transactions.swift`: the library operations behind `withAnimation`, and `takeTransaction()`.
 - `Heap.swift`: object layouts, allocation, reference counting.

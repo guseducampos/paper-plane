@@ -93,6 +93,10 @@ public enum LibraryOperation: UInt16, Sendable, CaseIterable {
     case dateFormattedISO8601
     case checkDateRange
     case dateRowKey
+    case startTask
+    case cancelTask
+    case taskIsCancelled
+    case durationNanoseconds
 }
 
 public enum TrimmedCharacters: Int, Sendable, CaseIterable {

@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
-    @MainActor
+    @inline(__always)
     func row() -> some View {
         Text("a")
     }

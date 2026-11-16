@@ -115,6 +115,7 @@ public enum Opcode: UInt16, Sendable {
     case binding
     case uuid
     case library
+    case suspend
 }
 
 public enum UUIDOperation: UInt16, Sendable {
@@ -165,6 +166,8 @@ public struct Instruction: Sendable {
     }
 }
 
+public let maximumLiveTasks = 256
+
 public enum TrapReason: UInt16, Sendable, CaseIterable {
     case arithmeticOverflow
     case divisionByZero
@@ -192,6 +195,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case invalidDate
     case errorNotHandled
     case errorAtTopLevel
+    case tooManyTasks
 
     public var message: String {
         switch self {
@@ -220,6 +224,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .invalidDate: "date or date components out of the range the engine passes to Foundation"
         case .errorNotHandled: "'try!' expression unexpectedly raised an error"
         case .errorAtTopLevel: "error raised at top level"
+        case .tooManyTasks: "more than \(maximumLiveTasks) tasks are running or sleeping at once"
         case .containersNestedTooDeeply: "navigation stacks, split views, tab views, pickers or presentations are nested more than \(maximumCostlyContainerNesting) deep"
         }
     }

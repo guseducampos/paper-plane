@@ -3,6 +3,8 @@ import EngineSwiftUI
 import SwiftUI
 import ViewSnapshot
 
+private let settledChecksForTasks = 3
+
 @MainActor
 public final class LiveProgram {
     public let session: ProgramSession
@@ -10,6 +12,7 @@ public final class LiveProgram {
     private let live: LiveSnapshot
     public let build: Duration
     private var target: ControlKey?
+    private let settledChecksNeeded: Int
 
     public init?(_ compiled: CompiledProgram, animates: Bool = false, showsNavigationBars: Bool = true, hostFrame: CGSize? = nil) {
         let buildStart = ContinuousClock.now
@@ -19,14 +22,19 @@ public final class LiveProgram {
             return nil
         }
         build = buildStart.duration(to: .now)
+        settledChecksNeeded = compiled.usesTasks ? settledChecksForTasks : 1
         let model = ProgramModel(
             node: first,
             handle: { events in
                 if case .rendered(let view) = await session.handle(events) { return view }
                 return nil
             },
-            transaction: { session.takeTransaction() }
+            transaction: { session.takeTransaction() },
+            liveTasks: { session.liveTaskCount }
         )
+        session.taskReady = { [weak model] event in model?.deliver(event) }
+        session.taskFinished = { [weak model] token in model?.finishTask(token) }
+        session.startPendingTasks()
         let view = ProgramView(model: model, decorateControl: { control, identity in
             let kind: ControlKind = identity.isAction ? .action : .binding
             return AnyView(control.background(FrameReporter(ControlKey(kind: kind, number: identity.id))))
@@ -94,15 +102,17 @@ public final class LiveProgram {
 
     public func waitUntilIdle(limit: Duration = .seconds(30)) async -> Bool {
         let deadline = ContinuousClock.now + limit
-        while !model.isIdle, ContinuousClock.now < deadline {
+        var settledChecks = model.isSettled ? 1 : 0
+        while settledChecks < settledChecksNeeded, ContinuousClock.now < deadline {
             try? await Task.sleep(for: .milliseconds(5))
+            settledChecks = model.isSettled ? settledChecks + 1 : 0
         }
-        return model.isIdle
+        return model.isSettled
     }
 
     public func measure(_ step: InteractionStep, limit: Duration = .seconds(30)) async -> InteractionTiming? {
         let model = model
-        guard let timing = await live.measure(step, limit: limit, isBusy: { !model.isIdle }) else { return nil }
+        guard let timing = await live.measure(step, limit: limit, isBusy: { !model.isSettled }) else { return nil }
         guard await waitUntilIdle(limit: limit) else { return nil }
         return timing
     }

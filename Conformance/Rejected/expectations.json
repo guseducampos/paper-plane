@@ -73,7 +73,7 @@
   },
   {
     "file": "async-function.swift",
-    "code": "unsupportedSyntax",
+    "code": "asyncContext",
     "line": 1,
     "swiftcAccepts": true
   },
@@ -4572,12 +4572,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "task-modifier.swift",
-    "code": "unsupportedMember",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
     "file": "refreshable-modifier.swift",
     "code": "unsupportedMember",
     "line": 5,
@@ -5620,5 +5614,149 @@
     "code": "unsupportedSyntax",
     "line": 19,
     "swiftcAccepts": true
+  },
+  {
+    "file": "async-call-without-await.swift",
+    "code": "asyncContext",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "async-call-in-a-function-that-is-not-async.swift",
+    "code": "asyncContext",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "try-in-a-task-modifier-without-catch.swift",
+    "code": "unhandledError",
+    "line": 13,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "async-method-of-a-plain-struct.swift",
+    "code": "asyncContext",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "mutating-async-method.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "async-let.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "main-actor-run.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "main-actor-on-a-function-that-is-not-async.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "actor-declaration.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "nonisolated-method.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "task-group.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "checked-continuation.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "dispatch-queue.swift",
+    "code": "unknownName",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "async-stream.swift",
+    "code": "unsupportedType",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "task-detached.swift",
+    "code": "unsupportedMember",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "refreshable.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "top-level-await-in-a-program-with-content-view.swift",
+    "code": "asyncContext",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "task-created-off-the-main-actor.swift",
+    "code": "asyncContext",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "url-session.swift",
+    "code": "unknownName",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-decoder.swift",
+    "code": "unknownName",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "task-sleep-with-nanoseconds-from-a-variable.swift",
+    "code": "unsupportedType",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "task-modifier-with-a-priority.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "task-value.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "await-inside-a-closure-that-is-not-async.swift",
+    "code": "ambiguous",
+    "line": 8,
+    "swiftcAccepts": false
   }
 ]

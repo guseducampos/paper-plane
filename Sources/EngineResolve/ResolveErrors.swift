@@ -153,7 +153,7 @@ extension Resolver {
         return try body()
     }
 
-    private var isInsideTry: Bool {
+    var isCoveredByTry: Bool {
         errorContexts.contains { context in
             guard context.function === currentFunction else { return false }
             switch context.kind {
@@ -199,7 +199,7 @@ extension Resolver {
     }
 
     func checkedThrowingCall(_ value: Expr, callee: FunctionDecl) throws -> Expr {
-        guard isInsideTry else {
+        guard isCoveredByTry else {
             throw failure(.unhandledError, at: value.position, item: "call to \(callee.name) can throw but is not marked with try", alternative: "write try before the call")
         }
         try requireErrorHandled(at: value.position)

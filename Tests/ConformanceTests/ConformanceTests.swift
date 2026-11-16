@@ -68,7 +68,7 @@ enum ConformanceLayout {
     static let areas = [
         "literals", "arithmetic", "control-flow", "functions", "closures", "structs",
         "enums", "arrays", "optionals", "strings", "value-semantics", "uuid", "equality", "key-paths", "nested-types",
-        "numbers", "ranges", "sets", "dictionaries", "dates", "errors",
+        "numbers", "ranges", "sets", "dictionaries", "dates", "errors", "async",
     ]
 
     static let repositoryRoot: URL = URL(fileURLWithPath: #filePath)
@@ -1087,6 +1087,11 @@ struct LiveWindowTests {
     @Test("Focus sites that fight over one focus state leave the main thread free")
     func focusSitesThatFightLeaveTheMainThreadFree() async throws {
         try await checkSelfFeedingCallbacks(fightingFocusProgram)
+    }
+
+    @Test("A task modifier starts with its view, ticks on the host clock and is cancelled when its view leaves")
+    func aTaskModifierFollowsItsView() async throws {
+        try await checkTaskModifierFollowsItsView()
     }
 
     @Test("A crowded navigation bar keeps its back button and toolbar items working and leaves the host window alone")

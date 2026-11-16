@@ -52,6 +52,8 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: position(of: node), item: "class declaration", alternative: "use a struct")
         case .protocolDecl(let node):
             throw failure(.unsupportedSyntax, at: position(of: node), item: "protocol declaration")
+        case .actorDecl(let node):
+            throw failure(.unsupportedSyntax, at: position(of: node), item: "actor declaration", alternative: concurrencyAlternative)
         case .extensionDecl(let node):
             if !isTopLevel {
                 throw failure(.unsupportedSyntax, at: position(of: node), item: "nested extension declaration")
@@ -71,7 +73,13 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: position(of: node), item: "attribute \(text(of: node.attributes))")
         }
         if let modifier = node.modifiers.first {
-            throw failure(.unsupportedSyntax, at: position(of: modifier), item: "modifier '\(modifier.name.text)'")
+            let isAsyncLet = modifier.name.text == "async"
+            throw failure(
+                .unsupportedSyntax,
+                at: position(of: modifier),
+                item: isAsyncLet ? "async let" : "modifier '\(modifier.name.text)'",
+                alternative: isAsyncLet ? "await each call in turn, as in let first = await load(1)" : nil
+            )
         }
         let isMutable = node.bindingSpecifier.tokenKind == .keyword(.var)
         for binding in node.bindings {

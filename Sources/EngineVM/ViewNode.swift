@@ -161,10 +161,15 @@ public enum ProgramEvent: Sendable, Equatable {
     case unattendedAction(Int)
     case write(Int, ViewArgument)
     case actionGroup([Int])
+    case startTask(action: Int, token: Int)
+    case resumeTask(Int)
+    case cancelTask(token: Int)
 
     public var isUnattended: Bool {
-        if case .unattendedAction = self { return true }
-        return false
+        switch self {
+        case .unattendedAction, .startTask, .resumeTask, .cancelTask: true
+        default: false
+        }
     }
 }
 

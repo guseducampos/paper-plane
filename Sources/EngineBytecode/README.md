@@ -6,7 +6,8 @@ The contract between the compiler and the VM. It defines what a compiled program
 
 - `Opcode` and `Instruction`: the instruction set.
 - `FunctionCode`: one compiled function.
-- `Program`: everything needed to run, with no reference to source or syntax, including `rootSetup`, `rootView` and `actionInvoker`, the functions a host calls to set up the root view once, build it, and run an action.
+- `Program`: everything needed to run, with no reference to source or syntax, including `rootSetup`, `rootView`, `actionInvoker` and `taskInvoker`, the functions a host calls to set up the root view once, build it, run an action, and run a task's closure.
+- `suspend`: the instruction that ends a run with `suspended`, naming the register that holds a sleep in nanoseconds and the one that takes whether the task was cancelled. `maximumLiveTasks` is the limit on tasks alive at once.
 - `ViewLayout`: the API number and argument kinds of a `makeView` instruction. A `date` argument is a raw `Double` of seconds since the reference date, and a `dateBinding` a binding to one; the VM hands both to the bridge as doubles after checking them against ±1e12 seconds, instead of the ±1e9 every other view number gets, so dates after 2032 can be shown.
 - `CaptureLayout`: which registers a closure copies when it is created.
 - `ValueDescriptor`: how to print a value, used by `print` and string interpolation. A struct prints its name and fields, an enum its case name and payload, and `anyOf` the value inside `any Error`, each with the strides and offsets of its parts.

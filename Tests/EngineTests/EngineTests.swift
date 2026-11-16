@@ -1176,6 +1176,80 @@ struct MainThreadTests {
         #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
+    @Test func manyTasksSleepingAndWakingLeaveTheMainThreadFree() async throws {
+        let running = try #require(session("""
+        import SwiftUI
+
+        struct ContentView: View {
+            @State private var wakes = 0
+
+            var body: some View {
+                VStack {
+                    Text("Wakes \\(wakes)")
+                    Button("Start") {
+                        for _ in 0..<200 {
+                            Task {
+                                for _ in 0..<20 {
+                                    try? await Task.sleep(for: .milliseconds(1))
+                                    wakes += 1
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        """))
+        let id = try #require(actionIDs(running.outcome).first)
+        let gap = await longestMainThreadGap {
+            _ = await running.handle([.action(id)])
+            let deadline = ContinuousClock.now + .seconds(20)
+            while running.liveTaskCount > 0, ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+        }
+        #expect(running.liveTaskCount == 0)
+        #expect(gap < longGapLimit)
+        try? await Task.sleep(for: .milliseconds(50))
+        guard case .rendered(let view) = running.outcome else {
+            Issue.record("expected a view, got \(running.outcome)")
+            return
+        }
+        #expect(texts(in: view).first == "Wakes 4000")
+        #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aTaskInATightLoopLeavesTheMainThreadFree() async throws {
+        let running = try #require(session("""
+        import SwiftUI
+
+        struct ContentView: View {
+            @State private var count = 0
+
+            var body: some View {
+                Button("Spin") {
+                    Task {
+                        while !Task.isCancelled {
+                            count += 1
+                        }
+                    }
+                }
+            }
+        }
+        """, eventSteps: 3_000_000))
+        let id = try #require(actionIDs(running.outcome).first)
+        let gap = await longestMainThreadGap {
+            _ = await running.handle([.action(id)])
+            let deadline = ContinuousClock.now + .seconds(20)
+            while trapReason(running.outcome) == nil, ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+        }
+        #expect(trapReason(running.outcome) == TrapReason.stepLimitExceeded.message)
+        #expect(gap < longGapLimit)
+        #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
     @Test func aCancelledCallerStillYields() async throws {
         let running = try #require(session(spinningProgram))
         let id = try #require(actionIDs(running.outcome).first)

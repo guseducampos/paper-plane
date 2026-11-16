@@ -163,6 +163,7 @@ public struct Program: Sendable {
     public var rootView: Int?
     public var actionInvoker: Int?
     public var rootSetup: Int?
+    public var taskInvoker: Int?
     public var viewLayouts: [ViewLayout]
     public var buttonAPIs: Set<Int>
 
@@ -179,6 +180,7 @@ public struct Program: Sendable {
         rootView: Int? = nil,
         actionInvoker: Int? = nil,
         rootSetup: Int? = nil,
+        taskInvoker: Int? = nil,
         viewLayouts: [ViewLayout] = [],
         buttonAPIs: Set<Int> = []
     ) {
@@ -194,6 +196,7 @@ public struct Program: Sendable {
         self.rootView = rootView
         self.actionInvoker = actionInvoker
         self.rootSetup = rootSetup
+        self.taskInvoker = taskInvoker
         self.viewLayouts = viewLayouts
         self.buttonAPIs = buttonAPIs
     }

@@ -191,6 +191,9 @@ extension Resolver {
                 try presentationModifier(receiver: base.expression, call: call, name: name, at: at)
             }, nil)
         }
+        if name == "task", !isOwnMember {
+            return (try taskModifier(receiver: base.expression, call: call, at: at), nil)
+        }
         if name == "tag", !isOwnMember {
             return (try taggedView(receiver: base.expression, call: call, at: at), nil)
         }
@@ -597,11 +600,21 @@ let dateAlternative = "use a DatePicker for one date, and keep several in a Set<
 let fileAlternative = "programs have no file access; reading or writing files needs a host capability"
 let photoAlternative = "programs have no photo library access; choosing photos needs a host capability"
 
-let timerAlternative = "the engine has no timers yet; a later round adds .task with Task.sleep, which is how a timer will be written"
-let asyncWorkAlternative = "the engine does not run async work yet; a later round adds .task and async functions"
+let timerAlternative = "the engine has no timers; tick with .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(1)); ... } }"
+let refreshableAlternative = "macOS has no pull to refresh, so refreshable never runs there; add a Button that starts Task { await load() }"
 
 let pendingNameAlternatives: [String: String] = [
     "Timer": timerAlternative,
+    "DispatchQueue": concurrencyAlternative,
+    "AsyncStream": concurrencyAlternative,
+    "AsyncThrowingStream": concurrencyAlternative,
+    "TaskGroup": concurrencyAlternative,
+    "ThrowingTaskGroup": concurrencyAlternative,
+    "URLSession": networkingAlternative,
+    "URLRequest": networkingAlternative,
+    "URL": networkingAlternative,
+    "JSONDecoder": networkingAlternative,
+    "JSONEncoder": networkingAlternative,
     "NavigationPath": "the engine has no NavigationPath; bind NavigationStack(path:) to an array of one Hashable type, as in @State private var path: [Item] = []",
     "NotificationCenter": "the engine reaches the system only through host capabilities, and has no notifications",
 ]
@@ -611,8 +624,7 @@ private let pendingModifierAlternatives: [String: String] = [
     "simultaneousGesture": gestureAlternative,
     "highPriorityGesture": gestureAlternative,
     "onReceive": timerAlternative,
-    "task": asyncWorkAlternative,
-    "refreshable": asyncWorkAlternative,
+    "refreshable": refreshableAlternative,
     "matchedGeometryEffect": "animate frame, offset or opacity with withAnimation, or use a transition",
     "phaseAnimator": "animate a state change with withAnimation or animation(_:value:)",
     "keyframeAnimator": "animate a state change with withAnimation or animation(_:value:)",

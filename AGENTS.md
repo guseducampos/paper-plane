@@ -91,6 +91,8 @@ Generated programs are single-threaded, and all their code runs on the main acto
 - Long-running programs stay responsive by running in step-quantum slices, not on other threads.
 - Do not implement `actor`, `nonisolated`, `TaskGroup` or `DispatchQueue`. They get a diagnostic.
 - Heavy or parallel work belongs in a host capability written in native Swift, for example `try await Receipt.scan(photo)`.
+- Accept only async code Swift runs on the main actor: methods of views and `@MainActor` functions. An async function Swift would run on another executor is rejected, because its timing could differ from the engine's.
+- A task sleeps on a clock the host supplies, never on a blocked thread. Engine tests use `ManualClock` and advance it by hand; conformance programs keep sleeps short and print only what does not depend on timing, and the interactive harness waits until no task is alive.
 
 ## Design systems
 

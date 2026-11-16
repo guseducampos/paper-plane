@@ -358,6 +358,8 @@ extension FunctionEmitter {
             emitLibrary(function, arguments, into: target)
         case .trapIfContainersNestTooDeeply:
             emitNestingCheck(operand(arguments[0]).raw)
+        case .taskSleep:
+            emitSuspension(nanoseconds: operand(arguments[0]).raw, into: target.raw)
         }
     }
 

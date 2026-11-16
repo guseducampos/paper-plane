@@ -32,6 +32,9 @@ extension Resolver {
     func call(_ node: FunctionCallExprSyntax, expected: TypeRef?) throws -> Expr {
         let at = position(of: node.calledExpression)
         let callArguments = try arguments(of: node)
+        if let task = try taskCall(node, callArguments, at: at) {
+            return task
+        }
         switch node.calledExpression.as(ExprSyntaxEnum.self) {
         case .declReferenceExpr(let callee):
             return try namedCall(callee.baseName.text, callArguments, expected: expected, at: at)
@@ -668,6 +671,11 @@ extension Resolver {
         let at = position(of: node)
         let function = FunctionDecl(name: "closure", position: at)
         function.parent = currentFunction
+        if let effects = pendingClosureEffects {
+            function.isAsync = effects.isAsync
+            function.isThrowing = effects.isThrowing
+            pendingClosureEffects = nil
+        }
         allFunctions.append(function)
 
         var expectedParameters: [TypeRef]?

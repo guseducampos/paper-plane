@@ -56,6 +56,9 @@ extension Resolver {
     private func resolveNamedType(_ node: IdentifierTypeSyntax) throws -> TypeRef {
         let name = node.name.text
         let at = position(of: node)
+        if let handle = try taskHandleType(node) {
+            return handle
+        }
         if let arguments = node.genericArgumentClause?.arguments {
             let types = try arguments.map { argument -> TypeRef in
                 guard case .type(let type) = argument.argument else {
@@ -125,7 +128,7 @@ let uuidImportAlternative = "import SwiftUI, which brings Foundation's UUID"
 let knownUnsupportedTypes: Set<String> = [
     "Float", "Float16", "Float32", "Float64", "CGFloat", "Character", "Substring",
     "Int8", "Int16", "Int32", "Int64", "UInt", "UInt8", "UInt16", "UInt32", "UInt64",
-    "Range", "ClosedRange", "Any", "AnyObject", "Never",
+    "Range", "ClosedRange", "Any", "AnyObject", "Never", "AsyncStream", "AsyncThrowingStream",
     "NumberFormatter", "DateFormatter", "ISO8601DateFormatter", "DateComponentsFormatter", "DateIntervalFormatter", "Formatter",
     "Measurement", "Locale", "DateInterval", "NSString", "NSNumber", "NSAttributedString", "MeasurementFormatter",
     "ByteCountFormatter", "PersonNameComponentsFormatter", "ListFormatter", "RelativeDateTimeFormatter",
@@ -137,6 +140,7 @@ let foundationCollectionTypes: Set<String> = ["NSDictionary", "NSMutableDictiona
 func unsupportedTypeAlternative(_ name: String) -> String? {
     switch name {
     case "Character", "Substring": "use String, converting with String(...)"
+    case "AsyncStream", "AsyncThrowingStream": concurrencyAlternative
     case "Range", "ClosedRange": "let the range's type be inferred, as in let hours = 0..<24"
     case "DateFormatter", "ISO8601DateFormatter", "DateComponentsFormatter", "DateIntervalFormatter":
         "use date.formatted(...), as in date.formatted(date: .abbreviated, time: .shortened) or date.formatted(.iso8601)"

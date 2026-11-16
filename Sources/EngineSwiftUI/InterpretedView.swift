@@ -34,6 +34,7 @@ struct RenderContext: Equatable {
     var write: @MainActor (Int, ViewArgument) -> Void
     var writeThenPerform: (@MainActor (Int, ViewArgument, Int) -> Void)?
     var pendingValue: @MainActor (Int) -> ViewArgument? = { _ in nil }
+    var startTask: @MainActor (Int) async -> Void = { _ in }
     var decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
     var showsNavigationBars = true
 
@@ -181,11 +182,12 @@ public struct InterpretedView: View {
         write: @escaping @MainActor (Int, ViewArgument) -> Void,
         writeThenPerform: (@MainActor (Int, ViewArgument, Int) -> Void)? = nil,
         pendingValue: @escaping @MainActor (Int) -> ViewArgument?,
+        startTask: (@MainActor (Int) async -> Void)? = nil,
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?,
         showsNavigationBars: Bool = true
     ) {
         self.node = node
-        self.tokens = RenderContext(
+        var context = RenderContext(
             design: tokens,
             owner: owner,
             epoch: epoch,
@@ -198,6 +200,10 @@ public struct InterpretedView: View {
             decorateControl: decorateControl,
             showsNavigationBars: showsNavigationBars
         )
+        if let startTask {
+            context.startTask = startTask
+        }
+        self.tokens = context
     }
 
     public var body: some View {
@@ -212,6 +218,9 @@ public final class ProgramModel: ObservableObject {
     public private(set) var isIdle = true
     private let handleEvents: @MainActor ([ProgramEvent]) async -> ViewNode?
     private let takeTransaction: @MainActor () -> BatchTransaction
+    private let countLiveTasks: @MainActor () -> Int
+    private var taskContinuations: [Int: CheckedContinuation<Void, Never>] = [:]
+    private var nextTaskToken = 0
     private var pendingEvents: [ProgramEvent] = []
     private var pendingWrites: [Int: (value: ViewArgument, sequence: Int)] = [:]
     private var writeSequence = 0
@@ -220,11 +229,57 @@ public final class ProgramModel: ObservableObject {
     public init(
         node: ViewNode?,
         handle: @escaping @MainActor ([ProgramEvent]) async -> ViewNode?,
-        transaction: @escaping @MainActor () -> BatchTransaction = { .plain }
+        transaction: @escaping @MainActor () -> BatchTransaction = { .plain },
+        liveTasks: @escaping @MainActor () -> Int = { 0 }
     ) {
         self.node = node
         handleEvents = handle
         takeTransaction = transaction
+        countLiveTasks = liveTasks
+    }
+
+    public var hasLiveTasks: Bool {
+        countLiveTasks() > 0 || !taskContinuations.isEmpty
+    }
+
+    public var isSettled: Bool {
+        isIdle && countLiveTasks() == 0
+    }
+
+    public func runTask(_ action: Int) async {
+        nextTaskToken += 1
+        let token = nextTaskToken
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                taskContinuations[token] = continuation
+                enqueue(.startTask(action: action, token: token))
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                self?.cancelTask(token)
+            }
+        }
+    }
+
+    private func cancelTask(_ token: Int) {
+        guard taskContinuations[token] != nil else { return }
+        enqueue(.cancelTask(token: token))
+    }
+
+    public func finishTask(_ token: Int) {
+        taskContinuations.removeValue(forKey: token)?.resume()
+    }
+
+    public func deliver(_ event: ProgramEvent) {
+        enqueue(event)
+    }
+
+    public func finishAllTasks() {
+        let pending = taskContinuations
+        taskContinuations = [:]
+        for continuation in pending.values {
+            continuation.resume()
+        }
     }
 
     public func perform(_ action: Int) {
@@ -361,6 +416,7 @@ public struct ProgramView: View {
                 write: { model.write($0, $1) },
                 writeThenPerform: { model.write($0, $1, thenPerforming: $2) },
                 pendingValue: { model.pendingValue($0) },
+                startTask: { await model.runTask($0) },
                 decorateControl: decorateControl,
                 showsNavigationBars: showsNavigationBars
             )
@@ -484,6 +540,8 @@ struct SpecialView: View {
             renderView(node.view(0), tokens.committing(node))
         } else if node.api == listEditingAPI {
             EditableRows(node: node, tokens: tokens)
+        } else if node.api == taskModifierAPI {
+            TaskModifier(node: node, tokens: tokens)
         } else if node.api == toolbarAPI || node.api == searchableAPI {
             renderView(node.view(0), tokens)
         } else if node.api == navigationScreenAPI || node.api == toolbarItemAPI || node.api == tabAPI {
