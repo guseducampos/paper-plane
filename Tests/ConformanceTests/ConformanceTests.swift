@@ -363,8 +363,15 @@ enum NativeCompiler {
     }
 
     static func compiledInteractive(source: String, steps: [InteractionStep]) async throws -> URL {
-        try await compiledWithSnapshots(source: withRecordingGestures(source) + interactiveDriver(steps: steps), flavor: "interactive")
+        let links = source.contains("NavigationLink") ? recordingLinks : ""
+        return try await compiledWithSnapshots(source: withRecordingGestures(source) + links + interactiveDriver(steps: steps), flavor: "interactive")
     }
+
+    private static let recordingLinks = """
+
+    typealias NavigationLink<Label: View, Destination: View> = RecordingNavigationLink<Label, Destination>
+
+    """
 
     static func compiledTimed(source: String, steps: [InteractionStep]) async throws -> URL {
         try await compiledWithSnapshots(source: withRecordingGestures(source) + timingDriver(steps: steps), flavor: "timed")
@@ -649,7 +656,7 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
         return
     }
     #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
-    let engineImage = try #require(snapshotPNG(of: InterpretedView(node: view)))
+    let engineImage = try #require(snapshotPNG(of: InterpretedView(node: view, showsNavigationBars: false)))
     #expect(!nativeImage.isEmpty)
     #expect(program.relativePath.hasSuffix("vstack-empty.swift") || showsInk(nativeImage), "the swiftc image is blank")
     #expect(engineImage == nativeImage, "images differ: swiftc \(nativeImage.count) bytes, engine \(engineImage.count) bytes, saved in \(savedMismatch(program, native: nativeImage, engine: engineImage))")
@@ -694,6 +701,7 @@ private func nested(_ name: String, _ depth: Int) -> String {
 }
 
 private let extremeDrawLimit = Duration.seconds(3)
+private let maximumNavigationNesting = 12
 
 private let extremeViewsSinceSystem27_1: [String] = [
     String(repeating: "ArrangementView { ", count: 45) + "Text(\"deep\")" + String(repeating: " } secondary: { Text(\"s\") }", count: 45),
@@ -751,9 +759,9 @@ private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinc
     nested("ControlGroup", 90),
     "Grid { GridRow { Text(\"a\") } }" + String(repeating: ".padding(1)", count: 100),
     "Menu(content: { Text(\"a\") }, label: { Button(\"b\") { } })",
-    "NavigationStack { NavigationLink(destination: { Text(\"a\") }, label: { Button(\"b\") { } }) }",
+    "NavigationStack { NavigationLink(destination: { Text(\"a\") }, label: { Toggle(\"b\", isOn: $on) }) }",
     "Button(action: { }) { Menu(\"a\") { Text(\"b\") } }",
-    "Button(action: { }) { NavigationLink(\"a\") { Text(\"b\") } }",
+    "NavigationStack { NavigationLink(\"a\") { Text(\"b\") }.navigationTitle(String(repeating: \"long title \", count: 400)) }",
     String(repeating: "DisclosureGroup(\"a\") { ", count: 45) + "Text(\"deep\")" + String(repeating: " }", count: 45),
     nested("ZStack", 90),
     nested("HStack", 90),
@@ -766,7 +774,9 @@ private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinc
     String(repeating: "LabeledContent(content: { ", count: 45) + "Text(\"deep\")"
         + String(repeating: " }, label: { Text(\"b\") })", count: 45),
     nested("Form", 90),
-    nested("NavigationStack", 90),
+    nested("NavigationStack", maximumNavigationNesting),
+    String(repeating: "NavigationStack { VStack { NavigationLink(\"a\") { Text(\"b\") }; ", count: maximumNavigationNesting) + "Text(\"deep\")"
+        + String(repeating: " }.navigationTitle(\"t\") }", count: maximumNavigationNesting),
     nested("ViewThatFits", 90),
     String(repeating: "Grid { GridRow { ", count: 45) + "Text(\"deep\")" + String(repeating: " } }", count: 45),
     "Text(\"a\")" + String(repeating: ".scaleEffect(1e9)", count: 40),
@@ -997,7 +1007,7 @@ func checkInteractiveProgram(_ interaction: Interaction) async throws {
         Issue.record("engine rejected the program: \(runProgram(source: source).outcome.summary)")
         return
     }
-    guard let live = LiveProgram(compiled) else {
+    guard let live = LiveProgram(compiled, showsNavigationBars: false) else {
         Issue.record("engine did not produce a view")
         return
     }

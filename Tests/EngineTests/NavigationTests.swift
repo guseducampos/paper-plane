@@ -1,0 +1,239 @@
+import Engine
+import EngineBytecode
+import EngineVM
+import Testing
+
+private func navigationSession(_ body: String) -> ProgramSession? {
+    guard case .compiled(let compiled) = compileProgram(source: "import SwiftUI\n\n" + body) else { return nil }
+    return ProgramSession(compiled)
+}
+
+private func rendered(_ outcome: ViewOutcome) -> ViewNode? {
+    if case .rendered(let node) = outcome { return node }
+    return nil
+}
+
+private func nodes(withAPI api: Int, in root: ViewNode) -> [ViewNode] {
+    var found: [ViewNode] = []
+    func visit(_ node: ViewNode) {
+        if node.api == api { found.append(node) }
+        for argument in node.arguments {
+            switch argument {
+            case .view(let child)?: visit(child)
+            case .views(let children)?: children.forEach(visit)
+            default: continue
+            }
+        }
+    }
+    visit(root)
+    return found
+}
+
+private func pushActions(in root: ViewNode) -> [Int] {
+    nodes(withAPI: navigationLinkViewAPI, in: root).map { $0.action(1) }
+}
+
+private func backAction(in root: ViewNode) -> Int? {
+    nodes(withAPI: navigationContainerViewAPI, in: root).first?.action(3)
+}
+
+private func depth(of root: ViewNode) -> Int? {
+    nodes(withAPI: navigationContainerViewAPI, in: root).first?.int(2)
+}
+
+private func topScreen(of root: ViewNode) -> ViewNode? {
+    nodes(withAPI: navigationScreenViewAPI, in: root).max { ($0.int(0) ?? 0) < ($1.int(0) ?? 0) }
+}
+
+private func texts(in root: ViewNode) -> [String] {
+    var found: [String] = []
+    func visit(_ node: ViewNode) {
+        for argument in node.arguments {
+            switch argument {
+            case .string(let text)?: found.append(text)
+            case .view(let child)?: visit(child)
+            case .views(let children)?: children.forEach(visit)
+            default: continue
+            }
+        }
+    }
+    visit(root)
+    return found
+}
+
+private let nestingProgram = """
+struct Nest: View {
+    let depth: Int
+
+    var body: some View {
+        NavigationStack {
+            if depth > 0 {
+                Nest(depth: depth - 1)
+            } else {
+                Text("deep")
+            }
+        }
+    }
+}
+
+struct ContentView: View {
+    var body: some View { Nest(depth: DEPTH) }
+}
+"""
+
+@Test func navigationStacksNestedThroughChildViewsStopAtTheLimit() throws {
+    let atLimit = try #require(navigationSession(nestingProgram.replacingOccurrences(of: "DEPTH", with: "\(maximumCostlyContainerNesting - 1)")))
+    #expect(rendered(atLimit.outcome) != nil)
+    #expect(atLimit.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    let pastLimit = try #require(navigationSession(nestingProgram.replacingOccurrences(of: "DEPTH", with: "\(maximumCostlyContainerNesting)")))
+    guard case .trapped(let trap) = pastLimit.outcome else {
+        Issue.record("expected the nesting limit to trap")
+        return
+    }
+    #expect(trap.reason == TrapReason.containersNestedTooDeeply.message)
+    #expect(pastLimit.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func navigationStacksThatRecurseWithoutEndStopAtTheLimit() throws {
+    let session = try #require(navigationSession("""
+    struct Loop: View {
+        var body: some View {
+            NavigationStack { Loop() }
+        }
+    }
+
+    struct ContentView: View {
+        var body: some View { Loop() }
+    }
+    """))
+    guard case .trapped = session.outcome else {
+        Issue.record("expected a trap")
+        return
+    }
+    #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@MainActor
+@Suite(.serialized)
+struct NavigationSessionTests {
+    @Test func onlyActiveLinksBuildTheirDestinations() async throws {
+        let session = try #require(navigationSession("""
+        struct Detail: View {
+            let number: Int
+
+            var body: some View {
+                Text("Detail \\(number)")
+            }
+        }
+
+        struct ContentView: View {
+            var body: some View {
+                NavigationStack {
+                    List {
+                        ForEach(0..<100) { number in
+                            NavigationLink("Row \\(number)") { Detail(number: number) }
+                        }
+                    }
+                }
+            }
+        }
+        """))
+        let first = try #require(rendered(session.outcome))
+        #expect(nodes(withAPI: navigationScreenViewAPI, in: first).isEmpty)
+        #expect(!texts(in: first).contains { $0.hasPrefix("Detail") })
+        let pushes = pushActions(in: first)
+        #expect(pushes.count == 100)
+        let pushed = try #require(rendered(await session.handle([.action(pushes[42])])))
+        let screens = nodes(withAPI: navigationScreenViewAPI, in: pushed)
+        #expect(screens.count == 1)
+        #expect(texts(in: pushed).filter { $0.hasPrefix("Detail") } == ["Detail "])
+        #expect(depth(of: pushed) == 1)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aViewThatLinksToItselfBuildsOnlyThePushedLevels() async throws {
+        let session = try #require(navigationSession("""
+        struct Page: View {
+            let level: Int
+
+            var body: some View {
+                VStack {
+                    Text("Level \\(level)")
+                    NavigationLink("Deeper") { Page(level: level + 1) }
+                }
+            }
+        }
+
+        struct ContentView: View {
+            var body: some View {
+                NavigationStack { Page(level: 0) }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        for expected in 1...3 {
+            let push = try #require(pushActions(in: topScreen(of: node) ?? node).first)
+            node = try #require(rendered(await session.handle([.action(push)])))
+            #expect(depth(of: node) == expected)
+            #expect(nodes(withAPI: navigationScreenViewAPI, in: node).count == expected)
+        }
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aPoppedScreenLosesItsStateAndTheRootKeepsItsOwn() async throws {
+        let session = try #require(navigationSession("""
+        struct Counter: View {
+            @State private var taps = 0
+
+            var body: some View {
+                Button("Taps \\(taps)") { taps += 1 }
+            }
+        }
+
+        struct ContentView: View {
+            @State private var visits = 0
+
+            var body: some View {
+                NavigationStack {
+                    VStack {
+                        Button("Visits \\(visits)") { visits += 1 }
+                        NavigationLink("Open") { Counter() }
+                    }
+                }
+            }
+        }
+        """))
+        func buttonActions(_ node: ViewNode) -> [Int] {
+            var found: [Int] = []
+            func visit(_ node: ViewNode) {
+                for argument in node.arguments {
+                    switch argument {
+                    case .action(let id)? where node.api != navigationLinkViewAPI && node.api != navigationContainerViewAPI: found.append(id)
+                    case .view(let child)?: visit(child)
+                    case .views(let children)?: children.forEach(visit)
+                    default: continue
+                    }
+                }
+            }
+            visit(node)
+            return found
+        }
+        var node = try #require(rendered(session.outcome))
+        node = try #require(rendered(await session.handle([.action(buttonActions(node)[0])])))
+        let push = try #require(pushActions(in: node).first)
+        node = try #require(rendered(await session.handle([.action(push)])))
+        let counterTap = try #require(buttonActions(node).last)
+        node = try #require(rendered(await session.handle([.action(counterTap), .action(counterTap)])))
+        #expect(texts(in: node).contains("Taps "))
+        let back = try #require(backAction(in: node))
+        node = try #require(rendered(await session.handle([.action(back)])))
+        #expect(depth(of: node) == 0)
+        node = try #require(rendered(await session.handle([.action(push)])))
+        #expect(depth(of: node) == 1)
+        let counts = nodes(withAPI: -1, in: node).compactMap { $0.arguments.last.flatMap { $0 } }
+        #expect(counts.contains(.int(0)))
+        #expect(counts.contains(.int(1)))
+        #expect(!counts.contains(.int(2)))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+}

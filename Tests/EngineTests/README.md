@@ -28,6 +28,7 @@ flowchart TD
 | Values | Random `UUID`s carry the version 4 and RFC 4122 variant bits |
 | Library | Hostile `String(format:)` formats and mismatched arguments are rejected, huge library results stop at the memory limit, long searches are charged steps, and the library's preconditions trap instead of crashing the host |
 | Caller stack | Compiling deep source from a 64 KB thread, which overflows without the compile thread |
+| Navigation | Stacks nested through child views stop at the container limit, only active links build their destinations, a view that links to itself builds only the pushed levels, and a popped screen loses its state while the root keeps its own |
 | Hostile input | Operator chains, postfix chains, deep nesting, long `else if` chains, bracket nests, types and defaults that expand exponentially |
 
 A new crash or hang found in the engine gets a test here. A wrong result gets a conformance program instead.
@@ -36,3 +37,4 @@ A new crash or hang found in the engine gets a test here. A wrong result gets a 
 
 - `EngineTests.swift`: all of the above except the library group.
 - `LibraryTests.swift`: the library group.
+- `NavigationTests.swift`: the navigation group.

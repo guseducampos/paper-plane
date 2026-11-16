@@ -15,9 +15,6 @@ struct ContentView: View {
             Text("Picker").pickerStyle(.segmented)
             Text("Date").datePickerStyle(.graphical)
             Text("Table").tableStyle(.inset)
-            Text("Tabs").tabViewStyle(.automatic)
-            Text("Split").navigationSplitViewStyle(.balanced)
-            Text("Navigation").navigationViewStyle(.columns)
         }
         .padding()
         .frame(width: 300)

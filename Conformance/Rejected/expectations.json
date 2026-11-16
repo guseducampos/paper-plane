@@ -984,12 +984,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "host-window-title.swift",
-    "code": "unsupportedMember",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
     "file": "view-number-huge-octal-literal.swift",
     "code": "unsupportedSyntax",
     "line": 5,
@@ -4714,5 +4708,89 @@
     "code": "unsupportedType",
     "line": 7,
     "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-view-is-deprecated.swift",
+    "code": "unsupportedType",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-bar-title-display-mode-on-macos.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "navigation-bar-items-on-macos.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "navigation-title-outside-a-stack.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-title-with-a-binding.swift",
+    "code": "unsupportedMember",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-title-that-is-not-text.swift",
+    "code": "typeMismatch",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "navigation-link-inside-a-button.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-link-with-a-button-label.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-link-is-active-is-deprecated.swift",
+    "code": "unsupportedMember",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-destination-is-presented.swift",
+    "code": "unsupportedMember",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-link-value-that-is-not-hashable.swift",
+    "code": "unsupportedType",
+    "line": 10,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "navigation-split-view.swift",
+    "code": "unsupportedType",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-stack-with-several-root-views.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "full-screen-cover-on-macos.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
   }
 ]

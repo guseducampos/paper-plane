@@ -10,7 +10,7 @@ public final class LiveProgram {
     private let live: LiveSnapshot
     public let build: Duration
 
-    public init?(_ compiled: CompiledProgram, animates: Bool = false) {
+    public init?(_ compiled: CompiledProgram, animates: Bool = false, showsNavigationBars: Bool = true) {
         let buildStart = ContinuousClock.now
         let session = ProgramSession(compiled)
         guard case .rendered(let first) = session.outcome else {
@@ -26,10 +26,10 @@ public final class LiveProgram {
             },
             transaction: { session.takeTransaction() }
         )
-        let view = ProgramView(model: model) { control, identity in
+        let view = ProgramView(model: model, decorateControl: { control, identity in
             let kind: ControlKind = identity.isAction ? .action : .binding
             return AnyView(control.background(FrameReporter(ControlKey(kind: kind, number: identity.id))))
-        }
+        }, showsNavigationBars: showsNavigationBars)
         self.session = session
         self.model = model
         live = LiveSnapshot(view, animates: animates) { step, frames in
@@ -91,7 +91,7 @@ public enum EngineControls {
     public static func actionID(at position: Int, in root: ViewNode) -> Int? {
         var ids: [Int] = []
         func visit(_ node: ViewNode) {
-            for argument in node.arguments {
+            for argument in node.argumentsShownToTheUser {
                 switch argument {
                 case .action(let id)? where !node.runsItsActionWithoutAUser: ids.append(id)
                 case .view(let child)?: visit(child)
@@ -107,7 +107,7 @@ public enum EngineControls {
     public static func bindings(in root: ViewNode) -> [ViewArgument] {
         var found: [ViewArgument] = []
         func visit(_ node: ViewNode) {
-            for argument in node.arguments {
+            for argument in node.argumentsShownToTheUser {
                 switch argument {
                 case let binding? where binding.isBinding: found.append(binding)
                 case .view(let child)?: visit(child)

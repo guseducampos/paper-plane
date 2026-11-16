@@ -68,7 +68,12 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - A view tree trap reports line 0, so an agent gets no location.
 - The bridge gives a `ForEach` row without an id `ElementID.missing`, which the compiler never produces, so a bug there would make such rows share one SwiftUI id silently.
 - `renderText` has a default case that is unreachable by construction, which a bug would turn into blank text. `SpecialChartContent` likewise draws nothing for a node that is neither `ForEach` nor conditional.
-- Child view `body` runs immediately. A view that reaches itself through `NavigationLink` or `contextMenu` traps at the call depth limit, though Swift would run it lazily.
+- Child view `body` runs immediately. A view that reaches itself through `contextMenu` traps at the call depth limit, though Swift would run it lazily. `NavigationLink` destinations are built only while pushed.
+- The navigation node numbers -19 to -22 are defined in `EngineResolve`, `EngineBytecode` and `EngineSwiftUI`.
+- A destination link's screen is built at the link's place, so if the link leaves the tree while its screen is pushed, the screen leaves the stack too. Whether SwiftUI keeps it is not compared.
+- Two `navigationDestination(for:)` modifiers for one type in one stack both build a screen; the container shows the first it finds, where SwiftUI's choice is undocumented.
+- A `navigationTitle` in a child view that is not inside a stack shows nothing, where a `swiftc` build on macOS sets the host window's title. Only `ContentView`'s own body is checked, so a `ContentView` used as a child inside another view's stack would be rejected.
+- The navigation bar's pixels have no `swiftc` equivalent and are not compared; interactive and rendered comparisons hide it, and engine tests check its structure and controls.
 - `dui check` passes programs that always trap: trees over the view limits, a `Button` inside a child of a `Button`, and a `Color`, `Font` or `Angle` value built up at run time past the view depth limit, such as `tint = tint.opacity(0.999)` 200 times in a loop, or a long chain stored in a `let` and drawn deep in the tree, which `swiftc` draws.
 - A `Color`, `Font` or `Angle` value built with a number beyond ±1e9 traps when it is built, even if it is never drawn, where `swiftc` runs on. The check keeps such numbers away from SwiftUI.
 - `.animation` on `Text` uses the `View` overload, where Swift uses the `Equatable` one. They differ in when they animate, so check it once programs have state.

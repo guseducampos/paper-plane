@@ -192,6 +192,9 @@ final class Resolver {
     var voidBranchingClosures: Set<SyntaxIdentifier> = []
     var pendingParameterDefaults: [PendingParameterDefault] = []
     var resolvedDefaultValues: [Expr] = []
+    var navigation: NavigationEnvironment?
+    var lexicalNavigationStacks = 0
+    var navigationListFlag: Variable?
     let system: SystemVersion
 
     init(map: SourceMap, source: String, system: SystemVersion) {
@@ -217,9 +220,10 @@ final class Resolver {
             index += 1
         }
         rejectRecursiveViewHelpers()
+        finishNavigation()
         allFunctions += synthesizedEqualities
         rejectBindingsUsedAsValues(in: allFunctions)
-        return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []))
+        return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]))
     }
 
     func report(_ code: DiagnosticCode, at position: Int32, item: String, alternative: String? = nil) {

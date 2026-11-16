@@ -264,6 +264,24 @@ func availableDeclarationsAreKept(attribute: String) {
     #expect(found.isEmpty)
 }
 
+@Test func nativeNavigationIsLeftOutBecauseItPushesIntoTheHostWindow() {
+    let found = entries("""
+    public struct NavigationStack<Data, Root> : View where Root : View {
+      public init(@ViewBuilder root: () -> Root)
+    }
+    public struct NavigationLink<Label, Destination> : View where Label : View, Destination : View {
+      public init(@ViewBuilder destination: () -> Destination, @ViewBuilder label: () -> Label)
+    }
+    extension View {
+      public func navigationDestination(isPresented: Binding<Bool>) -> some View
+      public func navigationSplitViewStyle(_ isOn: Bool) -> some View
+      public func navigationViewStyle(_ isOn: Bool) -> some View
+      public func tabViewStyle(_ isOn: Bool) -> some View
+    }
+    """)
+    #expect(found.isEmpty)
+}
+
 @Test func hostSurfaceModifiersAreLeftOut() {
     let found = entries("""
     extension View {
@@ -754,7 +772,7 @@ extension ChartContent where Self : VectorizedChartContent {
         "Divider", "Ellipse", "EllipticalGradient", "EmptyView", "Form", "Gauge", "GlassEffectContainer", "Gradient", "Grid",
         "GridItem", "GridRow", "Group", "GroupBox", "HStack", "Image", "Label", "LabeledContent", "LazyHGrid", "LazyHStack", "LazyVGrid",
         "LazyVStack", "LinearGradient",
-        "LineMark", "List", "Menu", "MenuButton", "NavigationLink", "NavigationStack", "Path", "PointMark", "ProgressView",
+        "LineMark", "List", "Menu", "MenuButton", "Path", "PointMark", "ProgressView",
         "RadialGradient", "Rectangle", "RectangleMark", "RoundedRectangle", "RuleMark", "ScrollView", "Section", "Slider", "Spacer",
         "Stepper", "Text", "TextField", "Toggle", "UnevenRoundedRectangle", "UnitPoint", "VStack", "ViewThatFits", "ZStack",
     ]

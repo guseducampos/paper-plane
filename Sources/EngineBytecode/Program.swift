@@ -88,6 +88,11 @@ public let unboundedNumberViewAPI = -8
 public let closedRangeViewAPI = -10
 public let staticValueViewAPI = -11
 public let textPartViewAPI = -12
+public let navigationContainerViewAPI = -19
+public let navigationScreenViewAPI = -20
+public let navigationLinkViewAPI = -22
+public let maximumCostlyContainerNesting = 12
+public let costlyContainerAPIs: Set<Int> = [navigationContainerViewAPI]
 
 public struct ViewLayout: Sendable, Equatable {
     public let api: Int

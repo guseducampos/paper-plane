@@ -251,6 +251,54 @@ extension RecordingTextField where Label == Text {
     }
 }
 
+public struct RecordingNavigationLink<Label: View, Destination: View>: View {
+    private let control: RecordedControl
+
+    public init(@ViewBuilder destination: () -> Destination, @ViewBuilder label: () -> Label) {
+        control = RecordedControl(kind: .action, content: SwiftUI.NavigationLink(destination: destination, label: label))
+    }
+
+    public init(destination: Destination, @ViewBuilder label: () -> Label) {
+        control = RecordedControl(kind: .action, content: SwiftUI.NavigationLink(destination: { destination }, label: label))
+    }
+
+    fileprivate init(content: some View) {
+        control = RecordedControl(kind: .action, content: content)
+    }
+
+    public var body: some View {
+        control
+    }
+}
+
+extension RecordingNavigationLink where Label == Text {
+    public init(_ titleKey: LocalizedStringKey, @ViewBuilder destination: () -> Destination) {
+        self.init(content: SwiftUI.NavigationLink(titleKey, destination: destination))
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, @ViewBuilder destination: () -> Destination) {
+        self.init(content: SwiftUI.NavigationLink(title, destination: destination))
+    }
+}
+
+extension RecordingNavigationLink where Destination == Never {
+    public init<P: Hashable>(value: P?, @ViewBuilder label: () -> Label) {
+        self.init(content: SwiftUI.NavigationLink(value: value, label: label))
+    }
+}
+
+extension RecordingNavigationLink where Label == Text, Destination == Never {
+    public init<P: Hashable>(_ titleKey: LocalizedStringKey, value: P?) {
+        self.init(content: SwiftUI.NavigationLink(titleKey, value: value))
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol, P: Hashable>(_ title: S, value: P?) {
+        self.init(content: SwiftUI.NavigationLink(title, value: value))
+    }
+}
+
 extension View {
     public func recordingOnTapGesture(count: Int = 1, perform action: @escaping () -> Void) -> some View {
         RecordedControl(kind: .action, content: onTapGesture(count: count, perform: action))

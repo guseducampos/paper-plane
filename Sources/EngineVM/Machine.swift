@@ -94,6 +94,7 @@ public final class Machine {
     private var pendingBindingIDs: [BindingKey: Int] = [:]
     private var nextBindingID = 0
     private var viewNodeCount = 0
+    private var costlyContainerNesting = 0
     private var viewPaths: [ViewPathKey: Int] = [:]
     private var elementPaths: [ElementPathKey: Int] = [:]
     private var viewStates: [ViewStateKey: Ref] = [:]
@@ -236,6 +237,7 @@ public final class Machine {
         visitedIdentities.removeAll(keepingCapacity: true)
         identityCount = 0
         viewNodeCount = 0
+        costlyContainerNesting = 0
         let node = viewNode(result, depth: 0, isInsideButton: false)
         keepRemovedActions()
         releaseActions()
@@ -428,6 +430,11 @@ public final class Machine {
             return nil
         }
         let childIsInsideButton = isButton || isInsideButton
+        let isCostly = costlyContainerAPIs.contains(layout.api)
+        if isCostly, !enterCostlyContainer() {
+            return nil
+        }
+        defer { if isCostly { costlyContainerNesting -= 1 } }
         let isConditional = layout.api == conditionalViewAPI && layout.arguments.first == .int
         var entered = enterIdentity(layout.api) ? 1 : 0
         if isConditional, enterIdentity(storage.pointee.raw[0]) {
@@ -455,6 +462,16 @@ public final class Machine {
             return viewArgument(kind, reference: storage.pointee.refs[nextRef], depth: depth + 1, isInsideButton: childIsInsideButton, keyedRows: keyedRows)
         }
         return ViewNode(api: layout.api, arguments: arguments)
+    }
+
+    @inline(never)
+    private func enterCostlyContainer() -> Bool {
+        guard costlyContainerNesting < maximumCostlyContainerNesting else {
+            viewTreeProblem = .containersNestedTooDeeply
+            return false
+        }
+        costlyContainerNesting += 1
+        return true
     }
 
     @inline(never)

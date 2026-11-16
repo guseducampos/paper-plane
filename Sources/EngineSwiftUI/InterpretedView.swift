@@ -33,11 +33,17 @@ struct RenderContext: Equatable {
     let write: @MainActor (Int, ViewArgument) -> Void
     var pendingValue: @MainActor (Int) -> ViewArgument? = { _ in nil }
     var decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
+    var showsNavigationBars = true
 
     @MainActor @inline(never)
     func control(_ view: AnyView, _ node: ViewNode) -> AnyView {
         guard let decorateControl, let identity = node.controlIdentity else { return view }
         return decorateControl(view, identity)
+    }
+
+    @MainActor
+    func decorate(_ view: AnyView, _ identity: ControlIdentity) -> AnyView {
+        decorateControl?(view, identity) ?? view
     }
 
     func boolBinding(_ node: ViewNode, _ index: Int) -> Binding<Bool>? {
@@ -101,7 +107,7 @@ struct RenderContext: Equatable {
     }
 
     static func == (lhs: RenderContext, rhs: RenderContext) -> Bool {
-        lhs.owner === rhs.owner && lhs.epoch == rhs.epoch && lhs.design == rhs.design
+        lhs.owner === rhs.owner && lhs.epoch == rhs.epoch && lhs.design == rhs.design && lhs.showsNavigationBars == rhs.showsNavigationBars
     }
 
     func font(_ name: String) -> Font? {
@@ -123,7 +129,8 @@ public struct InterpretedView: View {
         perform: @escaping @MainActor (Int) -> Void = { _ in },
         write: @escaping @MainActor (Int, ViewArgument) -> Void = { _, _ in },
         pendingValue: @escaping @MainActor (Int) -> ViewArgument? = { _ in nil },
-        decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil
+        decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil,
+        showsNavigationBars: Bool = true
     ) {
         self.init(
             node: node,
@@ -132,7 +139,8 @@ public struct InterpretedView: View {
             perform: perform,
             write: write,
             pendingValue: pendingValue,
-            decorateControl: decorateControl
+            decorateControl: decorateControl,
+            showsNavigationBars: showsNavigationBars
         )
     }
 
@@ -145,7 +153,8 @@ public struct InterpretedView: View {
         performUnattended: (@MainActor (Int) -> Void)? = nil,
         write: @escaping @MainActor (Int, ViewArgument) -> Void,
         pendingValue: @escaping @MainActor (Int) -> ViewArgument?,
-        decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
+        decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?,
+        showsNavigationBars: Bool = true
     ) {
         self.node = node
         self.tokens = RenderContext(
@@ -156,7 +165,8 @@ public struct InterpretedView: View {
             performUnattended: performUnattended ?? perform,
             write: write,
             pendingValue: pendingValue,
-            decorateControl: decorateControl
+            decorateControl: decorateControl,
+            showsNavigationBars: showsNavigationBars
         )
     }
 
@@ -281,15 +291,18 @@ public struct ProgramView: View {
     @ObservedObject private var model: ProgramModel
     private let tokens: DesignTokens
     private let decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
+    private let showsNavigationBars: Bool
 
     public init(
         model: ProgramModel,
         tokens: DesignTokens = DesignTokens(),
-        decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil
+        decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil,
+        showsNavigationBars: Bool = true
     ) {
         self.model = model
         self.tokens = tokens
         self.decorateControl = decorateControl
+        self.showsNavigationBars = showsNavigationBars
     }
 
     public var body: some View {
@@ -303,7 +316,8 @@ public struct ProgramView: View {
                 performUnattended: { model.performUnattended($0) },
                 write: { model.write($0, $1) },
                 pendingValue: { model.pendingValue($0) },
-                decorateControl: decorateControl
+                decorateControl: decorateControl,
+                showsNavigationBars: showsNavigationBars
             )
         }
     }
@@ -370,6 +384,14 @@ struct SpecialView: View {
             renderView(node.view(0), tokens).animation(valueArgument_Animation(node.argumentValue(1), tokens), value: node.int(2) ?? 0)
         } else if node.api == focusSiteAPI {
             FocusSite(node: node, tokens: tokens)
+        } else if node.api == navigationContainerAPI {
+            NavigationContainer(node: node, tokens: tokens)
+        } else if node.api == navigationTitleAPI {
+            renderView(node.view(0), tokens)
+        } else if node.api == navigationLinkAPI {
+            tokens.control(AnyView(NavigationLinkView(node: node, tokens: tokens)), node)
+        } else if node.api == navigationScreenAPI {
+            EmptyView()
         } else if node.api != conditionalAPI {
             renderText(node, tokens)
         } else if node.int(0) == 0 {

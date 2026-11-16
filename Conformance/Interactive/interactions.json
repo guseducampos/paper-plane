@@ -865,5 +865,14 @@
       0,
       1
     ]
+  },
+  {
+    "file": "navigation-push-shows-the-destination.swift",
+    "steps": [
+      1,
+      0,
+      2,
+      2
+    ]
   }
 ]

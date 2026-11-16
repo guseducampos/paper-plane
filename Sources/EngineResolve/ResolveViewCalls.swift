@@ -51,10 +51,19 @@ extension Resolver {
             return (try forEachView(call, at: at), name)
         }
         if name == "List", let first = call.arguments.first, first.label == nil, call.trailingClosure?.signature != nil {
-            return (try listOverData(call, at: at), name)
+            return (insideList(try listOverData(call, at: at), at: at), name)
         }
         if name == "Chart", importsCharts, let first = call.arguments.first, first.label == nil {
             return (try chartOverData(call, at: at), name)
+        }
+        if name == "NavigationStack" {
+            return (try navigationStack(call, at: at), name)
+        }
+        if name == "NavigationLink" {
+            return (try navigationLink(call, at: at), name)
+        }
+        if let alternative = navigationViewAlternatives[name] {
+            throw failure(.unsupportedType, at: at, item: "view \(name)", alternative: alternative)
         }
         if let alternative = pendingViewAlternatives[name], name != "Path" || !call.arguments.isEmpty || call.trailingClosure != nil {
             throw failure(.unsupportedType, at: at, item: "view \(name), which the engine does not support yet", alternative: alternative)
@@ -77,7 +86,8 @@ extension Resolver {
         let wasInsideButton = isInsideButton
         isInsideButton = isInsideButton || name == "Button"
         defer { isInsideButton = wasInsideButton }
-        return (try view(api, receiver: nil, values, at: at), name)
+        let built = try view(api, receiver: nil, values, at: at)
+        return (name == "List" ? insideList(built, at: at) : built, name)
     }
 
     private func modifier(
@@ -106,6 +116,15 @@ extension Resolver {
         }
         if name == "focused" {
             return (try focusSite(receiver: base.expression, call: call, at: at), nil)
+        }
+        if name == "navigationDestination" {
+            return (try navigationDestination(receiver: base.expression, call: call, at: at), nil)
+        }
+        if name == "navigationTitle" || name == "navigationSubtitle" {
+            return (try navigationTitle(receiver: base.expression, call: call, name: name, at: at), nil)
+        }
+        if let alternative = unavailableOnMacOSModifiers[name] {
+            throw failure(.unsupportedMember, at: at, item: "view modifier \(name), which is unavailable on macOS", alternative: alternative)
         }
         if name == "animation", call.arguments.contains(where: { $0.label?.text == "value" }) {
             return (try animationObserver(receiver: base.expression, call: call, at: at), nil)
@@ -486,6 +505,20 @@ private let pendingViewAlternatives: [String: String] = [
     "Path": "draw with built-in shapes such as Rectangle(), Capsule() or RoundedRectangle(cornerRadius:)",
     "PhaseAnimator": "animate a state change with withAnimation or animation(_:value:)",
     "KeyframeAnimator": "animate a state change with withAnimation or animation(_:value:)",
+]
+
+private let navigationViewAlternatives: [String: String] = [
+    "NavigationView": "NavigationView is deprecated; use NavigationStack",
+    "NavigationSplitView": "use NavigationStack with NavigationLink",
+]
+
+private let unavailableOnMacOSModifiers: [String: String] = [
+    "navigationBarTitleDisplayMode": "remove it; macOS has no inline or large titles",
+    "navigationBarItems": "use .toolbar { ToolbarItem(placement: .primaryAction) { ... } }",
+    "navigationBarHidden": "remove it",
+    "navigationBarBackButtonHidden": "remove it",
+    "navigationBarTitle": "use .navigationTitle",
+    "fullScreenCover": "the engine does not present screens yet; use NavigationLink",
 ]
 
 private let gestureAlternative = "the engine supports onTapGesture and onLongPressGesture, and a Slider for dragging a value"
