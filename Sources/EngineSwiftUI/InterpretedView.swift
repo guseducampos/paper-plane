@@ -29,6 +29,7 @@ struct RenderContext: Equatable {
     let owner: AnyObject
     var epoch = 0
     let perform: @MainActor (Int) -> Void
+    var performUnattended: @MainActor (Int) -> Void = { _ in }
     let write: @MainActor (Int, ViewArgument) -> Void
     var pendingValue: @MainActor (Int) -> ViewArgument? = { _ in nil }
     var decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
@@ -141,6 +142,7 @@ public struct InterpretedView: View {
         epoch: Int = 0,
         tokens: DesignTokens,
         perform: @escaping @MainActor (Int) -> Void,
+        performUnattended: (@MainActor (Int) -> Void)? = nil,
         write: @escaping @MainActor (Int, ViewArgument) -> Void,
         pendingValue: @escaping @MainActor (Int) -> ViewArgument?,
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
@@ -151,6 +153,7 @@ public struct InterpretedView: View {
             owner: owner,
             epoch: epoch,
             perform: perform,
+            performUnattended: performUnattended ?? perform,
             write: write,
             pendingValue: pendingValue,
             decorateControl: decorateControl
@@ -180,6 +183,13 @@ public final class ProgramModel: ObservableObject {
 
     public func perform(_ action: Int) {
         pendingEvents.append(.action(action))
+        isIdle = false
+        guard !isDraining else { return }
+        drainStartingNow()
+    }
+
+    public func performUnattended(_ action: Int) {
+        pendingEvents.append(.unattendedAction(action))
         isIdle = false
         guard !isDraining else { return }
         drainStartingNow()
@@ -268,6 +278,7 @@ public struct ProgramView: View {
                 epoch: model.epoch,
                 tokens: tokens,
                 perform: { model.perform($0) },
+                performUnattended: { model.performUnattended($0) },
                 write: { model.write($0, $1) },
                 pendingValue: { model.pendingValue($0) },
                 decorateControl: decorateControl
@@ -329,6 +340,10 @@ struct SpecialView: View {
             }
         } else if node.api == colorViewAPI {
             valueArgument_Color(node.argumentValue(0), tokens) ?? Color.clear
+        } else if node.api == changeObserverAPI {
+            renderView(node.view(0), tokens).onChange(of: node.int(1) ?? 0, initial: node.bool(2) ?? false) {
+                tokens.performUnattended(node.action(3))
+            }
         } else if node.api != conditionalAPI {
             renderText(node, tokens)
         } else if node.int(0) == 0 {
@@ -355,6 +370,7 @@ private let stringPartAPI = -2
 private let formattedTextPartAPI = -7
 private let colorViewAPI = -9
 private let textPartAPI = -12
+private let changeObserverAPI = -15
 
 extension ViewNode {
     func cgFloat(_ index: Int) -> CGFloat? {
@@ -455,6 +471,10 @@ public struct ControlIdentity: Sendable, Hashable {
 }
 
 extension ViewNode {
+    public var runsItsActionWithoutAUser: Bool {
+        api == changeObserverAPI || apisRunningTheirActionWithoutAUser.contains(api)
+    }
+
     var controlIdentity: ControlIdentity? {
         for argument in arguments {
             switch argument {

@@ -20,6 +20,8 @@ The bridge stage. It turns a `ViewNode` from the VM into real SwiftUI views. It 
 - `SandboxedContent`: discards URL opens for everything inside it. Without a handler it uses one shared `OpenURLAction`, because a new one on each update counts as an environment change for the whole tree.
 - `ViewNode.sharingUnchangedParts(of:)`: merges a new tree with the old one, reusing every unchanged subtree's storage. The result equals the new tree. `ForEach` rows are matched by id, so inserting a row keeps the rows after it shared.
 
+- Lifecycle callbacks: `onAppear` and `onDisappear` are the real SwiftUI modifiers, generated like any action, so SwiftUI decides when and in what order they run, as it does for a compiled program. They reach the program as unattended actions, `ProgramModel.performUnattended`, which the test hook does not treat as controls. `onChange(of:)` is a change observer node, API -15, drawn by `SpecialView` with the real `onChange(of:initial:)` over a counter the program bumps whenever the observed value differs from the one in the previous render. It is written by hand because SwiftUI's `onChange` is generic over the observed value, which the generated table cannot hold.
+
 ## How it works
 
 ```mermaid

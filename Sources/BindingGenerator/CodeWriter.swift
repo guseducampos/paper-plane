@@ -113,7 +113,13 @@ public func writeAPITable(
 
 private let plottableTypes = ["String", "Int", "Double"]
 
-private func argumentExpression(_ parameter: APIParameter, index: Int, plottables: [String: String] = [:], style: String? = nil) -> String? {
+private func argumentExpression(
+    _ parameter: APIParameter,
+    index: Int,
+    plottables: [String: String] = [:],
+    style: String? = nil,
+    isUnattended: Bool = false
+) -> String? {
     guard parameter.isSupported else { return nil }
     let accessor: String
     switch parameter.kind {
@@ -127,7 +133,7 @@ private func argumentExpression(_ parameter: APIParameter, index: Int, plottable
     case .string: accessor = "node.string(\(index))"
     case .localizedKey: accessor = "node.key(\(index), tokens)"
     case .localizedResource: accessor = "node.resource(\(index))"
-    case .action: return "{ tokens.perform(node.action(\(index))) }"
+    case .action: return "{ tokens.\(isUnattended ? "performUnattended" : "perform")(node.action(\(index))) }"
     case .double: accessor = "node.double(\(index))"
     case .cgFloat: accessor = "node.cgFloat(\(index))"
     case .int: accessor = "node.int(\(index))"
@@ -275,7 +281,8 @@ private func call(_ entry: APIEntry, firstIndex: Int, plottables: [String: Strin
     let arguments = entry.parameters.enumerated().compactMap { offset, parameter -> String? in
         let laterUnlabeled = entry.parameters[(offset + 1)...].contains { $0.isSupported && $0.label == nil }
         let keptDefault = laterUnlabeled ? parameter.defaultText : nil
-        guard let value = argumentExpression(parameter, index: offset + firstIndex, plottables: plottables, style: style) ?? keptDefault else { return nil }
+        let written = argumentExpression(parameter, index: offset + firstIndex, plottables: plottables, style: style, isUnattended: entry.runsItsActionWithoutAUser)
+        guard let value = written ?? keptDefault else { return nil }
         return parameter.label.map { "\($0): \(value)" } ?? value
     }
     return "(\(arguments.joined(separator: ", ")))"
@@ -407,6 +414,8 @@ public func writeBridge(
     let shapeInits = callable.filter { ($0.element.isInitializer || $0.element.isStaticMember) && shapeTypes[$0.element.owner] != nil }
     let insettableInits = shapeInits.filter { shapeTypes[$0.element.owner] == true }
     var output = "import Charts\nimport EngineVM\nimport Foundation\nimport SwiftUI\n\n"
+    let lifecycle = callable.filter { $0.element.runsItsActionWithoutAUser }.map { String($0.offset) }
+    output += "let apisRunningTheirActionWithoutAUser: Set<Int> = [\(lifecycle.joined(separator: ", "))]\n\n"
     for type in values.keys.sorted() {
         output += valueSwitch(
             type,
@@ -456,7 +465,7 @@ public func writeBridge(
         output += "    case \(index): \(returning("AnyView(image\(index)(node, tokens))", since: entry.introduced, otherwise: "AnyView(EmptyView())"))\n"
     }
     for (index, entry) in callable where entry.result == .view {
-        let isControl = entry.parameters.contains { $0.kind.isControl }
+        let isControl = entry.parameters.contains { $0.kind.isControl } && !entry.runsItsActionWithoutAUser
         let isChart = entry.isInitializer && entry.parameters.contains { $0.kind == .chartBuilder }
         let call = "view\(index)(node, tokens)"
         let dispatched = isControl ? "tokens.control(\(call), node)" : isChart ? "tokens.chart(\(call))" : call

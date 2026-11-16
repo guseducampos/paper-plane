@@ -126,6 +126,10 @@ A `static let` is a global the getter initializes on first read, behind a flag t
 
 An interpolated literal for a `LocalizedStringKey` parameter becomes a view node of parts, and the bridge rebuilds a real `LocalizedStringKey.StringInterpolation`, so formatting matches Swift. `Int` and `Double` parts keep SwiftUI's format specifiers, `String` parts are appended as strings, and other describable values, such as `Bool`, optionals and arrays, are described first, as SwiftUI's fallback overload does with `String(describing:)`. Literal parts take their default type, so `\(5)` is an `Int`. A `specifier:` argument, handled in `ResolveTextFormats.swift`, must be a string literal with exactly one conversion that matches the value's type, a width and precision of at most two digits, and no `*` or positional argument. It is checked by Unicode scalar, as the C formatter reads it, so a combining character cannot hide a `%`. A mismatched specifier makes SwiftUI read the wrong argument and can crash the host.
 
+### Change observers
+
+`onChange(of:)`, in `ResolveViewEvents.swift`, takes a value the engine can compare with `==` as Swift does, an optional `initial:`, and a closure with no parameters or two. It becomes a view scope holding two state slots: the value seen by the previous render and a count of changes. Each render compares the two with the program's own equality, bumps the count when they differ, stores the new value, and builds a change observer node, API -15, around the receiver with the count and the action. A closure with parameters is wrapped in one that captures the previous and current values of that render. `onChange(of:perform:)`, which SwiftUI deprecates, and a closure with one parameter are rejected.
+
 ### Access
 
 `private` is enforced. A private field, computed property, method or initializer can be used only inside its type, including from closures, local functions and field defaults there. Inaccessible overloads are removed before selection. A memberwise initializer stays usable outside as long as the call passes no private field and every private field has a default. `private(set)` is rejected, because reads and writes would need separate rules.
@@ -170,6 +174,7 @@ Expression depth 128, view expression depth 128, type depth 32, and 1024 element
 - `ResolveBindings.swift`: projections through `$name`, `.constant`, the diagnostics for unsupported binding forms, and the pass that rejects bindings used as values.
 - `ResolveViewBuilders.swift`: view builder bodies, `if` and `switch` branches, declarations in builders, child views and `ForEach`.
 - `ResolveViewCalls.swift`: view expressions, modifiers, shapes, view arguments, the lowered view call and chart content.
+- `ResolveViewEvents.swift`: `onChange(of:)` lowered to a change observer.
 - `ResolveViewOverloads.swift`: scoring and selecting among the generated API overloads, and style unification.
 - `ResolveViewArguments.swift`: classifying and lowering view arguments, ranges, value choices, localized strings and interpolation.
 - `ResolveViewArgumentViews.swift`: views passed to modifier parameters generic over `View`.

@@ -3,6 +3,8 @@ import EngineVM
 import Foundation
 import SwiftUI
 
+let apisRunningTheirActionWithoutAUser: Set<Int> = [788, 789]
+
 @MainActor
 func value_AccessibilityActionCategory(_ id: Int, _ tokens: RenderContext) -> AccessibilityActionCategory {
     switch id {
@@ -6805,12 +6807,12 @@ private func view787(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func view788(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).onAppear())
+    AnyView(renderView(node.view(0), tokens).onAppear(perform: { tokens.performUnattended(node.action(1)) }))
 }
 
 @MainActor @inline(never)
 private func view789(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).onDisappear())
+    AnyView(renderView(node.view(0), tokens).onDisappear(perform: { tokens.performUnattended(node.action(1)) }))
 }
 
 @available(macOS 27.0, iOS 27.0, *)

@@ -4516,5 +4516,23 @@
     "code": "unsupportedMember",
     "line": 9,
     "swiftcAccepts": true
+  },
+  {
+    "file": "on-change-of-a-value-that-is-not-equatable.swift",
+    "code": "typeMismatch",
+    "line": 12,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "on-change-with-one-parameter.swift",
+    "code": "unsupportedMember",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "on-change-with-perform.swift",
+    "code": "unsupportedMember",
+    "line": 8,
+    "swiftcAccepts": true
   }
 ]

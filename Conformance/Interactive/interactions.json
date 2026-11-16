@@ -764,5 +764,44 @@
       2,
       3
     ]
+  },
+  {
+    "file": "on-change-updates-a-second-value.swift",
+    "steps": [
+      0,
+      0,
+      1
+    ]
+  },
+  {
+    "file": "on-appear-and-on-disappear-under-an-if.swift",
+    "steps": [
+      0,
+      0
+    ]
+  },
+  {
+    "file": "on-appear-loads-initial-data.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "on-appear-in-rows.swift",
+    "steps": [
+      0,
+      1
+    ]
+  },
+  {
+    "file": "on-change-values-and-forms.swift",
+    "steps": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ]
   }
 ]

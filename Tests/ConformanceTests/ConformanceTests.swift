@@ -926,6 +926,11 @@ struct LiveWindowTests {
         try await checkDuiTimeFails(source: source, steps: steps, message: "found no control")
     }
 
+    @Test("Callbacks that feed themselves leave the main thread free")
+    func callbacksThatFeedThemselvesLeaveTheMainThreadFree() async throws {
+        try await checkSelfFeedingCallbacks()
+    }
+
     @Test("A field cleared in the same batch as typing shows the cleared value")
     func aFieldClearedInTheSameBatchShowsTheClearedValue() async throws {
         try await checkFieldClearedInTheSameBatch()
@@ -990,6 +995,8 @@ func checkInteractiveProgram(_ interaction: Interaction) async throws {
         #expect(expected != nil && image == expected, "image \(index) differs, saved in \(savedInteractiveMismatch(interaction.file, step: index, native: expected, engine: image))")
     }
     #expect(Set(images.compactMap { $0 }).count > 1, "the steps changed nothing")
+    live.closeWindow()
+    #expect(await live.waitUntilIdle(limit: mainActorWaitLimit))
     #expect(Data(live.session.takeOutput().utf8) == withoutFrameworkLogs(native.stdout))
     #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }

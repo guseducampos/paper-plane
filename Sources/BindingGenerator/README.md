@@ -2,6 +2,8 @@
 
 Reads Apple's `.swiftinterface` files for SwiftUICore, SwiftUI and Charts, and writes the engine's API table and bridge. `bindgen` runs it. See the [architecture overview](../../Docs/Architecture.md).
 
+- Lifecycle actions: `onAppear` and `onDisappear` take an optional closure, written `(() -> Void)?`, which is read as an action. Their entries are not dispatched for control decoration, the bridge calls `performUnattended` for them, and the bridge lists their API numbers in `apisRunningTheirActionWithoutAUser`.
+
 ## What it builds
 
 - `InterfaceReader`: turns interface text into `APIEntry` values.

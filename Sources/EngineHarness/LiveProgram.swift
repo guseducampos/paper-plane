@@ -60,6 +60,10 @@ public final class LiveProgram {
         return timing
     }
 
+    public func closeWindow() {
+        live.finish()
+    }
+
     public func finish() -> LeakReport {
         live.finish()
         return session.close()
@@ -85,7 +89,7 @@ public enum EngineControls {
         func visit(_ node: ViewNode) {
             for argument in node.arguments {
                 switch argument {
-                case .action(let id)?: ids.append(id)
+                case .action(let id)? where !node.runsItsActionWithoutAUser: ids.append(id)
                 case .view(let child)?: visit(child)
                 case .views(let children)?: children.forEach(visit)
                 default: break

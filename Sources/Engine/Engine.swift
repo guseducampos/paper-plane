@@ -266,10 +266,13 @@ public final class ProgramSession {
         restartSliceAfterIdleTime()
         defer { finishHandling() }
         var changed = false
+        if !events.contains(where: \.isUnattended) {
+            machine.releaseRemovedActions()
+        }
         for event in events {
             switch event {
-            case .action(let index):
-                guard machine.beginAction(index, allowingSteps: eventSteps) else { continue }
+            case .action(let index), .unattendedAction(let index):
+                guard machine.beginAction(index, allowingSteps: eventSteps, afterRemoval: event != .action(index)) else { continue }
                 changed = true
                 if let trap = await runInSlices(slice) {
                     outcome = .trapped(trap)

@@ -576,3 +576,46 @@ func duiRecordsInstalledSDK() throws {
     let recorded = recordedSDKVersion(ofExecutable: duiExecutable)
     #expect(recorded == (try installedSDKVersion()), "Set macOSSDKVersion in Package.swift to the installed SDK")
 }
+
+let selfFeedingCallbacksProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var count = 0
+    @State private var flips = false
+    @State private var ratio = Double.nan
+
+    var body: some View {
+        VStack {
+            Text("count \\(count)")
+            if flips {
+                Text("a").onAppear { flips = false }
+            } else {
+                Text("b").onAppear { flips = true }
+            }
+        }
+        .onChange(of: count) { count += 1 }
+        .onChange(of: ratio) { count += 1 }
+        .onAppear { count += 1 }
+    }
+}
+"""
+
+@MainActor
+func checkSelfFeedingCallbacks() async throws {
+    guard case .compiled(let compiled) = compileProgram(source: selfFeedingCallbacksProgram), let live = LiveProgram(compiled) else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    var longestTurn = Duration.zero
+    for _ in 0..<40 {
+        let start = ContinuousClock.now
+        try await Task.sleep(for: .milliseconds(25))
+        longestTurn = max(longestTurn, ContinuousClock.now - start)
+    }
+    #expect(longestTurn < .milliseconds(500), "the main thread stalled for \(longestTurn)")
+    #expect(live.image() != nil)
+    live.closeWindow()
+    _ = await live.waitUntilIdle(limit: .seconds(2))
+    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+}

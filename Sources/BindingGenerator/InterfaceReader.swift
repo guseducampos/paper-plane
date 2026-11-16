@@ -299,7 +299,25 @@ public let computedOnlyValueTypes: Set<String> = ["Gradient", "GridItem", "GridI
 public let shapeProtocols: Set<String> = ["Shape", "InsettableShape"]
 private let shapeViewResults = ["_ShapeView<", "StrokeShapeView<", "StrokeBorderShapeView<"]
 private let shapeStyleRequirementPrefix = "whereSelf=="
-private let actionAPIs: Set<String> = ["Button.init", "View.onTapGesture", "View.onLongPressGesture", "View.onSubmit"]
+private let lifecycleActionAPIs: Set<String> = ["View.onAppear", "View.onDisappear"]
+private let actionAPIs: Set<String> = lifecycleActionAPIs.union(["Button.init", "View.onTapGesture", "View.onLongPressGesture", "View.onSubmit"])
+
+private func withoutFunctionParentheses(_ type: String) -> String {
+    guard type.hasPrefix("("), type.hasSuffix(")"), type.contains("->") else { return type }
+    var depth = 0
+    for (offset, character) in type.enumerated() {
+        if character == "(" { depth += 1 }
+        if character == ")" { depth -= 1 }
+        if depth == 0, offset < type.count - 1 { return type }
+    }
+    return String(type.dropFirst().dropLast())
+}
+
+extension APIEntry {
+    public var runsItsActionWithoutAUser: Bool {
+        lifecycleActionAPIs.contains("\(owner).\(name)")
+    }
+}
 private let imageOwner = "Image"
 
 private func concreteResult(of owner: String) -> APIResult {
@@ -408,7 +426,7 @@ private func kind(of type: String, attributes: String, context: GenericContext) 
         return (.unsupportedGeneric, false)
     }
     if type.hasSuffix("?") {
-        let (wrapped, _) = kind(of: String(type.dropLast()), attributes: attributes, context: context)
+        let (wrapped, _) = kind(of: withoutFunctionParentheses(String(type.dropLast())), attributes: attributes, context: context)
         return (wrapped, true)
     }
     let bareType = type

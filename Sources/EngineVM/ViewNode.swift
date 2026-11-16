@@ -158,5 +158,11 @@ public enum BindingWrite: Sendable, Equatable {
 
 public enum ProgramEvent: Sendable, Equatable {
     case action(Int)
+    case unattendedAction(Int)
     case write(Int, ViewArgument)
+
+    public var isUnattended: Bool {
+        if case .unattendedAction = self { return true }
+        return false
+    }
 }

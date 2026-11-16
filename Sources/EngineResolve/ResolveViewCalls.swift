@@ -101,6 +101,9 @@ extension Resolver {
             )
         }
         let base = try viewExpression(baseSyntax)
+        if name == "onChange" {
+            return (try changeObserver(receiver: base.expression, call: call, at: at), nil)
+        }
         let ownType = base.concreteType.flatMap { concreteTypesWithOwnMethods.contains($0) ? $0 : nil }
         let textCandidates = ownType.map { type in importedAPIs("\(type).\(name)").filter { $0.isText || $0.isImage } } ?? []
         let viewCandidates = importedAPIs("View.\(name)")

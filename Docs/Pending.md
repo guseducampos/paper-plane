@@ -23,6 +23,10 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 ## Engine
 
+- `onChange(of:)` fires when the engine's count of changes differs between two SwiftUI updates. If a value changes and changes back in two renders that SwiftUI draws as one update, the engine fires where a compiled program would not.
+- A callback that changes what it observes, such as `onChange(of: count) { count += 1 }` or an observed `NaN`, keeps running at SwiftUI's pace. The main thread stays free, but the program never becomes idle, and how often it fires is not compared with `swiftc`.
+- Removed views' actions are kept until a batch without unattended actions arrives, so an `onDisappear` delivered after a user event that arrived in between is dropped.
+- The node number -15 is defined in both the resolver and the bridge.
 - A closure stored in `@State` that captures `self` forms a cycle, as it does in Swift, so its boxes outlive the view. They are charged to the memory limit.
 - The tables that track view positions and state grow with the tree, and are not charged to the memory limit. The view tree limit bounds them only after a render.
 - A mutating call on `@State`, or through a `@Binding` or a projection, whose callback reads the same state traps with `overlappingAccess`, while `swiftc` reads the old value, because `Binding` writes through `get` and `set`.

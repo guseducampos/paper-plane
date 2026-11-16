@@ -101,6 +101,10 @@ Arithmetic overflow, division by zero, bad indexes, nil unwraps and invalid conv
 | Call depth | 100,000 | Nested calls |
 | Memory | 1 GiB | Heap, both stacks and unread printed output |
 
+## Actions of removed views
+
+An action belongs to a place in the tree, and a render drops the actions of places that are gone. SwiftUI calls `onDisappear` after the render that removed the view, and other callbacks can cause further renders before it does, so the `Machine` keeps the closures of removed places in `removedActions`. Only an unattended action, `beginAction(_:allowingSteps:afterRemoval:)`, can still run one, so a late click on a removed button stays ignored. `ProgramSession` releases them when a batch of events holds no unattended action, and the list is cleared past 4,096 entries.
+
 ## Files
 
 - `Machine.swift`: the dispatch loop, stacks, frames, limits, value printing.

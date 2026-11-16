@@ -80,6 +80,8 @@ public final class Machine {
     private var outputBytes = 0
     private var actions: [RecordedAction] = []
     private var pendingActions: [RecordedAction] = []
+    private var removedActions: [RecordedAction] = []
+    private let maximumRemovedActions = 4096
     private var identities: [Int: Int] = [:]
     private var visitedIdentities: [Int: Int] = [:]
     private var nextIdentity = 1
@@ -178,6 +180,7 @@ public final class Machine {
 
     public func releaseAllValues() {
         releaseActions()
+        releaseRemovedActions()
         for reference in viewStates.values {
             heap.release(reference)
         }
@@ -233,6 +236,7 @@ public final class Machine {
         identityCount = 0
         viewNodeCount = 0
         let node = viewNode(result, depth: 0, isInsideButton: false)
+        keepRemovedActions()
         releaseActions()
         sweepViewState()
         actions = pendingActions
@@ -309,6 +313,27 @@ public final class Machine {
         viewStates[ViewStateKey(path: currentViewPath, index: index)] = reference
     }
 
+    public func releaseRemovedActions() {
+        for action in removedActions {
+            heap.release(action.closure)
+        }
+        removedActions = []
+    }
+
+    @inline(never)
+    private func keepRemovedActions() {
+        if removedActions.count > maximumRemovedActions {
+            releaseRemovedActions()
+        }
+        let isSamePlaces = actions.count == pendingActions.count && zip(actions, pendingActions).allSatisfy { $0.identity == $1.identity }
+        guard !isSamePlaces else { return }
+        let kept = Set(pendingActions.map(\.identity))
+        for action in actions where !kept.contains(action.identity) {
+            retain(action.closure)
+            removedActions.append(action)
+        }
+    }
+
     private func releaseActions() {
         for action in actions {
             heap.release(action.closure)
@@ -326,9 +351,9 @@ public final class Machine {
         return writeLeaf(binding, value)
     }
 
-    public func beginAction(_ index: Int, allowingSteps steps: Int) -> Bool {
-        guard let invoker = program.actionInvoker,
-              let action = actions.first(where: { $0.identity == index })?.closure else {
+    public func beginAction(_ index: Int, allowingSteps steps: Int, afterRemoval: Bool = false) -> Bool {
+        let recorded = actions.first(where: { $0.identity == index }) ?? (afterRemoval ? removedActions.last(where: { $0.identity == index }) : nil)
+        guard let invoker = program.actionInvoker, let action = recorded?.closure else {
             return false
         }
         allowSteps(steps)
