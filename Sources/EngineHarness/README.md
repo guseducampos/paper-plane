@@ -4,7 +4,7 @@ Hosts a running program in a live window for tests and `dui`, the way a host app
 
 ## What it builds
 
-- `LiveProgram`: a `ProgramSession` behind a `ProgramModel` and `ProgramView`, shown in a `LiveSnapshot` window. Each control reports its frame under its engine id, so a step clicks or types into the same control a host user would.
+- `LiveProgram`: a `ProgramSession` behind a `ProgramModel` and `ProgramView`, shown in a `LiveSnapshot` window. Each control reports its frame under its engine id, so a step clicks or types into the same control a host user would. The model takes each batch's transaction from the session, so `withAnimation` reaches SwiftUI. Animations are disabled unless it is made with `animates: true`, as in `LiveSnapshot`.
 - `LiveProgram.firstFrame`: the time to run the program, build its root view and draw it for the first time.
 - `LiveProgram.measure(_:)`: sends one real step and returns an `InteractionTiming`. `total` runs from the event that triggers the program until the new frame is drawn. `longestStall` is the longest time the main thread went without returning to the run loop, which is what a person sees as a freeze.
 - `timeSteps(of:steps:report:)`: shows a program, times its first frame and each step, and reports one line per measure in the same format as a `swiftc` timing build. It fails if a step finds no control, leaves the view unchanged, or the session leaks. `dui time` runs it in its own process.
