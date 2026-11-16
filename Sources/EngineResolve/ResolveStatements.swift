@@ -5,18 +5,28 @@ import SwiftSyntax
 extension Resolver {
     func statements(_ syntax: CodeBlockItemListSyntax, isTopLevel: Bool) -> [Stmt] {
         var resolved: [Stmt] = []
+        var defers: [(index: Int, body: [Stmt])] = []
         resolved.reserveCapacity(syntax.count)
-        for item in syntax {
+        for (offset, item) in syntax.enumerated() {
             let start = solver.variableCount
             let checkMark = deferredChecks.count
             statementNesting += 1
             do {
-                try statement(item, isTopLevel: isTopLevel, into: &resolved)
+                if case .stmt(let node) = item.item, let deferred = node.as(DeferStmtSyntax.self) {
+                    let body = try deferBody(deferred, rest: Array(syntax.dropFirst(offset + 1)), isTopLevel: isTopLevel)
+                    defers.append((resolved.count, body))
+                } else {
+                    try statement(item, isTopLevel: isTopLevel, into: &resolved)
+                }
             } catch {
                 deferredChecks.removeSubrange(min(checkMark, deferredChecks.count)...)
             }
             statementNesting -= 1
             finishStatement(typeVariablesFrom: start)
+        }
+        for deferred in defers.reversed() {
+            let rest = Array(resolved[deferred.index...])
+            resolved = Array(resolved[..<deferred.index]) + running(deferred.body, around: rest)
         }
         return resolved
     }
@@ -337,10 +347,7 @@ extension Resolver {
             defer { pendingLabel = nil }
             return try controlStatement(node.statement)
         case .deferStmt:
-            throw failure(
-                .unsupportedSyntax, at: position(of: syntax), item: "defer",
-                alternative: "write the cleanup where the work ends, before each return and in the catch, as in isLoading = false after the do and catch"
-            )
+            throw failure(.unsupportedSyntax, at: position(of: syntax), item: "defer here", alternative: deferAlternative)
         default:
             throw failure(.unsupportedSyntax, at: position(of: syntax), item: "statement \(syntax.kind)")
         }

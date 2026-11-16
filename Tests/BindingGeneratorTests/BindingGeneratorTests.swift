@@ -774,7 +774,7 @@ extension ChartContent where Self : VectorizedChartContent {
         "LazyVStack", "LinearGradient",
         "LineMark", "List", "Menu", "MenuButton", "Path", "PointMark", "ProgressView",
         "RadialGradient", "Rectangle", "RectangleMark", "RoundedRectangle", "RuleMark", "ScrollView", "Section", "Slider", "Spacer",
-        "Stepper", "Text", "TextField", "Toggle", "UnevenRoundedRectangle", "UnitPoint", "VStack", "ViewThatFits", "ZStack",
+        "Stepper", "Text", "TextEditor", "TextField", "Toggle", "UnevenRoundedRectangle", "UnitPoint", "VStack", "ViewThatFits", "ZStack",
     ]
     #expect(owners.subtracting(reviewed).isEmpty, "check these new types against AGENTS.md Capabilities, then add them: \(owners.subtracting(reviewed).sorted())")
     #expect(reviewed.subtracting(owners).isEmpty, "these types are no longer callable: \(reviewed.subtracting(owners).sorted())")

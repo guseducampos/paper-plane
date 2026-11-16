@@ -1,9 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
-    @State private var value = ""
-
     var body: some View {
-        TextEditor(text: $value)
+        Link("Docs", destination: URL(string: "https://example.com")!)
     }
 }

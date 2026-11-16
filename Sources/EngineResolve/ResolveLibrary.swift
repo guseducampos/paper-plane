@@ -27,6 +27,23 @@ extension Resolver {
         callArguments.items.map { "\($0.label ?? "_"):" }.joined()
     }
 
+    func floatConversion(_ callArguments: CallArguments, at: Int32) throws -> Expr {
+        guard callArguments.items.count == 1, let argument = callArguments.items.first, argument.label == nil else {
+            throw failure(.unsupportedMember, at: at, item: "CGFloat(\(labelList(callArguments)))", alternative: "write CGFloat(value)")
+        }
+        let value = try expression(argument.value, expected: .double)
+        settleLiteralBase(value)
+        switch solver.shallow(value.type) {
+        case .int:
+            return Expr(.builtin(.numericConversion, [value]), type: .double, position: at)
+        case .double:
+            return value
+        default:
+            if solver.isPoisoned(value.type) { throw ResolveAbort() }
+            throw failure(.typeMismatch, at: at, item: "CGFloat cannot be initialized from \(solver.describe(value.type))", alternative: "pass an Int or a Double")
+        }
+    }
+
     func numericConversion(_ target: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
         let name = target == .int ? "Int" : "Double"
         guard callArguments.items.count == 1, let argument = callArguments.items.first, argument.label == nil else {
@@ -180,7 +197,9 @@ extension Resolver {
 
     func numberTypeStaticProperty(_ typeName: String, _ name: String, at: Int32) -> Expr? {
         switch (typeName, name) {
-        case ("Double", "pi"): Expr(.floatLiteral(Double.pi), type: .double, position: at)
+        case ("Double", "pi"), ("CGFloat", "pi") where importsSwiftUI: Expr(.floatLiteral(Double.pi), type: .double, position: at)
+        case ("CGFloat", "infinity") where importsSwiftUI: Expr(.floatLiteral(Double.infinity), type: .double, position: at)
+        case ("CGFloat", "zero") where importsSwiftUI: Expr(.floatLiteral(0), type: .double, position: at)
         case ("Double", "nan"): Expr(.floatLiteral(Double.nan), type: .double, position: at)
         case ("Double", "infinity"): Expr(.floatLiteral(Double.infinity), type: .double, position: at)
         case ("Int", "max"): integerConstant(Int.max, at: at)

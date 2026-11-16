@@ -340,6 +340,7 @@ private func ownsModifiers(_ owner: String) -> Bool {
 }
 private let bindingOwners: [String: Set<ParameterKind>] = [
     "TextField": [.stringBinding],
+    "TextEditor": [.stringBinding],
     "Toggle": [.boolBinding],
     "Slider": [.doubleBinding],
     "Stepper": [.intBinding, .doubleBinding],

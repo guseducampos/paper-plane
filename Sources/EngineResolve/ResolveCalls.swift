@@ -248,6 +248,8 @@ extension Resolver {
             throw failure(.unsupportedMember, at: at, item: "function withTransaction", alternative: "use withAnimation(_:_:)")
         case "Int", "Double":
             return try numericConversion(name == "Int" ? .int : .double, callArguments, at: at)
+        case "CGFloat" where importsSwiftUI:
+            return try floatConversion(callArguments, at: at)
         case "String":
             if let conversion = try stringDataConversion(callArguments, at: at) {
                 return conversion

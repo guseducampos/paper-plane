@@ -54,12 +54,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "defer-statement.swift",
-    "code": "unsupportedSyntax",
-    "line": 2,
-    "swiftcAccepts": true
-  },
-  {
     "file": "typealias-declaration.swift",
     "code": "unsupportedSyntax",
     "line": 1,
@@ -1423,12 +1417,6 @@
   },
   {
     "file": "secure-field-with-on-commit.swift",
-    "code": "unsupportedType",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "text-editor-with-a-binding.swift",
     "code": "unsupportedType",
     "line": 7,
     "swiftcAccepts": true
@@ -6255,6 +6243,42 @@
     "file": "plain-class-inside-an-observable-class.swift",
     "code": "unsupportedType",
     "line": 14,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "cgfloat-array.swift",
+    "code": "unsupportedType",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "cgfloat-optional.swift",
+    "code": "unsupportedType",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "cgfloat-from-a-string.swift",
+    "code": "typeMismatch",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "defer-before-an-escaping-error.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "defer-with-a-return.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "link-to-a-url.swift",
+    "code": "unsupportedType",
+    "line": 5,
     "swiftcAccepts": true
   }
 ]
