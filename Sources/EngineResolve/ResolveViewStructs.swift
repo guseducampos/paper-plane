@@ -8,6 +8,7 @@ let focusStateWrapper = "FocusState"
 
 let pendingPropertyWrapperAlternatives: [String: String] = [
     "@GestureState": "the engine supports onTapGesture and onLongPressGesture with @State, and a Slider for dragging a value",
+    "@Namespace": "matchedGeometryEffect is not supported; animate frame, offset or opacity with withAnimation, or use a transition",
 ]
 
 extension Resolver {

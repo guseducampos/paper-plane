@@ -484,6 +484,8 @@ private let pendingViewAlternatives: [String: String] = [
     "AsyncImage": "show Image(systemName:), because loading from the network needs a host capability",
     "ColorPicker": "offer a few colors as buttons that set a Color in @State",
     "Path": "draw with built-in shapes such as Rectangle(), Capsule() or RoundedRectangle(cornerRadius:)",
+    "PhaseAnimator": "animate a state change with withAnimation or animation(_:value:)",
+    "KeyframeAnimator": "animate a state change with withAnimation or animation(_:value:)",
 ]
 
 private let gestureAlternative = "the engine supports onTapGesture and onLongPressGesture, and a Slider for dragging a value"

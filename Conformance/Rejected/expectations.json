@@ -4708,5 +4708,11 @@
     "code": "unsupportedType",
     "line": 4,
     "swiftcAccepts": false
+  },
+  {
+    "file": "keyframe-animator-view.swift",
+    "code": "unsupportedType",
+    "line": 7,
+    "swiftcAccepts": true
   }
 ]
