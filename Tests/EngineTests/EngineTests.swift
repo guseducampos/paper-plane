@@ -907,6 +907,45 @@ func aBindingReadPastTheEndTraps(use: String, line: Int) throws {
     #expect(machine.heapStatistics.liveObjects == 0)
 }
 
+@Test(arguments: [1, 3, 5])
+func aProjectionWithAnOddPathLengthTraps(pathLength: Int) {
+    let main = FunctionCode(
+        name: "main",
+        code: [
+            Instruction(.newBox, a: 1, b: 4, c: 2),
+            Instruction(.binding, a: 0, b: 1, c: 0),
+            Instruction(.extended, a: BindingOperation.project.rawValue, b: UInt16(pathLength)),
+            Instruction(.ret),
+        ],
+        positions: [0, 0, 0, 0],
+        rawSlots: 6,
+        refSlots: 2,
+        captureRawStart: 0,
+        captureRefStart: 0,
+        selfClosureSlot: nil
+    )
+    let machine = Machine(program: Program(
+        functions: [main],
+        rawConstants: [],
+        strings: [],
+        descriptors: [],
+        captureLayouts: [],
+        entry: 0,
+        globalRawSlots: 0,
+        globalRefSlots: 0,
+        globalVariables: 0,
+        rootView: nil,
+        viewLayouts: []
+    ))
+    guard case .trapped(let trap) = machine.run() else {
+        Issue.record("a projection with a path of \(pathLength) offsets did not trap")
+        return
+    }
+    #expect(trap.reason == .invalidViewArgument)
+    machine.releaseAllValues()
+    #expect(machine.heapStatistics.liveObjects == 0)
+}
+
 private func handBuiltFunction(_ name: String, _ code: [Instruction]) -> FunctionCode {
     FunctionCode(
         name: name,

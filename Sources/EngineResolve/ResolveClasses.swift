@@ -360,44 +360,56 @@ extension Resolver {
 
     func rejectUnobservedGlobalReadInAView(_ variable: Variable) {
         guard variable.isFileScope else { return }
+        rejectUnobservedRead(of: "global '\(variable.name)'", type: variable.type)
+    }
+
+    func rejectUnobservedRead(of item: String, type: TypeRef) {
         var visited: Set<ObjectIdentifier> = []
-        guard let found = unobservedClass(in: variable.type, visited: &visited) else { return }
+        guard let found = unobservedClass(in: type, visited: &visited) else { return }
+        if fieldDefaultOwner != nil {
+            unobservedDefaultReads.append((item, found, defaultValuePosition ?? currentFunction.position))
+            return
+        }
         guard isInsideAView() else {
             let function = ObjectIdentifier(currentFunction)
             if unobservedGlobalReads[function] == nil {
-                unobservedGlobalReads[function] = (variable, found, currentFunction)
+                unobservedGlobalReads[function] = (item, found, currentFunction)
             }
             return
         }
         report(
             .unsupportedType,
             at: currentFunction.position,
-            item: "global '\(variable.name)' holds class \(found.name) without @Observable, whose changes SwiftUI does not show",
+            item: "\(item) holds class \(found.name) without @Observable, whose changes SwiftUI does not show",
             alternative: "mark \(found.name) @Observable and hold it in @State"
         )
     }
 
     func rejectUnobservedGlobalsReachableFromViews(rootViewExists: Bool) {
-        guard !unobservedGlobalReads.isEmpty else { return }
-        var reachable: Set<ObjectIdentifier> = []
-        var pending = allFunctions.filter { isInsideAView($0) }
-        if rootViewExists {
-            for function in allFunctions {
-                pending += function.body.flatMap(\.expressions).flatMap(functionValues)
+        var reads: [(item: String, found: StructDecl, position: Int32)] = rootViewExists ? unobservedDefaultReads : []
+        if !unobservedGlobalReads.isEmpty {
+            var reachable: Set<ObjectIdentifier> = []
+            var pending = allFunctions.filter { isInsideAView($0) }
+            if rootViewExists {
+                for function in allFunctions {
+                    pending += function.body.flatMap(\.expressions).flatMap(functionValues)
+                }
+                pending += defaultValueRoots.flatMap(functionValues)
             }
+            while let function = pending.popLast() {
+                guard reachable.insert(ObjectIdentifier(function)).inserted else { continue }
+                pending += function.body.flatMap(\.expressions).flatMap(calledFunctions)
+            }
+            reads += unobservedGlobalReads.values
+                .filter { reachable.contains(ObjectIdentifier($0.function)) && !isInsideAView($0.function) }
+                .map { ($0.item, $0.found, $0.function.position) }
         }
-        while let function = pending.popLast() {
-            guard reachable.insert(ObjectIdentifier(function)).inserted else { continue }
-            pending += function.body.flatMap(\.expressions).flatMap(calledFunctions)
-        }
-        let reads = unobservedGlobalReads.values
-            .filter { reachable.contains(ObjectIdentifier($0.function)) && !isInsideAView($0.function) }
-            .sorted { $0.function.position < $1.function.position }
-        for read in reads {
+        var reported: Set<Int32> = []
+        for read in reads.sorted(by: { $0.position < $1.position }) where reported.insert(read.position).inserted {
             report(
                 .unsupportedType,
-                at: read.function.position,
-                item: "global '\(read.variable.name)' holds class \(read.found.name) without @Observable, read by code a view runs, whose changes SwiftUI does not show",
+                at: read.position,
+                item: "\(read.item) holds class \(read.found.name) without @Observable, read by code a view runs, whose changes SwiftUI does not show",
                 alternative: "mark \(read.found.name) @Observable and hold it in @State"
             )
         }

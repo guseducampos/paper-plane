@@ -1224,5 +1224,18 @@
         "to": true
       }
     ]
+  },
+  {
+    "file": "observable-static-shared-store.swift",
+    "steps": [
+      0,
+      0
+    ]
+  },
+  {
+    "file": "observable-binding-read-during-another-property-access.swift",
+    "steps": [
+      0
+    ]
   }
 ]

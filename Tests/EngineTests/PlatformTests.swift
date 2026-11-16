@@ -90,3 +90,15 @@ private func compiles(_ body: String, platform: TargetPlatform) -> Bool {
     #expect(TargetPlatform(argument: "macOS") == .macOS)
     #expect(TargetPlatform(argument: "tvos") == nil)
 }
+
+@Test func styleSuggestionsListOnlyTheTargetPlatformsValues() {
+    let onMacOS = diagnostics("Picker(\"Pick\", selection: $choice) { Text(\"A\").tag(0) }.pickerStyle(.bogus)", platform: .macOS)
+    let macOSChoices = onMacOS.first?.alternative ?? ""
+    #expect(macOSChoices.contains(".radioGroup"))
+    #expect(!macOSChoices.contains(".wheel"))
+    #expect(!macOSChoices.contains(".navigationLink"))
+    let onIOS = diagnostics("Picker(\"Pick\", selection: $choice) { Text(\"A\").tag(0) }.pickerStyle(.bogus)", platform: .iOS)
+    let iOSChoices = onIOS.first?.alternative ?? ""
+    #expect(iOSChoices.contains(".wheel"))
+    #expect(!iOSChoices.contains(".radioGroup"))
+}

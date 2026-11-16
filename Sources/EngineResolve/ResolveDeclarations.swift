@@ -256,10 +256,12 @@ extension Resolver {
         let outerScope = scope
         defer {
             fieldDefaultOwner = nil
+            defaultValuePosition = nil
             scope = outerScope
         }
         for pending in pendingFieldDefaults {
             fieldDefaultOwner = pending.owner
+            defaultValuePosition = position(of: pending.value)
             scope = Scope(parent: memberScopeParent(of: .structure(pending.owner)))
             scope.staticOwner = .structure(pending.owner)
             let start = solver.variableCount
@@ -271,6 +273,7 @@ extension Resolver {
                     ? stateSlot(pending.field, in: pending.owner, defaultValue: value)
                     : value
                 resolvedDefaultValues.append(value)
+                defaultValueRoots.append(value)
                 if pending.field.isStateBox {
                     deferredChecks.append(.inferred(type, item: pending.field.name, position: position(of: pending.value)))
                 }
@@ -779,9 +782,13 @@ extension Resolver {
     }
 
     private func resolveParameterDefaults() {
-        defer { fieldDefaultOwner = nil }
+        defer {
+            fieldDefaultOwner = nil
+            defaultValuePosition = nil
+        }
         for pending in pendingParameterDefaults {
             fieldDefaultOwner = pending.fieldOwner
+            defaultValuePosition = position(of: pending.value)
             let reportedBefore = diagnostics.count
             guard let resolved = try? parameterDefault(pending.value, type: pending.type, owner: pending.owner, isLocalFunction: false) else {
                 if diagnostics.count == reportedBefore {
@@ -792,6 +799,7 @@ extension Resolver {
             pending.placeholder.kind = resolved.kind
             pending.placeholder.type = resolved.type
             resolvedDefaultValues.append(pending.placeholder)
+            defaultValueRoots.append(resolved)
         }
         pendingParameterDefaults = []
     }

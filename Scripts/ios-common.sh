@@ -13,8 +13,18 @@ APP="$IOS_SCRATCH/DUIHost.app"
 DEVICE=""
 BOOTED_BY_US=0
 
+deadline() {
+    local seconds=$1
+    shift
+    if command -v timeout >/dev/null 2>&1; then
+        timeout "$seconds" "$@"
+    else
+        perl -e 'alarm shift @ARGV; exec @ARGV or exit 127' "$seconds" "$@"
+    fi
+}
+
 simctl() {
-    timeout "$SIMCTL_DEADLINE" xcrun simctl "$@"
+    deadline "$SIMCTL_DEADLINE" xcrun simctl "$@"
 }
 
 minimum_ios() {
@@ -24,7 +34,7 @@ minimum_ios() {
 build_host() {
     local sdk
     sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
-    timeout 900 swift build --package-path "$REPO_ROOT" --scratch-path "$IOS_SCRATCH" -c "$IOS_CONFIGURATION" \
+    deadline 900 swift build --package-path "$REPO_ROOT" --scratch-path "$IOS_SCRATCH" -c "$IOS_CONFIGURATION" \
         --triple "arm64-apple-ios$(minimum_ios)-simulator" --sdk "$sdk" --product DUIHost >&2
     local products
     products=$(swift build --package-path "$REPO_ROOT" --scratch-path "$IOS_SCRATCH" -c "$IOS_CONFIGURATION" \
@@ -78,9 +88,9 @@ boot_device() {
         echo "another simulator is booted; shut it down first, because only one may run" >&2
         return 1
     fi
-    simctl boot "$DEVICE"
     BOOTED_BY_US=1
-    timeout 300 xcrun simctl bootstatus "$DEVICE" -b >/dev/null
+    simctl boot "$DEVICE"
+    deadline 300 xcrun simctl bootstatus "$DEVICE" -b >/dev/null
 }
 
 shutdown_if_booted_by_us() {

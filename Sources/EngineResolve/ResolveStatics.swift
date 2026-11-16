@@ -173,6 +173,10 @@ extension Resolver {
     func staticPropertyRead(_ name: String, of owner: TypeRef, at: Int32) throws -> Expr? {
         guard let getter = membersTable(of: owner)?.staticProperties[name] else { return nil }
         try requireAccess(isPrivate: getter.isPrivate, in: owner, name, at: at)
+        rejectUnobservedRead(of: "static property '\(typeName(of: owner)).\(name)'", type: getter.result)
+        if case .structure(let structure) = solver.shallow(owner), structure.isClass {
+            requireMainActorClassAccess(structure, name, at: at)
+        }
         return Expr(.call(getter, []), type: getter.result, position: at)
     }
 
@@ -180,6 +184,9 @@ extension Resolver {
         if let methods = membersTable(of: owner)?.staticMethods[name] {
             let function = try selectOverload(visibleOverloads(methods, in: owner), callArguments, name: name, at: at)
             try requireAccess(isPrivate: function.isPrivate, in: owner, name, at: at)
+            if case .structure(let structure) = solver.shallow(owner), structure.isClass {
+                requireMainActorClassAccess(structure, name, at: at)
+            }
             return Expr(.call(function, try applied(function, callArguments, at: at)), type: function.result, position: at)
         }
         if membersTable(of: owner)?.staticProperties[name] != nil {

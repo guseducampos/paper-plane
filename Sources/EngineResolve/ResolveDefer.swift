@@ -9,9 +9,8 @@ let maximumDeferredStatements = 20_000
 
 extension Resolver {
     func countDefer(at position: Int32) throws {
-        let function = ObjectIdentifier(currentFunction)
-        let count = (deferCounts[function] ?? 0) + 1
-        deferCounts[function] = count
+        currentFunction.deferCount += 1
+        let count = currentFunction.deferCount
         guard count > maximumDefersPerFunction else { return }
         guard count == maximumDefersPerFunction + 1 else { throw ResolveAbort() }
         throw failure(
@@ -23,10 +22,9 @@ extension Resolver {
     }
 
     func chargeDeferredCopies(_ deferred: [Stmt], around rest: [Stmt], at position: Int32) -> Bool {
-        let function = ObjectIdentifier(currentFunction)
         let copies = (exitCount(rest) + 1) * max(statementCount(deferred), 1)
-        let total = (deferredStatementCounts[function] ?? 0) + copies
-        deferredStatementCounts[function] = total
+        currentFunction.deferredStatementCount += copies
+        let total = currentFunction.deferredStatementCount
         guard total > maximumDeferredStatements else { return true }
         report(
             .unsupportedSyntax,

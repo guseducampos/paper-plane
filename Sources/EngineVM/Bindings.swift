@@ -45,11 +45,13 @@ enum LeafLookup {
 
 extension Machine {
     func bindingTarget(_ binding: ObjectPointer) -> BindingTarget? {
+        guard binding.pointee.kind == .storage else { return nil }
         let storage = storagePointer(binding)
         guard storage.pointee.function == projectionStorageFunction else {
             return BindingTarget(root: binding, path: UnsafeBufferPointer(start: nil, count: 0), position: 0)
         }
-        guard let root = storage.pointee.refs[0], storage.pointee.rawCount >= 3 else { return nil }
+        guard storage.pointee.refCount >= 1, storage.pointee.rawCount >= 3, storage.pointee.rawCount % 2 == 1,
+              let root = storage.pointee.refs[0], root.pointee.kind == .storage else { return nil }
         let path = UnsafeBufferPointer(start: storage.pointee.raw + 1, count: Int(storage.pointee.rawCount) - 1)
         return BindingTarget(root: root, path: path, position: Int32(truncatingIfNeeded: storage.pointee.raw[0]))
     }
@@ -134,7 +136,7 @@ extension Machine {
     }
 
     private func project(into slot: UnsafeMutablePointer<Ref>, base: Ref, path: UnsafeMutablePointer<Int>, count: Int, position: Int32) -> TrapReason? {
-        guard let base, count >= 2, let target = bindingTarget(base) else { return .invalidViewArgument }
+        guard let base, count >= 2, count % 2 == 0, let target = bindingTarget(base) else { return .invalidViewArgument }
         let composed = composedPath(target.path, UnsafeBufferPointer(start: path, count: count))
         let projection = heap.makeStorage(function: projectionStorageFunction, rawCount: composed.count + 1, refCount: 1)
         let storage = storagePointer(projection)
@@ -194,7 +196,9 @@ extension Machine {
         taking: Bool
     ) -> TrapReason? {
         guard let binding, let target = bindingTarget(binding) else { return .invalidViewArgument }
-        if storagePointer(target.root).pointee.isBeingModified { return .overlappingAccess }
+        if storagePointer(target.root).pointee.modifiedSlots & accessBits(of: target.path, rawCount: rawCount, refCount: refCount) != 0 {
+            return .overlappingAccess
+        }
         let moves = taking && !target.isConstant
         let leaf: BindingLeaf
         switch locateLeaf(target, unique: moves) {
@@ -220,6 +224,19 @@ extension Machine {
             }
         }
         return nil
+    }
+
+    private func accessBits(of path: UnsafeBufferPointer<Int>, rawCount: Int, refCount: Int) -> UInt32 {
+        guard path.count >= 2, path[0] >= 0, path[1] >= 0 else { return .max }
+        guard path.count == 2 else { return refSlotAccessBit(path[0]) }
+        var bits: UInt32 = 0
+        for offset in 0..<rawCount {
+            bits |= rawSlotAccessBit(path[0] + offset)
+        }
+        for offset in 0..<refCount {
+            bits |= refSlotAccessBit(path[1] + offset)
+        }
+        return bits
     }
 
     private func storeBinding(_ binding: Ref, raw: UnsafeMutablePointer<Int>, refs: UnsafeMutablePointer<Ref>, rawCount: Int, refCount: Int) -> TrapReason? {

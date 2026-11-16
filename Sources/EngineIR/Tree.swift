@@ -46,6 +46,8 @@ public final class FunctionDecl {
     public var isBelowInternalAccess = false
     public var isThrowing = false
     public var isAsync = false
+    public var deferCount = 0
+    public var deferredStatementCount = 0
 
     public init(name: String, position: Int32) {
         self.name = name

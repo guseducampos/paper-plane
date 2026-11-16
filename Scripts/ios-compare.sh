@@ -45,7 +45,7 @@ build_native_app() {
     cp "$program" "$staging/program.swift"
     local sdk
     sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
-    if ! (cd "$staging" && timeout 300 xcrun swiftc -swift-version 6 -target "arm64-apple-ios$(minimum_ios)-simulator" -sdk "$sdk" \
+    if ! (cd "$staging" && deadline 300 xcrun swiftc -swift-version 6 -target "arm64-apple-ios$(minimum_ios)-simulator" -sdk "$sdk" \
         -module-name NativeProgram program.swift "$NATIVE_SHIM" "$NATIVE_DRIVER" -o DUINative.app/DUINative > build.log 2>&1); then
         cp "$staging/build.log" "$COMPARE_RESULTS/build-failure-$(basename "$program" .swift).log"
         rm -rf "$staging"
@@ -94,7 +94,7 @@ capture_frames() {
     rm -rf "$results" "$output"
     mkdir -p "$output" "$results"
     env SIMCTL_CHILD_DUI_STEPS="$steps" SIMCTL_CHILD_DUI_RESULTS=results/compare "$@" \
-        timeout "$SIMCTL_DEADLINE" xcrun simctl launch --terminate-running-process \
+        deadline "$SIMCTL_DEADLINE" xcrun simctl launch --terminate-running-process \
         --stdout="$output/stdout.txt" --stderr="$output/stderr.txt" "$DEVICE" "$bundle" >/dev/null
     local frame=0
     while wait_for_frame_or_end "$results/driver.txt" "$frame"; do

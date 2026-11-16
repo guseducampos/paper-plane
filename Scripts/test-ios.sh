@@ -21,20 +21,20 @@ note_failure() {
 }
 
 macos_reference() {
-    timeout 900 swift build --package-path "$REPO_ROOT" -c release --product dui >&2
+    deadline 900 swift build --package-path "$REPO_ROOT" -c release --product dui >&2
     mkdir -p "$RESULTS/macos"
     local file name status
     while IFS= read -r file; do
         name=$(flat_name "$file")
         status=0
-        (cd "$REPO_ROOT" && timeout 60 "$DUI" run "$file" > "$RESULTS/macos/$name.out" 2> "$RESULTS/macos/$name.err") || status=$?
+        (cd "$REPO_ROOT" && deadline 60 "$DUI" run "$file" > "$RESULTS/macos/$name.out" 2> "$RESULTS/macos/$name.err") || status=$?
         echo "$status" > "$RESULTS/macos/$name.status"
     done < "$RESULTS/accepted.txt"
 }
 
 check_for_ios() {
     local file=$1 name=$2
-    if ! (cd "$REPO_ROOT" && timeout 60 "$DUI" check "$file" --platform ios > "$RESULTS/check/$name.txt" 2>&1); then
+    if ! (cd "$REPO_ROOT" && deadline 60 "$DUI" check "$file" --platform ios > "$RESULTS/check/$name.txt" 2>&1); then
         note_failure "$file does not validate for iOS: $(head -3 "$RESULTS/check/$name.txt" | tr '\n' ' ')"
         return 1
     fi
@@ -43,7 +43,7 @@ check_for_ios() {
 check_rejected_for_ios() {
     local file=$1 name
     name=$(flat_name "$file")
-    if (cd "$REPO_ROOT" && timeout 60 "$DUI" check "$file" --platform ios > "$RESULTS/check/$name.txt" 2>&1); then
+    if (cd "$REPO_ROOT" && deadline 60 "$DUI" check "$file" --platform ios > "$RESULTS/check/$name.txt" 2>&1); then
         note_failure "$file uses macOS-only APIs but validates for iOS"
     elif ! grep -q 'unavailableOnPlatform' "$RESULTS/check/$name.txt"; then
         note_failure "$file is rejected for iOS without unavailableOnPlatform: $(head -1 "$RESULTS/check/$name.txt")"
@@ -126,7 +126,7 @@ run_benchmarks() {
 
 trap 'terminate_host; shutdown_if_booted_by_us' EXIT
 if [ "${1:-}" = compare ]; then
-    timeout 900 swift build --package-path "$REPO_ROOT" -c release --product dui >&2
+    deadline 900 swift build --package-path "$REPO_ROOT" -c release --product dui >&2
     build_host
     find_device
     boot_device

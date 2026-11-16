@@ -6310,5 +6310,41 @@
     "code": "unknownName",
     "line": 1,
     "swiftcAccepts": false
+  },
+  {
+    "file": "plain-class-static-shared-read-in-a-view.swift",
+    "code": "unsupportedType",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "plain-class-global-captured-by-field-default-closures.swift",
+    "code": "unknownName",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "plain-class-global-read-by-a-field-default.swift",
+    "code": "unknownName",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "main-actor-class-static-used-from-nonisolated-code.swift",
+    "code": "actorIsolation",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "plain-class-static-read-by-a-field-default.swift",
+    "code": "unsupportedType",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "plain-class-static-captured-by-field-default-closures.swift",
+    "code": "unsupportedType",
+    "line": 9,
+    "swiftcAccepts": true
   }
 ]

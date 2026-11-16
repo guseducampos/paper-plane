@@ -191,9 +191,10 @@ final class Resolver {
     var synthesizedRawInitializers: [ObjectIdentifier: FunctionDecl] = [:]
     var allCasesFunctions: [ObjectIdentifier: FunctionDecl] = [:]
     var statementNesting = 0
-    var deferCounts: [ObjectIdentifier: Int] = [:]
-    var unobservedGlobalReads: [ObjectIdentifier: (variable: Variable, found: StructDecl, function: FunctionDecl)] = [:]
-    var deferredStatementCounts: [ObjectIdentifier: Int] = [:]
+    var unobservedGlobalReads: [ObjectIdentifier: (item: String, found: StructDecl, function: FunctionDecl)] = [:]
+    var unobservedDefaultReads: [(item: String, found: StructDecl, position: Int32)] = []
+    var defaultValueRoots: [Expr] = []
+    var defaultValuePosition: Int32?
     var staticFlagDeclarations: [Stmt] = []
     var staticFunctionOwners: [ObjectIdentifier: TypeRef] = [:]
     var pairStructures: [TypeRef: StructDecl] = [:]

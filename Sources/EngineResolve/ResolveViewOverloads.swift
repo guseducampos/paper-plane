@@ -350,8 +350,13 @@ extension Resolver {
         if case .valueMember(nil, let name) = argument.value, names.contains(unbackticked(name)) {
             return nil
         }
-        let choices = names.map { ".\($0)" }.joined(separator: ", ")
+        let choices = names.filter { isValue($0, of: style, on: platform) }.map { ".\($0)" }.joined(separator: ", ")
         return (.unsupportedMember, position(of: argument.syntax), "style \(text(of: argument.syntax))", "use one of \(choices)")
+    }
+
+    private func isValue(_ name: String, of type: String, on platform: TargetPlatform) -> Bool {
+        guard let availability = swiftUIValueAvailability[type]?[name] else { return true }
+        return availability.version(on: platform) != nil
     }
 
     func commonStyle(_ value: ViewCallValue, parameter: ViewAPIParameter, at: Int32) throws -> ViewCallValue {
