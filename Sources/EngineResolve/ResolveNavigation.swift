@@ -866,6 +866,11 @@ enum ToolbarSide: Int {
     case center
 }
 
+let toolbarPlacementNames = [
+    "automatic", "primaryAction", "secondaryAction", "confirmationAction", "destructiveAction", "navigation",
+    "cancellationAction", "principal", "status", "topBarLeading", "topBarTrailing", "bottomBar", "keyboard",
+]
+
 private let toolbarPlacements: [String: ToolbarSide] = [
     "automatic": .trailing,
     "primaryAction": .trailing,
@@ -876,10 +881,18 @@ private let toolbarPlacements: [String: ToolbarSide] = [
     "cancellationAction": .leading,
     "principal": .center,
     "status": .center,
+    "topBarLeading": .leading,
+    "topBarTrailing": .trailing,
+    "bottomBar": .trailing,
+    "keyboard": .trailing,
 ]
 
-private let iOSToolbarPlacements: Set<String> = [
-    "topBarLeading", "topBarTrailing", "navigationBarLeading", "navigationBarTrailing", "bottomBar", "keyboard", "bottomOrnament",
+private let iOSToolbarPlacements: Set<String> = ["topBarLeading", "topBarTrailing", "bottomBar", "keyboard"]
+
+private let unsupportedToolbarPlacements: [String: String] = [
+    "navigationBarLeading": "use .topBarLeading, which replaced it",
+    "navigationBarTrailing": "use .topBarTrailing, which replaced it",
+    "bottomOrnament": "use .bottomBar",
 ]
 
 private let toolbarAlternative = "write .toolbar { ToolbarItem(placement: .primaryAction) { Button(\"Add\") { } } }"
@@ -940,42 +953,49 @@ extension Resolver {
                 throw failure(.unsupportedType, at: at, item: "toolbar content \(callee.baseName.text)", alternative: toolbarAlternative)
             }
             let view = try viewExpression(syntax).expression
-            return toolbarItemNode(.trailing, [view], at: at)
+            return toolbarItemNode("automatic", [view], at: at)
         }
         let owner = callee.baseName.text
-        var side = ToolbarSide.trailing
+        var placement = "automatic"
         for argument in call.arguments {
             guard argument.label?.text == "placement" else {
                 throw failure(.unsupportedMember, at: position(of: argument), item: "\(owner)(\(argument.label?.text ?? "_"):)", alternative: toolbarAlternative)
             }
-            side = try toolbarSide(argument.expression)
+            placement = try toolbarPlacement(argument.expression)
         }
         guard let content = call.trailingClosure, content.signature == nil, call.additionalTrailingClosures.isEmpty else {
             throw failure(.unsupportedSyntax, at: at, item: "\(owner) without a content closure", alternative: toolbarAlternative)
         }
         let children = try viewBuilderChildren(content.statements)
-        return toolbarItemNode(side, children, at: at)
+        return toolbarItemNode(placement, children, at: at)
     }
 
-    private func toolbarItemNode(_ side: ToolbarSide, _ children: [Expr], at: Int32) -> Expr {
-        let placement = Expr(.integerLiteral(side.rawValue, Double(side.rawValue)), type: .int, position: at)
-        return Expr(.view(api: toolbarItemAPI, arguments: [placement, childrenList(children, at: at)]), type: .view, position: at)
+    private func toolbarItemNode(_ placement: String, _ children: [Expr], at: Int32) -> Expr {
+        let side = toolbarPlacements[placement] ?? .trailing
+        let sideCode = Expr(.integerLiteral(side.rawValue, Double(side.rawValue)), type: .int, position: at)
+        let code = toolbarPlacementNames.firstIndex(of: placement) ?? 0
+        let placementCode = Expr(.integerLiteral(code, Double(code)), type: .int, position: at)
+        return Expr(.view(api: toolbarItemAPI, arguments: [sideCode, childrenList(children, at: at), placementCode]), type: .view, position: at)
     }
 
-    private func toolbarSide(_ syntax: ExprSyntax) throws -> ToolbarSide {
+    private func toolbarPlacement(_ syntax: ExprSyntax) throws -> String {
         let at = position(of: syntax)
         guard let member = syntax.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
               member.base == nil || member.base.map({ text(of: $0) }) == "ToolbarItemPlacement" else {
             throw failure(.unsupportedSyntax, at: at, item: "toolbar placement \(text(of: syntax))", alternative: "write a placement such as .primaryAction")
         }
         let name = member.declName.baseName.text
-        if iOSToolbarPlacements.contains(name) {
-            throw unavailableOnMacOS("toolbar placement .\(name)", alternative: "use .primaryAction or .automatic", at: at)
+        if iOSToolbarPlacements.contains(name), platform == .macOS {
+            throw unavailableOnPlatform("toolbar placement .\(name)", alternative: "use .primaryAction or .automatic", at: at)
         }
-        guard let side = toolbarPlacements[name] else {
-            throw failure(.unsupportedMember, at: at, item: "toolbar placement .\(name)", alternative: "use .automatic, .primaryAction, .confirmationAction, .cancellationAction, .navigation or .principal")
+        if let alternative = unsupportedToolbarPlacements[name] {
+            throw failure(.unsupportedMember, at: at, item: "toolbar placement .\(name)", alternative: alternative)
         }
-        return side
+        guard toolbarPlacements[name] != nil else {
+            let names = toolbarPlacementNames.filter { platform == .iOS || !iOSToolbarPlacements.contains($0) }.map { ".\($0)" }.joined(separator: ", ")
+            throw failure(.unsupportedMember, at: at, item: "toolbar placement .\(name)", alternative: "use one of \(names)")
+        }
+        return name
     }
 }
 

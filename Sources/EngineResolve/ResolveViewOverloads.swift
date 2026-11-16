@@ -27,12 +27,12 @@ extension Resolver {
     }
 
     func isOnThisSystem(_ api: ViewAPI) -> Bool {
-        isOnThisSystem(api.availability)
+        if platform == .iOS, api.availability.isOnlyOnIOS, !iOSOnlyAPIsEnabled.contains("\(api.owner).\(api.name)") { return false }
+        return isOnThisSystem(api.availability)
     }
 
     private func isOnThisSystem(_ availability: APIAvailability) -> Bool {
         guard let introduced = availability.version(on: platform) else { return false }
-        if platform == .iOS, availability.isOnlyOnIOS { return false }
         return introduced <= system
     }
 
@@ -48,9 +48,17 @@ extension Resolver {
         try requireAvailable(availability, name: ".\(name)", alternativeKey: "\(type).\(key)", at: at)
     }
 
+    func unavailableOnPlatform(_ item: String, alternative: String?, at: Int32) -> ResolveAbort {
+        failure(.unavailableOnPlatform, at: at, item: "\(item), which is unavailable on \(platform.rawValue)", alternative: alternative)
+    }
+
     func unavailableOnMacOS(_ item: String, alternative: String?, at: Int32) -> ResolveAbort {
         guard platform == .macOS else { return notYetSupportedOnIOS(item, at: at) }
-        return failure(.unsupportedMember, at: at, item: "\(item), which is unavailable on macOS", alternative: alternative)
+        return unavailableOnPlatform(item, alternative: alternative, at: at)
+    }
+
+    var iOSOnlyAPIsEnabled: Set<String> {
+        enabledIOSOnlyAPIs
     }
 
     func notYetSupportedOnIOS(_ item: String, at: Int32) -> ResolveAbort {
@@ -66,7 +74,7 @@ extension Resolver {
                 alternative: platformAlternatives[alternativeKey] ?? "use an API that \(platform.rawValue) has"
             )
         }
-        if platform == .iOS, availability.isOnlyOnIOS {
+        if platform == .iOS, availability.isOnlyOnIOS, !iOSOnlyAPIsEnabled.contains(name), !iOSOnlyAPIsEnabled.contains(alternativeKey) {
             throw notYetSupportedOnIOS(name, at: at)
         }
         guard introduced > system else { return }
@@ -430,3 +438,16 @@ private let unboundedParameterLabels: Set<String> = ["maxWidth", "maxHeight"]
 private let swiftUIColorMembers: Set<String> = Set(
     (swiftUIValues[shapeStyleType] ?? []).filter { $0.hasPrefix("Color.") }.map { String($0.dropFirst("Color.".count)) }
 )
+
+let enabledIOSOnlyAPIs: Set<String> = [
+    "View.interactiveDismissDisabled",
+    "View.navigationBarBackButtonHidden",
+    "View.navigationBarTitleDisplayMode",
+    "View.presentationCornerRadius",
+    "View.presentationDragIndicator",
+    "View.tabViewStyle",
+    "NavigationBarItem.TitleDisplayMode.automatic",
+    "NavigationBarItem.TitleDisplayMode.inline",
+    "NavigationBarItem.TitleDisplayMode.large",
+    "TabViewStyle.page",
+]

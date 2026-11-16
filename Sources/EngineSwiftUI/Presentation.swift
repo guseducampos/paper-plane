@@ -14,6 +14,7 @@ enum PresentationKind: Int {
     case alert
     case confirmationDialog
     case popover
+    case fullScreenCover
 }
 
 enum PresentedIdentity: Hashable {
@@ -102,7 +103,7 @@ struct PresentationLayer: View {
         let width = max(size.width - presentationMargin * 2, 0)
         let height = max(size.height - presentationMargin * 2, 0)
         switch kind {
-        case .sheet, .popover:
+        case .sheet, .popover, .fullScreenCover:
             VStack(spacing: 0) {
                 ChildViews(nodes: node.views(2), tokens: tokens)
             }

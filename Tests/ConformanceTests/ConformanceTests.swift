@@ -2185,3 +2185,18 @@ extension NSBitmapImageRep {
         return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
     }
 }
+
+@MainActor
+@Test func thePresentationGateRefusesAFastStreamOfPresentations() async {
+    var refusals: [ProgramFailure] = []
+    let gate = PresentationGate { refusals.append($0) }
+    for key in 0..<maximumPresentationsPerWindow {
+        #expect(gate.allows(key))
+        #expect(gate.allows(key))
+        gate.ended(key)
+    }
+    #expect(!gate.allows(maximumPresentationsPerWindow))
+    #expect(!gate.allows(0))
+    try? await Task.sleep(for: .milliseconds(20))
+    #expect(refusals.map(\.reason) == [.tooManyPresentations])
+}

@@ -1,0 +1,7 @@
+Scripts/ios-programs/extreme/nested-stacks-12.swift	drawn
+Scripts/ios-programs/extreme/nested-tabs-12.swift	drawn
+Scripts/ios-programs/extreme/nested-sheets-12.swift	drawn
+Scripts/ios-programs/extreme/nested-stacks-13.swift	nested more than 12 deep
+Scripts/ios-programs/extreme/nested-tabs-13.swift	nested more than 12 deep
+Scripts/ios-programs/extreme/nested-sheets-13.swift	nested more than 12 deep
+Scripts/ios-programs/extreme/presentations-too-fast.swift	sheets, alerts or dialogs within

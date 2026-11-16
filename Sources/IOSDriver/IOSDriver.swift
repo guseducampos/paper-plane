@@ -7,6 +7,7 @@ public enum IOSStep: Equatable, Sendable {
     case type(Int, text: String)
     case submit(Int)
     case wait(Double)
+    case element(String)
 
     public static func decodeList(_ json: String) -> [IOSStep]? {
         guard let items = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [Any] else { return nil }
@@ -25,6 +26,7 @@ public enum IOSStep: Equatable, Sendable {
         if let number = object["submit"] as? Int { return .submit(number) }
         if let number = object["press"] as? Int { return .press(number) }
         if let seconds = object["wait"] as? Double { return .wait(seconds) }
+        if let label = object["element"] as? String { return .element(label) }
         return nil
     }
 }
@@ -42,17 +44,25 @@ public struct IOSControl {
 @MainActor
 public enum IOSControls {
     public static func actions() -> [IOSControl] {
+        inLayoutOrder(accessibleElements().filter { $0.object.accessibilityTraits.contains(.button) && !$0.object.accessibilityTraits.contains(.notEnabled) })
+    }
+
+    public static func element(labeled label: String) -> IOSControl? {
+        inLayoutOrder(accessibleElements().filter { $0.label == label }).first
+    }
+
+    private static func accessibleElements() -> [IOSControl] {
         var found: [IOSControl] = []
         for window in visibleWindows() {
-            collectAccessible(window, into: &found, depth: 0)
+            collectAccessible(modalRoot(in: window) ?? window, into: &found, depth: 0)
         }
-        return inLayoutOrder(found.filter { $0.object.accessibilityTraits.contains(.button) && !$0.object.accessibilityTraits.contains(.notEnabled) })
+        return found
     }
 
     public static func textInputs() -> [UIView] {
         var found: [UIView] = []
         for window in visibleWindows() {
-            collectTextInputs(window, into: &found)
+            collectTextInputs(modalRoot(in: window) ?? window, into: &found)
         }
         return found.sorted { first, second in
             let a = first.convert(first.bounds, to: nil)
@@ -72,6 +82,28 @@ public enum IOSControls {
             .compactMap { $0 as? UIWindowScene }
             .flatMap(\.windows)
             .filter { !$0.isHidden && $0.alpha > 0 }
+    }
+
+    public static func uiControl(at point: CGPoint) -> UIControl? {
+        for window in visibleWindows().reversed() {
+            var view = window.hitTest(window.convert(point, from: nil), with: nil)
+            while let current = view {
+                if let control = current as? UIControl { return control }
+                view = current.superview
+            }
+        }
+        return nil
+    }
+
+    private static func modalRoot(in view: UIView) -> UIView? {
+        guard !view.isHidden, view.alpha > 0 else { return nil }
+        var found: UIView? = view.accessibilityViewIsModal ? view : nil
+        for subview in view.subviews {
+            if let modal = modalRoot(in: subview) {
+                found = modal
+            }
+        }
+        return found
     }
 
     private static func inLayoutOrder(_ controls: [IOSControl]) -> [IOSControl] {
@@ -160,8 +192,10 @@ public final class IOSDriver {
         case .press(let number):
             let actions = IOSControls.actions()
             guard actions.indices.contains(number) else { return "no action \(number) among \(actions.count): \(IOSControls.describe())" }
-            let control = actions[number]
-            return control.object.accessibilityActivate() ? "pressed \(control.label)" : "activation refused by \(control.label)"
+            return activate(actions[number])
+        case .element(let label):
+            guard let control = IOSControls.element(labeled: label) else { return "no element labeled \(label)" }
+            return activate(control)
         case .type(let number, let text):
             guard let input = textInput(number) else { return "no text field \(number)" }
             return type(text, into: input)
@@ -174,6 +208,16 @@ public final class IOSDriver {
         case .wait:
             return "waited"
         }
+    }
+
+    private func activate(_ control: IOSControl) -> String {
+        if control.object.accessibilityActivate() { return "pressed \(control.label)" }
+        if let target = IOSControls.uiControl(at: control.object.accessibilityActivationPoint) {
+            target.sendActions(for: .primaryActionTriggered)
+            target.sendActions(for: .touchUpInside)
+            return "pressed \(control.label)"
+        }
+        return "activation refused by \(control.label)"
     }
 
     private func textInput(_ number: Int) -> UIView? {

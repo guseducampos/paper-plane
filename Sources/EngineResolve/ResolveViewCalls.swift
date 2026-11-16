@@ -93,6 +93,9 @@ extension Resolver {
         if name == "EditButton", platform == .iOS {
             throw notYetSupportedOnIOS("view EditButton", at: at)
         }
+        if name == "EditButton", platform == .macOS {
+            throw unavailableOnPlatform("view EditButton", alternative: "delete and move rows with ForEach's onDelete and onMove, which macOS offers without an edit mode", at: at)
+        }
         if let alternative = navigationViewAlternatives[name] {
             throw failure(.unsupportedType, at: at, item: "view \(name)", alternative: alternative)
         }
@@ -170,8 +173,8 @@ extension Resolver {
         }
         if name == "tabViewStyle" {
             let style = call.arguments.first.map { text(of: $0.expression) } ?? ""
-            if style == ".page" || style.hasPrefix(".page(") || style.hasPrefix("PageTabViewStyle") {
-                throw unavailableOnMacOS("tabViewStyle(\(style))", alternative: "use the default TabView style, or step through pages with buttons", at: at)
+            if platform == .macOS, style == ".page" || style.hasPrefix(".page(") || style.hasPrefix("PageTabViewStyle") {
+                throw unavailableOnPlatform("tabViewStyle(\(style))", alternative: "use the default TabView style, or step through pages with buttons", at: at)
             }
         }
         if name == "listStyle", let style = call.arguments.first.map({ text(of: $0.expression) }), [".insetGrouped", ".grouped"].contains(style) {
@@ -180,8 +183,11 @@ extension Resolver {
         if name == "environment", let key = call.arguments.first?.expression.as(KeyPathExprSyntax.self), text(of: key) == "\\.editMode" {
             throw unavailableOnMacOS("environment value \\.editMode", alternative: "leave it out; macOS lists delete and move rows without an edit mode", at: at)
         }
-        if let alternative = unavailableOnMacOSModifiers[name] {
-            throw unavailableOnMacOS("view modifier \(name)", alternative: alternative, at: at)
+        if platform == .macOS, let alternative = unavailableOnMacOSModifiers[name] {
+            throw unavailableOnPlatform("view modifier \(name)", alternative: alternative, at: at)
+        }
+        if platform == .iOS, let alternative = deprecatedOnIOSModifiers[name] {
+            throw failure(.unsupportedMember, at: at, item: "view modifier \(name), which is deprecated", alternative: alternative)
         }
         if name == "animation", call.arguments.contains(where: { $0.label?.text == "value" }) {
             return (try animationObserver(receiver: base.expression, call: call, at: at), nil)
@@ -602,7 +608,6 @@ private let pendingViewAlternatives: [String: String] = [
 
 private let navigationViewAlternatives: [String: String] = [
     "NavigationView": "NavigationView is deprecated; use NavigationStack",
-    "EditButton": "EditButton is unavailable on macOS; delete and move rows with ForEach's onDelete and onMove",
 ]
 
 private let unavailableOnMacOSModifiers: [String: String] = [
@@ -611,7 +616,12 @@ private let unavailableOnMacOSModifiers: [String: String] = [
     "navigationBarHidden": "remove it",
     "navigationBarBackButtonHidden": "remove it",
     "navigationBarTitle": "use .navigationTitle",
-    "fullScreenCover": "use .sheet(isPresented:) { }, which the engine draws inside the program's bounds",
+]
+
+private let deprecatedOnIOSModifiers: [String: String] = [
+    "navigationBarItems": "use .toolbar { ToolbarItem(placement: .topBarTrailing) { ... } }",
+    "navigationBarHidden": "use .toolbar(.hidden, for: .navigationBar)",
+    "navigationBarTitle": "use .navigationTitle",
 ]
 
 private let gestureAlternative = "the engine supports onTapGesture and onLongPressGesture, and a Slider for dragging a value"

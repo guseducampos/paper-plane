@@ -68,7 +68,7 @@ private func compiles(_ body: String, platform: TargetPlatform) -> Bool {
     #expect(found.first?.item.contains("not yet supported on iOS") == true)
 }
 
-@Test func theHandWrittenMacOSRejectionsAreNotYetSupportedOnIOS() {
+@Test func theHandWrittenMacOSRejectionsAreUnavailableOnMacOS() {
     let programs = [
         "List { Text(\"a\") }.listStyle(.insetGrouped)",
         "TabView { Text(\"a\") }.tabViewStyle(.page)",
@@ -77,11 +77,23 @@ private func compiles(_ body: String, platform: TargetPlatform) -> Bool {
     ]
     for program in programs {
         let onMacOS = diagnostics(program, platform: .macOS)
-        let macOSText = onMacOS.first.map { $0.item + " " + ($0.alternative ?? "") } ?? ""
-        #expect(macOSText.contains("unavailable on macOS"), "\(program) on macOS: \(onMacOS)")
-        let onIOS = diagnostics(program, platform: .iOS)
-        #expect(onIOS.first?.item.contains("not yet supported on iOS") == true, "\(program) on iOS: \(onIOS)")
+        #expect(onMacOS.first?.code == .unavailableOnPlatform, "\(program) on macOS: \(onMacOS)")
+        #expect(onMacOS.first?.item.contains("unavailable on macOS") == true, "\(program) on macOS: \(onMacOS)")
     }
+}
+
+@Test func nativeNavigationModifiersCompileForIOS() {
+    #expect(compiles("NavigationStack { TabView { Text(\"a\") }.tabViewStyle(.page) }", platform: .iOS))
+    #expect(compiles("NavigationStack { Text(\"a\").navigationBarTitleDisplayMode(.inline).navigationBarBackButtonHidden() }", platform: .iOS))
+    #expect(compiles("Text(\"a\").sheet(isPresented: $flag) { Text(\"b\").presentationDragIndicator(.visible).interactiveDismissDisabled() }", platform: .iOS))
+    #expect(compiles("Text(\"a\").fullScreenCover(isPresented: $flag) { Text(\"b\") }", platform: .iOS))
+    #expect(compiles("NavigationStack { Text(\"a\").toolbar { ToolbarItem(placement: .topBarTrailing) { Button(\"Add\") { } }; ToolbarItem(placement: .bottomBar) { Text(\"b\") } } }", platform: .iOS))
+    let fullScreen = diagnostics("Text(\"a\").fullScreenCover(isPresented: $flag) { Text(\"b\") }", platform: .macOS)
+    #expect(fullScreen.first?.code == .unavailableOnPlatform)
+    let placement = diagnostics("NavigationStack { Text(\"a\").toolbar { ToolbarItem(placement: .topBarTrailing) { Text(\"b\") } } }", platform: .macOS)
+    #expect(placement.first?.code == .unavailableOnPlatform)
+    let deprecated = diagnostics("NavigationStack { Text(\"a\").toolbar { ToolbarItem(placement: .navigationBarTrailing) { Text(\"b\") } } }", platform: .iOS)
+    #expect(deprecated.first?.alternative == "use .topBarTrailing, which replaced it")
 }
 
 @Test func theRunningPlatformIsTheDefaultTarget() {

@@ -134,6 +134,11 @@ public struct SystemVersion: Sendable, Hashable, Comparable {
 }
 
 let platformAlternatives: [String: String] = [
+    "View.interactiveDismissDisabled": "leave it out; on macOS the engine draws sheets inside the program's bounds",
+    "View.presentationCornerRadius": "leave it out; on macOS the engine draws sheets inside the program's bounds",
+    "View.presentationDragIndicator": "leave it out; on macOS the engine draws sheets inside the program's bounds",
+    "View.navigationBarBackButtonHidden": "leave it out; on macOS the engine draws its own bar inside the program's bounds",
+    "View.tabViewStyle": "leave it out; on macOS the engine keeps TabView's default style",
     "ToggleStyle.checkbox": "leave the toggle style out, or use .switch or .button",
     "PickerStyle.radioGroup": "use .segmented, .menu or .inline",
     "PrimitiveButtonStyle.link": "use .plain or .borderless",

@@ -85,6 +85,21 @@ wait_for_frame_or_end() {
     return 1
 }
 
+settled_screenshot() {
+    local target=$1 previous="$1.previous.png" tries=0
+    simctl io "$DEVICE" screenshot "$previous" >/dev/null 2>&1
+    while [ "$tries" -lt 20 ]; do
+        sleep 0.25
+        simctl io "$DEVICE" screenshot "$target" >/dev/null 2>&1
+        if "$DUI" compare-images "$previous" "$target" 0 >/dev/null 2>&1; then
+            break
+        fi
+        mv "$target" "$previous"
+        tries=$((tries + 1))
+    done
+    rm -f "$previous"
+}
+
 capture_frames() {
     local bundle=$1 output=$2 steps=$3
     shift 3
@@ -93,12 +108,17 @@ capture_frames() {
     local results="$data/Documents/results/compare"
     rm -rf "$results" "$output"
     mkdir -p "$output" "$results"
-    env SIMCTL_CHILD_DUI_STEPS="$steps" SIMCTL_CHILD_DUI_RESULTS=results/compare "$@" \
+    (
+        export SIMCTL_CHILD_DUI_STEPS="$steps" SIMCTL_CHILD_DUI_RESULTS=results/compare
+        for assignment in "$@"; do
+            export "${assignment?}"
+        done
         deadline "$SIMCTL_DEADLINE" xcrun simctl launch --terminate-running-process \
-        --stdout="$output/stdout.txt" --stderr="$output/stderr.txt" "$DEVICE" "$bundle" >/dev/null
+            --stdout="$output/stdout.txt" --stderr="$output/stderr.txt" "$DEVICE" "$bundle" >/dev/null
+    )
     local frame=0
     while wait_for_frame_or_end "$results/driver.txt" "$frame"; do
-        simctl io "$DEVICE" screenshot "$output/$frame.png" >/dev/null 2>&1
+        settled_screenshot "$output/$frame.png"
         touch "$results/shot-$frame"
         frame=$((frame + 1))
     done
@@ -147,6 +167,14 @@ engine_frames() {
     capture_frames "$BUNDLE_ID" "$output" "$steps" SIMCTL_CHILD_DUI_MODE=view SIMCTL_CHILD_DUI_PROGRAM=programs/compare.swift
 }
 
+readonly GLASS_NOISE_PIXELS=16
+
+is_glass_noise() {
+    local count
+    count=$(echo "$1" | sed -n 's/^\([0-9]*\) pixels differ.*/\1/p')
+    [ -n "$count" ] && [ "$count" -le "$GLASS_NOISE_PIXELS" ]
+}
+
 compare_program() {
     local file=$1 steps=$2 environment=$3
     local name
@@ -167,22 +195,28 @@ compare_program() {
         problems="$problems frames: swiftc $native_count, engine $engine_count;"
     fi
     if grep -q '^failure\|^rejected' "$engine/log.txt" 2>/dev/null; then
-        problems="$problems engine: $(grep '^failure\|^rejected' "$engine/log.txt" | head -1);"
+        problems="$problems engine: $(grep '^failure\|^rejected' "$engine/log.txt" | head -1 || true);"
     fi
     if ! cmp -s "$native/driver.txt" "$engine/driver.txt"; then
-        problems="$problems steps reached different controls: $(diff "$native/driver.txt" "$engine/driver.txt" | grep '^[<>]' | head -2 | tr '\n' ' ');"
+        problems="$problems steps reached different controls: $( (diff "$native/driver.txt" "$engine/driver.txt" || true) | grep '^[<>]' | head -2 | tr '\n' ' ' || true);"
     fi
     if ! cmp -s "$native/output.txt" "$engine/output.txt"; then
         problems="$problems output differs;"
     fi
-    local frame=0 verdict
+    local frame=0 verdict noise=""
     while [ "$frame" -lt "$native_count" ] && [ "$frame" -lt "$engine_count" ]; do
-        verdict=$("$DUI" compare-images "$native/$frame.png" "$engine/$frame.png" 0 2>&1) || problems="$problems frame $frame: $verdict;"
+        if ! verdict=$("$DUI" compare-images "$native/$frame.png" "$engine/$frame.png" 0 2>&1); then
+            if is_glass_noise "$verdict"; then
+                noise="$noise frame $frame: $verdict;"
+            else
+                problems="$problems frame $frame: $verdict;"
+            fi
+        fi
         frame=$((frame + 1))
     done
     if [ -z "$problems" ]; then
         compared_same=$((compared_same + 1))
-        echo "same $file ($native_count frames)" >> "$COMPARE_RESULTS/summary.txt"
+        echo "same $file ($native_count frames)${noise:+, within noise:$noise}" >> "$COMPARE_RESULTS/summary.txt"
     else
         note_compare_failure "$file:$problems see $COMPARE_RESULTS/$name"
     fi

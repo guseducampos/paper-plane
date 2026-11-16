@@ -11,6 +11,7 @@ enum PresentationKind: Int {
     case alert
     case confirmationDialog
     case popover
+    case fullScreenCover
 }
 
 enum PresentationLayerField: Int {
@@ -73,11 +74,12 @@ private struct PresentationRequest {
 private let sheetAlternative = "write .sheet(isPresented: $isShowing) { Content() } or .sheet(item: $selected) { item in Detail(item: item) }"
 private let alertAlternative = "write .alert(\"Title\", isPresented: $isShowing) { Button(\"OK\") { } } message: { Text(\"Details\") }"
 private let dialogAlternative = "write .confirmationDialog(\"Title\", isPresented: $isShowing) { Button(\"Delete\", role: .destructive) { } }"
+private let fullScreenCoverAlternative = "write .fullScreenCover(isPresented: $isShowing) { Content() } or .fullScreenCover(item: $selected) { item in Detail(item: item) }"
 private let popoverAlternative = "write .popover(isPresented: $isShowing) { Content() }, which the engine draws as a card inside the program's bounds"
 
 let maximumPresentationNesting = 12
 
-let presentationModifierNames: Set<String> = ["sheet", "alert", "confirmationDialog", "popover"]
+let presentationModifierNames: Set<String> = ["sheet", "alert", "confirmationDialog", "popover", "fullScreenCover"]
 
 extension Resolver {
     var presentationEnvironment: PresentationEnvironment {
@@ -166,6 +168,11 @@ extension Resolver {
         switch name {
         case "sheet": request = try sheetRequest(call, kind: .sheet, alternative: sheetAlternative, at: at)
         case "popover": request = try sheetRequest(call, kind: .popover, alternative: popoverAlternative, at: at)
+        case "fullScreenCover":
+            guard platform == .iOS else {
+                throw unavailableOnPlatform("view modifier fullScreenCover", alternative: "use .sheet, which the engine draws inside the program's bounds", at: at)
+            }
+            request = try sheetRequest(call, kind: .fullScreenCover, alternative: fullScreenCoverAlternative, at: at)
         case "alert": request = try alertRequest(call, kind: .alert, alternative: alertAlternative, at: at)
         default: request = try alertRequest(call, kind: .confirmationDialog, alternative: dialogAlternative, at: at)
         }
@@ -189,7 +196,7 @@ extension Resolver {
     }
 
     private func sheetRequest(_ call: FunctionCallExprSyntax, kind: PresentationKind, alternative: String, at: Int32) throws -> PresentationRequest {
-        let owner = kind == .sheet ? "sheet" : "popover"
+        let owner = kind == .sheet ? "sheet" : kind == .fullScreenCover ? "fullScreenCover" : "popover"
         let (arguments, closures) = trailingClosures(call)
         var bindingSyntax: ExprSyntax?
         var isItem = false
@@ -201,7 +208,7 @@ extension Resolver {
             case "item"? where bindingSyntax == nil && onDismiss == nil:
                 bindingSyntax = argument.syntax
                 isItem = true
-            case "onDismiss"? where kind == .sheet && onDismiss == nil && bindingSyntax != nil:
+            case "onDismiss"? where (kind == .sheet || kind == .fullScreenCover) && onDismiss == nil && bindingSyntax != nil:
                 onDismiss = argument.syntax
             default:
                 throw failure(.unsupportedMember, at: position(of: argument.syntax), item: "\(owner)(\(argument.label ?? "_"):)", alternative: alternative)
@@ -474,7 +481,10 @@ extension Resolver {
         }
         let onDismissRead = onDismissLocal.map { selectionRead($0, at) }
         let node = Expr(
-            .view(api: presentationAPI, arguments: [selectionRead(receiverLocal, at), selectionRead(shown, at), onDismissRead, keyInt, keyString]),
+            .view(api: presentationAPI, arguments: [
+                selectionRead(receiverLocal, at), selectionRead(shown, at), onDismissRead, keyInt, keyString, selectionRead(key, at),
+                selectionInteger(request.kind.rawValue, at),
+            ]),
             type: .view,
             position: at
         )
@@ -586,7 +596,7 @@ extension Resolver {
             title = Expr(.arrayLiteral([]), type: .array(.view), position: at)
         }
         let hasCancel = request.content.map { hasCancelButton($0.statements) } ?? false
-        let isSheet = request.kind == .sheet || request.kind == .popover
+        let isSheet = request.kind == .sheet || request.kind == .popover || request.kind == .fullScreenCover
         let layer = Expr(
             .view(api: presentationLayerAPI, arguments: [
                 selectionInteger(request.kind.rawValue, at),

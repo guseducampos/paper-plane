@@ -7,6 +7,7 @@ A minimal SwiftUI app that runs one interpreted program, or a batch, inside the 
 - `DUIHostApp`: a SwiftUI `App` with no UIKit code. It reads its request from the environment that `simctl launch` passes as `SIMCTL_CHILD_` variables.
 - `DUI_MODE=view`: validates the program at `Documents/<DUI_PROGRAM>`, shows it with `ProgramView` filling the safe area, and writes `log.txt` (`validated`, `first frame drawn`, any failure, `settled`, `done`), `diagnostics.txt` and `output.txt`, the program's `print` output, to `Documents/<DUI_RESULTS>`.
 - `DUI_STEPS`: with `view`, a JSON list of steps that `IOSDriver` runs after the first frame, waiting for the script's screenshot of each frame; `output.txt` is written after the last step.
+- Failures: `log.txt` records the model's failure, which includes a failure the bridge reports, such as `tooManyPresentations`.
 - `DUI_MODE=batch`: `DUI_PROGRAM` names a list of files next to it; each runs to its end, as `dui run` does, and its output and status go to `<name>.out` and `<name>.status`.
 - `DUI_MODE=bench`: `DUI_PROGRAM` names a list of files; each is compiled 20 times and run 5 times, and the medians go to `log.txt`.
 

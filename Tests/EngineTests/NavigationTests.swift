@@ -454,3 +454,52 @@ struct NavigationSessionTests {
     }
     #expect(diagnostics.map(\.code) == [.unknownName])
 }
+
+@Test func toolbarItemContentFollowsState() async throws {
+    let session = try #require(navigationSession("""
+    struct ContentView: View {
+        @State private var count = 0
+
+        var body: some View {
+            NavigationStack {
+                Text("Count \\(count)")
+                    .toolbar {
+                        ToolbarItem(placement: .principal) { Text("Center \\(count)") }
+                        ToolbarItem(placement: .primaryAction) { Button("Add") { count += 1 } }
+                    }
+            }
+        }
+    }
+    """))
+    func integers(in node: ViewNode) -> [Int] {
+        var found: [Int] = []
+        func visit(_ node: ViewNode) {
+            for argument in node.arguments {
+                switch argument {
+                case .int(let value)? where node.api == -1: found.append(value)
+                case .view(let child)?: visit(child)
+                case .views(let children)?: children.forEach(visit)
+                default: continue
+                }
+            }
+        }
+        visit(node)
+        return found
+    }
+    func addAction(_ node: ViewNode) -> Int? {
+        nodes(withAPI: -24, in: node).flatMap { item in
+            item.views(1).flatMap { child -> [Int] in
+                child.arguments.compactMap { argument -> Int? in
+                    if case .action(let id)? = argument { return id }
+                    return nil
+                }
+            }
+        }.first
+    }
+    var node = try #require(rendered(session.outcome))
+    let add = try #require(addAction(node))
+    node = try #require(rendered(await session.handle([.action(add)])))
+    let items = nodes(withAPI: -24, in: node)
+    #expect(items.flatMap(integers) == [1])
+    #expect(nodes(withAPI: -23, in: node).map { integers(in: $0.view(0)) } == [[1]])
+}

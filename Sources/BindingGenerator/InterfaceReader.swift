@@ -196,6 +196,16 @@ public let excludedModifierPrefixes = [
     "window",
 ]
 
+public let nativeModifiersOnIOS: Set<String> = [
+    "interactiveDismissDisabled",
+    "navigationBarBackButtonHidden",
+    "navigationBarTitleDisplayMode",
+    "presentationCornerRadius",
+    "presentationDetents",
+    "presentationDragIndicator",
+    "tabViewStyle",
+]
+
 func cleanedInterface(_ text: String) -> String {
     var result = text.replacingOccurrences(of: "[A-Za-z_][A-Za-z0-9_]*::", with: "", options: .regularExpression)
     for module in ["SwiftUICore", "SwiftUI", "Charts", "Swift", "CoreFoundation", "Foundation", "_Concurrency"] {
@@ -1254,13 +1264,17 @@ public struct InterfaceReader {
         return result
     }
 
+    private func isKeptOnThisPlatform(_ entry: APIEntry) -> Bool {
+        platform == .iOS && entry.owner == "View" && nativeModifiersOnIOS.contains(entry.name)
+    }
+
     private mutating func uniqueSortedEntries() -> [APIEntry] {
         let callableNames = Set(entries.filter(\.isCallable).map { "\($0.owner).\($0.name)" })
         var seen = Set<String>()
         return entries
             .filter { !crashesTheHost($0) && hasBridgeableStyles($0) }
             .filter { callableNames.contains("\($0.owner).\($0.name)") }
-            .filter { entry in !excludedModifierPrefixes.contains { entry.owner == "View" && entry.name.hasPrefix($0) } }
+            .filter { entry in isKeptOnThisPlatform(entry) || !excludedModifierPrefixes.contains { entry.owner == "View" && entry.name.hasPrefix($0) } }
             .sorted { ($0.signature, $0.introduced ?? minimumAPIVersion) < ($1.signature, $1.introduced ?? minimumAPIVersion) }
             .filter { seen.insert($0.signature).inserted }
     }

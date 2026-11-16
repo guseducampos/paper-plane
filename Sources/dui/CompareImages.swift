@@ -25,16 +25,21 @@ struct PixelImage {
         bytes = buffer
     }
 
-    func differingPixels(from other: PixelImage, ignoringTopRows ignored: Int) -> Int? {
+    func differingPixels(from other: PixelImage, ignoringTopRows ignored: Int) -> (count: Int, box: String)? {
         guard width == other.width, height == other.height else { return nil }
         var count = 0
+        var minX = width, minY = height, maxX = -1, maxY = -1
         for row in min(ignored, height)..<height {
             let start = row * width * 4
             for column in 0..<width where bytes[start + column * 4..<start + column * 4 + 4] != other.bytes[start + column * 4..<start + column * 4 + 4] {
                 count += 1
+                minX = min(minX, column)
+                maxX = max(maxX, column)
+                minY = min(minY, row)
+                maxY = max(maxY, row)
             }
         }
-        return count
+        return (count, "x \(minX)-\(maxX), y \(minY)-\(maxY)")
     }
 }
 
@@ -43,10 +48,10 @@ func compareImages(_ first: String, _ second: String, ignoringTopRows ignored: I
         printError("cannot read \(first) or \(second)")
         return 2
     }
-    guard let count = a.differingPixels(from: b, ignoringTopRows: ignored) else {
+    guard let (count, box) = a.differingPixels(from: b, ignoringTopRows: ignored) else {
         print("sizes differ: \(a.width)x\(a.height) and \(b.width)x\(b.height)")
         return 1
     }
-    print(count == 0 ? "identical" : "\(count) pixels differ")
+    print(count == 0 ? "identical" : "\(count) pixels differ in \(box)")
     return count == 0 ? 0 : 1
 }

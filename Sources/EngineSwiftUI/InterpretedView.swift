@@ -37,6 +37,8 @@ struct RenderContext: Equatable {
     var startTask: @MainActor (Int) async -> Void = { _ in }
     var decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
     var showsNavigationBars = true
+    var usesNativeChrome = false
+    var presentationGate: PresentationGate?
 
     @MainActor @inline(never)
     func control(_ view: AnyView, _ node: ViewNode) -> AnyView {
@@ -135,6 +137,7 @@ struct RenderContext: Equatable {
 
     static func == (lhs: RenderContext, rhs: RenderContext) -> Bool {
         lhs.owner === rhs.owner && lhs.epoch == rhs.epoch && lhs.design == rhs.design && lhs.showsNavigationBars == rhs.showsNavigationBars
+            && lhs.usesNativeChrome == rhs.usesNativeChrome
     }
 
     func font(_ name: String) -> Font? {
@@ -184,7 +187,9 @@ public struct InterpretedView: View {
         pendingValue: @escaping @MainActor (Int) -> ViewArgument?,
         startTask: (@MainActor (Int) async -> Void)? = nil,
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?,
-        showsNavigationBars: Bool = true
+        showsNavigationBars: Bool = true,
+        chrome: ProgramChrome = .contained,
+        presentationGate: PresentationGate? = nil
     ) {
         self.node = node
         var context = RenderContext(
@@ -203,6 +208,8 @@ public struct InterpretedView: View {
         if let startTask {
             context.startTask = startTask
         }
+        context.usesNativeChrome = chrome.drawsNatively
+        context.presentationGate = presentationGate
         self.tokens = context
     }
 
@@ -227,6 +234,8 @@ public final class ProgramModel: ObservableObject {
     private var pendingWrites: [Int: (value: ViewArgument, sequence: Int)] = [:]
     private var writeSequence = 0
     private var isDraining = false
+    private var bridgeFailure: ProgramFailure?
+    lazy var presentationGate = PresentationGate { [weak self] failure in self?.stop(with: failure) }
 
     public init(
         node: ViewNode?,
@@ -243,8 +252,18 @@ public final class ProgramModel: ObservableObject {
         self.failure = failure()
     }
 
+    private func stop(with failure: ProgramFailure) {
+        bridgeFailure = failure
+        pendingEvents = []
+        self.failure = readFailure() ?? failure
+    }
+
+    public var hasStoppedForTheBridge: Bool {
+        bridgeFailure != nil
+    }
+
     private func refreshFailure() {
-        let current = readFailure()
+        let current = readFailure() ?? bridgeFailure
         if current != failure {
             failure = current
         }
@@ -295,6 +314,7 @@ public final class ProgramModel: ObservableObject {
     }
 
     public func perform(_ action: Int) {
+        guard bridgeFailure == nil else { return }
         pendingEvents.append(.action(action))
         isIdle = false
         guard !isDraining else { return }
@@ -302,7 +322,7 @@ public final class ProgramModel: ObservableObject {
     }
 
     public func perform(contentsOf actions: [Int]) {
-        guard !actions.isEmpty else { return }
+        guard !actions.isEmpty, bridgeFailure == nil else { return }
         pendingEvents.append(.actionGroup(actions))
         isIdle = false
         guard !isDraining else { return }
@@ -310,6 +330,7 @@ public final class ProgramModel: ObservableObject {
     }
 
     public func performUnattended(_ action: Int) {
+        guard bridgeFailure == nil else { return }
         pendingEvents.append(.unattendedAction(action))
         isIdle = false
         guard !isDraining else { return }
@@ -363,6 +384,7 @@ public final class ProgramModel: ObservableObject {
     }
 
     private func enqueue(_ event: ProgramEvent) {
+        guard bridgeFailure == nil else { return }
         pendingEvents.append(event)
         guard isIdle else { return }
         isIdle = false
@@ -412,14 +434,17 @@ public struct ProgramView: View {
     private let decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
     private let showsNavigationBars: Bool
     private let failureNotice: FailureNotice
+    private let chrome: ProgramChrome
 
     public init(
         model: ProgramModel,
         tokens: DesignTokens = DesignTokens(),
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil,
         showsNavigationBars: Bool = true,
-        failureNotice: FailureNotice = .standard
+        failureNotice: FailureNotice = .standard,
+        chrome: ProgramChrome = ProgramChrome.platformDefault
     ) {
+        self.chrome = chrome
         self.model = model
         self.tokens = tokens
         self.decorateControl = decorateControl
@@ -451,7 +476,9 @@ public struct ProgramView: View {
                     pendingValue: { model.pendingValue($0) },
                 startTask: { await model.runTask($0) },
                 decorateControl: decorateControl,
-                showsNavigationBars: showsNavigationBars
+                showsNavigationBars: showsNavigationBars,
+                chrome: chrome,
+                presentationGate: model.presentationGate
             )
         }
     }
@@ -571,7 +598,9 @@ struct SpecialView: View {
     let tokens: RenderContext
 
     var body: some View {
-        if node.api == forEachAPI {
+        if let native = nativeChrome(node, tokens) {
+            native
+        } else if node.api == forEachAPI {
             ForEach(node.views(0), id: \.elementID) { row in
                 ChildViews(nodes: row.views(1), tokens: tokens)
             }

@@ -8,6 +8,7 @@ readonly SCREENSHOTS="$IOS_SCRATCH/screenshots"
 readonly EXAMPLE_SCREENSHOTS="$REPO_ROOT/Examples/screenshots/ios"
 readonly SAMPLE_LIST="$REPO_ROOT/Scripts/ios-programs/sample.txt"
 readonly MACOS_ONLY_LIST="$REPO_ROOT/Scripts/ios-programs/macos-only.txt"
+readonly EXTREME_LIST="$REPO_ROOT/Scripts/ios-programs/extreme.txt"
 readonly DUI="$REPO_ROOT/.build/release/dui"
 failures=0
 
@@ -112,6 +113,36 @@ show_program() {
     fi
 }
 
+run_extreme_programs() {
+    local data=$1 file expectation name log started elapsed
+    while IFS=$'\t' read -r file expectation; do
+        name=$(flat_name "$file")
+        rm -rf "$data/Documents/results/$name"
+        mkdir -p "$data/Documents/programs"
+        cp "$REPO_ROOT/$file" "$data/Documents/programs/$name"
+        started=$(date +%s)
+        launch_host view "programs/$name" "results/$name"
+        log="$data/Documents/results/$name/log.txt"
+        if ! wait_for_done "$log" 40; then
+            note_failure "$file did not finish within 40 seconds on iOS"
+        fi
+        elapsed=$(( $(date +%s) - started ))
+        simctl io "$DEVICE" screenshot "$SCREENSHOTS/extreme-$(basename "$file" .swift).png" >/dev/null 2>&1 || true
+        terminate_host
+        if [ "$expectation" = drawn ]; then
+            if grep -qx "first frame drawn" "$log" 2>/dev/null && ! grep -q '^failure' "$log"; then
+                echo "extreme ok $file in ${elapsed}s" >> "$RESULTS/summary.txt"
+            else
+                note_failure "$file: $(tr '\n' ' ' < "$log" 2>/dev/null)"
+            fi
+        elif grep -q "^failure.*$expectation" "$log" 2>/dev/null; then
+            echo "extreme stopped as expected $file in ${elapsed}s: $(grep '^failure' "$log" | head -1)" >> "$RESULTS/summary.txt"
+        else
+            note_failure "$file should stop with '$expectation': $(tr '\n' ' ' < "$log" 2>/dev/null)"
+        fi
+    done < "$EXTREME_LIST"
+}
+
 run_benchmarks() {
     local data=$1
     rm -rf "$data/Documents/bench" "$data/Documents/results/bench"
@@ -125,6 +156,18 @@ run_benchmarks() {
 }
 
 trap 'terminate_host; shutdown_if_booted_by_us' EXIT
+if [ "${1:-}" = extreme ]; then
+    rm -rf "$RESULTS"
+    mkdir -p "$RESULTS/check" "$SCREENSHOTS"
+    build_host
+    find_device
+    boot_device
+    install_host
+    run_extreme_programs "$(container)"
+    cat "$RESULTS/summary.txt"
+    [ "$failures" = 0 ]
+    exit
+fi
 if [ "${1:-}" = compare ]; then
     deadline 900 swift build --package-path "$REPO_ROOT" -c release --product dui >&2
     build_host
@@ -156,6 +199,7 @@ done < "$SAMPLE_LIST"
 for file in "$REPO_ROOT"/Examples/*.swift; do
     show_program "$data" "Examples/$(basename "$file")" "$EXAMPLE_SCREENSHOTS/$(basename "$file" .swift).png"
 done
+run_extreme_programs "$data"
 run_benchmarks "$data"
 compare_with_swiftc
 failures=$((failures + compare_failures))

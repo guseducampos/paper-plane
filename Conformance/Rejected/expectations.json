@@ -955,7 +955,7 @@
   },
   {
     "file": "presentation-surface-modifier.swift",
-    "code": "unsupportedMember",
+    "code": "unavailableOnPlatform",
     "line": 5,
     "swiftcAccepts": true
   },
@@ -4597,13 +4597,13 @@
   },
   {
     "file": "navigation-bar-title-display-mode-on-macos.swift",
-    "code": "unsupportedMember",
+    "code": "unavailableOnPlatform",
     "line": 6,
     "swiftcAccepts": false
   },
   {
     "file": "navigation-bar-items-on-macos.swift",
-    "code": "unsupportedMember",
+    "code": "unavailableOnPlatform",
     "line": 6,
     "swiftcAccepts": false
   },
@@ -4663,7 +4663,7 @@
   },
   {
     "file": "full-screen-cover-on-macos.swift",
-    "code": "unsupportedMember",
+    "code": "unavailableOnPlatform",
     "line": 7,
     "swiftcAccepts": false
   },
@@ -4687,7 +4687,7 @@
   },
   {
     "file": "toolbar-placement-top-bar-trailing.swift",
-    "code": "unsupportedMember",
+    "code": "unavailableOnPlatform",
     "line": 8,
     "swiftcAccepts": false
   },
@@ -4699,7 +4699,7 @@
   },
   {
     "file": "toolbar-placement-bottom-bar.swift",
-    "code": "unsupportedMember",
+    "code": "unavailableOnPlatform",
     "line": 8,
     "swiftcAccepts": false
   },
@@ -4741,7 +4741,7 @@
   },
   {
     "file": "tab-view-style-page-on-macos.swift",
-    "code": "unsupportedMember",
+    "code": "unavailableOnPlatform",
     "line": 5,
     "swiftcAccepts": false
   },
@@ -4789,7 +4789,7 @@
   },
   {
     "file": "list-style-inset-grouped-on-macos.swift",
-    "code": "unsupportedMember",
+    "code": "unavailableOnPlatform",
     "line": 5,
     "swiftcAccepts": false
   },
@@ -4891,7 +4891,7 @@
   },
   {
     "file": "interactive-dismiss-disabled-in-a-sheet.swift",
-    "code": "unsupportedMember",
+    "code": "unavailableOnPlatform",
     "line": 8,
     "swiftcAccepts": true
   },
@@ -5035,13 +5035,13 @@
   },
   {
     "file": "edit-button-on-macos.swift",
-    "code": "unsupportedType",
+    "code": "unavailableOnPlatform",
     "line": 8,
     "swiftcAccepts": false
   },
   {
     "file": "edit-mode-environment-on-macos.swift",
-    "code": "unsupportedMember",
+    "code": "unavailableOnPlatform",
     "line": 7,
     "swiftcAccepts": false
   },

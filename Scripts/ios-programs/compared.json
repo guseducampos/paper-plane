@@ -68,5 +68,90 @@
       0,
       1
     ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-path-values-and-back.swift",
+    "steps": [
+      0,
+      1,
+      0,
+      2,
+      0
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/sheet-alert-and-dialog.swift",
+    "steps": [
+      0,
+      0,
+      1,
+      1,
+      0,
+      2,
+      1
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-dismiss-resets-pushed-state.swift",
+    "steps": [
+      0,
+      1,
+      1,
+      2,
+      1,
+      0
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/toolbar-placements-and-hidden-back-button.swift",
+    "steps": [
+      1,
+      1,
+      3,
+      2,
+      1
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/searchable-filters-rows.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "gr"
+      },
+      {
+        "submit": 0
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/sheet-item-and-full-screen-cover.swift",
+    "steps": [
+      0,
+      1,
+      2,
+      2,
+      0
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/tab-view-with-badges-and-selection.swift",
+    "steps": [
+      0,
+      2,
+      0
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/split-view-collapses-to-a-stack.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/iOS/Rendered/tab-view-page-style.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/iOS/Rendered/navigation-large-and-inline-titles.swift",
+    "steps": []
   }
 ]

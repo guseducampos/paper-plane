@@ -168,6 +168,9 @@ public struct Instruction: Sendable {
 
 public let maximumLiveTasks = 256
 
+public let maximumPresentationsPerWindow = 16
+public let presentationRateWindowSeconds = 4
+
 public enum TrapReason: UInt16, Sendable, CaseIterable {
     case arithmeticOverflow
     case divisionByZero
@@ -198,6 +201,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case tooManyTasks
     case suspendedOutsideATask
     case missingEnvironmentObject
+    case tooManyPresentations
 
     public var message: String {
         switch self {
@@ -229,6 +233,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .tooManyTasks: "more than \(maximumLiveTasks) tasks are running or sleeping at once"
         case .suspendedOutsideATask: "the program awaited outside a task"
         case .missingEnvironmentObject: "No Observable object of the requested type found. A View.environment(_:) for it may be missing as an ancestor of this view."
+        case .tooManyPresentations: "the program presented more than \(maximumPresentationsPerWindow) sheets, alerts or dialogs within \(presentationRateWindowSeconds) seconds"
         case .containersNestedTooDeeply: "navigation stacks, split views, tab views, pickers or presentations are nested more than \(maximumCostlyContainerNesting) deep"
         }
     }
