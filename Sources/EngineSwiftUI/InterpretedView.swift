@@ -388,6 +388,8 @@ public final class ProgramModel: ObservableObject {
             let previous = node
             if let updated {
                 publish(updated, in: transaction)
+            } else {
+                finishAllTasks()
             }
             if settled.contains(where: { isStale($0.key, written: $0.value.value, before: previous) }) {
                 epoch += 1

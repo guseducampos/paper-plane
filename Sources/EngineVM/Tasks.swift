@@ -75,7 +75,7 @@ extension Machine {
     }
 
     public func makeTask(fromAction index: Int) -> Int? {
-        guard let closure = recordedClosure(index), tasks.count <= maximumLiveTasks else { return nil }
+        guard let closure = recordedClosure(index), liveTaskCount < maximumLiveTasks else { return nil }
         retain(closure)
         return registerTask(closure)
     }

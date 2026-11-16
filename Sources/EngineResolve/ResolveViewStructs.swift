@@ -392,7 +392,8 @@ extension Resolver {
                 defer { finishStatement(typeVariablesFrom: start) }
                 isBuildingView = true
                 defer { isBuildingView = false }
-                if let root = try? structInitializer(structure, CallArguments(items: []), at: at) {
+                if let root = try? structInitializer(structure, CallArguments(items: []), at: at),
+                   (try? rejectThrowingViewInitializer(root, of: structure, at: at)) != nil {
                     setup.body = [.declare(instance, root)]
                 }
             }

@@ -651,8 +651,8 @@ final class Resolver {
         case .int, .double, .bool, .string, .uuid, .substring, .character, .date: true
         case .array(let element), .sequence(.arraySlice, let element), .sequence(.set, let element), .sequence(.dictionaryKeys, let element),
              .sequence(.dictionaryValues, let element):
-            isDescribable(element)
-        case .optional(let wrapped): isDescribable(wrapped)
+            isDescribable(element) && !isComposite(element)
+        case .optional(let wrapped): isDescribable(wrapped) && !isComposite(wrapped)
         case .structure, .enumeration: isDescribableComposite(type, isExistential: false)
         default: false
         }
@@ -661,7 +661,7 @@ final class Resolver {
     private func isComposite(_ type: TypeRef) -> Bool {
         switch solver.shallow(type) {
         case .structure, .enumeration: true
-        case .array(let element), .optional(let element): isComposite(element)
+        case .array(let element), .optional(let element), .sequence(_, let element): isComposite(element)
         default: false
         }
     }

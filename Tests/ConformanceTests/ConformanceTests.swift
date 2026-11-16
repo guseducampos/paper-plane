@@ -1099,6 +1099,11 @@ struct LiveWindowTests {
         try await checkAStoppedProgramShowsItsFailure()
     }
 
+    @Test("The SwiftUI tasks of a program that stops all end")
+    func tasksEndWhenTheProgramStops() async throws {
+        try await checkTasksEndWhenTheProgramStops()
+    }
+
     @Test("A task modifier starts with its view, ticks on the host clock and is cancelled when its view leaves")
     func aTaskModifierFollowsItsView() async throws {
         try await checkTaskModifierFollowsItsView()

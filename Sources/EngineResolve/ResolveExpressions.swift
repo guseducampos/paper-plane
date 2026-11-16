@@ -347,6 +347,9 @@ extension Resolver {
             if overloads[0].isThrowing {
                 throw failure(.unsupportedSyntax, at: at, item: "throwing function \(name) used as a value", alternative: "call it inside a closure, as in { try? \(name)() }")
             }
+            if overloads[0].isAsync {
+                throw failure(.asyncContext, at: at, item: "async function \(name) used as a value", alternative: "start it in a task, as in { Task { await \(name)() } }")
+            }
             return Expr(.functionReference(overloads[0]), type: overloads[0].functionType, position: at)
         }
         if name.hasPrefix("$") {
@@ -970,6 +973,9 @@ extension Resolver {
         }
         guard !method.isThrowing else {
             throw failure(.unsupportedSyntax, at: at, item: "throwing method \(name) used as a value", alternative: "call it inside a closure, as in { try? \(name)() }")
+        }
+        guard !method.isAsync else {
+            throw failure(.asyncContext, at: at, item: "async method \(name) used as a value", alternative: "start it in a task, as in { Task { await \(name)() } }")
         }
         guard method.result != .view else {
             throw failure(.unsupportedMember, at: at, item: "view helper \(name) used as a value", alternative: "use it directly in a view builder")

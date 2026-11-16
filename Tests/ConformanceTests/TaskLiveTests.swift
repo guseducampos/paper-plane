@@ -124,3 +124,35 @@ func checkAStoppedProgramShowsItsFailure() async throws {
     #expect(live.windowTitle.isEmpty)
     #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
+
+private let siblingTasksProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var values = [1]
+
+    var body: some View {
+        VStack {
+            Text("First").task { _ = values[5] }
+            Text("Second").task { try? await Task.sleep(for: .seconds(60)) }
+            Text("Third").task { }
+        }
+    }
+}
+"""
+
+@MainActor
+func checkTasksEndWhenTheProgramStops() async throws {
+    guard case .compiled(let compiled) = compileProgram(source: siblingTasksProgram) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let live = try #require(LiveProgram(compiled, showsNavigationBars: false))
+    let deadline = ContinuousClock.now + .seconds(10)
+    while live.model.failure == nil || live.model.hasLiveTasks, ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    #expect(live.model.failure?.reason == .indexOutOfRange)
+    #expect(!live.model.hasLiveTasks, "SwiftUI tasks still wait on a stopped program")
+    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+}

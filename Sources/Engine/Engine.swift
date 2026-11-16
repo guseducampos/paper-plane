@@ -274,13 +274,14 @@ public final class ProgramSession {
     }
 
     public var liveTaskCount: Int {
-        isClosed ? 0 : machine.liveTaskCount
+        guard case .rendered = outcome, !isClosed else { return 0 }
+        return machine.liveTaskCount
     }
 
     private func trapOf(_ end: RunEnd) -> RuntimeTrap? {
         switch end {
         case .completed: nil
-        case .suspended: RuntimeTrap(reason: suspendedOutsideATask, line: 0)
+        case .suspended: RuntimeTrap(reason: TrapReason.suspendedOutsideATask.message, line: 0, cause: .suspendedOutsideATask)
         case .trapped(let trap): trap
         }
     }
@@ -393,6 +394,10 @@ public final class ProgramSession {
                     changed = true
                 }
             case .startTask(let action, let token):
+                guard machine.liveTaskCount < maximumLiveTasks else {
+                    taskFinished?(token)
+                    return stop(RuntimeTrap(reason: TrapReason.tooManyTasks.message, line: 0, cause: .tooManyTasks))
+                }
                 guard let task = machine.makeTask(fromAction: action) else {
                     taskFinished?(token)
                     continue
@@ -451,10 +456,8 @@ public final class ProgramSession {
                     finishTask(task)
                     return RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0, cause: .memoryLimitExceeded)
                 }
-                if machine.isTaskCancelled(task), machine.beginTask(task, allowingSteps: eventSteps) {
-                    continue
-                }
-                wakes[task] = clock.schedule(after: .nanoseconds(sleep)) { [weak self] in
+                let delay: Duration = machine.isTaskCancelled(task) ? .zero : .nanoseconds(sleep)
+                wakes[task] = clock.schedule(after: delay) { [weak self] in
                     self?.deliver(.resumeTask(task))
                 }
                 return nil
@@ -625,8 +628,6 @@ public final class ProgramSession {
         return LeakReport(liveObjects: statistics.liveObjects, liveBytes: statistics.liveBytes)
     }
 }
-
-private let suspendedOutsideATask = "the program awaited outside a task"
 
 public func evaluateRootView(
     _ compiled: CompiledProgram,

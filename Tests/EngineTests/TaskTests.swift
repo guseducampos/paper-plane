@@ -149,6 +149,11 @@ private func action(labeled label: String, in root: ViewNode) -> Int? {
     return result
 }
 
+@MainActor
+private final class BatchEnd {
+    var hasEnded = false
+}
+
 private let ticker = """
 struct ContentView: View {
     @State private var ticks = 0
@@ -364,6 +369,69 @@ struct TaskSessionTests {
         await harness.press("Sleep")
         #expect(harness.session.liveTaskCount == 2)
         #expect(harness.clock.scheduledCount == 2)
+        #expect(harness.session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test(arguments: [
+        "while true { try? await Task.sleep(for: .milliseconds(20)); ticks += 1 }",
+        "while true { await Task.yield(); ticks += 1 }",
+    ])
+    func aCancelledTaskThatKeepsLoopingLetsTheBatchEnd(_ loop: String) async throws {
+        let harness = try #require(TaskHarness("""
+        struct ContentView: View {
+            @State private var ticks = 0
+
+            var body: some View {
+                Text("\\(ticks)")
+                    .task {
+                        \(loop)
+                    }
+            }
+        }
+        """))
+        let tokens = await harness.startViewTasks()
+        let session = harness.session
+        let batch = BatchEnd()
+        let cancelled = Task { @MainActor in
+            _ = await session.handle([.cancelTask(token: tokens[0])])
+            let resumed = harness.events
+            harness.events = []
+            _ = await session.handle(resumed)
+            batch.hasEnded = !resumed.isEmpty
+        }
+        let deadline = ContinuousClock.now + .seconds(5)
+        while !batch.hasEnded, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(batch.hasEnded, "the batch that cancelled the task never ended")
+        if !batch.hasEnded { _ = session.close() }
+        await cancelled.value
+        #expect(session.liveTaskCount == 1)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func viewTasksPastTheLimitTrap() async throws {
+        let harness = try #require(TaskHarness("""
+        struct ContentView: View {
+            @State private var started = 0
+
+            var body: some View {
+                VStack {
+                    ForEach(0..<300, id: \\.self) { index in
+                        Text("\\(index)")
+                            .task {
+                                started += 1
+                                try? await Task.sleep(for: .seconds(60))
+                            }
+                    }
+                }
+            }
+        }
+        """))
+        await harness.startViewTasks()
+        #expect(harness.trapReason == TrapReason.tooManyTasks.message)
+        #expect(harness.session.failure?.reason == .tooManyTasks)
+        #expect(harness.clock.scheduledCount == 0)
         #expect(harness.session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 

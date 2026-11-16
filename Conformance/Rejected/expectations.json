@@ -5812,5 +5812,47 @@
     "code": "unsupportedSyntax",
     "line": 4,
     "swiftcAccepts": false
+  },
+  {
+    "file": "child-view-with-a-throwing-initializer.swift",
+    "code": "unhandledError",
+    "line": 23,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "root-view-with-a-throwing-initializer.swift",
+    "code": "unhandledError",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "array-of-structs-printed.swift",
+    "code": "unsupportedType",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "optional-enum-printed.swift",
+    "code": "unsupportedType",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "set-of-enums-interpolated.swift",
+    "code": "unsupportedType",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "async-method-used-as-a-button-action.swift",
+    "code": "asyncContext",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "async-function-used-as-a-value.swift",
+    "code": "asyncContext",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

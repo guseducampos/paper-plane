@@ -305,9 +305,18 @@ extension Resolver {
         isBuildingView = true
         defer { isBuildingView = wasBuildingView }
         let instance = try structInitializerCall(structure, call, at: at)
+        try rejectThrowingViewInitializer(instance, of: structure, at: at)
         nextViewSite += 1
         let view = Expr(.call(body, [instance]), type: .view, position: at)
         return Expr(.viewScope(site: nextViewSite, view), type: .view, position: at)
+    }
+
+    func rejectThrowingViewInitializer(_ instance: Expr, of structure: StructDecl, at: Int32) throws {
+        guard case .call(let initializer, _) = instance.kind, initializer.isThrowing else { return }
+        throw failure(
+            .unhandledError, at: at, item: "\(structure.name) is created as a view by an initializer that throws, which a view builder cannot handle",
+            alternative: "make the initializer non-throwing and validate its input in the view's body"
+        )
     }
 
     private func missingIDAlternative(_ type: TypeRef, name: String) -> String {

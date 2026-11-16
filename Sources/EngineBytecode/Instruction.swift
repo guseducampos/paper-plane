@@ -196,6 +196,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case errorNotHandled
     case errorAtTopLevel
     case tooManyTasks
+    case suspendedOutsideATask
 
     public var message: String {
         switch self {
@@ -225,6 +226,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .errorNotHandled: "'try!' expression unexpectedly raised an error"
         case .errorAtTopLevel: "error raised at top level"
         case .tooManyTasks: "more than \(maximumLiveTasks) tasks are running or sleeping at once"
+        case .suspendedOutsideATask: "the program awaited outside a task"
         case .containersNestedTooDeeply: "navigation stacks, split views, tab views, pickers or presentations are nested more than \(maximumCostlyContainerNesting) deep"
         }
     }
