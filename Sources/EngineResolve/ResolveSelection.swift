@@ -63,8 +63,22 @@ extension Resolver {
     }
 
     var programUsesSelection: Bool {
-        let text = String(source)
-        return text.contains("Picker") || text.contains("selection:")
+        source.withContiguousStorageIfAvailable { bytes in
+            contains(Array("Picker".utf8), in: bytes) || contains(Array("selection:".utf8), in: bytes)
+        } ?? true
+    }
+
+    private func contains(_ word: [UInt8], in bytes: UnsafeBufferPointer<UInt8>) -> Bool {
+        guard let first = word.first, bytes.count >= word.count else { return false }
+        var index = 0
+        let last = bytes.count - word.count
+        while index <= last {
+            if bytes[index] == first, word.indices.allSatisfy({ bytes[index + $0] == word[$0] }) {
+                return true
+            }
+            index += 1
+        }
+        return false
     }
 
     func finishSelection() {
