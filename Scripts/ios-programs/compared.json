@@ -1,0 +1,72 @@
+[
+  {
+    "file": "Conformance/iOS/Interactive/counter-and-field.swift",
+    "steps": [
+      0,
+      {
+        "type": 0,
+        "text": "Ada"
+      },
+      0
+    ]
+  },
+  {
+    "file": "Conformance/Rendered/vstack-nested.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/form-with-sections-and-groups.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/sliders-and-steppers.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/progress-views-and-gauges.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/shapes-fills-strokes-and-clips.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/chart-lines-by-series.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/label-and-labeled-content-variants.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/Apps/Small/tip-calculator.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/Lists/binding-rows-with-delete-and-move.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/Tabs/tab-view-of-two-tab-items.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/Navigation/stack-with-a-title.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/Navigation/links-drawn-as-list-rows.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/Presentations/presentation-modifiers-leave-the-content-alone.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Interactive/navigation-push-shows-the-destination.swift",
+    "steps": [
+      0,
+      1
+    ]
+  }
+]

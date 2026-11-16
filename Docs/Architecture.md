@@ -70,6 +70,7 @@ flowchart TD
 | `BindingGenerator` | Reads `.swiftinterface` files and writes the API table and bridge | [README](../Sources/BindingGenerator/README.md) |
 | `bindgen` | The command that regenerates the bindings | [README](../Sources/bindgen/README.md) |
 | `DUIHost` | A minimal SwiftUI app that runs programs in the iOS simulator for `Scripts/run-ios.sh` and `Scripts/test-ios.sh` | [README](../Sources/DUIHost/README.md) |
+| `IOSDriver` | Finds controls through the accessibility tree and presses and types into them, inside `DUIHost` and inside `swiftc` builds of the same program, so `Scripts/test-ios.sh compare` compares the two in the simulator | [README](../Sources/IOSDriver/README.md) |
 | `dui` | Command-line tool: `run`, `check`, `bench`, `render`, `time` | [README](../Sources/dui/README.md) |
 | `BindingGeneratorTests` | Generator rules, and drift from the SDK | [README](../Tests/BindingGeneratorTests/README.md) |
 | `EngineTests` | Heap, resume, limit and hostile-input tests | [README](../Tests/EngineTests/README.md) |

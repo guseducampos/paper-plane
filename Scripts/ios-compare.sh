@@ -1,0 +1,213 @@
+#!/bin/bash
+
+readonly NATIVE_BUNDLE_ID=org.dynamicui.native
+readonly NATIVE_CACHE="$IOS_SCRATCH/native-cache"
+readonly COMPARE_RESULTS="$IOS_SCRATCH/compare"
+readonly COMPARED_LIST="$REPO_ROOT/Scripts/ios-programs/compared.json"
+readonly NATIVE_SHIM="$REPO_ROOT/Scripts/ios-native/NativeHost.swift"
+readonly NATIVE_DRIVER="$REPO_ROOT/Sources/IOSDriver/IOSDriver.swift"
+readonly FRAME_DEADLINE=40
+compare_failures=0
+compared_same=0
+
+note_compare_failure() {
+    echo "FAIL $*" | tee -a "$COMPARE_RESULTS/summary.txt"
+    compare_failures=$((compare_failures + 1))
+}
+
+native_binary_key() {
+    {
+        cat "$1" "$NATIVE_SHIM" "$NATIVE_DRIVER"
+        xcrun swiftc --version 2>&1
+        xcrun --sdk iphonesimulator --show-sdk-build-version
+        minimum_ios
+    } | shasum -a 256 | cut -c1-32
+}
+
+environment_key() {
+    {
+        xcrun --sdk iphonesimulator --show-sdk-build-version
+        simctl list runtimes | grep -F "$IOS_RUNTIME "
+        echo "$IOS_DEVICE_NAME"
+        simctl spawn "$DEVICE" defaults read -g AppleLocale 2>/dev/null || echo default-locale
+        readlink /etc/localtime
+    } | shasum -a 256 | cut -c1-16
+}
+
+build_native_app() {
+    local program=$1 directory=$2
+    if [ -x "$directory/DUINative.app/DUINative" ]; then
+        return 0
+    fi
+    local staging="$directory.staging"
+    rm -rf "$staging"
+    mkdir -p "$staging/DUINative.app"
+    cp "$program" "$staging/program.swift"
+    local sdk
+    sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+    if ! (cd "$staging" && timeout 300 xcrun swiftc -swift-version 6 -target "arm64-apple-ios$(minimum_ios)-simulator" -sdk "$sdk" \
+        -module-name NativeProgram program.swift "$NATIVE_SHIM" "$NATIVE_DRIVER" -o DUINative.app/DUINative > build.log 2>&1); then
+        cp "$staging/build.log" "$COMPARE_RESULTS/build-failure-$(basename "$program" .swift).log"
+        rm -rf "$staging"
+        return 1
+    fi
+    write_info_plist "$staging/DUINative.app/Info.plist"
+    sed -i '' -e "s/<string>DUIHost<\/string>/<string>DUINative<\/string>/g" -e "s/$BUNDLE_ID/$NATIVE_BUNDLE_ID/" "$staging/DUINative.app/Info.plist"
+    codesign --force --sign - "$staging/DUINative.app" >/dev/null 2>&1
+    rm -rf "$directory"
+    mv "$staging" "$directory"
+}
+
+wait_for_line() {
+    local file=$1 line=$2 seconds=$3
+    local waited=0
+    while [ "$waited" -lt $((seconds * 20)) ]; do
+        if [ -f "$file" ] && grep -qxF "$line" "$file"; then
+            return 0
+        fi
+        sleep 0.05
+        waited=$((waited + 1))
+    done
+    return 1
+}
+
+wait_for_frame_or_end() {
+    local file=$1 frame=$2
+    local waited=0
+    while [ "$waited" -lt $((FRAME_DEADLINE * 20)) ]; do
+        if [ -f "$file" ]; then
+            grep -qxF "frame $frame" "$file" && return 0
+            grep -qxF "steps done" "$file" && return 1
+        fi
+        sleep 0.05
+        waited=$((waited + 1))
+    done
+    return 1
+}
+
+capture_frames() {
+    local bundle=$1 output=$2 steps=$3
+    shift 3
+    local data
+    data=$(container_of "$bundle")
+    local results="$data/Documents/results/compare"
+    rm -rf "$results" "$output"
+    mkdir -p "$output" "$results"
+    env SIMCTL_CHILD_DUI_STEPS="$steps" SIMCTL_CHILD_DUI_RESULTS=results/compare "$@" \
+        timeout "$SIMCTL_DEADLINE" xcrun simctl launch --terminate-running-process \
+        --stdout="$output/stdout.txt" --stderr="$output/stderr.txt" "$DEVICE" "$bundle" >/dev/null
+    local frame=0
+    while wait_for_frame_or_end "$results/driver.txt" "$frame"; do
+        simctl io "$DEVICE" screenshot "$output/$frame.png" >/dev/null 2>&1
+        touch "$results/shot-$frame"
+        frame=$((frame + 1))
+    done
+    if [ "$bundle" = "$BUNDLE_ID" ]; then
+        wait_for_line "$results/log.txt" done 20 || true
+        cp "$results/output.txt" "$output/output.txt" 2>/dev/null || : > "$output/output.txt"
+        cp "$results/log.txt" "$output/log.txt" 2>/dev/null || true
+    else
+        sleep 0.3
+        cp "$output/stdout.txt" "$output/output.txt"
+    fi
+    cp "$results/driver.txt" "$output/driver.txt" 2>/dev/null || true
+    simctl terminate "$DEVICE" "$bundle" >/dev/null 2>&1 || true
+    echo "$frame" > "$output/frames"
+}
+
+container_of() {
+    simctl get_app_container "$DEVICE" "$1" data
+}
+
+native_frames() {
+    local file=$1 steps=$2 environment=$3
+    local key
+    key=$(native_binary_key "$REPO_ROOT/$file")
+    local directory="$NATIVE_CACHE/$key"
+    local steps_key
+    steps_key=$(echo "$steps" | shasum -a 256 | cut -c1-12)
+    local results="$directory/results-$environment-$steps_key"
+    if [ -f "$results/complete" ]; then
+        echo "$results"
+        return 0
+    fi
+    build_native_app "$REPO_ROOT/$file" "$directory" || return 1
+    simctl install "$DEVICE" "$directory/DUINative.app" || return 1
+    capture_frames "$NATIVE_BUNDLE_ID" "$results" "$steps"
+    touch "$results/complete"
+    echo "$results"
+}
+
+engine_frames() {
+    local file=$1 steps=$2 output=$3
+    local data
+    data=$(container_of "$BUNDLE_ID")
+    mkdir -p "$data/Documents/programs"
+    cp "$REPO_ROOT/$file" "$data/Documents/programs/compare.swift"
+    capture_frames "$BUNDLE_ID" "$output" "$steps" SIMCTL_CHILD_DUI_MODE=view SIMCTL_CHILD_DUI_PROGRAM=programs/compare.swift
+}
+
+compare_program() {
+    local file=$1 steps=$2 environment=$3
+    local name
+    name=$(echo "${file#Conformance/}" | sed 's|/|__|g; s|\.swift$||')
+    local native engine="$COMPARE_RESULTS/$name/engine"
+    if ! native=$(native_frames "$file" "$steps" "$environment"); then
+        note_compare_failure "$file: the swiftc build failed, see $COMPARE_RESULTS"
+        return
+    fi
+    engine_frames "$file" "$steps" "$engine"
+    rm -rf "$COMPARE_RESULTS/$name/native"
+    cp -R "$native" "$COMPARE_RESULTS/$name/native"
+    local native_count engine_count
+    native_count=$(cat "$native/frames")
+    engine_count=$(cat "$engine/frames")
+    local problems=""
+    if [ "$native_count" = 0 ] || [ "$native_count" != "$engine_count" ]; then
+        problems="$problems frames: swiftc $native_count, engine $engine_count;"
+    fi
+    if grep -q '^failure\|^rejected' "$engine/log.txt" 2>/dev/null; then
+        problems="$problems engine: $(grep '^failure\|^rejected' "$engine/log.txt" | head -1);"
+    fi
+    if ! cmp -s "$native/driver.txt" "$engine/driver.txt"; then
+        problems="$problems steps reached different controls: $(diff "$native/driver.txt" "$engine/driver.txt" | grep '^[<>]' | head -2 | tr '\n' ' ');"
+    fi
+    if ! cmp -s "$native/output.txt" "$engine/output.txt"; then
+        problems="$problems output differs;"
+    fi
+    local frame=0 verdict
+    while [ "$frame" -lt "$native_count" ] && [ "$frame" -lt "$engine_count" ]; do
+        verdict=$("$DUI" compare-images "$native/$frame.png" "$engine/$frame.png" 0 2>&1) || problems="$problems frame $frame: $verdict;"
+        frame=$((frame + 1))
+    done
+    if [ -z "$problems" ]; then
+        compared_same=$((compared_same + 1))
+        echo "same $file ($native_count frames)" >> "$COMPARE_RESULTS/summary.txt"
+    else
+        note_compare_failure "$file:$problems see $COMPARE_RESULTS/$name"
+    fi
+}
+
+override_status_bar() {
+    simctl status_bar "$DEVICE" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
+        --cellularMode notSupported --batteryState charged --batteryLevel 100 >/dev/null 2>&1 || true
+    simctl ui "$DEVICE" appearance light >/dev/null 2>&1 || true
+}
+
+compare_with_swiftc() {
+    mkdir -p "$COMPARE_RESULTS" "$NATIVE_CACHE"
+    : > "$COMPARE_RESULTS/summary.txt"
+    override_status_bar
+    local environment index file steps
+    environment=$(environment_key)
+    index=0
+    while file=$(plutil -extract "$index.file" raw -o - "$COMPARED_LIST" 2>/dev/null); do
+        steps=$(plutil -extract "$index.steps" json -o - "$COMPARED_LIST" 2>/dev/null || echo "[]")
+        index=$((index + 1))
+        if [ -n "${DUI_IOS_ONLY:-}" ] && ! echo "$file" | grep -qE "$(echo "$DUI_IOS_ONLY" | tr ',' '|')"; then
+            continue
+        fi
+        compare_program "$file" "$steps" "$environment"
+    done
+    echo "Compared with swiftc: $compared_same same, $compare_failures different; details in $COMPARE_RESULTS/summary.txt" | tee -a "$COMPARE_RESULTS/summary.txt"
+}

@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 source "$(dirname "$0")/ios-common.sh"
+source "$(dirname "$0")/ios-compare.sh"
 
 readonly RESULTS="$IOS_SCRATCH/test-results"
 readonly SCREENSHOTS="$IOS_SCRATCH/screenshots"
@@ -124,6 +125,16 @@ run_benchmarks() {
 }
 
 trap 'terminate_host; shutdown_if_booted_by_us' EXIT
+if [ "${1:-}" = compare ]; then
+    timeout 900 swift build --package-path "$REPO_ROOT" -c release --product dui >&2
+    build_host
+    find_device
+    boot_device
+    install_host
+    compare_with_swiftc
+    [ "$compare_failures" = 0 ]
+    exit
+fi
 rm -rf "$RESULTS"
 mkdir -p "$RESULTS/check" "$SCREENSHOTS" "$EXAMPLE_SCREENSHOTS"
 (cd "$REPO_ROOT" && find Conformance/Accepted -name '*.swift' | sort) > "$RESULTS/accepted.txt"
@@ -146,6 +157,8 @@ for file in "$REPO_ROOT"/Examples/*.swift; do
     show_program "$data" "Examples/$(basename "$file")" "$EXAMPLE_SCREENSHOTS/$(basename "$file" .swift).png"
 done
 run_benchmarks "$data"
+compare_with_swiftc
+failures=$((failures + compare_failures))
 echo "$(grep -c '^ok ' "$RESULTS/summary.txt") programs drew a first frame on iOS with no failure"
 echo "$failures failures; details in $RESULTS/summary.txt"
 [ "$failures" = 0 ]

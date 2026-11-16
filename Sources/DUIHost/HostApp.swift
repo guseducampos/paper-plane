@@ -1,6 +1,9 @@
 import Engine
 import EngineSwiftUI
 import Foundation
+#if canImport(UIKit)
+import IOSDriver
+#endif
 import SwiftUI
 
 private let settlingLimit = Duration.seconds(3)
@@ -56,6 +59,7 @@ final class HostState: ObservableObject {
     @Published var model: ProgramModel?
     @Published var message = "Starting"
     private var session: ProgramSession?
+    private var hasDrawnFirstFrame = false
     private let log: ResultLog?
     private let request: HostRequest?
 
@@ -113,8 +117,22 @@ final class HostState: ObservableObject {
     }
 
     func firstFrameDrawn() {
-        guard let log, let model, let session else { return }
+        guard !hasDrawnFirstFrame, let log, let model, let session else { return }
+        hasDrawnFirstFrame = true
         log.record("first frame drawn")
+        #if canImport(UIKit)
+        if let driver = IOSDriver.fromEnvironment(isBusy: { !model.isSettled }) {
+            Task {
+                await driver.run()
+                log.write(session.takeOutput(), to: "output.txt")
+                if let failure = session.failure {
+                    log.record("failure: \(failure.line):\(failure.column): \(failure.message)")
+                }
+                finish(log, model.isSettled ? "settled" : "still running after the steps")
+            }
+            return
+        }
+        #endif
         Task {
             let deadline = ContinuousClock.now + settlingLimit
             while !model.isSettled, ContinuousClock.now < deadline {

@@ -275,6 +275,9 @@ if targetPlatform != .current, arguments.count < 2 || arguments[1] != "check" {
     printError("--platform works only with check, because only the platform the engine runs on can run a program")
     exit(2)
 }
+if arguments.count == 5, arguments[1] == "compare-images", let rows = Int(arguments[4]) {
+    exit(compareImages(arguments[2], arguments[3], ignoringTopRows: rows))
+}
 if arguments.count == 4, arguments[1] == "time" {
     exit(MainActor.assumeIsolated { time(arguments[2], steps: arguments[3]) })
 }
@@ -282,7 +285,7 @@ if arguments.count == 4 || (arguments.count == 5 && arguments[4] == "--live"), a
     exit(MainActor.assumeIsolated { render(arguments[2], to: arguments[3], live: arguments.count == 5) })
 }
 guard arguments.count == 3 else {
-    printError("usage: dui run|check|bench <file.swift> [--allow-host host]..., dui check <file.swift> --platform ios|macos, dui render <file.swift> <image.png> [--live], or dui time <file.swift> <steps.json>")
+    printError("usage: dui run|check|bench <file.swift> [--allow-host host]..., dui check <file.swift> --platform ios|macos, dui render <file.swift> <image.png> [--live], dui time <file.swift> <steps.json>, or dui compare-images <a.png> <b.png> <ignored top rows>")
     exit(2)
 }
 
