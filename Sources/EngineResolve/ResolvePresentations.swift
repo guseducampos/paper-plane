@@ -407,7 +407,7 @@ extension Resolver {
         let index = selectionLocal(.int)
         let ownLevel = selectionLocal(.int)
         let savedContext = selectionLocal(.structure(navigation.context))
-        let ignorePush = selectionClosure(named: "ignorePush", parameters: [.enumeration(navigation.entry)], capturing: [], at: at) { _ in [] }
+        let ignorePush = selectionClosure(named: "ignorePush", parameters: [.enumeration(navigation.entry), .int], capturing: [], at: at) { _ in [] }
         let ignoreTruncate = selectionClosure(named: "ignoreTruncate", parameters: [.int], capturing: [], at: at) { _ in [] }
         let presentedContext = Expr(
             .structInit(navigation.context, [

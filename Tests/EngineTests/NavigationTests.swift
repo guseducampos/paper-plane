@@ -323,5 +323,134 @@ struct NavigationSessionTests {
         #expect(shown == ["int ", "square ", "string seven", "topic about", "uuid E621E1F8-C36C-495A-93FC-0C247A3E6E5F"].sorted())
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
+
+    @Test func twoPressesOfOneDestinationLinkInOneBatchPushItOnce() async throws {
+        let session = try #require(navigationSession("""
+        struct ContentView: View {
+            var body: some View {
+                NavigationStack {
+                    NavigationLink("Open") { Text("Detail") }
+                }
+            }
+        }
+        """))
+        let first = try #require(rendered(session.outcome))
+        let push = try #require(pushActions(in: first).first)
+        let node = try #require(rendered(await session.handle([.action(push), .action(push)])))
+        #expect(depth(of: node) == 1)
+        #expect(nodes(withAPI: navigationScreenViewAPI, in: node).count == 1)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aScreenPushedFromAListRowDrawsItsOwnLinksOutsideTheList() async throws {
+        let session = try #require(navigationSession("""
+        struct Detail: View {
+            var body: some View {
+                NavigationLink("More") { Text("More") }
+            }
+        }
+
+        struct ContentView: View {
+            var body: some View {
+                NavigationStack {
+                    List {
+                        NavigationLink("Open") { Detail() }
+                    }
+                }
+            }
+        }
+        """))
+        let first = try #require(rendered(session.outcome))
+        let rowLink = try #require(nodes(withAPI: navigationLinkViewAPI, in: first).first)
+        #expect(rowLink.bool(3) == true)
+        let node = try #require(rendered(await session.handle([.action(rowLink.action(1))])))
+        let screen = try #require(topScreen(of: node))
+        let innerLink = try #require(nodes(withAPI: navigationLinkViewAPI, in: screen).first)
+        #expect(innerLink.bool(3) == false)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
 }
+}
+
+@Test func aComputedTabBadgeBeyondTheViewLimitTraps() throws {
+    guard case .compiled(let compiled) = compileProgram(source: """
+    import SwiftUI
+
+    struct ContentView: View {
+        let count = 100_000
+
+        var body: some View {
+            TabView {
+                Tab("Home", systemImage: "house") {
+                    Text("Home")
+                }
+                .badge(count * count)
+            }
+        }
+    }
+    """) else {
+        Issue.record("the program was rejected")
+        return
+    }
+    guard case .trapped(let trap) = evaluateRootView(compiled).outcome else {
+        Issue.record("the badge reached the bridge")
+        return
+    }
+    #expect(trap.reason == "view argument is out of range")
+}
+
+@Test func largeTabValuesStayUncheckedBesideTheBadge() throws {
+    guard case .compiled(let compiled) = compileProgram(source: """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var tab = 0
+
+        var body: some View {
+            TabView(selection: $tab) {
+                Tab("Home", systemImage: "house", value: 2_000_000_000) {
+                    Text("Home")
+                }
+                .badge(3)
+            }
+        }
+    }
+    """) else {
+        Issue.record("the program was rejected")
+        return
+    }
+    guard case .rendered = evaluateRootView(compiled).outcome else {
+        Issue.record("the tab value trapped")
+        return
+    }
+}
+
+@Test func aLinkLabelThatFailsLeavesLaterLinksAlone() {
+    guard case .rejected(let diagnostics) = compileProgram(source: """
+    import SwiftUI
+
+    struct Broken: View {
+        var body: some View {
+            NavigationStack {
+                NavigationLink {
+                    Text("Detail")
+                } label: {
+                    Text(missingName)
+                }
+            }
+        }
+    }
+
+    struct ContentView: View {
+        var body: some View {
+            NavigationStack {
+                NavigationLink("Open") { Broken() }
+            }
+        }
+    }
+    """) else {
+        Issue.record("the program was accepted")
+        return
+    }
+    #expect(diagnostics.map(\.code) == [.unknownName])
 }

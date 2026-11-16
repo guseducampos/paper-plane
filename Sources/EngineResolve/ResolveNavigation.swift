@@ -26,6 +26,8 @@ final class NavigationEnvironment {
     let current: Variable
     let screens: Variable
     let screenSerials: Variable
+    let claimedSerials: Variable
+    let destinationCases: Variable
     let linkCounter: Variable
     let linkIndex: FunctionDecl
     var functions: [FunctionDecl] = []
@@ -37,9 +39,11 @@ final class NavigationEnvironment {
         current = Variable(name: "navigation.context", isMutable: true, type: .structure(context), owner: main)
         screens = Variable(name: "navigation.screens", isMutable: true, type: .array(.view), owner: main)
         screenSerials = Variable(name: "navigation.screenSerials", isMutable: true, type: .array(.int), owner: main)
+        claimedSerials = Variable(name: "navigation.claimedSerials", isMutable: true, type: .array(.int), owner: main)
+        destinationCases = Variable(name: "navigation.destinationCases", isMutable: true, type: .array(.int), owner: main)
         linkCounter = Variable(name: "navigation.links", isMutable: true, type: .int, owner: main)
         linkIndex = FunctionDecl(name: "navigationLinkIndex", position: 0)
-        for variable in [current, screens, screenSerials, linkCounter] {
+        for variable in [current, screens, screenSerials, claimedSerials, destinationCases, linkCounter] {
             variable.isGlobal = true
             variable.isFileScope = true
         }
@@ -49,15 +53,19 @@ final class NavigationEnvironment {
             .entries: entries,
             .serials: .array(.int),
             .depth: .int,
-            .push: .function(parameters: [.enumeration(entry)], result: .void),
+            .push: .function(parameters: [.enumeration(entry), .int], result: .void),
             .truncate: .function(parameters: [.int], result: .void),
             .dismiss: .function(parameters: [], result: .void),
         ]
         context.fields = NavigationContextField.allCases.map { field in
             StructField(name: "\(field)", isMutable: false, type: fieldTypes[field] ?? .void, hasDefault: false)
         }
-        let action = StructField(name: "action", isMutable: false, type: .function(parameters: [], result: .void), hasDefault: false)
+        let action = StructField(name: "dismiss.action", isMutable: false, type: .function(parameters: [], result: .void), hasDefault: false)
         dismissAction.fields = [action]
+    }
+
+    var navigationGlobalsSavedByEachStack: [Variable] {
+        [screens, screenSerials, claimedSerials, destinationCases]
     }
 
     var entriesType: TypeRef {
@@ -89,7 +97,7 @@ extension Resolver {
 
     private func buildNavigationDefaults(_ navigation: NavigationEnvironment) {
         let at: Int32 = 0
-        let ignorePush = detachedClosure(named: "ignorePush", parameters: [.enumeration(navigation.entry)], navigation: navigation) { _ in [] }
+        let ignorePush = detachedClosure(named: "ignorePush", parameters: [.enumeration(navigation.entry), .int], navigation: navigation) { _ in [] }
         let ignoreTruncate = detachedClosure(named: "ignoreTruncate", parameters: [.int], navigation: navigation) { _ in [] }
         let ignoreDismiss = detachedClosure(named: "ignoreDismiss", parameters: [], navigation: navigation) { _ in [] }
         let inactive = Expr(
@@ -109,6 +117,8 @@ extension Resolver {
             .declare(navigation.current, inactive),
             .declare(navigation.screens, Expr(.arrayLiteral([]), type: .array(.view), position: at)),
             .declare(navigation.screenSerials, Expr(.arrayLiteral([]), type: .array(.int), position: at)),
+            .declare(navigation.claimedSerials, Expr(.arrayLiteral([]), type: .array(.int), position: at)),
+            .declare(navigation.destinationCases, Expr(.arrayLiteral([]), type: .array(.int), position: at)),
             .declare(navigation.linkCounter, integer(0, at)),
         ]
         buildLinkIndex(navigation)
@@ -162,7 +172,8 @@ extension Resolver {
 
     func navigationStack(_ call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
         let path = try navigationPath(call)
-        guard call.arguments.count == (path == nil ? 0 : 1), call.additionalTrailingClosures.isEmpty, let content = call.trailingClosure else {
+        guard call.arguments.count == (path == nil ? 0 : 1), call.additionalTrailingClosures.isEmpty, let content = call.trailingClosure,
+              content.signature == nil else {
             throw failure(.unsupportedSyntax, at: at, item: "NavigationStack arguments", alternative: "write NavigationStack { content } or NavigationStack(path: $path) { content }")
         }
         let navigation = navigationEnvironment
@@ -183,27 +194,40 @@ extension Resolver {
         let root = try singleScreenContent(content.statements, owner: "NavigationStack", at: at)
         let box = navigationLocal(.stateBox(navigation.entriesType))
         let serialBox = navigationLocal(.stateBox(.array(.int)))
+        let acceptedBox = navigationLocal(.stateBox(.array(.int)))
         internalBindingLocals.insert(ObjectIdentifier(box))
         internalBindingLocals.insert(ObjectIdentifier(serialBox))
+        internalBindingLocals.insert(ObjectIdentifier(acceptedBox))
         let entries = { Expr(.stateValue(self.read(box, at)), type: navigation.entriesType, position: at) }
         let serials = { Expr(.stateValue(self.read(serialBox, at)), type: .array(.int), position: at) }
+        let accepted = { Expr(.stateValue(self.read(acceptedBox, at)), type: .array(.int), position: at) }
         let count = { Expr(.builtin(.arrayCount, [entries()]), type: .int, position: at) }
         let push = navigationLocal(navigation.type(of: .push))
         let truncate = navigationLocal(navigation.type(of: .truncate))
         let saved = navigationLocal(.structure(navigation.context))
-        let savedScreens = navigationLocal(.array(.view))
         let rootViews = navigationLocal(.array(.view))
         let collected = navigationLocal(.array(.view))
         let built = navigationLocal(.view, isMutable: true)
         let pathLocal = path.map { navigationLocal($0.binding.type) }
-        let pushClosure = path.flatMap { path in pathLocal.map { pathPush(path, binding: $0, at: at) } }
-            ?? navigationClosure(named: "push", parameters: [.enumeration(navigation.entry)], capturing: [box, serialBox], at: at) { parameters in
+        let pushClosure = path.flatMap { path in pathLocal.map { pathPush(path, binding: $0, accepted: acceptedBox, at: at) } }
+            ?? navigationClosure(named: "push", parameters: [.enumeration(navigation.entry), .int], capturing: [box, serialBox, acceptedBox], at: at) { parameters in
             let counter = self.read(navigation.linkCounter, at)
-            return [
+            let append: [Stmt] = [
                 .expression(Expr(.builtin(.arrayAppend, [entries(), self.read(parameters[0], at)]), type: .void, position: at)),
                 .compoundAssign(.add, target: counter, value: self.integer(1, at), position: at),
                 .expression(Expr(.builtin(.arrayAppend, [serials(), self.read(navigation.linkCounter, at)]), type: .void, position: at)),
             ]
+            let pushedLink = self.navigationLocal(.int)
+            let isPushedLink: [Condition] = [
+                .pattern(.enumCase(linkEntryCase, [.binding(pushedLink)]), self.read(parameters[0], at)),
+                .boolean(Expr(
+                    .comparison(.greaterOrEqual, Expr(.call(navigation.linkIndex, [entries(), self.read(pushedLink, at)]), type: .int, position: at), self.integer(0, at)),
+                    type: .bool,
+                    position: at
+                )),
+            ]
+            let isAccepted = self.isAcceptedEntry(caseIndex: parameters[1], accepted: accepted(), at: at)
+            return [.ifElse(isPushedLink, then: [], otherwise: [.ifElse([.boolean(isAccepted)], then: append, otherwise: [])])]
         }
         let truncateClosure = path.flatMap { path in pathLocal.map { pathTruncate(path, binding: $0, at: at) } }
             ?? navigationClosure(named: "truncate", parameters: [.int], capturing: [box, serialBox], at: at) { parameters in
@@ -224,8 +248,9 @@ extension Resolver {
             type: .structure(navigation.context),
             position: at
         )
-        let savedSerials = navigationLocal(.array(.int))
         let collectedSerials = navigationLocal(.array(.int))
+        let collectedCases = navigationLocal(.array(.int))
+        let savedGlobals = navigation.navigationGlobalsSavedByEachStack.map { navigationLocal($0.type) }
         let row = navigationLocal(.int)
         let screenRows = Expr(
             .forEachViews(
@@ -242,25 +267,37 @@ extension Resolver {
         let inScope: [Stmt] = [
             .declare(box, Expr(.stateSlot(index: 0, defaultValue: Expr(.arrayLiteral([]), type: navigation.entriesType, position: at)), type: box.type, position: at)),
             .declare(serialBox, Expr(.stateSlot(index: 1, defaultValue: Expr(.arrayLiteral([]), type: .array(.int), position: at)), type: serialBox.type, position: at)),
+            .declare(acceptedBox, Expr(.stateSlot(index: 2, defaultValue: Expr(.arrayLiteral([]), type: .array(.int), position: at)), type: acceptedBox.type, position: at)),
         ] + pathReconciliation(path, binding: pathLocal, entries: box, serials: serialBox, at: at) + [
             .declare(push, pushClosure),
             .declare(truncate, truncateClosure),
             .declare(saved, read(navigation.current, at)),
-            .declare(savedScreens, read(navigation.screens, at)),
-            .declare(savedSerials, read(navigation.screenSerials, at)),
+        ] + zip(navigation.navigationGlobalsSavedByEachStack, savedGlobals).flatMap { global, local -> [Stmt] in
+            [
+                .declare(local, read(global, at)),
+                .assign(target: read(global, at), value: Expr(.arrayLiteral([]), type: global.type, position: at), position: at),
+            ]
+        } + [
             .assign(target: read(navigation.current, at), value: rootContext, position: at),
-            .assign(target: read(navigation.screens, at), value: Expr(.arrayLiteral([]), type: .array(.view), position: at), position: at),
-            .assign(target: read(navigation.screenSerials, at), value: Expr(.arrayLiteral([]), type: .array(.int), position: at), position: at),
             .declare(rootViews, root),
             .declare(collected, read(navigation.screens, at)),
             .declare(collectedSerials, read(navigation.screenSerials, at)),
+            .declare(collectedCases, read(navigation.destinationCases, at)),
+            .assign(target: accepted(), value: read(collectedCases, at), position: at),
             .assign(target: read(navigation.current, at), value: read(saved, at), position: at),
-            .assign(target: read(navigation.screens, at), value: read(savedScreens, at), position: at),
-            .assign(target: read(navigation.screenSerials, at), value: read(savedSerials, at), position: at),
+        ] + zip(navigation.navigationGlobalsSavedByEachStack, savedGlobals).map { global, local -> Stmt in
+            .assign(target: read(global, at), value: read(local, at), position: at)
+        } + [
             .assign(target: read(built, at), value: node, position: at),
         ]
         nextViewSite += 1
         return Expr(.viewScope(site: nextViewSite, Expr(.viewStatements(inScope, result: built), type: .view, position: at)), type: .view, position: at)
+    }
+
+    func isAcceptedEntry(caseIndex: Variable, accepted: Expr, at: Int32) -> Expr {
+        let isLink = Expr(.comparison(.equal, read(caseIndex, at), integer(linkEntryCase, at)), type: .bool, position: at)
+        let hasDestination = Expr(.builtin(.arrayContains, [accepted, read(caseIndex, at)]), type: .bool, position: at)
+        return Expr(.logicalOr(isLink, hasDestination), type: .bool, position: at)
     }
 
     func singleScreenContent(_ statements: CodeBlockItemListSyntax, owner: String, at: Int32) throws -> Expr {
@@ -293,6 +330,13 @@ extension Resolver {
         )
     }
 
+    private func isTextValueSyntax(_ syntax: ExprSyntax) -> Bool {
+        if syntax.is(FunctionCallExprSyntax.self), case .named(textValueType)? = valueRoot(of: syntax), isUnshadowedTypeName(textValueType) {
+            return true
+        }
+        return (try? textValueView(syntax)) != nil
+    }
+
     private func isBindingSyntax(_ syntax: ExprSyntax) -> Bool {
         if let reference = syntax.as(DeclReferenceExprSyntax.self) { return reference.baseName.text.hasPrefix("$") }
         var root = syntax
@@ -307,7 +351,7 @@ extension Resolver {
         while let current = function {
             if case .structure(let structure)? = current.selfVariable?.type, structure.name == "ContentView",
                structs["ContentView"] === structure {
-                return true
+                return current.name == "body"
             }
             function = current.parent
         }
@@ -341,10 +385,7 @@ extension Resolver {
         }
         let parts = try navigationLinkParts(call, at: at)
         let navigation = navigationEnvironment
-        let wasInsideButton = isInsideButton
-        isInsideButton = true
-        let label = try parts.label()
-        isInsideButton = wasInsideButton
+        let label = try linkLabel(parts)
         let context = navigationLocal(.structure(navigation.context))
         let labelViews = navigationLocal(.array(.view))
         let built = navigationLocal(.view, isMutable: true)
@@ -353,6 +394,7 @@ extension Resolver {
             Expr(.field(self.read(context, at), field.rawValue), type: navigation.type(of: field), position: at)
         }
         let entry: Expr
+        let entryCase: Int
         var inScope: [Stmt] = []
         switch parts.target {
         case .destination(let destination):
@@ -380,16 +422,18 @@ extension Resolver {
             }
             inScope.append(.ifElse([.boolean(isActive)], then: screen, otherwise: []))
             entry = Expr(.enumCase(navigation.entry, linkEntryCase, [read(id, at)]), type: .enumeration(navigation.entry), position: at)
+            entryCase = linkEntryCase
         case .value(let value):
             let caseIndex = try navigationEntryCase(for: value.type, at: value.position)
             let stored = navigationLocal(value.type)
             outer.append(.declare(stored, value))
             entry = Expr(.enumCase(navigation.entry, caseIndex, [read(stored, at)]), type: .enumeration(navigation.entry), position: at)
+            entryCase = caseIndex
         }
         let entryValue = navigationLocal(.enumeration(navigation.entry))
         inScope.append(.declare(entryValue, entry))
         let push = navigationClosure(named: "navigationLink", parameters: [], capturing: [context, entryValue], at: at) { _ in
-            [.expression(Expr(.closureCall(contextField(.push), [self.read(entryValue, at)]), type: .void, position: at))]
+            [.expression(Expr(.closureCall(contextField(.push), [self.read(entryValue, at), self.integer(entryCase, at)]), type: .void, position: at))]
         }
         let node = Expr(.view(api: navigationLinkAPI, arguments: [read(labelViews, at), push, contextField(.isActive), read(listFlag, at)]), type: .view, position: at)
         inScope.append(.assign(target: read(built, at), value: node, position: at))
@@ -398,6 +442,13 @@ extension Resolver {
         let result = navigationLocal(.view, isMutable: true)
         outer.append(.assign(target: read(result, at), value: scoped, position: at))
         return Expr(.viewStatements(outer, result: result), type: .view, position: at)
+    }
+
+    private func linkLabel(_ parts: NavigationLinkParts) throws -> Expr {
+        let wasInsideButton = isInsideButton
+        isInsideButton = true
+        defer { isInsideButton = wasInsideButton }
+        return try parts.label()
     }
 
     func pushedScreen(
@@ -423,10 +474,16 @@ extension Resolver {
         )
         let serial = { Expr(.subscriptGet(contextField(.serials), self.read(index, at)), type: .int, position: at) }
         let screen = Expr(.view(api: navigationScreenAPI, arguments: [read(index, at), read(views, at), serial()]), type: .view, position: at)
+        let flag = listFlag
+        let savedFlag = navigationLocal(.bool)
         return [
+            .expression(Expr(.builtin(.arrayAppend, [read(navigation.claimedSerials, at), serial()]), type: .void, position: at)),
             .declare(saved, read(navigation.current, at)),
+            .declare(savedFlag, read(flag, at)),
             .assign(target: read(navigation.current, at), value: screenContext, position: at),
+            .assign(target: read(flag, at), value: literal(false, at), position: at),
             .declare(views, try content()),
+            .assign(target: read(flag, at), value: read(savedFlag, at), position: at),
             .assign(target: read(navigation.current, at), value: read(saved, at), position: at),
             .expression(Expr(.builtin(.arrayAppend, [read(navigation.screens, at), screen]), type: .void, position: at)),
             .expression(Expr(.builtin(.arrayAppend, [read(navigation.screenSerials, at), serial()]), type: .void, position: at)),
@@ -481,19 +538,22 @@ extension Resolver {
             let keyed = Expr(.keyedViewScope(key: serial, Expr(.viewStatements(screen, result: unused), type: .int, position: at)), type: .int, position: at)
             let element = Expr(.subscriptGet(contextField(.entries), read(index, at)), type: .enumeration(navigation.entry), position: at)
             let count = Expr(.builtin(.arrayCount, [contextField(.entries)]), type: .int, position: at)
+            let isClaimed = Expr(.builtin(.arrayContains, [read(navigation.claimedSerials, at), serial]), type: .bool, position: at)
+            let isUnclaimed = Expr(.logicalNot(isClaimed), type: .bool, position: at)
             return .forRange(
                 index,
-                lower: integer(0, at),
+                lower: contextField(.depth),
                 upper: count,
                 inclusive: false,
-                body: [.ifElse([.pattern(.enumCase(caseIndex, [.binding(item)]), element)], then: [.expression(keyed)], otherwise: [])],
+                body: [.ifElse([.pattern(.enumCase(caseIndex, [.binding(item)]), element), .boolean(isUnclaimed)], then: [.expression(keyed)], otherwise: [])],
                 target: JumpTarget(),
                 position: at
             )
         }
         let built = navigationLocal(.view, isMutable: true)
+        let registerCase = Expr(.builtin(.arrayAppend, [read(navigation.destinationCases, at), integer(caseIndex, at)]), type: .void, position: at)
         let inScope: [Stmt] = [
-            .ifElse([.boolean(contextField(.isActive))], then: [loop], otherwise: []),
+            .ifElse([.boolean(contextField(.isActive))], then: [.expression(registerCase), loop], otherwise: []),
             .assign(target: read(built, at), value: read(receiverView, at), position: at),
         ]
         nextViewSite += 1
@@ -672,15 +732,24 @@ extension Resolver {
         func viewArgument(_ syntax: ExprSyntax) throws -> Expr {
             childrenList([try viewExpression(syntax).expression], at: position(of: syntax))
         }
+        let trailingCount = (call.trailingClosure == nil ? 0 : 1) + call.additionalTrailingClosures.count
+        let firstIsTrailing = call.arguments.isEmpty && call.trailingClosure != nil
+        let lastIsTrailing = call.trailingClosure != nil && call.arguments.count == labels.count - trailingCount
+        func linkTitle(_ title: ExprSyntax) throws -> Expr {
+            if isTextValueSyntax(title) {
+                throw failure(.unsupportedSyntax, at: position(of: title), item: "NavigationLink with a Text title", alternative: "pass a string, or write NavigationLink { Destination() } label: { Text(...) }")
+            }
+            return childrenList([try titleText(title, owner: "NavigationLink", at: position(of: title))], at: at)
+        }
         switch labels.count {
-        case 2 where labels == [nil, nil]:
+        case 2 where labels == [nil, nil] && call.arguments.count == 1 && lastIsTrailing:
             let title = arguments[0].syntax
             let destination = arguments[1].syntax
             return NavigationLinkParts(
-                label: { self.childrenList([try self.titleText(title, owner: "NavigationLink", at: self.position(of: title))], at: at) },
+                label: { try linkTitle(title) },
                 target: .destination { try closureViews(destination, owner: "destination") }
             )
-        case 2 where labels == [nil, "label"], 2 where labels == ["destination", "label"] || labels == ["destination", nil]:
+        case 2 where labels == [nil, "label"] && firstIsTrailing, 2 where labels == ["destination", "label"] || labels == ["destination", nil] && lastIsTrailing:
             let destination = arguments[0].syntax
             let label = arguments[1].syntax
             let isClosure = destination.is(ClosureExprSyntax.self)
@@ -688,17 +757,14 @@ extension Resolver {
                 label: { try closureViews(label, owner: "label") },
                 target: .destination { isClosure ? try closureViews(destination, owner: "destination") : try viewArgument(destination) }
             )
-        case 2 where labels == ["value", nil] || labels == ["value", "label"]:
+        case 2 where labels == ["value", nil] && lastIsTrailing, 2 where labels == ["value", "label"]:
             let value = try navigationValue(arguments[0].syntax)
             let label = arguments[1].syntax
             return NavigationLinkParts(label: { try closureViews(label, owner: "label") }, target: .value(value))
         case 2 where labels == [nil, "value"]:
             let title = arguments[0].syntax
             let value = try navigationValue(arguments[1].syntax)
-            return NavigationLinkParts(
-                label: { self.childrenList([try self.titleText(title, owner: "NavigationLink", at: self.position(of: title))], at: at) },
-                target: .value(value)
-            )
+            return NavigationLinkParts(label: { try linkTitle(title) }, target: .value(value))
         default:
             throw failure(.unsupportedSyntax, at: at, item: "NavigationLink arguments", alternative: alternative)
         }
@@ -1052,6 +1118,9 @@ extension Resolver {
             }
             let inner = try tab(base, valueType: valueType, requiresValue: requiresValue)
             let badge = try coerce(try expression(argument.expression, expected: .int), to: .int, syntax: argument.expression)
+            if let number = literalNumber(badge), !(abs(number) <= maximumViewNumber) {
+                throw failure(.wrongArguments, at: position(of: argument.expression), item: "view number \(text(of: argument.expression)) is beyond the limit of 1e9")
+            }
             guard case .view(let api, var arguments) = inner.kind else { return inner }
             arguments[5] = badge
             return Expr(.view(api: api, arguments: arguments), type: .view, position: at)

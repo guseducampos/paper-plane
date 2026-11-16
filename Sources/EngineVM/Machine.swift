@@ -380,10 +380,12 @@ public final class Machine {
     ) -> Bool {
         let kinds = program.viewLayouts[layoutIndex].arguments
         let api = program.viewLayouts[layoutIndex].api
-        let isChecked = api >= 0 || api == plottableViewAPI || api == closedRangeViewAPI || api == axisViewAPI
+        let checksEveryNumber = api >= 0 || api == plottableViewAPI || api == closedRangeViewAPI || api == axisViewAPI
+        let checksBadgeOnly = api == tabItemViewAPI
         var isValid = true
         var nextRaw = 0
-        for kind in kinds where isRawViewArgument(kind) {
+        for (position, kind) in kinds.enumerated() where isRawViewArgument(kind) {
+            let isChecked = checksEveryNumber || (checksBadgeOnly && position == tabBadgeArgument)
             let value = Double(bitPattern: UInt64(bitPattern: Int64(raw[nextRaw])))
             if isChecked, kind == .double, !(abs(value) <= maximumViewNumber) {
                 isValid = false

@@ -5116,5 +5116,35 @@
     "code": "unsupportedType",
     "line": 6,
     "swiftcAccepts": false
+  },
+  {
+    "file": "tab-badge-literal-beyond-the-view-limit.swift",
+    "code": "wrongArguments",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-stack-content-with-a-parameter.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "navigation-link-with-a-text-title.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "navigation-link-with-an-unlabeled-destination-view.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "dismiss-action-member.swift",
+    "code": "unknownName",
+    "line": 7,
+    "swiftcAccepts": false
   }
 ]

@@ -56,7 +56,7 @@ extension Resolver {
         let savedContext = selectionLocal(.structure(navigation.context))
         let views = selectionLocal(.array(.view))
         let current = { Expr(.variable(navigation.current), type: navigation.current.type, position: at) }
-        let ignorePush = selectionClosure(named: "ignorePush", parameters: [.enumeration(navigation.entry)], capturing: [], at: at) { _ in [] }
+        let ignorePush = selectionClosure(named: "ignorePush", parameters: [.enumeration(navigation.entry), .int], capturing: [], at: at) { _ in [] }
         let ignoreTruncate = selectionClosure(named: "ignoreTruncate", parameters: [.int], capturing: [], at: at) { _ in [] }
         let outerDismiss = Expr(.field(selectionRead(savedContext, at), NavigationContextField.dismiss.rawValue), type: navigation.type(of: .dismiss), position: at)
         let columnContext = Expr(

@@ -28,15 +28,17 @@ extension Resolver {
         return NavigationPathStack(binding: binding, element: solver.shallow(element), caseIndex: caseIndex)
     }
 
-    func pathPush(_ path: NavigationPathStack, binding: Variable, at: Int32) -> Expr {
+    func pathPush(_ path: NavigationPathStack, binding: Variable, accepted: Variable, at: Int32) -> Expr {
         let navigation = navigationEnvironment
         internalBindingLocals.insert(ObjectIdentifier(binding))
-        return navigationClosure(named: "pushOnPath", parameters: [.enumeration(navigation.entry)], capturing: [binding], at: at) { parameters in
+        return navigationClosure(named: "pushOnPath", parameters: [.enumeration(navigation.entry), .int], capturing: [binding, accepted], at: at) { parameters in
             let value = self.navigationLocal(path.element)
             let array = Expr(.bindingValue(Expr(.variable(binding), type: binding.type, position: at)), type: .array(path.element), position: at)
             let append = Expr(.builtin(.arrayAppend, [array, Expr(.variable(value), type: path.element, position: at)]), type: .void, position: at)
             let entry = Expr(.variable(parameters[0]), type: parameters[0].type, position: at)
-            return [.ifElse([.pattern(.enumCase(path.caseIndex, [.binding(value)]), entry)], then: [.expression(append)], otherwise: [])]
+            let acceptedCases = Expr(.stateValue(Expr(.variable(accepted), type: accepted.type, position: at)), type: .array(.int), position: at)
+            let isAccepted = self.isAcceptedEntry(caseIndex: parameters[1], accepted: acceptedCases, at: at)
+            return [.ifElse([.pattern(.enumCase(path.caseIndex, [.binding(value)]), entry), .boolean(isAccepted)], then: [.expression(append)], otherwise: [])]
         }
     }
 
