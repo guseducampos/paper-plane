@@ -1025,3 +1025,31 @@ extension Resolver {
         return Expr(.view(api: tabAPI, arguments: [keyFlag, titleValue, image, views, value, nil]), type: .view, position: at)
     }
 }
+
+let searchableAPI = -25
+
+private let searchAlternative = "write .searchable(text: $query) or .searchable(text: $query, prompt: \"Search\")"
+
+extension Resolver {
+    func searchable(receiver: Expr, call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
+        guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty, let first = call.arguments.first, first.label?.text == "text" else {
+            throw failure(.unsupportedMember, at: at, item: "arguments of searchable", alternative: searchAlternative)
+        }
+        var prompt: Expr?
+        for argument in call.arguments.dropFirst() {
+            guard argument.label?.text == "prompt", prompt == nil else {
+                throw failure(.unsupportedMember, at: position(of: argument), item: "searchable(\(argument.label?.text ?? "_"):)", alternative: searchAlternative)
+            }
+            prompt = try titleText(argument.expression, owner: "searchable prompt", at: position(of: argument.expression))
+        }
+        if lexicalNavigationStacks == 0, isInsideRootView {
+            throw failure(.unsupportedMember, at: at, item: "searchable outside a NavigationStack", alternative: "wrap the screen in NavigationStack")
+        }
+        let binding = try expression(first.expression)
+        guard case .stateBox(let value) = solver.shallow(binding.type), solver.shallow(value) == .string else {
+            if solver.isPoisoned(binding.type) { throw ResolveAbort() }
+            throw failure(.typeMismatch, at: position(of: first.expression), item: "searchable text \(text(of: first.expression))", alternative: "pass a binding to a String, as in $query")
+        }
+        return Expr(.view(api: searchableAPI, arguments: [receiver, binding, prompt]), type: .view, position: at)
+    }
+}

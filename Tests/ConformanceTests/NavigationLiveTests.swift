@@ -171,3 +171,75 @@ func checkTabSwitchingKeepsState() async throws {
     #expect(live.session.takeOutput() == tabSelectionOutputOfSwiftc)
     #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
+
+private let searchProgram = """
+import SwiftUI
+
+struct Countries: View {
+    @State private var query = ""
+    let countries = ["Brazil", "Canada", "Chile", "Denmark"]
+
+    var filtered: [String] {
+        query.isEmpty ? countries : countries.filter { $0.localizedCaseInsensitiveContains(query) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading) {
+                ForEach(filtered, id: \\.self) { country in
+                    NavigationLink(country) { Text("About \\(country)") }
+                }
+            }
+            .frame(width: 320)
+            .navigationTitle("Countries")
+            .searchable(text: $query, prompt: "Search countries")
+            .onChange(of: query) { _, newValue in
+                print("\\(newValue): \\(filtered.count)")
+            }
+        }
+    }
+}
+
+struct ContentView: View {
+    var body: some View {
+        TabView {
+            Tab("Countries", systemImage: "globe") {
+                Countries()
+            }
+            Tab("Other", systemImage: "star") {
+                Text("Other")
+            }
+        }
+    }
+}
+"""
+
+private let searchableAPI = -25
+
+@MainActor
+func checkSearchFieldFilters() async throws {
+    guard case .compiled(let compiled) = compileProgram(source: searchProgram), let live = LiveProgram(compiled) else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    #expect(await live.waitUntilIdle())
+    let root = try #require(live.model.node)
+    let search = try #require(nodes(withAPI: searchableAPI, in: root).first)
+    guard case .stringBinding(let id, _)? = search.argumentValue(1) else {
+        Issue.record("the search node holds no text binding")
+        return
+    }
+    #expect(live.perform(.type(0, text: "ch"), onControl: id), "the search field could not be typed into")
+    #expect(await live.waitUntilIdle())
+    let filtered = try #require(live.model.node)
+    #expect(nodes(withAPI: -22, in: filtered).count == 1)
+    #expect(live.perform(.press(0)))
+    #expect(await live.waitUntilIdle())
+    let pushed = try #require(live.model.node)
+    #expect(nodes(withAPI: navigationContainerAPI, in: pushed).first?.int(2) == 1)
+    #expect(live.windowTitle.isEmpty)
+    #expect(!live.windowHasToolbar)
+    let output = live.session.takeOutput()
+    #expect(output.hasSuffix("ch: 1\n"), "the search printed \(output)")
+    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+}

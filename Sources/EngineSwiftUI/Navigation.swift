@@ -7,6 +7,8 @@ let navigationTitleAPI = -21
 let navigationLinkAPI = -22
 let toolbarAPI = -23
 let toolbarItemAPI = -24
+let searchableAPI = -25
+let navigationSearchRowHeight: CGFloat = 32
 
 let navigationBarHeight: CGFloat = 38
 let navigationBarMinimumPushedWidth: CGFloat = 80
@@ -17,6 +19,7 @@ struct NavigationBarContent: Equatable {
     var leading: [ViewNode] = []
     var center: [ViewNode] = []
     var trailing: [ViewNode] = []
+    var search: ViewNode?
 
     init(scanning nodes: [ViewNode]) {
         for node in nodes {
@@ -32,6 +35,9 @@ struct NavigationBarContent: Equatable {
             } else {
                 title = title ?? node.view(2)
             }
+        }
+        if node.api == searchableAPI {
+            search = search ?? node
         }
         if node.api == toolbarAPI {
             for item in node.views(1) {
@@ -97,7 +103,7 @@ extension ViewNode {
         switch api {
         case navigationContainerAPI: navigationLevels.map { .views($0.views) }
         case navigationScreenAPI: []
-        case toolbarAPI: [arguments.first ?? nil]
+        case toolbarAPI, searchableAPI: [arguments.first ?? nil]
         case tabViewAPI: [.views(shownTabContent)]
         default: arguments
         }
@@ -146,12 +152,17 @@ struct NavigationBar: View {
     let tokens: RenderContext
 
     var body: some View {
+        let height = navigationBarHeight + (content.search == nil ? 0 : navigationSearchRowHeight)
         Color.clear
-            .frame(minWidth: isPushed ? navigationBarMinimumPushedWidth : 0, minHeight: navigationBarHeight, maxHeight: navigationBarHeight)
+            .frame(minWidth: isPushed ? navigationBarMinimumPushedWidth : 0, minHeight: height, maxHeight: height)
             .overlay(alignment: .top) {
                 VStack(spacing: 0) {
                     titleRow
                         .frame(minWidth: 0, maxWidth: .infinity, minHeight: navigationBarHeight - 1, maxHeight: navigationBarHeight - 1, alignment: .leading)
+                    if let search = content.search {
+                        searchRow(search)
+                            .frame(minWidth: 0, maxWidth: .infinity, minHeight: navigationSearchRowHeight, maxHeight: navigationSearchRowHeight)
+                    }
                     Divider()
                 }
             }
@@ -180,6 +191,22 @@ struct NavigationBar: View {
                 .layoutPriority(1)
         }
         .padding(.horizontal, 8)
+    }
+
+    @ViewBuilder
+    private func searchRow(_ node: ViewNode) -> some View {
+        if let binding = tokens.stringBinding(node, 1), case .stringBinding(let id, _)? = node.argumentValue(1) {
+            let prompt = node.arguments.count > 2 && node.arguments[2] != nil ? renderText(node.view(2), tokens) : Text("Search")
+            let field = HStack(spacing: 4) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField("", text: binding, prompt: prompt)
+                    .textFieldStyle(.roundedBorder)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 8)
+            tokens.decorate(AnyView(field), ControlIdentity(isAction: false, id: id))
+        }
     }
 
     private func items(_ nodes: [ViewNode]) -> some View {

@@ -981,6 +981,11 @@ struct LiveWindowTests {
         try await checkTabSwitchingKeepsState()
     }
 
+    @Test("The search field in the navigation bar filters a list as the user types and leaves the host window alone")
+    func theSearchFieldFiltersAsTheUserTypes() async throws {
+        try await checkSearchFieldFilters()
+    }
+
     @Test("A field cleared in the same batch as typing shows the cleared value")
     func aFieldClearedInTheSameBatchShowsTheClearedValue() async throws {
         try await checkFieldClearedInTheSameBatch()

@@ -392,7 +392,7 @@ struct SpecialView: View {
             tokens.control(AnyView(NavigationLinkView(node: node, tokens: tokens)), node)
         } else if node.api == tabViewAPI {
             TabViewContainer(node: node, tokens: tokens)
-        } else if node.api == toolbarAPI {
+        } else if node.api == toolbarAPI || node.api == searchableAPI {
             renderView(node.view(0), tokens)
         } else if node.api == navigationScreenAPI || node.api == toolbarItemAPI || node.api == tabAPI {
             EmptyView()
