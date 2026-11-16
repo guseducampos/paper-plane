@@ -11,6 +11,8 @@ Reads Apple's `.swiftinterface` files for SwiftUICore, SwiftUI and Charts, and w
 - `writeBridge(_:)`: the code that calls real SwiftUI.
 - `bindingOutputs(interfaces:)`: all of the above, as the files to write.
 
+- **Compile cost of the table:** the API table is written as functions of 40 `append` statements each, not as one array literal. Swift checks an array literal as a single expression: with 920 entries the compiler took 187 seconds and 58 GB of memory for that one file, on every change to `EngineResolve`, and two builds at once filled the disk with swap. As statements it compiles in about 3 seconds.
+
 ## How it works
 
 ```mermaid

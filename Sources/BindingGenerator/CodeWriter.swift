@@ -84,13 +84,15 @@ public func writeAPITable(
         let pairs = versions.keys.sorted().map { "\"\(unescaped($0))\": \(versionLiteral(versions[$0] ?? minimumAPIVersion))" }
         output += "    \"\(type)\": [\(pairs.joined(separator: ", "))],\n"
     }
-    output += "]\n\nlet swiftUIEntries: [ViewAPI] = [\n"
+    output += "]\n"
+    var entryLines: [String] = []
     for (index, entry) in entries.enumerated() {
+        var output = ""
         let parameters = entry.parameters.map { parameter in
             let hasDefault = parameter.defaultText != nil
             return "ViewAPIParameter(label: \(literal(parameter.label)), kind: \(kindCase(parameter.kind)), hasDefault: \(hasDefault), valueType: \(literal(parameter.valueType)), group: \(literal(parameter.group)))"
         }
-        output += "    ViewAPI(id: \(index), owner: \"\(entry.owner)\", name: \"\(entry.name)\", module: \"\(entry.module)\", "
+        output += "ViewAPI(id: \(index), owner: \"\(entry.owner)\", name: \"\(entry.name)\", module: \"\(entry.module)\", "
         output += "isCallable: \(entry.isCallable), isText: \(entry.result == .text), isChartContent: \(entry.result == .chartContent), "
         output += "isDisfavored: \(entry.isDisfavored), parameters: [\(parameters.joined(separator: ", "))]"
         if let valueType = entry.valueType {
@@ -105,11 +107,31 @@ public func writeAPITable(
         if entry.result == .image {
             output += ", isImage: true"
         }
-        output += "),\n"
+        output += ")"
+        entryLines.append(output)
     }
-    output += "]\n"
+    return output + entriesTable(entryLines)
+}
+
+private let entriesPerFunction = 40
+
+private func entriesTable(_ lines: [String]) -> String {
+    let chunks = stride(from: 0, to: lines.count, by: entriesPerFunction).map { Array(lines[$0..<min($0 + entriesPerFunction, lines.count)]) }
+    var output = "\nlet swiftUIEntries: [ViewAPI] = {\n    var entries: [ViewAPI] = []\n    entries.reserveCapacity(\(lines.count))\n"
+    for index in chunks.indices {
+        output += "    appendEntries\(index)(&entries)\n"
+    }
+    output += "    return entries\n}()\n"
+    for (index, chunk) in chunks.enumerated() {
+        output += "\nprivate func appendEntries\(index)(_ entries: inout [ViewAPI]) {\n"
+        for line in chunk {
+            output += "    entries.append(\(line))\n"
+        }
+        output += "}\n"
+    }
     return output
 }
+
 
 private let plottableTypes = ["String", "Int", "Double"]
 
