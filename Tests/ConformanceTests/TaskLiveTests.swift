@@ -80,3 +80,47 @@ func checkTaskModifierFollowsItsView() async throws {
     #expect(live.session.takeOutput() == "started\nstopped\n")
     #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
+
+private let trappingProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var items = [1, 2]
+
+    var body: some View {
+        VStack {
+            Text("Items \\(items.count)")
+            Button("Break") {
+                items.append(items[7])
+            }
+        }
+        .padding()
+        .frame(width: 260, height: 160)
+    }
+}
+"""
+
+@MainActor
+func checkAStoppedProgramShowsItsFailure() async throws {
+    guard case .compiled(let compiled) = compileProgram(source: trappingProgram) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let live = try #require(LiveProgram(compiled, showsNavigationBars: false))
+    _ = await live.waitUntilIdle()
+    let before = live.image()
+    #expect(live.model.failure == nil)
+    #expect(live.perform(.press(0)))
+    let deadline = ContinuousClock.now + .seconds(10)
+    while live.model.failure == nil, ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    let failure = try #require(live.model.failure)
+    #expect(failure == ProgramFailure(reason: .indexOutOfRange, line: 10, column: 30, message: TrapReason.indexOutOfRange.message))
+    try await Task.sleep(for: .milliseconds(50))
+    let after = live.image()
+    #expect(before != nil && after != nil && before != after, "the failure notice was not drawn")
+    #expect(!live.windowHasSheetOrChild)
+    #expect(live.windowTitle.isEmpty)
+    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+}

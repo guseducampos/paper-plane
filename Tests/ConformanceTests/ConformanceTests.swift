@@ -1089,6 +1089,11 @@ struct LiveWindowTests {
         try await checkSelfFeedingCallbacks(fightingFocusProgram)
     }
 
+    @Test("A stopped program shows a failure notice inside its bounds and reports the failure to the host")
+    func aStoppedProgramShowsItsFailure() async throws {
+        try await checkAStoppedProgramShowsItsFailure()
+    }
+
     @Test("A task modifier starts with its view, ticks on the host clock and is cancelled when its view leaves")
     func aTaskModifierFollowsItsView() async throws {
         try await checkTaskModifierFollowsItsView()

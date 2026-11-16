@@ -104,7 +104,7 @@ public indirect enum ValueDescriptor: Sendable, Equatable {
     }
 }
 
-public enum ViewArgumentKind: Sendable, Equatable {
+public enum ViewArgumentKind: Sendable, Hashable {
     case double
     case int
     case bool
@@ -140,13 +140,15 @@ public let pickerViewAPI = -30
 public let splitViewViewAPI = -35
 public let costlyContainerAPIs: Set<Int> = [navigationContainerViewAPI, tabViewViewAPI, pickerViewAPI, splitViewViewAPI]
 
-public struct ViewLayout: Sendable, Equatable {
+public struct ViewLayout: Sendable, Hashable {
     public let api: Int
     public let arguments: [ViewArgumentKind?]
+    public let position: Int32
 
-    public init(api: Int, arguments: [ViewArgumentKind?]) {
+    public init(api: Int, arguments: [ViewArgumentKind?], position: Int32 = 0) {
         self.api = api
         self.arguments = arguments
+        self.position = position
     }
 }
 

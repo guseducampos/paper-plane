@@ -338,6 +338,78 @@ private func trapReason(_ outcome: ViewOutcome) -> String? {
     return nil
 }
 
+@Test func viewTreeTrapsReportTheLineAndColumnOfTheView() throws {
+    let nested = try #require(session("""
+    import SwiftUI
+
+    struct Inner: View {
+        var body: some View {
+            Button("Inner") { }
+        }
+    }
+
+    struct ContentView: View {
+        var body: some View {
+            Button {
+            } label: {
+                Inner()
+            }
+        }
+    }
+    """))
+    guard case .trapped(let trap) = nested.outcome else {
+        Issue.record("expected a trap, got \(nested.outcome)")
+        return
+    }
+    #expect(trap.cause == .nestedButton)
+    #expect(trap.line == 5)
+    #expect(trap.column == 9)
+    #expect(nested.failure == ProgramFailure(reason: .nestedButton, line: 5, column: 9, message: TrapReason.nestedButton.message))
+    #expect(nested.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+
+    let outOfRange = try #require(session("""
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var value = 2_000_000_000
+
+        var body: some View {
+            VStack {
+                Text("Steps")
+                Stepper("Value", value: $value)
+            }
+        }
+    }
+    """))
+    #expect(outOfRange.failure?.reason == .invalidViewArgument)
+    #expect(outOfRange.failure?.line == 9)
+    #expect(outOfRange.failure?.column == 13)
+    #expect(outOfRange.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func aTrapInAnActionIsATypedFailureAndClosingIsNot() throws {
+    let running = try #require(session("""
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var items = [1, 2]
+
+        var body: some View {
+            Button("Break") {
+                print(items[5])
+            }
+        }
+    }
+    """))
+    #expect(running.failure == nil)
+    let id = try #require(actionIDs(running.outcome).first)
+    running.perform(action: id)
+    #expect(running.failure == ProgramFailure(reason: .indexOutOfRange, line: 8, column: 19, message: TrapReason.indexOutOfRange.message))
+    #expect(running.failure?.diagnosticText == "line 8, column 19: index out of range")
+    _ = running.close()
+    #expect(running.failure == nil)
+}
+
 @Test func aRunawayActionStopsAtTheEventLimit() throws {
     let program = """
     import SwiftUI
@@ -744,7 +816,7 @@ func aProjectedWriteAndItsRebuildSurvivePausing(stepQuantum: Int) throws {
 
 @Test(arguments: [
     ("Row(item: $items[index])", 11),
-    ("Toggle(\"Done\", isOn: $items[index].done)", 0),
+    ("Toggle(\"Done\", isOn: $items[index].done)", 20),
 ])
 func aBindingReadPastTheEndTraps(use: String, line: Int) throws {
     let program = """

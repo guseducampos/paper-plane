@@ -30,7 +30,8 @@ public final class LiveProgram {
                 return nil
             },
             transaction: { session.takeTransaction() },
-            liveTasks: { session.liveTaskCount }
+            liveTasks: { session.liveTaskCount },
+            failure: { session.failure }
         )
         session.taskReady = { [weak model] event in model?.deliver(event) }
         session.taskFinished = { [weak model] token in model?.finishTask(token) }

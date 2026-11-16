@@ -110,6 +110,8 @@ public final class Machine {
     private var currentViewPath = 0
     private var nextViewPath = 1
     public private(set) var viewTreeProblem: TrapReason?
+    public private(set) var viewTreeProblemPosition: Int32 = 0
+    private var readingViewPosition: Int32 = 0
     var tasks: [Int: TaskRecord] = [:]
     var nextTaskID = 1
     public internal(set) var currentTask: Int?
@@ -437,19 +439,22 @@ public final class Machine {
         guard reference != nil, viewTreeProblem == nil else { return nil }
         viewNodeCount += 1
         guard depth < maximumViewDepth, viewNodeCount <= maximumViewNodes else {
-            viewTreeProblem = .viewTreeTooLarge
+            setViewTreeProblem(.viewTreeTooLarge)
             return nil
         }
         let storage = storagePointer(reference)
         let layoutIndex = Int(storage.pointee.function)
         guard program.viewLayouts.indices.contains(layoutIndex) else {
-            viewTreeProblem = .invalidViewArgument
+            setViewTreeProblem(.invalidViewArgument)
             return nil
         }
         let layout = program.viewLayouts[layoutIndex]
+        let outerPosition = readingViewPosition
+        if layout.position != 0 { readingViewPosition = layout.position }
+        defer { readingViewPosition = outerPosition }
         let isButton = program.buttonAPIs.contains(layout.api)
         if isButton, isInsideButton {
-            viewTreeProblem = .nestedButton
+            setViewTreeProblem(.nestedButton)
             return nil
         }
         let childIsInsideButton = isButton || isInsideButton
@@ -490,7 +495,7 @@ public final class Machine {
     @inline(never)
     private func enterCostlyContainer() -> Bool {
         guard costlyContainerNesting < maximumCostlyContainerNesting else {
-            viewTreeProblem = .containersNestedTooDeeply
+            setViewTreeProblem(.containersNestedTooDeeply)
             return false
         }
         costlyContainerNesting += 1
@@ -558,8 +563,13 @@ public final class Machine {
         }
     }
 
-    private func viewTreeFailure(_ reason: TrapReason) -> ViewArgument? {
+    private func setViewTreeProblem(_ reason: TrapReason) {
         viewTreeProblem = reason
+        viewTreeProblemPosition = readingViewPosition
+    }
+
+    private func viewTreeFailure(_ reason: TrapReason) -> ViewArgument? {
+        setViewTreeProblem(reason)
         return nil
     }
 
@@ -596,7 +606,7 @@ public final class Machine {
 
     private func enterIdentity(_ step: Int) -> Bool {
         guard identityCount < maximumIdentityLevels else {
-            viewTreeProblem = .viewTreeTooLarge
+            setViewTreeProblem(.viewTreeTooLarge)
             return false
         }
         let parent = identityCount > 0 ? identityPath[identityCount - 1] : identitySeed

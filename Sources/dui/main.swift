@@ -25,18 +25,31 @@ func readSource(_ path: String) -> String? {
 
 func run(_ path: String) -> Int32 {
     guard let source = readSource(path) else { return 2 }
+    if case .compiled(let compiled) = compileProgram(source: source), compiled.hasRootView {
+        return runView(compiled, path: path)
+    }
     let result = runProgram(source: source)
     print(result.output, terminator: "")
     switch result.outcome {
     case .completed:
         return 0
     case .trapped(let trap):
-        printError("\(path):\(trap.line): trap: \(trap.reason)")
+        printError("\(path):\(trap.line):\(trap.column): trap: \(trap.reason)")
         return 1
     case .rejected(let diagnostics):
         report(diagnostics, file: path)
         return 1
     }
+}
+
+func runView(_ compiled: CompiledProgram, path: String) -> Int32 {
+    let session = ProgramSession(compiled)
+    print(session.takeOutput(), terminator: "")
+    let failure = session.failure
+    _ = session.close()
+    guard let failure else { return 0 }
+    printError("\(path):\(failure.line):\(failure.column): trap: \(failure.message)")
+    return 1
 }
 
 func check(_ path: String) -> Int32 {

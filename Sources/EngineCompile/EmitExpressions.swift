@@ -408,6 +408,7 @@ extension FunctionEmitter {
     }
 
     private func emitView(api: Int, _ arguments: [Expr?], into target: Int) {
+        let viewPosition = currentPosition
         let kinds = arguments.map { argument in argument.map { viewArgumentKind(of: $0.type) } }
         let size = arguments.compactMap { $0 }.reduce(Layout.empty) { $0 + layout(of: $1) }
         let base = allocate(size)
@@ -420,7 +421,7 @@ extension FunctionEmitter {
             emitRangeCheck(lower: base.raw, upper: base.raw + 1, isDouble: resolved(lower.type) == .double)
         }
         emitOp(.makeView, target, base.raw, base.ref)
-        emitOp(.extended, module.viewLayout(api: api, arguments: kinds))
+        emitOp(.extended, module.viewLayout(api: api, arguments: kinds, position: viewPosition))
     }
 
     private func viewArgumentKind(of type: TypeRef) -> ViewArgumentKind {

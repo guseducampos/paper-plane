@@ -184,6 +184,7 @@ struct TaskSessionTests {
         await harness.cancel(token: tokens[0])
         #expect(harness.session.takeOutput() == "stopped at 4\n")
         #expect(harness.finishedTokens == tokens)
+        #expect(harness.session.failure == nil)
         #expect(harness.session.liveTaskCount == 0)
         #expect(harness.clock.scheduledCount == 0)
         #expect(harness.session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
@@ -316,6 +317,8 @@ struct TaskSessionTests {
         """, eventSteps: 200_000))
         await harness.startViewTasks()
         #expect(harness.trapReason == TrapReason.stepLimitExceeded.message)
+        #expect(harness.session.failure?.reason == .stepLimitExceeded)
+        #expect(harness.session.failure?.line == 9)
         #expect(harness.finishedTokens == [1])
         #expect(harness.session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }

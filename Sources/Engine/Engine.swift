@@ -1,4 +1,5 @@
 import EngineBytecode
+import EngineDiagnostics
 import EngineCompile
 import Foundation
 import EngineParse
@@ -13,10 +14,29 @@ import EngineVM
 @_exported import struct EngineVM.ViewNode
 @_exported import enum EngineVM.ViewArgument
 @_exported import enum EngineVM.ProgramEvent
+@_exported import struct EngineVM.ProgramFailure
+@_exported import enum EngineBytecode.TrapReason
 
-public struct RuntimeTrap: Sendable {
+public struct RuntimeTrap: Sendable, Equatable {
     public let reason: String
     public let line: Int
+    public let column: Int
+    public let cause: TrapReason?
+
+    init(reason: String, line: Int, column: Int = 0, cause: TrapReason? = nil) {
+        self.reason = reason
+        self.line = line
+        self.column = column
+        self.cause = cause
+    }
+
+    init(_ cause: TrapReason, at position: SourcePosition) {
+        self.init(reason: cause.message, line: position.line, column: position.column, cause: cause)
+    }
+
+    public var failure: ProgramFailure? {
+        cause.map { ProgramFailure(reason: $0, line: line, column: column, message: reason) }
+    }
 }
 
 public enum RunOutcome: Sendable {
@@ -111,8 +131,7 @@ public func execute(_ compiled: CompiledProgram, limits: ResourceLimits = Resour
         RunResult(output: machine.takeOutput(), outcome: outcome)
     }
     func trapped(_ trap: MachineTrap) -> RunResult {
-        let position = compiled.map.position(atUTF8Offset: trap.position)
-        return finished(.trapped(RuntimeTrap(reason: trap.reason.message, line: position.line)))
+        return finished(.trapped(RuntimeTrap(trap.reason, at: compiled.map.position(atUTF8Offset: trap.position))))
     }
     while true {
         switch machine.run(stepQuantum: stepQuantum) {
@@ -288,8 +307,12 @@ public final class ProgramSession {
     }
 
     private func runtimeTrap(_ trap: MachineTrap) -> RuntimeTrap {
-        let position = map.position(atUTF8Offset: trap.position)
-        return RuntimeTrap(reason: trap.reason.message, line: position.line)
+        RuntimeTrap(trap.reason, at: map.position(atUTF8Offset: trap.position))
+    }
+
+    public var failure: ProgramFailure? {
+        guard case .trapped(let trap) = outcome else { return nil }
+        return trap.failure
     }
 
     @MainActor
@@ -363,7 +386,7 @@ public final class ProgramSession {
                 case .ignored:
                     continue
                 case .exceededMemory:
-                    return stop(RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0))
+                    return stop(RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0, cause: .memoryLimitExceeded))
                 case .trapped(let trap):
                     return stop(runtimeTrap(trap))
                 case .written:
@@ -426,7 +449,7 @@ public final class ProgramSession {
                 let sleep = machine.pendingSleep
                 guard machine.suspendCurrentTask() else {
                     finishTask(task)
-                    return RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0)
+                    return RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0, cause: .memoryLimitExceeded)
                 }
                 if machine.isTaskCancelled(task), machine.beginTask(task, allowingSteps: eventSteps) {
                     continue
@@ -545,7 +568,7 @@ public final class ProgramSession {
         } else if let view = machine.takeViewResult(), machine.viewTreeProblem == nil {
             outcome = .rendered(view)
         } else if let problem = machine.viewTreeProblem {
-            outcome = .trapped(RuntimeTrap(reason: problem.message, line: 0))
+            outcome = .trapped(RuntimeTrap(problem, at: map.position(atUTF8Offset: machine.viewTreeProblemPosition)))
         } else {
             outcome = .noRootView
         }
@@ -570,7 +593,7 @@ public final class ProgramSession {
         case .ignored:
             return outcome
         case .exceededMemory:
-            outcome = .trapped(RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0))
+            outcome = .trapped(RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0, cause: .memoryLimitExceeded))
         case .trapped(let trap):
             outcome = .trapped(runtimeTrap(trap))
         case .written:

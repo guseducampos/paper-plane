@@ -11,6 +11,7 @@ swift build -c release
 .build/release/dui bench Benchmarks/ui-long-action.swift
 .build/release/dui bench Benchmarks/ui-dashboard.swift
 .build/release/dui bench Benchmarks/ui-settings-form.swift
+.build/release/dui bench Benchmarks/ui-editable-rows.swift
 ```
 
 After the compile median, `bench` prints the medians of its three stages in milliseconds: parse, which is SwiftSyntax plus the engine's depth and bracket checks, resolve, and emit, which lowers to bytecode. They add up to a little less than the compile median, because each compile runs on its own thread with a large stack. On the 500-line program parse is about half, resolve about 40% and emit under 10%.
@@ -39,6 +40,8 @@ Run each command five times and take the middle result, because one run is not r
 | `ui-dashboard.swift`, UI | The same in a window | 32.0 ms, 27.4 ms, 22.3 ms | 50% | 16 ms stall |
 | `ui-settings-form.swift` | A long settings form: 40 rows with a toggle that reveals a text field, a `switch` over the plan, `if let` | 0.86 ms compile, 0.23 ms view, 0.19 ms rebuild | 15% | 10 ms compile, 16 ms |
 | `ui-settings-form.swift`, UI | The same in a window | 10.5 ms, 10.3 ms, 6.8 ms | 50% | 16 ms stall |
+| `ui-editable-rows.swift` | 200 rows of a `ForEach($chores)` with toggles, `onDelete` and `onMove`, under a button that inserts a row | 0.51 ms compile, 0.67 ms view, 0.60 ms rebuild | 15% | 16 ms |
+| `ui-editable-rows.swift`, UI | The same in a window | 48.3 ms, 83.3 ms, 83.8 ms | 50% | 16 ms stall |
 | `ui-long-action.swift`, UI | A button whose action runs 3 million loop steps, sliced so the window stays responsive | 1.8 ms, 52 ms, 10 ms | 50% | 16 ms stall |
 
 The two realistic screens show what a typical screen costs, while `view-tree.swift` is a stress test of a tree far larger than a real screen. Their first button cycles a period or plan, so every press that `bench` times changes the screen. Copies of both are interactive conformance programs, which check that the `swiftc` build clicks the same controls. Every baseline is the middle of five runs. UI numbers move more than engine numbers, because SwiftUI, the window server and other apps share the work, so their threshold is wider. `view-tree.swift` gained a counter button at the top, so its press changes state; its view baseline stayed within noise of 3.04 ms. `bench` waits 500 ms after closing each first-frame window, because closing a large tree frees SwiftUI state on the next run-loop turn, and that teardown counted as a 1.6 to 3 s stall in the first press. A result past its threshold is a suspected slowdown. Under heavy machine load, confirm it by building the old commit and alternating runs of both binaries, because load can move a number further than the threshold. When a round makes a real change to a number, update the baseline in the same commit and say why it moved.
@@ -54,3 +57,7 @@ Starting a button action's batch with `Task.immediate`, so a quick action finish
 Slicing diagnostic text out of the source, where SwiftSyntax's `trimmedDescription` rebuilt each node, and checking tree depth on the raw tree took `compile-500-lines.swift` from 3.64 to 2.89 ms, `ui-dashboard.swift` from 1.90 to 1.54 ms and `ui-settings-form.swift` from 1.15 to 0.86 ms.
 
 When this machine is busy, compare on another quiet Mac by building both commits there and alternating them. On an M4 Pro, giving actions stable ids moved `view-tree.swift` from 1.56 to 1.93 ms to build and from 1.48 to 1.80 ms to rebuild, while the VM and compile benchmarks stayed within 2%.
+
+Keying list editing marks by row id, so a stale edit always names the row it meant, adds a second `ForEach` of mark nodes to an editable list. On `ui-editable-rows.swift`, added in that round, the middle of five `dui bench` runs alternated with the previous binary moved the view from 0.52 to 0.67 ms and the rebuild from 0.45 to 0.60 ms; press to frame stayed at 83 ms, because SwiftUI's update dominates.
+
+Errors, tasks and failure positions, in the same round, left the other engine numbers within noise, as the middle of five runs alternated with the previous binary: VM 1905 to 1910 ms, compile-500-lines 3.11 to 3.18 ms, view-tree 2.73 to 2.79 ms view and 2.51 to 2.61 ms rebuild. The `suspend` case in the dispatch loop measured 1924 to 1963 ms on the VM benchmark in one session and 1905 to 1910 ms in a later one, so it is within the machine's noise.

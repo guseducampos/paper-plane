@@ -177,3 +177,21 @@ public enum BatchTransaction: Sendable, Equatable {
     case plain
     case animation(ViewNode?)
 }
+
+public struct ProgramFailure: Sendable, Equatable {
+    public let reason: TrapReason
+    public let line: Int
+    public let column: Int
+    public let message: String
+
+    public init(reason: TrapReason, line: Int, column: Int, message: String) {
+        self.reason = reason
+        self.line = line
+        self.column = column
+        self.message = message
+    }
+
+    public var diagnosticText: String {
+        line > 0 ? "line \(line), column \(column): \(message)" : message
+    }
+}

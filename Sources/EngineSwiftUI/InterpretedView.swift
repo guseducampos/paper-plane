@@ -215,10 +215,12 @@ public struct InterpretedView: View {
 public final class ProgramModel: ObservableObject {
     @Published public private(set) var node: ViewNode?
     @Published public private(set) var epoch = 0
+    @Published public private(set) var failure: ProgramFailure?
     public private(set) var isIdle = true
     private let handleEvents: @MainActor ([ProgramEvent]) async -> ViewNode?
     private let takeTransaction: @MainActor () -> BatchTransaction
     private let countLiveTasks: @MainActor () -> Int
+    private let readFailure: @MainActor () -> ProgramFailure?
     private var taskContinuations: [Int: CheckedContinuation<Void, Never>] = [:]
     private var nextTaskToken = 0
     private var pendingEvents: [ProgramEvent] = []
@@ -230,12 +232,22 @@ public final class ProgramModel: ObservableObject {
         node: ViewNode?,
         handle: @escaping @MainActor ([ProgramEvent]) async -> ViewNode?,
         transaction: @escaping @MainActor () -> BatchTransaction = { .plain },
-        liveTasks: @escaping @MainActor () -> Int = { 0 }
+        liveTasks: @escaping @MainActor () -> Int = { 0 },
+        failure: @escaping @MainActor () -> ProgramFailure? = { nil }
     ) {
         self.node = node
         handleEvents = handle
         takeTransaction = transaction
         countLiveTasks = liveTasks
+        readFailure = failure
+        self.failure = failure()
+    }
+
+    private func refreshFailure() {
+        let current = readFailure()
+        if current != failure {
+            failure = current
+        }
     }
 
     public var hasLiveTasks: Bool {
@@ -380,9 +392,16 @@ public final class ProgramModel: ObservableObject {
             if settled.contains(where: { isStale($0.key, written: $0.value.value, before: previous) }) {
                 epoch += 1
             }
+            refreshFailure()
         }
         isIdle = true
     }
+}
+
+public enum FailureNotice {
+    case standard
+    case hidden
+    case custom(@MainActor (ProgramFailure) -> AnyView)
 }
 
 public struct ProgramView: View {
@@ -390,38 +409,92 @@ public struct ProgramView: View {
     private let tokens: DesignTokens
     private let decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
     private let showsNavigationBars: Bool
+    private let failureNotice: FailureNotice
 
     public init(
         model: ProgramModel,
         tokens: DesignTokens = DesignTokens(),
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil,
-        showsNavigationBars: Bool = true
+        showsNavigationBars: Bool = true,
+        failureNotice: FailureNotice = .standard
     ) {
         self.model = model
         self.tokens = tokens
         self.decorateControl = decorateControl
         self.showsNavigationBars = showsNavigationBars
+        self.failureNotice = failureNotice
     }
 
     public var body: some View {
+        programContent.overlay(alignment: .bottom) {
+            if let failure = model.failure {
+                notice(for: failure)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var programContent: some View {
         if let node = model.node {
             InterpretedView(
-                node: node,
-                owner: model,
-                epoch: model.epoch,
-                tokens: tokens,
-                perform: { model.perform($0) },
-                performInOrder: { model.perform(contentsOf: $0) },
-                performUnattended: { model.performUnattended($0) },
-                write: { model.write($0, $1) },
-                writeThenPerform: { model.write($0, $1, thenPerforming: $2) },
-                pendingValue: { model.pendingValue($0) },
+                    node: node,
+                    owner: model,
+                    epoch: model.epoch,
+                    tokens: tokens,
+                    perform: { model.perform($0) },
+                    performInOrder: { model.perform(contentsOf: $0) },
+                    performUnattended: { model.performUnattended($0) },
+                    write: { model.write($0, $1) },
+                    writeThenPerform: { model.write($0, $1, thenPerforming: $2) },
+                    pendingValue: { model.pendingValue($0) },
                 startTask: { await model.runTask($0) },
                 decorateControl: decorateControl,
                 showsNavigationBars: showsNavigationBars
             )
         }
     }
+
+    @ViewBuilder
+    private func notice(for failure: ProgramFailure) -> some View {
+        switch failureNotice {
+        case .standard: StoppedProgramNotice(failure: failure)
+        case .hidden: EmptyView()
+        case .custom(let make): make(failure)
+        }
+    }
+}
+
+let maximumNoticeCharacters = 160
+
+struct StoppedProgramNotice: View {
+    let failure: ProgramFailure
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "exclamationmark.octagon.fill")
+                .foregroundStyle(.white)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: "The program stopped")
+                    .font(.system(size: 12, weight: .semibold))
+                Text(verbatim: noticeText(failure))
+                    .font(.system(size: 11))
+                    .lineLimit(3)
+            }
+            .foregroundStyle(.white)
+            Spacer(minLength: 0)
+        }
+        .padding(8)
+        .background(Color(red: 0.62, green: 0.1, blue: 0.1), in: RoundedRectangle(cornerRadius: 6))
+        .padding(8)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("program-failure-notice")
+    }
+}
+
+func noticeText(_ failure: ProgramFailure) -> String {
+    let text = failure.diagnosticText
+    guard text.count > maximumNoticeCharacters else { return text }
+    return String(text.prefix(maximumNoticeCharacters - 1)) + "…"
 }
 
 public struct SandboxedContent<Content: View>: View {

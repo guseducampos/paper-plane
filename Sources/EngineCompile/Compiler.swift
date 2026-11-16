@@ -29,6 +29,7 @@ final class ModuleCompiler {
     private var globalAccessIndices: [ObjectIdentifier: Int] = [:]
     private var globalLayout = Layout.empty
     private var emittedExpressions = 0
+    private var viewLayoutIndices: [ViewLayout: Int] = [:]
 
     private(set) var rawConstants: [Int] = []
     private(set) var strings: [String] = []
@@ -184,10 +185,11 @@ final class ModuleCompiler {
         return captureLayouts.count - 1
     }
 
-    func viewLayout(api: Int, arguments: [ViewArgumentKind?]) -> Int {
-        let layout = ViewLayout(api: api, arguments: arguments)
-        if let existing = viewLayouts.firstIndex(of: layout) { return existing }
+    func viewLayout(api: Int, arguments: [ViewArgumentKind?], position: Int32 = 0) -> Int {
+        let layout = ViewLayout(api: api, arguments: arguments, position: position)
+        if let existing = viewLayoutIndices[layout] { return existing }
         viewLayouts.append(layout)
+        viewLayoutIndices[layout] = viewLayouts.count - 1
         return viewLayouts.count - 1
     }
 
