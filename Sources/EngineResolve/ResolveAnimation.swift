@@ -40,3 +40,24 @@ extension Resolver {
         return Expr(.view(api: staticValueAPI, arguments: [literal]), type: .swiftUIValue(animationTypeName), position: at)
     }
 }
+
+extension Resolver {
+    func identifiedView(receiver: Expr, call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
+        guard call.trailingClosure == nil, call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil else {
+            throw failure(.unsupportedMember, at: at, item: "arguments of id", alternative: "write .id(value) with one value")
+        }
+        let firstVariable = solver.variableCount
+        let value = try expression(argument.expression)
+        if solver.isLiteralVariable(value.type) {
+            solver.applyLiteralDefaults(from: firstVariable)
+        }
+        guard identityKind(of: value.type) != nil else {
+            if solver.isPoisoned(value.type) { throw ResolveAbort() }
+            throw failure(.unsupportedType, at: position(of: argument.expression), item: "id of type \(solver.describe(value.type))", alternative: "use an id of type \(supportedIdentityTypes)")
+        }
+        let element = Variable(name: "", isMutable: false, type: value.type, owner: currentFunction)
+        let source = ForEachSource.array(Expr(.arrayLiteral([value]), type: .array(value.type), position: at))
+        let key = try rowKey(Expr(.variable(element), type: value.type, position: at), owner: "id", at: at)
+        return Expr(.forEachViews(element: element, source: source, id: key, body: [receiver]), type: .view, position: at)
+    }
+}

@@ -144,6 +144,7 @@ private func argumentExpression(
     case .doubleBinding: accessor = "tokens.doubleBinding(node, \(index))"
     case .intRange: accessor = "node.intRange(\(index))"
     case .doubleRange: accessor = "node.doubleRange(\(index))"
+    case .axis: accessor = "node.axis(\(index))"
     case .viewBuilder: return "{ ChildViews(nodes: node.views(\(index)), tokens: tokens) }"
     case .viewValue: return "renderView(node.view(\(index)), tokens)"
     case .valueArray:
@@ -273,6 +274,7 @@ private func zeroValue(_ kind: ParameterKind) -> String {
     case .valueArray: "[]"
     case .intRange: "0...1"
     case .doubleRange: "0.0...1.0"
+    case .axis: "(x: 0, y: 0, z: 1)"
     default: "0"
     }
 }

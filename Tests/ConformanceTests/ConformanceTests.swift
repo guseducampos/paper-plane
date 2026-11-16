@@ -1080,6 +1080,14 @@ private struct SweepLabels {
     var gridItem: ViewNode? = nil
 }
 
+private func axis(_ x: ViewArgument, _ y: ViewArgument, _ z: ViewArgument) -> ViewArgument {
+    .view(ViewNode(api: -18, arguments: [x, y, z]))
+}
+
+private let extremeAxes: [ViewArgument] = extremeNumbers.flatMap { number in
+    [axis(number, .double(0), .double(0)), axis(.double(1), number, number)]
+} + [axis(.double(0), .double(0), .double(0))]
+
 private func plotted(_ value: ViewArgument) -> ViewArgument {
     .view(ViewNode(api: -6, arguments: [.int(0), .string("a"), value]))
 }
@@ -1098,6 +1106,7 @@ private func argument(for parameter: APIParameter, label: SweepLabels, style: Sw
     case .doubleBinding: .doubleBinding(0, 1)
     case .intRange: closedRange(.int(0), .int(2))
     case .doubleRange: closedRange(.double(0), .double(2))
+    case .axis: axis(.double(0), .double(1), .double(0))
     case .string, .localizedKey, .localizedResource: .string("a")
     case .viewBuilder: .views([label.view])
     case .chartBuilder: .views([label.mark])
@@ -1238,6 +1247,7 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
             case .doubleBinding: values = extremeNumbers.compactMap { if case .double(let number) = $0 { .doubleBinding(0, number) } else { nil } }
             case .intBinding: values = extremeIntegers.compactMap { if case .int(let number) = $0 { .intBinding(0, number) } else { nil } }
             case .doubleRange: values = extremeDoubleRanges
+            case .axis: values = extremeAxes
             case .intRange: values = extremeIntegerRanges
             case .value:
                 let names = reader.values[parameter.valueType ?? ""] ?? []

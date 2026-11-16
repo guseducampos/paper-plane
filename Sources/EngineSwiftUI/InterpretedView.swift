@@ -426,10 +426,19 @@ private let textPartAPI = -12
 private let changeObserverAPI = -15
 private let focusSiteAPI = -16
 private let animationObserverAPI = -17
+private let axisAPI = -18
 
 extension ViewNode {
     func cgFloat(_ index: Int) -> CGFloat? {
         double(index).map { CGFloat($0) }
+    }
+
+    func axis(_ index: Int) -> (x: CGFloat, y: CGFloat, z: CGFloat)? {
+        guard case .view(let node)? = argumentValue(index), node.api == axisAPI,
+              let x = node.cgFloat(0), let y = node.cgFloat(1), let z = node.cgFloat(2) else {
+            return nil
+        }
+        return (x, y, z)
     }
 
     @MainActor

@@ -30,6 +30,7 @@ extension Resolver {
             return isValueExpressionShape(syntax) ? .valueExpression(syntax) : .unbridged
         }
         if let closure = syntax.as(ClosureExprSyntax.self) { return .closure(closure) }
+        if let tuple = syntax.as(TupleExprSyntax.self), tuple.elements.count == axisLabels.count { return .axisTuple(tuple) }
         if takesColors, syntax.is(ArrayExprSyntax.self) { return .arrayLiteral(syntax) }
         if isColorGradient(syntax) { return .valueExpression(syntax) }
         if let member = syntax.as(MemberAccessExprSyntax.self), isInfinity(member) { return .unboundedNumber }
@@ -238,6 +239,10 @@ extension Resolver {
             return try plottableArgument(label: label, value: value, at: at)
         case .closedRange(let syntax):
             return try closedRangeNode(syntax, of: kind == .intRange ? .int : .double)
+        case .axisTuple(let tuple) where kind == .axis:
+            return try axisNode(tuple, at: at)
+        case .axisTuple(let tuple):
+            throw failure(.unsupportedType, at: position(of: tuple), item: "tuple \(text(of: tuple)) as a view argument", alternative: "pass a tuple only to rotation3DEffect's axis:")
         case .constantBinding(let syntax):
             guard let wrapped = boundValueType(kind) else {
                 throw failure(.unsupportedMember, at: at, item: "binding \(text(of: syntax)) for a parameter that takes no binding")
@@ -259,6 +264,19 @@ extension Resolver {
             }
             return value
         }
+    }
+
+    private func axisNode(_ tuple: TupleExprSyntax, at: Int32) throws -> Expr {
+        let labels = tuple.elements.map { $0.label?.text }
+        guard labels == axisLabels || labels.allSatisfy({ $0 == nil }) else {
+            throw failure(.typeMismatch, at: position(of: tuple), item: "tuple \(text(of: tuple)) for an axis of (x:, y:, z:)", alternative: "write (x: 0, y: 1, z: 0)")
+        }
+        let number = ViewAPIParameter(label: nil, kind: .cgFloat, hasDefault: false, valueType: nil, group: nil)
+        let parts = try tuple.elements.map { element in
+            let value = try classify(element.expression, hasLocalizedOverload: false, takesRange: false)
+            return try viewArgument(ViewCallArgument(label: nil, syntax: element.expression, value: value), parameter: number, at: position(of: element.expression))
+        }
+        return Expr(.view(api: axisAPI, arguments: parts), type: .view, position: at)
     }
 
     private func valueIndexExpression(_ value: ViewCallValue, parameter: ViewAPIParameter, at: Int32) throws -> Expr {
@@ -405,6 +423,9 @@ private let textPartAPI = -12
 
 let maximumViewNumber = 1e9
 
+private let axisLabels: [String?] = ["x", "y", "z"]
+private let axisAPI = -18
+
 enum ViewCallValue {
     case stringLiteral
     case interpolatedLiteral
@@ -424,6 +445,7 @@ enum ViewCallValue {
     case stringLiteralChoice(ExprSyntax)
     case viewExpression(ExprSyntax)
     case arrayLiteral(ExprSyntax)
+    case axisTuple(TupleExprSyntax)
     case unbridged
 }
 

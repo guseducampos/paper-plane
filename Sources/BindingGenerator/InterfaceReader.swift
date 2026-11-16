@@ -26,6 +26,7 @@ public enum ParameterKind: String, Sendable {
     case insettableShape
     case viewValue
     case valueArray
+    case axis
     case unsupportedConcrete
     case unsupportedGeneric
     case unsupportedRange
@@ -463,6 +464,7 @@ private func kind(of type: String, attributes: String, context: GenericContext) 
     case "Binding<Double>": return (.doubleBinding, false)
     case "ClosedRange<Int>": return (.intRange, false)
     case "ClosedRange<Double>": return (.doubleRange, false)
+    case "(x: CGFloat, y: CGFloat, z: CGFloat)": return (.axis, false)
     default: return (.unsupportedConcrete, false)
     }
 }

@@ -130,6 +130,7 @@ extension Resolver {
         case (.int, .resolved(let value)):
             return solver.shallow(value.type) == .int || solver.isIntegerLiteralVariable(value.type) ? 2 : nil
         case (.bool, .resolved(let value)): return solver.shallow(value.type) == .bool ? 2 : nil
+        case (.axis, .axisTuple): return 2
         case (.intRange, .closedRange(let syntax)): return probeRange(syntax, of: .int) ? 2 : nil
         case (.doubleRange, .closedRange(let syntax)): return probeRange(syntax, of: .double) ? 2 : nil
         case (.intBinding, .resolved(let value)): return isBinding(value, of: .int) ? 2 : nil

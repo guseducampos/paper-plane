@@ -4690,5 +4690,23 @@
     "code": "wrongArguments",
     "line": 8,
     "swiftcAccepts": true
+  },
+  {
+    "file": "id-of-a-struct.swift",
+    "code": "unsupportedType",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "rotation-3d-axis-with-other-labels.swift",
+    "code": "typeMismatch",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "rotation-3d-axis-stored-in-a-variable.swift",
+    "code": "unsupportedType",
+    "line": 4,
+    "swiftcAccepts": false
   }
 ]

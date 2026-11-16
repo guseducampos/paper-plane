@@ -844,5 +844,16 @@
       0,
       1
     ]
+  },
+  {
+    "file": "rotation-3d-and-id-reset.swift",
+    "steps": [
+      0,
+      0,
+      1,
+      3,
+      4,
+      2
+    ]
   }
 ]

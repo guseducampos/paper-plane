@@ -116,6 +116,9 @@ extension Resolver {
         let isOwnMember = base.concreteType
             .flatMap { $0.hasPrefix(childViewTypePrefix) ? structNamed(String($0.dropFirst(childViewTypePrefix.count))) : nil }
             .map { hasMember(name, on: .structure($0)) } == true
+        if name == "id", !isOwnMember {
+            return (try identifiedView(receiver: base.expression, call: call, at: at), nil)
+        }
         let shapeCandidates = shapeMemberCandidates(name, receiver: base.concreteType)
         if !shapeCandidates.isEmpty {
             let values = try viewArguments(call, candidates: shapeCandidates)

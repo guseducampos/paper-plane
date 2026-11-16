@@ -24,6 +24,7 @@ enum ViewParameterKind {
     case insettableShape
     case viewValue
     case valueArray
+    case axis
     case unsupportedConcrete
     case unsupportedGeneric
     case unsupportedRange
