@@ -4534,5 +4534,17 @@
     "code": "unsupportedMember",
     "line": 8,
     "swiftcAccepts": true
+  },
+  {
+    "file": "equatable-struct-holding-a-grid-item.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "title-literal-typed-through-a-generic-call.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

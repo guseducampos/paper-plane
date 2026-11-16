@@ -174,6 +174,7 @@ Expression depth 128, view expression depth 128, type depth 32, and 1024 element
 - `ResolveBindings.swift`: projections through `$name`, `.constant`, the diagnostics for unsupported binding forms, and the pass that rejects bindings used as values.
 - `ResolveViewBuilders.swift`: view builder bodies, `if` and `switch` branches, declarations in builders, child views and `ForEach`.
 - `ResolveViewCalls.swift`: view expressions, modifiers, shapes, view arguments, the lowered view call and chart content.
+- `ResolveStyleValues.swift`: gradients and other styles that are not a `Color`.
 - `ResolveViewEvents.swift`: `onChange(of:)` lowered to a change observer.
 - `ResolveViewOverloads.swift`: scoring and selecting among the generated API overloads, and style unification.
 - `ResolveViewArguments.swift`: classifying and lowering view arguments, ranges, value choices, localized strings and interpolation.

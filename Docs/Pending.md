@@ -81,6 +81,8 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 ## Valid Swift still refused
 
+- An `Equatable` or `Hashable` struct that stores a SwiftUI value other than `Color`, `Font` or `Angle`, such as `Alignment` or `Edge`, because the generated table does not say which value types are `Equatable`. A string literal passed to `Array(repeating:count:)`, `Optional`, `max` or `min` inside a title, which Swift may type as a `LocalizedStringKey`.
+- When two supported overloads tie, as for `Stepper("S", value: .constant(-7))`, the diagnostic blames an unsupported overload.
 - A `Substring` as a view argument, such as `Text(name.prefix(4))`, which Swift passes to a `StringProtocol` parameter; wrap it in `String(...)`. `prefix`, `suffix`, `dropFirst` and `dropLast` on a range, which give a `Range` or a `Slice` in Swift.
 - A `private` or `fileprivate` `==` or `!=` in a type, which Swift uses only where it is visible, and `==` declared in an enum without payloads.
 - `.constant` with an integer expression that is not a bare literal, such as `Stepper("S", value: .constant(-7))`, which ties between the `Int` and `Double` entries.

@@ -361,7 +361,7 @@ extension Resolver {
         case .int, .double, .bool, .string, .uuid:
             return true
         case .swiftUIValue(let name):
-            return !hashable || hashableSwiftUIValues.contains(name)
+            return hashableSwiftUIValues.contains(name)
         case .array(let element), .optional(let element):
             return isEquatableStorage(element, hashable: hashable)
         case .enumeration(let enumeration):

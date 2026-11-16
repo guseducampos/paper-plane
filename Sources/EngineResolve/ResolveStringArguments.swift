@@ -3,6 +3,8 @@ import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
 
+private let genericLibraryCalls: Set<String> = ["Array", "Optional", "max", "min"]
+
 extension Resolver {
     func isStringLiteralChoice(_ syntax: ExprSyntax) throws -> Bool {
         let inner = withoutParentheses(syntax)
@@ -32,6 +34,11 @@ extension Resolver {
         if let call = node.as(FunctionCallExprSyntax.self), let closure = call.calledExpression.as(ClosureExprSyntax.self),
            let literal = firstStringLiteral(in: Syntax(closure)) {
             return literal
+        }
+        if let call = node.as(FunctionCallExprSyntax.self), let callee = call.calledExpression.as(DeclReferenceExprSyntax.self),
+           genericLibraryCalls.contains(callee.baseName.text),
+           let argument = call.arguments.first(where: { withoutParentheses($0.expression).is(StringLiteralExprSyntax.self) }) {
+            return argument.expression
         }
         if let array = node.as(ArrayExprSyntax.self),
            let element = array.elements.first(where: { withoutParentheses($0.expression).is(StringLiteralExprSyntax.self) }) {

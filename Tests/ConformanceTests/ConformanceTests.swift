@@ -684,6 +684,11 @@ private func sampledValues(_ names: [String]) -> [ViewArgument] {
     return Array(Set([0, last / 2, last])).sorted().map { .int($0) }
 }
 
+private func optionSets(of names: [String]) -> [ViewArgument] {
+    let members = names.indices.map { ViewNode(api: -11, arguments: [.int($0)]) }
+    return [.view(ViewNode(api: -14, arguments: [.views([])])), .view(ViewNode(api: -14, arguments: [.views(members)]))]
+}
+
 private func nested(_ name: String, _ depth: Int) -> String {
     String(repeating: "\(name) { ", count: depth) + "Text(\"deep\")" + String(repeating: " }", count: depth)
 }
@@ -1051,6 +1056,7 @@ private struct SweepLabels {
     var chart: ViewNode? = nil
     var shape: ViewNode? = nil
     var image: ViewNode? = nil
+    var gridItem: ViewNode? = nil
 }
 
 private func plotted(_ value: ViewArgument) -> ViewArgument {
@@ -1077,6 +1083,7 @@ private func argument(for parameter: APIParameter, label: SweepLabels, style: Sw
     case .plottable: plotted(.double(1))
     case .shape, .insettableShape: label.shape.map { .view($0) }
     case .viewValue: .view(label.view)
+    case .valueArray where parameter.valueType == "GridItem": label.gridItem.map { .views([$0, $0]) }
     case .valueArray: .views([ViewNode(api: -11, arguments: [.int(1)]), ViewNode(api: -11, arguments: [.int(2)])])
     case .unsupportedConcrete, .unsupportedGeneric, .unsupportedBuilder, .unsupportedRange: nil
     }
@@ -1154,7 +1161,8 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
         mark: point,
         chart: wrapped(point, in: chartIndex),
         shape: ViewNode(api: circleIndex, arguments: []),
-        image: symbol
+        image: symbol,
+        gridItem: entries.firstIndex { $0.owner == "GridItem" && $0.isInitializer && $0.isCallable }.map { ViewNode(api: $0, arguments: []) }
     )
     var sweptValues = 0
     func grid(_ content: ViewNode) -> ViewNode {
@@ -1210,7 +1218,9 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
             case .intBinding: values = extremeIntegers.compactMap { if case .int(let number) = $0 { .intBinding(0, number) } else { nil } }
             case .doubleRange: values = extremeDoubleRanges
             case .intRange: values = extremeIntegerRanges
-            case .value: values = sampledValues(reader.values[parameter.valueType ?? ""] ?? [])
+            case .value:
+                let names = reader.values[parameter.valueType ?? ""] ?? []
+                values = sampledValues(names) + (reader.optionSetTypes.contains(parameter.valueType ?? "") ? optionSets(of: names) : [])
             case .styleValue: values = (reader.styleValues[parameter.valueType ?? ""] ?? []).indices.map { .int($0) }
             case .plottable: values = extremePlottables.map(plotted)
             default: values = []
@@ -1235,7 +1245,7 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
                 }
                 if isChart {
                     sweptValues += 1
-                    let rotated = SweepLabels(view: text, mark: marks[sweptValues % marks.count], chart: label.chart, shape: label.shape, image: label.image)
+                    let rotated = SweepLabels(view: text, mark: marks[sweptValues % marks.count], chart: label.chart, shape: label.shape, image: label.image, gridItem: label.gridItem)
                     try autoreleasepool {
                         let swept = try drawable(node(index, entry, label: rotated, replacing: position, with: value), entry)
                         _ = snapshotPNG(of: InterpretedView(node: swept))
