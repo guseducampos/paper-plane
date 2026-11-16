@@ -3179,7 +3179,7 @@ func anAPINewerThanTheSystemIsRejected(view: String) throws {
 
 @Test(arguments: [
     ("HStack(alignment: alignment) { Text(\"a\") }", "argument alignment: alignment of HStack", 7, 27),
-    ("Text(\"a\").animation(.default, value: flag)", "argument value: flag of animation, which an overload the engine does not support yet could take", 7, 46),
+    ("Text(\"a\").scrollIndicatorsFlash(trigger: flag)", "argument trigger: flag of scrollIndicatorsFlash, which an overload the engine does not support yet could take", 7, 50),
     ("LinearGradient(stops: [], startPoint: .top, endPoint: .bottom)", "argument stops: [] of LinearGradient, whose type the engine does not support yet", 7, 31),
     ("Text(\"a\").padding(top: 4)", "padding with arguments (top:)", 7, 9),
 ])
@@ -3223,4 +3223,46 @@ func viewsLeftForLaterAreNamedWithAnAlternative(call: String, item: String, alte
         return
     }
     #expect(diagnostics.contains { $0.code == .unsupportedType && $0.item == item && $0.alternative?.contains(alternative) == true })
+}
+
+private let animatedActionsProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var count = 0
+
+    var body: some View {
+        VStack {
+            Button("Plain \\(count)") { count += 1 }
+            Button("Animated") { withAnimation(.easeIn(duration: 2)) { count += 1 } }
+            Button("Default") { withAnimation { count += 1 } }
+            Button("None") { withAnimation(nil) { count += 1 } }
+            Button("Nested") {
+                withAnimation(.linear) {
+                    withAnimation(.spring) { count += 1 }
+                }
+            }
+        }
+    }
+}
+"""
+
+@Test func anActionReportsTheAnimationItsChangesRanIn() throws {
+    let running = try #require(session(animatedActionsProgram))
+    var transactions: [BatchTransaction] = []
+    for index in 0..<5 {
+        running.perform(action: actionIDs(running.outcome)[index])
+        transactions.append(running.takeTransaction())
+    }
+    #expect(transactions[0] == .plain)
+    guard case .animation(let animated?) = transactions[1], case .animation(let fallback?) = transactions[2],
+          case .animation(let nested?) = transactions[4] else {
+        Issue.record("an animated action reported \(transactions)")
+        return
+    }
+    #expect(animated != fallback)
+    #expect(transactions[3] == .animation(nil))
+    #expect(nested.staticValue != nil)
+    #expect(running.takeTransaction() == .plain)
+    #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }

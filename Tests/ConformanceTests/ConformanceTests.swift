@@ -936,6 +936,21 @@ struct LiveWindowTests {
         try await checkSelfFeedingCallbacks()
     }
 
+    @Test("Animations from withAnimation and animation(_:value:) reach SwiftUI")
+    func animationsReachSwiftUI() async throws {
+        try await checkAnimationsReachSwiftUI()
+    }
+
+    @Test("Animations that repeat forever or never end leave the main thread free")
+    func repeatingAnimationsLeaveTheMainThreadFree() async throws {
+        try await checkSelfFeedingCallbacks(repeatingAnimationProgram, animates: true)
+    }
+
+    @Test("Animations with extreme numbers run without crashing or stalling the host")
+    func extremeAnimationsRun() async throws {
+        try await checkSelfFeedingCallbacks(extremeAnimationsProgram, animates: true)
+    }
+
     @Test("Focus sites that fight over one focus state leave the main thread free")
     func focusSitesThatFightLeaveTheMainThreadFree() async throws {
         try await checkSelfFeedingCallbacks(fightingFocusProgram)
@@ -1029,6 +1044,7 @@ private let extremePlottables: [ViewArgument] = [
     .string(""), .string(String(repeating: "w", count: 2_000)),
 ]
 private let drawsPerChartNumber = 2
+private let animationValueTypes: Set<String> = ["Animation", "AnyTransition", "ContentTransition"]
 
 private func closedRange(_ lower: ViewArgument, _ upper: ViewArgument) -> ViewArgument {
     .view(ViewNode(api: closedRangeViewAPI, arguments: [lower, upper]))
@@ -1231,7 +1247,8 @@ func everyGeneratedAPISurvivesExtremeNumbers() throws {
             default: values = []
             }
             for value in values {
-                let isSampled = parameter.kind == .value || parameter.kind == .styleValue || parameter.kind == .plottable
+                let isAnimationValue = entry.result == .value && animationValueTypes.contains(entry.valueType ?? "")
+                let isSampled = parameter.kind == .value || parameter.kind == .styleValue || parameter.kind == .plottable || isAnimationValue
                 let isChart = entry.result == .chartContent
                 let styles = isControlParameter ? [sweepStyles[0]] : sweepStyles
                 let cost = isSampled ? drawsPerValue : isChart ? drawsPerChartNumber : drawsPerNumberStyle * styles.count

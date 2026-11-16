@@ -134,6 +134,10 @@ An interpolated literal for a `LocalizedStringKey` parameter becomes a view node
 
 `@FocusState` is a view's state box, like `@State`, with no default value, because `FocusState` has none: `false` for `Bool` and `nil` for an optional. Its type must be `Bool` or an optional enum without payloads; another optional, such as `Int?`, is rejected with `unsupportedType`, and a type `FocusState` cannot create, a default value or a missing type with `typeMismatch`, as `swiftc` rejects them. Reading and assigning it work as for `@State`. `$name` of a focus state is allowed only as the first argument of `.focused`, in `ResolveViewEvents.swift`: `.focused($flag)` for a `Bool` and `.focused($field, equals: value)` for an optional. Each becomes a focus site node, API -16, around the receiver, holding whether the program's value selects this site and two closures: one that sets the value to the site's own, `true` or `value`, and one that clears it, `false`, or `nil` when it still equals `value`. The state box is held in a local the closures capture, which `internalBindingLocals` exempts from the check that bindings are not stored. `.focused` with an argument that is not a focus state's projection, `.focused($optional)` and `.focused($flag, equals:)` are rejected.
 
+### Animation
+
+`withAnimation`, in `ResolveAnimation.swift`, takes an optional `Animation`, `.default` when it is left out, and a closure without parameters whose result is the call's result. It becomes a statements expression that asks the VM for the animation and then calls the closure, so the result, `rethrows` aside, and nesting follow Swift. `withAnimation(nil)` asks for a transaction without animation. A completion closure, labeled arguments and `withTransaction` are rejected. `.animation(_:value:)`, in `ResolveViewEvents.swift`, takes an `Animation` value or a literal `nil` and a value the engine can compare, and becomes an animation observer node, API -17, around the receiver, with the same two state slots `onChange` uses: the value seen by the previous render and a count of changes. `.transition` matches only the `AnyTransition` overload, which Swift disfavors, so `.transition(.opacity)` draws `AnyTransition.opacity` where Swift picks the generic `Transition` overload with `OpacityTransition`; the two draw the same settled frame. A transition only `Transition` has, such as `.blurReplace`, is rejected.
+
 ### Access
 
 `private` is enforced. A private field, computed property, method or initializer can be used only inside its type, including from closures, local functions and field defaults there. Inaccessible overloads are removed before selection. A memberwise initializer stays usable outside as long as the call passes no private field and every private field has a default. `private(set)` is rejected, because reads and writes would need separate rules.
@@ -179,7 +183,8 @@ Expression depth 128, view expression depth 128, type depth 32, and 1024 element
 - `ResolveViewBuilders.swift`: view builder bodies, `if` and `switch` branches, declarations in builders, child views and `ForEach`.
 - `ResolveViewCalls.swift`: view expressions, modifiers, shapes, view arguments, the lowered view call and chart content.
 - `ResolveStyleValues.swift`: gradients and other styles that are not a `Color`.
-- `ResolveViewEvents.swift`: `onChange(of:)` lowered to a change observer, and `.focused` lowered to a focus site.
+- `ResolveViewEvents.swift`: `onChange(of:)` lowered to a change observer, `.animation(_:value:)` to an animation observer, and `.focused` to a focus site.
+- `ResolveAnimation.swift`: `withAnimation` lowered to a transaction request and a call of its closure.
 - `ResolveViewOverloads.swift`: scoring and selecting among the generated API overloads, and style unification.
 - `ResolveViewArguments.swift`: classifying and lowering view arguments, ranges, value choices, localized strings and interpolation.
 - `ResolveViewArgumentViews.swift`: views passed to modifier parameters generic over `View`.

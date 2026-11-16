@@ -621,8 +621,8 @@ struct ContentView: View {
 """
 
 @MainActor
-func checkSelfFeedingCallbacks(_ source: String = selfFeedingCallbacksProgram) async throws {
-    guard case .compiled(let compiled) = compileProgram(source: source), let live = LiveProgram(compiled) else {
+func checkSelfFeedingCallbacks(_ source: String = selfFeedingCallbacksProgram, animates: Bool = false) async throws {
+    guard case .compiled(let compiled) = compileProgram(source: source), let live = LiveProgram(compiled, animates: animates) else {
         Issue.record("engine did not produce a view")
         return
     }
@@ -638,3 +638,107 @@ func checkSelfFeedingCallbacks(_ source: String = selfFeedingCallbacksProgram) a
     _ = await live.waitUntilIdle(limit: .seconds(2))
     #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
+
+private func animationProgram(_ change: String, modifier: String = "") -> String {
+    """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var wide = false
+
+        var body: some View {
+            VStack {
+                Rectangle()
+                    .fill(Color.blue)
+                    .frame(width: wide ? 200 : 20, height: 20)
+                    \(modifier)
+                Button("Grow") { \(change) }
+            }
+            .frame(width: 240, height: 80)
+        }
+    }
+    """
+}
+
+@MainActor
+private func imageAfterPress(_ source: String) async throws -> Data? {
+    guard case .compiled(let compiled) = compileProgram(source: source), let live = LiveProgram(compiled, animates: true) else {
+        Issue.record("engine did not produce a view")
+        return nil
+    }
+    #expect(await live.waitUntilIdle(limit: mainActorWaitLimit))
+    #expect(live.perform(.press(0)))
+    #expect(await live.waitUntilIdle(limit: mainActorWaitLimit))
+    let image = live.image()
+    live.closeWindow()
+    _ = await live.waitUntilIdle(limit: .seconds(2))
+    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    return image
+}
+
+@MainActor
+func checkAnimationsReachSwiftUI() async throws {
+    let settled = try await imageAfterPress(animationProgram("wide.toggle()"))
+    let explicit = try await imageAfterPress(animationProgram("withAnimation(.linear(duration: 3)) { wide.toggle() }"))
+    let implicit = try await imageAfterPress(animationProgram("wide.toggle()", modifier: ".animation(.linear(duration: 3), value: wide)"))
+    let withoutAnimation = try await imageAfterPress(animationProgram("withAnimation(nil) { wide.toggle() }"))
+    #expect(settled != nil)
+    #expect(explicit != settled, "withAnimation drew the final frame at once")
+    #expect(implicit != settled, "animation(_:value:) drew the final frame at once")
+    #expect(withoutAnimation == settled, "withAnimation(nil) animated")
+}
+
+let repeatingAnimationProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var pulse = false
+
+    var body: some View {
+        Circle()
+            .frame(width: 20, height: 20)
+            .scaleEffect(pulse ? 1.5 : 1)
+            .animation(.easeInOut(duration: 0.0001).repeatForever(autoreverses: true), value: pulse)
+            .onAppear { withAnimation(.linear(duration: 0).speed(0).repeatCount(1_000_000_000)) { pulse = true } }
+    }
+}
+"""
+
+private let extremeAnimations = [
+    ".linear(duration: 0)", ".linear(duration: -1)", ".linear(duration: 1_000_000_000)", ".easeIn(duration: 0.000_000_001)",
+    ".easeOut.speed(0)", ".easeInOut.speed(-1)", ".easeInOut.speed(1_000_000_000)", ".linear(duration: 0.001).speed(0.000_000_001)",
+    ".linear.repeatCount(0)", ".linear.repeatCount(-1)", ".linear(duration: 0.000_000_001).repeatCount(1_000_000_000, autoreverses: true)",
+    ".linear.delay(-1_000_000_000)", ".linear.delay(1_000_000_000)", ".linear(duration: 0).repeatForever(autoreverses: false)",
+    ".spring(response: 0, dampingFraction: 0)", ".spring(response: -1, dampingFraction: -1, blendDuration: -1)",
+    ".spring(response: 1_000_000_000, dampingFraction: 1_000_000_000)", ".spring(duration: 0, bounce: 1_000_000_000)",
+    ".bouncy(duration: -1, extraBounce: -1_000_000_000)", ".snappy(duration: 0, extraBounce: 1_000_000_000)",
+    ".smooth(duration: 1_000_000_000, extraBounce: -1)", ".interpolatingSpring(mass: 0, stiffness: 0, damping: 0)",
+    ".interpolatingSpring(mass: -1, stiffness: 1_000_000_000, damping: -1_000_000_000, initialVelocity: 1_000_000_000)",
+    ".interactiveSpring(response: 0, dampingFraction: 0, blendDuration: 0)", ".timingCurve(-1, 1_000_000_000, 0, -1_000_000_000, duration: 0)",
+    ".default.logicallyComplete(after: -1)",
+]
+
+let extremeAnimationsProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var on = false
+
+    var body: some View {
+        VStack {
+            \(extremeAnimations.map { animation in
+                "Rectangle().frame(width: on ? 40 : 10, height: 4).opacity(on ? 1 : 0.2).animation(\(animation), value: on)"
+            }.joined(separator: "\n            "))
+            if on {
+                \(extremeAnimations.map { animation in
+                    "Text(\"x\").transition(AnyTransition.scale(scale: 1_000_000_000, anchor: .top).animation(\(animation)))"
+                }.joined(separator: "\n                "))
+            }
+        }
+        .onAppear {
+            \(extremeAnimations.map { animation in "withAnimation(\(animation)) { on.toggle() }" }.joined(separator: "\n            "))
+            on.toggle()
+        }
+    }
+}
+"""

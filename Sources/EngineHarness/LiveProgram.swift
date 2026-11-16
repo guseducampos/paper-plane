@@ -10,7 +10,7 @@ public final class LiveProgram {
     private let live: LiveSnapshot
     public let build: Duration
 
-    public init?(_ compiled: CompiledProgram) {
+    public init?(_ compiled: CompiledProgram, animates: Bool = false) {
         let buildStart = ContinuousClock.now
         let session = ProgramSession(compiled)
         guard case .rendered(let first) = session.outcome else {
@@ -18,17 +18,21 @@ public final class LiveProgram {
             return nil
         }
         build = buildStart.duration(to: .now)
-        let model = ProgramModel(node: first) { events in
-            if case .rendered(let view) = await session.handle(events) { return view }
-            return nil
-        }
+        let model = ProgramModel(
+            node: first,
+            handle: { events in
+                if case .rendered(let view) = await session.handle(events) { return view }
+                return nil
+            },
+            transaction: { session.takeTransaction() }
+        )
         let view = ProgramView(model: model) { control, identity in
             let kind: ControlKind = identity.isAction ? .action : .binding
             return AnyView(control.background(FrameReporter(ControlKey(kind: kind, number: identity.id))))
         }
         self.session = session
         self.model = model
-        live = LiveSnapshot(view) { step, frames in
+        live = LiveSnapshot(view, animates: animates) { step, frames in
             model.node.flatMap { EngineControls.key(for: step, in: $0) }.flatMap { frames.frames[$0] }
         }
     }

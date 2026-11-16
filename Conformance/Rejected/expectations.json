@@ -2388,12 +2388,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "computed-value-of-an-unsupported-type.swift",
-    "code": "unsupportedMember",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
     "file": "shape-view-chained-fill-and-stroke.swift",
     "code": "unsupportedMember",
     "line": 5,
@@ -4588,5 +4582,113 @@
     "code": "typeMismatch",
     "line": 9,
     "swiftcAccepts": false
+  },
+  {
+    "file": "with-animation-with-a-completion.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "with-transaction.swift",
+    "code": "unsupportedMember",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "animation-of-a-value-that-is-not-equatable.swift",
+    "code": "typeMismatch",
+    "line": 12,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "animation-stored-as-an-optional.swift",
+    "code": "typeMismatch",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "transition-blur-replace.swift",
+    "code": "unsupportedMember",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "custom-transition-type.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "animatable-modifier-type.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "symbol-effect-with-a-value.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "phase-animator-view.swift",
+    "code": "unsupportedType",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "keyframe-animator-modifier.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "matched-geometry-effect.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "task-modifier.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "refreshable-modifier.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "on-hover.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "on-key-press.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "on-receive-a-timer.swift",
+    "code": "unknownName",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "notification-center.swift",
+    "code": "unknownName",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "animation-number-beyond-the-limit.swift",
+    "code": "wrongArguments",
+    "line": 8,
+    "swiftcAccepts": true
   }
 ]

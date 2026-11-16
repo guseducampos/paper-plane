@@ -294,7 +294,7 @@ func newer(_ first: APIVersion?, _ second: APIVersion?) -> APIVersion? {
 let shapeStyleColorType = "ShapeStyleColor"
 let shapeStyleType = "AnyShapeStyleValue"
 let colorStyleType = "ColorStyleValue"
-private let computedValueTypes: Set<String> = ["Font", "Color", "Angle", "UnitPoint", "Gradient", "GridItem", "GridItem.Size"]
+private let computedValueTypes: Set<String> = ["Font", "Color", "Angle", "UnitPoint", "Gradient", "GridItem", "GridItem.Size", "Animation", "AnyTransition", "ContentTransition"]
 public let computedOnlyValueTypes: Set<String> = ["Gradient", "GridItem", "GridItem.Size"]
 public let shapeProtocols: Set<String> = ["Shape", "InsettableShape"]
 private let shapeViewResults = ["_ShapeView<", "StrokeShapeView<", "StrokeBorderShapeView<"]
@@ -453,7 +453,7 @@ private func kind(of type: String, attributes: String, context: GenericContext) 
     case "String": return (.string, false)
     case "LocalizedStringKey": return (.localizedKey, false)
     case "LocalizedStringResource", "Foundation.LocalizedStringResource": return (.localizedResource, false)
-    case "Double": return (.double, false)
+    case "Double", "TimeInterval": return (.double, false)
     case "CGFloat": return (.cgFloat, false)
     case "Int": return (.int, false)
     case "Bool": return (.bool, false)

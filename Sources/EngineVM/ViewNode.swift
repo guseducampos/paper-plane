@@ -166,3 +166,8 @@ public enum ProgramEvent: Sendable, Equatable {
         return false
     }
 }
+
+public enum BatchTransaction: Sendable, Equatable {
+    case plain
+    case animation(ViewNode?)
+}

@@ -193,6 +193,10 @@ extension Resolver {
             }
             deferredChecks.append(.numericArgument(first.type, item: name, position: at))
             return Expr(.builtin(name == "min" ? .minimum : .maximum, [first, second]), type: first.type, position: at)
+        case "withAnimation" where importsSwiftUI:
+            return try withAnimationCall(callArguments, at: at)
+        case "withTransaction" where importsSwiftUI:
+            throw failure(.unsupportedMember, at: at, item: "function withTransaction", alternative: "use withAnimation(_:_:)")
         case "Int", "Double":
             return try numericConversion(name == "Int" ? .int : .double, callArguments, at: at)
         case "String":

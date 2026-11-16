@@ -107,9 +107,12 @@ extension Resolver {
         if name == "focused" {
             return (try focusSite(receiver: base.expression, call: call, at: at), nil)
         }
+        if name == "animation", call.arguments.contains(where: { $0.label?.text == "value" }) {
+            return (try animationObserver(receiver: base.expression, call: call, at: at), nil)
+        }
         let ownType = base.concreteType.flatMap { concreteTypesWithOwnMethods.contains($0) ? $0 : nil }
         let textCandidates = ownType.map { type in importedAPIs("\(type).\(name)").filter { $0.isText || $0.isImage } } ?? []
-        let viewCandidates = importedAPIs("View.\(name)")
+        let viewCandidates = name == "transition" ? importedAPIs("View.transition").filter(\.isCallable) : importedAPIs("View.\(name)")
         let isOwnMember = base.concreteType
             .flatMap { $0.hasPrefix(childViewTypePrefix) ? structNamed(String($0.dropFirst(childViewTypePrefix.count))) : nil }
             .map { hasMember(name, on: .structure($0)) } == true
@@ -482,10 +485,25 @@ private let pendingViewAlternatives: [String: String] = [
 
 private let gestureAlternative = "the engine supports onTapGesture and onLongPressGesture, and a Slider for dragging a value"
 
+let timerAlternative = "the engine has no timers yet; a later round adds .task with Task.sleep, which is how a timer will be written"
+let asyncWorkAlternative = "the engine does not run async work yet; a later round adds .task and async functions"
+
+let pendingNameAlternatives: [String: String] = [
+    "Timer": timerAlternative,
+    "NotificationCenter": "the engine reaches the system only through host capabilities, and has no notifications",
+]
+
 private let pendingModifierAlternatives: [String: String] = [
     "gesture": gestureAlternative,
     "simultaneousGesture": gestureAlternative,
     "highPriorityGesture": gestureAlternative,
+    "onReceive": timerAlternative,
+    "task": asyncWorkAlternative,
+    "refreshable": asyncWorkAlternative,
+    "matchedGeometryEffect": "animate frame, offset or opacity with withAnimation, or use a transition",
+    "phaseAnimator": "animate a state change with withAnimation or animation(_:value:)",
+    "keyframeAnimator": "animate a state change with withAnimation or animation(_:value:)",
+    "symbolEffect": "animate the image with scaleEffect or opacity and animation(_:value:)",
 ]
 
 private let concreteTypesWithOwnMethods: Set<String> = ["Text", "Image"]

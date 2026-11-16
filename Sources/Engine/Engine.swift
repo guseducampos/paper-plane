@@ -266,6 +266,7 @@ public final class ProgramSession {
         restartSliceAfterIdleTime()
         defer { finishHandling() }
         var changed = false
+        _ = machine.takeTransaction()
         if !events.contains(where: \.isUnattended) {
             machine.releaseRemovedActions()
         }
@@ -303,6 +304,10 @@ public final class ProgramSession {
         machine.beginCall(function: function)
         finishEvaluation(await runInSlices(slice))
         return outcome
+    }
+
+    public func takeTransaction() -> BatchTransaction {
+        machine.takeTransaction()
     }
 
     @MainActor

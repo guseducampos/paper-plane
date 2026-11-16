@@ -56,6 +56,8 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case rangeArray
     case formatInteger
     case formatDouble
+    case requestAnimation
+    case requestPlainTransaction
 }
 
 extension LibraryFunction {

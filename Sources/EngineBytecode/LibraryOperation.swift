@@ -56,6 +56,8 @@ public enum LibraryOperation: UInt16, Sendable, CaseIterable {
     case rangeArray
     case formatInteger
     case formatDouble
+    case requestAnimation
+    case requestPlainTransaction
 }
 
 public enum TrimmedCharacters: Int, Sendable, CaseIterable {

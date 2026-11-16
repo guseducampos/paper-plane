@@ -105,6 +105,10 @@ Arithmetic overflow, division by zero, bad indexes, nil unwraps and invalid conv
 
 An action belongs to a place in the tree, and a render drops the actions of places that are gone. SwiftUI calls `onDisappear` after the render that removed the view, and other callbacks can cause further renders before it does, so the `Machine` keeps the closures of removed places in `removedActions`. Only an unattended action, `beginAction(_:allowingSteps:afterRemoval:)`, can still run one, so a late click on a removed button stays ignored. `ProgramSession` releases them when a batch of events holds no unattended action, and the list is cleared past 4,096 entries.
 
+## Transactions
+
+`withAnimation` compiles to a `requestAnimation` library operation, which turns the `Animation` value into a `ViewNode`, or a `requestPlainTransaction` for `withAnimation(nil)`, followed by a call of the closure. The first request since the last `takeTransaction()` wins, and `ProgramSession` takes it after each batch, so the bridge publishes the whole batch's tree in that transaction. The machine does not track which state each change touched.
+
 ## Files
 
 - `Machine.swift`: the dispatch loop, stacks, frames, limits, value printing.
@@ -114,5 +118,6 @@ An action belongs to a place in the tree, and a render drops the actions of plac
 - `LibraryText.swift`: string operations, number parsing and `String(format:)`.
 - `LibraryNumbers.swift`: rounding, math functions, random values and number formatting.
 - `LibraryArrays.swift`: slices, concatenation, shuffling, swapping, removal, repeated arrays, ranges and strides.
-- `ViewNode.swift`: the view tree handed to the bridge.
+- `ViewNode.swift`: the view tree handed to the bridge, and `BatchTransaction`.
+- `Transactions.swift`: the library operations behind `withAnimation`, and `takeTransaction()`.
 - `Heap.swift`: object layouts, allocation, reference counting.

@@ -322,15 +322,17 @@ public final class LiveSnapshot {
     public init(_ view: some View, animates: Bool = false, locate: @escaping (InteractionStep, ControlFrames) -> CGRect?) {
         let application = NSApplication.shared
         application.setActivationPolicy(.accessory)
+        let disablingAnimations = { (transaction: inout SwiftUI.Transaction) in
+            guard !animates else { return }
+            transaction.animation = nil
+            transaction.disablesAnimations = true
+        }
         let framed = view
-            .transaction { transaction in
-                guard !animates else { return }
-                transaction.animation = nil
-                transaction.disablesAnimations = true
-            }
+            .transaction(disablingAnimations)
             .environment(\.controlFrames, frames)
             .environment(\.colorScheme, .light)
             .background(Color.white)
+            .transaction(disablingAnimations)
         host = NSHostingView(rootView: AnyView(framed))
         host.appearance = NSAppearance(named: .aqua)
         self.locate = locate

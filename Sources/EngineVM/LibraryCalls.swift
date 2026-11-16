@@ -36,7 +36,7 @@ extension Machine {
         )
         guard let operation = LibraryOperation(rawValue: extended.a) else { return nil }
         if let reason = performTextOperation(operation, registers) ?? performNumberOperation(operation, registers)
-            ?? performArrayOperation(operation, registers) {
+            ?? performArrayOperation(operation, registers) ?? performTransactionOperation(operation, registers) {
             return reason
         }
         if stepsUsed >= limits.maximumSteps { return .stepLimitExceeded }

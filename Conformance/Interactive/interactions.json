@@ -824,5 +824,25 @@
       },
       3
     ]
+  },
+  {
+    "file": "animations-settle-after-state-changes.swift",
+    "steps": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      0
+    ]
+  },
+  {
+    "file": "transitions-insert-and-remove-views.swift",
+    "steps": [
+      0,
+      1,
+      0,
+      1
+    ]
   }
 ]

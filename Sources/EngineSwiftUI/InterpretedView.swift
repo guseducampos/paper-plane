@@ -171,14 +171,20 @@ public final class ProgramModel: ObservableObject {
     @Published public private(set) var epoch = 0
     public private(set) var isIdle = true
     private let handleEvents: @MainActor ([ProgramEvent]) async -> ViewNode?
+    private let takeTransaction: @MainActor () -> BatchTransaction
     private var pendingEvents: [ProgramEvent] = []
     private var pendingWrites: [Int: (value: ViewArgument, sequence: Int)] = [:]
     private var writeSequence = 0
     private var isDraining = false
 
-    public init(node: ViewNode?, handle: @escaping @MainActor ([ProgramEvent]) async -> ViewNode?) {
+    public init(
+        node: ViewNode?,
+        handle: @escaping @MainActor ([ProgramEvent]) async -> ViewNode?,
+        transaction: @escaping @MainActor () -> BatchTransaction = { .plain }
+    ) {
         self.node = node
         handleEvents = handle
+        takeTransaction = transaction
     }
 
     public func perform(_ action: Int) {
@@ -212,6 +218,21 @@ public final class ProgramModel: ObservableObject {
         }
     }
 
+    private func publish(_ updated: ViewNode, in transaction: BatchTransaction) {
+        guard case .animation(let node) = transaction else {
+            publish(updated)
+            return
+        }
+        let animation = node.flatMap { valueArgument_Animation(.view($0), animationContext) }
+        withAnimation(animation) {
+            publish(updated)
+        }
+    }
+
+    private var animationContext: RenderContext {
+        RenderContext(design: DesignTokens(), owner: self, perform: { _ in }, write: { _, _ in })
+    }
+
     private func isStale(_ binding: Int, written: ViewArgument, before previous: ViewNode?) -> Bool {
         guard let bound = node?.boundValue(binding), bound != written else { return false }
         return previous?.boundValue(binding) == bound
@@ -241,11 +262,12 @@ public final class ProgramModel: ObservableObject {
             let lastSequenceInBatch = writeSequence
             pendingEvents = []
             let updated = await handleEvents(batch)
+            let transaction = takeTransaction()
             let settled = pendingWrites.filter { $0.value.sequence <= lastSequenceInBatch }
             pendingWrites = pendingWrites.filter { $0.value.sequence > lastSequenceInBatch }
             let previous = node
             if let updated {
-                publish(updated)
+                publish(updated, in: transaction)
             }
             if settled.contains(where: { isStale($0.key, written: $0.value.value, before: previous) }) {
                 epoch += 1
@@ -344,6 +366,8 @@ struct SpecialView: View {
             renderView(node.view(0), tokens).onChange(of: node.int(1) ?? 0, initial: node.bool(2) ?? false) {
                 tokens.performUnattended(node.action(3))
             }
+        } else if node.api == animationObserverAPI {
+            renderView(node.view(0), tokens).animation(valueArgument_Animation(node.argumentValue(1), tokens), value: node.int(2) ?? 0)
         } else if node.api == focusSiteAPI {
             FocusSite(node: node, tokens: tokens)
         } else if node.api != conditionalAPI {
@@ -401,6 +425,7 @@ private let colorViewAPI = -9
 private let textPartAPI = -12
 private let changeObserverAPI = -15
 private let focusSiteAPI = -16
+private let animationObserverAPI = -17
 
 extension ViewNode {
     func cgFloat(_ index: Int) -> CGFloat? {

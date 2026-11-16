@@ -4,6 +4,8 @@ import SwiftSyntax
 
 private let changeObserverAPI = -15
 private let focusSiteAPI = -16
+private let animationObserverAPI = -17
+let animationTypeName = "Animation"
 private let focusAlternative = "pass $name of a @FocusState property, as in .focused($isFocused) or .focused($field, equals: .email)"
 
 private struct EventArgument {
@@ -49,16 +51,55 @@ extension Resolver {
         let current = local(value.type)
         let isInitial = local(.bool)
         let actionValue = local(action.type)
-        let previous = local(value.type)
-        let node = local(.view, isMutable: true)
+        let setup: [Stmt] = [.declare(observedView, receiver), .declare(current, value), .declare(isInitial, initial), .declare(actionValue, action)]
+        return countingChanges(of: current, after: setup, observedAt: observedAt, at: at) { count, previous, current in
+            let callback = takesValues ? self.boundCallback(actionValue, [previous, current], at: at) : self.read(actionValue, at)
+            return Expr(.view(api: changeObserverAPI, arguments: [self.read(observedView, at), count, self.read(isInitial, at), callback]), type: .view, position: at)
+        }
+    }
+
+    func animationObserver(receiver: Expr, call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
+        let arguments = try eventArguments(call, of: "animation")
+        guard arguments.count == 2, let animationArgument = arguments.first, animationArgument.label == nil,
+              let observed = arguments.last, observed.label == "value" else {
+            throw failure(.unsupportedMember, at: at, item: "arguments of animation", alternative: "write .animation(.easeInOut, value: value)")
+        }
+        let animation = try optionalAnimation(animationArgument.syntax)
+        let value = try expression(observed.syntax)
+        let animatedView = local(.view)
+        var setup: [Stmt] = [.declare(animatedView, receiver)]
+        let animationValue = animation.map { local($0.type) }
+        if let animation, let animationValue {
+            setup.append(.declare(animationValue, animation))
+        }
+        let current = local(value.type)
+        setup.append(.declare(current, value))
+        return countingChanges(of: current, after: setup, observedAt: position(of: observed.syntax), at: at) { count, _, _ in
+            Expr(.view(api: animationObserverAPI, arguments: [self.read(animatedView, at), animationValue.map { self.read($0, at) }, count]), type: .view, position: at)
+        }
+    }
+
+    func optionalAnimation(_ syntax: ExprSyntax) throws -> Expr? {
+        if syntax.is(NilLiteralExprSyntax.self) { return nil }
+        let type = TypeRef.swiftUIValue(animationTypeName)
+        return try coerce(try expression(syntax, expected: type), to: type, syntax: syntax)
+    }
+
+    private func countingChanges(
+        of current: Variable,
+        after setup: [Stmt],
+        observedAt: Int32,
+        at: Int32,
+        node: (_ count: Expr, _ previous: Variable, _ current: Variable) -> Expr
+    ) -> Expr {
+        let previous = local(current.type)
+        let built = local(.view, isMutable: true)
         let result = local(.view, isMutable: true)
-        let lastValue = { Expr(.stateValue(Expr(.stateSlot(index: 0, defaultValue: self.read(current, at)), type: .stateBox(value.type), position: at)), type: value.type, position: at) }
+        let lastValue = { Expr(.stateValue(Expr(.stateSlot(index: 0, defaultValue: self.read(current, at)), type: .stateBox(current.type), position: at)), type: current.type, position: at) }
         let changeCount = { Expr(.stateValue(Expr(.stateSlot(index: 1, defaultValue: Expr(.integerLiteral(0, 0), type: .int, position: at)), type: .stateBox(.int), position: at)), type: .int, position: at) }
         let unchanged = Expr(.comparison(.equal, read(previous, at), read(current, at)), type: .bool, position: at)
         deferredChecks.append(.equality(unchanged, operatorName: "==", position: observedAt))
         let nextCount = Expr(.arithmetic(.add, changeCount(), Expr(.integerLiteral(1, 1), type: .int, position: at)), type: .int, position: at)
-        let callback = takesValues ? boundCallback(actionValue, [previous, current], at: at) : read(actionValue, at)
-        let observer = Expr(.view(api: changeObserverAPI, arguments: [read(observedView, at), changeCount(), read(isInitial, at), callback]), type: .view, position: at)
         let inScope: [Stmt] = [
             .declare(previous, lastValue()),
             .ifElse(
@@ -67,17 +108,11 @@ extension Resolver {
                 otherwise: []
             ),
             .assign(target: lastValue(), value: read(current, at), position: at),
-            .assign(target: read(node, at), value: observer, position: at),
+            .assign(target: read(built, at), value: node(changeCount(), previous, current), position: at),
         ]
         nextViewSite += 1
-        let scoped = Expr(.viewScope(site: nextViewSite, Expr(.viewStatements(inScope, result: node), type: .view, position: at)), type: .view, position: at)
-        let body: [Stmt] = [
-            .declare(observedView, receiver),
-            .declare(current, value),
-            .declare(isInitial, initial),
-            .declare(actionValue, action),
-            .assign(target: read(result, at), value: scoped, position: at),
-        ]
+        let scoped = Expr(.viewScope(site: nextViewSite, Expr(.viewStatements(inScope, result: built), type: .view, position: at)), type: .view, position: at)
+        let body = setup + [.assign(target: read(result, at), value: scoped, position: at)]
         return Expr(.viewStatements(body, result: result), type: .view, position: at)
     }
 

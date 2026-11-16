@@ -81,6 +81,7 @@ public final class Machine {
     private var actions: [RecordedAction] = []
     private var pendingActions: [RecordedAction] = []
     private var removedActions: [RecordedAction] = []
+    var requestedTransaction: BatchTransaction?
     private let maximumRemovedActions = 4096
     private var identities: [Int: Int] = [:]
     private var visitedIdentities: [Int: Int] = [:]
@@ -454,6 +455,11 @@ public final class Machine {
             return viewArgument(kind, reference: storage.pointee.refs[nextRef], depth: depth + 1, isInsideButton: childIsInsideButton, keyedRows: keyedRows)
         }
         return ViewNode(api: layout.api, arguments: arguments)
+    }
+
+    @inline(never)
+    func valueNode(_ reference: Ref) -> ViewNode? {
+        viewNode(reference, depth: 0, isInsideButton: false)
     }
 
     private func isRawViewArgument(_ kind: ViewArgumentKind?) -> Bool {
