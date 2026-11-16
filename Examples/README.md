@@ -37,7 +37,7 @@ Screenshots of each first screen are in `screenshots/`, drawn by `dui render --l
 
 | App | First-draft diagnostics (`dui check`) | Fixed in the engine this round | Adapted in the app | Still impossible |
 |---|---|---|---|---|
-| timeline | `@Observable` class; `CGFloat`; `TextEditor` | — | State as structs in `@State` with closures; `Double` for sizes; `TextField` for compose; fixed post ages instead of `Text(date, style: .relative)`; the compose button moved out of the toolbar and the thread link into the row so the harness can click them | `@Observable` classes, `TextEditor` |
+| timeline | `@Observable` class; `CGFloat`; `TextEditor` | — | State as structs in `@State` with closures; `Double` for sizes; `TextField` for compose; fixed post ages instead of `Text(date, style: .relative)`; the compose button moved out of the toolbar and the thread link into the row so the harness can click them | `TextEditor` before round 13 |
 | hacker-news | `URL.host()`; generic `LoadState<Value>` enum; `@Observable` class; `Link` | `if let (data, _) = try? await` (not used in the end), `.refreshable` stays rejected | Algolia's one-request API instead of one request per item, which the 60 per minute limit would refuse; `URL.host` property; separate state fields; reload as a button; static fetch functions as top-level `@MainActor` functions; a `ScrollView` instead of `List` so rows can be clicked by the harness | `@Observable`, generic types, `Link`, `.refreshable` |
 | feed-reader | `@Observable` class; `textSelection` | — | State as a struct; `switch` over an unwrapped optional; fixed relative dates instead of the clock | `@Observable`, `textSelection`, `isDateInToday` in a compared program |
 | landmarks | `@Observable` class; `CGFloat`; `@Environment(ModelData.self)`; `var` in a view builder (`@Bindable`); `NavigationLink` in a split-view column; `.environment(_:)` | — | `@State` array passed down as a `@Binding`; `NavigationStack` with links instead of a split view; `Tab` builder | `@Observable` with `@Environment` and `@Bindable` |
@@ -49,6 +49,25 @@ Screenshots of each first screen are in `screenshots/`, drawn by `dui render --l
 | expenses | `@Observable` class; computed currency code; `@Bindable`; `@AppStorage` | — | Bindings passed down; `"USD"` literal; `ProgressView` instead of `Gauge`; bars instead of `SectorMark` | `@Observable`, `@AppStorage`, `SectorMark`, a computed currency code |
 
 The first `dui check` of the ten drafts, run before this round's `systemImage` and number-format changes and saved in `first-drafts/check-output.txt`, reported 72 diagnostics, a lower bound because checking stops inside a statement that failed. Every draft was rejected. Eight of the ten keep their state in an `@Observable` class, which no small fix gets past, because the engine has no classes; moving that state into `@State` structs and passing bindings and closures down was the largest adaptation in every one of them.
+
+## After classes (round 13)
+
+A release `dui check` of the ten unchanged first drafts, after classes with `@Observable`, `@Bindable` and `@Environment(Model.self)`, `CGFloat`, `defer` and `TextEditor`, went from 72 diagnostics and no draft accepted to 63 diagnostics and one draft accepted, `timeline`. It still does not run unchanged: its rows put the boost and favorite `Button`s inside a `NavigationLink`'s label, and the engine traps on a button inside a link, so 0 of 10 run as written. What still rejects each draft:
+
+| Draft | Remaining diagnostics |
+|---|---|
+| timeline | none; traps at run time with a `Button` inside a `NavigationLink` |
+| landmarks | a `NavigationLink` in a split view column; `EdgeInsets` |
+| weather | `URLComponents` (the other two lines follow from it) |
+| reminders | `lineLimit(2...4)`; `Array.indices`; `ContentUnavailableView` |
+| feed-reader | `switch` over an optional with a `nil` case; an `inout` closure parameter; `Array.indices`; `textSelection`; `ContentUnavailableView` |
+| repo-browser | `URLComponents`; `switch` over `String?`; `AsyncImage`; `.quaternary` as a value; `Link`; `ContentUnavailableView` |
+| scrums | a custom `LabelStyle`; `Section(header: Text)`; `listRowBackground` |
+| expenses | named tuples from `map`; a computed currency code; `@AppStorage` |
+| food-truck | named tuples; a global read in a property's default; `firstIndex(of:)` on a struct holding a `Color`; `.background.secondary`; `.pink` as a contextual member; `formStyle(.grouped)` |
+| hacker-news | generic `LoadState<Value>` and a generic method; `URL.host()`; `appendingPathComponent`; `Link` |
+
+The 39 diagnostics about classes, the models' type names, `@Environment(Model.self)`, `@Bindable`, `$store`, `.environment(_:)`, `CGFloat` and `TextEditor` are all gone; the count fell less than that because checking now gets further into each draft and finds what was hidden behind them, such as named tuples and `URLComponents`. The 40-program census accepts 20.
 
 ## Timings
 

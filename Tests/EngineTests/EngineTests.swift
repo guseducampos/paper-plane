@@ -1449,7 +1449,12 @@ struct MainThreadTests {
         let countAfter = texts(in: try #require(renderedView(running.outcome))).first.flatMap { Int($0) } ?? 0
         #expect(countAfter > countBefore + 100, "the cancelled task stopped looping: \(countBefore) to \(countAfter)")
         #expect(gap < longGapLimit, "the main thread stalled for \(gap)")
-        #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+        _ = running.close()
+        let deadline = ContinuousClock.now + .seconds(5)
+        while running.liveObjects > 0, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(running.liveObjects == 0, "a close during the looping task's batch releases everything when that batch stops")
     }
 
     @Test func manySmallDecodesLeaveTheMainThreadFree() async throws {
