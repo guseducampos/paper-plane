@@ -14,6 +14,8 @@ An interpreter, written in Swift, that runs agent-generated Swift and SwiftUI so
 - Swift 6.4 ships with Xcode 27. If `swift --version` reports an older compiler, point `DEVELOPER_DIR` at Xcode 27's `Contents/Developer`.
 - SwiftSyntax is the only dependency, pinned by `swiftSyntaxVersion` in `Package.swift`. Run `Scripts/build-swiftsyntax-frameworks.sh` once to build it into the gitignored `Vendor/SwiftSyntax/<version>`. The package requires those frameworks, and it uses the pinned source package instead when `DYNAMIC_UI_SWIFTSYNTAX_FROM_SOURCE` is set.
 - Rerun that script after every compiler update and every version bump, because the frameworks ship compiled `.swiftmodule` files built by one exact compiler. `COMPILER` in the framework folder records which one.
+- The script builds a macOS, an iOS simulator and an iOS device slice of each framework, about 9 minutes in all.
+- Build the engine for the iOS simulator with `swift build --scratch-path .build/ios --triple arm64-apple-ios26.0-simulator --sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" --target Engine`. Keep iOS products in `.build/ios`, apart from the macOS build.
 - `Package.swift` does not read the filesystem to choose between them, because SwiftPM caches manifest results and would not notice a change.
 - Do not build these frameworks with library evolution. It makes parsing 14x slower, which breaks the 10 ms target.
 - Set `macOSSDKVersion` in `Package.swift` to the installed SDK after every Xcode update. `dui` records it as the SDK it was built with, because SwiftUI picks behavior by that version and SwiftPM's link would otherwise record the deployment target. A test fails when it falls behind.

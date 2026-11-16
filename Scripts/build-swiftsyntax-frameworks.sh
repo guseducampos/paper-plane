@@ -6,7 +6,7 @@ readonly SWIFT_SYNTAX_URL=https://github.com/swiftlang/swift-syntax.git
 readonly SWIFT_MODULES=(SwiftSyntax SwiftParser SwiftParserDiagnostics SwiftDiagnostics SwiftBasicFormat)
 readonly MARKER_MODULES=(SwiftSyntax509 SwiftSyntax510 SwiftSyntax600 SwiftSyntax601 SwiftSyntax602 SwiftSyntax603 SwiftSyntax604)
 readonly C_MODULE=_SwiftSyntaxCShims
-readonly MODULE_FILE_STEM=arm64-apple-macos
+readonly PLATFORMS=(macos ios-simulator ios)
 
 REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
 readonly REPO_ROOT
@@ -20,6 +20,12 @@ MINIMUM_MACOS=$(sed -n 's/^let minimumMacOSVersion = "\(.*\)"$/\1/p' "$REPO_ROOT
 readonly MINIMUM_MACOS
 if [ -z "$MINIMUM_MACOS" ]; then
     echo "Package.swift does not declare minimumMacOSVersion" >&2
+    exit 1
+fi
+MINIMUM_IOS=$(sed -n 's/^let minimumIOSVersion = "\(.*\)"$/\1/p' "$REPO_ROOT/Package.swift")
+readonly MINIMUM_IOS
+if [ -z "$MINIMUM_IOS" ]; then
+    echo "Package.swift does not declare minimumIOSVersion" >&2
     exit 1
 fi
 readonly OUTPUT="$REPO_ROOT/Vendor/SwiftSyntax/$SWIFT_SYNTAX_TAG"
@@ -46,7 +52,7 @@ import PackageDescription
 
 let package = Package(
     name: "Bundle",
-    platforms: [.macOS("MINIMUM_MACOS")],
+    platforms: [.macOS("MINIMUM_MACOS"), .iOS("MINIMUM_IOS")],
     dependencies: [.package(path: "../swift-syntax")],
     targets: [
         .target(
@@ -62,7 +68,7 @@ let package = Package(
     ]
 )
 SWIFT
-    sed -i '' "s/MINIMUM_MACOS/$MINIMUM_MACOS/" "$WORK/bundle/Package.swift"
+    sed -i '' -e "s/MINIMUM_MACOS/$MINIMUM_MACOS/" -e "s/MINIMUM_IOS/$MINIMUM_IOS/" "$WORK/bundle/Package.swift"
 }
 
 object_files() {
@@ -89,10 +95,50 @@ write_info_plist() {
 PLIST
 }
 
-link_framework_layout() {
-    local framework=$1
-    local module=$2
-    shift 2
+module_file_stem() {
+    case $1 in
+        macos) echo arm64-apple-macos ;;
+        ios-simulator) echo arm64-apple-ios-simulator ;;
+        ios) echo arm64-apple-ios ;;
+    esac
+}
+
+platform_build_flags() {
+    case $1 in
+        macos) ;;
+        ios-simulator)
+            echo --triple "arm64-apple-ios$MINIMUM_IOS-simulator" --sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)"
+            ;;
+        ios)
+            echo --triple "arm64-apple-ios$MINIMUM_IOS" --sdk "$(xcrun --sdk iphoneos --show-sdk-path)"
+            ;;
+    esac
+}
+
+uses_versioned_layout() {
+    [ "$1" = macos ]
+}
+
+framework_content_directory() {
+    local platform=$1
+    local framework=$2
+    if uses_versioned_layout "$platform"; then
+        echo "$framework/Versions/A"
+    else
+        echo "$framework"
+    fi
+}
+
+finish_framework_layout() {
+    local platform=$1
+    local framework=$2
+    local module=$3
+    shift 3
+    if ! uses_versioned_layout "$platform"; then
+        mv "$framework/Resources/Info.plist" "$framework/Info.plist"
+        rmdir "$framework/Resources"
+        return
+    fi
     ln -s A "$framework/Versions/Current"
     ln -s "Versions/Current/$module" "$framework/$module"
     local directory
@@ -102,19 +148,27 @@ link_framework_layout() {
 }
 
 create_xcframework() {
-    local framework=$1
-    local module=$2
+    local module=$1
+    local arguments=()
+    local platform
+    for platform in "${PLATFORMS[@]}"; do
+        arguments+=(-framework "$WORK/frameworks/$platform/$module.framework")
+    done
     xcodebuild -create-xcframework -allow-internal-distribution \
-        -framework "$framework" \
+        "${arguments[@]}" \
         -output "$WORK/xcframeworks/$module.xcframework" > /dev/null
 }
 
 package_swift_module() {
-    local module=$1
-    local framework="$WORK/frameworks/$module.framework"
-    local version="$framework/Versions/A"
-    local module_directory="$version/Modules/$module.swiftmodule"
-    mkdir -p "$module_directory" "$version/Resources"
+    local platform=$1
+    local module=$2
+    local framework="$WORK/frameworks/$platform/$module.framework"
+    local content
+    content=$(framework_content_directory "$platform" "$framework")
+    local module_directory="$content/Modules/$module.swiftmodule"
+    local stem
+    stem=$(module_file_stem "$platform")
+    mkdir -p "$module_directory" "$content/Resources"
 
     local objects=()
     while IFS= read -r object; do objects+=("$object"); done < <(object_files "$module")
@@ -125,24 +179,25 @@ package_swift_module() {
         done
     fi
 
-    libtool -static -no_warning_for_no_symbols -o "$version/$module" "${objects[@]}"
-    cp "$BIN/Modules/$module.swiftmodule" "$module_directory/$MODULE_FILE_STEM.swiftmodule"
-    cp "$BIN/Modules/$module.swiftdoc" "$module_directory/$MODULE_FILE_STEM.swiftdoc"
-    write_info_plist "$module" "$version/Resources/Info.plist"
-    link_framework_layout "$framework" "$module" Modules Resources
-    create_xcframework "$framework" "$module"
+    libtool -static -no_warning_for_no_symbols -o "$content/$module" "${objects[@]}"
+    cp "$BIN/Modules/$module.swiftmodule" "$module_directory/$stem.swiftmodule"
+    cp "$BIN/Modules/$module.swiftdoc" "$module_directory/$stem.swiftdoc"
+    write_info_plist "$module" "$content/Resources/Info.plist"
+    finish_framework_layout "$platform" "$framework" "$module" Modules Resources
 }
 
 package_c_module() {
+    local platform=$1
     local headers="$WORK/swift-syntax/Sources/$C_MODULE/include"
-    local framework="$WORK/frameworks/$C_MODULE.framework"
-    local version="$framework/Versions/A"
-    mkdir -p "$version/Headers" "$version/Modules" "$version/Resources"
+    local framework="$WORK/frameworks/$platform/$C_MODULE.framework"
+    local content
+    content=$(framework_content_directory "$platform" "$framework")
+    mkdir -p "$content/Headers" "$content/Modules" "$content/Resources"
 
     local objects=()
     while IFS= read -r object; do objects+=("$object"); done < <(object_files "$C_MODULE")
-    libtool -static -no_warning_for_no_symbols -o "$version/$C_MODULE" "${objects[@]}"
-    cp "$headers"/*.h "$version/Headers/"
+    libtool -static -no_warning_for_no_symbols -o "$content/$C_MODULE" "${objects[@]}"
+    cp "$headers"/*.h "$content/Headers/"
     {
         echo "framework module $C_MODULE {"
         local header
@@ -151,10 +206,28 @@ package_c_module() {
         done
         echo "    export *"
         echo "}"
-    } > "$version/Modules/module.modulemap"
-    write_info_plist "$C_MODULE" "$version/Resources/Info.plist"
-    link_framework_layout "$framework" "$C_MODULE" Headers Modules Resources
-    create_xcframework "$framework" "$C_MODULE"
+    } > "$content/Modules/module.modulemap"
+    write_info_plist "$C_MODULE" "$content/Resources/Info.plist"
+    finish_framework_layout "$platform" "$framework" "$C_MODULE" Headers Modules Resources
+}
+
+build_platform() {
+    local platform=$1
+    local flags=(--package-path "$WORK/bundle" --scratch-path "$WORK/build-$platform" -c release --build-system native -Xswiftc -gnone)
+    local extra
+    read -r -a extra <<< "$(platform_build_flags "$platform")"
+    flags+=(${extra[@]+"${extra[@]}"})
+    swift build "${flags[@]}" > "$WORK/build-$platform.log" 2>&1 || {
+        tail -20 "$WORK/build-$platform.log" >&2
+        exit 1
+    }
+    BIN=$(swift build "${flags[@]}" --show-bin-path)
+    mkdir -p "$WORK/frameworks/$platform"
+    local module
+    for module in "${SWIFT_MODULES[@]}"; do
+        package_swift_module "$platform" "$module"
+    done
+    package_c_module "$platform"
 }
 
 install_output() {
@@ -168,18 +241,12 @@ clone_pinned_source
 write_bundle_package
 mkdir -p "$WORK/frameworks" "$WORK/xcframeworks"
 
-build_flags=(--package-path "$WORK/bundle" -c release --build-system native -Xswiftc -gnone)
-swift build "${build_flags[@]}" > "$WORK/build.log" 2>&1 || {
-    tail -20 "$WORK/build.log" >&2
-    exit 1
-}
-BIN=$(swift build "${build_flags[@]}" --show-bin-path)
-readonly BIN
-
-for module in "${SWIFT_MODULES[@]}"; do
-    package_swift_module "$module"
+for platform in "${PLATFORMS[@]}"; do
+    build_platform "$platform"
 done
-package_c_module
+for module in "${SWIFT_MODULES[@]}" "$C_MODULE"; do
+    create_xcframework "$module"
+done
 install_output
 
 echo "SwiftSyntax $SWIFT_SYNTAX_TAG frameworks written to $OUTPUT"

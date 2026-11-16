@@ -91,7 +91,7 @@ flowchart LR
 
 ## SwiftSyntax frameworks
 
-SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds it once into static XCFrameworks under the gitignored `Vendor/SwiftSyntax/<version>`. `Package.swift` consumes them as binary targets. Setting `DYNAMIC_UI_SWIFTSYNTAX_FROM_SOURCE` uses the pinned source package instead.
+SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds it once into static XCFrameworks under the gitignored `Vendor/SwiftSyntax/<version>`, with a macOS, an iOS simulator and an iOS device slice. `Package.swift` consumes them as binary targets. Setting `DYNAMIC_UI_SWIFTSYNTAX_FROM_SOURCE` uses the pinned source package instead.
 
 ## Decisions that shape everything
 
