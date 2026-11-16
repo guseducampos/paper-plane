@@ -5304,12 +5304,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "dictionary-append-reads-the-dictionary.swift",
-    "code": "overlappingAccess",
-    "line": 2,
-    "swiftcAccepts": true
-  },
-  {
     "file": "dictionary-printed.swift",
     "code": "unsupportedType",
     "line": 2,
@@ -5757,6 +5751,66 @@
     "file": "await-inside-a-closure-that-is-not-async.swift",
     "code": "ambiguous",
     "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "set-of-an-enum-with-its-own-equality.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "reduce-into-with-one-shorthand-argument.swift",
+    "code": "typeMismatch",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "reduce-into-breaking-an-outer-loop.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "reduce-into-named-parameter-with-shorthand.swift",
+    "code": "typeMismatch",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "reduce-into-escaping-capture-of-the-accumulator.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "time-zone-identifier-of-the-current-zone.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "calendar-time-zone-identifier.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "time-zone-described.swift",
+    "code": "unsupportedType",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "calendar-described.swift",
+    "code": "unsupportedType",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "reduce-into-breaking-an-outer-loop-from-an-inner-loop.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
     "swiftcAccepts": false
   }
 ]

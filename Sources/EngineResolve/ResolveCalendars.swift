@@ -137,9 +137,9 @@ extension Resolver {
     }
 
     func timeZoneMember(_ name: String, base: Expr, at: Int32) throws -> Expr {
-        guard name == "identifier" else {
-            throw failure(.unsupportedMember, at: at, item: "TimeZone.\(name)", alternative: "read identifier")
-        }
-        return library(.timeZoneIdentifier, [Expr(.field(base, 0), type: .string, position: at)], .string, at: at)
+        throw failure(
+            .unsupportedMember, at: at, item: "TimeZone.\(name), which could tell a program the host's time zone",
+            alternative: "keep the identifier you passed to TimeZone(identifier:) in a String, or format a date to show the time in the zone"
+        )
     }
 }

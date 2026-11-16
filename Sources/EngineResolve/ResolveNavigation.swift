@@ -334,7 +334,10 @@ extension Resolver {
         if syntax.is(FunctionCallExprSyntax.self), case .named(textValueType)? = valueRoot(of: syntax), isUnshadowedTypeName(textValueType) {
             return true
         }
-        return (try? textValueView(syntax)) != nil
+        return probes {
+            guard let view = try textValueView(syntax) else { throw ResolveAbort() }
+            return view
+        }
     }
 
     private func isBindingSyntax(_ syntax: ExprSyntax) -> Bool {

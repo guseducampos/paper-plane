@@ -433,6 +433,7 @@ extension Resolver {
             StructField(name: "element", isMutable: false, type: element, hasDefault: false),
         ]
         members[ObjectIdentifier(structure)] = NominalMembers()
+        structuresKeptAliveForTheirIdentifiers.append(structure)
         pairStructureIDs.insert(ObjectIdentifier(structure))
         solver.structuralPairs.insert(ObjectIdentifier(structure))
         if !solver.isUnresolved(resolved) {
@@ -446,6 +447,7 @@ extension Resolver {
         let structure = StructDecl(name: "EnumeratedSequence<\(pair.name)>")
         structure.fields = [StructField(name: " pairs", isMutable: false, type: .array(.structure(pair)), hasDefault: false)]
         members[ObjectIdentifier(structure)] = NominalMembers()
+        structuresKeptAliveForTheirIdentifiers.append(structure)
         enumeratedSequences[ObjectIdentifier(pair)] = structure
         enumeratedSequenceIDs.insert(ObjectIdentifier(structure))
         return structure

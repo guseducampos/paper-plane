@@ -1,6 +1,6 @@
 # EngineHarness
 
-Hosts a running program in a live window for tests and `dui`, the way a host app would show it, and times real interactions. The window fits the program, or a fixed `hostFrame` when a test needs the program placed in a larger frame, as a host does. It uses AppKit through `ViewSnapshot`, so engine targets must not depend on it. See the [architecture overview](../../Docs/Architecture.md).
+Hosts a running program in a live window for tests and `dui`, the way a host app would show it, and times real interactions. The window fits the program, or a fixed `hostFrame` when a test needs the program placed in a larger frame, as a host does, with a `hostAlignment` for a host that does not center it. It uses AppKit through `ViewSnapshot`, so engine targets must not depend on it. See the [architecture overview](../../Docs/Architecture.md).
 
 ## What it builds
 

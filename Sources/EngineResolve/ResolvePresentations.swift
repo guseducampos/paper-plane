@@ -35,6 +35,7 @@ final class PresentationEnvironment {
     let ownerChecks: Variable
     let claims: Variable
     let claimChecks: Variable
+    let refused: Variable
 
     static var checkType: TypeRef { .function(parameters: [], result: .bool) }
 
@@ -48,7 +49,8 @@ final class PresentationEnvironment {
         ownerChecks = Variable(name: "presentation.ownerChecks", isMutable: true, type: .array(Self.checkType), owner: main)
         claims = Variable(name: "presentation.claims", isMutable: true, type: .array(.int), owner: main)
         claimChecks = Variable(name: "presentation.claimChecks", isMutable: true, type: .array(Self.checkType), owner: main)
-        for variable in [layers, keys, level, claimed, counter, owners, ownerChecks, claims, claimChecks] {
+        refused = Variable(name: "presentation.refused", isMutable: true, type: .bool, owner: main)
+        for variable in [layers, keys, level, claimed, counter, owners, ownerChecks, claims, claimChecks, refused] {
             variable.isGlobal = true
             variable.isFileScope = true
         }
@@ -87,7 +89,7 @@ extension Resolver {
 
     func finishPresentations(rootView: FunctionDecl?) {
         guard let presentation, let rootView, case .returnValue(let body?, let at)? = rootView.body.first else { return }
-        let content = Variable(name: "", isMutable: false, type: .view, owner: rootView)
+        let content = Variable(name: "", isMutable: true, type: .view, owner: rootView)
         let row = Variable(name: "", isMutable: false, type: .int, owner: rootView)
         let layers = Expr(.variable(presentation.layers), type: .array(.view), position: at)
         let keys = Expr(.variable(presentation.keys), type: .array(.int), position: at)
@@ -110,16 +112,39 @@ extension Resolver {
             type: .view,
             position: at
         )
-        rootView.body = [
+        let isSecondPass = Variable(name: "", isMutable: true, type: .bool, owner: rootView)
+        let buildsAgain = Variable(name: "", isMutable: true, type: .bool, owner: rootView)
+        let read = { (variable: Variable) in Expr(.variable(variable), type: variable.type, position: at) }
+        let ownersChanged = Expr(.comparison(.notEqual, global(presentation.owners), global(presentation.claims)), type: .bool, position: at)
+        let refusedWhileAnOwnerLeft = Expr(
+            .logicalAnd(
+                Expr(.logicalAnd(Expr(.logicalNot(read(isSecondPass)), type: .bool, position: at), global(presentation.refused)), type: .bool, position: at),
+                ownersChanged
+            ),
+            type: .bool,
+            position: at
+        )
+        let adoptClaims: [Stmt] = [
+            .assign(target: global(presentation.owners), value: global(presentation.claims), position: at),
+            .assign(target: global(presentation.ownerChecks), value: global(presentation.claimChecks), position: at),
+        ]
+        let pass: [Stmt] = [
             .assign(target: layers, value: empty(.array(.view)), position: at),
             .assign(target: keys, value: empty(.array(.int)), position: at),
             .assign(target: Expr(.variable(presentation.level), type: .int, position: at), value: selectionInteger(0, at), position: at),
             .assign(target: Expr(.variable(presentation.claimed), type: .int, position: at), value: selectionInteger(0, at), position: at),
             .assign(target: global(presentation.claims), value: empty(.array(.int)), position: at),
             .assign(target: global(presentation.claimChecks), value: empty(checksType), position: at),
-            .declare(content, body),
-            .assign(target: global(presentation.owners), value: global(presentation.claims), position: at),
-            .assign(target: global(presentation.ownerChecks), value: global(presentation.claimChecks), position: at),
+            .assign(target: global(presentation.refused), value: selectionFlag(false, at), position: at),
+            .assign(target: read(content), value: body, position: at),
+            .assign(target: read(buildsAgain), value: refusedWhileAnOwnerLeft, position: at),
+            .assign(target: read(isSecondPass), value: selectionFlag(true, at), position: at),
+        ] + adoptClaims
+        rootView.body = [
+            .declare(content, Expr(.view(api: presentationLayerAPI, arguments: []), type: .view, position: at)),
+            .declare(isSecondPass, selectionFlag(false, at)),
+            .declare(buildsAgain, selectionFlag(false, at)),
+            .repeatWhile(body: pass, condition: read(buildsAgain), target: JumpTarget()),
             .returnValue(node, position: at),
         ]
         main.body = [
@@ -132,6 +157,7 @@ extension Resolver {
             .declare(presentation.ownerChecks, empty(checksType)),
             .declare(presentation.claims, empty(.array(.int))),
             .declare(presentation.claimChecks, empty(checksType)),
+            .declare(presentation.refused, selectionFlag(false, at)),
         ] + main.body
     }
 
@@ -416,9 +442,14 @@ extension Resolver {
             return [.assign(target: target, value: closed, position: at)] + (commit.map { [$0] } ?? [])
         }
         let closeLocal = selectionLocal(close.type)
+        let wanted = selectionLocal(.bool)
+        let refusal = Expr(.logicalAnd(selectionRead(wanted, at), Expr(.logicalNot(selectionRead(shown, at)), type: .bool, position: at)), type: .bool, position: at)
+        let refused = Expr(.variable(environment.refused), type: .bool, position: at)
         var inScope: [Stmt] = [
             .declare(key, presentationKey(environment, at: at)),
-            .declare(shown, Expr(.logicalAnd(presentedTest(), isFree), type: .bool, position: at)),
+            .declare(wanted, presentedTest()),
+            .declare(shown, Expr(.logicalAnd(selectionRead(wanted, at), isFree), type: .bool, position: at)),
+            .ifElse([.boolean(refusal)], then: [.assign(target: refused, value: selectionFlag(true, at), position: at)], otherwise: []),
             .declare(closeLocal, close),
         ]
         let presented = try presentedLayer(request, environment: environment, navigation: navigation, binding: bindingLocal, boundType: boundType,

@@ -202,3 +202,50 @@ func largeButAllowedDatesRunWithoutCrashingTheHost(_ statement: String) {
         Issue.record("expected \(statement) to run, got \(diagnostics)")
     }
 }
+
+@Test(arguments: [
+    "print(TimeZone(secondsFromGMT: Int.min) == nil)",
+    "print(TimeZone(secondsFromGMT: Int.max) == nil)",
+    "print(Calendar.current.date(byAdding: .day, value: Int.min, to: Date(timeIntervalSince1970: 0)) == nil)",
+    "print(Calendar.current.date(from: DateComponents(year: Int.min)) == nil)",
+    "print(Calendar.current.date(byAdding: DateComponents(day: Int.min), to: Date(timeIntervalSince1970: 0)) == nil)",
+    "print(Calendar.current.dateComponents([.nanosecond], from: Date(timeIntervalSince1970: -900_000_000_000), to: Date(timeIntervalSince1970: 900_000_000_000)).nanosecond ?? 0)",
+    "print(Calendar.current.dateComponents([.second, .nanosecond], from: Date(timeIntervalSince1970: 0), to: Date(timeIntervalSince1970: 999_999_999_999)).nanosecond ?? 0)",
+])
+func smallestIntegersInDateCallsNeverCrashTheHost(_ statement: String) {
+    let result = runProgram(source: "import SwiftUI\n" + statement)
+    switch result.outcome {
+    case .completed, .trapped:
+        break
+    case .rejected(let diagnostics):
+        Issue.record("expected \(statement) to run, got \(diagnostics)")
+    }
+}
+
+@Test func aDatePickerRangeEvaluatesEachBoundOnceAfterItsTitle() throws {
+    let source = """
+    import SwiftUI
+
+    func title() -> String { print("title"); return "When" }
+    func start() -> Date { print("start"); return Date(timeIntervalSince1970: 0) }
+    func end() -> Date { print("end"); return Date(timeIntervalSince1970: 86_400) }
+
+    struct ContentView: View {
+        @State private var day = Date(timeIntervalSince1970: 3_600)
+
+        var body: some View {
+            DatePicker(title(), selection: $day, in: start()...end())
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("the date picker was rejected")
+        return
+    }
+    let result = evaluateRootView(compiled)
+    guard case .rendered = result.outcome else {
+        Issue.record("expected a view, got \(result.outcome)")
+        return
+    }
+    #expect(result.output == "title\nstart\nend\n")
+}

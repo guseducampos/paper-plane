@@ -212,7 +212,7 @@ struct ClockReading: Error, CustomStringConvertible {
 
     static let spellings = [
         "Date()", "Date.now", ".now", "timeIntervalSinceNow", "isDateInToday", "isDateInYesterday", "isDateInTomorrow", ".relative",
-        "style: .timer", "style: .offset",
+        "style:.timer", "style:.offset", "Date.init()",
     ]
 
     var description: String {
@@ -220,7 +220,8 @@ struct ClockReading: Error, CustomStringConvertible {
     }
 
     static func refuse(_ source: String) throws {
-        if let spelling = spellings.first(where: { source.contains($0) }) {
+        let compact = String(source.unicodeScalars.filter { !CharacterSet.whitespacesAndNewlines.contains($0) }.map(Character.init))
+        if let spelling = spellings.first(where: { compact.contains($0) }) {
             throw ClockReading(spelling: spelling)
         }
     }
@@ -701,6 +702,10 @@ func programsThatReadTheClockAreRefused() {
     #expect(throws: ClockReading.self) { try ClockReading.refuse("let now = Date()") }
     #expect(throws: ClockReading.self) { try ClockReading.refuse("Text(start, style: .timer)") }
     #expect(throws: ClockReading.self) { try ClockReading.refuse("Entry(date: .now)") }
+    #expect(throws: ClockReading.self) { try ClockReading.refuse("let now = Date( )") }
+    #expect(throws: ClockReading.self) { try ClockReading.refuse("Text(start, style:.timer)") }
+    #expect(throws: ClockReading.self) { try ClockReading.refuse("Text(start, style :\n .offset)") }
+    #expect(throws: ClockReading.self) { try ClockReading.refuse("let now = Date.init()") }
     #expect(throws: Never.self) { try ClockReading.refuse("let start = Date(timeIntervalSince1970: 1_700_000_000)") }
 }
 
@@ -1127,6 +1132,14 @@ struct LiveWindowTests {
     @Test("A presentation covers the whole program even when the root view is small")
     func aPresentationCoversTheWholeProgram() async throws {
         try await checkPresentationCoversTheWholeProgram()
+    }
+
+    @Test(
+        "Opening a presentation leaves the root view where a host that does not center placed it",
+        .disabled("filling the proposed size moved content by a fraction of a point in rendered comparisons; see Docs/Pending.md")
+    )
+    func openingAPresentationLeavesTheRootInPlace() async throws {
+        try await checkOpeningAPresentationLeavesTheRootInPlace()
     }
 
     @Test("Clicking rows of a List with a selection writes the id of the row clicked")

@@ -179,8 +179,8 @@ extension Resolver {
         let present: Expr = defaultValue == nil ? Expr(.optionalWrap(stored), type: resultType, position: at) : stored
         let absent = defaultValue ?? Expr(.nilLiteral, type: resultType, position: at)
         return locals.value([
-            .declare(pairs, asArray(base, element: pairType)),
             .declare(needle, key),
+            .declare(pairs, asArray(base, element: pairType)),
             .declare(found, hashedIndex(in: locals.read(pairs), element: pairType, of: locals.read(needle), keyed: true, at: at)),
             .ifElse([.boolean(isPresent(locals.read(found), at: at))], then: [locals.assign(result, present)], otherwise: [locals.assign(result, absent)]),
         ], result: result)
@@ -196,6 +196,9 @@ extension Resolver {
         }
         guard let rewritten = try dictionaryElementPlace(place, at: at) else { return nil }
         try requireMutable(rewritten.place, at: at, item: "dictionary value")
+        if operatorName != "=", solver.shallow(rewritten.place.type) == .date {
+            return try dateChangeThroughDictionary(rewritten, operatorName: operatorName, value: value, at: at)
+        }
         let statement = try storeStatement(operatorName, place: rewritten.place, value: value, at: at)
         try checkExclusiveAccess(rewritten, in: [], at: at)
         let locals = LoopLocals(resolver: self, at: at)
@@ -209,6 +212,18 @@ extension Resolver {
         default:
             return .block(rewritten.keyStatements + rewritten.insertion + [statement])
         }
+    }
+
+    private func dateChangeThroughDictionary(_ rewritten: DictionaryElementPlace, operatorName: String, value: FoldedExpr, at: Int32) throws -> Stmt {
+        guard compoundOperators[operatorName] != nil else {
+            throw failure(.unsupportedSyntax, at: at, item: "operator \(operatorName)")
+        }
+        let seconds = try resolveFolded(value, expected: .double)
+        let locals = LoopLocals(resolver: self, at: at)
+        let held = locals.variable("$value", seconds.type, mutable: false)
+        let changed = try dateArithmetic(String(operatorName.dropLast()), left: rewritten.place, right: locals.read(held), at: at)
+        try checkExclusiveAccess(rewritten, in: [seconds], at: at)
+        return .block(rewritten.keyStatements + [.declare(held, seconds)] + rewritten.insertion + [.assign(target: rewritten.place, value: changed, position: at)])
     }
 
     private func dictionarySet(_ read: DictionaryRead, newValue: Expr, at: Int32) throws -> Stmt {
@@ -318,10 +333,46 @@ extension Resolver {
             return nil
         }
         let result = try call(rewritten.place)
-        try checkExclusiveAccess(rewritten, in: [result], at: at)
         let locals = LoopLocals(resolver: self, at: at)
         let value = locals.variable("", result.type)
-        return locals.value(rewritten.keyStatements + rewritten.insertion + [locals.assign(value, result)], result: value)
+        guard let hoisted = argumentsHoisted(from: result, keeping: rewritten.place, locals: locals) else {
+            try checkExclusiveAccess(rewritten, in: [result], at: at)
+            return locals.value(rewritten.keyStatements + rewritten.insertion + [locals.assign(value, result)], result: value)
+        }
+        try checkExclusiveAccess(rewritten, in: [], at: at)
+        return locals.value(rewritten.keyStatements + hoisted.declarations + rewritten.insertion + [locals.assign(value, hoisted.call)], result: value)
+    }
+
+    private func argumentsHoisted(from call: Expr, keeping place: Expr, locals: LoopLocals) -> (declarations: [Stmt], call: Expr)? {
+        func hoist(_ arguments: [Expr]) -> (declarations: [Stmt], arguments: [Expr])? {
+            var declarations: [Stmt] = []
+            var kept: [Expr] = []
+            for argument in arguments {
+                if contains(place, in: argument) {
+                    kept.append(argument)
+                    continue
+                }
+                if case .defaultArgument = argument.kind { return nil }
+                let held = locals.variable("$argument", argument.type, mutable: false)
+                declarations.append(.declare(held, argument))
+                kept.append(locals.read(held))
+            }
+            return (declarations, kept)
+        }
+        switch call.kind {
+        case .builtin(let builtin, let arguments):
+            guard let hoisted = hoist(arguments) else { return nil }
+            return (hoisted.declarations, Expr(.builtin(builtin, hoisted.arguments), type: call.type, position: call.position))
+        case .mutatingCall(let function, let target, let arguments) where target === place:
+            guard let hoisted = hoist(arguments) else { return nil }
+            return (hoisted.declarations, Expr(.mutatingCall(function, target: target, hoisted.arguments), type: call.type, position: call.position))
+        default:
+            return nil
+        }
+    }
+
+    private func contains(_ place: Expr, in expression: Expr) -> Bool {
+        expression === place || expression.children.contains { contains(place, in: $0) }
     }
 
     private func isMutatingMethod(_ name: String, of type: TypeRef) -> Bool {
@@ -370,11 +421,13 @@ extension Resolver {
             try requireStablePlace(base, item: "removeValue", at: at)
             let key = try coerce(try expression(callArguments.items[0].value, expected: parts.key), to: parts.key, syntax: callArguments.items[0].value)
             let locals = LoopLocals(resolver: self, at: at)
+            let needle = locals.variable("$key", parts.key, mutable: false)
             let found = locals.variable("$found", .int, mutable: false)
             let result = locals.variable("", .optional(parts.value))
             let removed = Expr(.field(Expr(.builtin(.arrayRemoveAt, [asArray(base, element: pairType), locals.read(found)]), type: pairType, position: at), 1), type: parts.value, position: at)
             return locals.value([
-                .declare(found, hashedIndex(in: asArray(base, element: pairType), element: pairType, of: key, keyed: true, at: at)),
+                .declare(needle, key),
+                .declare(found, hashedIndex(in: asArray(base, element: pairType), element: pairType, of: locals.read(needle), keyed: true, at: at)),
                 locals.assign(result, Expr(.nilLiteral, type: .optional(parts.value), position: at)),
                 .ifElse([.boolean(isPresent(locals.read(found), at: at))], then: [locals.assign(result, Expr(.optionalWrap(removed), type: .optional(parts.value), position: at))], otherwise: []),
             ], result: result)
@@ -485,6 +538,12 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: position(of: jump), item: "\(text(of: jump)) in a reduce(into:) closure", alternative: "use if and else instead")
         }
         let names = try reduceIntoNames(closure, at: at)
+        if let capture = accumulatorCapture(names.accumulator, in: closure) {
+            throw failure(
+                .unsupportedSyntax, at: position(of: capture), item: "a closure or local function that captures the reduce(into:) accumulator \(names.accumulator)",
+                alternative: "change the accumulator directly in the reduce(into:) closure"
+            )
+        }
         let initial = try expression(callArguments.items[0].value)
         if solver.isPoisoned(initial.type) { throw ResolveAbort() }
         let locals = LoopLocals(resolver: self, at: at)
@@ -508,8 +567,9 @@ extension Resolver {
 
     private func reduceIntoNames(_ closure: ClosureExprSyntax, at: Int32) throws -> (accumulator: String, element: String) {
         guard let signature = closure.signature else {
-            guard shorthandParameterCount(closure) <= 2 else {
-                throw failure(.typeMismatch, at: at, item: "reduce(into:) closure uses more than 2 arguments")
+            let used = shorthandParameterCount(closure)
+            guard used == 2 else {
+                throw failure(.typeMismatch, at: at, item: "reduce(into:) closure uses \(used) of its 2 arguments", alternative: "use both $0 and $1, or name them, as in { result, item in }")
             }
             return ("$0", "$1")
         }
@@ -535,10 +595,44 @@ extension Resolver {
     }
 }
 
+extension Resolver {
+    fileprivate func accumulatorCapture(_ name: String, in closure: ClosureExprSyntax) -> Syntax? {
+        guard name != "_", !name.hasPrefix("$") else { return nil }
+        let finder = AccumulatorCaptureFinder(name: name)
+        finder.walk(closure.statements)
+        return finder.found
+    }
+}
+
+private final class AccumulatorCaptureFinder: SyntaxVisitor {
+    let name: String
+    var found: Syntax?
+    private var nesting = 0
+
+    init(name: String) {
+        self.name = name
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind { nesting += 1; return .visitChildren }
+    override func visitPost(_ node: ClosureExprSyntax) { nesting -= 1 }
+    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind { nesting += 1; return .visitChildren }
+    override func visitPost(_ node: FunctionDeclSyntax) { nesting -= 1 }
+
+    override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+        if nesting > 0, found == nil, node.baseName.text == name { found = Syntax(node) }
+        return .visitChildren
+    }
+}
+
 private final class InlinedClosureChecker: SyntaxVisitor {
     var forbidden: Syntax?
     private var loops = 0
     private var switches = 0
+    private var labels: Set<String> = []
+
+    override func visit(_ node: LabeledStmtSyntax) -> SyntaxVisitorContinueKind { labels.insert(node.label.text); return .visitChildren }
+    override func visitPost(_ node: LabeledStmtSyntax) { labels.remove(node.label.text) }
 
     override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
     override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
@@ -549,12 +643,14 @@ private final class InlinedClosureChecker: SyntaxVisitor {
     }
 
     override func visit(_ node: BreakStmtSyntax) -> SyntaxVisitorContinueKind {
-        if loops == 0, switches == 0, forbidden == nil { forbidden = Syntax(node) }
+        let leaves = node.label.map { !labels.contains($0.text) } ?? (loops == 0 && switches == 0)
+        if leaves, forbidden == nil { forbidden = Syntax(node) }
         return .skipChildren
     }
 
     override func visit(_ node: ContinueStmtSyntax) -> SyntaxVisitorContinueKind {
-        if loops == 0, forbidden == nil { forbidden = Syntax(node) }
+        let leaves = node.label.map { !labels.contains($0.text) } ?? (loops == 0)
+        if leaves, forbidden == nil { forbidden = Syntax(node) }
         return .skipChildren
     }
 

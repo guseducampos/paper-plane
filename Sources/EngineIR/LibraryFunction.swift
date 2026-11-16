@@ -75,7 +75,6 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case dateDescription
     case timeZoneNamed
     case timeZoneFromOffset
-    case timeZoneIdentifier
     case calendarByAdding
     case calendarStartOfDay
     case calendarIsDateIn

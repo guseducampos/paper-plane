@@ -441,6 +441,37 @@ struct PresentationSessionTests {
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
+    @Test func aWaitingAlertShowsWhenTheSheetThatHeldItsLevelLeavesTheTree() async throws {
+        let session = try #require(selectionSession("""
+        struct ContentView: View {
+            @State private var editing = true
+            @State private var showsEditor = true
+            @State private var asking = false
+
+            var body: some View {
+                VStack {
+                    Text("Base").alert("Note", isPresented: $asking) { Button("OK") { } }
+                    if showsEditor {
+                        Text("E").sheet(isPresented: $editing) {
+                            Button("Go") {
+                                showsEditor = false
+                                asking = true
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        #expect(layers(in: node).count == 1)
+        node = try await press("Go", in: session, after: node)
+        let shown = layers(in: node)
+        #expect(shown.count == 1, "layers after the sheet left: \(shown.count)")
+        #expect(shown.first?.int(0) == 1)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
     @Test func sheetsPresentedFromSheetsStopAtTheLimit() async throws {
         let program = """
         struct Nest: View {

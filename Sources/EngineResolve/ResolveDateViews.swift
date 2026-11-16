@@ -76,23 +76,34 @@ extension Resolver {
         guard let selection else {
             throw failure(.unsupportedSyntax, at: at, item: "DatePicker without selection:", alternative: datePickerAlternative)
         }
-        let zero = retyped(Expr(.floatLiteral(0), type: .double, position: at), as: .date)
         nextPickerIdentity += 1
-        let node = Expr(.view(api: datePickerAPI, arguments: [
+        guard let lower = range.lower, let upper = range.upper else {
+            return datePickerNode(labelViews, selection, components, range, at: at)
+        }
+        let locals = LoopLocals(resolver: self, at: at)
+        let label = locals.variable("", labelViews.type, mutable: false)
+        let lowerBound = locals.variable("", .date, mutable: false)
+        let upperBound = locals.variable("", .date, mutable: false)
+        let result = locals.variable("", .view)
+        let check = library(.checkDateRange, [locals.read(lowerBound), locals.read(upperBound)], .void, at: at)
+        let node = datePickerNode(locals.read(label), selection, components, (locals.read(lowerBound), locals.read(upperBound)), at: at)
+        return locals.value([
+            .declare(label, labelViews), .declare(lowerBound, lower), .declare(upperBound, upper), .expression(check), locals.assign(result, node),
+        ], result: result)
+    }
+
+    private func datePickerNode(_ labelViews: Expr, _ selection: Expr, _ components: Expr, _ range: (lower: Expr?, upper: Expr?), at: Int32) -> Expr {
+        let zero = { self.retyped(Expr(.floatLiteral(0), type: .double, position: at), as: .date) }
+        return Expr(.view(api: datePickerAPI, arguments: [
             labelViews,
             selection,
             components,
             boolConstant(range.lower != nil, at: at),
-            range.lower ?? zero,
+            range.lower ?? zero(),
             boolConstant(range.upper != nil, at: at),
-            range.upper ?? retyped(Expr(.floatLiteral(0), type: .double, position: at), as: .date),
+            range.upper ?? zero(),
             integerConstant(nextPickerIdentity, at: at),
         ]), type: .view, position: at)
-        guard let lower = range.lower, let upper = range.upper else { return node }
-        let locals = LoopLocals(resolver: self, at: at)
-        let result = locals.variable("", .view)
-        let check = library(.checkDateRange, [lower, upper], .void, at: at)
-        return locals.value([.expression(check), locals.assign(result, node)], result: result)
     }
 
     private func dateRange(_ syntax: ExprSyntax) throws -> (lower: Expr?, upper: Expr?) {

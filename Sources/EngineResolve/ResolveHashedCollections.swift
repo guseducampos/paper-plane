@@ -35,6 +35,7 @@ extension Resolver {
             StructField(name: "value", isMutable: true, type: value, hasDefault: false),
         ]
         members[ObjectIdentifier(structure)] = NominalMembers()
+        structuresKeptAliveForTheirIdentifiers.append(structure)
         pairStructureIDs.insert(ObjectIdentifier(structure))
         solver.keyValuePairs.insert(ObjectIdentifier(structure))
         if isResolved {
@@ -59,6 +60,7 @@ extension Resolver {
         let structure = StructDecl(name: name)
         structure.fields = fields.map { StructField(name: $0.0, isMutable: false, type: $0.1, hasDefault: false) }
         members[ObjectIdentifier(structure)] = NominalMembers()
+        structuresKeptAliveForTheirIdentifiers.append(structure)
         tupleStructureIDs.insert(ObjectIdentifier(structure))
         if fields.allSatisfy({ !solver.isUnresolved($0.1) }) {
             tupleResultStructures[key] = structure

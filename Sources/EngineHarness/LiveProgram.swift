@@ -14,7 +14,9 @@ public final class LiveProgram {
     private var target: ControlKey?
     private let settledChecksNeeded: Int
 
-    public init?(_ compiled: CompiledProgram, animates: Bool = false, showsNavigationBars: Bool = true, hostFrame: CGSize? = nil) {
+    public init?(
+        _ compiled: CompiledProgram, animates: Bool = false, showsNavigationBars: Bool = true, hostFrame: CGSize? = nil, hostAlignment: Alignment = .center
+    ) {
         let buildStart = ContinuousClock.now
         let session = ProgramSession(compiled)
         guard case .rendered(let first) = session.outcome else {
@@ -43,7 +45,7 @@ public final class LiveProgram {
         self.session = session
         self.model = model
         var located: (() -> ControlKey?)?
-        let hosted = hostFrame.map { AnyView(view.frame(width: $0.width, height: $0.height)) } ?? AnyView(view)
+        let hosted = hostFrame.map { AnyView(view.frame(width: $0.width, height: $0.height, alignment: hostAlignment)) } ?? AnyView(view)
         live = LiveSnapshot(hosted, animates: animates) { step, frames in
             if let key = located?() { return frames.frames[key] }
             return model.node.flatMap { EngineControls.key(for: step, in: $0) }.flatMap { frames.frames[$0] }

@@ -28,7 +28,7 @@ print(calendar.date(from: DateComponents(year: 2023, month: 13, day: 40)).map { 
 
 let days = (0..<3).compactMap { calendar.date(byAdding: .day, value: $0, to: calendar.startOfDay(for: start)) }
 print(days.map { calendar.component(.day, from: $0) })
-print(calendar.timeZone.identifier, TimeZone(identifier: "Nowhere/Never") == nil, TimeZone(secondsFromGMT: 3600)?.identifier ?? "")
+print(TimeZone(identifier: "Nowhere/Never") == nil, TimeZone(secondsFromGMT: 3600) == nil)
 
 var tokyo = Calendar(identifier: .gregorian)
 tokyo.timeZone = TimeZone(identifier: "Asia/Tokyo")!

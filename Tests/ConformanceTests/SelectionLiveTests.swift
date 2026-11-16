@@ -317,6 +317,42 @@ func checkPresentationCoversTheWholeProgram() async throws {
     #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
+private let topLeadingRootProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var showing = false
+
+    var body: some View {
+        Button("Show") { showing = true }
+            .sheet(isPresented: $showing) {
+                Button("Close") { showing = false }
+            }
+    }
+}
+"""
+
+@MainActor
+func checkOpeningAPresentationLeavesTheRootInPlace() async throws {
+    guard case .compiled(let compiled) = compileProgram(source: topLeadingRootProgram),
+        let live = LiveProgram(compiled, hostFrame: CGSize(width: 420, height: 320), hostAlignment: .topLeading)
+    else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    #expect(await live.waitUntilIdle())
+    let root = try #require(live.model.node)
+    let show = try #require(action(labeled: "Show", in: root))
+    let before = try #require(live.frame(ofControl: show, isAction: true))
+    #expect(live.perform(.press(0), onControl: show))
+    #expect(await live.waitUntilIdle())
+    let opened = try #require(live.model.node)
+    #expect(action(labeled: "Close", in: opened) != nil, "the sheet did not open")
+    let after = try #require(live.frame(ofControl: show, isAction: true))
+    #expect(before == after, "the root view moved from \(before) to \(after) when the sheet opened")
+    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
 private let severalRowsProgram = """
 import SwiftUI
 

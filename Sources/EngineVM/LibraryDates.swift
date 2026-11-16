@@ -57,15 +57,14 @@ extension Machine {
             storeOptionalString(TimeZone(identifier: registers.string(0))?.identifier, registers: registers)
         case .timeZoneFromOffset:
             let seconds = registers.raw[0]
-            let zone = abs(seconds) <= 18 * 3600 ? TimeZone(secondsFromGMT: seconds) : nil
+            guard seconds != .min else { return .arithmeticOverflow }
+            let zone = seconds.magnitude <= 18 * 3600 ? TimeZone(secondsFromGMT: seconds) : nil
             storeOptionalString(zone?.identifier, registers: registers)
         case .dateRowKey:
             let seconds = registers.double(0)
             registers.resultRaw[0] = seconds == 0 ? 0 : doubleBits(seconds)
         case .checkDateRange:
             guard registers.double(0) <= registers.double(1) else { return .invalidRange }
-        case .timeZoneIdentifier:
-            storeString(timeZone(registers.string(0)).identifier, into: registers.resultRefs)
         default:
             return performCalendarOperation(operation, registers)
         }
@@ -79,7 +78,7 @@ extension Machine {
         let calendar = calendar(registers)
         switch operation {
         case .calendarByAdding:
-            guard isCalendarSafe(registers.double(3)), abs(registers.raw[2]) <= 1_000_000_000 else { return .invalidDate }
+            guard isCalendarSafe(registers.double(3)), registers.raw[2].magnitude <= 1_000_000_000 else { return .invalidDate }
             storeOptionalDate(calendar.date(byAdding: component(registers.raw[1]), value: registers.raw[2], to: date(registers, 3)), registers)
         case .calendarStartOfDay:
             guard isCalendarSafe(registers.double(1)) else { return .invalidDate }
@@ -169,7 +168,7 @@ extension Machine {
         var components = DateComponents()
         for (index, component) in componentsInOrder.enumerated() where slots[index * 2] != 0 {
             let value = slots[index * 2 + 1]
-            guard abs(value) <= 1_000_000_000 else { return nil }
+            guard value.magnitude <= 1_000_000_000 else { return nil }
             components.setValue(value, for: component)
         }
         return components

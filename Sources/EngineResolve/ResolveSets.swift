@@ -70,7 +70,7 @@ extension Resolver {
             try requireMutable(base, at: at, item: "\(name) on an immutable set")
             try requireStablePlace(base, item: name, at: at)
             let other = try singleSequence(callArguments, element: element, name: name, at: at)
-            let combined = setAlgebra(setFormingMethods[name] ?? "union", elements, other, element: element, at: at)
+            let combined = setAlgebra(setFormingMethods[name] ?? "union", elements, other, element: element, argumentFirst: true, at: at)
             let locals = LoopLocals(resolver: self, at: at)
             let done = locals.variable("", .void)
             return locals.value([.assign(target: base, value: combined, position: at)], result: done)
@@ -134,17 +134,19 @@ extension Resolver {
         try requireStablePlace(base, item: "remove", at: at)
         let value = try singleValue(callArguments, element: element, name: "remove", at: at)
         let locals = LoopLocals(resolver: self, at: at)
+        let needle = locals.variable("$value", element, mutable: false)
         let found = locals.variable("$found", .int, mutable: false)
         let result = locals.variable("", .optional(element))
         let removed = Expr(.builtin(.arrayRemoveAt, [asArray(base, element: element), locals.read(found)]), type: element, position: at)
         return locals.value([
-            .declare(found, hashedIndex(in: asArray(base, element: element), element: element, of: value, keyed: false, at: at)),
+            .declare(needle, value),
+            .declare(found, hashedIndex(in: asArray(base, element: element), element: element, of: locals.read(needle), keyed: false, at: at)),
             locals.assign(result, Expr(.nilLiteral, type: .optional(element), position: at)),
             .ifElse([.boolean(isPresent(locals.read(found), at: at))], then: [locals.assign(result, Expr(.optionalWrap(removed), type: .optional(element), position: at))], otherwise: []),
         ], result: result)
     }
 
-    private func setAlgebra(_ name: String, _ elements: Expr, _ other: Expr, element: TypeRef, at: Int32) -> Expr {
+    private func setAlgebra(_ name: String, _ elements: Expr, _ other: Expr, element: TypeRef, argumentFirst: Bool = false, at: Int32) -> Expr {
         let locals = LoopLocals(resolver: self, at: at)
         let receiver = locals.variable("$receiver", .array(element), mutable: false)
         let argument = locals.variable("$other", .array(element), mutable: false)
@@ -154,7 +156,9 @@ extension Resolver {
         func index(in array: Variable) -> Expr {
             hashedIndex(in: locals.read(array), element: element, of: locals.read(item), keyed: false, at: at)
         }
-        var statements: [Stmt] = [.declare(receiver, elements), .declare(argument, other)]
+        let receiverDeclaration = Stmt.declare(receiver, elements)
+        let argumentDeclaration = Stmt.declare(argument, other)
+        var statements = argumentFirst ? [argumentDeclaration, receiverDeclaration] : [receiverDeclaration, argumentDeclaration]
         switch name {
         case "union":
             statements.append(locals.assign(result, locals.read(receiver)))

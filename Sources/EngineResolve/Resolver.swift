@@ -188,6 +188,7 @@ final class Resolver {
     var keyValuePairStructures: [TypeRef: StructDecl] = [:]
     var tupleResultStructures: [String: StructDecl] = [:]
     var tupleStructureIDs: Set<ObjectIdentifier> = []
+    var structuresKeptAliveForTheirIdentifiers: [StructDecl] = []
     var dictionaryReads: [ObjectIdentifier: DictionaryRead] = [:]
     var foundationDates: FoundationDateTypes?
     var pairStructureIDs: Set<ObjectIdentifier> = []
