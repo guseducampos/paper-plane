@@ -62,6 +62,9 @@ extension Resolver {
         if name == "NavigationLink" {
             return (try navigationLink(call, at: at), name)
         }
+        if name == "Picker" {
+            return (try picker(call, at: at), name)
+        }
         if name == "TabView" {
             return (try tabView(call, at: at), name)
         }
@@ -156,6 +159,9 @@ extension Resolver {
         let isOwnMember = base.concreteType
             .flatMap { $0.hasPrefix(childViewTypePrefix) ? structNamed(String($0.dropFirst(childViewTypePrefix.count))) : nil }
             .map { hasMember(name, on: .structure($0)) } == true
+        if name == "tag", !isOwnMember {
+            return (try taggedView(receiver: base.expression, call: call, at: at), nil)
+        }
         if name == "id", !isOwnMember {
             return (try identifiedView(receiver: base.expression, call: call, at: at), nil)
         }
@@ -167,6 +173,14 @@ extension Resolver {
         }
         let isDeclaredOnReceiver = isOwnMember || base.concreteType.flatMap { swiftUIConcreteMethods[$0] }?.contains(name) == true
         guard !textCandidates.isEmpty || !viewCandidates.isEmpty, name != "init", !isDeclaredOnReceiver else {
+            if !isDeclaredOnReceiver, name.hasPrefix("presentation") {
+                throw failure(
+                    .unsupportedMember,
+                    at: at,
+                    item: "view modifier \(name), which is not available in the engine's sheet",
+                    alternative: "leave it out; the engine sizes its sheet to the content, inside the program's bounds"
+                )
+            }
             if !isDeclaredOnReceiver, excludedModifierPrefixes.contains(where: name.hasPrefix) {
                 throw failure(
                     .unsupportedMember,
@@ -523,6 +537,10 @@ private let pendingViewAlternatives: [String: String] = [
     "ScrollViewReader": "use a ScrollView without scrolling to a position from code",
     "AsyncImage": "show Image(systemName:), because loading from the network needs a host capability",
     "ColorPicker": "offer a few colors as buttons that set a Color in @State",
+    "DatePicker": dateAlternative,
+    "MultiDatePicker": dateAlternative,
+    "ShareLink": "sharing reaches other apps, which needs a host capability; show the text to copy instead",
+    "PhotosPicker": photoAlternative,
     "Path": "draw with built-in shapes such as Rectangle(), Capsule() or RoundedRectangle(cornerRadius:)",
     "PhaseAnimator": "animate a state change with withAnimation or animation(_:value:)",
     "KeyframeAnimator": "animate a state change with withAnimation or animation(_:value:)",
@@ -539,12 +557,16 @@ private let unavailableOnMacOSModifiers: [String: String] = [
     "navigationBarHidden": "remove it",
     "navigationBarBackButtonHidden": "remove it",
     "navigationBarTitle": "use .navigationTitle",
-    "fullScreenCover": "the engine does not present screens yet; use NavigationLink",
+    "fullScreenCover": "use .sheet(isPresented:) { }, which the engine draws inside the program's bounds",
 ]
 
 private let presentationAlternative = "the engine does not present sheets, alerts, dialogs or popovers yet; show the content in a NavigationLink destination or inline"
 
 private let gestureAlternative = "the engine supports onTapGesture and onLongPressGesture, and a Slider for dragging a value"
+
+let dateAlternative = "the engine has no Date yet, which a later round adds; pick a day or an hour with a Picker or a Stepper over numbers until then"
+let fileAlternative = "programs have no file access; reading or writing files needs a host capability"
+let photoAlternative = "programs have no photo library access; choosing photos needs a host capability"
 
 let timerAlternative = "the engine has no timers yet; a later round adds .task with Task.sleep, which is how a timer will be written"
 let asyncWorkAlternative = "the engine does not run async work yet; a later round adds .task and async functions"
@@ -566,11 +588,15 @@ private let pendingModifierAlternatives: [String: String] = [
     "phaseAnimator": "animate a state change with withAnimation or animation(_:value:)",
     "keyframeAnimator": "animate a state change with withAnimation or animation(_:value:)",
     "symbolEffect": "animate the image with scaleEffect or opacity and animation(_:value:)",
+    "fileImporter": fileAlternative,
+    "fileExporter": fileAlternative,
+    "fileMover": fileAlternative,
+    "photosPicker": photoAlternative,
+    "inspector": "the engine has no inspector column; show the details in a sheet, or beside the content in an HStack",
     "sheet": presentationAlternative,
     "alert": presentationAlternative,
     "confirmationDialog": presentationAlternative,
     "popover": presentationAlternative,
-    "tag": "select tabs with Tab(\"Home\", systemImage: \"house\", value: 0) { } in TabView(selection:); Picker comes in a later round",
 ]
 
 private let concreteTypesWithOwnMethods: Set<String> = ["Text", "Image"]

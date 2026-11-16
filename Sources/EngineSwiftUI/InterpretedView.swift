@@ -413,6 +413,12 @@ struct SpecialView: View {
             tokens.control(AnyView(NavigationLinkView(node: node, tokens: tokens)), node)
         } else if node.api == tabViewAPI {
             TabViewContainer(node: node, tokens: tokens)
+        } else if node.api == tagAPI {
+            TaggedView(node: node, tokens: tokens)
+        } else if node.api == implicitTagAPI {
+            ImplicitlyTaggedViews(node: node, tokens: tokens)
+        } else if node.api == pickerAPI {
+            PickerContainer(node: node, tokens: tokens)
         } else if node.api == toolbarAPI || node.api == searchableAPI {
             renderView(node.view(0), tokens)
         } else if node.api == navigationScreenAPI || node.api == toolbarItemAPI || node.api == tabAPI {

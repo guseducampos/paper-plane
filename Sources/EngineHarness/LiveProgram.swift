@@ -51,6 +51,10 @@ public final class LiveProgram {
         live.frame(of: ControlKey(kind: isAction ? .action : .binding, number: id))
     }
 
+    public func click(at point: CGPoint) {
+        live.click(at: point)
+    }
+
     public var contentBounds: CGRect {
         live.contentBounds
     }

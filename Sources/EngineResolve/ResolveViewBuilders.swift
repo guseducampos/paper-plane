@@ -369,17 +369,23 @@ extension Resolver {
                 scope.variables[element.name] = element
             }
             let id: Expr
+            var taggedID: Expr?
+            let elementValue = { Expr(.variable(element), type: element.type, position: at) }
             if let idArgument {
-                id = try forEachID(idArgument.expression, element: Expr(.variable(element), type: element.type, position: at), name: name, at: at)
+                id = try forEachID(idArgument.expression, element: elementValue(), name: name, at: at)
+                taggedID = usesSelection ? try forEachIDValue(idArgument.expression, element: elementValue(), name: name, at: at) : nil
             } else if isConstantRange {
                 id = Expr(.variable(element), type: .int, position: at)
-            } else if let identifiable = try identifiableID(of: Expr(.variable(element), type: element.type, position: at), at: at) {
+                taggedID = offsetInRange(elementValue(), source: source, at: at)
+            } else if let identifiable = try identifiableID(of: elementValue(), at: at) {
                 id = identifiable
+                taggedID = usesSelection ? try identifiableValue(of: elementValue(), at: at) : nil
             } else {
                 throw failure(.unsupportedSyntax, at: at, item: "\(name) without id:", alternative: missingIDAlternative(elementType, name: name))
             }
             let body = try viewBuilderChildren(content.statements)
-            return Expr(.forEachViews(element: element, source: source, id: id, body: body), type: .view, position: at)
+            let rows = taggedID.map { implicitlyTagged(body, id: $0, at: at) } ?? body
+            return Expr(.forEachViews(element: element, source: source, id: id, body: rows), type: .view, position: at)
         }
     }
 
@@ -457,6 +463,12 @@ extension Resolver {
         return (.array(collection), element, false)
     }
 
+    private func offsetInRange(_ element: Expr, source: ForEachSource, at: Int32) -> Expr {
+        guard case .range(let lower, _, _) = source, case .integerLiteral(let value?, _) = lower.kind else { return element }
+        let start = Expr(.integerLiteral(value, Double(value)), type: .int, position: at)
+        return Expr(.arithmetic(.subtract, element, start), type: .int, position: at)
+    }
+
     private func isIntegerLiteral(_ value: Expr) -> Bool {
         if case .integerLiteral = value.kind { return true }
         return false
@@ -498,16 +510,20 @@ extension Resolver {
                 }
             }
             let id: Expr
+            var taggedID: Expr?
             if let idSyntax {
                 id = try forEachID(idSyntax, element: try value(), name: name, at: at)
+                taggedID = usesSelection ? try forEachIDValue(idSyntax, element: try value(), name: name, at: at) : nil
             } else if let identifiable = try identifiableID(of: try value(), at: at) {
                 id = identifiable
+                taggedID = usesSelection ? try identifiableValue(of: try value(), at: at) : nil
             } else {
                 throw failure(.unsupportedSyntax, at: at, item: "\(name) without id:", alternative: missingIDAlternative(elementType, name: name))
             }
             let body = try viewBuilderChildren(content.statements)
+            let rows = taggedID.map { implicitlyTagged(body, id: $0, at: at) } ?? body
             let source = ForEachSource.range(lower: zero, upper: count, inclusive: false)
-            return Expr(.forEachViews(element: index, source: source, id: id, body: body), type: .view, position: at)
+            return Expr(.forEachViews(element: index, source: source, id: id, body: rows), type: .view, position: at)
         }
     }
 
@@ -529,6 +545,10 @@ extension Resolver {
     }
 
     private func forEachID(_ syntax: ExprSyntax, element base: Expr, name owner: String, at: Int32) throws -> Expr {
+        try rowKey(try forEachIDValue(syntax, element: base, name: owner, at: at), owner: owner, at: at)
+    }
+
+    private func forEachIDValue(_ syntax: ExprSyntax, element base: Expr, name owner: String, at: Int32) throws -> Expr {
         guard let path = syntax.as(KeyPathExprSyntax.self) else {
             throw failure(.unsupportedSyntax, at: at, item: "\(owner) id \(text(of: syntax))", alternative: "use id: \\.self or id: \\.field")
         }
@@ -549,7 +569,7 @@ extension Resolver {
             }
             throw error
         }
-        return try rowKey(value, owner: owner, at: at)
+        return value
     }
 }
 

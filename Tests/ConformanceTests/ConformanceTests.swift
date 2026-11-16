@@ -841,6 +841,16 @@ private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinc
     "TextField(\"a\", text: $s, axis: .vertical).lineLimit(-1_000_000_000)",
     "Slider(value: $v, in: -1e9...1e9)",
     "Stepper(\"s\", value: $n, in: 1_000_000_000...1_000_000_000, step: 1_000_000_000)",
+] + nestedPickers
+
+private let nestedPickers: [String] = ["radioGroup", "segmented", "menu", "inline", "automatic", "palette"].map { style in
+    String(repeating: "Picker(\"p\", selection: $n) { Text(\"a\").tag(0); ", count: maximumNavigationNesting) + "Text(\"deep\").tag(1)"
+        + String(repeating: " }.pickerStyle(.\(style))", count: maximumNavigationNesting)
+} + [
+    String(repeating: "Picker(selection: $n) { Text(\"a\").tag(0) } label: { ", count: maximumNavigationNesting) + "Text(\"deep\")"
+        + String(repeating: " }", count: maximumNavigationNesting),
+    "Picker(\"p\", selection: $n) { ForEach(0..<500) { row in Text(\"row \\(row)\") } }.pickerStyle(.radioGroup)",
+    "Picker(\"p\", selection: $n) { ForEach(0..<500) { row in Text(\"row \\(row)\") } }.pickerStyle(.segmented).frame(width: 1e9)",
 ]
 
 @MainActor
@@ -984,6 +994,11 @@ struct LiveWindowTests {
     @Test("The search field in the navigation bar filters a list as the user types and leaves the host window alone")
     func theSearchFieldFiltersAsTheUserTypes() async throws {
         try await checkSearchFieldFilters()
+    }
+
+    @Test("Clicking a segment and a radio button of a Picker writes the tag of the row clicked")
+    func clickingAPickerWritesTheTagOfTheRowClicked() async throws {
+        try await checkPickerClicks()
     }
 
     @Test("A field cleared in the same batch as typing shows the cleared value")

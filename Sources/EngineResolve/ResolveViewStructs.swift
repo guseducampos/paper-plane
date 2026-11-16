@@ -60,6 +60,11 @@ extension Resolver {
     }
 
     func identifiableID(of base: Expr, at: Int32) throws -> Expr? {
+        guard let id = try identifiableValue(of: base, at: at) else { return nil }
+        return try rowKey(id, owner: "Identifiable", at: at)
+    }
+
+    func identifiableValue(of base: Expr, at: Int32) throws -> Expr? {
         let id: Expr
         if case .enumeration(let enumeration) = solver.shallow(base.type), identifiableEnums[ObjectIdentifier(enumeration)] != nil {
             guard let getter = members[ObjectIdentifier(enumeration)]?.computed["id"] else { throw ResolveAbort() }
@@ -76,7 +81,7 @@ extension Resolver {
             return nil
         }
         guard identityKind(of: id.type) != nil else { throw ResolveAbort() }
-        return try rowKey(id, owner: "Identifiable", at: at)
+        return id
     }
 
     func identityKind(of type: TypeRef) -> IdentityKind? {

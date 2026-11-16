@@ -4960,5 +4960,89 @@
     "code": "typeMismatch",
     "line": 7,
     "swiftcAccepts": false
+  },
+  {
+    "file": "picker-selection-of-a-struct.swift",
+    "code": "unsupportedType",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "picker-selection-of-a-double-optional.swift",
+    "code": "unsupportedType",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "picker-title-written-as-text.swift",
+    "code": "typeMismatch",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "picker-with-a-system-image.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "picker-with-a-current-value-label.swift",
+    "code": "unsupportedMember",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "picker-without-a-selection.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "picker-over-sources.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "tag-of-a-type-that-is-not-hashable.swift",
+    "code": "unsupportedType",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "tag-with-a-computed-include-optional.swift",
+    "code": "unsupportedMember",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "date-picker-needs-date.swift",
+    "code": "unsupportedType",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "multi-date-picker-needs-date.swift",
+    "code": "unsupportedType",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "file-importer-needs-a-capability.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "file-exporter-needs-a-capability.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "inspector-column.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
   }
 ]

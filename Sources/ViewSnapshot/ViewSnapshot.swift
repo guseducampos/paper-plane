@@ -415,6 +415,12 @@ public final class LiveSnapshot {
         window.toolbar != nil
     }
 
+    public func click(at point: CGPoint) {
+        settle()
+        click(at: point, count: 1)
+        settle()
+    }
+
     public func perform(_ step: InteractionStep) -> Bool {
         guard begin(step) != nil else { return false }
         settle()

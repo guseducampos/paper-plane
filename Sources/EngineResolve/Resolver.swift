@@ -193,6 +193,9 @@ final class Resolver {
     var pendingParameterDefaults: [PendingParameterDefault] = []
     var resolvedDefaultValues: [Expr] = []
     var navigation: NavigationEnvironment?
+    var selection: SelectionEnvironment?
+    var nextPickerIdentity = 0
+    var usesSelection = false
     var lexicalNavigationStacks = 0
     var navigationListFlag: Variable?
     let system: SystemVersion
@@ -209,6 +212,7 @@ final class Resolver {
 
     func run(_ tree: SourceFileSyntax) -> ResolvedProgram? {
         findSwiftUIImport(in: tree)
+        usesSelection = programUsesSelection
         collectDeclarations(tree)
         let rootView = makeRootView()
         let actionInvoker = rootView == nil ? nil : makeActionInvoker()
@@ -221,6 +225,7 @@ final class Resolver {
         }
         rejectRecursiveViewHelpers()
         finishNavigation()
+        finishSelection()
         allFunctions += synthesizedEqualities
         rejectBindingsUsedAsValues(in: allFunctions)
         return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]))
