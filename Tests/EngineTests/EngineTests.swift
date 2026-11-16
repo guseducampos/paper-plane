@@ -3722,3 +3722,51 @@ private func appKitUses(in line: Substring) -> [String] {
     #expect(appKitUses(in: "let label = \"NSView nsColor\"").isEmpty)
     #expect(appKitUses(in: "let text: NSString = \"\"").isEmpty)
 }
+
+@Test func manySiblingDefersAreRejectedQuickly() {
+    let defers = String(repeating: "    defer {}\n", count: 20_000)
+    let source = "func f() -> Int {\n\(defers)    return 1\n}\nprint(f())"
+    let start = ContinuousClock.now
+    let result = compileProgram(source: source)
+    #expect(ContinuousClock.now - start < .seconds(2))
+    guard case .rejected(let diagnostics) = result else {
+        Issue.record("expected a diagnostic for 20,000 defers")
+        return
+    }
+    #expect(diagnostics.first?.code == .unsupportedSyntax)
+}
+
+@Test func defersCopiedToManyExitsAreRejectedQuickly() {
+    let defers = String(repeating: "    defer { print(1) }\n", count: 2_000)
+    let exits = String(repeating: "    if flag { return 0 }\n", count: 2_000)
+    let source = "let flag = false\nfunc f() -> Int {\n\(defers)\(exits)    return 1\n}\nprint(f())"
+    let start = ContinuousClock.now
+    let result = compileProgram(source: source)
+    #expect(ContinuousClock.now - start < .seconds(2))
+    guard case .rejected(let diagnostics) = result else {
+        Issue.record("expected a diagnostic for defers copied to 2,000 exits")
+        return
+    }
+    #expect(diagnostics.first?.code == .unsupportedSyntax)
+}
+
+@Test func aFewDefersBeforeManyExitsStillCompile() {
+    let exits = String(repeating: "    if flag { return 0 }\n", count: 200)
+    let source = "let flag = false\nfunc f() -> Int {\n    defer { print(1) }\n    defer { print(2) }\n\(exits)    return 1\n}\nprint(f())"
+    guard case .compiled = compileProgram(source: source) else {
+        Issue.record("expected two defers before 200 exits to compile")
+        return
+    }
+}
+
+@Test func aLargeDeferCopiedToManyExitsIsRejected() {
+    let body = String(repeating: "print(1); ", count: 200)
+    let exits = String(repeating: "    if flag { return 0 }\n", count: 200)
+    let source = "let flag = false\nfunc f() -> Int {\n    defer { \(body) }\n\(exits)    return 1\n}\nprint(f())"
+    guard case .rejected(let diagnostics) = compileProgram(source: source) else {
+        Issue.record("expected a diagnostic for a defer copied 201 times")
+        return
+    }
+    #expect(diagnostics.first?.code == .unsupportedSyntax)
+    #expect(diagnostics.first?.line == 3)
+}

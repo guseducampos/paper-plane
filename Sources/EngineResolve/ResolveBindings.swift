@@ -20,6 +20,10 @@ extension Resolver {
         if name == "transaction" || name == "animation" {
             throw failure(.unsupportedMember, at: at, item: "\(name) of a binding, which is Binding's own member and not a projection", alternative: supportedProjections)
         }
+        if case .structure(let object) = solver.shallow(value), let storage = object.classStorage {
+            let reference = Expr(.bindingValue(base), type: value, position: at)
+            return try bindingMember(name, base: Expr(reference.kind, type: .stateBox(.structure(storage)), position: at), at: at)
+        }
         switch solver.shallow(value) {
         case .structure(let structure):
             if let index = structure.fields.firstIndex(where: { $0.name == name && !$0.isStateBox }) {

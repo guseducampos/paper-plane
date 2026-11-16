@@ -22,6 +22,9 @@ extension Resolver {
             if let selfVariable = candidate.selfVariable, classOwner(of: selfVariable.type)?.isMainActor == true {
                 return true
             }
+            if isMainActorClass(staticFunctionOwners[ObjectIdentifier(candidate)].map(solver.shallow)) {
+                return true
+            }
             current = candidate.parent
         }
         return false

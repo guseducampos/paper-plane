@@ -15,6 +15,7 @@ extension Resolver {
         let structure = StructDecl(name: name)
         let storage = StructDecl(name: name)
         structure.classStorage = storage
+        storage.isObjectStorage = true
         structure.environmentKey = allStructs.count + 1
         for modifier in node.modifiers where !["final", "private", "fileprivate", "internal", "public"].contains(modifier.name.text) || modifier.detail != nil {
             report(.unsupportedSyntax, at: position(of: modifier), item: "modifier '\(text(of: modifier))' on a class", alternative: classInheritanceAlternative)
@@ -354,15 +355,84 @@ extension Resolver {
     }
 
     func rejectUnobservedGlobalReadInAView(_ variable: Variable) {
-        guard variable.isFileScope, isInsideAView() else { return }
+        guard variable.isFileScope else { return }
         var visited: Set<ObjectIdentifier> = []
         guard let found = unobservedClass(in: variable.type, visited: &visited) else { return }
+        guard isInsideAView() else {
+            let function = ObjectIdentifier(currentFunction)
+            if unobservedGlobalReads[function] == nil {
+                unobservedGlobalReads[function] = (variable, found, currentFunction)
+            }
+            return
+        }
         report(
             .unsupportedType,
             at: currentFunction.position,
             item: "global '\(variable.name)' holds class \(found.name) without @Observable, whose changes SwiftUI does not show",
             alternative: "mark \(found.name) @Observable and hold it in @State"
         )
+    }
+
+    func rejectUnobservedGlobalsReachableFromViews(rootViewExists: Bool) {
+        guard !unobservedGlobalReads.isEmpty else { return }
+        var reachable: Set<ObjectIdentifier> = []
+        var pending = allFunctions.filter { isInsideAView($0) }
+        if rootViewExists {
+            for function in allFunctions {
+                pending += function.body.flatMap(\.expressions).flatMap(functionValues)
+            }
+        }
+        while let function = pending.popLast() {
+            guard reachable.insert(ObjectIdentifier(function)).inserted else { continue }
+            pending += function.body.flatMap(\.expressions).flatMap(calledFunctions)
+        }
+        let reads = unobservedGlobalReads.values
+            .filter { reachable.contains(ObjectIdentifier($0.function)) && !isInsideAView($0.function) }
+            .sorted { $0.function.position < $1.function.position }
+        for read in reads {
+            report(
+                .unsupportedType,
+                at: read.function.position,
+                item: "global '\(read.variable.name)' holds class \(read.found.name) without @Observable, read by code a view runs, whose changes SwiftUI does not show",
+                alternative: "mark \(read.found.name) @Observable and hold it in @State"
+            )
+        }
+    }
+
+    private func functionValues(_ expression: Expr) -> [FunctionDecl] {
+        var found: [FunctionDecl] = []
+        switch expression.kind {
+        case .closure(let function), .functionReference(let function):
+            found.append(function)
+            found += function.body.flatMap(\.expressions).flatMap(functionValues)
+        default:
+            break
+        }
+        return found + expression.children.flatMap(functionValues)
+    }
+
+    private func calledFunctions(_ expression: Expr) -> [FunctionDecl] {
+        var found: [FunctionDecl] = []
+        switch expression.kind {
+        case .call(let function, _), .mutatingCall(let function, _, _), .localCall(_, let function, _),
+             .closure(let function), .functionReference(let function):
+            found.append(function)
+        default:
+            break
+        }
+        return found + expression.children.flatMap(calledFunctions)
+    }
+
+    private func isInsideAView(_ start: FunctionDecl) -> Bool {
+        var function: FunctionDecl? = start
+        while let current = function {
+            if let selfVariable = current.selfVariable, case .structure(let structure) = solver.shallow(selfVariable.type),
+               viewStructs[ObjectIdentifier(structure)] != nil {
+                return true
+            }
+            function = current.parent
+        }
+        return false
     }
 
     private func isInsideAView() -> Bool {

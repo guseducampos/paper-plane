@@ -30,6 +30,12 @@ struct BindingTarget {
 struct BindingLeaf {
     let raw: UnsafeMutablePointer<Int>?
     let refs: UnsafeMutablePointer<Ref>?
+    let rawCount: Int
+    let refCount: Int
+
+    func fits(raw neededRaw: Int, refs neededRefs: Int) -> Bool {
+        neededRaw <= rawCount && neededRefs <= refCount && (neededRaw == 0 || raw != nil) && (neededRefs == 0 || refs != nil)
+    }
 }
 
 enum LeafLookup {
@@ -49,14 +55,19 @@ extension Machine {
     }
 
     func locateLeaf(_ target: BindingTarget, unique: Bool) -> LeafLookup {
+        guard target.root.pointee.kind == .storage else { return .failed(.invalidViewArgument) }
         let storage = storagePointer(target.root)
         var raw: UnsafeMutablePointer<Int>? = storage.pointee.raw
         var refs: UnsafeMutablePointer<Ref>? = storage.pointee.refs
+        var rawLimit = Int(storage.pointee.rawCount)
+        var refLimit = Int(storage.pointee.refCount)
         let path = target.path
-        guard path.count >= 2 else { return .found(BindingLeaf(raw: raw, refs: refs)) }
+        guard path.count >= 2 else { return .found(BindingLeaf(raw: raw, refs: refs, rawCount: rawLimit, refCount: refLimit)) }
         var step = 0
         while step + 2 < path.count {
-            guard let slot = refs.map({ $0 + path[step] }), slot.pointee != nil else { return .failed(.invalidViewArgument) }
+            let refOffset = path[step]
+            guard refOffset >= 0, refOffset < refLimit, let slot = refs.map({ $0 + refOffset }), let element = slot.pointee,
+                  element.pointee.kind == .array else { return .failed(.invalidViewArgument) }
             if unique {
                 makeUniqueArray(slot)
                 if heap.isOverLimit { return .failed(.memoryLimitExceeded) }
@@ -64,11 +75,21 @@ extension Machine {
             let array = arrayPointer(slot.pointee)
             let index = path[step + 1]
             guard index >= 0, index < array.pointee.count else { return .failed(.indexOutOfRange) }
-            raw = array.pointee.raw.map { $0 + index * Int(array.pointee.rawStride) }
-            refs = array.pointee.refs.map { $0 + index * Int(array.pointee.refStride) }
+            rawLimit = Int(array.pointee.rawStride)
+            refLimit = Int(array.pointee.refStride)
+            raw = array.pointee.raw.map { $0 + index * rawLimit }
+            refs = array.pointee.refs.map { $0 + index * refLimit }
             step += 2
         }
-        return .found(BindingLeaf(raw: raw.map { $0 + path[step] }, refs: refs.map { $0 + path[step + 1] }))
+        let rawOffset = path[step]
+        let refOffset = path[step + 1]
+        guard rawOffset >= 0, refOffset >= 0, rawOffset <= rawLimit, refOffset <= refLimit else { return .failed(.invalidViewArgument) }
+        return .found(BindingLeaf(
+            raw: raw.map { $0 + rawOffset },
+            refs: refs.map { $0 + refOffset },
+            rawCount: rawLimit - rawOffset,
+            refCount: refLimit - refOffset
+        ))
     }
 
     private func makeUniqueArray(_ slot: UnsafeMutablePointer<Ref>) {
@@ -180,6 +201,7 @@ extension Machine {
         case .found(let found): leaf = found
         case .failed(let reason): return reason
         }
+        guard leaf.fits(raw: rawCount, refs: refCount) else { return .invalidViewArgument }
         if rawCount > 0 {
             guard let source = leaf.raw else { return .invalidViewArgument }
             raw.update(from: source, count: rawCount)
@@ -208,6 +230,7 @@ extension Machine {
         case .found(let found): leaf = found
         case .failed(let reason): return reason
         }
+        guard leaf.fits(raw: rawCount, refs: refCount) else { return .invalidViewArgument }
         if rawCount > 0 {
             guard let destination = leaf.raw else { return .invalidViewArgument }
             destination.update(from: raw, count: rawCount)
@@ -249,6 +272,10 @@ extension Machine {
         case .found(let found): leaf = found
         case .failed(.memoryLimitExceeded): return .exceededMemory
         case .failed(let reason): return .trapped(MachineTrap(reason: reason, position: state.position))
+        }
+        let isString = state.kind == .stringBinding
+        guard leaf.fits(raw: isString ? 0 : 1, refs: isString ? 1 : 0) else {
+            return .trapped(MachineTrap(reason: .invalidViewArgument, position: state.position))
         }
         switch (state.kind, value) {
         case (.boolBinding, .bool(let flag)):

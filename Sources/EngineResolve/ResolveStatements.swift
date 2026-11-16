@@ -5,7 +5,8 @@ import SwiftSyntax
 extension Resolver {
     func statements(_ syntax: CodeBlockItemListSyntax, isTopLevel: Bool) -> [Stmt] {
         var resolved: [Stmt] = []
-        var defers: [(index: Int, body: [Stmt])] = []
+        var defers: [(index: Int, body: [Stmt], position: Int32)] = []
+        var laterThrows: [Syntax?]?
         resolved.reserveCapacity(syntax.count)
         for (offset, item) in syntax.enumerated() {
             let start = solver.variableCount
@@ -13,8 +14,10 @@ extension Resolver {
             statementNesting += 1
             do {
                 if case .stmt(let node) = item.item, let deferred = node.as(DeferStmtSyntax.self) {
-                    let body = try deferBody(deferred, rest: Array(syntax.dropFirst(offset + 1)), isTopLevel: isTopLevel)
-                    defers.append((resolved.count, body))
+                    try countDefer(at: position(of: deferred))
+                    if laterThrows == nil { laterThrows = escapingThrowsAfterEachStatement(syntax) }
+                    let body = try deferBody(deferred, laterThrow: laterThrows?[offset + 1] ?? nil, isTopLevel: isTopLevel)
+                    defers.append((resolved.count, body, position(of: deferred)))
                 } else {
                     try statement(item, isTopLevel: isTopLevel, into: &resolved)
                 }
@@ -26,6 +29,7 @@ extension Resolver {
         }
         for deferred in defers.reversed() {
             let rest = Array(resolved[deferred.index...])
+            guard chargeDeferredCopies(deferred.body, around: rest, at: deferred.position) else { break }
             resolved = Array(resolved[..<deferred.index]) + running(deferred.body, around: rest)
         }
         return resolved

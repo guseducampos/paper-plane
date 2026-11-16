@@ -95,10 +95,6 @@ struct VirtualScheduler {
     private var now = 0
     private var sequence = 0
 
-    var elapsed: Duration {
-        .nanoseconds(now)
-    }
-
     mutating func enqueue(_ task: Int) {
         ready.append(task)
     }

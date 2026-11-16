@@ -619,7 +619,7 @@ func headerValuesWithLineBreaksOrNulAreRefused(_ value: String) {
     #expect(result.networkRefusals.map(\.reason) == Array(repeating: .tooManyRequests, count: 40))
 }
 
-@Test func runningTopLevelCodeMeasuresTheRateLimitOnItsVirtualClock() {
+@Test func runningTopLevelCodeMeasuresTheRateLimitInRealTimeSoAVirtualSleepDoesNotResetIt() {
     let transport = StubTransport { _, _ in json("[]") }
     let result = run("""
     var failures = 0
@@ -634,8 +634,9 @@ func headerValuesWithLineBreaksOrNulAreRefused(_ value: String) {
     }
     print(failures)
     """, transport: transport)
-    #expect(result.output == "0\n")
-    #expect(transport.seen.count == 61)
+    #expect(result.output == "1\n")
+    #expect(transport.seen.count == 60)
+    #expect(result.networkRefusals.map(\.reason) == [.tooManyRequests])
 }
 
 @Test func anOptionalBindingDestructuresAFetch() {

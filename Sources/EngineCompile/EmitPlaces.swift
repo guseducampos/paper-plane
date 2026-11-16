@@ -4,12 +4,28 @@ import EngineIR
 indirect enum Place {
     case registers(Slots)
     case box(Int)
-    case boxField(Int, offset: Layout)
+    case boxField(Int, offset: Layout, access: SlotAccess)
     case binding(Int)
     case global(Variable)
     case member(Place, base: Layout, offset: Layout)
     case element(Place, index: Int)
     case unwrapped(Place, base: Layout)
+}
+
+struct SlotAccess {
+    let raw: Int
+    let ref: Int
+
+    static let whole = SlotAccess(raw: 0xFFFF, ref: 0xFFFF)
+
+    static func field(at offset: Layout, size: Layout, in storage: Layout) -> SlotAccess {
+        guard storage.raw <= 16, storage.ref <= 16 else { return .whole }
+        return SlotAccess(raw: bits(offset.raw, size.raw), ref: bits(offset.ref, size.ref))
+    }
+
+    private static func bits(_ start: Int, _ count: Int) -> Int {
+        (start..<(start + count)).reduce(0) { $0 | 1 << $1 }
+    }
 }
 
 struct StoragePath {
@@ -53,10 +69,16 @@ extension FunctionEmitter {
                 return preparePlace(base, stableIndices: stableIndices)
             }
             if case .stateValue(let box) = base.kind {
-                return .boxField(operand(box).ref, offset: module.layouts.fieldOffset(structure, index))
+                let offset = module.layouts.fieldOffset(structure, index)
+                let access = structure.isObjectStorage
+                    ? SlotAccess.field(at: offset, size: layout(of: expression), in: module.layouts.storageSize(structure))
+                    : .whole
+                return .boxField(operand(box).ref, offset: offset, access: access)
             }
             if structure.isClass {
-                return .boxField(operand(base).ref, offset: module.layouts.fieldOffset(structure, index))
+                let offset = module.layouts.fieldOffset(structure, index)
+                let access = SlotAccess.field(at: offset, size: layout(of: expression), in: module.layouts.storageSize(structure))
+                return .boxField(operand(base).ref, offset: offset, access: access)
             }
             return .member(
                 preparePlace(base, stableIndices: stableIndices),
@@ -162,7 +184,7 @@ extension FunctionEmitter {
                 emitOp(.boxLoadRef, temporary.ref + offset, box, offset)
             }
             body(temporary)
-        case .boxField(let box, let offset):
+        case .boxField(let box, let offset, _):
             let temporary = allocate(layout)
             loadBoxField(box, offset: offset, into: temporary, layout: layout, taking: false)
             body(temporary)
@@ -205,22 +227,22 @@ extension FunctionEmitter {
                 emitOp(.boxTakeRef, temporary.ref + offset, box, offset)
             }
             if spansUserCode {
-                emitOp(.boxBeginAccess, box)
+                emitOp(.boxBeginAccess, box, SlotAccess.whole.raw, SlotAccess.whole.ref)
             }
             body(temporary)
             if spansUserCode {
-                emitOp(.boxEndAccess, box)
+                emitOp(.boxEndAccess, box, SlotAccess.whole.raw, SlotAccess.whole.ref)
             }
             storeBox(box, from: temporary, layout: layout)
-        case .boxField(let box, let offset):
+        case .boxField(let box, let offset, let access):
             let temporary = allocate(layout)
             loadBoxField(box, offset: offset, into: temporary, layout: layout, taking: true)
             if spansUserCode {
-                emitOp(.boxBeginAccess, box)
+                emitOp(.boxBeginAccess, box, access.raw, access.ref)
             }
             body(temporary)
             if spansUserCode {
-                emitOp(.boxEndAccess, box)
+                emitOp(.boxEndAccess, box, access.raw, access.ref)
             }
             storeBoxField(box, offset: offset, from: temporary, layout: layout)
         case .binding(let binding):

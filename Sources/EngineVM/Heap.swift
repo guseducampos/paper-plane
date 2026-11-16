@@ -32,12 +32,29 @@ struct ArrayObject {
 
 struct StorageObject {
     var header: ObjectHeader
-    var isBeingModified: Bool
+    var modifiedSlots: UInt32
     var function: Int32
     var rawCount: Int32
     var refCount: Int32
     var raw: UnsafeMutablePointer<Int>
     var refs: UnsafeMutablePointer<Ref>
+}
+
+extension StorageObject {
+    var isBeingModified: Bool {
+        get { modifiedSlots != 0 }
+        set { modifiedSlots = newValue ? .max : 0 }
+    }
+}
+
+@inline(__always)
+func rawSlotAccessBit(_ slot: Int) -> UInt32 {
+    slot < 16 ? 1 << UInt32(slot) : .max
+}
+
+@inline(__always)
+func refSlotAccessBit(_ slot: Int) -> UInt32 {
+    slot < 16 ? 1 << UInt32(slot + 16) : .max
 }
 
 @inline(__always)
@@ -127,7 +144,7 @@ struct Heap {
         object.initialize(
             to: StorageObject(
                 header: ObjectHeader(referenceCount: 1, kind: .storage),
-                isBeingModified: false,
+                modifiedSlots: 0,
                 function: function,
                 rawCount: Int32(rawCount),
                 refCount: Int32(refCount),

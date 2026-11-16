@@ -113,7 +113,7 @@ extension Resolver {
                     return
                 }
                 deferredChecks.append(.inferred(pending.getter.result, item: "'\(pending.getter.name)'", position: at))
-                if isNotSendable(pending.getter.result) {
+                if !isMainActorClass(staticFunctionOwners[ObjectIdentifier(pending.getter)].map(solver.shallow)), isNotSendable(pending.getter.result) {
                     report(.typeMismatch, at: at, item: "static property '\(pending.getter.name)' is not concurrency-safe because its type is not Sendable")
                 }
                 let flag = Expr(.variable(pending.flag), type: .bool, position: at)
@@ -141,6 +141,7 @@ extension Resolver {
         case .function, .stateBox, .view, .swiftUIValue("LocalizedStringKey"): return true
         case .array(let element), .optional(let element): return isNotSendable(element, visited: &visited)
         case .structure(let structure):
+            if structure.isClass { return !structure.isMainActor }
             guard visited.insert(ObjectIdentifier(structure)).inserted else { return false }
             return structure.fields.contains { isNotSendable($0.type, visited: &visited) }
         case .enumeration(let enumeration):

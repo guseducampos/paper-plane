@@ -76,6 +76,7 @@ public final class StructDecl: Hashable {
     public var fields: [StructField] = []
     public var equality: FunctionDecl?
     public var classStorage: StructDecl?
+    public var isObjectStorage = false
     public var isObservable = false
     public var isMainActor = false
     public var environmentKey = 0

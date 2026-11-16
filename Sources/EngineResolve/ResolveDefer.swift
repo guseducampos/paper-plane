@@ -4,8 +4,74 @@ import SwiftSyntax
 
 let deferAlternative = "write the cleanup where the work ends, before each return and after the do and catch"
 
+let maximumDefersPerFunction = 32
+let maximumDeferredStatements = 20_000
+
 extension Resolver {
-    func deferBody(_ node: DeferStmtSyntax, rest: [CodeBlockItemSyntax], isTopLevel: Bool) throws -> [Stmt] {
+    func countDefer(at position: Int32) throws {
+        let function = ObjectIdentifier(currentFunction)
+        let count = (deferCounts[function] ?? 0) + 1
+        deferCounts[function] = count
+        guard count > maximumDefersPerFunction else { return }
+        guard count == maximumDefersPerFunction + 1 else { throw ResolveAbort() }
+        throw failure(
+            .unsupportedSyntax,
+            at: position,
+            item: "more than \(maximumDefersPerFunction) defer statements in one function",
+            alternative: deferAlternative
+        )
+    }
+
+    func chargeDeferredCopies(_ deferred: [Stmt], around rest: [Stmt], at position: Int32) -> Bool {
+        let function = ObjectIdentifier(currentFunction)
+        let copies = (exitCount(rest) + 1) * max(statementCount(deferred), 1)
+        let total = (deferredStatementCounts[function] ?? 0) + copies
+        deferredStatementCounts[function] = total
+        guard total > maximumDeferredStatements else { return true }
+        report(
+            .unsupportedSyntax,
+            at: position,
+            item: "defer whose code would be repeated at too many exits, over \(maximumDeferredStatements) statements in all",
+            alternative: deferAlternative
+        )
+        return false
+    }
+
+    private func statementCount(_ statements: [Stmt]) -> Int {
+        statements.reduce(0) { $0 + 1 + statementCount(nestedBodies(of: $1)) }
+    }
+
+    private func exitCount(_ statements: [Stmt]) -> Int {
+        statements.reduce(0) { total, statement in
+            switch statement {
+            case .returnValue, .breakTo, .continueTo: total + 1
+            default: total + exitCount(nestedBodies(of: statement))
+            }
+        }
+    }
+
+    private func nestedBodies(of statement: Stmt) -> [Stmt] {
+        switch statement {
+        case .ifElse(_, let then, let otherwise): then + otherwise
+        case .guardElse(_, let otherwise): otherwise
+        case .whileLoop(_, let body, _), .repeatWhile(let body, _, _), .forArray(_, _, let body, _), .forRange(_, _, _, _, let body, _, _): body
+        case .switchOver(_, let cases, _): cases.flatMap(\.body)
+        case .block(let body), .optionalChained(_, _, let body): body
+        case .doCatch(let body, let dispatch): body + dispatch
+        case .throwError(let inner): [inner]
+        default: []
+        }
+    }
+
+    func escapingThrowsAfterEachStatement(_ items: CodeBlockItemListSyntax) -> [Syntax?] {
+        var result: [Syntax?] = Array(repeating: nil, count: items.count + 1)
+        for (offset, item) in items.enumerated().reversed() {
+            result[offset] = escapingThrow(in: Syntax(item)) ?? result[offset + 1]
+        }
+        return result
+    }
+
+    func deferBody(_ node: DeferStmtSyntax, laterThrow: Syntax?, isTopLevel: Bool) throws -> [Stmt] {
         let at = position(of: node)
         if isTopLevel {
             throw failure(.unsupportedSyntax, at: at, item: "defer in top-level code", alternative: deferAlternative)
@@ -13,7 +79,7 @@ extension Resolver {
         if let exit = firstExit(in: Syntax(node.body)) {
             throw failure(.unsupportedSyntax, at: position(of: exit), item: "\(exitName(exit)) inside defer", alternative: "keep the deferred code to plain statements that cannot leave it")
         }
-        if let thrown = rest.lazy.compactMap({ self.escapingThrow(in: Syntax($0)) }).first {
+        if let thrown = laterThrow {
             throw failure(
                 .unsupportedSyntax,
                 at: position(of: thrown),

@@ -1198,5 +1198,31 @@
     "steps": [
       0
     ]
+  },
+  {
+    "file": "observable-state-object-bound-with-dollar.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "Bo"
+      },
+      {
+        "toggle": 1,
+        "to": true
+      }
+    ]
+  },
+  {
+    "file": "observable-objects-bound-through-rows-and-bindings.swift",
+    "steps": [
+      {
+        "toggle": 0,
+        "to": true
+      },
+      {
+        "toggle": 1,
+        "to": true
+      }
+    ]
   }
 ]

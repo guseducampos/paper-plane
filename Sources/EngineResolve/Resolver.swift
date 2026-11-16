@@ -191,6 +191,9 @@ final class Resolver {
     var synthesizedRawInitializers: [ObjectIdentifier: FunctionDecl] = [:]
     var allCasesFunctions: [ObjectIdentifier: FunctionDecl] = [:]
     var statementNesting = 0
+    var deferCounts: [ObjectIdentifier: Int] = [:]
+    var unobservedGlobalReads: [ObjectIdentifier: (variable: Variable, found: StructDecl, function: FunctionDecl)] = [:]
+    var deferredStatementCounts: [ObjectIdentifier: Int] = [:]
     var staticFlagDeclarations: [Stmt] = []
     var staticFunctionOwners: [ObjectIdentifier: TypeRef] = [:]
     var pairStructures: [TypeRef: StructDecl] = [:]
@@ -289,6 +292,7 @@ final class Resolver {
         finishPresentations(rootView: rootView)
         allFunctions += synthesizedEqualities
         rejectBindingsUsedAsValues(in: allFunctions)
+        rejectUnobservedGlobalsReachableFromViews(rootViewExists: rootView != nil)
         return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, taskInvoker: taskInvoker, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]))
     }
 

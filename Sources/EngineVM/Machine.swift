@@ -550,9 +550,12 @@ public final class Machine {
         case .found(let found): leaf = found
         case .failed(let reason): return viewTreeFailure(reason)
         }
+        guard leaf.fits(raw: kind == .stringBinding ? 0 : 1, refs: kind == .stringBinding ? 1 : 0) else {
+            return viewTreeFailure(.invalidViewArgument)
+        }
         let id = bindingID(target, kind: kind, place: place)
         if kind == .stringBinding {
-            guard let refs = leaf.refs, refs.pointee != nil else { return viewTreeFailure(.invalidViewArgument) }
+            guard let refs = leaf.refs, refs.pointee?.pointee.kind == .string else { return viewTreeFailure(.invalidViewArgument) }
             return .stringBinding(id, stringValue(refs.pointee))
         }
         guard let value = leaf.raw?.pointee else { return viewTreeFailure(.invalidViewArgument) }
@@ -1016,19 +1019,19 @@ public final class Machine {
                 if heap.isOverLimit { return trapped(.memoryLimitExceeded, function: function, offset: pc - codeBase - 1) }
             case .boxLoadRaw:
                 let storage = storagePointer(refs[b])
-                if storage.pointee.isBeingModified {
+                if storage.pointee.modifiedSlots & rawSlotAccessBit(c) != 0 {
                     return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
                 }
                 raw[a] = storage.pointee.raw[c]
             case .boxStoreRaw:
                 let storage = storagePointer(refs[a])
-                if storage.pointee.isBeingModified {
+                if storage.pointee.modifiedSlots & rawSlotAccessBit(c) != 0 {
                     return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
                 }
                 storage.pointee.raw[c] = raw[b]
             case .boxLoadRef:
                 let storage = storagePointer(refs[b])
-                if storage.pointee.isBeingModified {
+                if storage.pointee.modifiedSlots & refSlotAccessBit(c) != 0 {
                     return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
                 }
                 let value = storage.pointee.refs[c]
@@ -1037,7 +1040,7 @@ public final class Machine {
                 refs[a] = value
             case .boxTakeRef:
                 let storage = storagePointer(refs[b])
-                if storage.pointee.isBeingModified {
+                if storage.pointee.modifiedSlots & refSlotAccessBit(c) != 0 {
                     return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
                 }
                 let value = storage.pointee.refs[c]
@@ -1046,7 +1049,7 @@ public final class Machine {
                 refs[a] = value
             case .boxStoreRef:
                 let storage = storagePointer(refs[a])
-                if storage.pointee.isBeingModified {
+                if storage.pointee.modifiedSlots & refSlotAccessBit(c) != 0 {
                     return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
                 }
                 let value = refs[b]
@@ -1055,12 +1058,13 @@ public final class Machine {
                 storage.pointee.refs[c] = value
             case .boxBeginAccess:
                 let storage = storagePointer(refs[a])
-                if storage.pointee.isBeingModified {
+                let slots = UInt32(instruction.b) | UInt32(instruction.c) << 16
+                if storage.pointee.modifiedSlots & slots != 0 {
                     return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
                 }
-                storage.pointee.isBeingModified = true
+                storage.pointee.modifiedSlots |= slots
             case .boxEndAccess:
-                storagePointer(refs[a]).pointee.isBeingModified = false
+                storagePointer(refs[a]).pointee.modifiedSlots &= ~(UInt32(instruction.b) | UInt32(instruction.c) << 16)
 
             case .globalLoadRaw:
                 raw[a] = globalRaw[Int(instruction.wide)]

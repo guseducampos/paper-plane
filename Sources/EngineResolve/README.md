@@ -216,7 +216,7 @@ Failures throw `ResolveAbort` and stop only the current statement, so an agent s
 
 ### Defer and CGFloat
 
-`defer { body }` is lowered in `ResolveDefer.swift`: the statements after it in the block are rewritten so the body runs, in its own block, before each `return` (after evaluating the returned value into a hidden `let`), before each `break` or `continue` that leaves the block, and at the block's end; later defers wrap earlier ones, so they run in reverse order as in Swift. A `try` or `throw` after the defer that is not inside a `do` with a catch-all `catch` is rejected, since the error would skip the body, and so is a body that can leave itself and a `defer` in top-level code. `CGFloat` is `Double`, written as a whole type or converted with `CGFloat(x)` from an `Int` or a `Double`; `CGFloat` inside another type is rejected, because Swift converts only whole values.
+`defer { body }` is lowered in `ResolveDefer.swift`: the statements after it in the block are rewritten so the body runs, in its own block, before each `return` (after evaluating the returned value into a hidden `let`), before each `break` or `continue` that leaves the block, and at the block's end; later defers wrap earlier ones, so they run in reverse order as in Swift. A function may hold 32 defers, and the copies of their bodies at every exit may add up to 20,000 statements; past either limit the program is rejected with `unsupportedSyntax`, because each defer nests the exits one level deeper and copies its body to each, which 20,000 sibling defers once turned into minutes of work. The check for a later `try` or `throw` scans each block once, not once per defer. A `try` or `throw` after the defer that is not inside a `do` with a catch-all `catch` is rejected, since the error would skip the body, and so is a body that can leave itself and a `defer` in top-level code. `CGFloat` is `Double`, written as a whole type or converted with `CGFloat(x)` from an `Int` or a `Double`; `CGFloat` inside another type is rejected, because Swift converts only whole values.
 
 ### Classes and observation
 
@@ -256,7 +256,8 @@ Expression depth 128, view expression depth 128, type depth 32, and 1024 element
 - `Resolver.swift`: entry point, scopes, capture tracking, deferred checks.
 - `TypeSolver.swift`: type variables and unification.
 - `ResolveDeclarations.swift`: types, signatures, initializers, function bodies.
-- `ResolveClasses.swift`: class declarations, identity, `@Bindable`, environment objects and the rule against unobserved classes in views.
+- `ResolveClasses.swift`: class declarations, identity, `@Bindable`, environment objects and the rule against unobserved classes in views. A global holding a class without `@Observable` is rejected when a view reads it, and also when any function a view can reach reads it: functions called from view code, closures they create, and in a program with a view every closure or function value, since a stored closure can run from a view. A binding projected from an object, such as `$settings.name` with `@State var settings` holding an `@Observable` object, `$todo.title` in a `ForEach` row or through `@Binding var todo: Todo`, re-roots into the object's storage, so it writes the object's field.
+- `ResolveDefer.swift`: lowering `defer` and its limits.
 - `ResolveStatements.swift`: statements, assignment and mutability, exit analysis.
 - `ResolveExpressions.swift`: literals, members, operators, optional chains.
 - `ResolveCalls.swift`: calls, overloads, builtins, closures.

@@ -6280,5 +6280,29 @@
     "code": "unsupportedType",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "plain-class-global-read-through-an-observable-method.swift",
+    "code": "unsupportedType",
+    "line": 11,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "plain-class-global-captured-by-a-closure-on-an-observable.swift",
+    "code": "unsupportedType",
+    "line": 14,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-initializer-copies-self.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "class-static-shared-instance-without-main-actor.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
   }
 ]

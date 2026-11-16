@@ -95,6 +95,10 @@ final class LayoutTable {
         }
     }
 
+    func storageSize(_ declaration: StructDecl) -> Layout {
+        structLayout(declaration).size
+    }
+
     func fieldOffset(_ declaration: StructDecl, _ index: Int) -> Layout {
         structLayout(declaration).offsets[index]
     }

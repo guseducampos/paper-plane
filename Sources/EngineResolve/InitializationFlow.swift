@@ -147,7 +147,9 @@ final class InitializationFlow {
     private func read(_ value: Expr, _ state: FlowState) {
         switch value.kind {
         case .variable(let variable) where variable === selfVariable:
-            if !state.unassigned.isEmpty {
+            if structure.isClass {
+                report(.unsupportedSyntax, at: value.position, item: "self as a value inside a class initializer; use the object after the initializer returns")
+            } else if !state.unassigned.isEmpty {
                 report(.unsupportedSyntax, at: value.position, item: "self used before all fields are initialized")
             }
         case .field(let base, let index):
