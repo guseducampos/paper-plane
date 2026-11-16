@@ -166,7 +166,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 - Reading a property of a SwiftUI value, such as `turn.degrees`, other than `color.gradient` as a style, and operators on them, such as `Angle + Angle`.
 - A stored property whose type is less visible than the property, such as an internal `let items: [Item]` of a `fileprivate struct Item`, is accepted, though Swift requires the property to be no more visible than its type.
 - A `public` view struct whose `body` is internal is accepted, though Swift requires `body` to be public.
-- `ForEach` with `$0`, with ids other than `Int`, `String`, `UUID` or a case of an enum without payloads, and over a non-literal range without `id:`.
+- `ForEach` with ids other than `Int`, `String`, `UUID` or a case of an enum without payloads, and over a non-literal range without `id:`.
 - `IndexSet` members besides `count`, `isEmpty`, `first`, `last`, `contains` and the listed sequence methods, such as `filter`, `insert` and `union`, `IndexSet(integersIn:)`, printing an `IndexSet` and comparing two with `==`.
 - Printing, comparing or interpolating a SwiftUI value such as a `Color`, `Font` or `HorizontalAlignment`, `Color?` and other optional values as view arguments, and `ForEach` over `[Color]` by `\.self`.
 - Interpolating an enum or struct value into `Text`, as in `Text("\(plan)")`, because the engine cannot describe those types yet.
