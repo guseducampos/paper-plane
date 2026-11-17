@@ -10,3 +10,4 @@ Scripts/ios-programs/extreme/list-section-spacing-extremes.swift	drawn
 Scripts/ios-programs/extreme/nested-content-unavailable-12.swift	drawn
 Scripts/ios-programs/extreme/nested-content-unavailable-40.swift	drawn
 Scripts/ios-programs/extreme/sheet-items-switching-too-fast.swift	sheets, alerts or dialogs within
+Scripts/ios-programs/extreme/line-limits-at-the-cap.swift	drawn

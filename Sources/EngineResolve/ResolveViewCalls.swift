@@ -441,7 +441,36 @@ extension Resolver {
         if !isProbingValues, let ordered = swiftUIOrderedNumberParameters["\(api.owner).\(api.name)"] {
             try requireOrderedLiterals(api, arguments: arguments, receiverCount: receiver == nil ? 0 : 1, ordered: ordered, at: at)
         }
+        if !isProbingValues, api.owner == "View", api.name == "lineLimit" {
+            try requireLiteralLineLimits(api, arguments: arguments, receiverCount: receiver == nil ? 0 : 1, at: at)
+        }
         return Expr(.view(api: api.id, arguments: arguments), type: .view, position: at)
+    }
+
+    private func requireLiteralLineLimits(_ api: ViewAPI, arguments: [Expr?], receiverCount: Int, at: Int32) throws {
+        let reserves = api.parameters.contains { $0.label == "reservesSpace" }
+        let alternative = "write the limits as integer literals from 1 to \(swiftUIMaximumLineLimit), as in lineLimit(2...4)"
+        func literalLimit(_ value: Expr) throws -> Int {
+            guard let number = literalNumber(value), number == number.rounded(), number >= 1, number <= Double(swiftUIMaximumLineLimit) else {
+                throw failure(.unsupportedMember, at: value.position, item: "line limit that is not an integer literal from 1 to \(swiftUIMaximumLineLimit)", alternative: alternative)
+            }
+            return Int(number)
+        }
+        for (index, parameter) in api.parameters.enumerated() {
+            guard let value = arguments[index + receiverCount] else { continue }
+            if parameter.kind == .intRange {
+                guard case .view(_, let bounds) = value.kind, bounds.count == 2, let lower = bounds[0], let upper = bounds[1] else {
+                    throw failure(.unsupportedMember, at: value.position, item: "line limit range that is not written as a literal range", alternative: alternative)
+                }
+                let low = try literalLimit(lower)
+                let high = try literalLimit(upper)
+                if low > high {
+                    throw failure(.wrongArguments, at: value.position, item: "line limit range \(low)...\(high) whose lower bound is above its upper bound", alternative: alternative)
+                }
+            } else if parameter.kind == .int, reserves {
+                _ = try literalLimit(value)
+            }
+        }
     }
 
     private func requireOrderedLiterals(_ api: ViewAPI, arguments: [Expr?], receiverCount: Int, ordered: OrderedNumberParameters, at: Int32) throws {

@@ -97,7 +97,7 @@ private func compiles(_ body: String, platform: TargetPlatform) -> Bool {
         ("Text(\"a\").foregroundStyle(Color(uiColor: .systemPurpleish))", .unsupportedMember, "UIKit color"),
         ("NavigationStack { Text(\"a\").navigationDestination(isPresented: $flag) { Text(\"b\") } }", .unsupportedMember, "navigationDestination(isPresented:)"),
         ("Button(\"a\") { flag.toggle() }.sensoryFeedback(.success, trigger: flag)", .unsupportedMember, "sensoryFeedback"),
-        ("Text(\"a\").lineLimit(2...4)", .unsupportedType, "range"),
+        ("Text(\"a\").lineLimit(2...60)", .unsupportedMember, "line limit"),
         ("NavigationStack { Text(\"a\").toolbar { ToolbarItem(placement: .navigationBarLeading) { Text(\"b\") } } }", .unsupportedMember, "navigationBarLeading"),
         ("NavigationStack { Text(\"a\").navigationBarItems(trailing: Text(\"b\")) }", .unsupportedMember, "deprecated"),
     ]

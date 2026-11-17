@@ -2676,12 +2676,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "line-limit-that-reserves-space.swift",
-    "code": "unsupportedType",
-    "line": 8,
-    "swiftcAccepts": true
-  },
-  {
     "file": "button-style-ternary-of-two-styles.swift",
     "code": "unsupportedMember",
     "line": 7,
@@ -6470,6 +6464,24 @@
   {
     "file": "labeled-tuples-compared.swift",
     "code": "unsupportedType",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "line-limit-range-beyond-the-cap.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "line-limit-computed-range.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "line-limit-reserving-zero-lines.swift",
+    "code": "unsupportedMember",
     "line": 5,
     "swiftcAccepts": true
   }

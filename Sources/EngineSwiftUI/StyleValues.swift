@@ -53,3 +53,12 @@ func systemColor(_ index: Int) -> Color? {
 #endif
 
 let optionSetAPI = -14
+
+func cappedLineLimit(_ limit: Int) -> Int {
+    min(max(limit, 1), swiftUIMaximumLineLimit)
+}
+
+func cappedLineLimit(_ limits: ClosedRange<Int>) -> ClosedRange<Int> {
+    let lower = cappedLineLimit(limits.lowerBound)
+    return lower...max(lower, cappedLineLimit(limits.upperBound))
+}

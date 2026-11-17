@@ -145,10 +145,11 @@ private let hangingStyleValues: [String: Set<String>] = [
 private func crashesTheHost(_ entry: APIEntry) -> Bool {
     switch (entry.owner, entry.name) {
     case ("Slider", "init"): entry.parameters.contains { $0.label == "step" || $0.label == "enabledBounds" }
-    case ("View", "lineLimit"): entry.parameters.contains { $0.label == "reservesSpace" || $0.kind == .intRange }
     default: excludedValueMembers["\(entry.owner).\(entry.name)"] != nil
     }
 }
+
+public let maximumLineLimit = 50
 
 public let excludedValueMembers: [String: String] = [
     "GridItem.Size.adaptive": "use .flexible() or .fixed(_:) columns",

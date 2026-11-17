@@ -166,8 +166,6 @@ func availableDeclarationsAreKept(attribute: String) {
     let found = entries("""
     extension View {
       public func gridCellColumns(_ count: Int) -> some View
-      public func lineLimit(_ limit: Int, reservesSpace: Bool) -> some View
-      public func lineLimit(_ limit: ClosedRange<Int>) -> some View
     }
     public struct Slider<Label> : View where Label : View {
       public init<V>(value: Binding<V>, in bounds: ClosedRange<V>, step: V.Stride = 1) where V : BinaryFloatingPoint, V.Stride : BinaryFloatingPoint
@@ -1013,4 +1011,19 @@ extension ChartContent where Self : VectorizedChartContent {
     #expect(bridge.contains("case \(index("navigationBarBackButtonHidden")): return tokens.ownsNavigationStack ? view\(index("navigationBarBackButtonHidden"))(node, tokens) : renderView(node.view(0), tokens)"))
     #expect(bridge.contains("case \(index("opacity")): return view\(index("opacity"))(node, tokens)"))
     #expect(modifiersActingOnTheNearestStack.union(modifiersActingOnTheNearestPresentation).isSubset(of: nativeModifiersOnIOS))
+}
+
+@Test func reservingLineLimitsAreCappedInTheBridge() {
+    var reader = InterfaceReader()
+    reader.read(["""
+    extension View {
+      public func lineLimit(_ limit: Int, reservesSpace: Bool) -> some View
+      public func lineLimit(_ limit: ClosedRange<Int>) -> some View
+      public func lineLimit(_ number: Int?) -> some View
+    }
+    """])
+    let bridge = writeBridge(reader.entries)
+    #expect(bridge.contains("lineLimit(cappedLineLimit((node.int(1) ?? 0)), reservesSpace:"))
+    #expect(bridge.contains("lineLimit(cappedLineLimit((node.intRange(1) ?? 0...1)))"))
+    #expect(bridge.contains("lineLimit(node.int(1))"))
 }

@@ -262,5 +262,9 @@
   {
     "file": "Conformance/Rendered/edge-insets-through-each-api.swift",
     "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/line-limits-with-ranges-and-reserved-space.swift",
+    "steps": []
   }
 ]

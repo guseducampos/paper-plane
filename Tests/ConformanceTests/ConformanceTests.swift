@@ -789,6 +789,9 @@ private let hasSystem27_1: Bool = {
 
 private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinceSystem27_1 : []) + [
     "Text(\"a\").frame(width: 1e9, height: 1e9)",
+    "TextField(\"a\", text: .constant(\"b\"), axis: .vertical).lineLimit(1...50)",
+    "TextField(\"a\", text: .constant(\"b\"), axis: .vertical).lineLimit(50, reservesSpace: true)",
+    "Text(\"a\").lineLimit(50...50).lineLimit(50, reservesSpace: true)",
     "Text(\"a\").opacity(-1).padding(-100000)",
     "ScrollView { LazyVStack(spacing: 1e9) { Text(\"a\"); Text(\"b\") } }.contentMargins(1e9)",
     "ScrollView { LazyVStack(spacing: -1e9) { Text(\"a\"); Text(\"b\") } }.contentMargins(-1e9)",

@@ -111,6 +111,7 @@ public func writeAPITable(
         let lowerDefault = entries.first { "\($0.owner).\($0.name)" == key }?.parameters.first { $0.label == labels[0] }?.defaultText.flatMap(Double.init)
         return "\"\(key)\": OrderedNumberParameters(lower: \"\(labels[0])\", upper: \"\(labels[1])\", lowerDefault: \(lowerDefault.map { "\($0)" } ?? "nil"))"
     }
+    output += "\nlet swiftUIMaximumLineLimit = \(maximumLineLimit)\n"
     output += "\nlet swiftUIOrderedNumberParameters: [String: OrderedNumberParameters] = [\(ordered.isEmpty ? ":" : ordered.joined(separator: ", "))]\n"
     let excluded = excludedValueMembers.keys.sorted().map { "\"\($0)\": \"\(excludedValueMembers[$0] ?? "")\"" }
     output += "\nlet swiftUIExcludedValueMembers: [String: String] = [\(excluded.isEmpty ? ":" : excluded.joined(separator: ", "))]\n"
@@ -362,7 +363,8 @@ private func call(_ entry: APIEntry, firstIndex: Int, plottables: [String: Strin
             isUnattended: entry.runsItsActionWithoutAUser,
             isUnaryContent: isUnaryContent
         )
-        guard let value = written ?? keptDefault else { return nil }
+        guard let found = written ?? keptDefault else { return nil }
+        let value = isCappedLineLimit(entry, parameter) ? "cappedLineLimit(\(found))" : found
         return parameter.label.map { "\($0): \(value)" } ?? value
     }
     return "(\(arguments.joined(separator: ", ")))"
@@ -503,6 +505,7 @@ public func writeBridge(
     let insettableInits = shapeInits.filter { shapeTypes[$0.element.owner] == true }
     var output = "import Charts\nimport EngineVM\nimport Foundation\nimport SwiftUI\n\n"
     let lifecycle = callable.filter { $0.element.runsItsActionWithoutAUser }.map { String($0.offset) }
+    output += "let swiftUIMaximumLineLimit = \(maximumLineLimit)\n\n"
     output += "let apisRunningTheirActionWithoutAUser: Set<Int> = [\(lifecycle.joined(separator: ", "))]\n\n"
     let elementContainers = callable.filter { $0.element.isInitializer && viewsListingTheirContentAsElements.contains($0.element.owner) }.map { String($0.offset) }
     output += "let apisListingTheirContentAsElements: Set<Int> = [\(elementContainers.joined(separator: ", "))]\n\n"
@@ -622,4 +625,9 @@ private func ownedChromeCall(_ entry: APIEntry, _ call: String) -> String {
         return "tokens.ownsPresentation ? \(call) : renderView(node.view(0), tokens)"
     }
     return call
+}
+
+private func isCappedLineLimit(_ entry: APIEntry, _ parameter: APIParameter) -> Bool {
+    guard entry.owner == "View", entry.name == "lineLimit" else { return false }
+    return parameter.kind == .intRange || (parameter.kind == .int && entry.parameters.contains { $0.label == "reservesSpace" })
 }
