@@ -155,7 +155,7 @@ struct RenderContext: Equatable {
 public struct InterpretedView: View {
     let node: ViewNode
     let tokens: RenderContext
-    var openURL: @MainActor (URL) -> Void = { _ in }
+    var openURL: OpenURLAction?
 
     public init(
         node: ViewNode,
@@ -194,7 +194,7 @@ public struct InterpretedView: View {
         showsNavigationBars: Bool = true,
         chrome: ProgramChrome = .contained,
         presentationGate: PresentationGate? = nil,
-        openURL: @escaping @MainActor (URL) -> Void = { _ in }
+        openURL: OpenURLAction? = nil
     ) {
         self.node = node
         self.openURL = openURL
@@ -220,7 +220,7 @@ public struct InterpretedView: View {
     }
 
     public var body: some View {
-        SandboxedContent(onBlockedLink: openURL) { NodeView(node: node, tokens: tokens) }
+        SandboxedContent(openURL: openURL) { NodeView(node: node, tokens: tokens) }
     }
 }
 
@@ -307,6 +307,13 @@ public final class ProgramModel: ObservableObject {
     }
 
     public static let maximumRecordedOpenURLRequests = 64
+
+    var hostOpenURL: (@MainActor (URL) -> Void)?
+
+    lazy var sandboxOpenURL: OpenURLAction = makeDiscardingOpenURL { [weak self] url in
+        self?.recordOpenURLRequest(url)
+        self?.hostOpenURL?(url)
+    }
 
     func recordOpenURLRequest(_ url: URL) {
         guard openURLRequests.count < Self.maximumRecordedOpenURLRequests else { return }
@@ -451,7 +458,6 @@ public struct ProgramView: View {
     private let showsNavigationBars: Bool
     private let failureNotice: FailureNotice
     private let chrome: ProgramChrome
-    private let openURL: (@MainActor (URL) -> Void)?
 
     public init(
         model: ProgramModel,
@@ -463,7 +469,7 @@ public struct ProgramView: View {
         openURL: (@MainActor (URL) -> Void)? = nil
     ) {
         self.chrome = chrome
-        self.openURL = openURL
+        model.hostOpenURL = openURL
         self.model = model
         self.tokens = tokens
         self.decorateControl = decorateControl
@@ -498,10 +504,7 @@ public struct ProgramView: View {
                 showsNavigationBars: showsNavigationBars,
                 chrome: chrome,
                 presentationGate: model.presentationGate,
-                openURL: { [openURL] url in
-                    model.recordOpenURLRequest(url)
-                    openURL?(url)
-                }
+                openURL: model.sandboxOpenURL
             )
         }
     }
@@ -563,13 +566,18 @@ public struct SandboxedContent<Content: View>: View {
         self.content = content()
     }
 
+    init(openURL: OpenURLAction?, @ViewBuilder content: () -> Content) {
+        self.openURL = openURL ?? discardingOpenURL
+        self.content = content()
+    }
+
     public var body: some View {
         content.environment(\.openURL, openURL)
     }
 }
 
 @MainActor
-private func makeDiscardingOpenURL(reporting onBlockedLink: @escaping @MainActor (URL) -> Void) -> OpenURLAction {
+func makeDiscardingOpenURL(reporting onBlockedLink: @escaping @MainActor (URL) -> Void) -> OpenURLAction {
     OpenURLAction { url in
         onBlockedLink(url)
         return .discarded
