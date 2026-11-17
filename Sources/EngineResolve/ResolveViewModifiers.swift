@@ -14,6 +14,10 @@ extension Resolver {
         return readReceivedView(variable, at: position(of: syntax))
     }
 
+    func isReceivedView(_ variable: Variable) -> Bool {
+        solver.shallow(variable.type) == .view && receivedViewVariables.contains { $0.variable === variable }
+    }
+
     func withinLazyContent<Result>(_ resolve: () throws -> Result) rethrows -> Result {
         lazyContentDepth += 1
         defer { lazyContentDepth -= 1 }
@@ -26,7 +30,7 @@ extension Resolver {
             report(.unsupportedSyntax, at: at, item: "\(owner) inside a sheet, popover, alert, dialog, toolbar or navigation destination, which SwiftUI builds afresh each time it appears", alternative: "present a child view struct there instead, as in .sheet(isPresented: $isPresented) { Detail() }")
         }
         let previous = receivedViewReads[ObjectIdentifier(variable)]
-        receivedViewReads[ObjectIdentifier(variable)] = ((previous?.count ?? 0) + 1, previous?.position ?? at, (previous?.isInBranch ?? false) || viewBranchDepth > 0)
+        receivedViewReads[ObjectIdentifier(variable)] = ((previous?.positions ?? []).union([at]), min(previous?.position ?? at, at), (previous?.isInBranch ?? false) || viewBranchDepth > 0)
         return Expr(.variable(variable), type: .view, position: at)
     }
 
@@ -76,7 +80,7 @@ extension Resolver {
             guard let reads = receivedViewReads[ObjectIdentifier(variable)] else {
                 continue
             }
-            if reads.count > 1 || reads.isInBranch {
+            if reads.positions.count > 1 || reads.isInBranch {
                 report(.unsupportedSyntax, at: reads.position, item: "\(owner) used more than once or inside if, switch or ForEach", alternative: "use it once, outside conditions, and vary its modifiers with values instead, as in content.opacity(isOn ? 1 : 0.5)")
             }
         }

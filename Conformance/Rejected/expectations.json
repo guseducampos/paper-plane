@@ -6892,5 +6892,17 @@
     "code": "unsupportedSyntax",
     "line": 8,
     "swiftcAccepts": true
+  },
+  {
+    "file": "view-modifier-content-passed-to-a-function-twice.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-modifier-content-stored-in-a-local.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

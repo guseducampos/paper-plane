@@ -326,6 +326,9 @@ extension Resolver {
         switch found {
         case .variable(let variable):
             recordUse(of: variable)
+            if isReceivedView(variable) {
+                return readReceivedView(variable, at: at)
+            }
             return Expr(.variable(variable), type: variable.type, position: at)
         case .selfMember(let selfVariable, let type):
             recordUse(of: selfVariable)

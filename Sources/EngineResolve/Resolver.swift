@@ -177,7 +177,7 @@ final class Resolver {
     var viewBranchDepth = 0
     var viewExtensionMethods: [String: [FunctionDecl]] = [:]
     var viewExtensionSelf: Variable?
-    var receivedViewReads: [ObjectIdentifier: (count: Int, position: Int32, isInBranch: Bool)] = [:]
+    var receivedViewReads: [ObjectIdentifier: (positions: Set<Int32>, position: Int32, isInBranch: Bool)] = [:]
     var receivedViewVariables: [(variable: Variable, owner: String)] = []
     var viewsCreatedInBuilders: [ObjectIdentifier: [StructDecl]] = [:]
     var styleConfigurations: [CustomStyleKind: StructDecl] = [:]
