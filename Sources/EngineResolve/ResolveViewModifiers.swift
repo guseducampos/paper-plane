@@ -72,6 +72,7 @@ extension Resolver {
     private func viewTypeOwningMember(_ name: String) -> String? {
         if swiftUIViewMemberNames.contains(name) { return "SwiftUI's View" }
         if let owner = swiftUIViewNames.sorted().first(where: { swiftUIAPIsByName["\($0).\(name)"] != nil }) { return owner }
+        if let owner = swiftUIConcreteMethods.keys.sorted().first(where: { swiftUIConcreteMethods[$0]?.contains(name) == true }) { return owner }
         return allStructs.first { viewStructs[ObjectIdentifier($0)] != nil && hasMember(name, on: .structure($0)) }?.name
     }
 

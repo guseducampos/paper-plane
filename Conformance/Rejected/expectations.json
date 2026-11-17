@@ -7042,5 +7042,17 @@
     "code": "typeMismatch",
     "line": 9,
     "swiftcAccepts": false
+  },
+  {
+    "file": "view-extension-named-like-a-shape-method.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-extension-named-like-a-section-method.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
   }
 ]
