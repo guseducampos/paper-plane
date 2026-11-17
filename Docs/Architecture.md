@@ -108,7 +108,7 @@ SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds
 
 ## Examples
 
-`Examples/` holds ten small apps, each the minimum screen of a well-known SwiftUI app, with their first drafts, screenshots and a table of what each needed; see its [README](../Examples/README.md). An engine test keeps them validating and rendering.
+`Examples/` holds ten small apps, each the minimum screen of a well-known SwiftUI app, with their first drafts, screenshots and a table of what each needed; see its [README](../Examples/README.md). An engine test keeps them validating and rendering. `Examples/census/` holds 40 ordinary prototypes, and `Scripts/census.sh [macos|ios]` counts how many check.
 
 ## Not built yet
 

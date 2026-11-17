@@ -117,6 +117,14 @@ Round 20 added what the new passes needed: custom `LabelStyle` and `ButtonStyle`
 
 `scrums` and `repo-browser` in `Examples/` and `Examples/ios/` are now the drafts themselves, and their screenshots are redrawn; `repo-browser.png` comes from the draft with the comparison copy's JSON in a string literal. On the iPhone, the `repo-browser` comparison copy is now the draft with that literal and matches its `swiftc` build over four frames; `scrums` matches except for its edit sheet's toolbar, which also varies between two runs of the engine build. The Mac interactive copies `example-scrums.swift` and `example-repo-browser.swift` still hold the adapted apps. In all, 53 of the 59 programs in `Scripts/ios-programs/compared.json` match, two of them inside measured noise bands; `Docs/Pending.md` lists the rest.
 
+## Round 21
+
+A `dui check` of the unchanged drafts (`first-drafts/check-output-r21.txt`, `ios/first-drafts/check-output-r21.txt`) gives the same result as round 20: 8 of 10 Mac drafts and all 10 iPhone drafts. Still out on the Mac: `hacker-news`, for its generic `enum LoadState<Value>` and generic `fetch<T: Decodable>`, and `landmarks`, for a `NavigationLink` with a destination in a split view's sidebar, which needs the split view to give its detail column a navigation stack that sidebar links replace. Neither was attempted this round; round 21 went to the review findings, `ViewModifier` structs and `extension View` methods, and stored defaults that read globals.
+
+The Mac interactive copies `example-scrums.swift` and `example-repo-browser.swift` now run the drafts inside a `ContentView` that gives them a window size; the repo-browser copy reads the comparison JSON from a literal and leaves out `onSubmit(of: .search)`, whose control `swiftc` and the engine number differently. On the iPhone, `Scripts/test-ios.sh compare` matched 55 of 59 programs: the weather toolbar picker, the scrums edit sheet and the timeline compose sheet still differ as in round 20, and `Examples/ios/timeline.swift` differed in its first frame, where `Text(post.createdAt, style: .relative)` reads the clock.
+
+The 40 census prototypes now live in `Examples/census/`, and `Scripts/census.sh [macos|ios]` checks them and prints the count: 22 of 40 on macOS and 27 of 40 on iOS, before and after this round.
+
 ## Timings
 
 Release build on the test Mac, middle of `dui bench`'s runs. `check` is a cold `dui check` process, launch included; compile is parse, resolve and emit.
