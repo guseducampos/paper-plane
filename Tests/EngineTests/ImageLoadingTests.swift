@@ -106,5 +106,21 @@ struct ImageLoadingTests {
         #expect(harness.session.networkRefusals.count == 2)
         _ = harness.session.close()
     }
+
+    @Test func decodedImagesShareAMemoryBudgetThatReleasedImagesReturnTo() async throws {
+        let png = pngData(width: 400, height: 400)
+        let server = try #require(LoopbackServer { _ in .respond(status: 200, headers: [], body: png) })
+        defer { server.stop() }
+        var limits = NetworkLimits()
+        limits.maximumDecodedImageBytes = 1_000_000
+        let policy = NetworkPolicy(allowedHosts: [], limits: limits, httpLoopbackOrigins: [LoopbackOrigin(host: "127.0.0.1", port: server.port)].compactMap { $0 })
+        let harness = try #require(NetworkHarness(imageProgram, policy: policy, transport: nil))
+        var first = await harness.session.loadImage("\(server.base)/1.png")
+        #expect(first != nil)
+        #expect(await harness.session.loadImage("\(server.base)/2.png") == nil)
+        first = nil
+        #expect(await harness.session.loadImage("\(server.base)/3.png") != nil)
+        _ = harness.session.close()
+    }
 }
 }

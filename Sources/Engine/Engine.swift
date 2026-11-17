@@ -283,7 +283,8 @@ public final class ProgramSession {
     private var ledger = NetworkLedger()
     let networkAccess: NetworkAccess
     private var imageLoadsInFlight = 0
-    private var imageSlotWaiters: [CheckedContinuation<Void, Never>] = []
+    private var imageSlotWaiters: [ImageSlotWaiter] = []
+    lazy var decodedImageBudget = DecodedImageBudget(limit: networkAccess.policy.limits.maximumDecodedImageBytes)
     private var defaultTransport: URLSessionTransport?
     private var requestsInFlight: [Int: (id: Int, cancellation: any NetworkCancellable)] = [:]
     private var waitingRequests: [(task: Int, request: NetworkRequestRecord)] = []
@@ -601,7 +602,7 @@ public final class ProgramSession {
             wakeAtOnce(task)
             return
         }
-        guard requestsInFlight.count < policy.limits.maximumConcurrentRequests else {
+        guard hasFreeNetworkSlot else {
             waitingRequests.append((task, request))
             return
         }
@@ -625,22 +626,30 @@ public final class ProgramSession {
         refuse(url, reason)
     }
 
+    private var hasFreeNetworkSlot: Bool {
+        requestsInFlight.count + imageLoadsInFlight < networkAccess.policy.limits.maximumConcurrentRequests
+    }
+
     @MainActor
-    func waitForImageSlot() async {
-        if imageLoadsInFlight < networkAccess.policy.limits.maximumConcurrentRequests || isClosed {
+    func waitForImageSlot() async -> Bool {
+        if isClosed { return false }
+        if hasFreeNetworkSlot, imageSlotWaiters.isEmpty, waitingRequests.isEmpty {
             imageLoadsInFlight += 1
-            return
+            return true
         }
-        await withCheckedContinuation { imageSlotWaiters.append($0) }
+        let waiter = ImageSlotWaiter()
+        imageSlotWaiters.append(waiter)
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { waiter.answer(with: $0) }
+        } onCancel: {
+            waiter.resolve(false)
+        }
     }
 
     @MainActor
     func finishImageSlot() {
-        if imageSlotWaiters.isEmpty {
-            imageLoadsInFlight -= 1
-        } else {
-            imageSlotWaiters.removeFirst().resume()
-        }
+        imageLoadsInFlight -= 1
+        startWaitingRequests()
     }
 
     @MainActor
@@ -699,9 +708,14 @@ public final class ProgramSession {
 
     @MainActor
     private func startWaitingRequests() {
-        while requestsInFlight.count < networkAccess.policy.limits.maximumConcurrentRequests, !waitingRequests.isEmpty {
+        while hasFreeNetworkSlot, !waitingRequests.isEmpty {
             let next = waitingRequests.removeFirst()
             send(next.request, for: next.task)
+        }
+        while hasFreeNetworkSlot, !imageSlotWaiters.isEmpty {
+            if imageSlotWaiters.removeFirst().resolve(true) {
+                imageLoadsInFlight += 1
+            }
         }
     }
 
@@ -723,8 +737,7 @@ public final class ProgramSession {
         waitingRequests = []
         let waiters = imageSlotWaiters
         imageSlotWaiters = []
-        imageLoadsInFlight += waiters.count
-        waiters.forEach { $0.resume() }
+        waiters.forEach { $0.resolve(false) }
         defaultTransport?.invalidate()
         defaultTransport = nil
     }

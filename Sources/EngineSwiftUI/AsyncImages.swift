@@ -18,7 +18,7 @@ private enum PhaseBit: Int {
 
 private enum LoadState {
     case empty
-    case success(Image, id: Int)
+    case success(Image, id: Int, charge: DecodedImageCharge?)
     case failure
 }
 
@@ -44,7 +44,7 @@ struct ProgramAsyncImage: View {
                 guard !Task.isCancelled else { return }
                 if let result {
                     nextLoadedImageID += 1
-                    loaded = (address, .success(Image(decorative: result.image, scale: 1), id: nextLoadedImageID))
+                    loaded = (address, .success(Image(decorative: result.image, scale: 1), id: nextLoadedImageID, charge: result.charge))
                 } else {
                     loaded = (address, .failure)
                 }
@@ -55,17 +55,17 @@ struct ProgramAsyncImage: View {
     private func content(for state: LoadState) -> some View {
         let mode = AsyncImageMode(rawValue: node.int(1) ?? 0) ?? .plain
         switch (mode, state) {
-        case (.plain, .success(let image, _)):
+        case (.plain, .success(let image, _, _)):
             image
         case (.plain, _):
             AsyncImage(url: nil)
-        case (.phases, .success(let image, let id)):
+        case (.phases, .success(let image, let id, _)):
             ChildViews(nodes: phaseViews(.success, index: 3), tokens: withImage(image, id: id))
         case (.phases, .failure):
             ChildViews(nodes: phaseViews(.failure, index: 4), tokens: tokens)
         case (.phases, .empty):
             ChildViews(nodes: phaseViews(.empty, index: 2), tokens: tokens)
-        case (_, .success(let image, let id)):
+        case (_, .success(let image, let id, _)):
             ChildViews(nodes: node.views(3), tokens: withImage(image, id: id))
         case (_, _):
             ChildViews(nodes: node.views(2), tokens: tokens)

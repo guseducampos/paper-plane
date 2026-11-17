@@ -8,6 +8,7 @@ public struct NetworkLimits: Sendable, Equatable {
     public var maximumConcurrentRequests = 6
     public var maximumRequestsPerMinute = 60
     public var maximumRedirects = 5
+    public var maximumDecodedImageBytes = 64 << 20
 
     public init() {}
 
