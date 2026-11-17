@@ -190,6 +190,9 @@ extension Resolver {
         }
         try requireFoundation("format:", at: at)
         let valueSyntax = arguments[formatIndex - 1].expression
+        if let duration = try durationTimeText(valueSyntax, format: arguments[formatIndex].expression, at: at) {
+            return (formatIndex - 1, formatIndex, duration)
+        }
         let start = solver.variableCount
         let value = try expression(valueSyntax)
         solver.applyLiteralDefaults(from: start)
@@ -203,5 +206,34 @@ extension Resolver {
         }
         let style = try numberStyle(arguments[formatIndex].expression)
         return (formatIndex - 1, formatIndex, formattedNumber(value, style, at: at))
+    }
+
+    private func durationTimeText(_ valueSyntax: ExprSyntax, format: ExprSyntax, at: Int32) throws -> Expr? {
+        guard let call = valueSyntax.as(FunctionCallExprSyntax.self), let callee = call.calledExpression.as(MemberAccessExprSyntax.self),
+              callee.base.map({ text(of: $0) }) == "Duration", nominalType(named: "Duration") == nil else { return nil }
+        let alternative = "write Text(Duration.seconds(value), format: .time(pattern: .minuteSecond)), .hourMinute or .hourMinuteSecond"
+        guard callee.declName.baseName.text == "seconds", call.arguments.count == 1, call.arguments.first?.label == nil,
+              call.trailingClosure == nil, let secondsSyntax = call.arguments.first?.expression else {
+            throw failure(.unsupportedMember, at: position(of: call), item: "Duration other than Duration.seconds(value)", alternative: alternative)
+        }
+        let patterns = ["minuteSecond", "hourMinute", "hourMinuteSecond"]
+        guard let style = format.as(FunctionCallExprSyntax.self), let styleName = style.calledExpression.as(MemberAccessExprSyntax.self),
+              styleName.base == nil, styleName.declName.baseName.text == "time", style.arguments.count == 1,
+              style.arguments.first?.label?.text == "pattern", style.trailingClosure == nil,
+              let pattern = style.arguments.first?.expression.as(MemberAccessExprSyntax.self), pattern.base == nil,
+              let index = patterns.firstIndex(of: pattern.declName.baseName.text) else {
+            throw failure(.unsupportedMember, at: position(of: format), item: "format \(text(of: format)) for a Duration", alternative: alternative)
+        }
+        let start = solver.variableCount
+        let seconds = try expression(secondsSyntax)
+        solver.applyLiteralDefaults(from: start)
+        let number: Expr
+        switch solver.shallow(seconds.type) {
+        case .int: number = Expr(.builtin(.numericConversion, [seconds]), type: .double, position: seconds.position)
+        case .double: number = seconds
+        default: throw failure(.typeMismatch, at: seconds.position, item: "Duration.seconds of \(solver.describe(seconds.type))", alternative: alternative)
+        }
+        let patternValue = Expr(.integerLiteral(index, Double(index)), type: .int, position: at)
+        return library(.durationTime, [number, patternValue], .string, at: at)
     }
 }

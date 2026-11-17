@@ -170,6 +170,10 @@ final class Resolver {
     var postponesFieldDefaultsReadingGlobals = true
     var lateStaticInitializers: [PendingStaticInitializer] = []
     var setterNames: Set<String> = []
+    var customStyleStructs: [ObjectIdentifier: CustomStyleKind] = [:]
+    var customStylePositions: [ObjectIdentifier: Int32] = [:]
+    var styleConfigurations: [CustomStyleKind: StructDecl] = [:]
+    var styleShortcuts: [CustomStyleKind: [String: StructDecl]] = [:]
     var speculationBudget = 4096
     var expressionDepth = 0
     var syntheticPosition: Int32?

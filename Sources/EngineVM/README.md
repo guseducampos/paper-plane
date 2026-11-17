@@ -155,3 +155,5 @@ An action belongs to a place in the tree, and a render drops the actions of plac
 - `Transactions.swift`: the library operations behind `withAnimation`, and `takeTransaction()`.
 - `Heap.swift`: object layouts, allocation, reference counting, and the set of class objects freed at teardown.
 - `Objects.swift`: class objects, identity and the environment stack.
+
+`checkSliderStep` traps with `invalidSliderStep` for a step SwiftUI cannot take, and `durationTime` formats `Duration.seconds` with `.time(pattern:)` for seconds within ±1e9, and traps with `invalidNumericConversion` beyond that.

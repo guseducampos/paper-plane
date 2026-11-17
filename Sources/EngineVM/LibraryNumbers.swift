@@ -10,6 +10,11 @@ extension Machine {
             retain(registers.refs[0])
             heap.release(registers.resultRefs[0])
             registers.resultRefs[0] = registers.refs[0]
+        case .durationTime:
+            let seconds = registers.double(0)
+            guard seconds.isFinite, abs(seconds) <= maximumDurationSeconds, let pattern = durationPattern(registers.raw[1]) else { return .invalidNumericConversion }
+            let text = Duration.seconds(seconds).formatted(.time(pattern: pattern))
+            storeString(text, into: registers.resultRefs)
         case .checkSliderStep:
             let step = registers.double(2)
             guard isSafeSliderStep(lower: registers.double(0), upper: registers.double(1), step: step) else { return .invalidSliderStep }
@@ -148,4 +153,15 @@ private func roundingRule(_ code: Int) -> FloatingPointRoundingRule {
 
 func isEngineCurrencyCode(_ code: String) -> Bool {
     code.unicodeScalars.count == 3 && code.unicodeScalars.allSatisfy { ("A"..."Z").contains($0) }
+}
+
+private let maximumDurationSeconds = 1e9
+
+private func durationPattern(_ index: Int) -> Duration.TimeFormatStyle.Pattern? {
+    switch index {
+    case 0: .minuteSecond
+    case 1: .hourMinute
+    case 2: .hourMinuteSecond
+    default: nil
+    }
 }

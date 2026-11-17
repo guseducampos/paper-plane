@@ -670,6 +670,10 @@ struct SpecialView: View {
             }
         } else if node.api == textSelectionAPI {
             TextSelectionModifier(node: node, tokens: tokens)
+        } else if node.api == customLabelStyleAPI || node.api == customButtonStyleAPI {
+            CustomStyleModifier(node: node, tokens: tokens)
+        } else if node.api == labelTitlePartAPI || node.api == labelIconPartAPI || node.api == buttonLabelPartAPI {
+            StylePart(api: node.api)
         } else if node.api == toolbarBackgroundAPI {
             ToolbarBackgroundModifier(node: node, tokens: tokens)
         } else if node.api == programLinkAPI {

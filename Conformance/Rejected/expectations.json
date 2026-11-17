@@ -6712,5 +6712,35 @@
     "code": "wrongArguments",
     "line": 7,
     "swiftcAccepts": true
+  },
+  {
+    "file": "label-style-with-state.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "label-style-without-make-body.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "label-style-extension-without-where.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "button-style-configuration-role.swift",
+    "code": "unknownName",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "duration-in-milliseconds.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

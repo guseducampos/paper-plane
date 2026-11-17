@@ -14,6 +14,7 @@ struct DeclaredConformances {
     var localizedError = false
     var decodable = false
     var codingKey = false
+    var style: CustomStyleKind?
     var rawType: TypeRef?
     var unsupported: [String] = []
     var unsupportedPosition: Int32?
@@ -66,6 +67,8 @@ extension Resolver {
             case "Decodable", "Codable": found.decodable = true
             case "Encodable": break
             case "CodingKey" where isEnum: found.codingKey = true
+            case "LabelStyle" where importsSwiftUI && !isEnum && found.style == nil: found.style = .label
+            case "ButtonStyle" where importsSwiftUI && !isEnum && found.style == nil: found.style = .button
             case "String" where isEnum && index == 0: found.rawType = .string
             case "Int" where isEnum && index == 0: found.rawType = .int
             case "String" where isEnum, "Int" where isEnum: found.misplacedRawType = name
@@ -90,7 +93,7 @@ extension Resolver {
         let isCoding = conformances.unsupported.contains { ["Codable", "Decodable", "Encodable"].contains($0) }
         let alternative = isShape
             ? "draw with built-in shapes such as Rectangle(), Capsule() or RoundedRectangle(cornerRadius:), combined in stacks and overlays"
-            : isCoding ? networkingAlternative : "use View, Identifiable, Equatable, Hashable, CaseIterable, Error, LocalizedError, or a String or Int raw type"
+            : isCoding ? networkingAlternative : "use View, LabelStyle, ButtonStyle, Identifiable, Equatable, Hashable, CaseIterable, Error, LocalizedError, or a String or Int raw type"
         report(
             .unsupportedSyntax,
             at: conformances.unsupportedPosition ?? position,

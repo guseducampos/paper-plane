@@ -1370,5 +1370,12 @@
         "to": true
       }
     ]
+  },
+  {
+    "file": "custom-button-style-runs-its-action.swift",
+    "steps": [
+      0,
+      0
+    ]
   }
 ]

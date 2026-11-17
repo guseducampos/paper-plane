@@ -94,6 +94,7 @@ extension Resolver {
         default: break
         }
         if let type = nominalType(named: name) { return type }
+        if let configuration = styleConfigurationTypeNamed(name) { return configuration }
         if name == "CGFloat", importsSwiftUI {
             guard typeDepth == 1 else {
                 throw failure(.unsupportedType, at: at, item: "CGFloat inside another type", alternative: "write Double there; Swift converts a CGFloat to and from Double only as a whole value")

@@ -23,6 +23,7 @@ extension Resolver {
         checkBindableFields()
         rejectUnobservedClassesInViews()
         checkViewConformances()
+        checkCustomStyleStructs()
         checkIdentifiableConformances()
         checkEnumConformances()
         checkEquatableConformances()
@@ -58,6 +59,10 @@ extension Resolver {
                 allStructs.append(structure)
                 if conformsToView {
                     viewStructs[ObjectIdentifier(structure)] = position(of: node)
+                }
+                if let style = conformances.style {
+                    customStyleStructs[ObjectIdentifier(structure)] = style
+                    customStylePositions[ObjectIdentifier(structure)] = position(of: node)
                 }
                 if conformsToIdentifiable {
                     identifiableStructs[ObjectIdentifier(structure)] = position(of: node)
@@ -415,6 +420,14 @@ extension Resolver {
 
     private func declareExtension(_ node: ExtensionDeclSyntax) {
         let at = position(of: node)
+        if let styleOwner = registerStyleShortcuts(node) {
+            if styleOwner != .void {
+                withDeclarationContext(styleOwner) {
+                    declareMembers(node.memberBlock, owner: styleOwner, isExtension: true)
+                }
+            }
+            return
+        }
         if let member = node.extendedType.as(MemberTypeSyntax.self) {
             guard let owner = try? resolveType(TypeSyntax(member)), nominalIdentity(owner) != nil else {
                 report(.unsupportedSyntax, at: at, item: "extension of \(text(of: node.extendedType))")
@@ -1078,7 +1091,7 @@ extension Resolver {
 
     private func isViewHelper(_ annotation: TypeSyntax, owner: TypeRef?) -> Bool {
         guard text(of: annotation) == "some View", case .structure(let structure)? = owner else { return false }
-        return viewStructs[ObjectIdentifier(structure)] != nil
+        return viewStructs[ObjectIdentifier(structure)] != nil || customStyleStructs[ObjectIdentifier(structure)] != nil
     }
 
     func withFunctionContext(_ function: FunctionDecl, scope functionScope: Scope, _ body: () -> Void) {

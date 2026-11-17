@@ -11,6 +11,9 @@ extension Resolver {
         guard viewDepth <= maximumViewDepth else {
             throw failure(.unsupportedSyntax, at: at, item: "view expression is nested too deeply")
         }
+        if let part = try styleConfigurationPart(syntax) {
+            return (part, nil)
+        }
         if isColorViewValue(syntax) {
             let color = try valueExpressionNode(syntax, type: "Color", root: .qualified)
             return (Expr(.view(api: colorViewAPI, arguments: [color]), type: .view, position: at), "Color")
@@ -243,6 +246,9 @@ extension Resolver {
         }
         if name == "keyboardType" || name == "textContentType", !isOwnMember {
             return (try textInputModifier(receiver: base.expression, call: call, name: name, at: at), nil)
+        }
+        if !isOwnMember, let styled = try customStyleModifier(name, receiver: base.expression, call: call, at: at) {
+            return (styled, nil)
         }
         if name == "textSelection", !isOwnMember {
             return (try textSelectionModifier(receiver: base.expression, call: call, at: at), nil)
