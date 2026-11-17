@@ -274,8 +274,11 @@ extension Resolver {
             scope = outerScope
         }
         for pending in pendingFieldDefaults {
-            if postponesFieldDefaultsReadingGlobals, pending.isAnnotated, pending.field.storedSettingKey == nil, readsTopLevelVariable(pending.value) {
-                lateFieldDefaults.append(pending)
+            if postponesFieldDefaultsReadingGlobals, pending.field.storedSettingKey == nil, readsTopLevelVariable(pending.value),
+               pending.isAnnotated || (!pending.field.isStateBox && viewStructs[ObjectIdentifier(pending.owner)] == nil && readsGlobalOutsideItsType(pending)) {
+                if pending.isAnnotated || inferTypeOfGlobalDefault(pending) {
+                    lateFieldDefaults.append(pending)
+                }
                 continue
             }
             fieldDefaultOwner = pending.owner
@@ -924,7 +927,10 @@ extension Resolver {
         for item in tree.statements {
             guard case .decl(let declaration) = item.item, let variable = declaration.as(VariableDeclSyntax.self) else { continue }
             for binding in variable.bindings {
-                if let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text { names.insert(name) }
+                if let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text {
+                    names.insert(name)
+                    topLevelBindings[name] = binding
+                }
             }
         }
         return names

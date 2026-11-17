@@ -6223,7 +6223,7 @@
   },
   {
     "file": "plain-class-global-read-by-a-field-default.swift",
-    "code": "unknownName",
+    "code": "unsupportedSyntax",
     "line": 10,
     "swiftcAccepts": true
   },
@@ -6813,6 +6813,12 @@
     "file": "view-extension-using-self-twice.swift",
     "code": "unsupportedSyntax",
     "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "unannotated-default-computed-from-a-global.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
     "swiftcAccepts": true
   }
 ]

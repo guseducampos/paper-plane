@@ -166,6 +166,7 @@ final class Resolver {
     var inoutAppliers: [TypeRef: FunctionDecl] = [:]
     var mapResultHint: TypeRef?
     var topLevelVariableNames: Set<String> = []
+    var topLevelBindings: [String: PatternBindingSyntax] = [:]
     var lateFieldDefaults: [PendingFieldDefault] = []
     var postponesFieldDefaultsReadingGlobals = true
     var lateStaticInitializers: [PendingStaticInitializer] = []
