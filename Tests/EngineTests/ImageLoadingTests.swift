@@ -136,3 +136,13 @@ func aDecodedImageIsChargedAtLeastWhatItHolds(bitsPerComponent: Int) throws {
     #expect(loaded.image.bitsPerComponent == bitsPerComponent || bitsPerComponent == 8, "decoded at \(loaded.image.bitsPerComponent) bits")
     #expect(budget.usedBytes >= held, "charged \(budget.usedBytes), holds \(held) at \(loaded.image.bitsPerPixel) bits per pixel")
 }
+
+@Test(arguments: [(1, 4096), (3, 2000), (4096, 1)])
+func aDecodedImageIsChargedForItsPaddedRows(width: Int, height: Int) throws {
+    let png = pngData(width: width, height: height)
+    try #require(!png.isEmpty)
+    let budget = DecodedImageBudget(limit: 100_000_000)
+    let loaded = try #require(decodedProgramImage(png, budget: budget))
+    let held = loaded.image.bytesPerRow * loaded.image.height
+    #expect(budget.usedBytes >= held, "charged \(budget.usedBytes), holds \(held) in rows of \(loaded.image.bytesPerRow) bytes")
+}

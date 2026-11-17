@@ -149,7 +149,7 @@ An action belongs to a place in the tree, and a render drops the actions of plac
 - `LibraryJSON.swift`: `Data` conversions and JSON decoding.
 - `LibraryNetwork.swift`: `URL` operations and the request records a host answers.
 - `ColorEquality.swift`: `==` on two `Color` values, read from their storage.
-- `LoadedImage.swift`: decoding a loaded image with ImageIO under the pixel caps.
+- `LoadedImage.swift`: decoding a loaded image with ImageIO under the pixel caps, charged to the decoded-image budget for its rows padded to 64 bytes, and refused when the decoded image holds wider rows or more bits per pixel than it was charged for.
 - `ViewNode.swift`: the view tree handed to the bridge, and `BatchTransaction`.
 - `Tasks.swift`: task records, starting, suspending, resuming and cancelling tasks, and the task library operations.
 - `DescribedValues.swift`: printing structs, enums and `any Error` values.

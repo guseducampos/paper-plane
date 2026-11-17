@@ -39,7 +39,8 @@ public func decodedProgramImage(_ data: Data, budget: DecodedImageBudget? = nil)
           width > 0, height > 0, width <= maximumLoadedImageSide, height <= maximumLoadedImageSide,
           width * height <= maximumLoadedImagePixels else { return nil }
     let bytesPerPixel = decodedBytesPerPixel(depth: properties[kCGImagePropertyDepth] as? Int)
-    let held = budget?.charge(width * height * bytesPerPixel)
+    let rowBytes = paddedRowBytes(width * bytesPerPixel)
+    let held = budget?.charge(rowBytes * height)
     if budget != nil, held == nil { return nil }
     let options: [CFString: Any] = [
         kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -48,8 +49,14 @@ public func decodedProgramImage(_ data: Data, budget: DecodedImageBudget? = nil)
         kCGImageSourceThumbnailMaxPixelSize: max(width, height),
     ]
     guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
-          image.bitsPerPixel <= bytesPerPixel * 8 else { return nil }
+          image.bitsPerPixel <= bytesPerPixel * 8, image.bytesPerRow <= rowBytes else { return nil }
     return LoadedImage(image: image, charge: held)
+}
+
+private let decodedRowAlignment = 64
+
+private func paddedRowBytes(_ bytes: Int) -> Int {
+    (bytes + decodedRowAlignment - 1) / decodedRowAlignment * decodedRowAlignment
 }
 
 private func decodedBytesPerPixel(depth: Int?) -> Int {
