@@ -447,7 +447,7 @@ extension Resolver {
         for group in groupOrder {
             try unifyPlotted(groups[group] ?? [], group: group, at: at)
         }
-        try rejectCategoryBarsAlongYOnIOS(api, labeled: zip(api.parameters.map(\.label), arguments.suffix(api.parameters.count)), at: at)
+        try rejectTextSectorAngles(api, labeled: zip(api.parameters.map(\.label), arguments.suffix(api.parameters.count)), at: at)
         try requireAvailable(api, at: at)
         if !isProbingValues, let ordered = swiftUIOrderedNumberParameters["\(api.owner).\(api.name)"] {
             try requireOrderedLiterals(api, arguments: arguments, receiverCount: receiver == nil ? 0 : 1, ordered: ordered, at: at)
@@ -505,22 +505,11 @@ extension Resolver {
         }
     }
 
-    private func rejectCategoryBarsAlongYOnIOS(_ api: ViewAPI, labeled: some Sequence<(String?, Expr?)>, at: Int32) throws {
-        if api.owner == "SectorMark" {
-            for (label, value) in labeled where label == "angle" {
-                guard let value, plottedType(value) == .string else { continue }
-                throw failure(.unsupportedType, at: at, item: "SectorMark with String angles", alternative: "plot an Int or Double angle, as in SectorMark(angle: .value(\"Total\", total))")
-            }
-        }
-        guard platform == .iOS, api.owner == "BarMark" else { return }
-        for (label, value) in labeled where label == "y" || label == "yStart" || label == "yEnd" {
+    private func rejectTextSectorAngles(_ api: ViewAPI, labeled: some Sequence<(String?, Expr?)>, at: Int32) throws {
+        guard api.owner == "SectorMark" else { return }
+        for (label, value) in labeled where label == "angle" {
             guard let value, plottedType(value) == .string else { continue }
-            throw failure(
-                .unsupportedMember,
-                at: at,
-                item: "BarMark with String values along y on iOS, whose axis labels Swift Charts places differently in the engine than in a swiftc build",
-                alternative: "plot the categories along x, as in BarMark(x: .value(\"Category\", name), y: .value(\"Total\", total))"
-            )
+            throw failure(.unsupportedType, at: at, item: "SectorMark with String angles", alternative: "plot an Int or Double angle, as in SectorMark(angle: .value(\"Total\", total))")
         }
     }
 

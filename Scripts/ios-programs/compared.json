@@ -397,5 +397,17 @@
   {
     "file": "Examples/ios/reminders.swift",
     "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/chart-horizontal-bars-by-category.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/links-with-titles-and-labels.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/chart-areas-points-and-ranges.swift",
+    "steps": []
   }
 ]

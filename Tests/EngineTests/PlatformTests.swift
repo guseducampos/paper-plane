@@ -199,7 +199,7 @@ func unsupportedContentUnavailableFormsAreRejectedOnIOS(_ body: String, _ code: 
     #expect(!compiles("Text(\"a\").sheet(isPresented: $flag) { Text(\"b\").presentationDetents([.fraction(0.3)]) }", platform: .iOS))
 }
 
-@Test func categoryBarsAlongYAreRejectedOnIOSOnly() {
+@Test func categoryBarsAlongYCompileOnBothPlatforms() {
     let source = """
     import SwiftUI
     import Charts
@@ -213,17 +213,10 @@ func unsupportedContentUnavailableFormsAreRejectedOnIOS(_ body: String, _ code: 
         }
     }
     """
-    guard case .rejected(let found) = compileProgram(source: source, platform: .iOS) else {
-        Issue.record("a horizontal category bar chart was accepted on iOS")
-        return
-    }
-    #expect(found.contains { $0.code == .unsupportedMember && $0.line == 8 && $0.alternative?.contains("BarMark(x: .value(\"Category\"") == true }, "\(found)")
-    if case .rejected(let onMacOS) = compileProgram(source: source, platform: .macOS) {
-        Issue.record("\(onMacOS)")
-    }
-    let vertical = source.replacingOccurrences(of: "x: .value(\"Total\", 3.0), y: .value(\"Category\", name)", with: "x: .value(\"Category\", name), y: .value(\"Total\", 3.0)")
-    if case .rejected(let verticalFound) = compileProgram(source: vertical, platform: .iOS) {
-        Issue.record("\(verticalFound)")
+    for platform in [TargetPlatform.iOS, .macOS] {
+        if case .rejected(let found) = compileProgram(source: source, platform: platform) {
+            Issue.record("\(platform): \(found)")
+        }
     }
 }
 
