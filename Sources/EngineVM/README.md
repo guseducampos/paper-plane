@@ -148,6 +148,7 @@ An action belongs to a place in the tree, and a render drops the actions of plac
 - `LibraryDates.swift`: the clock, dates, time zones, calendars and date formatting.
 - `LibraryJSON.swift`: `Data` conversions and JSON decoding.
 - `LibraryNetwork.swift`: `URL` operations and the request records a host answers.
+- `ColorEquality.swift`: `==` on two `Color` values, read from their storage.
 - `ViewNode.swift`: the view tree handed to the bridge, and `BatchTransaction`.
 - `Tasks.swift`: task records, starting, suspending, resuming and cancelling tasks, and the task library operations.
 - `DescribedValues.swift`: printing structs, enums and `any Error` values.

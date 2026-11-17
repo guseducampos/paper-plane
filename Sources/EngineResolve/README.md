@@ -265,7 +265,10 @@ Expression depth 128, view expression depth 128, type depth 32, and 1024 element
 - `ResolveStatements.swift`: statements, assignment and mutability, exit analysis.
 - `ResolveExpressions.swift`: literals, members, operators, optional chains.
 - `ResolveCalls.swift`: calls, overloads, builtins, closures.
-- `ResolvePatterns.swift`: `switch` patterns.
+- `ResolvePatterns.swift`: `switch` patterns, including optional patterns.
+- `PatternCoverage.swift`: the exhaustiveness check, by specializing pattern rows.
+- `ResolveDeferredInitialization.swift`: a local declared without a value and assigned once in each branch of the next `if` or `switch`.
+- `ResolveInoutClosures.swift`: `(inout Value) -> Void` closure types, literals and calls.
 - `ResolveViewStructs.swift`: view struct conformances, `@State` and `@Binding` fields, view helper checks and the root view.
 - `ResolveBindings.swift`: projections through `$name`, `.constant`, the diagnostics for unsupported binding forms, and the pass that rejects bindings used as values.
 - `ResolveViewBuilders.swift`: view builder bodies, `if` and `switch` branches, declarations in builders, child views and `ForEach`.
