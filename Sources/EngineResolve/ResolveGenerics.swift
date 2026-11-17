@@ -95,6 +95,7 @@ extension Resolver {
         guard let type = declareNominal(declaration, named: key, outer: nil, declaredTypes: declaredTypeNames, generics: false),
               let identity = nominalIdentity(type) else { throw ResolveAbort() }
         specializationsByKey[key] = type
+        setPrintedName("\(name)<\(arguments.map { solver.runtimeName($0) }.joined(separator: ", "))>", of: type)
         specializationsBySyntax[declaration.id, default: []].append(type)
         specializationParameters[identity] = Dictionary(zip(parameters, arguments), uniquingKeysWith: { first, _ in first })
         specializationDepth += 1
@@ -103,6 +104,14 @@ extension Resolver {
             specializeUses(in: Syntax(declaration))
         }
         return type
+    }
+
+    private func setPrintedName(_ name: String, of type: TypeRef) {
+        switch type {
+        case .structure(let declaration): declaration.printedName = name
+        case .enumeration(let declaration): declaration.printedName = name
+        default: break
+        }
     }
 
     func specializeGenericTypeUses(_ tree: SourceFileSyntax) {

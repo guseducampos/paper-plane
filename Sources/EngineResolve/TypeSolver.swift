@@ -210,6 +210,27 @@ final class TypeSolver {
         return false
     }
 
+    func runtimeName(_ type: TypeRef) -> String {
+        switch shallow(type) {
+        case .array(let element): "Array<\(runtimeName(element))>"
+        case .optional(let wrapped): "Optional<\(runtimeName(wrapped))>"
+        case .sequence(.set, let element): "Set<\(runtimeName(element))>"
+        case .sequence(.dictionary, let pair): runtimeDictionaryName(pair)
+        case .function(let parameters, let result) where !(parameters.count == 2 && isInoutMarker(parameters[1])):
+            "(\(parameters.map(runtimeName).joined(separator: ", "))) -> \(runtimeName(result))"
+        case .structure(let declaration) where keyValuePairs.contains(ObjectIdentifier(declaration)) && declaration.fields.count == 2:
+            "(key: \(runtimeName(declaration.fields[0].type)), value: \(runtimeName(declaration.fields[1].type)))"
+        case .structure(let declaration): declaration.printedName ?? declaration.name
+        case .enumeration(let declaration): declaration.printedName ?? declaration.name
+        default: describe(type)
+        }
+    }
+
+    private func runtimeDictionaryName(_ pair: TypeRef) -> String {
+        guard case .structure(let declaration) = shallow(pair), declaration.fields.count == 2 else { return "Dictionary" }
+        return "Dictionary<\(runtimeName(declaration.fields[0].type)), \(runtimeName(declaration.fields[1].type))>"
+    }
+
     func describe(_ type: TypeRef) -> String {
         switch shallow(type) {
         case .int: "Int"

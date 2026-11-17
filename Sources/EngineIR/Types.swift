@@ -74,6 +74,7 @@ public final class StructField {
 
 public final class StructDecl: Hashable {
     public let name: String
+    public var printedName: String?
     public var fields: [StructField] = []
     public var equality: FunctionDecl?
     public var classStorage: StructDecl?
@@ -123,6 +124,7 @@ public final class EnumCaseDecl {
 
 public final class EnumDecl: Hashable {
     public let name: String
+    public var printedName: String?
     public var cases: [EnumCaseDecl] = []
     public var equality: FunctionDecl?
     public var isExistentialError = false

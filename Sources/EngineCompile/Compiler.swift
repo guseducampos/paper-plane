@@ -154,7 +154,7 @@ final class ModuleCompiler {
         let fields = declaration.fields.enumerated().map { index, field in
             DescribedField(label: field.name, descriptor: valueDescriptor(for: field.type), offset: described(layouts.fieldOffset(declaration, index)))
         }
-        return .structure(name: declaration.name, fields: fields, stride: stride(of: type))
+        return .structure(name: declaration.printedName ?? declaration.name, fields: fields, stride: stride(of: type))
     }
 
     private func enumerationDescriptor(_ declaration: EnumDecl, type: TypeRef) -> ValueDescriptor {
