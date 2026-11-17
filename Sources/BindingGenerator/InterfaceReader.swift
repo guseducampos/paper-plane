@@ -257,6 +257,9 @@ private func flattenedMembers(_ block: MemberBlockSyntax) -> [DeclSyntax] {
 
 private let fixingSameTypes: Set<String> = ["Text", "Image", "EmptyView", "Never", "Label<Text, Image>"]
 
+let accessibilityAttachmentResult = "ModifiedContent<Self, AccessibilityAttachmentModifier>"
+let acceptedAccessibilityModifiers: Set<String> = ["accessibilityLabel", "accessibilityHint", "accessibilityValue", "accessibilityHidden", "accessibilityAddTraits"]
+
 private func trimmed(_ node: some SyntaxProtocol) -> String {
     node.trimmedDescription
 }
@@ -1261,6 +1264,7 @@ public struct InterfaceReader {
         case ("Text", false) where owner != imageOwner: apiResult = .text
         case (imageOwner, false) where owner == imageOwner: apiResult = .image
         case ("some View", false): apiResult = .view
+        case (accessibilityAttachmentResult, false) where owner == "View" && acceptedAccessibilityModifiers.contains(name): apiResult = .view
         case ("some ChartContent", true): apiResult = .chartContent
         case (let shapeView, false) where shapeProtocols.contains(owner) && shapeViewResults.contains(where: shapeView.hasPrefix):
             apiResult = .view

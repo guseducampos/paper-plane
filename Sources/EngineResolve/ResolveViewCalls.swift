@@ -236,6 +236,9 @@ extension Resolver {
         if name == "keyboardType" || name == "textContentType", !isOwnMember {
             return (try textInputModifier(receiver: base.expression, call: call, name: name, at: at), nil)
         }
+        if name == "textSelection", !isOwnMember {
+            return (try textSelectionModifier(receiver: base.expression, call: call, at: at), nil)
+        }
         if name == "toolbarBackground", platform == .iOS, !isOwnMember {
             return (try toolbarBackgroundModifier(receiver: base.expression, call: call, at: at), nil)
         }
@@ -742,7 +745,6 @@ let pendingNameAlternatives: [String: String] = [
 ]
 
 private let pendingModifierAlternatives: [String: String] = [
-    "textSelection": "leave it out; selected text offers Search Web, Share and Look Up, which would hand the program's text to other apps and open URLs",
     "sensoryFeedback": "leave it out; the engine plays no haptics yet",
     "gesture": gestureAlternative,
     "simultaneousGesture": gestureAlternative,
@@ -817,6 +819,8 @@ extension Resolver {
 }
 
 let toolbarBackgroundAPI = -49
+let textSelectionAPI = -50
+private let textSelectabilityNames = ["disabled", "enabled"]
 let toolbarVisibilityNames = ["automatic", "visible", "hidden"]
 private let toolbarBackgroundAlternative = "write .toolbarBackground(.hidden, for: .navigationBar), or .visible or .automatic"
 
@@ -840,5 +844,16 @@ extension Resolver {
             )
         }
         return Expr(.view(api: toolbarBackgroundAPI, arguments: [receiver, Expr(.integerLiteral(index, Double(index)), type: .int, position: at)]), type: .view, position: at)
+    }
+}
+
+extension Resolver {
+    func textSelectionModifier(receiver: Expr, call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
+        guard call.trailingClosure == nil, call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
+              let member = argument.expression.as(MemberAccessExprSyntax.self), member.base == nil, member.declName.argumentNames == nil,
+              let index = textSelectabilityNames.firstIndex(of: member.declName.baseName.text) else {
+            throw failure(.unsupportedSyntax, at: at, item: "arguments of textSelection", alternative: "write .textSelection(.enabled) or .textSelection(.disabled)")
+        }
+        return Expr(.view(api: textSelectionAPI, arguments: [receiver, Expr(.integerLiteral(index, Double(index)), type: .int, position: at)]), type: .view, position: at)
     }
 }

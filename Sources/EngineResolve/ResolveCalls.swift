@@ -209,6 +209,9 @@ extension Resolver {
     }
 
     private func closureSpelling(of context: (owner: String, label: String?), view: String) -> String {
+        if context.owner.hasPrefix(".accessibility"), view == "Text" {
+            return "pass the string itself, as in \(context.owner)(\"...\")"
+        }
         guard let label = context.label else {
             return "write it inside a trailing closure, as in \(context.owner) { \(view)(...) }"
         }

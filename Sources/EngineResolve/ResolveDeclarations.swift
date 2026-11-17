@@ -143,7 +143,7 @@ extension Resolver {
         _ position: Int32
     ) {
         if generics != nil {
-            report(.unsupportedSyntax, at: position, item: "generic type declaration")
+            report(.unsupportedSyntax, at: position, item: "generic type declaration", alternative: "declare a type for each use with concrete types, as in enum StoriesState { case loading, loaded([Story]), failed(String) }")
         }
         if let whereClause {
             report(.unsupportedSyntax, at: position, item: "where clause \(text(of: whereClause))")
@@ -716,7 +716,7 @@ extension Resolver {
 
     private func rejectFunctionFeatures(_ node: FunctionDeclSyntax, at position: Int32, allowsViewBuilder: Bool = false) {
         if node.genericParameterClause != nil || node.genericWhereClause != nil {
-            report(.unsupportedSyntax, at: position, item: "generic function")
+            report(.unsupportedSyntax, at: position, item: "generic function", alternative: "write the function with concrete types, one for each type it is used with")
         }
         if !node.attributes.isEmpty, !allowsViewBuilder, text(of: node.attributes) != "@MainActor" {
             report(.unsupportedSyntax, at: position, item: "attribute \(text(of: node.attributes))")

@@ -638,6 +638,8 @@ struct SpecialView: View {
             ForEach(node.views(0), id: \.elementID) { row in
                 ChildViews(nodes: row.views(1), tokens: tokens)
             }
+        } else if node.api == textSelectionAPI {
+            TextSelectionModifier(node: node, tokens: tokens)
         } else if node.api == toolbarBackgroundAPI {
             ToolbarBackgroundModifier(node: node, tokens: tokens)
         } else if node.api == programLinkAPI {

@@ -256,10 +256,10 @@ func apisMacOSHasButTheEngineLeavesOutAreNotCalledUnavailable(_ body: String) {
     #expect(styled.first?.code == .unsupportedSyntax, "\(styled)")
 }
 
-@Test func textSelectionStaysRejectedOnBothPlatforms() {
+@Test func textSelectionAndAccessibilityModifiersCompileOnBothPlatforms() {
     for platform in [TargetPlatform.macOS, .iOS] {
-        let found = diagnostics("Text(\"a\").textSelection(.enabled)", platform: platform)
-        #expect(found.first?.code == .unsupportedMember, "\(platform): \(found)")
+        #expect(compiles("Text(\"a\").textSelection(.enabled)", platform: platform), "\(platform)")
+        #expect(compiles("Text(\"a\").accessibilityLabel(\"A\").accessibilityHint(\"B\").accessibilityValue(\"C\").accessibilityHidden(false).accessibilityAddTraits(.isHeader)", platform: platform), "\(platform)")
     }
 }
 

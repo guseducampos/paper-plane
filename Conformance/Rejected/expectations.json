@@ -6580,5 +6580,29 @@
     "code": "unsupportedSyntax",
     "line": 12,
     "swiftcAccepts": true
+  },
+  {
+    "file": "accessibility-traits-as-an-array.swift",
+    "code": "ambiguous",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "accessibility-action.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "accessibility-hint-with-a-text.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-selection-written-with-its-type.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

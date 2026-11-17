@@ -409,5 +409,27 @@
   {
     "file": "Conformance/Rendered/chart-areas-points-and-ranges.swift",
     "steps": []
+  },
+  {
+    "file": "Conformance/iOS/Interactive/accessibility-labels-name-the-controls.swift",
+    "steps": [
+      {
+        "element": "Add one"
+      },
+      0,
+      {
+        "element": "Reset"
+      },
+      1,
+      2
+    ]
+  },
+  {
+    "file": "Conformance/Rendered/accessibility-modifiers-leave-the-drawing-alone.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/text-selection-enabled-and-disabled.swift",
+    "steps": []
   }
 ]
