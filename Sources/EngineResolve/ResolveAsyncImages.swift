@@ -36,6 +36,8 @@ extension Resolver {
         if loadedImageScopeDepth > 0 {
             throw failure(.unsupportedSyntax, at: at, item: "AsyncImage inside the content of another AsyncImage", alternative: "put the second AsyncImage beside the first, or in a child view struct")
         }
+        let readsOutside = loadedImagePartReads
+        defer { loadedImagePartReads = readsOutside }
         var arguments = Array(call.arguments)
         guard let first = arguments.first, first.label?.text == "url" else {
             throw failure(.unsupportedMember, at: at, item: "AsyncImage arguments", alternative: asyncImageAlternative)
