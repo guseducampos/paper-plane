@@ -328,7 +328,7 @@ extension Resolver {
         }
     }
 
-    private var shorthandElement: String { "$0" }
+    var shorthandElement: String { "$0" }
 
     func forEachView(_ call: FunctionCallExprSyntax, name: String = "ForEach", ignoring ignored: String? = nil, at: Int32) throws -> Expr {
         viewDepth += 1

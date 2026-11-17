@@ -513,10 +513,16 @@ extension Resolver {
               let base = member.base, let type = try destinationType(base) else {
             throw failure(.unsupportedSyntax, at: at, item: "arguments of navigationDestination", alternative: alternative)
         }
-        guard let signature = closure.signature, case .simpleInput(let names)? = signature.parameterClause, names.count == 1,
-              signature.attributes.isEmpty, signature.capture == nil, signature.effectSpecifiers == nil, signature.returnClause == nil,
-              let name = names.first?.name else {
-            throw failure(.unsupportedSyntax, at: position(of: closure), item: "navigationDestination content without one named parameter", alternative: alternative)
+        let parameterName: String
+        if closure.signature == nil, shorthandParameterCount(closure) == 1 {
+            parameterName = shorthandElement
+        } else {
+            guard let signature = closure.signature, case .simpleInput(let names)? = signature.parameterClause, names.count == 1,
+                  signature.attributes.isEmpty, signature.capture == nil, signature.effectSpecifiers == nil, signature.returnClause == nil,
+                  let name = names.first?.name else {
+                throw failure(.unsupportedSyntax, at: position(of: closure), item: "navigationDestination content without one parameter", alternative: alternative)
+            }
+            parameterName = if case .identifier(let text) = name.tokenKind { text } else { "_" }
         }
         if lexicalNavigationStacks == 0, isInsideRootView {
             throw failure(.unsupportedMember, at: at, item: "navigationDestination outside a NavigationStack", alternative: "wrap the screen in NavigationStack")
@@ -531,8 +537,9 @@ extension Resolver {
         let index = navigationLocal(.int)
         let loop: Stmt = try withScope {
             let item = navigationLocal(solver.shallow(type))
-            if case .identifier(let text) = name.tokenKind {
-                scope.variables[text] = item
+            if closure.signature == nil { scope.shorthandClosure = closure.id }
+            if parameterName != "_" {
+                scope.variables[parameterName] = item
             }
             let screen = try pushedScreen(navigation, context: context, index: index, at: at) {
                 self.lexicalNavigationStacks += 1

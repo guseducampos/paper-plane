@@ -1377,5 +1377,11 @@
       0,
       0
     ]
+  },
+  {
+    "file": "navigation-destination-written-with-dollar-zero.swift",
+    "steps": [
+      0
+    ]
   }
 ]

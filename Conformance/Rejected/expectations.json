@@ -2226,12 +2226,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "computed-hierarchical-style-opacity.swift",
-    "code": "unsupportedMember",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
     "file": "computed-font-size-beyond-the-limit.swift",
     "code": "wrongArguments",
     "line": 5,
@@ -6742,5 +6736,11 @@
     "code": "unsupportedMember",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-destination-with-two-shorthand-arguments.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": false
   }
 ]
