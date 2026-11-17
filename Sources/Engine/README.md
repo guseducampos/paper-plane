@@ -80,6 +80,7 @@ A request is a suspension like `Task.sleep`: the VM records the request and the 
 - `Engine.swift`: all of the above except the clocks.
 - `Clocks.swift`: the clocks and the virtual scheduler of `execute`.
 - `Network.swift`: the policy, limits, refusals, the transport protocol and `URLSessionTransport`.
+- `ImageLoading.swift`: `ProgramSession.loadImage`, the image loads behind `AsyncImage`.
 
 `Settings.swift` declares `ProgramSettingsStore`, which a host passes to `ProgramSession(settings:)` to keep `@AppStorage` values for one program, and `InMemorySettingsStore`. The session loads the store's values before the program runs and, after setting up and after each batch, stores only the values that changed from what the store held or from the program's default; a `String` over `maximumStoredSettingBytes` is left out and recorded in `settingsFailures`, once per key with its latest size, so a program that keeps an oversized value cannot grow the list. Without a store, values live as long as the session.
 

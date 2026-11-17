@@ -284,6 +284,8 @@ Expression depth 128, view expression depth 128, type depth 32, and 1024 element
 - `ResolveSets.swift`: `Set` initializers, literals, members, methods and `==`.
 - `ResolveSetters.swift`: assignments through computed property setters.
 - `ResolveSliderSteps.swift`: the checks on a `Slider` step.
+- `ResolveCustomStyles.swift`: custom `LabelStyle` and `ButtonStyle` structs and their configuration parts.
+- `ResolveAsyncImages.swift`: `AsyncImage` and its loaded image.
 - `ResolveDictionaries.swift`: dictionary types, literals, subscripts and writes through them, members, methods, `Dictionary(grouping:by:)` and `reduce(into:)`.
 - `ResolveDates.swift`: `Date`, `TimeInterval`, the generated `Calendar`, `TimeZone` and `DateComponents` types, their initializers, static members, members and date arithmetic.
 - `ResolveCalendars.swift`: `Calendar` methods, `formatted` and its styles, and `TimeZone.identifier`.

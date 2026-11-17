@@ -72,6 +72,8 @@ A bridged control can show a value its node no longer holds: typed text that a l
 - `NativeChrome.swift`: `ProgramChrome`, `PresentationGate`, and the native navigation, toolbar, search, split view and presentations drawn on iOS.
 - `Navigation.swift`: the contained navigation container, its bar with toolbar items and the search field, links, the scan for titles, and `TabView`.
 - `NodeSharing.swift`: reusing unchanged subtrees between renders.
+- `CustomStyles.swift`: custom label and button styles and their configuration parts, hand-written because a style is a protocol conformance the generated table cannot express.
+- `AsyncImages.swift`: `AsyncImage` loaded through the session, hand-written so SwiftUI's own loader never runs.
 - `Presentation.swift`: the root node's stack, presentation layers and their cards, and the `onDismiss` observer.
 - `Selection.swift`: `Picker`, tags and the scan that finds the selected tag.
 - `ListEditing.swift`: `ForEach` rows with `onDelete` and `onMove`.
