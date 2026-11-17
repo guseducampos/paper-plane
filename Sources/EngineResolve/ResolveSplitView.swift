@@ -7,6 +7,8 @@ let splitViewAPI = -35
 private let splitAlternative = "write NavigationSplitView { List(items, selection: $selected) { item in ... } } detail: { ... }"
 private let columnLinkAlternative = "select rows with List(items, selection: $selected) and NavigationLink(value:) of the selection's type, show the selection in detail:, or put a NavigationStack inside the column"
 
+private let sidebarRowWrappers: Set<String> = ["ForEach", "Section", "Group"]
+
 struct SplitColumnContext {
     var stacks: Int
     var selectionTypes: [TypeRef]
@@ -183,8 +185,13 @@ extension Resolver {
     func linkSelectionList(_ call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
         let alternative = "write List { NavigationLink { Detail() } label: { Row() } } or List(items) { item in NavigationLink(...) }"
         let wasInsideList = isInsideLinkSelectionList
+        let outerListSyntax = linkSelectionListSyntax
         isInsideLinkSelectionList = true
-        defer { isInsideLinkSelectionList = wasInsideList }
+        linkSelectionListSyntax = call.id
+        defer {
+            isInsideLinkSelectionList = wasInsideList
+            linkSelectionListSyntax = outerListSyntax
+        }
         viewDepth += 1
         defer { viewDepth -= 1 }
         guard viewDepth <= maximumViewDepth else {
@@ -216,6 +223,25 @@ extension Resolver {
 
     var isInSplitColumn: Bool {
         splitColumnContext.map { $0.stacks == 0 } ?? false
+    }
+
+    func rejectSidebarLinkInsideARow(_ call: FunctionCallExprSyntax, at: Int32) throws {
+        guard let list = linkSelectionListSyntax else { return }
+        var child = Syntax(call)
+        var current = call.parent
+        while let node = current, node.id != list {
+            if let container = node.as(FunctionCallExprSyntax.self), container.calledExpression.id != child.id,
+               let name = container.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, !sidebarRowWrappers.contains(name) {
+                throw failure(
+                    .unsupportedSyntax,
+                    at: at,
+                    item: "NavigationLink inside \(name) in a NavigationSplitView sidebar row",
+                    alternative: "make the link the row, as in NavigationLink { Detail() } label: { \(name) { ... } }"
+                )
+            }
+            child = node
+            current = node.parent
+        }
     }
 
     func enterStackInsideASplitColumn() -> SplitColumnContext? {

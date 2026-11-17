@@ -220,6 +220,7 @@ final class Resolver {
     var isInsideButton = false
     var isInsideLinkLabel = false
     var isInsideLinkSelectionList = false
+    var linkSelectionListSyntax: SyntaxIdentifier?
     var fieldDefaultOwner: StructDecl?
     var isBuildingView = false
     var nextViewSite = 0

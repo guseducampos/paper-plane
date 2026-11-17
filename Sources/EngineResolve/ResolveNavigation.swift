@@ -409,6 +409,9 @@ extension Resolver {
         let entryCase: Int
         var inScope: [Stmt] = []
         let isSplitSidebarLink = isInsideSplitSidebarLinkList
+        if isSplitSidebarLink {
+            try rejectSidebarLinkInsideARow(call, at: at)
+        }
         var selectedRow: Variable?
         switch parts.target {
         case .destination(let destination):

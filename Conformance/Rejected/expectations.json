@@ -7066,5 +7066,11 @@
     "code": "unsupportedSyntax",
     "line": 12,
     "swiftcAccepts": false
+  },
+  {
+    "file": "split-sidebar-link-inside-a-row-stack.swift",
+    "code": "unsupportedSyntax",
+    "line": 12,
+    "swiftcAccepts": true
   }
 ]

@@ -95,6 +95,22 @@ private func texts(in root: ViewNode) -> [String] {
     return found
 }
 
+private func boolBindingIDs(in root: ViewNode) -> [Int] {
+    var found: [Int] = []
+    func visit(_ node: ViewNode) {
+        for argument in node.arguments {
+            switch argument {
+            case .boolBinding(let id, _)?: found.append(id)
+            case .view(let child)?: visit(child)
+            case .views(let children)?: children.forEach(visit)
+            default: continue
+            }
+        }
+    }
+    visit(root)
+    return found
+}
+
 private func action(labeled label: String, in root: ViewNode) -> Int? {
     var found: Int?
     func visit(_ node: ViewNode) {
@@ -730,6 +746,82 @@ struct SplitViewSessionTests {
         node = try #require(rendered(await session.handle([.action(before[1])])))
         #expect(texts(in: node).joined().contains("Detail for Bea"))
         #expect(nodes(withAPI: tagAPI, in: node).map { $0.action(3) } == before)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aSidebarLinkFollowsItsRowWhenRowsAreRemovedReorderedOrReidentified() async throws {
+        let session = try #require(selectionSession("""
+        struct Detail: View {
+            let name: String
+            @State private var taps = 0
+
+            var body: some View {
+                Button("\\(name) tapped \\(taps)") { taps += 1 }
+            }
+        }
+
+        struct Person {
+            let name: String
+            let version: Int
+        }
+
+        struct ContentView: View {
+            @State private var onlyFirst = false
+            @State private var reversed = false
+            @State private var version = 0
+
+            var people: [Person] {
+                let all = [Person(name: "Ann", version: version), Person(name: "Bea", version: version)]
+                let shown = onlyFirst ? [all[0]] : all
+                return reversed ? Array(shown.reversed()) : shown
+            }
+
+            var body: some View {
+                NavigationSplitView {
+                    List {
+                        Toggle("Only first", isOn: $onlyFirst)
+                        Toggle("Reversed", isOn: $reversed)
+                        Button("Bump") { version += 1 }
+                        ForEach(people, id: \\.name) { person in
+                            NavigationLink {
+                                Detail(name: person.name)
+                            } label: {
+                                Text(person.name)
+                            }
+                        }
+                    }
+                } detail: {
+                    Text("Select a person")
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        var rows = nodes(withAPI: tagAPI, in: node)
+        node = try #require(rendered(await session.handle([.action(rows[1].action(3))])))
+        let tap = try #require(action(labeled: "Bea tapped 0", in: node))
+        node = try #require(rendered(await session.handle([.action(tap)])))
+        #expect(texts(in: node).joined().contains("Bea tapped 1"))
+        let toggles = boolBindingIDs(in: node)
+        try #require(toggles.count == 2)
+        let reverse = toggles[1]
+        node = try #require(rendered(await session.handle([.write(reverse, .bool(true))])))
+        rows = nodes(withAPI: tagAPI, in: node)
+        #expect(rows.map { $0.bool(2) } == [true, false])
+        #expect(texts(in: node).joined().contains("Bea tapped 1"))
+        let onlyFirst = toggles[0]
+        node = try #require(rendered(await session.handle([.write(onlyFirst, .bool(true))])))
+        #expect(texts(in: node).contains("Select a person"))
+        #expect(nodes(withAPI: tagAPI, in: node).map { $0.bool(2) } == [false])
+        node = try #require(rendered(await session.handle([.write(onlyFirst, .bool(false))])))
+        #expect(texts(in: node).contains("Select a person"))
+        #expect(nodes(withAPI: tagAPI, in: node).map { $0.bool(2) } == [false, false])
+        rows = nodes(withAPI: tagAPI, in: node)
+        node = try #require(rendered(await session.handle([.action(rows[1].action(3))])))
+        #expect(texts(in: node).joined().contains("Ann tapped 0"))
+        let bump = try #require(action(labeled: "Bump", in: node))
+        node = try #require(rendered(await session.handle([.action(bump)])))
+        #expect(texts(in: node).joined().contains("Ann tapped 0"))
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
