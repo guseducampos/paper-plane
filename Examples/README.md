@@ -18,20 +18,20 @@ A host shows an app with `ProgramSession` and `ProgramView`; the three apps that
 |---|---|---|---|
 | `timeline.swift` | A Mastodon client's home timeline, as in Ice Cubes | none | Boost and favorite posts, open a thread, compose in a sheet |
 | `hacker-news.swift` | A Hacker News reader | `hn.algolia.com` | Front page fetched as JSON, story detail with comments, reload, loading and error states |
-| `feed-reader.swift` | NetNewsWire | none | Three-column split view: smart feeds and feeds, articles, the article pane; reading marks an article read, starring |
+| `feed-reader.swift` | NetNewsWire | none | Three-column split view: smart feeds and feeds, articles, the article pane; reading marks an article read through an `inout` closure, starring |
 | `landmarks.swift` | Apple's Landmarks sample | none | List with a favorites filter, detail with a favorite button, a featured tab of categories |
 | `scrums.swift` | Apple's Scrumdinger sample | none | Meeting cards, detail, edit sheet, a meeting timer built on `.task(id:)` and `Task.sleep` |
-| `food-truck.swift` | Apple's Food Truck sample | none | Dashboard with stat cards and two Swift Charts, week and month, an orders tab with detail |
+| `food-truck.swift` | Apple's Food Truck sample | none | Dashboard with stat cards, a week chart and a top-donuts chart, a searchable orders tab with a detail that advances an order |
 | `weather.swift` | A weather app | `api.open-meteo.com` | Current conditions, a 24-hour row, a ten-day list, °C and °F |
-| `reminders.swift` | A reminders app | none | Lists in a sidebar, complete, add, delete and move reminders, a due date with `DatePicker` in a sheet |
+| `reminders.swift` | A reminders app | none | Lists in a sidebar, complete, add, delete and move reminders, a new reminder in a sheet with a due date and a priority |
 | `repo-browser.swift` | A GitHub repository browser | `api.github.com` | Search field, results from JSON, detail with stats |
-| `expenses.swift` | An expense tracker | none | Summary with totals grouped by `Dictionary(grouping:)` and a chart, an add form, a settings tab |
+| `expenses.swift` | An expense tracker | none | Summary with a budget `Gauge`, totals grouped by `Dictionary(grouping:)` in a `SectorMark` chart, an add form with an optional amount, a settings tab |
 
-Screenshots of each first screen are in `screenshots/`, drawn by `dui render --live`; `reminders`, a split view with no frame of its own, is drawn with `--size 760x520`. `screenshots/ios/` holds each app's first frame in the iOS simulator on an iPhone 17, drawn by `Scripts/test-ios.sh`: all ten validate with `dui check --platform ios` and draw with no failure, but the apps were written for a Mac window, so those with `.frame(minWidth: 520)` or wider, such as `expenses`, `food-truck`, `scrums` and `timeline`, and `feed-reader`'s fixed split view columns, lay out wider than the phone and are cut at the left edge, and the three fetching apps show their error state, because `DUIHost` grants no network. The three fetching apps are drawn from the literal-JSON copies the conformance harness uses, because tests never reach the network.
+Screenshots of each first screen are in `screenshots/`, drawn by `dui render --live`; `reminders` and `feed-reader`, split views with no frame of their own, are drawn with `--size 760x520` and `--size 900x560`, and `food-truck` with `--size 760x700`. `screenshots/ios/` holds each app's first frame in the iOS simulator on an iPhone 17, drawn by `Scripts/test-ios.sh`: all ten validate with `dui check --platform ios` and draw with no failure, but the apps were written for a Mac window, so those with `.frame(minWidth: 520)` or wider, such as `expenses`, `food-truck`, `scrums` and `timeline`, and `feed-reader`'s fixed split view columns, lay out wider than the phone and are cut at the left edge, and the three fetching apps show their error state, because `DUIHost` grants no network. The three fetching apps are drawn from the literal-JSON copies the conformance harness uses, because tests never reach the network.
 
 ## Under the harness
 
-`Conformance/Interactive/example-*.swift` plays each app's main flow against a `swiftc` build, except the two split-view apps, and `Conformance/Rendered/Apps/Examples/` compares the first screen of `timeline`, `food-truck` and `expenses` pixel for pixel. The fetching apps' copies read the same JSON from a string literal so both builds agree. `feed-reader` and `reminders` use `NavigationSplitView`, which the engine draws with its own layout, so they are checked only by the engine test that every example validates, renders and leaves nothing allocated. `landmarks` and `scrums` are compared only interactively: their static snapshots differed from `swiftc` by a few pixels in a checkbox and in the `person.3` symbol.
+`Conformance/Interactive/example-*.swift` plays each app's main flow against a `swiftc` build, except the two split-view apps, and `Conformance/Rendered/Apps/Examples/` compares the first screen of `timeline`, `food-truck` and `expenses` pixel for pixel. `food-truck` and `expenses` are their first drafts unchanged, and their interactive copies start on the tab they drive through `TabView(selection:)`, because the drafts' first tabs hold no control, and give `food-truck` a minimum size so its order rows have room. The fetching apps' copies read the same JSON from a string literal so both builds agree. `feed-reader` and `reminders` use `NavigationSplitView`, which the engine draws with its own layout, so they are checked only by the engine test that every example validates, renders and leaves nothing allocated. `landmarks` and `scrums` are compared only interactively: their static snapshots differed from `swiftc` by a few pixels in a checkbox and in the `person.3` symbol.
 
 ## From first draft to final
 
@@ -88,9 +88,9 @@ Scripts/run-ios.sh Examples/ios/timeline.swift timeline.png
 | hacker-news | 7 → 1 → 0 | `URLComponents`, `URL.host()` (16), `Link`, `URL.init(string:)` as a function value (17) | nothing since round 17 | — |
 | weather | 4 → 1 → 0 | `URLComponents` (16), `toolbarBackground(.hidden, for: .navigationBar)` (17) | nothing since round 17 | — |
 | expenses | 17 → 10 → 1 | labeled tuples (16), `@AppStorage`, `.currency(code:)` with a variable, `SectorMark` (17) | `"USD"` literal, `@State` instead of `@AppStorage`, a non-optional amount, bars instead of `SectorMark` | `TextField(value:format:)` bound to a `Double?` |
-| food-truck | 11 → 6 → 6 | labeled tuples (16), `SectorMark` (17) | `OrderItem` structs instead of a dictionary of counts in a `Hashable` struct, labeled tuples | unlabeled tuples, a dictionary inside a `Hashable` struct, `.background` and `.pink` as implicit members there |
+| food-truck | 11 → 6 → 6 → 0 (19) | labeled tuples (16), `SectorMark` (17), unlabeled tuples from context, dictionaries in `Hashable` structs, `.background.secondary`, `.pink.gradient` (19) | nothing since round 19; the draft is the app | — |
 | scrums | 9 → 9 → 9 | — | `TrailingIconLabel` view instead of a custom `LabelStyle`, `Stepper` instead of a `Slider` through a computed binding | custom `LabelStyle`, computed property setters, `accessibilityLabel` |
-| feed-reader | 13 → 12 → 12 | — | `var` with a nested `switch`, `toggleRead` instead of an `inout` closure, no `textSelection` | a `let` assigned once in a `switch`, `inout` closure parameters, `textSelection` (refused on purpose) |
+| feed-reader | 13 → 12 → 12 → 0 (19) | a `let` assigned once per `switch` case, nested case patterns, `inout` closure parameters (19) | nothing since round 19; the draft is the app | — |
 | repo-browser | 13 → 11 → 10 | `.number.notation(.compactName)` (16), `Link` (17) | `String` URLs, initials in a circle instead of `AsyncImage`, the address as text instead of `Link` | `URL` and nested types in `Decodable`, `switch` over `String?`, `AsyncImage`, `.quaternary` as a value |
 
 Drafts passing `dui check --platform ios` unchanged: 1 of 10 before round 16 (82 diagnostics, `ios/first-drafts/check-output.txt`), 1 of 10 after it (52, `check-output-after.txt`), and 5 of 10 after round 17 (38, `check-output-r17.txt`): `timeline`, `landmarks`, `reminders`, `hacker-news` and `weather`. Each count is a lower bound, because checking stops inside a failed statement. `ios/landmarks.swift`, `reminders.swift`, `hacker-news.swift` and `weather.swift` are now the drafts themselves.
@@ -101,6 +101,14 @@ On macOS, a release `dui check` of the ten Mac first drafts accepts 2 of 10 at t
 
 What the comparison found in round 17: horizontal `BarMark`s with `String` values along y placed their axis labels lower in the engine than in a `swiftc` build on iOS, though they match on macOS, so that spelling is now rejected on iOS and the iPhone apps plot categories along x; vertical bars still differ in the anti-aliasing of their rounded corners on iOS (`chart-bars-styled`, `food-truck`, `expenses`). Text inside a `.medium` detent sheet and over its Liquid Glass backdrop (`timeline`'s compose sheet), a confirmation dialog's button fill, and a segmented `Picker` in a principal toolbar item (`hacker-news`, `weather`) still differ by a few levels; `Docs/Pending.md` lists what was ruled out. In all, 44 of the 53 programs in `Scripts/ios-programs/compared.json` match their `swiftc` builds.
 
+## Rounds 18 and 19
+
+A release `dui check` of the unchanged drafts (`first-drafts/check-output-r19.txt`, `ios/first-drafts/check-output-r19.txt`) accepts 6 of 10 Mac drafts, up from 4 at the start of round 19 (`check-output-r18.txt`, where `weather`'s only line is a warning that its host is not granted), and 8 of 10 iPhone drafts, up from 6. Mac: `expenses`, `reminders`, `timeline`, `weather`, `feed-reader` and `food-truck`, with 19 diagnostics left, down from 33. iPhone: `expenses`, `feed-reader`, `food-truck`, `hacker-news`, `landmarks`, `reminders`, `timeline` and `weather`, with 17 left, down from 38. The census accepts 22 of its 40 programs at the start and at the end of round 19, and 21 at the base of round 18.
+
+Round 19 added what the new passes needed: a `let` declared with a type and assigned once in each branch of the `if` or `switch` that follows it, optional patterns such as `case .some(.inbox)`, `case nil` and `case "a"?`, exhaustiveness through nested payloads such as `.smart(.today)`, `(inout Article) -> Void` closures called with `&`, `==` on dictionaries and synthesized `Hashable` for structs holding them, `==` on `Color` values, unlabeled tuples in a `map` whose result is an array of labeled tuples, `.background.secondary` and `.pink.gradient` as styles, and stored property defaults that read a global.
+
+`expenses`, `reminders`, `feed-reader` and `food-truck` in `Examples/` and `Examples/ios/` are now the drafts themselves. On the Mac, `food-truck`'s first screen matches its `swiftc` build pixel for pixel and its orders flow interactively; `expenses`' first screen and add flow match; `feed-reader` and `reminders` are split views the engine draws with its own layout and read the clock, so they are checked by the examples engine test and by eye. On the iPhone, `food-truck` and the `feed-reader` copy with a fixed date match their `swiftc` builds in the simulator; `Docs/Pending.md` lists the comparisons that still differ and what is left in each failing draft.
+
 ## Timings
 
 Release build on the test Mac, middle of `dui bench`'s runs. `check` is a cold `dui check` process, launch included; compile is parse, resolve and emit.
@@ -109,13 +117,13 @@ Release build on the test Mac, middle of `dui bench`'s runs. `check` is a cold `
 |---|---|---|---|---|---|---|---|
 | timeline | 212 | 23 ms | 2.74 ms | 0.11 ms | 12.9 ms | 5.3 ms | 30.9 ms |
 | hacker-news (literal) | 212 | 30 ms | 2.63 ms | 0.02 ms | 2.1 ms | — | — |
-| feed-reader | 190 | 23 ms | 2.37 ms | 0.09 ms | 32.7 ms | — | — |
+| feed-reader | 188 | 20 ms | 2.88 ms | 0.15 ms | 28.7 ms | — | — |
 | landmarks | 198 | 23 ms | 2.35 ms | 0.15 ms | 17.1 ms | 5.6 ms | 3.5 ms |
 | scrums | 257 | 24 ms | 3.69 ms | 0.07 ms | 4.9 ms | 13.5 ms | 8.9 ms |
-| food-truck | 241 | 24 ms | 3.12 ms | 0.30 ms | 25.3 ms | 6.5 ms | 4.1 ms |
+| food-truck | 223 | 20 ms | 3.21 ms | 0.37 ms | 23.4 ms | — | — |
 | weather (literal) | 206 | 25 ms | 2.92 ms | 0.05 ms | 2.5 ms | — | — |
-| reminders | 212 | 26 ms | 2.97 ms | 0.22 ms | 28.8 ms | 9.3 ms | 11.9 ms |
+| reminders | 193 | 20 ms | 2.91 ms | 0.04 ms | 16.3 ms | — | — |
 | repo-browser (literal) | 201 | 24 ms | 2.98 ms | 0.07 ms | 8.4 ms | 5.7 ms | 35.5 ms |
-| expenses | 181 | 26 ms | 2.49 ms | 0.13 ms | 24.7 ms | — | — |
+| expenses | 194 | 20 ms | 3.27 ms | 0.16 ms | 19.8 ms | — | — |
 
 `bench` presses the first button of each screen and measures the first frame before any `.task` runs, so the fetching apps' first frame is their loading state. Over 16 ms: the first frames of the split views, tab views and charts, which is SwiftUI laying out AppKit-backed containers while the engine's part stays under 0.3 ms, and two stalls: timeline's first button opens the compose sheet, whose card and text field lay out in one pass, and repo-browser's first button starts a search whose result rebuilds the list.
