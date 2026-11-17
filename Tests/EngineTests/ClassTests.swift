@@ -328,3 +328,140 @@ struct ObjectSessionTests {
     #expect(texts(in: node) == ["none", "light", "dark", "light"])
     #expect(result.leftover == noLeak)
 }
+
+private let tallyReadPositions: [(name: String, source: String)] = [
+    ("view body", """
+    struct ContentView: View { var body: some View { Text("\\(Tally.shared.total)") } }
+    """),
+    ("view method", """
+    struct ContentView: View {
+        func label() -> String { "\\(Tally.shared.total)" }
+        var body: some View { Text(label()) }
+    }
+    """),
+    ("view computed property", """
+    struct ContentView: View {
+        var label: String { "\\(Tally.shared.total)" }
+        var body: some View { Text(label) }
+    }
+    """),
+    ("view field default", """
+    struct ContentView: View {
+        let total = Tally.shared.total
+        var body: some View { Text("\\(total)") }
+    }
+    """),
+    ("static property of a main actor class", """
+    @MainActor final class Defaults { static let initial: Int = Tally.shared.total }
+    struct ContentView: View { var body: some View { Text("\\(Defaults.initial)") } }
+    """),
+    ("view initializer default", """
+    struct Badge: View {
+        let total: Int
+        init(total: Int = Tally.shared.total) { self.total = total }
+        var body: some View { Text("\\(total)") }
+    }
+    struct ContentView: View { var body: some View { Badge() } }
+    """),
+    ("view method default", """
+    struct ContentView: View {
+        func label(_ total: Int = Tally.shared.total) -> String { "\\(total)" }
+        var body: some View { Text(label()) }
+    }
+    """),
+    ("button action", """
+    struct ContentView: View { var body: some View { Button("Bump") { Tally.shared.total += 1 } } }
+    """),
+    ("local function in a view method", """
+    struct ContentView: View {
+        func label() -> String {
+            func total() -> Int { Tally.shared.total }
+            return "\\(total())"
+        }
+        var body: some View { Text(label()) }
+    }
+    """),
+    ("local function default in a view method", """
+    struct ContentView: View {
+        func label() -> String {
+            func describe(_ total: Int = Tally.shared.total) -> String { "\\(total)" }
+            return describe()
+        }
+        var body: some View { Text(label()) }
+    }
+    """),
+    ("observable method", """
+    @MainActor @Observable final class Model { func label() -> String { "\\(Tally.shared.total)" } }
+    struct ContentView: View { @State private var model = Model(); var body: some View { Text(model.label()) } }
+    """),
+    ("observable field default", """
+    @MainActor @Observable final class Model { var total = Tally.shared.total }
+    struct ContentView: View { @State private var model = Model(); var body: some View { Text("\\(model.total)") } }
+    """),
+    ("observable initializer default", """
+    @MainActor @Observable final class Model {
+        var total: Int
+        init(total: Int = Tally.shared.total) { self.total = total }
+    }
+    struct ContentView: View { @State private var model = Model(); var body: some View { Text("\\(model.total)") } }
+    """),
+    ("observable method default", """
+    @MainActor @Observable final class Model { func label(_ total: Int = Tally.shared.total) -> String { "\\(total)" } }
+    struct ContentView: View { @State private var model = Model(); var body: some View { Text(model.label()) } }
+    """),
+    ("static method called by a view", """
+    struct ContentView: View { var body: some View { Text("\\(Tally.current())") } }
+    """),
+    ("static method called by a view field default", """
+    struct ContentView: View {
+        let total = Tally.current()
+        var body: some View { Text("\\(total)") }
+    }
+    """),
+    ("static method called by an initializer default", """
+    struct Badge: View {
+        let total: Int
+        init(total: Int = Tally.current()) { self.total = total }
+        var body: some View { Text("\\(total)") }
+    }
+    struct ContentView: View { var body: some View { Badge() } }
+    """),
+    ("static method called by an observable method default", """
+    @MainActor @Observable final class Model { func label(_ total: Int = Tally.current()) -> String { "\\(total)" } }
+    struct ContentView: View { @State private var model = Model(); var body: some View { Text(model.label()) } }
+    """),
+    ("static method called by an observable field default", """
+    @MainActor @Observable final class Model { var total = Tally.current() }
+    struct ContentView: View { @State private var model = Model(); var body: some View { Text("\\(model.total)") } }
+    """),
+]
+
+private func tallyProgram(observable: Bool, reading body: String) -> String {
+    """
+    \(observable ? "@Observable " : "")@MainActor final class Tally {
+        static let shared = Tally()
+        var total = 0
+        static func current() -> Int { shared.total }
+    }
+
+    \(body)
+    """
+}
+
+@Test(arguments: tallyReadPositions.map(\.name))
+func everyPositionThatReadsAnUnobservedClassForAViewIsRejected(_ name: String) {
+    let body = tallyReadPositions.first { $0.name == name }?.source ?? ""
+    guard case .rejected(let diagnostics) = compileProgram(source: "import SwiftUI\n\n" + tallyProgram(observable: false, reading: body)) else {
+        Issue.record("\(name): a read of a class without @Observable was accepted")
+        return
+    }
+    #expect(diagnostics.contains { $0.code == .unsupportedType && $0.item.contains("without @Observable") }, "\(name): \(diagnostics)")
+}
+
+@Test(arguments: tallyReadPositions.map(\.name))
+func everyPositionThatReadsAnObservableSharedObjectIsAccepted(_ name: String) {
+    let body = tallyReadPositions.first { $0.name == name }?.source ?? ""
+    if case .rejected(let diagnostics) = compileProgram(source: "import SwiftUI\n\n" + tallyProgram(observable: true, reading: body)) {
+        Issue.record("\(name): \(diagnostics)")
+    }
+}

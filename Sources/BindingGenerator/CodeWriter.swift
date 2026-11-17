@@ -560,7 +560,7 @@ public func writeBridge(
         let isControl = entry.parameters.contains { $0.kind.isControl } && !entry.runsItsActionWithoutAUser
         let isChart = entry.isInitializer && entry.parameters.contains { $0.kind == .chartBuilder }
         let call = "view\(index)(node, tokens)"
-        let dispatched = isControl ? "tokens.control(\(call), node)" : isChart ? "tokens.chart(\(call))" : call
+        let dispatched = isControl ? "tokens.control(\(call), node)" : isChart ? "tokens.chart(\(call))" : ownedChromeCall(entry, call)
         output += caseLine("\(index)", dispatched, since: entry.availability, otherwise: "AnyView(EmptyView())")
     }
     output += "    default: return specialView(node, tokens)\n    }\n}\n\n"
@@ -611,4 +611,15 @@ public func writeBridge(
         }
     }
     return output
+}
+
+private func ownedChromeCall(_ entry: APIEntry, _ call: String) -> String {
+    guard entry.owner == "View" else { return call }
+    if modifiersActingOnTheNearestStack.contains(entry.name) {
+        return "tokens.ownsNavigationStack ? \(call) : renderView(node.view(0), tokens)"
+    }
+    if modifiersActingOnTheNearestPresentation.contains(entry.name) {
+        return "tokens.ownsPresentation ? \(call) : renderView(node.view(0), tokens)"
+    }
+    return call
 }

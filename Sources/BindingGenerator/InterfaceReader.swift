@@ -200,6 +200,18 @@ private let initializersTakingViews: Set<String> = ["Section"]
 
 public let nativeViewTypesOnIOS: Set<String> = ["ContentUnavailableView"]
 
+public let modifiersActingOnTheNearestStack: Set<String> = [
+    "navigationBarBackButtonHidden",
+    "navigationBarTitleDisplayMode",
+]
+
+public let modifiersActingOnTheNearestPresentation: Set<String> = [
+    "interactiveDismissDisabled",
+    "presentationCornerRadius",
+    "presentationDetents",
+    "presentationDragIndicator",
+]
+
 public let nativeModifiersOnIOS: Set<String> = [
     "interactiveDismissDisabled",
     "navigationBarBackButtonHidden",

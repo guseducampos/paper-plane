@@ -274,6 +274,7 @@ extension Resolver {
                     : value
                 resolvedDefaultValues.append(value)
                 defaultValueRoots.append(value)
+                fieldDefaultRoots.append(value)
                 if pending.field.isStateBox {
                     deferredChecks.append(.inferred(type, item: pending.field.name, position: position(of: pending.value)))
                 }
@@ -750,11 +751,13 @@ extension Resolver {
             } else if let value = parameter.defaultValue?.value, defersDefaults {
                 let placeholder = Expr(.nilLiteral, type: type, position: position(of: value))
                 pendingParameterDefaults.append(
-                    PendingParameterDefault(placeholder: placeholder, value: value, type: type, owner: defaultValueOwner, fieldOwner: fieldDefaultOwner)
+                    PendingParameterDefault(placeholder: placeholder, value: value, type: type, owner: defaultValueOwner, fieldOwner: fieldDefaultOwner, function: function)
                 )
                 defaultValue = placeholder
             } else if let value = parameter.defaultValue?.value {
-                defaultValue = try parameterDefault(value, type: type, owner: defaultValueOwner, isLocalFunction: function.parent != nil)
+                defaultValue = try attributingReads(to: function, at: position(of: value)) {
+                    try parameterDefault(value, type: type, owner: defaultValueOwner, isLocalFunction: function.parent != nil)
+                }
             }
             function.parameters.append(Parameter(label: label, variable: variable, defaultValue: defaultValue))
             functionScope.variables[internalName] = variable
@@ -781,14 +784,28 @@ extension Resolver {
         return resolved
     }
 
+    private func attributingReads<Result>(to function: FunctionDecl, at position: Int32, _ body: () throws -> Result) rethrows -> Result {
+        let outerFunction = defaultValueFunction
+        let outerPosition = defaultValuePosition
+        defaultValueFunction = function
+        defaultValuePosition = position
+        defer {
+            defaultValueFunction = outerFunction
+            defaultValuePosition = outerPosition
+        }
+        return try body()
+    }
+
     private func resolveParameterDefaults() {
         defer {
             fieldDefaultOwner = nil
             defaultValuePosition = nil
+            defaultValueFunction = nil
         }
         for pending in pendingParameterDefaults {
             fieldDefaultOwner = pending.fieldOwner
             defaultValuePosition = position(of: pending.value)
+            defaultValueFunction = pending.function
             let reportedBefore = diagnostics.count
             guard let resolved = try? parameterDefault(pending.value, type: pending.type, owner: pending.owner, isLocalFunction: false) else {
                 if diagnostics.count == reportedBefore {

@@ -91,12 +91,20 @@ struct PendingFieldDefault {
     let isAnnotated: Bool
 }
 
+struct UnobservedRead {
+    let item: String
+    let found: StructDecl
+    let function: FunctionDecl
+    let position: Int32
+}
+
 struct PendingParameterDefault {
     let placeholder: Expr
     let value: ExprSyntax
     let type: TypeRef
     let owner: TypeRef?
     let fieldOwner: StructDecl?
+    let function: FunctionDecl
 }
 
 struct LabeledJump {
@@ -191,10 +199,12 @@ final class Resolver {
     var synthesizedRawInitializers: [ObjectIdentifier: FunctionDecl] = [:]
     var allCasesFunctions: [ObjectIdentifier: FunctionDecl] = [:]
     var statementNesting = 0
-    var unobservedGlobalReads: [ObjectIdentifier: (item: String, found: StructDecl, function: FunctionDecl)] = [:]
+    var unobservedGlobalReads: [ObjectIdentifier: UnobservedRead] = [:]
     var unobservedDefaultReads: [(item: String, found: StructDecl, position: Int32)] = []
     var defaultValueRoots: [Expr] = []
+    var fieldDefaultRoots: [Expr] = []
     var defaultValuePosition: Int32?
+    var defaultValueFunction: FunctionDecl?
     var staticFlagDeclarations: [Stmt] = []
     var staticFunctionOwners: [ObjectIdentifier: TypeRef] = [:]
     var pairStructures: [TypeRef: StructDecl] = [:]

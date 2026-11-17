@@ -1,0 +1,99 @@
+import Engine
+import EngineBytecode
+import EngineVM
+@testable import EngineSwiftUI
+import Foundation
+import Testing
+
+@MainActor
+private final class Flag {
+    var isSet = false
+}
+
+@MainActor
+private func firstNode() -> ViewNode? {
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        var body: some View { Text("Gate") }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source),
+          case .rendered(let node) = ProgramSession(compiled).outcome else { return nil }
+    return node
+}
+
+@MainActor
+private func waitFor(_ flag: Flag, seconds: Double = 2) async -> Bool {
+    let deadline = ContinuousClock.now + .seconds(seconds)
+    while !flag.isSet, ContinuousClock.now < deadline {
+        try? await Task.sleep(for: .milliseconds(5))
+    }
+    return flag.isSet
+}
+
+@MainActor
+@Suite(.serialized)
+struct PresentationGateTests {
+    @Test func switchingASheetItemCountsAsANewPresentation() {
+        let gate = PresentationGate { _ in }
+        let allowed = (0..<200).filter { gate.allows(7, identity: .number($0)) }.count
+        #expect(allowed == maximumPresentationsPerWindow)
+        #expect(gate.isRefusing)
+    }
+
+    @Test func showingTheSameItemAgainIsNotANewPresentation() {
+        let gate = PresentationGate { _ in }
+        let allowed = (0..<200).filter { _ in gate.allows(7, identity: .number(3)) }.count
+        #expect(allowed == 200)
+        #expect(!gate.isRefusing)
+    }
+
+    @Test func stoppingForTooManyPresentationsEndsSuspendedTasksAndReleasesTheModel() async throws {
+        let first = try #require(firstNode())
+        let finished = Flag()
+        weak var released: ProgramModel?
+        var task: Task<Void, Never>?
+        do {
+            let model = ProgramModel(node: first) { _ in first }
+            released = model
+            task = Task { @MainActor in
+                await model.runTask(1)
+                finished.isSet = true
+            }
+            try await Task.sleep(for: .milliseconds(30))
+            #expect(!finished.isSet)
+            for key in 0...maximumPresentationsPerWindow {
+                _ = model.presentationGate.allows(key, identity: .flag)
+            }
+            let stopped = Flag()
+            RunLoop.main.perform { MainActor.assumeIsolated { stopped.isSet = true } }
+            #expect(await waitFor(stopped))
+            #expect(model.hasStoppedForTheBridge)
+        }
+        task?.cancel()
+        #expect(await waitFor(finished))
+        task = nil
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(released == nil)
+    }
+
+    @Test func aTaskStartedAfterTheBridgeStoppedReturnsAtOnce() async throws {
+        let first = try #require(firstNode())
+        let model = ProgramModel(node: first) { _ in first }
+        for key in 0...maximumPresentationsPerWindow {
+            _ = model.presentationGate.allows(key, identity: .flag)
+        }
+        let stopped = Flag()
+        RunLoop.main.perform { MainActor.assumeIsolated { stopped.isSet = true } }
+        #expect(await waitFor(stopped))
+        let finished = Flag()
+        let task = Task { @MainActor in
+            await model.runTask(2)
+            finished.isSet = true
+        }
+        #expect(await waitFor(finished))
+        task.cancel()
+    }
+}

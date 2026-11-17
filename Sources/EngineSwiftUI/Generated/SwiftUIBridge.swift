@@ -3196,7 +3196,7 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 792: return view792(node, tokens)
     case 793: return view793(node, tokens)
 #if os(iOS)
-    case 794: return view794(node, tokens)
+    case 794: return tokens.ownsPresentation ? view794(node, tokens) : renderView(node.view(0), tokens)
 #endif
     case 795: return view795(node, tokens)
     case 796: return view796(node, tokens)
@@ -3252,10 +3252,10 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 836: return view836(node, tokens)
     case 837: return view837(node, tokens)
 #if os(iOS)
-    case 838: return view838(node, tokens)
+    case 838: return tokens.ownsNavigationStack ? view838(node, tokens) : renderView(node.view(0), tokens)
 #endif
 #if os(iOS)
-    case 839: return view839(node, tokens)
+    case 839: return tokens.ownsNavigationStack ? view839(node, tokens) : renderView(node.view(0), tokens)
 #endif
     case 840: return view840(node, tokens)
     case 842: return view842(node, tokens)
@@ -3282,10 +3282,10 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 #endif
     case 867: return view867(node, tokens)
 #if os(iOS)
-    case 868: return view868(node, tokens)
+    case 868: return tokens.ownsPresentation ? view868(node, tokens) : renderView(node.view(0), tokens)
 #endif
 #if os(iOS)
-    case 869: return view869(node, tokens)
+    case 869: return tokens.ownsPresentation ? view869(node, tokens) : renderView(node.view(0), tokens)
 #endif
     case 870: return view870(node, tokens)
     case 871: return view871(node, tokens)

@@ -997,3 +997,20 @@ extension ChartContent where Self : VectorizedChartContent {
     #expect(found.first { $0.owner == "Panel" && $0.parameters.first?.label == "header" }?.parameters.first?.kind == .unsupportedGeneric)
     #expect(writeBridge(found).contains("renderView(node.view(1), tokens)"))
 }
+
+@Test func modifiersThatActOnTheNearestStackOrPresentationApplyOnlyInsideOnesTheProgramOwns() {
+    var reader = InterfaceReader(platform: .iOS)
+    reader.read(["""
+    extension View {
+      public func interactiveDismissDisabled(_ isDisabled: Bool = true) -> some View
+      public func navigationBarBackButtonHidden(_ hidesBackButton: Bool = true) -> some View
+      public func opacity(_ opacity: Double) -> some View
+    }
+    """])
+    let bridge = writeBridge(reader.entries)
+    let index = { (name: String) in reader.entries.firstIndex { $0.name == name } ?? -1 }
+    #expect(bridge.contains("case \(index("interactiveDismissDisabled")): return tokens.ownsPresentation ? view\(index("interactiveDismissDisabled"))(node, tokens) : renderView(node.view(0), tokens)"))
+    #expect(bridge.contains("case \(index("navigationBarBackButtonHidden")): return tokens.ownsNavigationStack ? view\(index("navigationBarBackButtonHidden"))(node, tokens) : renderView(node.view(0), tokens)"))
+    #expect(bridge.contains("case \(index("opacity")): return view\(index("opacity"))(node, tokens)"))
+    #expect(modifiersActingOnTheNearestStack.union(modifiersActingOnTheNearestPresentation).isSubset(of: nativeModifiersOnIOS))
+}

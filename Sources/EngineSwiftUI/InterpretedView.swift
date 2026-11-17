@@ -38,6 +38,8 @@ struct RenderContext: Equatable {
     var decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
     var showsNavigationBars = true
     var usesNativeChrome = false
+    var ownsNavigationStack = false
+    var ownsPresentation = false
     var presentationGate: PresentationGate?
 
     @MainActor @inline(never)
@@ -137,7 +139,8 @@ struct RenderContext: Equatable {
 
     static func == (lhs: RenderContext, rhs: RenderContext) -> Bool {
         lhs.owner === rhs.owner && lhs.epoch == rhs.epoch && lhs.design == rhs.design && lhs.showsNavigationBars == rhs.showsNavigationBars
-            && lhs.usesNativeChrome == rhs.usesNativeChrome
+            && lhs.usesNativeChrome == rhs.usesNativeChrome && lhs.ownsNavigationStack == rhs.ownsNavigationStack
+            && lhs.ownsPresentation == rhs.ownsPresentation
     }
 
     func font(_ name: String) -> Font? {
@@ -256,6 +259,7 @@ public final class ProgramModel: ObservableObject {
         bridgeFailure = failure
         pendingEvents = []
         self.failure = readFailure() ?? failure
+        finishAllTasks()
     }
 
     public var hasStoppedForTheBridge: Bool {
@@ -278,6 +282,7 @@ public final class ProgramModel: ObservableObject {
     }
 
     public func runTask(_ action: Int) async {
+        guard bridgeFailure == nil else { return }
         nextTaskToken += 1
         let token = nextTaskToken
         await withTaskCancellationHandler {

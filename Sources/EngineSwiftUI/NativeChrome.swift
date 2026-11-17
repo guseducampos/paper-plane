@@ -27,7 +27,7 @@ public enum ProgramChrome: Sendable, Equatable {
 
 @MainActor
 final class PresentationGate {
-    private var shownKeys: Set<Int> = []
+    private var shownItems: [Int: PresentedIdentity] = [:]
     private var recentStarts: [Date] = []
     private(set) var isRefusing = false
     private let refuse: @MainActor (ProgramFailure) -> Void
@@ -36,9 +36,9 @@ final class PresentationGate {
         self.refuse = refuse
     }
 
-    func allows(_ key: Int) -> Bool {
+    func allows(_ key: Int, identity: PresentedIdentity) -> Bool {
         guard !isRefusing else { return false }
-        if shownKeys.contains(key) { return true }
+        if shownItems[key] == identity { return true }
         let now = Date()
         recentStarts = recentStarts.filter { now.timeIntervalSince($0) < TimeInterval(presentationRateWindowSeconds) }
         guard recentStarts.count < maximumPresentationsPerWindow else {
@@ -49,12 +49,12 @@ final class PresentationGate {
             return false
         }
         recentStarts.append(now)
-        shownKeys.insert(key)
+        shownItems[key] = identity
         return true
     }
 
     func ended(_ key: Int) {
-        shownKeys.remove(key)
+        shownItems[key] = nil
     }
 }
 
@@ -79,6 +79,21 @@ func nativeChrome(_ node: ViewNode, _ tokens: RenderContext) -> AnyView? {
 }
 
 #if os(iOS)
+extension RenderContext {
+    var insideProgramStack: RenderContext {
+        var inside = self
+        inside.ownsNavigationStack = true
+        return inside
+    }
+
+    var insideProgramPresentation: RenderContext {
+        var inside = self
+        inside.ownsPresentation = true
+        inside.ownsNavigationStack = false
+        return inside
+    }
+}
+
 enum NativeEntry: Hashable {
     case screen(Int)
     case link(Int)
@@ -117,7 +132,7 @@ struct NativeNavigationStack: View {
         let pushed = Array(levels.dropFirst())
         let path = registry.entries(for: pushed)
         let byEntry = Dictionary(zip(path, pushed.map(\.views)), uniquingKeysWith: { first, _ in first })
-        let tokens = tokens
+        let tokens = tokens.insideProgramStack
         NavigationStack(path: pathBinding(path)) {
             ChildViews(nodes: levels[0].views, tokens: tokens)
                 .navigationDestination(for: NativeEntry.self) { entry in
@@ -248,7 +263,7 @@ struct NativeSplitView: View {
     let tokens: RenderContext
 
     var body: some View {
-        let tokens = tokens
+        let tokens = tokens.insideProgramStack
         if case .views(let content)? = node.argumentValue(1) {
             NavigationSplitView {
                 ChildViews(nodes: node.views(0), tokens: tokens)
@@ -339,7 +354,7 @@ struct NativePresentedReceiver: View {
             .onChange(of: layer == nil) { _, isClosed in
                 if isClosed { closed() }
             }
-        let tokens = tokens
+        let tokens = tokens.insideProgramPresentation
         switch kind {
         case .sheet:
             base.sheet(item: itemBinding(layer), onDismiss: dismissed) { _ in
@@ -389,8 +404,8 @@ struct NativePresentedReceiver: View {
     }
 
     private func isAllowed(_ layer: ViewNode?) -> Bool {
-        guard layer != nil else { return false }
-        return tokens.presentationGate?.allows(key) ?? true
+        guard layer != nil, let identity = node.presentedIdentity else { return false }
+        return tokens.presentationGate?.allows(key, identity: identity) ?? true
     }
 
     private func itemBinding(_ layer: ViewNode?) -> Binding<NativePresentedItem?> {

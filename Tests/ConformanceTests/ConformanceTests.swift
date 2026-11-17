@@ -2191,12 +2191,12 @@ extension NSBitmapImageRep {
     var refusals: [ProgramFailure] = []
     let gate = PresentationGate { refusals.append($0) }
     for key in 0..<maximumPresentationsPerWindow {
-        #expect(gate.allows(key))
-        #expect(gate.allows(key))
+        #expect(gate.allows(key, identity: .flag))
+        #expect(gate.allows(key, identity: .flag))
         gate.ended(key)
     }
-    #expect(!gate.allows(maximumPresentationsPerWindow))
-    #expect(!gate.allows(0))
+    #expect(!gate.allows(maximumPresentationsPerWindow, identity: .flag))
+    #expect(!gate.allows(0, identity: .flag))
     try? await Task.sleep(for: .milliseconds(20))
     #expect(refusals.map(\.reason) == [.tooManyPresentations])
 }

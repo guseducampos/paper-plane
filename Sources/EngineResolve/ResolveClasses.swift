@@ -366,20 +366,22 @@ extension Resolver {
     func rejectUnobservedRead(of item: String, type: TypeRef) {
         var visited: Set<ObjectIdentifier> = []
         guard let found = unobservedClass(in: type, visited: &visited) else { return }
-        if fieldDefaultOwner != nil {
+        let reader = defaultValueFunction ?? currentFunction
+        let position = defaultValueFunction != nil ? defaultValuePosition ?? reader.position : reader.position
+        if defaultValueFunction == nil, fieldDefaultOwner != nil {
             unobservedDefaultReads.append((item, found, defaultValuePosition ?? currentFunction.position))
             return
         }
-        guard isInsideAView() else {
-            let function = ObjectIdentifier(currentFunction)
-            if unobservedGlobalReads[function] == nil {
-                unobservedGlobalReads[function] = (item, found, currentFunction)
+        guard isInsideAView(reader) else {
+            let key = ObjectIdentifier(reader)
+            if unobservedGlobalReads[key] == nil {
+                unobservedGlobalReads[key] = UnobservedRead(item: item, found: found, function: reader, position: position)
             }
             return
         }
         report(
             .unsupportedType,
-            at: currentFunction.position,
+            at: position,
             item: "\(item) holds class \(found.name) without @Observable, whose changes SwiftUI does not show",
             alternative: "mark \(found.name) @Observable and hold it in @State"
         )
@@ -395,14 +397,16 @@ extension Resolver {
                     pending += function.body.flatMap(\.expressions).flatMap(functionValues)
                 }
                 pending += defaultValueRoots.flatMap(functionValues)
+                pending += fieldDefaultRoots.flatMap(calledFunctions)
             }
             while let function = pending.popLast() {
                 guard reachable.insert(ObjectIdentifier(function)).inserted else { continue }
                 pending += function.body.flatMap(\.expressions).flatMap(calledFunctions)
+                pending += function.parameters.compactMap(\.defaultValue).flatMap(calledFunctions)
             }
             reads += unobservedGlobalReads.values
                 .filter { reachable.contains(ObjectIdentifier($0.function)) && !isInsideAView($0.function) }
-                .map { ($0.item, $0.found, $0.function.position) }
+                .map { ($0.item, $0.found, $0.position) }
         }
         var reported: Set<Int32> = []
         for read in reads.sorted(by: { $0.position < $1.position }) where reported.insert(read.position).inserted {
@@ -451,15 +455,4 @@ extension Resolver {
         return false
     }
 
-    private func isInsideAView() -> Bool {
-        var function: FunctionDecl? = currentFunction
-        while let current = function {
-            if let selfVariable = current.selfVariable, case .structure(let structure) = solver.shallow(selfVariable.type),
-               viewStructs[ObjectIdentifier(structure)] != nil {
-                return true
-            }
-            function = current.parent
-        }
-        return false
-    }
 }
