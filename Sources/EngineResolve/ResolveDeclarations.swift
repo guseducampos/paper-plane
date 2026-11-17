@@ -441,7 +441,8 @@ extension Resolver {
             }
         }
         for nested in nestedTypeDeclarations(in: block) {
-            declareNominalMembers(nested)
+            guard let name = nominalName(of: nested), let nestedType = nestedType(name, in: type) else { continue }
+            declareNominalMembers(nested, as: nestedType)
         }
     }
 

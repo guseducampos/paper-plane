@@ -156,13 +156,33 @@ extension Resolver {
     }
 
     private func enclosingNominal(of node: Syntax, below root: Syntax) -> TypeRef? {
+        var chain: [DeclSyntax] = []
         var current = node.parent
         while let candidate = current, candidate.id != root.id {
-            if let declaration = candidate.as(DeclSyntax.self), let type = nominalTypesBySyntax[declaration.id], !isGenericDeclaration(declaration) {
-                return type
+            if let declaration = candidate.as(DeclSyntax.self), memberBlock(of: declaration) != nil || declaration.is(ExtensionDeclSyntax.self) {
+                chain.append(declaration)
             }
             current = candidate.parent
         }
+        var type = root.as(DeclSyntax.self).flatMap { isGenericDeclaration($0) ? currentTypeContext() : nil }
+        for declaration in chain.reversed() {
+            if let extended = extendedNominal(declaration) {
+                type = extended
+            } else if let owner = type, let name = nominalName(of: declaration), let nested = nestedType(name, in: owner) {
+                type = nested
+            } else if !isGenericDeclaration(declaration), let declared = nominalTypesBySyntax[declaration.id] {
+                type = declared
+            }
+        }
+        return type
+    }
+
+    private func extendedNominal(_ declaration: DeclSyntax) -> TypeRef? {
+        guard let node = declaration.as(ExtensionDeclSyntax.self), let extended = node.extendedType.as(IdentifierTypeSyntax.self),
+              extended.genericArgumentClause == nil else { return nil }
+        let name = extended.name.text
+        if let structure = structs[name] { return .structure(structure) }
+        if let enumeration = enums[name] { return .enumeration(enumeration) }
         return nil
     }
 }

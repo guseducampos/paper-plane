@@ -27,6 +27,10 @@ extension Resolver {
         }
     }
 
+    func nominalName(of declaration: DeclSyntax) -> String? {
+        declaration.as(StructDeclSyntax.self)?.name.text ?? declaration.as(EnumDeclSyntax.self)?.name.text ?? declaration.as(ClassDeclSyntax.self)?.name.text
+    }
+
     func currentTypeContext() -> TypeRef? {
         if let declarationContext { return declarationContext }
         if let type = enclosingNominalType() { return type }
