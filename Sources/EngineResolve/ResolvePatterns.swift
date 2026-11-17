@@ -113,6 +113,9 @@ extension Resolver {
         default:
             break
         }
+        if let wrapped = literalPromotedToOptional(syntax, type: type) {
+            return .optionalSome(try expressionPattern(syntax, type: wrapped, isBinding: isBinding))
+        }
         let value = try coerce(try expression(syntax, expected: type), to: type, syntax: syntax)
         switch solver.shallow(type) {
         case .int, .double, .bool, .string:
@@ -122,6 +125,13 @@ extension Resolver {
         default:
             throw failure(.unsupportedType, at: position(of: syntax), item: "expression pattern on \(solver.describe(type))")
         }
+    }
+
+    private func literalPromotedToOptional(_ syntax: ExprSyntax, type: TypeRef) -> TypeRef? {
+        guard case .optional(let wrapped) = solver.shallow(type), [.int, .double, .bool, .string].contains(solver.shallow(wrapped)) else { return nil }
+        let isLiteral = syntax.is(BooleanLiteralExprSyntax.self) || syntax.is(IntegerLiteralExprSyntax.self)
+            || syntax.is(FloatLiteralExprSyntax.self) || syntax.is(StringLiteralExprSyntax.self)
+        return isLiteral ? wrapped : nil
     }
 
     private func optionalPattern(_ syntax: ExprSyntax, wrapped: TypeRef, isBinding: Bool) throws -> Pattern? {

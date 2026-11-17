@@ -1343,5 +1343,14 @@
     "steps": [
       1
     ]
+  },
+  {
+    "file": "inout-closures-on-state-and-binding-places.swift",
+    "steps": [
+      0,
+      1,
+      2,
+      0
+    ]
   }
 ]

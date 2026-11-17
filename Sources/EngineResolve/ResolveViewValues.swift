@@ -59,10 +59,16 @@ extension Resolver {
     }
 
     private func firstClassValue(_ value: Expr, type: String) -> Expr {
-        if case .integerLiteral = value.kind {
-            return Expr(.view(api: staticValueAPI, arguments: [value]), type: .swiftUIValue(type), position: value.position)
+        if case .integerLiteral(let index, _) = value.kind {
+            let arguments = isExactComponentColor(index ?? -1, type: type) ? [value, Expr(.boolLiteral(true), type: .bool, position: value.position)] : [value]
+            return Expr(.view(api: staticValueAPI, arguments: arguments), type: .swiftUIValue(type), position: value.position)
         }
         return Expr(value.kind, type: .swiftUIValue(type), position: value.position)
+    }
+
+    private func isExactComponentColor(_ index: Int, type: String) -> Bool {
+        guard type == "Color", let names = swiftUIValues[type], names.indices.contains(index) else { return false }
+        return exactComponentColorNames.contains(names[index])
     }
 
     private func firstClassValueType(of syntax: ExprSyntax, expected: TypeRef?) -> String? {
@@ -372,6 +378,7 @@ extension Resolver {
 }
 
 private let staticValueAPI = -11
+private let exactComponentColorNames: Set<String> = ["white", "black", "clear"]
 private let optionSetAPI = -14
 let firstClassValueTypes = swiftUIFirstClassValueTypes
 private let firstClassValueRoots = Set(firstClassValueTypes.map { $0.split(separator: ".").first.map(String.init) ?? $0 })

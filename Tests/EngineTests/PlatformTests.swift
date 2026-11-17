@@ -273,7 +273,7 @@ func unsupportedDetentFormsAreRejectedOnIOS(_ body: String) {
 }
 
 @Test func aMarkdownLinkInAStringLiteralIsRejectedOnIOSOnly() {
-    for body in ["Text(\"Read [the docs](https://example.com)\")", "Text(\"Mail <mailto:a@example.com>\")", "Label(\"See [docs](https://example.com) \\(3)\", systemImage: \"book\")"] {
+    for body in ["Text(\"Read [the docs](https://example.com)\")", "Text(\"Mail <mailto:a@example.com>\")", "Label(\"See [docs](https://example.com) \\(3)\", systemImage: \"book\")", "Text(\"Read \\u{5B}docs](https://example.com)\")", "Text(\"[a\\\\]b](https://example.com)\")", "Text(\"[a [b] c](https://example.com) \\(3)\")", "Text(\"\\u{3C}mailto:a@example.com>\")"] {
         let found = diagnostics(body, platform: .iOS)
         #expect(found.first?.code == .unsupportedSyntax, "\(body)")
         #expect(found.first?.item.contains("Markdown link") == true, "\(body)")

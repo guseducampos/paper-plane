@@ -91,6 +91,10 @@ public final class LiveProgram {
         live.childWindowClassNames
     }
 
+    public func contextMenuTitles(at point: CGPoint) -> [String] {
+        live.contextMenuTitles(at: point)
+    }
+
     public var firstFrame: Duration {
         build + live.firstDraw
     }

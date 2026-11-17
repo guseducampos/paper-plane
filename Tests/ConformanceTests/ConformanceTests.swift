@@ -941,7 +941,7 @@ private let nestedForms: [String] = [
     String(repeating: "Form { Text(\"a\"); ", count: maximumNavigationNesting) + "Text(\"deep\")" + String(repeating: " }.formStyle(.grouped)", count: maximumNavigationNesting),
     String(repeating: "Form { Section(\"s\") { ", count: maximumNavigationNesting) + "Text(\"deep\")" + String(repeating: " } }.formStyle(.grouped)", count: maximumNavigationNesting),
     "Form { ForEach(0..<100) { index in Text(\"row \\(index)\") } }.formStyle(.grouped)",
-    "Form { ForEach(0..<500) { index in Text(\"row \\(index)\") } }.formStyle(.columns).frame(width: 1e9)",
+    "Form { ForEach(0..<200) { index in Text(\"row \\(index)\") } }.formStyle(.columns).frame(width: 1e9)",
     "List { ForEach(0..<500) { index in Text(\"row \\(index)\") } }.frame(width: 1e9)",
 ]
 
@@ -1188,6 +1188,16 @@ struct LiveWindowTests {
     @Test("Clicking rows of a List with a Set selection replaces the set with the row clicked")
     func clickingRowsOfAListWithASetSelection() async throws {
         try await checkListOfSeveralRowsClicks()
+    }
+
+    @Test("Selectable text with a Markdown link offers no context menu item that opens it")
+    func selectableTextOffersNoLinkItems() async throws {
+        try await checkSelectableTextOffersNoLinkItems()
+    }
+
+    @Test("A grouped Form draws its largest allowed size within the stall cap and stops beyond it")
+    func groupedFormsStayWithinTheStallCap() async throws {
+        try await checkGroupedFormsStayWithinTheStallCap()
     }
 
     @Test("A date picker writes its date and leaves the host window alone")

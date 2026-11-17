@@ -255,6 +255,10 @@ func smallestIntegersInDateCallsNeverCrashTheHost(_ statement: String) {
     "Color(red: 1, green: 0, blue: 0) == Color(white: 1)",
     "Color(red: 0, green: 0, blue: 0) == Color(red: -0.0, green: 0, blue: 0)",
     "Color.red.opacity(0.5) == Color.red.opacity(0.25)",
+    "Color.white == Color(white: 1)",
+    "Color.black == Color(red: 0, green: 0, blue: 0)",
+    "Color(white: 0, opacity: 0) == .clear",
+    "Color.white == Color.red.opacity(1)",
 ])
 func colorsBuiltInDifferentWaysStopInsteadOfGuessing(_ comparison: String) {
     let result = runProgram(source: "import SwiftUI\nprint(\"start\")\nprint(\(comparison))\n")
@@ -264,4 +268,34 @@ func colorsBuiltInDifferentWaysStopInsteadOfGuessing(_ comparison: String) {
     }
     #expect(trap.reason == TrapReason.colorsBuiltDifferently.message)
     #expect(result.output == "start\n")
+}
+
+@Test func exhaustivenessChecksStopAfterABoundedAmountOfWork() {
+    let columns = 14
+    func row(_ marks: [Int: String]) -> String {
+        let fields = (0..<columns).map { marks[$0].map { ".\($0)" } ?? "_" }
+        return "case .w(\(fields.joined(separator: ", "))): print(0)"
+    }
+    var rows = (0..<(columns - 1)).map { row([$0: "a", columns - 1: "a"]) }
+    rows.append(row([columns - 1: "b"]))
+    rows.append(row(Dictionary(uniqueKeysWithValues: (0..<(columns - 1)).map { ($0, "b") })))
+    let repeated = Array(repeating: rows, count: 200).flatMap { $0 }
+    let payload = Array(repeating: "Bit", count: columns).joined(separator: ", ")
+    let source = """
+    enum Bit { case a, b }
+    enum Wide { case w(\(payload)) }
+    func check(_ value: Wide) {
+        switch value {
+        \(repeated.joined(separator: "\n    "))
+        }
+    }
+    """
+    let start = ContinuousClock.now
+    let result = runProgram(source: source)
+    #expect(start.duration(to: .now) < .seconds(3), "the exhaustiveness check ran for \(start.duration(to: .now))")
+    guard case .rejected(let diagnostics) = result.outcome else {
+        Issue.record("expected a rejection, got \(result.outcome)")
+        return
+    }
+    #expect(diagnostics.first?.code == .nonExhaustiveSwitch)
 }

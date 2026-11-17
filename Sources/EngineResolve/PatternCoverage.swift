@@ -1,6 +1,6 @@
 import EngineIR
 
-let exhaustivenessBudget = 20_000
+let exhaustivenessBudget = 400_000
 
 struct PatternConstructor {
     enum Kind: Equatable {
@@ -30,7 +30,7 @@ extension Resolver {
     }
 
     func covers(_ rows: [[Pattern]], _ types: [TypeRef], budget: inout Int) -> Bool {
-        budget -= 1
+        budget -= max(1, rows.count * max(1, types.count))
         guard budget > 0 else { return false }
         guard let first = types.first else { return !rows.isEmpty }
         if rows.contains(where: { $0.allSatisfy(isIrrefutablePattern) }) { return true }

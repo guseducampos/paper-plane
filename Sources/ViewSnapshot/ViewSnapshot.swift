@@ -485,6 +485,24 @@ public final class LiveSnapshot {
         (window.childWindows ?? []).map { String(describing: type(of: $0)) }
     }
 
+    public func contextMenuTitles(at point: CGPoint) -> [String] {
+        settle()
+        let location = host.convert(NSPoint(x: point.x, y: point.y), to: nil)
+        guard let target = window.contentView?.hitTest(location), let event = NSEvent.mouseEvent(
+            with: .rightMouseDown,
+            location: location,
+            modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber,
+            context: nil,
+            eventNumber: 0,
+            clickCount: 1,
+            pressure: 1
+        ) else { return [] }
+        let menu = target.menu(for: event) ?? NSView.defaultMenu
+        return [String(describing: type(of: target))] + (menu?.items.map(\.title) ?? [])
+    }
+
     public func click(at point: CGPoint) {
         settle()
         click(at: point, count: 1)

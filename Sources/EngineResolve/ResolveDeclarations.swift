@@ -15,9 +15,9 @@ extension Resolver {
         shareClassStorage()
         rejectInfiniteLayouts()
         declareFunctionSignatures(declarations)
+        topLevelVariableNames = variableNames(in: tree)
         resolveStaticInitializers()
         resolveParameterDefaults()
-        topLevelVariableNames = variableNames(in: tree)
         resolveFieldDefaults()
         rejectDefaultValuesThatContainThemselves()
         checkBindableFields()
@@ -840,6 +840,9 @@ extension Resolver {
 
     func resolveFieldDefaultsReadingGlobals() {
         postponesFieldDefaultsReadingGlobals = false
+        pendingStaticInitializers = lateStaticInitializers
+        lateStaticInitializers = []
+        resolveStaticInitializers()
         guard !lateFieldDefaults.isEmpty else { return }
         pendingFieldDefaults = lateFieldDefaults
         lateFieldDefaults = []
@@ -858,7 +861,7 @@ extension Resolver {
         return names
     }
 
-    private func readsTopLevelVariable(_ value: ExprSyntax) -> Bool {
+    func readsTopLevelVariable(_ value: ExprSyntax) -> Bool {
         guard !topLevelVariableNames.isEmpty else { return false }
         return value.tokens(viewMode: .sourceAccurate).contains { token in
             guard case .identifier(let name) = token.tokenKind else { return false }

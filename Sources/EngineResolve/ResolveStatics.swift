@@ -105,6 +105,10 @@ extension Resolver {
 
     func resolveStaticInitializers() {
         for pending in pendingStaticInitializers {
+            if postponesFieldDefaultsReadingGlobals, pending.isAnnotated, readsTopLevelVariable(pending.value) {
+                lateStaticInitializers.append(pending)
+                continue
+            }
             withFunctionContext(pending.getter, scope: pending.scope) {
                 let start = solver.variableCount
                 defer { finishStatement(typeVariablesFrom: start) }

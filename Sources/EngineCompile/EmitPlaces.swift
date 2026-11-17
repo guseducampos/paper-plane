@@ -3,8 +3,8 @@ import EngineIR
 
 indirect enum Place {
     case registers(Slots)
-    case box(Int)
-    case boxField(Int, offset: Layout, access: SlotAccess)
+    case box(Int, isState: Bool)
+    case boxField(Int, offset: Layout, access: SlotAccess, isState: Bool)
     case binding(Int)
     case global(Variable)
     case member(Place, base: Layout, offset: Layout)
@@ -60,7 +60,7 @@ extension FunctionEmitter {
         case .variable(let variable):
             if variable.isGlobal { return .global(variable) }
             switch locals[ObjectIdentifier(variable)] {
-            case .boxed(let box): return .box(box)
+            case .boxed(let box): return .box(box, isState: false)
             case .slots(let slots): return .registers(slots)
             case nil: return .registers(Slots(raw: 0, ref: 0))
             }
@@ -73,12 +73,12 @@ extension FunctionEmitter {
                 let access = structure.isObjectStorage
                     ? SlotAccess.field(at: offset, size: layout(of: expression), in: module.layouts.storageSize(structure))
                     : .whole
-                return .boxField(operand(box).ref, offset: offset, access: access)
+                return .boxField(operand(box).ref, offset: offset, access: access, isState: !structure.isObjectStorage)
             }
             if structure.isClass {
                 let offset = module.layouts.fieldOffset(structure, index)
                 let access = SlotAccess.field(at: offset, size: layout(of: expression), in: module.layouts.storageSize(structure))
-                return .boxField(operand(base).ref, offset: offset, access: access)
+                return .boxField(operand(base).ref, offset: offset, access: access, isState: false)
             }
             return .member(
                 preparePlace(base, stableIndices: stableIndices),
@@ -88,7 +88,7 @@ extension FunctionEmitter {
         case .forceUnwrap(let value):
             return .unwrapped(preparePlace(value, stableIndices: stableIndices), base: layout(of: value))
         case .stateValue(let box):
-            return .box(operand(box).ref)
+            return .box(operand(box).ref, isState: true)
         case .bindingValue(let binding):
             return .binding(operand(binding).ref)
         case .subscriptGet(let base, let index):
@@ -175,7 +175,7 @@ extension FunctionEmitter {
                 emitUnwrapCheck(optional)
                 body(optional.advanced(by: .rawSlot))
             }
-        case .box(let box):
+        case .box(let box, _):
             let temporary = allocate(layout)
             for offset in 0..<layout.raw {
                 emitOp(.boxLoadRaw, temporary.raw + offset, box, offset)
@@ -184,7 +184,7 @@ extension FunctionEmitter {
                 emitOp(.boxLoadRef, temporary.ref + offset, box, offset)
             }
             body(temporary)
-        case .boxField(let box, let offset, _):
+        case .boxField(let box, let offset, _, _):
             let temporary = allocate(layout)
             loadBoxField(box, offset: offset, into: temporary, layout: layout, taking: false)
             body(temporary)
@@ -218,43 +218,39 @@ extension FunctionEmitter {
                 emitUnwrapCheck(optional)
                 body(optional.advanced(by: .rawSlot))
             }
-        case .box(let box):
+        case .box(let box, let isState):
+            let copiesForUserCode = spansUserCode && isState
             let temporary = allocate(layout)
             for offset in 0..<layout.raw {
                 emitOp(.boxLoadRaw, temporary.raw + offset, box, offset)
             }
             for offset in 0..<layout.ref {
-                emitOp(.boxTakeRef, temporary.ref + offset, box, offset)
+                emitOp(copiesForUserCode ? .boxLoadRef : .boxTakeRef, temporary.ref + offset, box, offset)
             }
-            if spansUserCode {
+            if spansUserCode && !copiesForUserCode {
                 emitOp(.boxBeginAccess, box, SlotAccess.whole.raw, SlotAccess.whole.ref)
             }
             body(temporary)
-            if spansUserCode {
+            if spansUserCode && !copiesForUserCode {
                 emitOp(.boxEndAccess, box, SlotAccess.whole.raw, SlotAccess.whole.ref)
             }
             storeBox(box, from: temporary, layout: layout)
-        case .boxField(let box, let offset, let access):
+        case .boxField(let box, let offset, let access, let isState):
+            let copiesForUserCode = spansUserCode && isState
             let temporary = allocate(layout)
-            loadBoxField(box, offset: offset, into: temporary, layout: layout, taking: true)
-            if spansUserCode {
+            loadBoxField(box, offset: offset, into: temporary, layout: layout, taking: !copiesForUserCode)
+            if spansUserCode && !copiesForUserCode {
                 emitOp(.boxBeginAccess, box, access.raw, access.ref)
             }
             body(temporary)
-            if spansUserCode {
+            if spansUserCode && !copiesForUserCode {
                 emitOp(.boxEndAccess, box, access.raw, access.ref)
             }
             storeBoxField(box, offset: offset, from: temporary, layout: layout)
         case .binding(let binding):
             let temporary = allocate(layout)
-            emitBinding(.take, temporary.raw, temporary.ref, binding, layout.raw, layout.ref)
-            if spansUserCode {
-                emitBinding(.beginAccess, 0, 0, binding)
-            }
+            emitBinding(spansUserCode ? .read : .take, temporary.raw, temporary.ref, binding, layout.raw, layout.ref)
             body(temporary)
-            if spansUserCode {
-                emitBinding(.endAccess, 0, 0, binding)
-            }
             emitBinding(.store, temporary.raw, temporary.ref, binding, layout.raw, layout.ref)
         case .global(let variable):
             let temporary = allocate(layout)

@@ -352,8 +352,8 @@ extension Resolver {
 
     private func rejectMarkdownLinkOnIOS(_ literal: StringLiteralExprSyntax, at: Int32) throws {
         guard platform == .iOS else { return }
-        let text = literal.segments.compactMap { $0.as(StringSegmentSyntax.self)?.content.text }.joined()
-        let patterns = [#"\[[^\]]*\]\([^)]*\)"#, #"<[A-Za-z][A-Za-z0-9+.-]*:[^>\s]+>"#]
+        let text = processedText(of: literal)
+        let patterns = [#"\[[\s\S]*\]\("#, #"<[A-Za-z][A-Za-z0-9+.-]*:[^>\s]+>"#]
         guard patterns.contains(where: { text.range(of: $0, options: .regularExpression) != nil }) else { return }
         throw failure(
             .unsupportedSyntax,
@@ -361,6 +361,17 @@ extension Resolver {
             item: "a Markdown link in a string literal on iOS, whose long-press preview offers to open and share the URL outside the program",
             alternative: "write the words without link syntax, or use Link(\"Title\", destination: url)"
         )
+    }
+
+    private func processedText(of literal: StringLiteralExprSyntax) -> String {
+        if let value = literal.representedLiteralValue {
+            return value
+        }
+        return literal.segments.map { segment in
+            guard let text = segment.as(StringSegmentSyntax.self) else { return "x" }
+            let single = literal.with(\.segments, StringLiteralSegmentListSyntax([.stringSegment(text)]))
+            return single.representedLiteralValue ?? text.content.text
+        }.joined()
     }
 
     private func requireResourceParts(_ key: Expr, at: Int32) throws {

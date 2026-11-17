@@ -72,6 +72,8 @@ extension Resolver {
         switch statement {
         case .returnValue(nil, let position):
             return .returnValue(changed, position: position)
+        case .returnValue(let value?, let position) where solver.shallow(value.type) == .void:
+            return .block([.expression(value), .returnValue(changed, position: position)])
         case .ifElse(let conditions, let then, let otherwise):
             return .ifElse(conditions, then: returningValue(then, changed), otherwise: returningValue(otherwise, changed))
         case .guardElse(let conditions, let otherwise):
@@ -132,7 +134,11 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: position(of: root), item: "a dictionary value passed as inout through its optional", alternative: "pass dict[key, default: value]")
         }
         try requireMutable(place, at: position(of: root), item: text(of: root))
-        return Expr(.mutatingCall(inoutApplier(for: value), target: place, [callee]), type: .void, position: at)
+        let locals = LoopLocals(resolver: self, at: at)
+        let held = locals.variable("$argument", callee.type, mutable: false)
+        let finished = locals.variable("", .void)
+        let call = Expr(.mutatingCall(inoutApplier(for: value), target: place, [locals.read(held)]), type: .void, position: at)
+        return locals.value([.declare(held, callee), locals.assign(finished, call)], result: finished)
     }
 
     private func inoutApplier(for value: TypeRef) -> FunctionDecl {

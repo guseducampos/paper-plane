@@ -135,6 +135,7 @@ public let navigationContainerViewAPI = -19
 public let navigationScreenViewAPI = -20
 public let navigationLinkViewAPI = -22
 public let maximumCostlyContainerNesting = 12
+public let maximumFormRows = 200
 public let tabViewViewAPI = -26
 public let tabItemViewAPI = -27
 public let tabBadgeArgument = 5

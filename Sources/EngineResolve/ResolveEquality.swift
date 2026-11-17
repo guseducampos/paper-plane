@@ -114,10 +114,10 @@ extension Resolver {
         try prepareEquality(of: parts.key, operatorName: operatorName, visited: &visited)
         try prepareEquality(of: parts.value, operatorName: operatorName, visited: &visited)
         var seen: Set<ObjectIdentifier> = []
-        if !isReflexive(parts.value, visited: &seen) {
+        if !isReflexive(parts.key, visited: &seen) || !isReflexive(parts.value, visited: &seen) {
             throw EqualityProblem(
                 code: .unsupportedType,
-                item: "'\(operatorName)' on \(solver.describe(type)), whose values are not always equal to themselves, so Swift's shortcut for dictionaries that share storage would change the result",
+                item: "'\(operatorName)' on \(solver.describe(type)), whose keys or values are not always equal to themselves, so Swift's shortcut for dictionaries that share storage would change the result",
                 alternative: "compare the values one by one"
             )
         }
@@ -224,7 +224,7 @@ extension Resolver {
             return isReflexive(wrapped, visited: &visited)
         case .sequence(.dictionary, _):
             guard let parts = dictionaryParts(type) else { return false }
-            return isReflexive(parts.value, visited: &visited)
+            return isReflexive(parts.key, visited: &visited) && isReflexive(parts.value, visited: &visited)
         case .enumeration(let enumeration) where !enumeration.hasPayloads:
             return true
         case .structure(let structure):

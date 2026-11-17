@@ -42,7 +42,10 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 ## Engine
 
-- A grouped `Form` of 500 rows took about 4.7 seconds to draw twice at its natural size in a debug test run, while a `List` of 500 rows draws at once; that is SwiftUI's own cost, which a `swiftc` build pays too, so the extreme view test keeps 100 rows. Forms count toward the 12-deep limit for costly containers, so nested grouped forms cannot hang the main thread.
+- A `Form` stops past 200 `ForEach` rows, because a grouped form's first layout grows with the square of its rows (1,000 rows took 8.5 seconds in SwiftUI). Static rows written out are bounded by the source, and rows from several `ForEach` loops count together, but a form of 200 rich rows can still take about half a second to draw.
+- `.foreground.secondary` and the other levels of `.foreground` are rejected everywhere, though SwiftUI crashed only when an image drew one under another foreground style; text drew them correctly.
+- `.white`, `.black` and `.clear` compared with a built color trap, since SwiftUI finds `Color.white == Color(white: 1)` true; which other built colors SwiftUI resolves equal to a named system color is unknown, so those comparisons stay `false` as before.
+- `.nan` as an implicit member where a `Double` is expected is rejected; `Double.nan` works.
 - `ContentUnavailableView` on macOS takes only its title, image and description form and `.search`, which cannot nest; its symbols differ by one level in the test process, so it has no rendered program on macOS, and a fresh `dui render` matched the `swiftc` image exactly.
 
 - Dates, calendars and format styles beyond ±1e12 seconds from 2001, components beyond ±1e9 and `date(byAdding:value:to:)` amounts beyond ±1e9 trap with `invalidDate`, where a `swiftc` build hands them to Foundation.

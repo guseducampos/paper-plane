@@ -108,6 +108,7 @@ public final class Machine {
     private var nextBindingID = 0
     private var viewNodeCount = 0
     private var costlyContainerNesting = 0
+    private var formRows = -1
     private var viewPaths: [ViewPathKey: Int] = [:]
     private var elementPaths: [ElementPathKey: Int] = [:]
     private var viewStates: [ViewStateKey: Ref] = [:]
@@ -264,6 +265,7 @@ public final class Machine {
         identityCount = 0
         viewNodeCount = 0
         costlyContainerNesting = 0
+        formRows = -1
         let node = viewNode(result, depth: 0, nesting: .none)
         keepRemovedActions()
         releaseActions()
@@ -472,6 +474,12 @@ public final class Machine {
             return nil
         }
         defer { if isCostly { costlyContainerNesting -= 1 } }
+        let outerFormRows = formRows
+        if isCostly, layout.api >= 0 { formRows = 0 }
+        defer { if isCostly { formRows = outerFormRows } }
+        if formRows >= 0, layout.api == forEachElementAPI, !countFormRow() {
+            return nil
+        }
         let isConditional = layout.api == conditionalViewAPI && layout.arguments.first == .int
         var entered = enterIdentity(layout.api) ? 1 : 0
         if isConditional, enterIdentity(storage.pointee.raw[0]) {
@@ -499,6 +507,16 @@ public final class Machine {
             return viewArgument(kind, reference: storage.pointee.refs[nextRef], depth: depth + 1, nesting: childNesting, keyedRows: keyedRows)
         }
         return ViewNode(api: layout.api, arguments: arguments)
+    }
+
+    @inline(never)
+    private func countFormRow() -> Bool {
+        formRows += 1
+        guard formRows <= maximumFormRows else {
+            setViewTreeProblem(.formTooLarge)
+            return false
+        }
+        return true
     }
 
     @inline(never)

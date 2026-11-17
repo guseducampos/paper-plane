@@ -24,7 +24,17 @@ extension Machine {
 
     private func compareColors(_ left: Ref, _ right: Ref) -> ColorComparison {
         if sameValue(left, right, depth: 0) { return .equal }
-        return isNamedColor(left) || isNamedColor(right) ? .different : .uncertain
+        let leftNamed = isNamedColor(left)
+        let rightNamed = isNamedColor(right)
+        if leftNamed && rightNamed { return .different }
+        if hasExactComponents(left) || hasExactComponents(right) { return .uncertain }
+        return leftNamed || rightNamed ? .different : .uncertain
+    }
+
+    private func hasExactComponents(_ reference: Ref) -> Bool {
+        guard isNamedColor(reference) else { return false }
+        let index = Int(storagePointer(reference).pointee.function)
+        return program.viewLayouts[index].arguments.count > 1
     }
 
     private func isNamedColor(_ reference: Ref) -> Bool {

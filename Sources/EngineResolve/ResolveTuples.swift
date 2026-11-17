@@ -14,12 +14,16 @@ extension Resolver {
             }
             fields.append((label.text, try resolveType(element.type)))
         }
+        if fields.count == 2, fields[0].0 == "key", fields[1].0 == "value" {
+            return .structure(keyValuePair(key: fields[0].1, value: fields[1].1))
+        }
         return .structure(labeledTupleStructure(fields))
     }
 
     func labeledTuple(_ node: TupleExprSyntax, expected: TypeRef?, at: Int32) throws -> Expr {
         let elements = Array(node.elements)
-        if let expected, case .structure(let structure) = solver.shallow(expected), tupleStructureIDs.contains(ObjectIdentifier(structure)),
+        if let expected, case .structure(let structure) = solver.shallow(expected),
+           tupleStructureIDs.contains(ObjectIdentifier(structure)) || pairStructureIDs.contains(ObjectIdentifier(structure)),
            structure.fields.count == elements.count {
             var values: [Expr] = []
             for (element, field) in zip(elements, structure.fields) {

@@ -45,6 +45,16 @@ extension Resolver {
         return (root, level + 1)
     }
 
+    private func rejectForegroundLevel(_ root: MemberAccessExprSyntax, at: Int32) throws {
+        guard root.declName.baseName.text == "foreground" else { return }
+        throw failure(
+            .unsupportedMember,
+            at: at,
+            item: "a level of .foreground such as .foreground.secondary, which crashes SwiftUI when an image draws it under another foreground style",
+            alternative: "write .secondary, .tertiary, .quaternary or .quinary"
+        )
+    }
+
     func isStyleRooted(_ syntax: ExprSyntax) -> Bool {
         if isColorGradient(syntax) || isHierarchicalStyle(syntax) { return true }
         switch valueRoot(of: syntax) {
@@ -65,6 +75,7 @@ extension Resolver {
     func styleExpressionNode(_ syntax: ExprSyntax) throws -> Expr {
         let at = position(of: syntax)
         if let hierarchical = hierarchicalStyleRoot(syntax) {
+            try rejectForegroundLevel(hierarchical.root, at: at)
             let root = try valueExpressionNode(ExprSyntax(hierarchical.root), type: shapeStyleType, root: .any)
             let level = Expr(.integerLiteral(hierarchical.level, Double(hierarchical.level)), type: .int, position: at)
             return Expr(.view(api: hierarchicalStyleAPI, arguments: [root, level]), type: .view, position: at)

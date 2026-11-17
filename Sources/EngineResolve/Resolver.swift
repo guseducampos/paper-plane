@@ -167,6 +167,7 @@ final class Resolver {
     var topLevelVariableNames: Set<String> = []
     var lateFieldDefaults: [PendingFieldDefault] = []
     var postponesFieldDefaultsReadingGlobals = true
+    var lateStaticInitializers: [PendingStaticInitializer] = []
     var speculationBudget = 4096
     var expressionDepth = 0
     var syntheticPosition: Int32?
@@ -460,7 +461,12 @@ final class Resolver {
     }
 
     func recordUse(of variable: Variable) {
-        guard variable.owner !== currentFunction else { return }
+        guard variable.owner !== currentFunction else {
+            if variable.isFileScope, nonisolatedFieldDefaultOwner != nil {
+                requireMainActorAccess(to: variable)
+            }
+            return
+        }
         if variable.isFileScope {
             variable.isGlobal = true
             requireMainActorAccess(to: variable)
@@ -489,17 +495,25 @@ final class Resolver {
         while let parent = function.parent {
             function = parent
         }
-        guard function !== main else { return }
+        let nonisolatedOwner = nonisolatedFieldDefaultOwner
+        guard function !== main || nonisolatedOwner != nil else { return }
+        let reader = nonisolatedOwner.map { "a stored property default of \($0.name)" } ?? function.name
         if variable.isMutable {
             report(
                 .actorIsolation,
-                at: currentFunction.position,
-                item: "'\(variable.name)' is main actor-isolated and cannot be used from \(function.name)",
+                at: nonisolatedOwner == nil ? currentFunction.position : (defaultValuePosition ?? currentFunction.position),
+                item: "'\(variable.name)' is main actor-isolated and cannot be used from \(reader)",
                 alternative: "pass it as a parameter"
             )
         } else {
             deferredChecks.append(.sendableGlobal(variable, position: currentFunction.position))
         }
+    }
+
+    private var nonisolatedFieldDefaultOwner: StructDecl? {
+        guard let owner = fieldDefaultOwner, viewStructs[ObjectIdentifier(owner)] == nil,
+              classOwner(of: .structure(owner))?.isMainActor != true else { return nil }
+        return owner
     }
 
     private func isSendable(_ type: TypeRef, visited: inout Set<TypeRef>) -> Bool {

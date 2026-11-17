@@ -530,7 +530,7 @@ extension FunctionEmitter {
             }
             failures.append(emitJump(.jumpIfFalse, flag))
         case .enumCase(let caseIndex, let payload):
-            guard case .enumeration(let declaration) = module.resolved.resolved(type) else { return }
+            guard case .enumeration(let declaration) = module.resolved.resolved(type) else { return emitPatternTypeTrap() }
             let flag = allocate(.rawSlot).raw
             let expectedTag = allocate(.rawSlot).raw
             emitWide(.loadInt, expectedTag, caseIndex)
@@ -547,12 +547,16 @@ extension FunctionEmitter {
                 )
             }
         case .optionalSome(let wrapped):
-            guard case .optional(let wrappedType) = module.resolved.resolved(type) else { return }
+            guard case .optional(let wrappedType) = module.resolved.resolved(type) else { return emitPatternTypeTrap() }
             failures.append(emitJump(.jumpIfFalse, value.raw))
             emitPattern(wrapped, value: value.advanced(by: .rawSlot), type: wrappedType, failures: &failures)
         case .optionalNone:
             failures.append(emitJump(.jumpIfTrue, value.raw))
         }
+    }
+
+    private func emitPatternTypeTrap() {
+        emitOp(.trap, Int(TrapReason.patternOfAnotherType.rawValue))
     }
 
     func emitEquality(type: TypeRef, left: Slots, right: Slots, into result: Int) {
