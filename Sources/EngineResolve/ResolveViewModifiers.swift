@@ -54,7 +54,7 @@ extension Resolver {
 
     func checkViewExtensionNames() {
         for (name, functions) in viewExtensionMethods {
-            for duplicate in functions.dropFirst() where functions.first.map({ sameSignature($0, duplicate) }) == true {
+            for (index, duplicate) in functions.enumerated() where functions.prefix(index).contains(where: { sameSignature($0, duplicate) }) {
                 report(.unsupportedSyntax, at: duplicate.position, item: "invalid redeclaration of \(name)() in extension View", alternative: "give each method its own name")
             }
             guard let owner = viewTypeOwningMember(name) else { continue }

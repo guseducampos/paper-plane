@@ -7060,5 +7060,11 @@
     "code": "unsupportedSyntax",
     "line": 7,
     "swiftcAccepts": true
+  },
+  {
+    "file": "view-extension-redeclared-after-another-overload.swift",
+    "code": "unsupportedSyntax",
+    "line": 12,
+    "swiftcAccepts": false
   }
 ]
