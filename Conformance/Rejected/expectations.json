@@ -7126,5 +7126,17 @@
     "code": "unsupportedType",
     "line": 3,
     "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-struct-with-a-view-builder-closure.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-struct-with-a-view-builder-init.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
   }
 ]

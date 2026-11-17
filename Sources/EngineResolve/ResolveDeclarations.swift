@@ -163,7 +163,14 @@ extension Resolver {
         _ attributes: AttributeListSyntax,
         _ position: Int32
     ) {
-        if generics != nil {
+        if let generics, let viewParameter = generics.parameters.first(where: { $0.inheritedType.map { text(of: $0) } == "View" }) {
+            report(
+                .unsupportedSyntax,
+                at: position,
+                item: "generic view struct over \(viewParameter.name.text): View",
+                alternative: "wrap the content with a ViewModifier, as in content.modifier(CardStyle()), or an extension View method such as func cardStyle() -> some View, or build the content inside the struct from plain values"
+            )
+        } else if generics != nil {
             report(.unsupportedSyntax, at: position, item: "generic type declaration", alternative: "declare a type for each use with concrete types, as in enum StoriesState { case loading, loaded([Story]), failed(String) }")
         }
         if let whereClause {
