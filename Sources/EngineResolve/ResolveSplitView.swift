@@ -206,12 +206,16 @@ extension Resolver {
             [.expression(Expr(.closureCall(push, [noLink, self.selectionInteger(linkEntryCase, at)]), type: .void, position: at))]
         }
         nextPickerIdentity += 1
-        let node = Expr(.view(api: selectionListAPI, arguments: [rows, clear, selectionInteger(nextPickerIdentity, at), selectionFlag(false, at)]), type: .view, position: at)
+        let node = Expr(.view(api: selectionListAPI, arguments: [rows, clear, selectionInteger(nextPickerIdentity, at), selectionFlag(false, at), selectionFlag(true, at)]), type: .view, position: at)
         let result = selectionLocal(.view, isMutable: true)
         return Expr(.viewStatements([
             .declare(context, selectionRead(navigationEnvironment.current, at)),
             .assign(target: selectionRead(result, at), value: insideList(node, at: at), position: at),
         ], result: result), type: .view, position: at)
+    }
+
+    var isInSplitColumn: Bool {
+        splitColumnContext.map { $0.stacks == 0 } ?? false
     }
 
     func enterStackInsideASplitColumn() -> SplitColumnContext? {
@@ -249,7 +253,7 @@ extension Resolver {
         } else {
             throw failure(.unsupportedSyntax, at: at, item: "NavigationLink arguments", alternative: columnLinkAlternative)
         }
-        return tagNode(api: tagAPI, subject: label, value: value, includeOptional: false, at: at)
+        return tagNode(api: tagAPI, subject: label, value: value, includeOptional: false, drawsAsLink: true, at: at)
     }
 
     func withSelectionListType<T>(_ type: TypeRef, _ body: () throws -> T) rethrows -> T {

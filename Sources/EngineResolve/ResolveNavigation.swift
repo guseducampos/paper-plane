@@ -458,7 +458,7 @@ extension Resolver {
             [.expression(Expr(.closureCall(contextField(.push), [self.read(entryValue, at), self.integer(entryCase, at)]), type: .void, position: at))]
         }
         let node = selectedRow.map { selected in
-            Expr(.view(api: tagAPI, arguments: [read(labelViews, at), literal(true, at), read(selected, at), push]), type: .view, position: at)
+            Expr(.view(api: tagAPI, arguments: [read(labelViews, at), literal(true, at), read(selected, at), push, literal(true, at)]), type: .view, position: at)
         } ?? Expr(.view(api: navigationLinkAPI, arguments: [read(labelViews, at), push, contextField(.isActive), read(listFlag, at)]), type: .view, position: at)
         inScope.append(.assign(target: read(built, at), value: node, position: at))
         nextViewSite += 1

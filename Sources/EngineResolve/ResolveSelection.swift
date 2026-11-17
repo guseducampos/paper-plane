@@ -302,7 +302,7 @@ extension Resolver {
             }
             self.nextPickerIdentity += 1
             let node = Expr(
-                .view(api: selectionListAPI, arguments: [rows, clear, self.selectionInteger(self.nextPickerIdentity, at), self.selectionFlag(selectsMany, at)]),
+                .view(api: selectionListAPI, arguments: [rows, clear, self.selectionInteger(self.nextPickerIdentity, at), self.selectionFlag(selectsMany, at), self.selectionFlag(isInSplitColumn && !selectsMany, at)]),
                 type: .view,
                 position: at
             )
@@ -422,7 +422,7 @@ extension Resolver {
         return [tagNode(api: implicitTagAPI, subject: childrenList(rows, at: at), value: id, includeOptional: false, at: at)]
     }
 
-    func tagNode(api: Int, subject: Expr, value: Expr, includeOptional: Bool, at: Int32) -> Expr {
+    func tagNode(api: Int, subject: Expr, value: Expr, includeOptional: Bool, drawsAsLink: Bool = false, at: Int32) -> Expr {
         let type = solver.shallow(value.type)
         let subjectLocal = selectionLocal(subject.type)
         var statements: [Stmt] = [.declare(subjectLocal, subject)]
@@ -480,7 +480,7 @@ extension Resolver {
         let tagged = selectionLocal(.bool)
         statements.append(.declare(tagged, isTagged))
         let activeNode = Expr(
-            .view(api: api, arguments: [selectionRead(subjectLocal, at), selectionFlag(true, at), isSelected ?? selectionFlag(false, at), action]),
+            .view(api: api, arguments: [selectionRead(subjectLocal, at), selectionFlag(true, at), isSelected ?? selectionFlag(false, at), action] + (drawsAsLink ? [selectionFlag(true, at)] : [])),
             type: .view,
             position: at
         )

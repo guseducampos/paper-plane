@@ -128,10 +128,22 @@ struct TaggedView: View {
 
     var body: some View {
         if node.isActiveTag {
-            subject.tag(EngineTag(action: node.action(3)), includeOptional: false)
+            if drawsAsNativeLink {
+                NavigationLink(value: EngineTag(action: node.action(3))) { subject }
+            } else {
+                subject.tag(EngineTag(action: node.action(3)), includeOptional: false)
+            }
         } else {
             subject
         }
+    }
+
+    private var drawsAsNativeLink: Bool {
+        #if os(iOS)
+        tokens.usesNativeChrome && node.bool(4) == true
+        #else
+        false
+        #endif
     }
 
     @ViewBuilder
@@ -179,9 +191,16 @@ struct PickerContainer: View {
     }
 }
 
+@MainActor
+final class LatestLinkSelection {
+    var shown: EngineTag?
+    var chosen: EngineTag??
+}
+
 struct SelectionListContainer: View {
     let node: ViewNode
     let tokens: RenderContext
+    @State private var latestLinkSelection = LatestLinkSelection()
 
     var body: some View {
         let list = node.bool(3) == true ? AnyView(listOfMany) : AnyView(listOfOne)
@@ -192,10 +211,32 @@ struct SelectionListContainer: View {
         let selected = selectedTag(in: node.views(0))
         let perform = tokens.perform
         let clear = node.action(1)
-        let selection = Binding<EngineTag?>(get: { selected }, set: { tag in MainActor.assumeIsolated { perform(tag?.action ?? clear) } })
+        let selection: Binding<EngineTag?>
+        if node.bool(4) == true {
+            selection = linkSelection(selected: selected, perform: perform, clear: clear)
+        } else {
+            selection = Binding(get: { selected }, set: { tag in MainActor.assumeIsolated { perform(tag?.action ?? clear) } })
+        }
         return List(selection: selection) {
             ChildViews(nodes: node.views(0), tokens: tokens)
         }
+    }
+
+    private func linkSelection(selected: EngineTag?, perform: @escaping @MainActor (Int) -> Void, clear: Int) -> Binding<EngineTag?> {
+        let latest = latestLinkSelection
+        latest.shown = selected
+        if latest.chosen == .some(selected) {
+            latest.chosen = nil
+        }
+        return Binding(
+            get: { MainActor.assumeIsolated { latest.chosen ?? latest.shown } },
+            set: { tag in
+                MainActor.assumeIsolated {
+                    latest.chosen = .some(tag)
+                    perform(tag?.action ?? clear)
+                }
+            }
+        )
     }
 
     private var listOfMany: some View {

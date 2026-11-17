@@ -684,6 +684,55 @@ struct SplitViewSessionTests {
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
+    @Test func aSidebarLinkKeepsItsActionWhenItsDestinationIsShown() async throws {
+        let session = try #require(selectionSession("""
+        struct Detail: View {
+            let name: String
+            @State private var taps = 0
+
+            var body: some View {
+                VStack {
+                    Text("Detail for \\(name)")
+                    Button("Tap") { taps += 1 }
+                }
+                .onAppear { print("appear") }
+                .navigationTitle(name)
+            }
+        }
+
+        struct ContentView: View {
+            let names = ["Ann", "Bea"]
+
+            var body: some View {
+                NavigationSplitView {
+                    List {
+                        ForEach(names, id: \\.self) { name in
+                            NavigationLink {
+                                Detail(name: name)
+                            } label: {
+                                Text(name)
+                            }
+                        }
+                    }
+                } detail: {
+                    Text("Select a person")
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        let before = nodes(withAPI: tagAPI, in: node).map { $0.action(3) }
+        node = try #require(rendered(await session.handle([.action(before[0])])))
+        #expect(texts(in: node).joined().contains("Detail for Ann"))
+        let selected = nodes(withAPI: tagAPI, in: node)
+        #expect(selected.map { $0.action(3) } == before)
+        #expect(selected.map { $0.bool(4) } == [true, true])
+        node = try #require(rendered(await session.handle([.action(before[1])])))
+        #expect(texts(in: node).joined().contains("Detail for Bea"))
+        #expect(nodes(withAPI: tagAPI, in: node).map { $0.action(3) } == before)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
     @Test func aLinkInAChildViewInsideALinkSelectingSidebarStaysDisabled() throws {
         let session = try #require(selectionSession("""
         struct Row: View {

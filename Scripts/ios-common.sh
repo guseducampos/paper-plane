@@ -98,12 +98,28 @@ boot_device() {
     local other
     other=$(simctl list devices booted | grep -cE '\([0-9A-F-]{36}\) \(Booted\)' || true)
     if [ "$other" -gt 0 ]; then
-        echo "another simulator is booted; shut it down first, because only one may run" >&2
-        return 1
+        if [ "${DUI_IOS_ALONGSIDE:-0}" != 1 ]; then
+            echo "another simulator is booted; shut it down first, or set DUI_IOS_ALONGSIDE=1 to boot $IOS_DEVICE_NAME beside it" >&2
+            return 1
+        fi
+        require_memory_for_second_simulator
     fi
     BOOTED_BY_US=1
     simctl boot "$DEVICE"
     deadline 300 xcrun simctl bootstatus "$DEVICE" -b >/dev/null
+}
+
+available_memory_megabytes() {
+    vm_stat | awk '/page size of/ {size=$8} /Pages free/ {free=$3} /Pages inactive/ {inactive=$3} /Pages speculative/ {spec=$3} END {printf "%d", (free + inactive + spec) * size / 1048576}'
+}
+
+require_memory_for_second_simulator() {
+    local available
+    available=$(available_memory_megabytes)
+    if [ "$available" -lt 1536 ]; then
+        echo "only ${available} MB of memory is available, under the 1.5 GB a second simulator needs" >&2
+        return 1
+    fi
 }
 
 shutdown_if_booted_by_us() {

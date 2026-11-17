@@ -143,6 +143,43 @@
     "steps": []
   },
   {
+    "file": "Conformance/iOS/Interactive/split-view-sidebar-links-push-and-pop.swift",
+    "steps": [
+      {
+        "element": "Ann"
+      },
+      {
+        "element": "Tap"
+      },
+      {
+        "element": "Tap"
+      },
+      0,
+      {
+        "element": "Bea"
+      },
+      {
+        "element": "Tap"
+      },
+      0,
+      {
+        "element": "Settings"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/split-view-value-links-select-and-pop.swift",
+    "steps": [
+      {
+        "element": "Pear"
+      },
+      0,
+      {
+        "element": "Apple"
+      }
+    ]
+  },
+  {
     "file": "Conformance/iOS/Rendered/tab-view-page-style.swift",
     "steps": []
   },
