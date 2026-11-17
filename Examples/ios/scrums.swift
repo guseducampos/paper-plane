@@ -38,6 +38,11 @@ struct DailyScrum: Identifiable, Hashable {
     var lengthInMinutes: Int
     var theme: Theme
 
+    var lengthInMinutesAsDouble: Double {
+        get { Double(lengthInMinutes) }
+        set { lengthInMinutes = Int(newValue) }
+    }
+
     static var emptyScrum: DailyScrum {
         DailyScrum(title: "", attendees: [], lengthInMinutes: 5, theme: .sky)
     }
@@ -49,16 +54,17 @@ struct DailyScrum: Identifiable, Hashable {
     ]
 }
 
-struct TrailingIconLabel: View {
-    let title: String
-    let systemImage: String
-
-    var body: some View {
+struct TrailingIconLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
         HStack {
-            Text(title)
-            Image(systemName: systemImage)
+            configuration.title
+            configuration.icon
         }
     }
+}
+
+extension LabelStyle where Self == TrailingIconLabelStyle {
+    static var trailingIcon: Self { Self() }
 }
 
 struct CardView: View {
@@ -72,7 +78,8 @@ struct CardView: View {
             HStack {
                 Label("\(scrum.attendees.count)", systemImage: "person.3")
                 Spacer()
-                TrailingIconLabel(title: "\(scrum.lengthInMinutes)", systemImage: "clock")
+                Label("\(scrum.lengthInMinutes)", systemImage: "clock")
+                    .labelStyle(.trailingIcon)
             }
             .font(.caption)
         }
@@ -89,7 +96,13 @@ struct DetailEditView: View {
         Form {
             Section(header: Text("Meeting Info")) {
                 TextField("Title", text: $scrum.title)
-                Stepper("\(scrum.lengthInMinutes) minutes", value: $scrum.lengthInMinutes, in: 5...30)
+                HStack {
+                    Slider(value: $scrum.lengthInMinutesAsDouble, in: 5...30, step: 1) {
+                        Text("Length")
+                    }
+                    Spacer()
+                    Text("\(scrum.lengthInMinutes) minutes")
+                }
                 Picker("Theme", selection: $scrum.theme) {
                     ForEach(Theme.allCases) { theme in
                         Text(theme.name).tag(theme)
@@ -139,13 +152,14 @@ struct MeetingView: View {
                 Spacer()
                 VStack(alignment: .trailing) {
                     Text("Seconds Remaining").font(.caption)
-                    TrailingIconLabel(title: "\(secondsRemaining)", systemImage: "hourglass.bottomhalf.fill")
+                    Label("\(secondsRemaining)", systemImage: "hourglass.bottomhalf.fill")
+                        .labelStyle(.trailingIcon)
                 }
             }
             Circle()
                 .strokeBorder(lineWidth: 24)
                 .overlay {
-                    Text("\(secondsRemaining / 60):\(String(format: "%02d", secondsRemaining % 60))")
+                    Text(Duration.seconds(secondsRemaining), format: .time(pattern: .minuteSecond))
                         .font(.largeTitle.monospacedDigit())
                 }
             Spacer()
@@ -246,6 +260,7 @@ struct ContentView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
+                .accessibilityLabel("New Scrum")
             }
             .sheet(isPresented: $isPresentingNewScrumView) {
                 NavigationStack {

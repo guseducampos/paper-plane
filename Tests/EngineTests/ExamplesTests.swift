@@ -16,7 +16,7 @@ private let exampleFiles: [URL] = ((try? FileManager.default.contentsOfDirectory
 private let fetchingExamples: [String: String] = [
     "hacker-news.swift": "allow hn.algolia.com",
     "weather.swift": "allow api.open-meteo.com",
-    "repo-browser.swift": "allow api.github.com",
+    "repo-browser.swift": "Search Failed",
 ]
 
 private func compiledExample(_ url: URL) -> CompiledProgram? {

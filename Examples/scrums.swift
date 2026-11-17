@@ -1,5 +1,35 @@
 import SwiftUI
 
+struct DailyScrum: Identifiable {
+    let id: UUID
+    var title: String
+    var attendees: [Attendee]
+    var lengthInMinutes: Int
+    var theme: Theme
+
+    struct Attendee: Identifiable {
+        let id: UUID
+        var name: String
+
+        init(id: UUID = UUID(), name: String) {
+            self.id = id
+            self.name = name
+        }
+    }
+
+    init(id: UUID = UUID(), title: String, attendees: [String], lengthInMinutes: Int, theme: Theme) {
+        self.id = id
+        self.title = title
+        self.attendees = attendees.map { Attendee(name: $0) }
+        self.lengthInMinutes = lengthInMinutes
+        self.theme = theme
+    }
+
+    static var emptyScrum: DailyScrum {
+        DailyScrum(title: "", attendees: [], lengthInMinutes: 5, theme: .sky)
+    }
+}
+
 enum Theme: String, CaseIterable, Identifiable {
     case bubblegum, buttercup, lavender, orange, periwinkle, poppy, seafoam, sky, tan, teal
 
@@ -20,31 +50,20 @@ enum Theme: String, CaseIterable, Identifiable {
 
     var accentColor: Color {
         switch self {
-        case .poppy, .periwinkle, .lavender: .white
-        default: .black
+        case .bubblegum, .buttercup, .lavender, .orange, .periwinkle, .seafoam, .sky, .tan, .teal: .black
+        case .poppy: .white
         }
     }
 
     var name: String { rawValue.capitalized }
-    var id: String { rawValue }
+    var id: String { name }
 }
 
-struct Attendee: Identifiable, Hashable {
-    let id: Int
-    var name: String
-}
-
-struct DailyScrum: Identifiable, Hashable {
-    let id: Int
-    var title: String
-    var attendees: [Attendee]
-    var lengthInMinutes: Int
-    var theme: Theme
-
+extension DailyScrum {
     static let sampleData: [DailyScrum] = [
-        DailyScrum(id: 1, title: "Design", attendees: [Attendee(id: 1, name: "Cathy"), Attendee(id: 2, name: "Daisy"), Attendee(id: 3, name: "Simon"), Attendee(id: 4, name: "Jonathan")], lengthInMinutes: 10, theme: .buttercup),
-        DailyScrum(id: 2, title: "App Dev", attendees: [Attendee(id: 5, name: "Katie"), Attendee(id: 6, name: "Gray"), Attendee(id: 7, name: "Euna"), Attendee(id: 8, name: "Luis")], lengthInMinutes: 5, theme: .orange),
-        DailyScrum(id: 3, title: "Web Dev", attendees: [Attendee(id: 9, name: "Chella"), Attendee(id: 10, name: "Chris"), Attendee(id: 11, name: "Eden")], lengthInMinutes: 5, theme: .poppy),
+        DailyScrum(title: "Design", attendees: ["Cathy", "Daisy", "Simon", "Jonathan"], lengthInMinutes: 10, theme: .buttercup),
+        DailyScrum(title: "App Dev", attendees: ["Katie", "Gray", "Euna", "Luis", "Darla"], lengthInMinutes: 5, theme: .orange),
+        DailyScrum(title: "Web Dev", attendees: ["Chella", "Chris", "Christina", "Eden", "Karla", "Lindsey"], lengthInMinutes: 5, theme: .poppy),
     ]
 }
 
@@ -52,20 +71,34 @@ struct CardView: View {
     let scrum: DailyScrum
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading) {
             Text(scrum.title)
                 .font(.headline)
+            Spacer()
             HStack {
                 Label("\(scrum.attendees.count)", systemImage: "person.3")
                 Spacer()
-                Label("\(scrum.lengthInMinutes) min", systemImage: "clock")
+                Label("\(scrum.lengthInMinutes)", systemImage: "clock")
+                    .labelStyle(.trailingIcon)
             }
             .font(.caption)
         }
         .padding()
-        .foregroundStyle(scrum.theme.accentColor)
-        .background(scrum.theme.mainColor, in: RoundedRectangle(cornerRadius: 10))
+        .foregroundColor(scrum.theme.accentColor)
     }
+}
+
+struct TrailingIconLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack {
+            configuration.title
+            configuration.icon
+        }
+    }
+}
+
+extension LabelStyle where Self == TrailingIconLabelStyle {
+    static var trailingIcon: Self { Self() }
 }
 
 struct DetailEditView: View {
@@ -74,16 +107,22 @@ struct DetailEditView: View {
 
     var body: some View {
         Form {
-            Section("Meeting Info") {
+            Section(header: Text("Meeting Info")) {
                 TextField("Title", text: $scrum.title)
-                Stepper("\(scrum.lengthInMinutes) minutes", value: $scrum.lengthInMinutes, in: 5...30)
+                HStack {
+                    Slider(value: Binding(get: { Double(scrum.lengthInMinutes) }, set: { scrum.lengthInMinutes = Int($0) }), in: 5...30, step: 1) {
+                        Text("Length")
+                    }
+                    Spacer()
+                    Text("\(scrum.lengthInMinutes) minutes")
+                }
                 Picker("Theme", selection: $scrum.theme) {
                     ForEach(Theme.allCases) { theme in
                         Text(theme.name).tag(theme)
                     }
                 }
             }
-            Section("Attendees") {
+            Section(header: Text("Attendees")) {
                 ForEach(scrum.attendees) { attendee in
                     Text(attendee.name)
                 }
@@ -92,12 +131,14 @@ struct DetailEditView: View {
                 }
                 HStack {
                     TextField("New Attendee", text: $newAttendeeName)
-                    Button("Add", systemImage: "plus.circle.fill") {
-                        let next = (scrum.attendees.map(\.id).max() ?? 0) + 1
-                        scrum.attendees.append(Attendee(id: next, name: newAttendeeName))
-                        newAttendeeName = ""
+                    Button(action: {
+                        withAnimation {
+                            scrum.attendees.append(DailyScrum.Attendee(name: newAttendeeName))
+                            newAttendeeName = ""
+                        }
+                    }) {
+                        Image(systemName: "plus.circle.fill")
                     }
-                    .labelStyle(.iconOnly)
                     .disabled(newAttendeeName.isEmpty)
                 }
             }
@@ -106,58 +147,53 @@ struct DetailEditView: View {
 }
 
 struct MeetingView: View {
-    let scrum: DailyScrum
+    @Binding var scrum: DailyScrum
     @State private var secondsElapsed = 0
     @State private var speakerIndex = 0
-    @State private var isRunning = false
 
-    var totalSeconds: Int { scrum.lengthInMinutes * 60 }
-    var secondsRemaining: Int { max(totalSeconds - secondsElapsed, 0) }
+    private var secondsRemaining: Int { max(scrum.lengthInMinutes * 60 - secondsElapsed, 0) }
+    private var progress: Double { Double(secondsElapsed) / Double(scrum.lengthInMinutes * 60) }
 
     var body: some View {
-        VStack(spacing: 16) {
-            ProgressView(value: Double(secondsElapsed), total: Double(totalSeconds))
-            HStack {
-                VStack(alignment: .leading) {
-                    Text("Seconds Elapsed").font(.caption)
-                    Label("\(secondsElapsed)", systemImage: "hourglass.tophalf.fill")
-                }
-                Spacer()
-                VStack(alignment: .trailing) {
-                    Text("Seconds Remaining").font(.caption)
-                    Label("\(secondsRemaining)", systemImage: "hourglass.bottomhalf.fill")
-                }
-            }
-            Circle()
-                .strokeBorder(scrum.theme.accentColor.opacity(0.4), lineWidth: 20)
-                .overlay {
-                    VStack {
-                        Text(scrum.attendees.isEmpty ? "No one" : scrum.attendees[speakerIndex].name)
-                            .font(.title)
-                        Text("is speaking")
+        ZStack {
+            RoundedRectangle(cornerRadius: 16.0)
+                .fill(scrum.theme.mainColor)
+            VStack {
+                ProgressView(value: progress)
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text("Seconds Elapsed").font(.caption)
+                        Label("\(secondsElapsed)", systemImage: "hourglass.tophalf.fill")
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing) {
+                        Text("Seconds Remaining").font(.caption)
+                        Label("\(secondsRemaining)", systemImage: "hourglass.bottomhalf.fill")
                     }
                 }
-                .frame(height: 180)
-            HStack {
-                Button(isRunning ? "Pause" : "Start", systemImage: isRunning ? "pause.fill" : "play.fill") {
-                    isRunning.toggle()
-                }
+                Circle()
+                    .strokeBorder(lineWidth: 24)
+                    .overlay {
+                        VStack {
+                            Text(scrum.attendees.isEmpty ? "No one" : scrum.attendees[speakerIndex].name)
+                                .font(.title)
+                            Text("is speaking")
+                        }
+                    }
+                    .padding()
                 Button("Next Speaker", systemImage: "forward.fill") {
                     speakerIndex = (speakerIndex + 1) % max(scrum.attendees.count, 1)
                 }
             }
+            .padding()
+            .foregroundColor(scrum.theme.accentColor)
         }
         .padding()
-        .foregroundStyle(scrum.theme.accentColor)
-        .background(scrum.theme.mainColor, in: RoundedRectangle(cornerRadius: 16))
-        .padding()
         .navigationTitle(scrum.title)
-        .task(id: isRunning) {
-            while isRunning && secondsRemaining > 0 {
+        .task {
+            while secondsRemaining > 0 {
                 try? await Task.sleep(for: .seconds(1))
-                if isRunning {
-                    secondsElapsed += 1
-                }
+                secondsElapsed += 1
             }
         }
     }
@@ -165,25 +201,16 @@ struct MeetingView: View {
 
 struct DetailView: View {
     @Binding var scrum: DailyScrum
-    @State private var editingScrum = DailyScrum(id: 0, title: "", attendees: [], lengthInMinutes: 5, theme: .sky)
+    @State private var editingScrum = DailyScrum.emptyScrum
     @State private var isPresentingEditView = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("Meeting Info").font(.headline)
-                    Spacer()
-                    Button("Edit") {
-                        editingScrum = scrum
-                        isPresentingEditView = true
-                    }
-                }
-                NavigationLink {
-                    MeetingView(scrum: scrum)
-                } label: {
+        List {
+            Section(header: Text("Meeting Info")) {
+                NavigationLink(destination: MeetingView(scrum: $scrum)) {
                     Label("Start Meeting", systemImage: "timer")
                         .font(.headline)
+                        .foregroundColor(.accentColor)
                 }
                 HStack {
                     Label("Length", systemImage: "clock")
@@ -195,33 +222,40 @@ struct DetailView: View {
                     Spacer()
                     Text(scrum.theme.name)
                         .padding(4)
-                        .foregroundStyle(scrum.theme.accentColor)
-                        .background(scrum.theme.mainColor, in: RoundedRectangle(cornerRadius: 4))
+                        .foregroundColor(scrum.theme.accentColor)
+                        .background(scrum.theme.mainColor)
+                        .cornerRadius(4)
                 }
-                Divider()
-                Text("Attendees").font(.headline)
+            }
+            Section(header: Text("Attendees")) {
                 ForEach(scrum.attendees) { attendee in
                     Label(attendee.name, systemImage: "person")
                 }
             }
-            .padding()
         }
         .navigationTitle(scrum.title)
-        .sheet(isPresented: $isPresentingEditView) {
-            VStack {
-                DetailEditView(scrum: $editingScrum)
-                HStack {
-                    Button("Cancel") { isPresentingEditView = false }
-                    Spacer()
-                    Button("Done") {
-                        scrum = editingScrum
-                        isPresentingEditView = false
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
-                .padding()
+        .toolbar {
+            Button("Edit") {
+                isPresentingEditView = true
+                editingScrum = scrum
             }
-            .frame(width: 420, height: 460)
+        }
+        .sheet(isPresented: $isPresentingEditView) {
+            NavigationStack {
+                DetailEditView(scrum: $editingScrum)
+                    .navigationTitle(scrum.title)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { isPresentingEditView = false }
+                        }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") {
+                                isPresentingEditView = false
+                                scrum = editingScrum
+                            }
+                        }
+                    }
+            }
         }
     }
 }
@@ -231,26 +265,21 @@ struct ContentView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 12) {
-                    Button("New Scrum", systemImage: "plus") {
-                        let next = (scrums.map(\.id).max() ?? 0) + 1
-                        scrums.append(DailyScrum(id: next, title: "New Scrum", attendees: [], lengthInMinutes: 5, theme: .sky))
-                    }
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    ForEach($scrums) { $scrum in
-                        NavigationLink {
-                            DetailView(scrum: $scrum)
-                        } label: {
-                            CardView(scrum: scrum)
-                        }
-                        .buttonStyle(.plain)
-                    }
+            List($scrums) { $scrum in
+                NavigationLink(destination: DetailView(scrum: $scrum)) {
+                    CardView(scrum: scrum)
                 }
-                .padding()
+                .listRowBackground(scrum.theme.mainColor)
             }
             .navigationTitle("Daily Scrums")
+            .toolbar {
+                Button(action: {
+                    scrums.append(DailyScrum(title: "New Scrum", attendees: [], lengthInMinutes: 5, theme: .sky))
+                }) {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("New Scrum")
+            }
         }
-        .frame(minWidth: 520, minHeight: 600)
     }
 }

@@ -6,7 +6,7 @@ let resultsJSON = """
 
 struct Owner: Decodable, Hashable {
     let login: String
-    let avatarUrl: String
+    let avatarUrl: URL
 }
 
 struct Repository: Identifiable, Decodable, Hashable {
@@ -18,7 +18,7 @@ struct Repository: Identifiable, Decodable, Hashable {
     let forksCount: Int
     let openIssuesCount: Int
     let language: String?
-    let htmlUrl: String
+    let htmlUrl: URL
     let owner: Owner
     let updatedAt: Date
 }
@@ -76,30 +76,29 @@ final class SearchModel {
 }
 
 func languageColor(_ language: String?) -> Color {
-    guard let language else { return .gray }
     switch language {
-    case "Swift": return .orange
-    case "Rust": return .brown
-    case "Go": return .cyan
-    case "Python": return .blue
-    case "TypeScript", "JavaScript": return .yellow
-    default: return .purple
+    case "Swift": .orange
+    case "Rust": .brown
+    case "Go": .cyan
+    case "Python": .blue
+    case "TypeScript", "JavaScript": .yellow
+    case nil: .gray
+    default: .purple
     }
 }
 
 struct AvatarView: View {
-    let login: String
+    let url: URL
     var size: CGFloat = 40
 
     var body: some View {
-        Circle()
-            .fill(languageColor(login).gradient)
-            .frame(width: size, height: size)
-            .overlay {
-                Text(String(login.prefix(1)).uppercased())
-                    .font(.system(size: size * 0.45, weight: .semibold))
-                    .foregroundStyle(.white)
-            }
+        AsyncImage(url: url) { image in
+            image.resizable().scaledToFill()
+        } placeholder: {
+            Circle().fill(.quaternary)
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
     }
 }
 
@@ -108,7 +107,7 @@ struct RepositoryRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            AvatarView(login: repo.owner.login)
+            AvatarView(url: repo.owner.avatarUrl)
             VStack(alignment: .leading, spacing: 4) {
                 Text(repo.fullName)
                     .font(.headline)
@@ -152,7 +151,7 @@ struct StatTile: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
-        .background(Color.secondary.opacity(0.12), in: .rect(cornerRadius: 12))
+        .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 12))
     }
 }
 
@@ -163,7 +162,7 @@ struct RepositoryDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 12) {
-                    AvatarView(login: repo.owner.login, size: 56)
+                    AvatarView(url: repo.owner.avatarUrl, size: 56)
                     VStack(alignment: .leading) {
                         Text(repo.owner.login)
                             .foregroundStyle(.secondary)
@@ -182,9 +181,13 @@ struct RepositoryDetailView: View {
                 }
                 LabeledContent("Language", value: repo.language ?? "Unknown")
                 LabeledContent("Updated") {
-                    Text(repo.updatedAt, format: .dateTime.year().month().day())
+                    Text(repo.updatedAt, format: .relative(presentation: .named))
                 }
-                LabeledContent("Web", value: repo.htmlUrl)
+                Link(destination: repo.htmlUrl) {
+                    Label("View on the Web", systemImage: "safari")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
             }
             .padding()
         }
