@@ -25,6 +25,7 @@ extension Resolver {
         checkViewConformances()
         checkCustomStyleStructs()
         checkViewModifierStructs()
+        checkViewExtensionNames()
         checkIdentifiableConformances()
         checkEnumConformances()
         checkEquatableConformances()

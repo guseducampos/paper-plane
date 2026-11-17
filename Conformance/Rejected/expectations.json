@@ -6820,5 +6820,29 @@
     "code": "unsupportedSyntax",
     "line": 4,
     "swiftcAccepts": true
+  },
+  {
+    "file": "view-extension-named-like-a-text-method.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-extension-named-like-a-view-method.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-extension-named-like-a-child-method.swift",
+    "code": "unsupportedSyntax",
+    "line": 16,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-extension-redeclared.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": false
   }
 ]

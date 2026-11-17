@@ -38,6 +38,29 @@ extension Resolver {
         }
     }
 
+    func checkViewExtensionNames() {
+        for (name, functions) in viewExtensionMethods {
+            for duplicate in functions.dropFirst() where functions.first.map({ sameSignature($0, duplicate) }) == true {
+                report(.unsupportedSyntax, at: duplicate.position, item: "invalid redeclaration of \(name)() in extension View", alternative: "give each method its own name")
+            }
+            guard let owner = viewTypeOwningMember(name) else { continue }
+            for function in functions {
+                report(.unsupportedSyntax, at: function.position, item: "method \(name) in extension View, which \(owner) already has", alternative: "give the method another name, such as \(name)Styled, so every call means the same as in Swift")
+            }
+        }
+    }
+
+    private func sameSignature(_ first: FunctionDecl, _ second: FunctionDecl) -> Bool {
+        first.parameters.map { $0.label ?? "_" } == second.parameters.map { $0.label ?? "_" }
+            && zip(first.parameters, second.parameters).allSatisfy { solver.shallow($0.variable.type) == solver.shallow($1.variable.type) }
+    }
+
+    private func viewTypeOwningMember(_ name: String) -> String? {
+        if swiftUIViewMemberNames.contains(name) { return "SwiftUI's View" }
+        if let owner = swiftUIViewNames.sorted().first(where: { swiftUIAPIsByName["\($0).\(name)"] != nil }) { return owner }
+        return allStructs.first { viewStructs[ObjectIdentifier($0)] != nil && hasMember(name, on: .structure($0)) }?.name
+    }
+
     func checkReceivedViewReads() {
         for (variable, owner) in receivedViewVariables {
             guard let reads = receivedViewReads[ObjectIdentifier(variable)] else {
