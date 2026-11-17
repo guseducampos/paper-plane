@@ -354,13 +354,20 @@ extension Resolver {
         guard platform == .iOS else { return }
         let text = processedText(of: literal)
         let patterns = [#"\[[\s\S]*\]\("#, #"<[A-Za-z][A-Za-z0-9+.-]*:[^>\s]+>"#]
-        guard patterns.contains(where: { text.range(of: $0, options: .regularExpression) != nil }) else { return }
+        let matchesPattern = patterns.contains { text.range(of: $0, options: .regularExpression) != nil }
+        guard matchesPattern || markdownParsesALink(text) else { return }
         throw failure(
             .unsupportedSyntax,
             at: at,
-            item: "a Markdown link in a string literal on iOS, whose long-press preview offers to open and share the URL outside the program",
-            alternative: "write the words without link syntax, or use Link(\"Title\", destination: url)"
+            item: "a Markdown link, web address or email address in a string literal on iOS, whose long-press preview offers to open and share the URL outside the program",
+            alternative: "write the words without link syntax or an address, show the text with Text(verbatim:), or use Link(\"Title\", destination: url)"
         )
+    }
+
+    private func markdownParsesALink(_ text: String) -> Bool {
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        guard let parsed = try? AttributedString(markdown: text, options: options) else { return true }
+        return parsed.runs.contains { $0.link != nil }
     }
 
     private func processedText(of literal: StringLiteralExprSyntax) -> String {

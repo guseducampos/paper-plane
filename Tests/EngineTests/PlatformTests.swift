@@ -273,7 +273,7 @@ func unsupportedDetentFormsAreRejectedOnIOS(_ body: String) {
 }
 
 @Test func aMarkdownLinkInAStringLiteralIsRejectedOnIOSOnly() {
-    for body in ["Text(\"Read [the docs](https://example.com)\")", "Text(\"Mail <mailto:a@example.com>\")", "Label(\"See [docs](https://example.com) \\(3)\", systemImage: \"book\")", "Text(\"Read \\u{5B}docs](https://example.com)\")", "Text(\"[a\\\\]b](https://example.com)\")", "Text(\"[a [b] c](https://example.com) \\(3)\")", "Text(\"\\u{3C}mailto:a@example.com>\")"] {
+    for body in ["Text(\"Read [the docs](https://example.com)\")", "Text(\"Mail <mailto:a@example.com>\")", "Label(\"See [docs](https://example.com) \\(3)\", systemImage: \"book\")", "Text(\"Read \\u{5B}docs](https://example.com)\")", "Text(\"[a\\\\]b](https://example.com)\")", "Text(\"[a [b] c](https://example.com) \\(3)\")", "Text(\"\\u{3C}mailto:a@example.com>\")", "Text(\"Mail <help@example.com>\")", "Text(\"Mail \\u{3C}help@example.com>\")", "Text(\"Write to help@example.com\")", "Text(\"See https://example.com\")", "Text(\"See www.example.com\")"] {
         let found = diagnostics(body, platform: .iOS)
         #expect(found.first?.code == .unsupportedSyntax, "\(body)")
         #expect(found.first?.item.contains("Markdown link") == true, "\(body)")
@@ -281,6 +281,8 @@ func unsupportedDetentFormsAreRejectedOnIOS(_ body: String) {
         #expect(compiles(body, platform: .macOS), "\(body)")
     }
     #expect(compiles("Text(\"Plain [brackets] and (parentheses) and a < b > c\")", platform: .iOS))
+    #expect(compiles("Text(verbatim: \"Write to help@example.com\")", platform: .iOS))
+    #expect(!compiles("Text(\"[docs][1]\\n\\n[1]: https://example.com\")", platform: .iOS))
 }
 
 @Test func contentUnavailableViewTakesItsTitleFormOnMacOSAndItsClosureFormOnlyOnIOS() {
