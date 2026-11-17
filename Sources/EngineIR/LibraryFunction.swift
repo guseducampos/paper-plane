@@ -123,6 +123,7 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case settingBox
     case checkCurrencyCode
     case colorsEqual
+    case checkSliderStep
 }
 
 extension LibraryFunction {

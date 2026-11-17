@@ -466,7 +466,8 @@ extension Resolver {
         if !isProbingValues, api.owner == "View", api.name == "lineLimit" {
             try requireLiteralLineLimits(api, arguments: arguments, receiverCount: receiver == nil ? 0 : 1, at: at)
         }
-        return Expr(.view(api: api.id, arguments: arguments), type: .view, position: at)
+        let finished = isProbingValues ? arguments : try checkedSliderStep(api, arguments: arguments, receiverCount: receiver == nil ? 0 : 1, at: at)
+        return Expr(.view(api: api.id, arguments: finished), type: .view, position: at)
     }
 
     private func requireLiteralLineLimits(_ api: ViewAPI, arguments: [Expr?], receiverCount: Int, at: Int32) throws {

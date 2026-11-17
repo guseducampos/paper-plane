@@ -773,7 +773,7 @@ private func savedInteractiveMismatch(_ file: String, step: Int, native: Data?, 
     return folder.path
 }
 
-private let maximumSweepDraws = 14500
+private let maximumSweepDraws = 15000
 private let drawsPerValue = 1
 private let drawsPerNumberStyle = 3
 

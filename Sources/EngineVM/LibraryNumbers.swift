@@ -10,6 +10,10 @@ extension Machine {
             retain(registers.refs[0])
             heap.release(registers.resultRefs[0])
             registers.resultRefs[0] = registers.refs[0]
+        case .checkSliderStep:
+            let step = registers.double(2)
+            guard isSafeSliderStep(lower: registers.double(0), upper: registers.double(1), step: step) else { return .invalidSliderStep }
+            registers.resultRaw[0] = doubleBits(step)
         case .rounded:
             registers.resultRaw[0] = doubleBits(registers.double(0).rounded(roundingRule(registers.raw[1])))
         case .truncatingRemainder:

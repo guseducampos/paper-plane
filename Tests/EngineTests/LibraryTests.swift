@@ -1,4 +1,5 @@
 import Engine
+import EngineBytecode
 import EngineVM
 import Foundation
 import Testing
@@ -298,4 +299,31 @@ func colorsBuiltInDifferentWaysStopInsteadOfGuessing(_ comparison: String) {
         return
     }
     #expect(diagnostics.first?.code == .nonExhaustiveSwitch)
+}
+
+@Test(arguments: ["0.0", "-1.0", "2.0", "0.0001", "1.5"])
+func aComputedSliderStepThatSwiftUICannotTakeStops(step: String) {
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var value = 0.5
+        @State private var step = \(step)
+
+        var body: some View {
+            Slider(value: $value, in: 0...1, step: step)
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("expected \(step) to compile")
+        return
+    }
+    let session = ProgramSession(compiled)
+    defer { _ = session.close() }
+    guard case .trapped(let trap) = session.outcome else {
+        Issue.record("expected step \(step) to stop, got \(session.outcome)")
+        return
+    }
+    #expect(trap.reason == TrapReason.invalidSliderStep.message)
 }

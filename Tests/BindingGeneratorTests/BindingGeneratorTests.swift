@@ -168,7 +168,7 @@ func availableDeclarationsAreKept(attribute: String) {
       public func gridCellColumns(_ count: Int) -> some View
     }
     public struct Slider<Label> : View where Label : View {
-      public init<V>(value: Binding<V>, in bounds: ClosedRange<V>, step: V.Stride = 1) where V : BinaryFloatingPoint, V.Stride : BinaryFloatingPoint
+      public init<V>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, enabledBounds: ClosedRange<V>? = nil, @ViewBuilder label: () -> Label) where V : BinaryFloatingPoint, V.Stride : BinaryFloatingPoint
     }
     """)
     #expect(found.isEmpty)
@@ -866,6 +866,7 @@ extension ChartContent where Self : VectorizedChartContent {
     let shapes = found.map { "\($0.owner) \($0.parameters.map(\.kind.rawValue).joined(separator: ","))" }.sorted()
     #expect(shapes == [
         "Slider doubleBinding,doubleRange",
+        "Slider doubleBinding,doubleRange,double",
         "Stepper doubleBinding,doubleRange,double,viewBuilder",
         "Stepper intBinding,intRange,int,viewBuilder",
     ])

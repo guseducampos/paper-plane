@@ -2598,12 +2598,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "slider-with-a-step.swift",
-    "code": "unsupportedMember",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
     "file": "stepper-range-beyond-the-view-limit.swift",
     "code": "wrongArguments",
     "line": 7,
@@ -6694,5 +6688,29 @@
     "code": "unsupportedSyntax",
     "line": 6,
     "swiftcAccepts": false
+  },
+  {
+    "file": "slider-step-zero.swift",
+    "code": "wrongArguments",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "slider-step-negative.swift",
+    "code": "wrongArguments",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "slider-step-larger-than-the-range.swift",
+    "code": "wrongArguments",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "slider-step-with-too-many-steps.swift",
+    "code": "wrongArguments",
+    "line": 7,
+    "swiftcAccepts": true
   }
 ]

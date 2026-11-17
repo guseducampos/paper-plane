@@ -136,6 +136,13 @@ public let navigationScreenViewAPI = -20
 public let navigationLinkViewAPI = -22
 public let maximumCostlyContainerNesting = 12
 public let maximumFormRows = 200
+public let maximumSliderSteps = 500.0
+
+public func isSafeSliderStep(lower: Double, upper: Double, step: Double) -> Bool {
+    guard lower.isFinite, upper.isFinite, step.isFinite, step > 0 else { return false }
+    let span = upper - lower
+    return span >= step && span / step <= maximumSliderSteps
+}
 public let tabViewViewAPI = -26
 public let tabItemViewAPI = -27
 public let tabBadgeArgument = 5

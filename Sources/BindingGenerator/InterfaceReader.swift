@@ -141,7 +141,7 @@ private let hangingStyleValues: [String: Set<String>] = [:]
 
 private func crashesTheHost(_ entry: APIEntry) -> Bool {
     switch (entry.owner, entry.name) {
-    case ("Slider", "init"): entry.parameters.contains { $0.label == "step" || $0.label == "enabledBounds" }
+    case ("Slider", "init"): entry.parameters.contains { $0.label == "enabledBounds" }
     default: excludedValueMembers["\(entry.owner).\(entry.name)"] != nil
     }
 }

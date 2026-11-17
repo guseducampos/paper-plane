@@ -352,22 +352,37 @@ private func zeroValue(_ kind: ParameterKind) -> String {
 }
 
 private func call(_ entry: APIEntry, firstIndex: Int, plottables: [String: String] = [:], style: String? = nil, isUnaryContent: Bool = false) -> String {
-    let arguments = entry.parameters.enumerated().compactMap { offset, parameter -> String? in
+    func written(_ offset: Int) -> String? {
+        let parameter = entry.parameters[offset]
         let laterUnlabeled = entry.parameters[(offset + 1)...].contains { $0.isSupported && $0.label == nil }
         let keptDefault = laterUnlabeled ? parameter.defaultText : nil
-        let written = argumentExpression(
+        return argumentExpression(
             parameter,
             index: offset + firstIndex,
             plottables: plottables,
             style: style,
             isUnattended: entry.runsItsActionWithoutAUser,
             isUnaryContent: isUnaryContent
-        )
-        guard let found = written ?? keptDefault else { return nil }
-        let value = isCappedLineLimit(entry, parameter) ? "cappedLineLimit(\(found))" : found
+        ) ?? keptDefault
+    }
+    let steppedSlider = steppedSliderOffsets(entry)
+    let arguments = entry.parameters.enumerated().compactMap { offset, parameter -> String? in
+        guard let found = written(offset) else { return nil }
+        var value = isCappedLineLimit(entry, parameter) ? "cappedLineLimit(\(found))" : found
+        if let steppedSlider, let range = written(steppedSlider.range), let step = written(steppedSlider.step) {
+            if offset == steppedSlider.range { value = "safeSliderRange(\(range), step: \(step))" }
+            if offset == steppedSlider.step { value = "safeSliderStep(\(range), step: \(step))" }
+        }
         return parameter.label.map { "\($0): \(value)" } ?? value
     }
     return "(\(arguments.joined(separator: ", ")))"
+}
+
+private func steppedSliderOffsets(_ entry: APIEntry) -> (range: Int, step: Int)? {
+    guard entry.owner == "Slider", entry.name == "init",
+          let range = entry.parameters.firstIndex(where: { $0.label == "in" && $0.kind == .doubleRange }),
+          let step = entry.parameters.firstIndex(where: { $0.label == "step" && $0.kind == .double }) else { return nil }
+    return (range, step)
 }
 
 private func receiver(_ entry: APIEntry) -> String {

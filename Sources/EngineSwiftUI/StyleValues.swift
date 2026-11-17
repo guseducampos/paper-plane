@@ -1,3 +1,4 @@
+import EngineBytecode
 import EngineVM
 import SwiftUI
 
@@ -71,6 +72,14 @@ let optionSetAPI = -14
 
 func cappedLineLimit(_ limit: Int) -> Int {
     min(max(limit, 1), swiftUIMaximumLineLimit)
+}
+
+func safeSliderRange(_ range: ClosedRange<Double>, step: Double) -> ClosedRange<Double> {
+    isSafeSliderStep(lower: range.lowerBound, upper: range.upperBound, step: step) ? range : 0...1
+}
+
+func safeSliderStep(_ range: ClosedRange<Double>, step: Double) -> Double {
+    isSafeSliderStep(lower: range.lowerBound, upper: range.upperBound, step: step) ? step : 1
 }
 
 func cappedLineLimit(_ limits: ClosedRange<Int>) -> ClosedRange<Int> {
