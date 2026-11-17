@@ -16,7 +16,7 @@ struct CallArguments {
 }
 
 extension Resolver {
-    private func arguments(of node: FunctionCallExprSyntax) throws -> CallArguments {
+    func arguments(of node: FunctionCallExprSyntax) throws -> CallArguments {
         if let extra = node.additionalTrailingClosures.first {
             throw failure(.unsupportedSyntax, at: position(of: extra), item: "multiple trailing closures")
         }

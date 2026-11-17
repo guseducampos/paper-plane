@@ -1383,5 +1383,19 @@
     "steps": [
       0
     ]
+  },
+  {
+    "file": "view-modifier-holding-state.swift",
+    "steps": [
+      0,
+      1,
+      0,
+      3,
+      2,
+      3,
+      2,
+      0,
+      1
+    ]
   }
 ]

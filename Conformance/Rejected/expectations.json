@@ -6784,5 +6784,35 @@
     "code": "unsupportedSyntax",
     "line": 10,
     "swiftcAccepts": true
+  },
+  {
+    "file": "view-modifier-content-used-twice.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-modifier-content-inside-if.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-modifier-without-body.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "view-extension-with-a-property.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-extension-using-self-twice.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
   }
 ]

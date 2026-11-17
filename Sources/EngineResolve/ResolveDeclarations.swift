@@ -24,6 +24,7 @@ extension Resolver {
         rejectUnobservedClassesInViews()
         checkViewConformances()
         checkCustomStyleStructs()
+        checkViewModifierStructs()
         checkIdentifiableConformances()
         checkEnumConformances()
         checkEquatableConformances()
@@ -59,6 +60,9 @@ extension Resolver {
                 allStructs.append(structure)
                 if conformsToView {
                     viewStructs[ObjectIdentifier(structure)] = position(of: node)
+                }
+                if conformances.viewModifier {
+                    viewModifierStructs[ObjectIdentifier(structure)] = position(of: node)
                 }
                 if let style = conformances.style {
                     customStyleStructs[ObjectIdentifier(structure)] = style
@@ -441,6 +445,10 @@ extension Resolver {
             return
         }
         let name = extended.name.text
+        if name == "View", importsSwiftUI, structs[name] == nil {
+            declareViewExtension(node)
+            return
+        }
         let owner: TypeRef
         if let structure = structs[name] {
             owner = .structure(structure)
@@ -455,6 +463,54 @@ extension Resolver {
             return
         }
         declareExtensionMembers(node, owner: owner)
+    }
+
+    private func declareViewExtension(_ node: ExtensionDeclSyntax) {
+        let at = position(of: node)
+        if !node.modifiers.isEmpty || node.inheritanceClause != nil || node.genericWhereClause != nil || !node.attributes.isEmpty {
+            report(.unsupportedSyntax, at: at, item: "extension of View with modifiers, a conformance, a where clause or attributes", alternative: viewModifierAlternative)
+        }
+        for member in node.memberBlock.members {
+            guard let function = member.decl.as(FunctionDeclSyntax.self), !isStatic(function.modifiers),
+                  function.signature.returnClause.map({ text(of: $0.type) == "some View" }) == true else {
+                report(.unsupportedSyntax, at: position(of: member), item: "this member of an extension of View", alternative: "declare methods that return some View, as in func card() -> some View { modifier(Card()) }")
+                continue
+            }
+            declareViewExtensionMethod(function)
+        }
+    }
+
+    private func declareViewExtensionMethod(_ node: FunctionDeclSyntax) {
+        let at = position(of: node)
+        let function = FunctionDecl(name: node.name.text, position: at)
+        rejectUnsupportedModifiers(node.modifiers, allowing: [])
+        let isBuilder = isViewBuilderAttribute(node.attributes)
+        rejectFunctionFeatures(node, at: at, allowsViewBuilder: isBuilder)
+        declareAsyncEffects(node, of: function, owner: nil, at: at)
+        allFunctions.append(function)
+        let functionScope = Scope(parent: mainScope)
+        do {
+            try fillSignature(of: function, node.signature.parameterClause, nil, scope: functionScope, defersDefaults: true)
+            function.result = .view
+        } catch {
+            function.result = solver.freshPoison()
+        }
+        let selfVariable = Variable(name: "self", isMutable: false, type: .view, owner: function)
+        function.selfVariable = selfVariable
+        functionScope.variables["self"] = selfVariable
+        receivedViewVariables.append((selfVariable, "self in the View method \(function.name)"))
+        viewExtensionMethods[function.name, default: []].append(function)
+        guard let body = node.body else {
+            report(.unsupportedSyntax, at: at, item: "function without a body")
+            return
+        }
+        deferredBodies.append(DeferredBody { [unowned self] in
+            let outerSelf = viewExtensionSelf
+            viewExtensionSelf = selfVariable
+            defer { viewExtensionSelf = outerSelf }
+            viewHelpers.append(function)
+            resolveViewBody(of: function, statementsOf: body.statements, scope: functionScope, isBuilder: isBuilder)
+        })
     }
 
     private func declareExtensionMembers(_ node: ExtensionDeclSyntax, owner: TypeRef) {
@@ -1092,6 +1148,7 @@ extension Resolver {
     private func isViewHelper(_ annotation: TypeSyntax, owner: TypeRef?) -> Bool {
         guard text(of: annotation) == "some View", case .structure(let structure)? = owner else { return false }
         return viewStructs[ObjectIdentifier(structure)] != nil || customStyleStructs[ObjectIdentifier(structure)] != nil
+            || viewModifierStructs[ObjectIdentifier(structure)] != nil
     }
 
     func withFunctionContext(_ function: FunctionDecl, scope functionScope: Scope, _ body: () -> Void) {

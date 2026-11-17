@@ -172,6 +172,12 @@ final class Resolver {
     var setterNames: Set<String> = []
     var customStyleStructs: [ObjectIdentifier: CustomStyleKind] = [:]
     var customStylePositions: [ObjectIdentifier: Int32] = [:]
+    var viewModifierStructs: [ObjectIdentifier: Int32] = [:]
+    var viewBranchDepth = 0
+    var viewExtensionMethods: [String: [FunctionDecl]] = [:]
+    var viewExtensionSelf: Variable?
+    var receivedViewReads: [ObjectIdentifier: (count: Int, position: Int32, isInBranch: Bool)] = [:]
+    var receivedViewVariables: [(variable: Variable, owner: String)] = []
     var viewsCreatedInBuilders: [ObjectIdentifier: [StructDecl]] = [:]
     var styleConfigurations: [CustomStyleKind: StructDecl] = [:]
     var styleShortcuts: [CustomStyleKind: [String: StructDecl]] = [:]
@@ -318,6 +324,7 @@ final class Resolver {
         }
         rejectRecursiveViewHelpers()
         rejectStatefulViewsInButtonStyles()
+        checkReceivedViewReads()
         finishNavigation()
         finishListEditing()
         let taskInvoker = makeTaskInvoker()

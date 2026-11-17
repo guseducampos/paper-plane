@@ -38,6 +38,9 @@ extension Resolver {
             nextViewSite += 1
             return (Expr(.viewScope(site: nextViewSite, helper), type: .view, position: at), nil)
         }
+        if let received = receivedView(syntax) {
+            return (received, nil)
+        }
         guard let call = syntax.as(FunctionCallExprSyntax.self) else {
             throw failure(.unsupportedSyntax, at: at, item: "expression \(text(of: syntax)) in a view builder")
         }
@@ -51,6 +54,9 @@ extension Resolver {
             return (Expr(.view(api: colorViewAPI, arguments: [color]), type: .view, position: at), "Color")
         }
         let name = callee.baseName.text
+        if let implicit = try implicitSelfModifier(name, call, at: at) {
+            return implicit
+        }
         if lookup(name) == nil, globalFunctions[name] == nil, let structure = structNamed(name),
            viewStructs[ObjectIdentifier(structure)] != nil {
             try rejectGlobalShadowedByViewMember(name, at: at)
@@ -184,7 +190,18 @@ extension Resolver {
         if name == "environment", let object = environmentObjectArgument(call) {
             return (try environmentObjectScope(baseSyntax, object: object, at: at), nil)
         }
-        let base = try viewExpression(baseSyntax)
+        return try appliedModifier(name, base: try viewExpression(baseSyntax), call: call, at: at)
+    }
+
+    func appliedModifier(
+        _ name: String,
+        base: (expression: Expr, concreteType: String?),
+        call: FunctionCallExprSyntax,
+        at: Int32
+    ) throws -> (expression: Expr, concreteType: String?) {
+        if let extensionMethod = try viewExtensionCall(name, receiver: base.expression, call: call, at: at) {
+            return (extensionMethod, nil)
+        }
         if name == "onChange" {
             return (try changeObserver(receiver: base.expression, call: call, at: at), nil)
         }
@@ -255,6 +272,9 @@ extension Resolver {
         }
         if name == "keyboardType" || name == "textContentType", !isOwnMember {
             return (try textInputModifier(receiver: base.expression, call: call, name: name, at: at), nil)
+        }
+        if name == "modifier", !isOwnMember, let applied = try viewModifierApplication(receiver: base.expression, call: call, at: at) {
+            return (applied, nil)
         }
         if !isOwnMember, let styled = try customStyleModifier(name, receiver: base.expression, call: call, at: at) {
             return (styled, nil)

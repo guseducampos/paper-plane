@@ -141,7 +141,7 @@ extension Resolver {
         let at = position(of: node)
         let isBinding = text(of: node.attributes) == "@Binding"
         let wrapper = text(of: node.attributes)
-        guard viewStructs[ObjectIdentifier(structure)] != nil else {
+        guard viewStructs[ObjectIdentifier(structure)] != nil || viewModifierStructs[ObjectIdentifier(structure)] != nil else {
             report(.unsupportedSyntax, at: at, item: "\(wrapper) outside a view")
             return
         }

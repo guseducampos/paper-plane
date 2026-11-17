@@ -193,6 +193,8 @@ extension Resolver {
     }
 
     private func viewSwitch(_ syntax: SwitchExprSyntax) throws -> Expr {
+        viewBranchDepth += 1
+        defer { viewBranchDepth -= 1 }
         let at = position(of: syntax)
         let count = syntax.cases.count
         guard count > 0 else {
@@ -242,6 +244,8 @@ extension Resolver {
     }
 
     private func viewConditional(_ syntax: IfExprSyntax) throws -> Expr {
+        viewBranchDepth += 1
+        defer { viewBranchDepth -= 1 }
         let at = position(of: syntax)
         defer { viewDepth -= 1 }
         try enterNestedView(at: at)
@@ -331,6 +335,8 @@ extension Resolver {
     var shorthandElement: String { "$0" }
 
     func forEachView(_ call: FunctionCallExprSyntax, name: String = "ForEach", ignoring ignored: String? = nil, at: Int32) throws -> Expr {
+        viewBranchDepth += 1
+        defer { viewBranchDepth -= 1 }
         viewDepth += 1
         defer { viewDepth -= 1 }
         guard viewDepth <= maximumViewDepth else {
