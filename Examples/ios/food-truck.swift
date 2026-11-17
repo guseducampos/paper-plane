@@ -37,22 +37,13 @@ enum OrderStatus: String, CaseIterable {
     }
 }
 
-struct OrderItem: Hashable {
-    let donut: Donut
-    let count: Int
-}
-
 struct Order: Identifiable, Hashable {
     let id: Int
     let customer: String
-    let items: [OrderItem]
+    let items: [Donut: Int]
     var status: OrderStatus
 
-    var totalCount: Int { items.reduce(0) { $0 + $1.count } }
-
-    func count(of donut: Donut) -> Int {
-        items.filter { $0.donut == donut }.reduce(0) { $0 + $1.count }
-    }
+    var totalCount: Int { items.values.reduce(0, +) }
     var total: Double { Double(totalCount) * 2.5 }
 }
 
@@ -66,11 +57,11 @@ struct DailySales: Identifiable {
 @Observable
 final class TruckModel {
     var orders: [Order] = [
-        Order(id: 1041, customer: "Maya", items: [OrderItem(donut: .glazed, count: 3), OrderItem(donut: .sprinkles, count: 2)], status: .placed),
-        Order(id: 1042, customer: "Theo", items: [OrderItem(donut: .chocolate, count: 6)], status: .preparing),
-        Order(id: 1043, customer: "Priya", items: [OrderItem(donut: .maple, count: 2), OrderItem(donut: .lemon, count: 2), OrderItem(donut: .glazed, count: 1)], status: .ready),
-        Order(id: 1044, customer: "Sam", items: [OrderItem(donut: .sprinkles, count: 12)], status: .completed),
-        Order(id: 1045, customer: "Lena", items: [OrderItem(donut: .lemon, count: 4)], status: .completed),
+        Order(id: 1041, customer: "Maya", items: [.glazed: 3, .sprinkles: 2], status: .placed),
+        Order(id: 1042, customer: "Theo", items: [.chocolate: 6], status: .preparing),
+        Order(id: 1043, customer: "Priya", items: [.maple: 2, .lemon: 2, .glazed: 1], status: .ready),
+        Order(id: 1044, customer: "Sam", items: [.sprinkles: 12], status: .completed),
+        Order(id: 1045, customer: "Lena", items: [.lemon: 4], status: .completed),
     ]
 
     let weekSales: [DailySales] = [
@@ -85,7 +76,7 @@ final class TruckModel {
 
     var donutTotals: [(donut: Donut, count: Int)] {
         Donut.allCases.map { donut in
-            (donut: donut, count: orders.reduce(0) { $0 + $1.count(of: donut) })
+            (donut, orders.reduce(0) { $0 + ($1.items[donut] ?? 0) })
         }
         .sorted { $0.count > $1.count }
     }
@@ -94,7 +85,7 @@ final class TruckModel {
     var openOrders: Int { orders.filter { $0.status != .completed }.count }
 
     func advance(_ order: Order) {
-        guard let index = orders.firstIndex(where: { $0.id == order.id }) else { return }
+        guard let index = orders.firstIndex(of: order) else { return }
         let all = OrderStatus.allCases
         if let next = all.firstIndex(of: order.status).map({ $0 + 1 }), next < all.count {
             orders[index].status = all[next]
@@ -119,7 +110,7 @@ struct StatCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(Color.gray.opacity(0.12), in: .rect(cornerRadius: 16))
+        .background(.background.secondary, in: .rect(cornerRadius: 16))
     }
 }
 
@@ -139,25 +130,26 @@ struct DashboardView: View {
                             .font(.headline)
                         Chart(model.weekSales) { day in
                             BarMark(x: .value("Day", day.day), y: .value("Sales", day.sales))
-                                .foregroundStyle(Color.pink.gradient)
+                                .foregroundStyle(.pink.gradient)
                                 .cornerRadius(4)
                         }
                         .frame(height: 200)
                     }
                     .padding()
-                    .background(Color.gray.opacity(0.12), in: .rect(cornerRadius: 16))
+                    .background(.background.secondary, in: .rect(cornerRadius: 16))
                     VStack(alignment: .leading) {
                         Text("Top Donuts")
                             .font(.headline)
                         Chart(model.donutTotals, id: \.donut) { entry in
-                            BarMark(x: .value("Donut", entry.donut.rawValue), y: .value("Count", entry.count))
+                            SectorMark(angle: .value("Count", entry.count), innerRadius: .ratio(0.6), angularInset: 2)
                                 .foregroundStyle(entry.donut.color)
                                 .cornerRadius(4)
                         }
                         .frame(height: 200)
+                        .chartLegend(position: .bottom)
                     }
                     .padding()
-                    .background(Color.gray.opacity(0.12), in: .rect(cornerRadius: 16))
+                    .background(.background.secondary, in: .rect(cornerRadius: 16))
                 }
                 .padding()
             }
@@ -198,8 +190,8 @@ struct OrderDetailView: View {
         if let order = model.orders.first(where: { $0.id == orderID }) {
             List {
                 Section("Items") {
-                    ForEach(order.items, id: \.donut) { item in
-                        LabeledContent(item.donut.rawValue, value: "×\(item.count)")
+                    ForEach(order.items.sorted(by: { $0.key.rawValue < $1.key.rawValue }), id: \.key) { donut, count in
+                        LabeledContent(donut.rawValue, value: "×\(count)")
                     }
                 }
                 Section {

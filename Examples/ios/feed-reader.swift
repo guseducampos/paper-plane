@@ -61,17 +61,14 @@ final class Library {
     }
 
     func articles(for source: Source) -> [Article] {
-        var filtered: [Article] = []
+        let filtered: [Article]
         switch source {
-        case .smart(let smart):
-            switch smart {
-            case .today:
-                filtered = articles.filter { Calendar.current.isDateInToday($0.published) }
-            case .unread:
-                filtered = articles.filter { !$0.isRead }
-            case .starred:
-                filtered = articles.filter(\.isStarred)
-            }
+        case .smart(.today):
+            filtered = articles.filter { Calendar.current.isDateInToday($0.published) }
+        case .smart(.unread):
+            filtered = articles.filter { !$0.isRead }
+        case .smart(.starred):
+            filtered = articles.filter(\.isStarred)
         case .feed(let feed):
             filtered = articles.filter { $0.feedID == feed.id }
         }
@@ -86,19 +83,9 @@ final class Library {
         feeds.first { $0.id == article.feedID }
     }
 
-    func toggleRead(_ article: Article) {
+    func update(_ article: Article, _ change: (inout Article) -> Void) {
         guard let index = articles.firstIndex(where: { $0.id == article.id }) else { return }
-        articles[index].isRead.toggle()
-    }
-
-    func toggleStar(_ article: Article) {
-        guard let index = articles.firstIndex(where: { $0.id == article.id }) else { return }
-        articles[index].isStarred.toggle()
-    }
-
-    func markRead(_ article: Article) {
-        guard let index = articles.firstIndex(where: { $0.id == article.id }) else { return }
-        articles[index].isRead = true
+        change(&articles[index])
     }
 
     func article(withID id: UUID) -> Article? {
@@ -161,6 +148,7 @@ struct ArticleView: View {
                     Divider()
                     Text(article.body)
                         .font(.body)
+                        .textSelection(.enabled)
                 }
                 .padding()
             }
@@ -168,20 +156,20 @@ struct ArticleView: View {
             .toolbar {
                 ToolbarItemGroup(placement: .bottomBar) {
                     Button {
-                        library.toggleRead(article)
+                        library.update(article) { $0.isRead.toggle() }
                     } label: {
                         Image(systemName: article.isRead ? "circle" : "circle.inset.filled")
                     }
                     Spacer()
                     Button {
-                        library.toggleStar(article)
+                        library.update(article) { $0.isStarred.toggle() }
                     } label: {
                         Image(systemName: article.isStarred ? "star.fill" : "star")
                     }
                 }
             }
             .onAppear {
-                library.markRead(article)
+                library.update(article) { $0.isRead = true }
             }
         } else {
             ContentUnavailableView("Article Missing", systemImage: "doc.questionmark")
@@ -202,7 +190,7 @@ struct ArticleListView: View {
             }
             .swipeActions(edge: .leading) {
                 Button {
-                    library.toggleRead(article)
+                    library.update(article) { $0.isRead.toggle() }
                 } label: {
                     Label(article.isRead ? "Unread" : "Read", systemImage: "circle.inset.filled")
                 }
@@ -210,7 +198,7 @@ struct ArticleListView: View {
             }
             .swipeActions(edge: .trailing) {
                 Button {
-                    library.toggleStar(article)
+                    library.update(article) { $0.isStarred.toggle() }
                 } label: {
                     Label("Star", systemImage: "star")
                 }
