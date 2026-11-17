@@ -163,7 +163,7 @@ The engine builds for the iOS simulator and runs programs in `DUIHost` (round 14
 
 ## Round 16 review findings still open
 
-- Findings 4, 6 and 8, and part of 7: a single-element labeled tuple and duplicate tuple labels in a type are accepted where `swiftc` rejects them; the VM applies `scheme` before `host` whatever order the program wrote, which may encode a non-ASCII host differently; `ContentUnavailableSearch` is a hand-written bridge with no stated reason, `contentUnavailableSearchAPI` is defined twice and the scheme check exists in two places; no diagnostic tests yet for `textSelection`, `@SceneStorage`, `.height`, `.custom` and `presentationDetents(_:selection:)`, and the `.fraction` test asserts no code. `presentationDetents([])` draws a large sheet in both builds (compared in the simulator); duplicate detents differ from `swiftc` only as every medium-detent sheet does.
+- Findings 4, 6 and 8 (1, 2, 3, 5 and 7 were done in round 17): a single-element labeled tuple and duplicate tuple labels in a type are accepted where `swiftc` rejects them; the VM applies `scheme` before `host` whatever order the program wrote, which may encode a non-ASCII host differently; `ContentUnavailableSearch` is a hand-written bridge with no stated reason, `contentUnavailableSearchAPI` is defined twice and the scheme check exists in two places. `presentationDetents([])` draws a large sheet in both builds (compared in the simulator); duplicate detents differ from `swiftc` only as every medium-detent sheet does.
 
 ## Round 15 review findings still open
 
