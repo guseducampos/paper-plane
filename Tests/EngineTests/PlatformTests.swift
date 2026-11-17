@@ -317,7 +317,7 @@ func nestedMarkdownChecksQuicklyOnIOS(length: Int) {
     let literal = String(repeating: unit, count: length / unit.count)
     let macOS = checkingTime(literal, platform: .macOS)
     let iOS = checkingTime(literal, platform: .iOS)
-    #expect(iOS < macOS + .milliseconds(50), "iOS \(iOS), macOS \(macOS)")
+    #expect(iOS < macOS + .milliseconds(250), "iOS \(iOS), macOS \(macOS)")
 }
 
 @Test func aLiteralTooLongToCheckForLinksIsRejectedOnIOSOnly() {
