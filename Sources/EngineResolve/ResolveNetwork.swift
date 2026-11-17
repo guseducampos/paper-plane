@@ -84,6 +84,7 @@ extension Resolver {
             members[ObjectIdentifier(structure)] = NominalMembers()
         }
         members[ObjectIdentifier(made.errorCode)] = NominalMembers()
+        equatableDeclarations[ObjectIdentifier(made.url)] = EquatableDeclaration(position: 0, requiresHashable: true)
         nestedTypes[ObjectIdentifier(made.error), default: [:]]["Code"] = .enumeration(made.errorCode)
         foundationNetwork = made
         registerErrorType(.structure(made.error))

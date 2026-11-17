@@ -32,7 +32,18 @@ extension Resolver {
     }
 
     func isHierarchicalStyle(_ syntax: ExprSyntax) -> Bool {
-        hierarchicalStyleRoot(syntax) != nil
+        hierarchicalStyleRoot(syntax) != nil || styleOpacityParts(syntax) != nil
+    }
+
+    private func styleOpacityParts(_ syntax: ExprSyntax) -> (base: ExprSyntax, amount: ExprSyntax)? {
+        guard importsSwiftUI, let call = syntax.as(FunctionCallExprSyntax.self), let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+              member.declName.baseName.text == "opacity", member.declName.argumentNames == nil, let base = member.base,
+              call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
+              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
+        if hierarchicalStyleRoot(base) != nil { return (base, argument.expression) }
+        guard let root = base.as(MemberAccessExprSyntax.self), root.base == nil, root.declName.argumentNames == nil,
+              let type = swiftUIShapeStyleTypes[root.declName.baseName.text], type != "Color" else { return nil }
+        return (base, argument.expression)
     }
 
     private func hierarchicalStyleRoot(_ syntax: ExprSyntax) -> (root: MemberAccessExprSyntax, level: Int)? {
@@ -74,6 +85,16 @@ extension Resolver {
 
     func styleExpressionNode(_ syntax: ExprSyntax) throws -> Expr {
         let at = position(of: syntax)
+        if let parts = styleOpacityParts(syntax) {
+            let root = hierarchicalStyleRoot(parts.base) != nil
+                ? try styleExpressionNode(parts.base)
+                : try valueExpressionNode(parts.base, type: shapeStyleType, root: .any)
+            if let member = parts.base.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "foreground" {
+                try rejectForegroundLevel(member, at: at)
+            }
+            let amount = try coerce(try expression(parts.amount, expected: .double), to: .double, syntax: parts.amount)
+            return Expr(.view(api: styleOpacityAPI, arguments: [root, amount]), type: .view, position: at)
+        }
         if let hierarchical = hierarchicalStyleRoot(syntax) {
             try rejectForegroundLevel(hierarchical.root, at: at)
             let root = try valueExpressionNode(ExprSyntax(hierarchical.root), type: shapeStyleType, root: .any)
@@ -116,6 +137,7 @@ extension Resolver {
 
 private let colorGradientAPI = -13
 let hierarchicalStyleAPI = -51
+let styleOpacityAPI = -57
 private let hierarchicalLevels = ["secondary", "tertiary", "quaternary", "quinary"]
 
 private let styleFunctionOwners: [String: String] = Dictionary(

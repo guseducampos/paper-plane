@@ -15,6 +15,7 @@ indirect enum DecodingShape: Sendable {
     case string
     case date
     case uuid
+    case url
     case optional(DecodingShape)
     case array(DecodingShape)
     case dictionary(DecodingShape)
@@ -103,6 +104,8 @@ private struct SchemaValue: Decodable {
             return .raw(Int(Int64(bitPattern: seconds.bitPattern)))
         case .uuid:
             return .text(try decoder.singleValueContainer().decode(UUID.self).uuidString)
+        case .url:
+            return .text(try decoder.singleValueContainer().decode(URL.self).absoluteString)
         case .optional(let wrapped):
             let container = try decoder.singleValueContainer()
             if container.decodeNil() { return .absent }
@@ -221,6 +224,7 @@ private func parseShape(_ text: Substring) -> DecodingShape? {
     case "s": return .string
     case "t": return .date
     case "u": return .uuid
+    case "r": return .url
     case "o": return parseShape(rest).map { .optional($0) }
     case "a": return parseShape(rest).map { .array($0) }
     case "m": return parseShape(rest).map { .dictionary($0) }

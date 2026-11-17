@@ -934,6 +934,11 @@ private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinc
     "TextField(\"a\", text: $s, axis: .vertical).lineLimit(1_000_000_000)",
     "TextField(\"a\", text: $s, axis: .vertical).lineLimit(-1_000_000_000)",
     "Slider(value: $v, in: -1e9...1e9)",
+    "Text(\"a\").background(.quaternary.opacity(1_000_000_000))",
+    "Text(\"a\").background(.tint.opacity(-1_000_000_000))",
+    "Text(\"a\").foregroundStyle(.secondary.opacity(0))",
+    "Circle().fill(.background.secondary.opacity(1_000_000_000))",
+    "Text(\"a\").labelStyle(.iconOnly).buttonStyle(.bordered)",
     "Stepper(\"s\", value: $n, in: 1_000_000_000...1_000_000_000, step: 1_000_000_000)",
 ] + nestedPickers + extremePresentations + extremeSplitViews + nestedForms
 

@@ -140,6 +140,8 @@ private struct TapeReader {
                 Expr(.structInit(pair, [text(), value(valueType)]), type: pairType, position: at)
             }
             return relabeled(entries, as: type)
+        case .structure(let structure) where structure === resolver.network.url:
+            return Expr(.structInit(structure, [text()]), type: type, position: at)
         case .structure(let structure):
             guard let function = resolver.decodeFunctions[ObjectIdentifier(structure)] else { return integer(0) }
             return Expr(.call(function, []), type: type, position: at)
@@ -449,6 +451,8 @@ extension Resolver {
             case .sequence(.dictionary, let pairType):
                 guard case .structure(let pair) = solver.shallow(pairType), pair.fields.count == 2, solver.shallow(pair.fields[0].type) == .string else { return nil }
                 return reference(pair.fields[1].type).map { "m" + $0 }
+            case .structure(let structure) where structure === network.url:
+                return "r"
             case .structure(let structure):
                 let identity = ObjectIdentifier(structure)
                 if let index = nominals[identity] { return "n\(index)" }

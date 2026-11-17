@@ -16,11 +16,19 @@ extension ViewNode {
 func specialStyle(_ node: ViewNode, _ tokens: RenderContext) -> AnyShapeStyle? {
     if let color = specialColor(node, tokens) { return AnyShapeStyle(color) }
     if node.api == hierarchicalStyleAPI { return hierarchicalStyle(node, tokens) }
+    if node.api == styleOpacityAPI { return styleOpacity(node, tokens) }
     guard node.api == colorGradientAPI, let color = valueArgument_Color(node.argumentValue(0), tokens) else { return nil }
     return AnyShapeStyle(color.gradient)
 }
 
 let hierarchicalStyleAPI = -51
+let styleOpacityAPI = -57
+
+@MainActor
+private func styleOpacity(_ node: ViewNode, _ tokens: RenderContext) -> AnyShapeStyle? {
+    guard let root = valueArgument_AnyShapeStyleValue(node.argumentValue(0), tokens), let amount = node.double(1) else { return nil }
+    return AnyShapeStyle(root.opacity(amount))
+}
 
 @MainActor
 private func hierarchicalStyle(_ node: ViewNode, _ tokens: RenderContext) -> AnyShapeStyle? {
