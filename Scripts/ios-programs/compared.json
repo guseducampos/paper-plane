@@ -266,5 +266,128 @@
   {
     "file": "Conformance/Rendered/line-limits-with-ranges-and-reserved-space.swift",
     "steps": []
+  },
+  {
+    "file": "Conformance/iOS/Apps/timeline.swift",
+    "steps": [
+      2,
+      {
+        "element": "Home"
+      },
+      {
+        "element": "Compose"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Apps/hacker-news.swift",
+    "steps": [
+      {
+        "element": "Ask"
+      },
+      3
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Apps/feed-reader.swift",
+    "steps": [
+      {
+        "element": "All Unread"
+      },
+      3
+    ]
+  },
+  {
+    "file": "Examples/ios/landmarks.swift",
+    "steps": [
+      {
+        "element": "List"
+      },
+      {
+        "element": "Granite Peak"
+      },
+      {
+        "element": "Toggle Favorite"
+      }
+    ]
+  },
+  {
+    "file": "Examples/ios/scrums.swift",
+    "steps": [
+      1,
+      {
+        "element": "Edit"
+      },
+      {
+        "type": 0,
+        "text": "Design Review"
+      },
+      {
+        "element": "Done"
+      }
+    ]
+  },
+  {
+    "file": "Examples/ios/food-truck.swift",
+    "steps": [
+      {
+        "element": "Orders"
+      },
+      0,
+      {
+        "element": "Advance Status"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Apps/weather.swift",
+    "steps": [
+      {
+        "element": "°F"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Apps/reminders.swift",
+    "steps": [
+      0,
+      {
+        "type": 0,
+        "text": "Lemons"
+      },
+      {
+        "submit": 0
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Apps/repo-browser.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "swift"
+      },
+      {
+        "submit": 0
+      },
+      0
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Apps/expenses.swift",
+    "steps": [
+      {
+        "element": "Expenses"
+      },
+      1
+    ]
+  },
+  {
+    "file": "Conformance/Rendered/chart-horizontal-bars-by-category.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/iOS/Rendered/chart-horizontal-bars-styled.swift",
+    "steps": []
   }
 ]
