@@ -14,7 +14,7 @@ Scripts/ios-programs/presentations-open.swift
 Conformance/Rendered/form-with-sections-and-groups.swift
 Conformance/Interactive/screen-settings-form.swift
 Conformance/Rendered/chart-lines-by-series.swift
-Conformance/Rendered/chart-areas-points-and-ranges.swift
+Conformance/Rendered/chart-sector-marks.swift
 Conformance/Rendered/Dates/calendar-strip-from-a-fixed-day.swift
 Conformance/Interactive/tasks-write-state-after-short-sleeps.swift
 Conformance/Interactive/observable-task-loads-into-a-store.swift

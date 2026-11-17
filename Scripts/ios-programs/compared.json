@@ -389,5 +389,13 @@
   {
     "file": "Scripts/ios-programs/extreme/sheet-with-no-detents.swift",
     "steps": []
+  },
+  {
+    "file": "Examples/ios/timeline.swift",
+    "steps": []
+  },
+  {
+    "file": "Examples/ios/reminders.swift",
+    "steps": []
   }
 ]

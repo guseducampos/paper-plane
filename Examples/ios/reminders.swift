@@ -67,7 +67,7 @@ final class RemindersStore {
     func count(for smart: SmartList) -> Int {
         let open = allReminders.filter { !$0.isCompleted }
         switch smart {
-        case .today: return open.filter { $0.dueDate.map { Calendar.current.isDateInToday($0) } ?? false }.count
+        case .today: return open.filter { $0.dueDate.map(Calendar.current.isDateInToday) ?? false }.count
         case .scheduled: return open.filter { $0.dueDate != nil }.count
         case .all: return open.count
         case .flagged: return open.filter(\.isFlagged).count

@@ -150,7 +150,7 @@ struct LandmarkList: View {
     var body: some View {
         NavigationStack {
             List {
-                Toggle(isOn: $showFavoritesOnly) {
+                Toggle(isOn: $showFavoritesOnly.animation()) {
                     Text("Favorites only")
                 }
                 ForEach(filteredLandmarks) { landmark in

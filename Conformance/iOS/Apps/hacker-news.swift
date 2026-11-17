@@ -148,10 +148,10 @@ struct StoryDetailView: View {
                     Text("\(story.points ?? 0) points by \(story.author)")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                    if let host = story.host {
-                        Label(host, systemImage: "safari")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                    if let url = story.url.flatMap(URL.init(string:)) {
+                        Link(destination: url) {
+                            Label("Open Article", systemImage: "safari")
+                        }
                     }
                 }
             }

@@ -1,0 +1,51 @@
+== expenses.swift
+expenses.swift:87:44: unsupportedType: TextField value $amount of type Binding<Double?> (write TextField("Amount", value: $amount, format: .number) with an Int or Double binding)
+expenses.swift:176:20: unsupportedMember: style .grouped (use one of .automatic, .columns)
+== feed-reader.swift
+feed-reader.swift:37:14: unsupportedType: expression pattern on SidebarItem?
+feed-reader.swift:43:5: missingReturn: missing return in function
+feed-reader.swift:45:48: unsupportedSyntax: type attribute inout Article
+feed-reader.swift:46:32: unsupportedMember: Array.indices
+feed-reader.swift:146:17: unsupportedMember: view modifier textSelection (leave it out; selected text offers Search Web, Share and Look Up, which would hand the program's text to other apps and open URLs)
+feed-reader.swift:184:17: unsupportedMember: view ContentUnavailableView, which the engine leaves out on macOS (show a VStack with an Image(systemName:) and a Text)
+== food-truck.swift
+food-truck.swift:56:25: ambiguous: cannot infer the type of map result
+food-truck.swift:59:24: unknownName: donuts
+food-truck.swift:76:13: unsupportedType: tuple expression (donut, orders.filter { $0.donut == donut }.reduce(0) { $0 + $1.quantity }) (label every element, as in (name: String, total: Double), or declare a struct)
+food-truck.swift:78:22: ambiguous: cannot infer the type of the base of .count
+food-truck.swift:82:34: unsupportedType: firstIndex(of:) on [Order]: comparing Color values
+food-truck.swift:105:22: ambiguous: implicit member .background needs a contextual type
+food-truck.swift:123:47: ambiguous: implicit member .pink needs a contextual type
+food-truck.swift:185:20: unsupportedMember: style .grouped (use one of .automatic, .columns)
+== hacker-news.swift
+hacker-news.swift:1:1: unknownName: T
+hacker-news.swift:26:1: unsupportedSyntax: generic type declaration
+hacker-news.swift:29:17: unknownName: Value
+hacker-news.swift:36:18: unsupportedType: type LoadState<[Story]>
+hacker-news.swift:46:43: wrongArguments: no overload of item accepts these arguments
+hacker-news.swift:56:5: unsupportedSyntax: generic function
+hacker-news.swift:56:37: unsupportedType: type T.Type
+hacker-news.swift:57:55: unknownName: id
+hacker-news.swift:133:52: wrongArguments: no overload of item accepts these arguments
+== landmarks.swift
+landmarks.swift:141:21: unsupportedSyntax: NavigationLink in a NavigationSplitView column without a NavigationStack (select rows with List(items, selection: $selected) and NavigationLink(value:) of the selection's type, show the selection in detail:, or put a NavigationStack inside the column)
+== reminders.swift
+reminders.swift:95:20: unsupportedMember: style .grouped (use one of .automatic, .columns)
+reminders.swift:118:24: unsupportedMember: Array.indices
+reminders.swift:143:17: unsupportedMember: view ContentUnavailableView, which the engine leaves out on macOS (show a VStack with an Image(systemName:) and a Text)
+== repo-browser.swift
+repo-browser.swift:78:14: unsupportedType: expression pattern on String?
+repo-browser.swift:103:17: unsupportedType: view AsyncImage, which the engine does not support yet (show Image(systemName:), because loading from the network needs a host capability)
+repo-browser.swift:140:21: unsupportedMember: value .quaternary here (write Color.quaternary)
+repo-browser.swift:187:21: unsupportedMember: view ContentUnavailableView, which the engine leaves out on macOS (show a VStack with an Image(systemName:) and a Text)
+== scrums.swift
+scrums.swift:82:33: unsupportedMember: style .trailingIcon (use one of .automatic, .iconOnly, .titleAndIcon, .titleOnly)
+scrums.swift:91:32: unsupportedSyntax: conformance to LabelStyle (use View, Identifiable, Equatable, Hashable, CaseIterable, Error, LocalizedError, or a String or Int raw type)
+scrums.swift:92:34: unknownName: Configuration
+scrums.swift:93:9: unsupportedSyntax: view HStack outside a view builder (write it inside var body)
+scrums.swift:100:11: unknownName: LabelStyle
+scrums.swift:113:21: unsupportedMember: Slider with arguments (value:in:step:{ }) (use the labels of one of (value:in:label:minimumValueLabel:maximumValueLabel:onEditingChanged:), (value:in:label:onEditingChanged:), (value:in:onEditingChanged:), (value:in:onEditingChanged:label:))
+scrums.swift:276:17: unsupportedMember: view modifier accessibilityLabel
+== timeline.swift
+== weather.swift
+weather.swift:69:48: warning: networkNotAllowed: https://api.open-meteo.com/v1/forecast noNetworkGranted (allow it with --allow-host api.open-meteo.com, or change the URL)

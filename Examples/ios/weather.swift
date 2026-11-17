@@ -273,6 +273,7 @@ struct ContentView: View {
                     .pickerStyle(.segmented)
                 }
             }
+            .toolbarBackground(.hidden, for: .navigationBar)
             .task(id: "\(model.selectedCity.name)-\(model.unit.rawValue)") {
                 await model.load()
             }

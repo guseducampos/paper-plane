@@ -172,8 +172,8 @@ check_sample_and_examples() {
     deadline 900 swift build --package-path "$REPO_ROOT" -c release --product dui >&2
     while IFS= read -r file; do check_for_ios "$file" "$(flat_name "$file")" || true; done < "$SAMPLE_LIST"
     while IFS= read -r file; do check_rejected_for_ios "$file"; done < "$MACOS_ONLY_LIST"
-    for file in "$REPO_ROOT"/Examples/*.swift; do
-        check_for_ios "Examples/$(basename "$file")" "example-$(basename "$file")" || true
+    for file in "$REPO_ROOT"/Examples/ios/*.swift; do
+        check_for_ios "Examples/ios/$(basename "$file")" "example-$(basename "$file")" || true
     done
 }
 
@@ -182,8 +182,8 @@ show_sample_and_examples() {
     while IFS= read -r file; do
         show_program "$data" "$file" "$SCREENSHOTS/$(flat_name "$file" | sed 's/\.swift$/.png/')"
     done < "$SAMPLE_LIST"
-    for file in "$REPO_ROOT"/Examples/*.swift; do
-        show_program "$data" "Examples/$(basename "$file")" "$EXAMPLE_SCREENSHOTS/$(basename "$file" .swift).png"
+    for file in "$REPO_ROOT"/Examples/ios/*.swift; do
+        show_program "$data" "Examples/ios/$(basename "$file")" "$SCREENSHOTS/example-$(basename "$file" .swift).png"
     done
 }
 
