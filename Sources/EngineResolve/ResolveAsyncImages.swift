@@ -32,6 +32,9 @@ extension Resolver {
     }
 
     func asyncImage(_ call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
+        if loadedImageScopeDepth > 0 {
+            throw failure(.unsupportedSyntax, at: at, item: "AsyncImage inside the content of another AsyncImage", alternative: "put the second AsyncImage beside the first, or in a child view struct")
+        }
         var arguments = Array(call.arguments)
         guard let first = arguments.first, first.label?.text == "url" else {
             throw failure(.unsupportedMember, at: at, item: "AsyncImage arguments", alternative: asyncImageAlternative)
@@ -111,6 +114,8 @@ extension Resolver {
             }
             name = if case .identifier(let text) = parameter.tokenKind { text } else { "_" }
         }
+        loadedImageScopeDepth += 1
+        defer { loadedImageScopeDepth -= 1 }
         return try withScope {
             if closure.signature == nil { scope.shorthandClosure = closure.id }
             if name != "_" {
@@ -213,7 +218,10 @@ extension Resolver {
     }
 
     private func phaseViews(_ switchCase: SwitchCaseSyntax, image: String?) throws -> [Expr] {
-        try withScope {
+        let holdsImage = image != nil
+        if holdsImage { loadedImageScopeDepth += 1 }
+        defer { if holdsImage { loadedImageScopeDepth -= 1 } }
+        return try withScope {
             if let image {
                 let variable = Variable(name: image, isMutable: false, type: .structure(loadedImageType), owner: currentFunction)
                 loadedImageVariables.insert(ObjectIdentifier(variable))
@@ -222,4 +230,11 @@ extension Resolver {
             return try viewBuilderChildren(switchCase.statements)
         }
     }
+
+    func rejectModifierOutsideLoadedImageScope(_ name: String, at: Int32) throws {
+        guard loadedImageScopeDepth > 0, modifiersDrawnOutsideTheirView.contains(name) else { return }
+        throw failure(.unsupportedSyntax, at: at, item: "view modifier \(name) inside an AsyncImage's content, whose views are drawn outside it", alternative: "apply \(name) outside the AsyncImage")
+    }
 }
+
+private let modifiersDrawnOutsideTheirView = presentationModifierNames.union(["toolbar", "navigationDestination", "searchable", "inspector"])

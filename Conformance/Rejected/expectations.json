@@ -6772,5 +6772,17 @@
     "code": "unsupportedType",
     "line": 8,
     "swiftcAccepts": true
+  },
+  {
+    "file": "async-image-inside-async-image-content.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "async-image-content-presenting-a-sheet.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": true
   }
 ]

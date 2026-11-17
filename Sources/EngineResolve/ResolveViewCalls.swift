@@ -242,6 +242,9 @@ extension Resolver {
         let isOwnMember = base.concreteType
             .flatMap { $0.hasPrefix(childViewTypePrefix) ? structNamed(String($0.dropFirst(childViewTypePrefix.count))) : nil }
             .map { hasMember(name, on: .structure($0)) } == true
+        if !isOwnMember {
+            try rejectModifierOutsideLoadedImageScope(name, at: at)
+        }
         if presentationModifierNames.contains(name), !isOwnMember {
             return (try presentationWithComputedBinding(call, at: at) {
                 try presentationModifier(receiver: base.expression, call: call, name: name, at: at)
