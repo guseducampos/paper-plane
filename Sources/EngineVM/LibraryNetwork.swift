@@ -8,6 +8,14 @@ public struct NetworkRequestRecord: Sendable, Equatable {
     public let headers: [(name: String, value: String)]
     public let body: Data?
 
+    public init(id: Int, url: String, method: String, headers: [(name: String, value: String)], body: Data?) {
+        self.id = id
+        self.url = url
+        self.method = method
+        self.headers = headers
+        self.body = body
+    }
+
     public static func == (left: NetworkRequestRecord, right: NetworkRequestRecord) -> Bool {
         left.id == right.id && left.url == right.url && left.method == right.method && left.body == right.body
             && left.headers.map(\.name) == right.headers.map(\.name) && left.headers.map(\.value) == right.headers.map(\.value)

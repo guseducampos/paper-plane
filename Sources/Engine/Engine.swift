@@ -281,7 +281,9 @@ public final class ProgramSession {
     public var networkRefusals: [NetworkRefusal] { ledger.refusals }
     public var refusedRequestCount: Int { ledger.refusedCount }
     private var ledger = NetworkLedger()
-    private let networkAccess: NetworkAccess
+    let networkAccess: NetworkAccess
+    private var imageLoadsInFlight = 0
+    private var imageSlotWaiters: [CheckedContinuation<Void, Never>] = []
     private var defaultTransport: URLSessionTransport?
     private var requestsInFlight: [Int: (id: Int, cancellation: any NetworkCancellable)] = [:]
     private var waitingRequests: [(task: Int, request: NetworkRequestRecord)] = []
@@ -606,6 +608,41 @@ public final class ProgramSession {
         send(request, for: task)
     }
 
+    var isSessionClosed: Bool { isClosed }
+
+    @MainActor
+    func admitImageRequest(_ record: NetworkRequestRecord) -> NetworkRefusal? {
+        ledger.admit(record, policy: networkAccess.policy)
+    }
+
+    @MainActor
+    func imageTransport() -> (any NetworkTransport)? {
+        networkAccess.transport ?? sessionTransport()
+    }
+
+    @MainActor
+    func recordRefusal(_ url: String, _ reason: NetworkRefusalReason) {
+        refuse(url, reason)
+    }
+
+    @MainActor
+    func waitForImageSlot() async {
+        if imageLoadsInFlight < networkAccess.policy.limits.maximumConcurrentRequests || isClosed {
+            imageLoadsInFlight += 1
+            return
+        }
+        await withCheckedContinuation { imageSlotWaiters.append($0) }
+    }
+
+    @MainActor
+    func finishImageSlot() {
+        if imageSlotWaiters.isEmpty {
+            imageLoadsInFlight -= 1
+        } else {
+            imageSlotWaiters.removeFirst().resume()
+        }
+    }
+
     @MainActor
     private func refuse(_ url: String, _ reason: NetworkRefusalReason) {
         let refusal = ledger.refuse(url, reason, policy: networkAccess.policy)
@@ -684,6 +721,10 @@ public final class ProgramSession {
         }
         requestsInFlight = [:]
         waitingRequests = []
+        let waiters = imageSlotWaiters
+        imageSlotWaiters = []
+        imageLoadsInFlight += waiters.count
+        waiters.forEach { $0.resume() }
         defaultTransport?.invalidate()
         defaultTransport = nil
     }
