@@ -23,6 +23,7 @@ final class TypeSolver {
     var optionalPromotions = 0
     var structuralPairs: Set<ObjectIdentifier> = []
     var keyValuePairs: Set<ObjectIdentifier> = []
+    let inoutMarker = StructDecl(name: "inout")
     private var pairUnificationDepth = 0
     private var occursDepth = 0
 
@@ -204,6 +205,11 @@ final class TypeSolver {
         return "[\(describe(declaration.fields[0].type)): \(describe(declaration.fields[1].type))]"
     }
 
+    func isInoutMarker(_ type: TypeRef) -> Bool {
+        if case .structure(let declaration) = shallow(type) { return declaration === inoutMarker }
+        return false
+    }
+
     func describe(_ type: TypeRef) -> String {
         switch shallow(type) {
         case .int: "Int"
@@ -229,6 +235,8 @@ final class TypeSolver {
         case .stateBox(let value): "Binding<\(describe(value))>"
         case .array(let element): "[\(describe(element))]"
         case .optional(let wrapped): "\(describe(wrapped))?"
+        case .function(let parameters, _) where parameters.count == 2 && isInoutMarker(parameters[1]):
+            "(inout \(describe(parameters[0]))) -> Void"
         case .function(let parameters, let result):
             "(\(parameters.map(describe).joined(separator: ", "))) -> \(describe(result))"
         case .structure(let declaration) where keyValuePairs.contains(ObjectIdentifier(declaration)) && declaration.fields.count == 2:

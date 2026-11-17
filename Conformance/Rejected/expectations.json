@@ -6628,5 +6628,35 @@
     "code": "ambiguous",
     "line": 6,
     "swiftcAccepts": false
+  },
+  {
+    "file": "inout-function-type-with-two-parameters.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "inout-function-type-returning-a-value.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "inout-closure-parameter-captured-by-a-closure.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "inout-closure-called-without-ampersand.swift",
+    "code": "wrongArguments",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "inout-closure-parameter-with-a-written-type.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
   }
 ]

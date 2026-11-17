@@ -260,7 +260,7 @@ extension Resolver {
         let defaultValue: Expr
     }
 
-    private func checkExclusiveAccess(_ rewritten: DictionaryElementPlace, in expressions: [Expr], at: Int32) throws {
+    func checkExclusiveAccess(_ rewritten: DictionaryElementPlace, in expressions: [Expr], at: Int32) throws {
         guard let root = rewritten.root else { return }
         var allowed: Set<ObjectIdentifier> = []
         collectReads(of: root, in: rewritten.place, into: &allowed)
@@ -596,7 +596,7 @@ extension Resolver {
 }
 
 extension Resolver {
-    fileprivate func accumulatorCapture(_ name: String, in closure: ClosureExprSyntax) -> Syntax? {
+    func accumulatorCapture(_ name: String, in closure: ClosureExprSyntax) -> Syntax? {
         guard name != "_", !name.hasPrefix("$") else { return nil }
         let finder = AccumulatorCaptureFinder(name: name)
         finder.walk(closure.statements)

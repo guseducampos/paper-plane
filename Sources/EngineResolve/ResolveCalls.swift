@@ -611,6 +611,9 @@ extension Resolver {
             if solver.isPoisoned(callee.type) { throw ResolveAbort() }
             throw failure(.typeMismatch, at: at, item: "cannot call a value of type \(solver.describe(callee.type))")
         }
+        if let inoutValue = inoutValueType(parameters: parameters, result: result) {
+            return try inoutClosureCall(callee, value: inoutValue, callArguments, at: at)
+        }
         guard parameters.count == callArguments.items.count else {
             throw failure(.wrongArguments, at: at, item: "expected \(parameters.count) arguments")
         }
@@ -751,7 +754,13 @@ extension Resolver {
         }
 
         let closureScope = Scope(parent: scope)
-        try fillClosureSignature(node, of: function, expectedParameters, scope: closureScope)
+        let inoutValue = expectedParameters.flatMap { parameters in expectedResult.flatMap { inoutValueType(parameters: parameters, result: $0) } }
+        if let inoutValue {
+            expectedParameters = [inoutValue]
+            expectedResult = .void
+            try rejectInoutCaptures(in: node)
+        }
+        try fillClosureSignature(node, of: function, expectedParameters, scope: closureScope, mutableParameters: inoutValue != nil)
         if let annotation = node.signature?.returnClause?.type {
             function.result = try resolveType(annotation)
             if let expectedResult, !solver.unify(function.result, expectedResult) {
@@ -786,6 +795,9 @@ extension Resolver {
             deferredChecks = outerChecks
         }
         function.body = closureBody(node, function: function)
+        if let inoutValue {
+            finishInoutClosure(function, value: inoutValue, at: at)
+        }
         for parameter in function.parameters {
             deferredChecks.append(.inferred(parameter.variable.type, item: "closure parameter", position: at))
         }
@@ -873,7 +885,8 @@ extension Resolver {
         _ node: ClosureExprSyntax,
         of function: FunctionDecl,
         _ expected: [TypeRef]?,
-        scope closureScope: Scope
+        scope closureScope: Scope,
+        mutableParameters: Bool = false
     ) throws {
         let at = position(of: node)
         if let signature = node.signature {
@@ -918,7 +931,7 @@ extension Resolver {
             if name != "_", closureScope.variables[name] != nil {
                 throw failure(.ambiguous, at: at, item: "invalid redeclaration of '\(name)'")
             }
-            let variable = Variable(name: name, isMutable: false, type: type, owner: function)
+            let variable = Variable(name: name, isMutable: mutableParameters, type: type, owner: function)
             function.parameters.append(Parameter(label: nil, variable: variable, defaultValue: nil))
             closureScope.variables[name] = variable
         }

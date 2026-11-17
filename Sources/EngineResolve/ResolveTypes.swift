@@ -30,6 +30,9 @@ extension Resolver {
             if let effects = node.effectSpecifiers, effects.asyncSpecifier != nil || effects.throwsClause != nil {
                 throw failure(.unsupportedSyntax, at: position(of: node), item: "effect specifier \(text(of: effects))")
             }
+            if let inoutType = try inoutFunctionType(node) {
+                return inoutType
+            }
             let parameters = try node.parameters.map { try resolveType($0.type) }
             return .function(parameters: parameters, result: try resolveType(node.returnClause.type))
         case .attributedType(let node):
