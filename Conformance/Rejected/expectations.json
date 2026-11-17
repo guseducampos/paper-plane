@@ -6766,5 +6766,11 @@
     "code": "unsupportedSyntax",
     "line": 19,
     "swiftcAccepts": true
+  },
+  {
+    "file": "async-image-phase-image-printed.swift",
+    "code": "unsupportedType",
+    "line": 8,
+    "swiftcAccepts": true
   }
 ]
