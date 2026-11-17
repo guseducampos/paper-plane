@@ -179,6 +179,7 @@ public struct Program: Sendable {
     public var viewLayouts: [ViewLayout]
     public var buttonAPIs: Set<Int>
     public var costlyViewAPIs: Set<Int>
+    public var formRowGroupAPIs: Set<Int>
 
     public init(
         functions: [FunctionCode],
@@ -196,7 +197,8 @@ public struct Program: Sendable {
         taskInvoker: Int? = nil,
         viewLayouts: [ViewLayout] = [],
         buttonAPIs: Set<Int> = [],
-        costlyViewAPIs: Set<Int> = []
+        costlyViewAPIs: Set<Int> = [],
+        formRowGroupAPIs: Set<Int> = []
     ) {
         self.functions = functions
         self.rawConstants = rawConstants
@@ -214,5 +216,6 @@ public struct Program: Sendable {
         self.viewLayouts = viewLayouts
         self.buttonAPIs = buttonAPIs
         self.costlyViewAPIs = costlyContainerAPIs.union(costlyViewAPIs)
+        self.formRowGroupAPIs = formRowGroupAPIs.union([conditionalViewAPI, forEachViewAPI, forEachElementAPI])
     }
 }

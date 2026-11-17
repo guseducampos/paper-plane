@@ -243,7 +243,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .invalidCurrencyCode: "currency code other than three letters A to Z, which the engine does not pass to Foundation"
         case .colorsBuiltDifferently: "comparing two colors built in different ways, other than named colors such as .red, which SwiftUI may find equal"
         case .invalidSliderStep: "a Slider step that is not above zero, is larger than its range, or divides the range into more than \(Int(maximumSliderSteps)) steps, which SwiftUI crashes or stalls on"
-        case .formTooLarge: "a Form holds more than \(maximumFormRows) rows from ForEach, which SwiftUI lays out in time that grows with the square of the rows; show long collections in a List"
+        case .formTooLarge: "a Form holds more than \(maximumFormRows) rows, which SwiftUI lays out in time that grows with the square of the rows; show long collections in a List"
         case .patternOfAnotherType: "the engine compiled a pattern against a value of another type"
         case .tooManyPresentations: "the program presented more than \(maximumPresentationsPerWindow) sheets, alerts or dialogs within \(presentationRateWindowSeconds) seconds"
         case .containersNestedTooDeeply: "navigation stacks, split views, tab views, pickers or presentations are nested more than \(maximumCostlyContainerNesting) deep"

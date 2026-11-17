@@ -42,7 +42,7 @@ Known gaps that are deliberately left for later. Remove an entry when it is done
 
 ## Engine
 
-- A `Form` stops past 200 `ForEach` rows, because a grouped form's first layout grows with the square of its rows (1,000 rows took 8.5 seconds in SwiftUI). Static rows written out are bounded by the source, and rows from several `ForEach` loops count together, but a form of 200 rich rows can still take about half a second to draw.
+- A `Form` stops past 200 rows, because a grouped form's first layout grows with the square of its rows (1,000 rows took 8.5 seconds in SwiftUI). Every row counts, from `ForEach`, child views, `Group`, `Section` and `DisclosureGroup`; the options of a `Picker` or `Menu` and the parts of one row do not. A modifier on a `Group` counts its rows one by one, and so does any view whose first argument is one view, so a `Button` whose label is a `Group` of several views counts each, where SwiftUI draws one row. A form of 200 rich rows can still take about half a second to draw.
 - `.foreground.secondary` and the other levels of `.foreground` are rejected everywhere, though SwiftUI crashed only when an image drew one under another foreground style; text drew them correctly.
 - `.white`, `.black` and `.clear` compared with a built color trap, since SwiftUI finds `Color.white == Color(white: 1)` true; which other built colors SwiftUI resolves equal to a named system color is unknown, so those comparisons stay `false` as before.
 - `.nan` as an implicit member where a `Double` is expected is rejected; `Double.nan` works.

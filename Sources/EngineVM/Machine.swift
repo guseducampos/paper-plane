@@ -109,6 +109,7 @@ public final class Machine {
     private var viewNodeCount = 0
     private var costlyContainerNesting = 0
     private var formRows = -1
+    private var isFormRowPosition = false
     private var viewPaths: [ViewPathKey: Int] = [:]
     private var elementPaths: [ElementPathKey: Int] = [:]
     private var viewStates: [ViewStateKey: Ref] = [:]
@@ -266,6 +267,7 @@ public final class Machine {
         viewNodeCount = 0
         costlyContainerNesting = 0
         formRows = -1
+        isFormRowPosition = false
         let node = viewNode(result, depth: 0, nesting: .none)
         keepRemovedActions()
         releaseActions()
@@ -475,9 +477,14 @@ public final class Machine {
         }
         defer { if isCostly { costlyContainerNesting -= 1 } }
         let outerFormRows = formRows
-        if isCostly, layout.api >= 0 { formRows = 0 }
-        defer { if isCostly { formRows = outerFormRows } }
-        if formRows >= 0, layout.api == forEachElementAPI, !countFormRow() {
+        let outerFormRowPosition = isFormRowPosition
+        let isForm = isCostly && layout.api >= 0
+        if isForm { formRows = 0 }
+        defer {
+            if isCostly { formRows = outerFormRows }
+            isFormRowPosition = outerFormRowPosition
+        }
+        guard let rowRole = formRowRole(layout, isForm: isForm) else {
             return nil
         }
         let isConditional = layout.api == conditionalViewAPI && layout.arguments.first == .int
@@ -494,6 +501,7 @@ public final class Machine {
         var nextRef = 0
         let arguments = layout.arguments.enumerated().map { position, kind -> ViewArgument? in
             guard let kind else { return nil }
+            isFormRowPosition = rowRole.placesRows(atArgument: position)
             if isRawViewArgument(kind) {
                 defer { nextRaw += 1 }
                 return viewArgument(kind, raw: storage.pointee.raw[nextRaw])
@@ -507,6 +515,16 @@ public final class Machine {
             return viewArgument(kind, reference: storage.pointee.refs[nextRef], depth: depth + 1, nesting: childNesting, keyedRows: keyedRows)
         }
         return ViewNode(api: layout.api, arguments: arguments)
+    }
+
+    @inline(never)
+    private func formRowRole(_ layout: ViewLayout, isForm: Bool) -> FormRowRole? {
+        guard formRows >= 0 else { return .outside }
+        if isForm { return .group }
+        guard isFormRowPosition else { return .outside }
+        if program.formRowGroupAPIs.contains(layout.api) { return .group }
+        if layout.arguments.first == .view { return .passThrough }
+        return countFormRow() ? .outside : nil
     }
 
     @inline(never)

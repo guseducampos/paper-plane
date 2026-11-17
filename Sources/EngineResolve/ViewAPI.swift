@@ -158,3 +158,5 @@ let platformAlternatives: [String: String] = [
     "View.alternatingRowBackgrounds": "leave it out",
     "View.dialogSeverity": "leave it out",
 ]
+
+let formRowGroupAPIs = Set(["Group.init", "Section.init", "DisclosureGroup.init"].flatMap { swiftUIAPIsByName[$0]?.map(\.id) ?? [] })

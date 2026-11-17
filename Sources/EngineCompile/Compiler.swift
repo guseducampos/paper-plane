@@ -69,7 +69,8 @@ final class ModuleCompiler {
             taskInvoker: resolved.taskInvoker.map(index(of:)),
             viewLayouts: viewLayouts,
             buttonAPIs: resolved.buttonAPIs,
-            costlyViewAPIs: resolved.costlyViewAPIs
+            costlyViewAPIs: resolved.costlyViewAPIs,
+            formRowGroupAPIs: resolved.formRowGroupAPIs
         )
     }
 
