@@ -31,17 +31,30 @@ minimum_ios() {
     sed -n 's/^let minimumIOSVersion = "\(.*\)"$/\1/p' "$REPO_ROOT/Package.swift"
 }
 
+simulator_sdk_version() {
+    xcrun --sdk iphonesimulator --show-sdk-version
+}
+
+recorded_sdk_version() {
+    otool -l "$1" | sed -n '/LC_BUILD_VERSION/,/ntools/s/^ *sdk //p' | head -1
+}
+
 build_host() {
     local sdk
     sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
     deadline 900 swift build --package-path "$REPO_ROOT" --scratch-path "$IOS_SCRATCH" -c "$IOS_CONFIGURATION" \
-        --triple "arm64-apple-ios$(minimum_ios)-simulator" --sdk "$sdk" --product DUIHost >&2
+        --triple "arm64-apple-ios$(minimum_ios)-simulator" --sdk "$sdk" --product DUIHost \
+        -Xlinker -platform_version -Xlinker ios-simulator -Xlinker "$(minimum_ios)" -Xlinker "$(simulator_sdk_version)" >&2
     local products
     products=$(swift build --package-path "$REPO_ROOT" --scratch-path "$IOS_SCRATCH" -c "$IOS_CONFIGURATION" \
         --triple "arm64-apple-ios$(minimum_ios)-simulator" --sdk "$sdk" --show-bin-path)
     rm -rf "$APP"
     mkdir -p "$APP"
     cp "$products/DUIHost" "$APP/DUIHost"
+    if [ "$(recorded_sdk_version "$APP/DUIHost")" != "$(simulator_sdk_version)" ]; then
+        echo "DUIHost records SDK $(recorded_sdk_version "$APP/DUIHost") instead of $(simulator_sdk_version), so SwiftUI would give it an older system's behavior than a swiftc build" >&2
+        return 1
+    fi
     write_info_plist "$APP/Info.plist"
     codesign --force --sign - "$APP" >/dev/null 2>&1
 }
