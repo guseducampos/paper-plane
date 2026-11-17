@@ -122,6 +122,7 @@ public enum LibraryOperation: UInt16, Sendable, CaseIterable {
     case urlComponentsHost
     case settingBox
     case checkCurrencyCode
+    case colorsEqual
 }
 
 public enum TrimmedCharacters: Int, Sendable, CaseIterable {

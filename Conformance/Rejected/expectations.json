@@ -2754,12 +2754,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "color-values-compared.swift",
-    "code": "unsupportedType",
-    "line": 4,
-    "swiftcAccepts": true
-  },
-  {
     "file": "color-value-interpolated-in-text.swift",
     "code": "unsupportedSyntax",
     "line": 7,
@@ -3675,12 +3669,6 @@
     "file": "array-of-doubles-compared.swift",
     "code": "unsupportedType",
     "line": 2,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "struct-with-a-color-compared.swift",
-    "code": "unsupportedType",
-    "line": 8,
     "swiftcAccepts": true
   },
   {
@@ -6253,7 +6241,7 @@
   },
   {
     "file": "plain-class-global-captured-by-field-default-closures.swift",
-    "code": "unknownName",
+    "code": "unsupportedType",
     "line": 10,
     "swiftcAccepts": true
   },

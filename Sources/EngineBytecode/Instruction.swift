@@ -204,6 +204,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case tooManyPresentations
     case invalidURLScheme
     case invalidCurrencyCode
+    case colorsBuiltDifferently
 
     public var message: String {
         switch self {
@@ -237,6 +238,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .missingEnvironmentObject: "No Observable object of the requested type found. A View.environment(_:) for it may be missing as an ancestor of this view."
         case .invalidURLScheme: "Attempting to set an invalid URL scheme"
         case .invalidCurrencyCode: "currency code other than three letters A to Z, which the engine does not pass to Foundation"
+        case .colorsBuiltDifferently: "comparing two colors built in different ways, other than named colors such as .red, which SwiftUI may find equal"
         case .tooManyPresentations: "the program presented more than \(maximumPresentationsPerWindow) sheets, alerts or dialogs within \(presentationRateWindowSeconds) seconds"
         case .containersNestedTooDeeply: "navigation stacks, split views, tab views, pickers or presentations are nested more than \(maximumCostlyContainerNesting) deep"
         }

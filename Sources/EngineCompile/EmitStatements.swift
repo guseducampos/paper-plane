@@ -572,6 +572,8 @@ extension FunctionEmitter {
             emitEqualityCall(declaration.equality, type: type, left: left, right: right, into: result)
         case .array(let element):
             emitArrayEquality(element: element, left: left.ref, right: right.ref, into: result)
+        case .swiftUIValue("Color"):
+            emitColorEquality(left: left.ref, right: right.ref, into: result)
         case .sequence(.dictionary, let pairType):
             guard case .structure(let pair) = module.resolved.resolved(pairType) else {
                 emitEqualityCall(nil, type: type, left: left, right: right, into: result)
@@ -587,6 +589,16 @@ extension FunctionEmitter {
             patch(bothNil)
         default:
             emitOp(.eqInt, result, left.raw, right.raw)
+        }
+    }
+
+    @inline(never)
+    private func emitColorEquality(left: Int, right: Int, into result: Int) {
+        withTemporaries {
+            let window = allocate(Layout(raw: 0, ref: 2))
+            moveSlots(from: Slots(raw: 0, ref: left), to: window, layout: .refSlot, consuming: false)
+            moveSlots(from: Slots(raw: 0, ref: right), to: window.advanced(by: .refSlot), layout: .refSlot, consuming: false)
+            emitLibraryInstruction(.colorsEqual, Slots(raw: result, ref: window.ref), window, place: 0)
         }
     }
 

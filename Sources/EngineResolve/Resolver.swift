@@ -164,6 +164,9 @@ final class Resolver {
     var deferredInitializations: [String: Variable] = [:]
     var inoutAppliers: [TypeRef: FunctionDecl] = [:]
     var mapResultHint: TypeRef?
+    var topLevelVariableNames: Set<String> = []
+    var lateFieldDefaults: [PendingFieldDefault] = []
+    var postponesFieldDefaultsReadingGlobals = true
     var speculationBudget = 4096
     var expressionDepth = 0
     var syntheticPosition: Int32?
@@ -295,6 +298,7 @@ final class Resolver {
         isResolvingTopLevelStatements = true
         let topLevel = statements(tree.statements, isTopLevel: true)
         isResolvingTopLevelStatements = false
+        resolveFieldDefaultsReadingGlobals()
         main.body = staticFlagDeclarations + topLevel
         var index = 0
         while index < deferredBodies.count {

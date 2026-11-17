@@ -17,6 +17,7 @@ extension Resolver {
         declareFunctionSignatures(declarations)
         resolveStaticInitializers()
         resolveParameterDefaults()
+        topLevelVariableNames = variableNames(in: tree)
         resolveFieldDefaults()
         rejectDefaultValuesThatContainThemselves()
         checkBindableFields()
@@ -264,6 +265,10 @@ extension Resolver {
             scope = outerScope
         }
         for pending in pendingFieldDefaults {
+            if postponesFieldDefaultsReadingGlobals, pending.isAnnotated, pending.field.storedSettingKey == nil, readsTopLevelVariable(pending.value) {
+                lateFieldDefaults.append(pending)
+                continue
+            }
             fieldDefaultOwner = pending.owner
             defaultValuePosition = position(of: pending.value)
             scope = Scope(parent: memberScopeParent(of: .structure(pending.owner)))
@@ -831,6 +836,34 @@ extension Resolver {
             defaultValueRoots.append(resolved)
         }
         pendingParameterDefaults = []
+    }
+
+    func resolveFieldDefaultsReadingGlobals() {
+        postponesFieldDefaultsReadingGlobals = false
+        guard !lateFieldDefaults.isEmpty else { return }
+        pendingFieldDefaults = lateFieldDefaults
+        lateFieldDefaults = []
+        resolveFieldDefaults()
+        rejectDefaultValuesThatContainThemselves()
+    }
+
+    private func variableNames(in tree: SourceFileSyntax) -> Set<String> {
+        var names: Set<String> = []
+        for item in tree.statements {
+            guard case .decl(let declaration) = item.item, let variable = declaration.as(VariableDeclSyntax.self) else { continue }
+            for binding in variable.bindings {
+                if let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text { names.insert(name) }
+            }
+        }
+        return names
+    }
+
+    private func readsTopLevelVariable(_ value: ExprSyntax) -> Bool {
+        guard !topLevelVariableNames.isEmpty else { return false }
+        return value.tokens(viewMode: .sourceAccurate).contains { token in
+            guard case .identifier(let name) = token.tokenKind else { return false }
+            return topLevelVariableNames.contains(name)
+        }
     }
 
     private func rejectDefaultValuesThatContainThemselves() {

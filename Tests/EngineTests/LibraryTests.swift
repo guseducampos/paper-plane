@@ -249,3 +249,19 @@ func smallestIntegersInDateCallsNeverCrashTheHost(_ statement: String) {
     }
     #expect(result.output == "title\nstart\nend\n")
 }
+
+@Test(arguments: [
+    "Color(red: 1, green: 0, blue: 0) == Color(red: 0.5, green: 0, blue: 0)",
+    "Color(red: 1, green: 0, blue: 0) == Color(white: 1)",
+    "Color(red: 0, green: 0, blue: 0) == Color(red: -0.0, green: 0, blue: 0)",
+    "Color.red.opacity(0.5) == Color.red.opacity(0.25)",
+])
+func colorsBuiltInDifferentWaysStopInsteadOfGuessing(_ comparison: String) {
+    let result = runProgram(source: "import SwiftUI\nprint(\"start\")\nprint(\(comparison))\n")
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected \(comparison) to stop, got \(result.outcome)")
+        return
+    }
+    #expect(trap.reason == TrapReason.colorsBuiltDifferently.message)
+    #expect(result.output == "start\n")
+}

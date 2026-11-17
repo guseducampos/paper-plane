@@ -90,6 +90,8 @@ extension Resolver {
                 throw EqualityProblem(code: .unsupportedType, item: "'\(operatorName)' on \(structure.name)", alternative: "compare the fields one by one")
             }
             try prepareNominalEquality(.structure(structure), name: structure.name, operatorName: operatorName, visited: &visited)
+        case .swiftUIValue("Color"):
+            return
         case .swiftUIValue(let name):
             throw EqualityProblem(code: .unsupportedType, item: "comparing \(name) values", alternative: nil)
         case .sequence(.dictionary, _):
@@ -216,7 +218,7 @@ extension Resolver {
 
     private func isReflexive(_ type: TypeRef, visited: inout Set<ObjectIdentifier>) -> Bool {
         switch solver.shallow(type) {
-        case .int, .bool, .string, .uuid, .substring, .character:
+        case .int, .bool, .string, .uuid, .substring, .character, .swiftUIValue("Color"):
             return true
         case .optional(let wrapped), .array(let wrapped):
             return isReflexive(wrapped, visited: &visited)
