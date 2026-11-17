@@ -40,6 +40,8 @@ extension Resolver {
             for subpattern in payload {
                 collectBindings(of: subpattern, into: &names)
             }
+        case .optionalSome(let wrapped):
+            collectBindings(of: wrapped, into: &names)
         default:
             break
         }
@@ -79,6 +81,9 @@ extension Resolver {
     }
 
     private func expressionPattern(_ syntax: ExprSyntax, type: TypeRef, isBinding: Bool) throws -> Pattern {
+        if case .optional(let wrapped) = solver.shallow(type), let pattern = try optionalPattern(syntax, wrapped: wrapped, isBinding: isBinding) {
+            return pattern
+        }
         switch syntax.as(ExprSyntaxEnum.self) {
         case .discardAssignmentExpr:
             return .wildcard
@@ -112,9 +117,45 @@ extension Resolver {
         switch solver.shallow(type) {
         case .int, .double, .bool, .string:
             return .value(value)
+        case .optional(let wrapped) where [.int, .double, .bool, .string].contains(solver.shallow(wrapped)):
+            return .value(value)
         default:
             throw failure(.unsupportedType, at: position(of: syntax), item: "expression pattern on \(solver.describe(type))")
         }
+    }
+
+    private func optionalPattern(_ syntax: ExprSyntax, wrapped: TypeRef, isBinding: Bool) throws -> Pattern? {
+        switch syntax.as(ExprSyntaxEnum.self) {
+        case .nilLiteralExpr:
+            return .optionalNone
+        case .optionalChainingExpr(let node):
+            return .optionalSome(try expressionPattern(node.expression, type: wrapped, isBinding: isBinding))
+        case .memberAccessExpr(let node) where isOptionalMember(node):
+            switch node.declName.baseName.text {
+            case "none": return .optionalNone
+            case "some": return .optionalSome(.wildcard)
+            default: break
+            }
+        case .functionCallExpr(let node):
+            if let member = node.calledExpression.as(MemberAccessExprSyntax.self), isOptionalMember(member), member.declName.baseName.text == "some" {
+                guard node.arguments.count == 1, let argument = node.arguments.first, argument.label == nil,
+                      node.trailingClosure == nil, node.additionalTrailingClosures.isEmpty else {
+                    throw failure(.wrongArguments, at: position(of: node), item: "Optional.some takes one unlabeled pattern")
+                }
+                return .optionalSome(try expressionPattern(argument.expression, type: wrapped, isBinding: isBinding))
+            }
+        default:
+            break
+        }
+        if case .enumeration = solver.shallow(wrapped), syntax.is(MemberAccessExprSyntax.self) || syntax.is(FunctionCallExprSyntax.self) {
+            return .optionalSome(try expressionPattern(syntax, type: wrapped, isBinding: isBinding))
+        }
+        return nil
+    }
+
+    private func isOptionalMember(_ node: MemberAccessExprSyntax) -> Bool {
+        guard let base = node.base else { return true }
+        return base.as(DeclReferenceExprSyntax.self)?.baseName.text == "Optional"
     }
 
     private func enumCasePattern(

@@ -161,6 +161,7 @@ final class Resolver {
     var storedSettings: [String: StoredSettingDeclaration] = [:]
     var internalBindingLocals: Set<ObjectIdentifier> = []
     var chainBases: [ObjectIdentifier: Expr] = [:]
+    var deferredInitializations: [String: Variable] = [:]
     var speculationBudget = 4096
     var expressionDepth = 0
     var syntheticPosition: Int32?

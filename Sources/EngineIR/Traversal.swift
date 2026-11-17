@@ -114,13 +114,15 @@ extension Pattern {
         switch self {
         case .binding(let variable): [variable]
         case .enumCase(_, let payload): payload.flatMap(\.boundVariables)
-        case .wildcard, .value, .range: []
+        case .optionalSome(let wrapped): wrapped.boundVariables
+        case .wildcard, .value, .range, .optionalNone: []
         }
     }
 
     public var expressions: [Expr] {
         switch self {
-        case .wildcard, .binding: []
+        case .wildcard, .binding, .optionalNone: []
+        case .optionalSome(let wrapped): wrapped.expressions
         case .value(let value): [value]
         case .range(let lower, let upper, _): [lower, upper]
         case .enumCase(_, let payload): payload.flatMap(\.expressions)

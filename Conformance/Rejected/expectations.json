@@ -1710,12 +1710,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "if-case-optional-pattern.swift",
-    "code": "unsupportedSyntax",
-    "line": 2,
-    "swiftcAccepts": true
-  },
-  {
     "file": "if-case-with-a-type-annotation.swift",
     "code": "unsupportedSyntax",
     "line": 2,
@@ -1738,12 +1732,6 @@
     "code": "unknownName",
     "line": 8,
     "swiftcAccepts": false
-  },
-  {
-    "file": "if-case-nested-optional-pattern.swift",
-    "code": "unsupportedSyntax",
-    "line": 7,
-    "swiftcAccepts": true
   },
   {
     "file": "case-pattern-with-var.swift",
@@ -1780,12 +1768,6 @@
     "code": "typeMismatch",
     "line": 7,
     "swiftcAccepts": false
-  },
-  {
-    "file": "if-case-optional-enum-pattern.swift",
-    "code": "unsupportedSyntax",
-    "line": 7,
-    "swiftcAccepts": true
   },
   {
     "file": "if-case-subscript-chain-value.swift",
@@ -6598,5 +6580,53 @@
     "code": "unsupportedSyntax",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "let-read-inside-its-initializing-if.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "let-assigned-in-a-later-statement.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "let-skipped-by-break-in-a-switch.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "let-unassigned-without-else.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "let-assigned-twice-in-a-branch.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "switch-on-optional-without-nil.swift",
+    "code": "nonExhaustiveSwitch",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "switch-missing-a-nested-case.swift",
+    "code": "nonExhaustiveSwitch",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "optional-pattern-on-a-plain-value.swift",
+    "code": "ambiguous",
+    "line": 6,
+    "swiftcAccepts": false
   }
 ]

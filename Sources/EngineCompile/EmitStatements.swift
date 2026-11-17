@@ -477,6 +477,8 @@ extension FunctionEmitter {
                 }
             case .enumCase(_, let payload):
                 payload.forEach(visit)
+            case .optionalSome(let wrapped):
+                visit(wrapped)
             default:
                 break
             }
@@ -544,6 +546,12 @@ extension FunctionEmitter {
                     failures: &failures
                 )
             }
+        case .optionalSome(let wrapped):
+            guard case .optional(let wrappedType) = module.resolved.resolved(type) else { return }
+            failures.append(emitJump(.jumpIfFalse, value.raw))
+            emitPattern(wrapped, value: value.advanced(by: .rawSlot), type: wrappedType, failures: &failures)
+        case .optionalNone:
+            failures.append(emitJump(.jumpIfTrue, value.raw))
         }
     }
 

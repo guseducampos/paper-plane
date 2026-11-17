@@ -199,6 +199,8 @@ public enum Pattern {
     case value(Expr)
     case range(lower: Expr, upper: Expr, inclusive: Bool)
     case enumCase(Int, [Pattern])
+    indirect case optionalSome(Pattern)
+    case optionalNone
 }
 
 public struct SwitchCase {

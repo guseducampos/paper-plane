@@ -8,7 +8,10 @@ extension Resolver {
         var defers: [(index: Int, body: [Stmt], position: Int32)] = []
         var laterThrows: [Syntax?]?
         resolved.reserveCapacity(syntax.count)
-        for (offset, item) in syntax.enumerated() {
+        let items = Array(syntax)
+        var consumedByDeclaration: Int?
+        for (offset, item) in items.enumerated() {
+            if consumedByDeclaration == offset { continue }
             let start = solver.variableCount
             let checkMark = deferredChecks.count
             statementNesting += 1
@@ -18,6 +21,9 @@ extension Resolver {
                     if laterThrows == nil { laterThrows = escapingThrowsAfterEachStatement(syntax) }
                     let body = try deferBody(deferred, laterThrow: laterThrows?[offset + 1] ?? nil, isTopLevel: isTopLevel)
                     defers.append((resolved.count, body, position(of: deferred)))
+                } else if offset + 1 < items.count, let declaration = deferredDeclaration(item, assignedBy: items[offset + 1]) {
+                    consumedByDeclaration = offset + 1
+                    try resolveDeferredInitialization(declaration, assignedBy: items[offset + 1], into: &resolved)
                 } else {
                     try statement(item, isTopLevel: isTopLevel, into: &resolved)
                 }
@@ -128,7 +134,7 @@ extension Resolver {
                     .unsupportedSyntax,
                     at: at,
                     item: "declaration of '\(name)' without an initial value",
-                    alternative: "give it an initial value"
+                    alternative: "give it an initial value, or declare it with its type right before an if with an else or a switch that assigns it once at the top of every branch"
                 )
             }
             do {
@@ -196,7 +202,7 @@ extension Resolver {
         return .localFunction(variable, function)
     }
 
-    private func expressionStatement(_ value: ExprSyntax) throws -> Stmt {
+    func expressionStatement(_ value: ExprSyntax) throws -> Stmt {
         if let node = value.as(IfExprSyntax.self) {
             return try ifStatement(node)
         }
@@ -219,6 +225,10 @@ extension Resolver {
     private func assignment(_ operatorName: String, target: FoldedExpr, value: FoldedExpr, at: Int32) throws -> Stmt {
         if case .leaf(let leaf) = target, leaf.is(DiscardAssignmentExprSyntax.self) {
             return .expression(try resolveFolded(value, expected: nil))
+        }
+        if operatorName == "=", case .leaf(let leaf) = target, let name = leaf.as(DeclReferenceExprSyntax.self)?.baseName.text,
+           let pending = deferredInitializations[name] {
+            return try initialAssignment(of: pending, value: value, at: at)
         }
         let root: ExprSyntax? = if case .leaf(let leaf) = target { leaf } else { nil }
         let context = OptionalChainContext(root: root)
@@ -425,19 +435,10 @@ extension Resolver {
         if solver.isLiteralVariable(subject.type) {
             solver.applyLiteralDefaults(from: 0)
         }
-        if node.pattern.tokens(viewMode: .sourceAccurate).contains(where: isOptionalPatternMark) {
-            throw failure(.unsupportedSyntax, at: position(of: node.pattern), item: "optional pattern \(text(of: node.pattern))", alternative: "use if let")
-        }
         let (pattern, bindings) = try resolveCasePattern(node.pattern, type: subject.type)
         _ = try boundNames(of: pattern, at: at)
         scope.variables.merge(bindings) { _, new in new }
         return .pattern(pattern, subject)
-    }
-
-    private func isOptionalPatternMark(_ token: TokenSyntax) -> Bool {
-        guard token.tokenKind == .postfixQuestionMark, let chain = token.parent?.as(OptionalChainingExprSyntax.self) else { return false }
-        guard let parent = chain.parent?.as(ExprSyntax.self) else { return true }
-        return spineChild(of: parent)?.id != chain.id
     }
 
     private func tupleBindingNames(_ pattern: PatternSyntax) -> [String?]? {
@@ -790,31 +791,22 @@ extension Resolver {
     private func checkExhaustive(_ cases: [SwitchCase], subject: Expr, at position: Int32) throws {
         let unguarded = cases.filter { $0.guardCondition == nil }.flatMap(\.patterns)
         if unguarded.contains(where: isIrrefutable) { return }
-        switch solver.shallow(subject.type) {
-        case .enumeration(let declaration):
-            var covered: Set<Int> = []
-            for pattern in unguarded {
-                if case .enumCase(let index, let payload) = pattern, payload.allSatisfy(isIrrefutable) {
-                    covered.insert(index)
-                }
-            }
-            let missing = declaration.cases.filter { !covered.contains($0.index) }.map(\.name)
-            if !missing.isEmpty {
-                throw failure(.nonExhaustiveSwitch, at: position, item: "missing cases: \(missing.joined(separator: ", "))")
-            }
-        case .bool:
-            var seen: Set<Bool> = []
-            for pattern in unguarded {
-                if case .value(let value) = pattern, case .boolLiteral(let flag) = value.kind {
-                    seen.insert(flag)
-                }
-            }
-            if seen.count != 2 {
-                throw failure(.nonExhaustiveSwitch, at: position, item: "switch on Bool must cover true and false")
-            }
-        default:
+        var budget = exhaustivenessBudget
+        let rows = unguarded.map { [$0] }
+        guard let constructors = patternConstructors(of: subject.type) else {
             throw failure(.nonExhaustiveSwitch, at: position, item: "switch must have a default case")
         }
+        let missing = constructors.filter { constructor in
+            !covers(specialize(rows, by: constructor), constructor.fields, budget: &budget)
+        }
+        if budget <= 0 {
+            throw failure(.nonExhaustiveSwitch, at: position, item: "switch whose patterns are too many to check", alternative: "add a default case")
+        }
+        if missing.isEmpty { return }
+        if solver.shallow(subject.type) == .bool {
+            throw failure(.nonExhaustiveSwitch, at: position, item: "switch on Bool must cover true and false")
+        }
+        throw failure(.nonExhaustiveSwitch, at: position, item: "missing cases: \(missing.map(\.name).joined(separator: ", "))")
     }
 
     private func isIrrefutable(_ pattern: Pattern) -> Bool {

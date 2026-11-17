@@ -294,7 +294,9 @@ final class InitializationFlow {
             for subpattern in payload {
                 read(subpattern, state)
             }
-        case .wildcard, .binding:
+        case .optionalSome(let wrapped):
+            read(wrapped, state)
+        case .wildcard, .binding, .optionalNone:
             break
         }
     }
