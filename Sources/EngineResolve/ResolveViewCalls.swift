@@ -71,6 +71,9 @@ extension Resolver {
         if name == "TextField", isFormattedTextField(call) {
             return (try formattedTextField(call, at: at), name)
         }
+        if name == "List", isLinkSelectingList(call) {
+            return (try linkSelectionList(call, at: at), name)
+        }
         if name == "List", call.arguments.contains(where: { $0.label?.text == "selection" }) {
             return (try selectionList(call, at: at), name)
         }

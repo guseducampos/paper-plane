@@ -208,6 +208,7 @@ final class Resolver {
     var viewDepth = 0
     var isInsideButton = false
     var isInsideLinkLabel = false
+    var isInsideLinkSelectionList = false
     var fieldDefaultOwner: StructDecl?
     var isBuildingView = false
     var nextViewSite = 0

@@ -4878,12 +4878,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "navigation-split-view-link-without-a-selection.swift",
-    "code": "unsupportedSyntax",
-    "line": 8,
-    "swiftcAccepts": true
-  },
-  {
     "file": "navigation-split-view-link-of-another-type.swift",
     "code": "typeMismatch",
     "line": 8,
@@ -6921,6 +6915,24 @@
     "file": "button-style-reaching-a-stateful-view-through-a-view-modifier.swift",
     "code": "unsupportedSyntax",
     "line": 20,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "split-sidebar-destination-link-outside-a-list.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "split-three-columns-destination-link.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-link-with-a-destination-view-value.swift",
+    "code": "unsupportedMember",
+    "line": 6,
     "swiftcAccepts": true
   }
 ]

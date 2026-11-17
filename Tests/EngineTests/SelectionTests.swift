@@ -603,6 +603,97 @@ struct SplitViewSessionTests {
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
+    @Test func aDestinationLinkInASplitSidebarShowsItsDestinationInTheDetailColumn() async throws {
+        let session = try #require(selectionSession("""
+        struct Detail: View {
+            let name: String
+            @State private var taps = 0
+
+            var body: some View {
+                Button("\\(name) tapped \\(taps)") { taps += 1 }
+                    .navigationTitle(name)
+            }
+        }
+
+        struct ContentView: View {
+            @State private var onlyFirst = false
+            let names = ["Ann", "Bea"]
+
+            var body: some View {
+                NavigationSplitView {
+                    List {
+                        Toggle("Only first", isOn: $onlyFirst)
+                        ForEach(onlyFirst ? ["Ann"] : names, id: \\.self) { name in
+                            NavigationLink {
+                                Detail(name: name)
+                            } label: {
+                                Text(name)
+                            }
+                        }
+                        NavigationLink("Settings", destination: { Text("Settings page") })
+                    }
+                    .navigationTitle("People")
+                } detail: {
+                    Text("Select a person")
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        #expect(texts(in: node).contains("Select a person"))
+        var rows = nodes(withAPI: tagAPI, in: node)
+        #expect(rows.count == 3)
+        #expect(rows.map { $0.bool(2) } == [false, false, false])
+        node = try #require(rendered(await session.handle([.action(rows[0].action(3))])))
+        #expect(!texts(in: node).contains("Select a person"))
+        #expect(texts(in: node).joined().contains("Ann tapped 0"))
+        #expect(nodes(withAPI: tagAPI, in: node).map { $0.bool(2) } == [true, false, false])
+        let tap = try #require(action(labeled: "Ann tapped 0", in: node))
+        node = try #require(rendered(await session.handle([.action(tap)])))
+        #expect(texts(in: node).joined().contains("Ann tapped 1"))
+        rows = nodes(withAPI: tagAPI, in: node)
+        node = try #require(rendered(await session.handle([.action(rows[1].action(3))])))
+        #expect(texts(in: node).joined().contains("Bea tapped 0"))
+        #expect(!texts(in: node).joined().contains("Ann tapped 1"))
+        rows = nodes(withAPI: tagAPI, in: node)
+        node = try #require(rendered(await session.handle([.action(rows[0].action(3))])))
+        #expect(texts(in: node).joined().contains("Ann tapped 0"))
+        rows = nodes(withAPI: tagAPI, in: node)
+        node = try #require(rendered(await session.handle([.action(rows[2].action(3))])))
+        #expect(texts(in: node).contains("Settings page"))
+        #expect(nodes(withAPI: tagAPI, in: node).map { $0.bool(2) } == [false, false, true])
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aLinkInAChildViewInsideALinkSelectingSidebarStaysDisabled() throws {
+        let session = try #require(selectionSession("""
+        struct Row: View {
+            var body: some View {
+                NavigationLink("Nested") { Text("Nested page") }
+            }
+        }
+
+        struct ContentView: View {
+            var body: some View {
+                NavigationSplitView {
+                    List {
+                        NavigationLink("Direct") { Text("Direct page") }
+                        Row()
+                    }
+                } detail: {
+                    Text("Pick one")
+                }
+            }
+        }
+        """))
+        let node = try #require(rendered(session.outcome))
+        let links = nodes(withAPI: navigationLinkViewAPI, in: node)
+        #expect(links.count == 1)
+        #expect(links.first?.bool(2) == false)
+        #expect(nodes(withAPI: tagAPI, in: node).count == 1)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
     @Test func splitViewsNestedThroughChildViewsStopAtTheLimit() throws {
         let program = """
         struct Nest: View {

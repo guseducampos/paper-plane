@@ -7,7 +7,7 @@ let navigationScreenAPI = -20
 let navigationTitleAPI = -21
 let navigationLinkAPI = -22
 
-private let linkEntryCase = 0
+let linkEntryCase = 0
 
 enum NavigationContextField: Int, CaseIterable {
     case isActive
@@ -29,6 +29,8 @@ final class NavigationEnvironment {
     let claimedSerials: Variable
     let destinationCases: Variable
     let linkCounter: Variable
+    let splitDestination: Variable
+    let splitHasDestination: Variable
     let linkIndex: FunctionDecl
     var functions: [FunctionDecl] = []
     var declarations: [Stmt] = []
@@ -42,8 +44,10 @@ final class NavigationEnvironment {
         claimedSerials = Variable(name: "navigation.claimedSerials", isMutable: true, type: .array(.int), owner: main)
         destinationCases = Variable(name: "navigation.destinationCases", isMutable: true, type: .array(.int), owner: main)
         linkCounter = Variable(name: "navigation.links", isMutable: true, type: .int, owner: main)
+        splitDestination = Variable(name: "navigation.splitDestination", isMutable: true, type: .array(.view), owner: main)
+        splitHasDestination = Variable(name: "navigation.splitHasDestination", isMutable: true, type: .bool, owner: main)
         linkIndex = FunctionDecl(name: "navigationLinkIndex", position: 0)
-        for variable in [current, screens, screenSerials, claimedSerials, destinationCases, linkCounter] {
+        for variable in [current, screens, screenSerials, claimedSerials, destinationCases, linkCounter, splitDestination, splitHasDestination] {
             variable.isGlobal = true
             variable.isFileScope = true
         }
@@ -120,6 +124,8 @@ extension Resolver {
             .declare(navigation.claimedSerials, Expr(.arrayLiteral([]), type: .array(.int), position: at)),
             .declare(navigation.destinationCases, Expr(.arrayLiteral([]), type: .array(.int), position: at)),
             .declare(navigation.linkCounter, integer(0, at)),
+            .declare(navigation.splitDestination, Expr(.arrayLiteral([]), type: .array(.view), position: at)),
+            .declare(navigation.splitHasDestination, literal(false, at)),
         ]
         buildLinkIndex(navigation)
     }
@@ -402,6 +408,8 @@ extension Resolver {
         let entry: Expr
         let entryCase: Int
         var inScope: [Stmt] = []
+        let isSplitSidebarLink = isInsideSplitSidebarLinkList
+        var selectedRow: Variable?
         switch parts.target {
         case .destination(let destination):
             if innermostStackHasPath {
@@ -421,12 +429,20 @@ extension Resolver {
                 type: .bool,
                 position: at
             )
-            let screen = try pushedScreen(navigation, context: context, index: index, at: at) {
-                self.lexicalNavigationStacks += 1
-                defer { self.lexicalNavigationStacks -= 1 }
-                return try destination()
+            if isSplitSidebarLink {
+                let selected = navigationLocal(.bool)
+                selectedRow = selected
+                inScope.append(.declare(selected, Expr(.comparison(.greaterOrEqual, read(index, at), integer(0, at)), type: .bool, position: at)))
+                let shown = try splitDetailDestination(navigation, destination: destination, at: at)
+                inScope.append(.ifElse([.boolean(read(selected, at))], then: shown, otherwise: []))
+            } else {
+                let screen = try pushedScreen(navigation, context: context, index: index, at: at) {
+                    self.lexicalNavigationStacks += 1
+                    defer { self.lexicalNavigationStacks -= 1 }
+                    return try destination()
+                }
+                inScope.append(.ifElse([.boolean(isActive)], then: screen, otherwise: []))
             }
-            inScope.append(.ifElse([.boolean(isActive)], then: screen, otherwise: []))
             entry = Expr(.enumCase(navigation.entry, linkEntryCase, [read(id, at)]), type: .enumeration(navigation.entry), position: at)
             entryCase = linkEntryCase
         case .value(let value):
@@ -441,7 +457,9 @@ extension Resolver {
         let push = navigationClosure(named: "navigationLink", parameters: [], capturing: [context, entryValue], at: at) { _ in
             [.expression(Expr(.closureCall(contextField(.push), [self.read(entryValue, at), self.integer(entryCase, at)]), type: .void, position: at))]
         }
-        let node = Expr(.view(api: navigationLinkAPI, arguments: [read(labelViews, at), push, contextField(.isActive), read(listFlag, at)]), type: .view, position: at)
+        let node = selectedRow.map { selected in
+            Expr(.view(api: tagAPI, arguments: [read(labelViews, at), literal(true, at), read(selected, at), push]), type: .view, position: at)
+        } ?? Expr(.view(api: navigationLinkAPI, arguments: [read(labelViews, at), push, contextField(.isActive), read(listFlag, at)]), type: .view, position: at)
         inScope.append(.assign(target: read(built, at), value: node, position: at))
         nextViewSite += 1
         let scoped = Expr(.viewScope(site: nextViewSite, Expr(.viewStatements(inScope, result: built), type: .view, position: at)), type: .view, position: at)
@@ -759,6 +777,16 @@ extension Resolver {
         case 2 where labels == [nil, nil] && call.arguments.count == 1 && lastIsTrailing:
             let title = arguments[0].syntax
             let destination = arguments[1].syntax
+            return NavigationLinkParts(
+                label: { try linkTitle(title) },
+                target: .destination { try closureViews(destination, owner: "destination") }
+            )
+        case 2 where labels == [nil, "destination"] && call.trailingClosure == nil:
+            let title = arguments[0].syntax
+            let destination = arguments[1].syntax
+            guard destination.is(ClosureExprSyntax.self) else {
+                throw failure(.unsupportedMember, at: position(of: destination), item: "NavigationLink(_:destination:) with a view, which SwiftUI deprecates", alternative: "pass a closure, as in NavigationLink(\"Title\", destination: { Detail() })")
+            }
             return NavigationLinkParts(
                 label: { try linkTitle(title) },
                 target: .destination { try closureViews(destination, owner: "destination") }

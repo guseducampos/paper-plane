@@ -1397,5 +1397,14 @@
       0,
       1
     ]
+  },
+  {
+    "file": "navigation-link-with-a-labeled-destination.swift",
+    "steps": [
+      1,
+      0,
+      2,
+      2
+    ]
   }
 ]
