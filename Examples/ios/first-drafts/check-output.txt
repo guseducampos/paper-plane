@@ -1,0 +1,92 @@
+== expenses.swift
+expenses.swift:46:76: ambiguous: implicit member .now needs a contextual type
+expenses.swift:56:28: unsupportedType: tuple type (category: ExpenseCategory, total: Double)
+expenses.swift:58:14: ambiguous: cannot infer the type of map result
+expenses.swift:58:20: unsupportedType: tuple expression (category: $0.key, total: $0.value.reduce(0) { $0 + $1.amount })
+expenses.swift:59:21: ambiguous: cannot infer the type of closure parameter
+expenses.swift:59:21: ambiguous: cannot infer the type of closure parameter
+expenses.swift:59:26: ambiguous: cannot infer the type of the base of .total
+expenses.swift:74:5: unsupportedSyntax: attribute @AppStorage("currencyCode")
+expenses.swift:75:5: unsupportedSyntax: attribute @AppStorage("monthlyBudget")
+expenses.swift:85:51: unsupportedMember: currency style .currency(code: currencyCode) (write .currency(code: "USD") with a three-letter code literal)
+expenses.swift:123:5: unsupportedSyntax: attribute @AppStorage("currencyCode")
+expenses.swift:133:61: unsupportedMember: currency style .currency(code: currencyCode) (write .currency(code: "USD") with a three-letter code literal)
+expenses.swift:163:5: unsupportedSyntax: attribute @AppStorage("currencyCode")
+expenses.swift:184:54: unsupportedMember: currency style .currency(code: currencyCode) (write .currency(code: "USD") with a three-letter code literal)
+expenses.swift:209:5: unsupportedSyntax: attribute @AppStorage("currencyCode")
+expenses.swift:210:5: unsupportedSyntax: attribute @AppStorage("monthlyBudget")
+expenses.swift:215:47: unknownName: $currencyCode (only @State and @Binding properties have a $ projection; declare currencyCode with @State, or pass the binding the view received)
+== feed-reader.swift
+feed-reader.swift:64:13: unsupportedSyntax: declaration of 'filtered' without an initial value (give it an initial value)
+feed-reader.swift:65:9: nonExhaustiveSwitch: missing cases: smart
+feed-reader.swift:67:22: immutableAssignment: 'filtered' is immutable
+feed-reader.swift:69:22: immutableAssignment: 'filtered' is immutable
+feed-reader.swift:71:22: immutableAssignment: 'filtered' is immutable
+feed-reader.swift:73:22: immutableAssignment: 'filtered' is immutable
+feed-reader.swift:76:5: missingReturn: missing return in function
+feed-reader.swift:86:48: unsupportedSyntax: type attribute inout Article
+feed-reader.swift:88:9: unknownName: change
+feed-reader.swift:149:21: unsupportedMember: view modifier textSelection
+feed-reader.swift:193:29: wrongArguments: no overload of update accepts these arguments
+feed-reader.swift:201:29: wrongArguments: no overload of update accepts these arguments
+feed-reader.swift:211:17: unsupportedMember: ContentUnavailableView with a title and an image (write ContentUnavailableView { Label("No items", systemImage: "tray") } description: { Text("Add one to start") })
+== food-truck.swift
+food-truck.swift:40:1: typeMismatch: type 'Order' does not conform to protocol 'Hashable' because of items
+food-truck.swift:77:23: unsupportedType: tuple type (donut: Donut, count: Int)
+food-truck.swift:78:24: ambiguous: cannot infer the type of map result
+food-truck.swift:79:13: unsupportedType: tuple expression (donut, orders.reduce(0) { $0 + ($1.items[donut] ?? 0) })
+food-truck.swift:81:17: ambiguous: cannot infer the type of closure parameter
+food-truck.swift:81:17: ambiguous: cannot infer the type of closure parameter
+food-truck.swift:81:22: ambiguous: cannot infer the type of the base of .count
+food-truck.swift:88:34: unsupportedType: firstIndex(of:) on [Order]: 'firstIndex(of:)' on [Donut: Int] inside another value (compare the collections directly with ==)
+food-truck.swift:113:22: ambiguous: implicit member .background needs a contextual type
+food-truck.swift:133:51: ambiguous: implicit member .pink needs a contextual type
+food-truck.swift:241:21: unsupportedSyntax: expression ContentUnavailableView in a view builder
+== hacker-news.swift
+hacker-news.swift:14:9: missingReturn: missing return in function
+hacker-news.swift:15:53: unsupportedMember: URL.host() (use appending(path:) or appending(queryItems:))
+hacker-news.swift:16:21: typeMismatch: optional value must be unwrapped to call replacingOccurrences
+hacker-news.swift:19:55: unsupportedMember: TimeInterval(...) (write a Double, as in let delay: TimeInterval = 2)
+hacker-news.swift:64:26: unknownName: URLComponents
+hacker-news.swift:73:74: unknownName: data
+hacker-news.swift:143:44: typeMismatch: optional value must be unwrapped to call flatMap
+== landmarks.swift
+landmarks.swift:153:49: unsupportedMember: method animation on Binding<Bool> (project a stored var field or an array element, as in $item.done or $items[index])
+landmarks.swift:201:40: unknownName: EdgeInsets
+== reminders.swift
+reminders.swift:58:69: ambiguous: implicit member .now needs a contextual type
+reminders.swift:70:75: unsupportedMember: Calendar.isDateInToday (use date(byAdding:value:to:), startOfDay(for:), isDateInToday(_:), isDate(_:inSameDayAs:), component(_:from:), dateComponents(_:from:) or date(from:))
+reminders.swift:117:33: unsupportedType: range value as a view argument (use a range only where the view takes one, such as Slider(value:in:))
+reminders.swift:152:37: unsupportedType: range value as a view argument (use a range only where the view takes one, such as Slider(value:in:))
+reminders.swift:250:36: unknownName: EdgeInsets
+== repo-browser.swift
+repo-browser.swift:3:1: typeMismatch: type 'Owner' does not conform to protocol 'Hashable' because of avatarUrl
+repo-browser.swift:3:1: unsupportedType: field avatarUrl of type URL in a Decodable type (use Int, Double, Bool, String, Date, UUID, optionals, arrays, [String: Value], and Decodable structs and raw value enums)
+repo-browser.swift:8:1: typeMismatch: type 'Repository' does not conform to protocol 'Hashable' because of htmlUrl
+repo-browser.swift:8:1: unsupportedType: field htmlUrl of type URL in a Decodable type (use Int, Double, Bool, String, Date, UUID, optionals, arrays, [String: Value], and Decodable structs and raw value enums)
+repo-browser.swift:8:1: unsupportedType: field owner of type Owner in a Decodable type (use Int, Double, Bool, String, Date, UUID, optionals, arrays, [String: Value], and Decodable structs and raw value enums)
+repo-browser.swift:22:1: unsupportedType: field items of type [Repository] in a Decodable type (use Int, Double, Bool, String, Date, UUID, optionals, arrays, [String: Value], and Decodable structs and raw value enums)
+repo-browser.swift:51:26: unknownName: URLComponents
+repo-browser.swift:64:46: unsupportedType: decoding SearchResults (decode with try JSONDecoder().decode(Item.self, from: data), where Item is a struct or a String or Int raw value enum that declares Decodable or Codable)
+repo-browser.swift:76:10: unsupportedType: expression pattern on String?
+repo-browser.swift:91:9: unsupportedType: view AsyncImage, which the engine does not support yet (show Image(systemName:), because loading from the network needs a host capability)
+repo-browser.swift:150:21: unsupportedMember: value .quaternary here (write Color.quaternary)
+repo-browser.swift:182:17: unsupportedType: view Link, which the engine does not support yet (interpreted views cannot open URLs, so a Link would draw a control that does nothing; show the address as Text, which the user can select and copy)
+repo-browser.swift:210:21: unsupportedMember: ContentUnavailableView with a title and an image (write ContentUnavailableView { Label("No items", systemImage: "tray") } description: { Text("Add one to start") })
+== scrums.swift
+scrums.swift:41:9: unsupportedSyntax: computed property setter or observer
+scrums.swift:57:32: unsupportedSyntax: conformance to LabelStyle (use View, Identifiable, Equatable, Hashable, CaseIterable, Error, LocalizedError, or a String or Int raw type)
+scrums.swift:58:34: unknownName: Configuration
+scrums.swift:59:9: unsupportedSyntax: view HStack outside a view builder (write it inside var body)
+scrums.swift:66:11: unknownName: LabelStyle
+scrums.swift:82:33: unsupportedMember: style .trailingIcon (use one of .automatic, .iconOnly, .titleAndIcon, .titleOnly)
+scrums.swift:100:42: unsupportedMember: binding through computed property lengthInMinutesAsDouble (project a stored var field or an array element, as in $item.done or $items[index])
+scrums.swift:156:37: unsupportedMember: style .trailingIcon (use one of .automatic, .iconOnly, .titleAndIcon, .titleOnly)
+scrums.swift:251:17: unsupportedMember: view modifier listRowBackground (leave it out, or color the row's own content with .background(...))
+== timeline.swift
+timeline.swift:178:9: unsupportedMember: view modifier presentationDetents, which the engine does not bridge yet (leave it out; the sheet opens at its full height)
+== weather.swift
+weather.swift:115:26: unknownName: URLComponents
+weather.swift:131:68: unknownName: url
+weather.swift:132:70: unknownName: data
+weather.swift:243:21: unsupportedMember: ContentUnavailableView with a title and an image (write ContentUnavailableView { Label("No items", systemImage: "tray") } description: { Text("Add one to start") })
