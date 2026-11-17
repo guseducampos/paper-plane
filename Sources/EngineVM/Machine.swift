@@ -467,7 +467,7 @@ public final class Machine {
             setViewTreeProblem(.nestedButton)
             return nil
         }
-        let isCostly = costlyContainerAPIs.contains(layout.api)
+        let isCostly = program.costlyViewAPIs.contains(layout.api)
         if isCostly, !enterCostlyContainer() {
             return nil
         }

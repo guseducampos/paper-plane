@@ -122,7 +122,6 @@ public struct APIEntry: Sendable, Equatable {
 
 private let softDeprecationVersion = "100000"
 private let excludedViewTypes: Set<String> = [
-    "ContentUnavailableView",
     "DefaultDocumentGroupLaunchActions",
     "HSplitView",
     "NavigationLink",
@@ -138,9 +137,7 @@ private let excludedViewTypes: Set<String> = [
     "VSplitView",
     "WindowVisibilityToggle",
 ]
-private let hangingStyleValues: [String: Set<String>] = [
-    "FormStyle": ["grouped"],
-]
+private let hangingStyleValues: [String: Set<String>] = [:]
 
 private func crashesTheHost(_ entry: APIEntry) -> Bool {
     switch (entry.owner, entry.name) {
@@ -199,8 +196,6 @@ public let excludedModifierPrefixes = [
 ]
 
 private let initializersTakingViews: Set<String> = ["Section"]
-
-public let nativeViewTypesOnIOS: Set<String> = ["ContentUnavailableView"]
 
 public let modifiersTakingOptionalViews: Set<String> = ["listRowBackground"]
 
@@ -821,7 +816,7 @@ public struct InterfaceReader {
     }
 
     private func isExcludedViewType(_ name: String) -> Bool {
-        excludedViewTypes.contains(name) && !(platform == .iOS && nativeViewTypesOnIOS.contains(name))
+        excludedViewTypes.contains(name)
     }
 
     private mutating func findShapeTypes() {

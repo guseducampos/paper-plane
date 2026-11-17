@@ -2712,12 +2712,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "form-style-grouped.swift",
-    "code": "unsupportedMember",
-    "line": 8,
-    "swiftcAccepts": true
-  },
-  {
     "file": "identifiable-without-an-id.swift",
     "code": "typeMismatch",
     "line": 3,
@@ -6331,7 +6325,7 @@
   },
   {
     "file": "content-unavailable-view-on-macos.swift",
-    "code": "unsupportedMember",
+    "code": "unsupportedSyntax",
     "line": 5,
     "swiftcAccepts": true
   },

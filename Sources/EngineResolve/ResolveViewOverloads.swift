@@ -478,12 +478,9 @@ let enabledIOSOnlyAPIs: Set<String> = [
     "ListSectionSpacing.default",
     "EditButton.init",
     "EditButton",
-    "ContentUnavailableView",
-    "ContentUnavailableView.init",
 ]
 
 let leftOutOnMacOSThoughMacOSHasIt: Set<String> = [
-    "ContentUnavailableView",
     "interactiveDismissDisabled",
     "navigationBarBackButtonHidden",
     "presentationCornerRadius",

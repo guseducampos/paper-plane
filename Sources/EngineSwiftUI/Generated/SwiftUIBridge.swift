@@ -2917,9 +2917,7 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 164: return view164(node, tokens)
     case 165: return view165(node, tokens)
     case 166: return view166(node, tokens)
-#if os(iOS)
     case 175: return view175(node, tokens)
-#endif
     case 176: return view176(node, tokens)
     case 178: return view178(node, tokens)
     case 179: return view179(node, tokens)
@@ -4725,12 +4723,10 @@ private func value168(_ node: ViewNode, _ tokens: RenderContext) -> ContentTrans
     ContentTransition.numericText(value: (node.double(0) ?? 0))
 }
 
-#if os(iOS)
 @MainActor @inline(never)
 private func view175(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     AnyView(ContentUnavailableView(label: { ChildViews(nodes: node.views(0), tokens: tokens) }, description: { ChildViews(nodes: node.views(1), tokens: tokens) }, actions: { ChildViews(nodes: node.views(2), tokens: tokens) }))
 }
-#endif
 
 @MainActor @inline(never)
 private func view176(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
@@ -7510,6 +7506,7 @@ private func view799(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 private func view800(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     switch node.int(1) ?? 0 {
     case 1: return AnyView(renderView(node.view(0), tokens).formStyle(.columns))
+    case 2: return AnyView(renderView(node.view(0), tokens).formStyle(.grouped))
     default: return AnyView(renderView(node.view(0), tokens).formStyle(.automatic))
     }
 }

@@ -134,7 +134,6 @@ public struct SystemVersion: Sendable, Hashable, Comparable {
 }
 
 let platformAlternatives: [String: String] = [
-    "ContentUnavailableView": "show a VStack with an Image(systemName:) and a Text",
     "View.interactiveDismissDisabled": "leave it out; on macOS the engine draws sheets inside the program's bounds",
     "View.presentationCornerRadius": "leave it out; on macOS the engine draws sheets inside the program's bounds",
     "View.presentationDetents": "leave it out; on macOS the engine draws sheets inside the program's bounds",

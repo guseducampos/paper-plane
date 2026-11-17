@@ -310,7 +310,7 @@ final class Resolver {
         allFunctions += synthesizedEqualities
         rejectBindingsUsedAsValues(in: allFunctions)
         rejectUnobservedGlobalsReachableFromViews(rootViewExists: rootView != nil)
-        return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, taskInvoker: taskInvoker, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]))
+        return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, taskInvoker: taskInvoker, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]), costlyViewAPIs: Set(swiftUIAPIsByName["Form.init"]?.map(\.id) ?? []))
     }
 
     func report(_ code: DiagnosticCode, at position: Int32, item: String, alternative: String? = nil) {

@@ -837,7 +837,7 @@ extension ChartContent where Self : VectorizedChartContent {
     let owners = Set(reader.entries.filter { $0.isCallable && $0.isInitializer }.map(\.owner))
     let reviewed: Set<String> = [
         "Angle", "AngularGradient", "AnyShape", "AreaMark", "ArrangementView", "BarMark", "Button", "Capsule", "Chart", "Circle",
-        "Color", "ConcentricRectangle", "ContainerRelativeShape", "ControlGroup", "DefaultGlassEffectShape", "DisclosureGroup",
+        "Color", "ConcentricRectangle", "ContainerRelativeShape", "ContentUnavailableView", "ControlGroup", "DefaultGlassEffectShape", "DisclosureGroup",
         "Divider", "EdgeInsets", "Ellipse", "EllipticalGradient", "EmptyView", "Form", "Gauge", "GlassEffectContainer", "Gradient", "Grid",
         "GridItem", "GridRow", "Group", "GroupBox", "HStack", "Image", "Label", "LabeledContent", "LazyHGrid", "LazyHStack", "LazyVGrid",
         "LazyVStack", "LinearGradient",
@@ -926,7 +926,7 @@ extension ChartContent where Self : VectorizedChartContent {
     #expect(bridge.contains("default: return AnyView(renderView(node.view(0), tokens).buttonStyle(.bordered))"))
 }
 
-@Test func styleValuesThatHangTheHostAreLeftOut() {
+@Test func groupedFormStyleIsReadNowThatFormsCountTowardTheNestingLimit() {
     var reader = InterfaceReader()
     reader.read(["""
     public protocol FormStyle {}
@@ -940,7 +940,7 @@ extension ChartContent where Self : VectorizedChartContent {
       public static var grouped: GroupedFormStyle { get }
     }
     """], modules: ["SwiftUI"])
-    #expect(reader.styleValues == ["FormStyle": ["columns"]])
+    #expect(reader.styleValues == ["FormStyle": ["columns", "grouped"]])
 }
 
 @Test func onlySwiftUIStyleProtocolsWithoutDefaultsOrCollisionsAreBridged() {

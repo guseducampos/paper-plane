@@ -85,7 +85,7 @@ private func compiles(_ body: String, platform: TargetPlatform) -> Bool {
     ]
     for program in programs {
         #expect(diagnostics(program, platform: .iOS).isEmpty, "\(program): \(diagnostics(program, platform: .iOS))")
-        #expect(diagnostics(program, platform: .macOS).first.map { [.unavailableOnPlatform, .unsupportedMember].contains($0.code) } != false, "\(program) on macOS")
+        #expect(diagnostics(program, platform: .macOS).first.map { [.unavailableOnPlatform, .unsupportedMember, .unsupportedSyntax].contains($0.code) } != false, "\(program) on macOS")
     }
 }
 
@@ -221,7 +221,6 @@ func unsupportedContentUnavailableFormsAreRejectedOnIOS(_ body: String, _ code: 
 }
 
 @Test(arguments: [
-    "ContentUnavailableView(\"No Mail\", systemImage: \"tray\")",
     "Text(\"a\").sheet(isPresented: $flag) { Text(\"b\").interactiveDismissDisabled() }",
     "Text(\"a\").sheet(isPresented: $flag) { Text(\"b\").presentationDragIndicator(.visible) }",
     "TabView { Text(\"a\") }.tabViewStyle(.automatic)",
@@ -282,4 +281,13 @@ func unsupportedDetentFormsAreRejectedOnIOS(_ body: String) {
         #expect(compiles(body, platform: .macOS), "\(body)")
     }
     #expect(compiles("Text(\"Plain [brackets] and (parentheses) and a < b > c\")", platform: .iOS))
+}
+
+@Test func contentUnavailableViewTakesItsTitleFormOnMacOSAndItsClosureFormOnlyOnIOS() {
+    let titleForm = "VStack { ContentUnavailableView(\"No Mail\", systemImage: \"tray\", description: Text(\"New messages appear here.\")); ContentUnavailableView.search(text: \"plums\") }"
+    #expect(compiles(titleForm, platform: .macOS))
+    #expect(compiles(titleForm, platform: .iOS))
+    let closureForm = "ContentUnavailableView { Label(\"No Trips\", systemImage: \"airplane\") }"
+    #expect(compiles(closureForm, platform: .iOS))
+    #expect(diagnostics(closureForm, platform: .macOS).first?.code == .unsupportedSyntax)
 }

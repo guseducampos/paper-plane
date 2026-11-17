@@ -867,7 +867,7 @@ private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinc
         + String(repeating: " }, label: { Text(\"b\") })", count: 45),
     String(repeating: "LabeledContent(content: { ", count: 45) + "Text(\"deep\")"
         + String(repeating: " }, label: { Text(\"b\") })", count: 45),
-    nested("Form", 90),
+    nested("Form", maximumNavigationNesting),
     nested("NavigationStack", maximumNavigationNesting),
     nested("TabView", maximumNavigationNesting),
     String(repeating: "TabView { Tab(\"t\", systemImage: \"star\") { NavigationStack { ", count: maximumNavigationNesting / 2) + "Text(\"deep\")"
@@ -883,7 +883,7 @@ private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinc
     nested("List", 90),
     nested("Section", 90),
     nested("Group", 90),
-    String(repeating: "Form { ", count: 45) + "Text(\"deep\")" + String(repeating: " }.formStyle(.columns)", count: 45),
+    String(repeating: "Form { ", count: maximumNavigationNesting) + "Text(\"deep\")" + String(repeating: " }.formStyle(.columns)", count: maximumNavigationNesting),
     String(repeating: "List { ", count: 45) + "Text(\"deep\")" + String(repeating: " }.listStyle(.sidebar)", count: 45),
     String(repeating: "ControlGroup { ", count: 45) + "Text(\"deep\")" + String(repeating: " }.controlGroupStyle(.palette)", count: 45),
     String(repeating: "Menu { ", count: 45) + "Text(\"deep\")" + String(repeating: " } label: { Text(\"m\") }.menuStyle(.button)", count: 45),
@@ -905,7 +905,7 @@ private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinc
     String(repeating: "Gauge(value: 0.5) { ", count: 45) + "Text(\"deep\")" + String(repeating: " }", count: 45) + ".gaugeStyle(.accessoryCircular)",
     String(repeating: "Gauge(value: 0.5) { ", count: 45) + "Text(\"deep\")" + String(repeating: " }", count: 45) + ".gaugeStyle(.linearCapacity)",
     String(repeating: "Label { ", count: 45) + "Text(\"deep\")" + String(repeating: " } icon: { Image(systemName: \"star\") }", count: 45) + ".labelStyle(.iconOnly)",
-    String(repeating: "List { Form { ", count: 30) + "Text(\"deep\")" + String(repeating: " } }", count: 30),
+    String(repeating: "List { Form { ", count: maximumNavigationNesting) + "Text(\"deep\")" + String(repeating: " } }", count: maximumNavigationNesting),
     String(repeating: "GlassEffectContainer { ", count: 45) + "Text(\"deep\").glassEffect()" + String(repeating: " }", count: 45),
     "Toggle(\"t\", isOn: $on)" + String(repeating: ".toggleStyle(.switch)", count: 127),
     "Button(\"b\") { }" + String(repeating: ".buttonStyle(.bordered)", count: 127),
@@ -935,7 +935,15 @@ private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinc
     "TextField(\"a\", text: $s, axis: .vertical).lineLimit(-1_000_000_000)",
     "Slider(value: $v, in: -1e9...1e9)",
     "Stepper(\"s\", value: $n, in: 1_000_000_000...1_000_000_000, step: 1_000_000_000)",
-] + nestedPickers + extremePresentations + extremeSplitViews
+] + nestedPickers + extremePresentations + extremeSplitViews + nestedForms
+
+private let nestedForms: [String] = [
+    String(repeating: "Form { Text(\"a\"); ", count: maximumNavigationNesting) + "Text(\"deep\")" + String(repeating: " }.formStyle(.grouped)", count: maximumNavigationNesting),
+    String(repeating: "Form { Section(\"s\") { ", count: maximumNavigationNesting) + "Text(\"deep\")" + String(repeating: " } }.formStyle(.grouped)", count: maximumNavigationNesting),
+    "Form { ForEach(0..<100) { index in Text(\"row \\(index)\") } }.formStyle(.grouped)",
+    "Form { ForEach(0..<500) { index in Text(\"row \\(index)\") } }.formStyle(.columns).frame(width: 1e9)",
+    "List { ForEach(0..<500) { index in Text(\"row \\(index)\") } }.frame(width: 1e9)",
+]
 
 private let extremeSplitViews: [String] = [
     String(repeating: "NavigationSplitView { Text(\"s\") } detail: { ", count: maximumNavigationNesting) + "Text(\"deep\")"

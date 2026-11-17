@@ -520,6 +520,9 @@ extension Resolver {
             case "isEmpty": return Expr(.builtin(.arrayIsEmpty, [base]), type: .bool, position: at)
             case "first": return Expr(.builtin(.arrayFirst, [base]), type: .optional(element), position: at)
             case "last": return Expr(.builtin(.arrayLast, [base]), type: .optional(element), position: at)
+            case "indices":
+                let zero = Expr(.integerLiteral(0, 0), type: .int, position: at)
+                return library(.makeRange, [zero, Expr(.builtin(.arrayCount, [base]), type: .int, position: at)], .range(closed: false), at: at)
             default: throw failure(.unsupportedMember, at: at, item: "Array.\(name)")
             }
         case .string, .substring, .character:

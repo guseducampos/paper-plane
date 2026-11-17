@@ -742,3 +742,37 @@ struct PresentedControlTests {
     }
 }
 }
+
+private let nestedForms = """
+import SwiftUI
+
+struct Nest: View {
+    let depth: Int
+    var body: some View {
+        Form {
+            Text("level")
+            if depth > 0 {
+                Nest(depth: depth - 1)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+struct ContentView: View {
+    var body: some View { Nest(depth: DEPTH) }
+}
+"""
+
+@Test func formsNestedThroughChildViewsStopAtTheLimit() throws {
+    let atLimit = try #require(selectionSession(nestedForms.replacingOccurrences(of: "DEPTH", with: "\(maximumCostlyContainerNesting - 1)")))
+    #expect(rendered(atLimit.outcome) != nil)
+    #expect(atLimit.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    let pastLimit = try #require(selectionSession(nestedForms.replacingOccurrences(of: "DEPTH", with: "\(maximumCostlyContainerNesting)")))
+    guard case .trapped(let trap) = pastLimit.outcome else {
+        Issue.record("expected the nesting limit to trap")
+        return
+    }
+    #expect(trap.reason == TrapReason.containersNestedTooDeeply.message)
+    #expect(pastLimit.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
