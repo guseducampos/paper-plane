@@ -407,7 +407,7 @@ extension Resolver {
         return try typeOfTypeExpression(base)
     }
 
-    private func typeOfTypeExpression(_ syntax: ExprSyntax) throws -> TypeRef {
+    func typeOfTypeExpression(_ syntax: ExprSyntax) throws -> TypeRef {
         if let array = syntax.as(ArrayExprSyntax.self), array.elements.count == 1, let element = array.elements.first {
             return .array(try typeOfTypeExpression(element.expression))
         }

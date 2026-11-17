@@ -32,6 +32,7 @@ final class NominalMembers {
     var memberwiseInitializer: FunctionDecl?
     var staticProperties: [String: FunctionDecl] = [:]
     var staticMethods: [String: [FunctionDecl]] = [:]
+    var genericMethods: [String: GenericFunctionTemplate] = [:]
 }
 
 final class Scope {
@@ -145,6 +146,10 @@ final class Resolver {
     var specializationsBySyntax: [SyntaxIdentifier: [TypeRef]] = [:]
     var specializationParameters: [ObjectIdentifier: [String: TypeRef]] = [:]
     var archetypeSpecializations = 0
+    var genericGlobalFunctions: [String: GenericFunctionTemplate] = [:]
+    var functionSubstitutions: [String: TypeRef] = [:]
+    var methodCallExpectation: TypeRef?
+    var genericFunctionSpecializationCount = 0
     var archetypes: Set<ObjectIdentifier> = []
     var genericSendableArguments: [(TypeRef, String, Int32)] = []
     var acceptsNewSpecializations = false
@@ -477,10 +482,10 @@ final class Resolver {
         case .structure(let declaration):
             if declaration.fields.contains(where: { $0.name == name }) { return true }
             guard let table = members[ObjectIdentifier(declaration)] else { return false }
-            return table.methods[name] != nil || table.computed[name] != nil
+            return table.methods[name] != nil || table.computed[name] != nil || table.genericMethods[name] != nil
         case .enumeration(let declaration):
             guard let table = members[ObjectIdentifier(declaration)] else { return false }
-            return table.methods[name] != nil || table.computed[name] != nil
+            return table.methods[name] != nil || table.computed[name] != nil || table.genericMethods[name] != nil
         default:
             return false
         }
@@ -775,7 +780,8 @@ final class Resolver {
     }
 
     private func isDescribable(_ type: TypeRef) -> Bool {
-        switch solver.shallow(type) {
+        if let identity = nominalIdentity(solver.shallow(type)), archetypes.contains(identity) { return true }
+        return switch solver.shallow(type) {
         case .int, .double, .bool, .string, .uuid, .substring, .character, .date: true
         case .array(let element), .sequence(.arraySlice, let element), .sequence(.set, let element), .sequence(.dictionaryKeys, let element),
              .sequence(.dictionaryValues, let element):

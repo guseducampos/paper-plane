@@ -40,6 +40,7 @@ extension Resolver {
     }
 
     func substitutedGenericParameter(_ name: String) -> TypeRef? {
+        if let substituted = substitutedFunctionParameter(name) { return substituted }
         guard !specializationParameters.isEmpty else { return nil }
         for type in outerTypeChain(from: currentTypeContext()) {
             guard let identity = nominalIdentity(type), let parameters = specializationParameters[identity] else { continue }
@@ -86,6 +87,9 @@ extension Resolver {
             throw failure(.wrongArguments, at: at, item: "\(key) needs \(parameters.count) type argument\(parameters.count == 1 ? "" : "s")")
         }
         try checkConstraints(of: declaration, named: name, arguments: arguments, at: at)
+        guard acceptsNewSpecializations || functionSubstitutions.isEmpty else {
+            throw failure(.unsupportedType, at: at, item: "type \(key) written with a generic function's type parameter", alternative: "use \(name) with concrete types, or pass its value to the function instead")
+        }
         guard acceptsNewSpecializations else {
             throw failure(.unsupportedType, at: at, item: "type \(key), which is only formed while the program runs", alternative: "write \(key) in a type annotation or a call such as \(key)(...)")
         }
@@ -257,7 +261,7 @@ extension Resolver {
         }
     }
 
-    private func archetype(named name: String, constraint: String?, at: Int32) -> TypeRef {
+    func archetype(named name: String, constraint: String?, at: Int32) -> TypeRef {
         let structure = StructDecl(name: name)
         let identity = ObjectIdentifier(structure)
         allStructs.append(structure)
@@ -287,7 +291,7 @@ extension Resolver {
                 genericSendableArguments.append((argument, "\(name)'s parameter \(parameter.name)", at))
                 continue
             }
-            guard satisfies(argument, constraint) else {
+            guard satisfiesConstraint(argument, constraint) else {
                 throw failure(
                     .typeMismatch,
                     at: at,
@@ -298,7 +302,7 @@ extension Resolver {
         }
     }
 
-    private func satisfies(_ type: TypeRef, _ constraint: String) -> Bool {
+    func satisfiesConstraint(_ type: TypeRef, _ constraint: String) -> Bool {
         switch constraint {
         case "Equatable": isEquatableStorage(type, hashable: false)
         case "Hashable": isEquatableStorage(type, hashable: true)

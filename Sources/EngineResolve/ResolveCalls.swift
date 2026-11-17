@@ -111,6 +111,9 @@ extension Resolver {
             if let table = membersTable(of: type), let methods = table.methods[name] {
                 return try method(methods, name: name, base: base, callArguments, at: at)
             }
+            if let template = membersTable(of: type)?.genericMethods[name] {
+                return try genericMethodCall(template, base: base, callArguments, expected: expected, at: at)
+            }
             return try closureCall(try valueMember(name, base: base, at: at), callArguments, at: at)
         case .alias(let pair, let field):
             return try closureCall(pairField(pair, field, at: at), callArguments, at: at)
@@ -136,6 +139,9 @@ extension Resolver {
         if globalFunctions[name] == nil, let call = try foundationNetworkCall(name, callArguments, at: at) {
             if name == "URL" { recordLiteralURL(callArguments) }
             return call
+        }
+        if let template = genericGlobalFunctions[name] {
+            return try genericGlobalCall(template, callArguments, expected: expected, at: at)
         }
         if let overloads = globalFunctions[name] {
             let function = try selectOverload(overloads, callArguments, name: name, at: at)
@@ -421,6 +427,9 @@ extension Resolver {
         }
         mapResultHint = name == "map" ? tupleElement : nil
         defer { mapResultHint = nil }
+        let outerExpectation = methodCallExpectation
+        methodCallExpectation = expected
+        defer { methodCallExpectation = outerExpectation }
         return try methodCall(name, base: base, node: node, callArguments, at: at)
     }
 
@@ -473,6 +482,9 @@ extension Resolver {
         case .structure, .enumeration:
             if let table = membersTable(of: base.type), let methods = table.methods[name] {
                 return try method(methods, name: name, base: base, callArguments, at: at)
+            }
+            if let template = membersTable(of: base.type)?.genericMethods[name] {
+                return try genericMethodCall(template, base: base, callArguments, expected: methodCallExpectation, at: at)
             }
             return try closureCall(try valueMember(name, base: base, at: at), callArguments, at: at)
         case .swiftUIValue(let type):

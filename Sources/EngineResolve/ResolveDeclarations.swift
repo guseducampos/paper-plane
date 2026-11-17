@@ -699,8 +699,17 @@ extension Resolver {
         modifiers.contains { $0.name.text == "mutating" }
     }
 
-    private func declareFunction(_ node: FunctionDeclSyntax, owner: TypeRef?, isStatic: Bool = false) {
+    @discardableResult
+    func declareFunction(_ node: FunctionDeclSyntax, owner: TypeRef?, isStatic: Bool = false, substitutions: [String: TypeRef]? = nil) -> FunctionDecl? {
         let at = position(of: node)
+        if node.genericParameterClause != nil, substitutions == nil {
+            recordGenericFunction(node, owner: owner, isStatic: isStatic)
+            return nil
+        }
+        let registers = substitutions == nil
+        if registers {
+            rejectMethodBesideGenericMethod(node.name.text, owner: owner, at: at)
+        }
         let function = FunctionDecl(name: node.name.text, position: at)
         function.parent = nil
         rejectUnsupportedOperator(node, owner: owner, isStatic: isStatic)
@@ -710,7 +719,7 @@ extension Resolver {
             report(.unsupportedSyntax, at: at, item: "static function that returns a view", alternative: "use a view struct")
         }
         let isBuilder = returnsView && isViewBuilderAttribute(node.attributes)
-        rejectFunctionFeatures(node, at: at, allowsViewBuilder: isBuilder)
+        rejectFunctionFeatures(node, at: at, allowsViewBuilder: isBuilder, isSpecialized: !registers)
         declareAsyncEffects(node, of: function, owner: owner, at: at)
         if returnsView, isMutating(node.modifiers) {
             report(.unsupportedSyntax, at: at, item: "mutating method that returns a view")
@@ -725,28 +734,35 @@ extension Resolver {
         allFunctions.append(function)
 
         let functionScope = Scope(parent: memberScopeParent(of: owner))
+        let outerFieldDefaultOwner = fieldDefaultOwner
+        let outerDefaultValueOwner = defaultValueOwner
         if case .structure(let structure)? = owner {
             fieldDefaultOwner = structure
         }
         defaultValueOwner = owner
         defer {
-            fieldDefaultOwner = nil
-            defaultValueOwner = nil
+            fieldDefaultOwner = registers ? nil : outerFieldDefaultOwner
+            defaultValueOwner = registers ? nil : outerDefaultValueOwner
         }
         do {
-            try fillSignature(
-                of: function,
-                node.signature.parameterClause,
-                returnsView ? nil : node.signature.returnClause,
-                scope: functionScope,
-                defersDefaults: true
-            )
+            try withFunctionSubstitutions(substitutions) {
+                try fillSignature(
+                    of: function,
+                    node.signature.parameterClause,
+                    returnsView ? nil : node.signature.returnClause,
+                    scope: functionScope,
+                    defersDefaults: true,
+                    substitutions: substitutions
+                )
+            }
             if returnsView { function.result = .view }
         } catch {
             function.result = solver.freshPoison()
         }
 
-        if isStatic, let owner {
+        if !registers, let owner {
+            prepareSelf(of: function, owner: owner, isMutable: isMutating(node.modifiers), scope: functionScope)
+        } else if isStatic, let owner {
             functionScope.staticOwner = owner
             staticFunctionOwners[ObjectIdentifier(function)] = owner
             let clashesWithProperty = function.parameters.isEmpty && membersTable(of: owner)?.staticProperties[function.name] != nil
@@ -758,29 +774,32 @@ extension Resolver {
         } else {
             rejectDuplicateSignature(of: function, owner: owner)
         }
-        if isStatic {
+        if isStatic || !registers {
         } else if let owner {
             if function.parameters.isEmpty, hasProperty(function.name, owner: owner) || clashesWithStateStorage(function.name, owner: owner) {
                 report(.ambiguous, at: at, item: "invalid redeclaration of '\(function.name)'")
             }
             prepareSelf(of: function, owner: owner, isMutable: isMutating(node.modifiers), scope: functionScope)
             membersTable(of: owner)?.methods[function.name, default: []].append(function)
-        } else {
+        } else if registers {
             globalFunctions[function.name, default: []].append(function)
         }
 
         guard let body = node.body else {
             report(.unsupportedSyntax, at: at, item: "function without a body")
-            return
+            return function
         }
         deferredBodies.append(DeferredBody { [unowned self] in
-            if returnsView {
-                viewHelpers.append(function)
-                resolveViewBody(of: function, statementsOf: body.statements, scope: functionScope, isBuilder: isBuilder)
-            } else {
-                resolveBody(of: function, statementsOf: body.statements, scope: functionScope)
+            withFunctionSubstitutions(substitutions) {
+                if returnsView {
+                    viewHelpers.append(function)
+                    resolveViewBody(of: function, statementsOf: body.statements, scope: functionScope, isBuilder: isBuilder)
+                } else {
+                    resolveBody(of: function, statementsOf: body.statements, scope: functionScope)
+                }
             }
         })
+        return function
     }
 
     private func rejectUnsupportedOperator(_ node: FunctionDeclSyntax, owner: TypeRef?, isStatic: Bool) {
@@ -816,8 +835,8 @@ extension Resolver {
         return try body()
     }
 
-    private func rejectFunctionFeatures(_ node: FunctionDeclSyntax, at position: Int32, allowsViewBuilder: Bool = false) {
-        if node.genericParameterClause != nil || node.genericWhereClause != nil {
+    private func rejectFunctionFeatures(_ node: FunctionDeclSyntax, at position: Int32, allowsViewBuilder: Bool = false, isSpecialized: Bool = false) {
+        if !isSpecialized, node.genericParameterClause != nil || node.genericWhereClause != nil {
             report(.unsupportedSyntax, at: position, item: "generic function", alternative: "write the function with concrete types, one for each type it is used with")
         }
         if !node.attributes.isEmpty, !allowsViewBuilder, text(of: node.attributes) != "@MainActor" {
@@ -838,9 +857,10 @@ extension Resolver {
         _ clause: FunctionParameterClauseSyntax,
         _ returnClause: ReturnClauseSyntax?,
         scope functionScope: Scope,
-        defersDefaults: Bool = false
+        defersDefaults: Bool = false,
+        substitutions: [String: TypeRef]? = nil
     ) throws {
-        for parameter in clause.parameters {
+        for parameter in clause.parameters where !isSkippedMetatypeParameter(parameter, substitutions: substitutions) {
             if parameter.ellipsis != nil {
                 throw failure(.unsupportedSyntax, at: position(of: parameter), item: "variadic parameter")
             }
@@ -1176,7 +1196,7 @@ extension Resolver {
         return membersTable(of: owner)?.computed[name] != nil
     }
 
-    private func isViewHelper(_ annotation: TypeSyntax, owner: TypeRef?) -> Bool {
+    func isViewHelper(_ annotation: TypeSyntax, owner: TypeRef?) -> Bool {
         guard text(of: annotation) == "some View", case .structure(let structure)? = owner else { return false }
         return viewStructs[ObjectIdentifier(structure)] != nil || customStyleStructs[ObjectIdentifier(structure)] != nil
             || viewModifierStructs[ObjectIdentifier(structure)] != nil
