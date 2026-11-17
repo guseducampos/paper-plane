@@ -433,13 +433,13 @@ extension Resolver {
                 let selected = navigationLocal(.bool)
                 selectedRow = selected
                 inScope.append(.declare(selected, Expr(.comparison(.greaterOrEqual, read(index, at), integer(0, at)), type: .bool, position: at)))
-                let shown = try splitDetailDestination(navigation, destination: destination, at: at)
+                let shown = try splitDetailDestination(navigation, destination: { try self.withinLazyContent(destination) }, at: at)
                 inScope.append(.ifElse([.boolean(read(selected, at))], then: shown, otherwise: []))
             } else {
                 let screen = try pushedScreen(navigation, context: context, index: index, at: at) {
                     self.lexicalNavigationStacks += 1
                     defer { self.lexicalNavigationStacks -= 1 }
-                    return try destination()
+                    return try self.withinLazyContent(destination)
                 }
                 inScope.append(.ifElse([.boolean(isActive)], then: screen, otherwise: []))
             }

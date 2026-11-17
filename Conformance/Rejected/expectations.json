@@ -7054,5 +7054,11 @@
     "code": "unsupportedSyntax",
     "line": 4,
     "swiftcAccepts": true
+  },
+  {
+    "file": "view-modifier-content-in-a-link-destination.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
   }
 ]
