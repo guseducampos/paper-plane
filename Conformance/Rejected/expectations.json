@@ -5226,7 +5226,7 @@
     "swiftcAccepts": true
   },
   {
-    "file": "dictionaries-compared.swift",
+    "file": "dictionaries-of-doubles-compared.swift",
     "code": "unsupportedType",
     "line": 3,
     "swiftcAccepts": true

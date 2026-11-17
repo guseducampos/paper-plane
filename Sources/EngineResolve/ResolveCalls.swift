@@ -398,14 +398,25 @@ extension Resolver {
             }
             return result
         }
-        let base = try expression(baseSyntax)
+        let tupleElement = labeledTupleElement(of: expected)
+        let base = try expression(baseSyntax, expected: tupleElement != nil && elementPreservingMethods.contains(name) ? expected : nil)
         settleLiteralBase(base)
         if let call = try mutatingCallThroughDictionary(base: base, name: name, at: at, call: { place in
             try self.methodCall(name, base: place, node: node, callArguments, at: at)
         }) {
             return call
         }
+        mapResultHint = name == "map" ? tupleElement : nil
+        defer { mapResultHint = nil }
         return try methodCall(name, base: base, node: node, callArguments, at: at)
+    }
+
+    private func labeledTupleElement(of expected: TypeRef?) -> TypeRef? {
+        guard let expected, case .array(let element) = solver.shallow(expected),
+              case .structure(let structure) = solver.shallow(element), tupleStructureIDs.contains(ObjectIdentifier(structure)) else {
+            return nil
+        }
+        return element
     }
 
     private func implicitChainType(_ baseSyntax: ExprSyntax, expected: TypeRef?) -> TypeRef? {
@@ -959,6 +970,8 @@ private final class ShorthandFinder: SyntaxVisitor {
         return .skipChildren
     }
 }
+
+private let elementPreservingMethods: Set<String> = ["sorted", "filter"]
 
 let knownUnsupportedFunctions: Set<String> = [
     "stride", "zip", "fatalError", "precondition", "assert", "debugPrint", "dump", "readLine", "repeatElement", "type",

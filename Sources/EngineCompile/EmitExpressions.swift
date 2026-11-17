@@ -658,7 +658,7 @@ extension FunctionEmitter {
         let lhs = stableOperand(left, before: [right])
         let rhs = operand(right)
         switch resolved(left.type) {
-        case .optional, .uuid, .structure, .array:
+        case .optional, .uuid, .structure, .array, .sequence(.dictionary, _):
             let matched = allocate(.rawSlot).raw
             emitEquality(type: left.type, left: lhs, right: rhs, into: matched)
             if case .notEqual = name {

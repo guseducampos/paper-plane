@@ -163,6 +163,7 @@ final class Resolver {
     var chainBases: [ObjectIdentifier: Expr] = [:]
     var deferredInitializations: [String: Variable] = [:]
     var inoutAppliers: [TypeRef: FunctionDecl] = [:]
+    var mapResultHint: TypeRef?
     var speculationBudget = 4096
     var expressionDepth = 0
     var syntheticPosition: Int32?

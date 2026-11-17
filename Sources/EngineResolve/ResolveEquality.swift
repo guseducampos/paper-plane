@@ -20,7 +20,7 @@ extension Resolver {
             report(.unsupportedType, at: position, item: "'\(operatorName)' on \(structure.name)", alternative: "compare the parts you need, such as the time zone's identifier")
             return
         }
-        if case .sequence(let kind, _) = type, [.dictionary, .dictionaryKeys, .dictionaryValues].contains(kind) {
+        if case .sequence(let kind, _) = type, [.dictionaryKeys, .dictionaryValues].contains(kind) {
             report(.unsupportedType, at: position, item: "'\(operatorName)' on \(solver.describe(type))", alternative: "compare the counts and the value for each key")
             return
         }
@@ -92,7 +92,9 @@ extension Resolver {
             try prepareNominalEquality(.structure(structure), name: structure.name, operatorName: operatorName, visited: &visited)
         case .swiftUIValue(let name):
             throw EqualityProblem(code: .unsupportedType, item: "comparing \(name) values", alternative: nil)
-        case .sequence(.set, _), .sequence(.dictionary, _):
+        case .sequence(.dictionary, _):
+            try prepareDictionaryEquality(of: type, operatorName: operatorName, visited: &visited)
+        case .sequence(.set, _):
             throw EqualityProblem(
                 code: .unsupportedType,
                 item: "'\(operatorName)' on \(solver.describe(type)) inside another value",
@@ -101,6 +103,65 @@ extension Resolver {
         default:
             throw EqualityProblem(code: .typeMismatch, item: "'\(operatorName)' cannot be applied to \(solver.describe(type))", alternative: nil)
         }
+    }
+
+    private func prepareDictionaryEquality(of type: TypeRef, operatorName: String, visited: inout Set<ObjectIdentifier>) throws(EqualityProblem) {
+        guard let parts = dictionaryParts(type) else {
+            throw EqualityProblem(code: .typeMismatch, item: "'\(operatorName)' cannot be applied to \(solver.describe(type))", alternative: nil)
+        }
+        try prepareEquality(of: parts.key, operatorName: operatorName, visited: &visited)
+        try prepareEquality(of: parts.value, operatorName: operatorName, visited: &visited)
+        var seen: Set<ObjectIdentifier> = []
+        if !isReflexive(parts.value, visited: &seen) {
+            throw EqualityProblem(
+                code: .unsupportedType,
+                item: "'\(operatorName)' on \(solver.describe(type)), whose values are not always equal to themselves, so Swift's shortcut for dictionaries that share storage would change the result",
+                alternative: "compare the values one by one"
+            )
+        }
+        if parts.pair.equality == nil {
+            parts.pair.equality = synthesizedDictionaryEquality(of: type, pair: parts.pair)
+        }
+    }
+
+    private func synthesizedDictionaryEquality(of type: TypeRef, pair: StructDecl) -> FunctionDecl {
+        let function = FunctionDecl(name: "==", position: 0)
+        function.parent = main
+        let lhs = Variable(name: "lhs", isMutable: false, type: type, owner: function)
+        let rhs = Variable(name: "rhs", isMutable: false, type: type, owner: function)
+        function.parameters = [Parameter(label: nil, variable: lhs, defaultValue: nil), Parameter(label: nil, variable: rhs, defaultValue: nil)]
+        function.result = .bool
+        let outerFunction = currentFunction
+        currentFunction = function
+        defer { currentFunction = outerFunction }
+        let at: Int32 = 0
+        let locals = LoopLocals(resolver: self, at: at)
+        let pairType = TypeRef.structure(pair)
+        let left = asArray(locals.read(lhs), element: pairType)
+        let right = asArray(locals.read(rhs), element: pairType)
+        let entry = locals.variable("$entry", pairType, mutable: false)
+        let found = locals.variable("$found", .int, mutable: false)
+        let keyType = pair.fields[0].type
+        let valueType = pair.fields[1].type
+        let falseValue = Expr(.boolLiteral(false), type: .bool, position: at)
+        let count = { (array: Expr) in Expr(.builtin(.arrayCount, [array]), type: .int, position: at) }
+        let countsDiffer = Expr(.comparison(.notEqual, count(left), count(right)), type: .bool, position: at)
+        let missing = Expr(.comparison(.less, locals.read(found), locals.integer(0)), type: .bool, position: at)
+        let otherValue = Expr(.field(Expr(.subscriptGet(right, locals.read(found)), type: pairType, position: at), 1), type: valueType, position: at)
+        let ownValue = Expr(.field(locals.read(entry), 1), type: valueType, position: at)
+        let valuesEqual = Expr(.comparison(.equal, otherValue, ownValue), type: .bool, position: at)
+        let key = Expr(.field(locals.read(entry), 0), type: keyType, position: at)
+        function.body = [
+            .ifElse([.boolean(countsDiffer)], then: [.returnValue(falseValue, position: at)], otherwise: []),
+            .forArray(entry, array: left, body: [
+                .declare(found, hashedIndex(in: right, element: pairType, of: key, keyed: true, at: at)),
+                .ifElse([.boolean(missing)], then: [.returnValue(falseValue, position: at)], otherwise: []),
+                .ifElse([.boolean(Expr(.logicalNot(valuesEqual), type: .bool, position: at))], then: [.returnValue(falseValue, position: at)], otherwise: []),
+            ], target: JumpTarget()),
+            .returnValue(Expr(.boolLiteral(true), type: .bool, position: at), position: at),
+        ]
+        synthesizedEqualities.append(function)
+        return function
     }
 
     private func prepareNominalEquality(_ type: TypeRef, name: String, operatorName: String, visited: inout Set<ObjectIdentifier>) throws(EqualityProblem) {
@@ -159,6 +220,9 @@ extension Resolver {
             return true
         case .optional(let wrapped), .array(let wrapped):
             return isReflexive(wrapped, visited: &visited)
+        case .sequence(.dictionary, _):
+            guard let parts = dictionaryParts(type) else { return false }
+            return isReflexive(parts.value, visited: &visited)
         case .enumeration(let enumeration) where !enumeration.hasPayloads:
             return true
         case .structure(let structure):

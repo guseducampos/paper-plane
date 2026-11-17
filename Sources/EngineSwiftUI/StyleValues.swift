@@ -14,8 +14,23 @@ extension ViewNode {
 @MainActor
 func specialStyle(_ node: ViewNode, _ tokens: RenderContext) -> AnyShapeStyle? {
     if let color = specialColor(node, tokens) { return AnyShapeStyle(color) }
+    if node.api == hierarchicalStyleAPI { return hierarchicalStyle(node, tokens) }
     guard node.api == colorGradientAPI, let color = valueArgument_Color(node.argumentValue(0), tokens) else { return nil }
     return AnyShapeStyle(color.gradient)
+}
+
+let hierarchicalStyleAPI = -51
+
+@MainActor
+private func hierarchicalStyle(_ node: ViewNode, _ tokens: RenderContext) -> AnyShapeStyle? {
+    guard let root = valueArgument_AnyShapeStyleValue(node.argumentValue(0), tokens), let level = node.int(1) else { return nil }
+    switch level {
+    case 1: return AnyShapeStyle(root.secondary)
+    case 2: return AnyShapeStyle(root.tertiary)
+    case 3: return AnyShapeStyle(root.quaternary)
+    case 4: return AnyShapeStyle(root.quinary)
+    default: return nil
+    }
 }
 
 let systemColorAPI = -44

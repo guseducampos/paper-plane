@@ -90,6 +90,10 @@ extension Resolver {
 
     func mapLoop(base: Expr, element: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr {
         let mapped = solver.fresh()
+        if let hint = mapResultHint {
+            mapResultHint = nil
+            _ = solver.unify(mapped, hint)
+        }
         let function = try functionArgument(callArguments, labels: [nil], type: .function(parameters: [element], result: mapped), name: "map", at: at)
         let resultType = TypeRef.array(mapped)
         deferredChecks.append(.inferred(resultType, item: "map result", position: at))

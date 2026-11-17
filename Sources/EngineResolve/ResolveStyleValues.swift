@@ -14,14 +14,39 @@ extension Resolver {
             return false
         }
         return probes {
-            let value = try expression(base)
+            let value = try gradientColor(base)
             guard solver.shallow(value.type) == .swiftUIValue("Color") else { throw ResolveAbort() }
             return value
         }
     }
 
+    private func gradientColor(_ base: ExprSyntax) throws -> Expr {
+        guard let implicit = base.as(MemberAccessExprSyntax.self), implicit.base == nil else {
+            return try expression(base)
+        }
+        let name = implicit.declName.baseName.text
+        guard implicit.declName.argumentNames == nil, swiftUIShapeStyleTypes[name] == "Color" else {
+            throw failure(.unsupportedMember, at: position(of: base), item: "style .\(name).gradient", alternative: "write Color.\(name).gradient with a color")
+        }
+        return try expression(base, expected: .swiftUIValue("Color"))
+    }
+
+    func isHierarchicalStyle(_ syntax: ExprSyntax) -> Bool {
+        hierarchicalStyleRoot(syntax) != nil
+    }
+
+    private func hierarchicalStyleRoot(_ syntax: ExprSyntax) -> (root: MemberAccessExprSyntax, level: Int)? {
+        guard importsSwiftUI, let member = syntax.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
+              let level = hierarchicalLevels.firstIndex(of: member.declName.baseName.text),
+              let root = member.base?.as(MemberAccessExprSyntax.self), root.base == nil, root.declName.argumentNames == nil,
+              let type = swiftUIShapeStyleTypes[root.declName.baseName.text], type != "HierarchicalShapeStyle" else {
+            return nil
+        }
+        return (root, level + 1)
+    }
+
     func isStyleRooted(_ syntax: ExprSyntax) -> Bool {
-        if isColorGradient(syntax) { return true }
+        if isColorGradient(syntax) || isHierarchicalStyle(syntax) { return true }
         switch valueRoot(of: syntax) {
         case .implicit(let name)?: return styleFunctionOwners[name] != nil
         case .named(let name)?: return swiftUIStyleTypes.contains(name) && isUnshadowedTypeName(name)
@@ -39,8 +64,13 @@ extension Resolver {
 
     func styleExpressionNode(_ syntax: ExprSyntax) throws -> Expr {
         let at = position(of: syntax)
+        if let hierarchical = hierarchicalStyleRoot(syntax) {
+            let root = try valueExpressionNode(ExprSyntax(hierarchical.root), type: shapeStyleType, root: .any)
+            let level = Expr(.integerLiteral(hierarchical.level, Double(hierarchical.level)), type: .int, position: at)
+            return Expr(.view(api: hierarchicalStyleAPI, arguments: [root, level]), type: .view, position: at)
+        }
         if let member = syntax.as(MemberAccessExprSyntax.self), let base = member.base, member.declName.baseName.text == "gradient" {
-            let color = try coerce(try expression(base), to: .swiftUIValue("Color"), syntax: base)
+            let color = try coerce(try gradientColor(base), to: .swiftUIValue("Color"), syntax: base)
             return Expr(.view(api: colorGradientAPI, arguments: [color]), type: .view, position: at)
         }
         guard let call = syntax.as(FunctionCallExprSyntax.self) else {
@@ -74,6 +104,8 @@ extension Resolver {
 }
 
 private let colorGradientAPI = -13
+let hierarchicalStyleAPI = -51
+private let hierarchicalLevels = ["secondary", "tertiary", "quaternary", "quinary"]
 
 private let styleFunctionOwners: [String: String] = Dictionary(
     swiftUIEntries.filter { $0.isStaticMember && $0.valueType == $0.owner && swiftUIStyleTypes.contains($0.owner) }.map { ($0.name, $0.owner) },

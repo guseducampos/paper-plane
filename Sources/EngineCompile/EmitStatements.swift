@@ -572,6 +572,12 @@ extension FunctionEmitter {
             emitEqualityCall(declaration.equality, type: type, left: left, right: right, into: result)
         case .array(let element):
             emitArrayEquality(element: element, left: left.ref, right: right.ref, into: result)
+        case .sequence(.dictionary, let pairType):
+            guard case .structure(let pair) = module.resolved.resolved(pairType) else {
+                emitEqualityCall(nil, type: type, left: left, right: right, into: result)
+                return
+            }
+            emitEqualityCall(pair.equality, type: type, left: left, right: right, into: result)
         case .optional(let wrapped):
             emitOp(.eqInt, result, left.raw, right.raw)
             let tagsDiffer = emitJump(.jumpIfFalse, result)

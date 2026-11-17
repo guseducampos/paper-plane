@@ -396,6 +396,9 @@ extension Resolver {
             return hashableSwiftUIValues.contains(name)
         case .array(let element), .optional(let element):
             return isEquatableStorage(element, hashable: hashable)
+        case .sequence(.dictionary, _):
+            guard let parts = dictionaryParts(type) else { return false }
+            return isEquatableStorage(parts.value, hashable: hashable)
         case .enumeration(let enumeration):
             if !enumeration.hasPayloads { return true }
             return declaresEquatable(ObjectIdentifier(enumeration), hashable: hashable)
