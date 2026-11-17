@@ -283,6 +283,7 @@ func unsupportedDetentFormsAreRejectedOnIOS(_ body: String) {
     #expect(compiles("Text(\"Plain [brackets] and (parentheses) and a < b > c\")", platform: .iOS))
     #expect(compiles("Text(verbatim: \"Write to help@example.com\")", platform: .iOS))
     #expect(!compiles("Text(\"[docs][1]\\n\\n[1]: https://example.com\")", platform: .iOS))
+    #expect(compiles("Text(\"[docs][1]\\n\\n[1]: tel:5551234\")", platform: .iOS))
 }
 
 @Test func contentUnavailableViewTakesItsTitleFormOnMacOSAndItsClosureFormOnlyOnIOS() {
@@ -292,4 +293,36 @@ func unsupportedDetentFormsAreRejectedOnIOS(_ body: String) {
     let closureForm = "ContentUnavailableView { Label(\"No Trips\", systemImage: \"airplane\") }"
     #expect(compiles(closureForm, platform: .iOS))
     #expect(diagnostics(closureForm, platform: .macOS).first?.code == .unsupportedSyntax)
+}
+
+private func checkingTime(_ literal: String, platform: TargetPlatform) -> Duration {
+    let clock = ContinuousClock()
+    return clock.measure { _ = diagnostics("Text(\"\(literal)\")", platform: platform) }
+}
+
+@Test(arguments: [
+    String(repeating: "[", count: 200_000),
+    String(repeating: "<a:", count: 70_000),
+    String(repeating: "[a](", count: 50_000),
+])
+func hostileLinkLiteralsCheckAsFastOnIOSAsOnMacOS(_ literal: String) {
+    let macOS = checkingTime(literal, platform: .macOS)
+    let iOS = checkingTime(literal, platform: .iOS)
+    #expect(iOS < macOS + .milliseconds(100), "iOS \(iOS), macOS \(macOS)")
+}
+
+@Test(arguments: [1_000_000, 16 * 1024])
+func nestedMarkdownChecksQuicklyOnIOS(length: Int) {
+    let unit = "[*_`[**__``"
+    let literal = String(repeating: unit, count: length / unit.count)
+    let macOS = checkingTime(literal, platform: .macOS)
+    let iOS = checkingTime(literal, platform: .iOS)
+    #expect(iOS < macOS + .milliseconds(50), "iOS \(iOS), macOS \(macOS)")
+}
+
+@Test func aLiteralTooLongToCheckForLinksIsRejectedOnIOSOnly() {
+    let body = "Text(\"" + String(repeating: "a.", count: 9_000) + "\")"
+    #expect(diagnostics(body, platform: .iOS).first?.item.contains("too long to check") == true)
+    #expect(compiles(body, platform: .macOS))
+    #expect(compiles("Text(\"" + String(repeating: "ab", count: 9_000) + "\")", platform: .iOS))
 }

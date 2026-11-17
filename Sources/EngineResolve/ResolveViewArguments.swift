@@ -353,15 +353,88 @@ extension Resolver {
     private func rejectMarkdownLinkOnIOS(_ literal: StringLiteralExprSyntax, at: Int32) throws {
         guard platform == .iOS else { return }
         let text = processedText(of: literal)
-        let patterns = [#"\[[\s\S]*\]\("#, #"<[A-Za-z][A-Za-z0-9+.-]*:[^>\s]+>"#]
-        let matchesPattern = patterns.contains { text.range(of: $0, options: .regularExpression) != nil }
-        guard matchesPattern || markdownParsesALink(text) else { return }
+        guard mayHoldALink(text) else { return }
+        if text.utf8.count > longestLiteralCheckedForLinks {
+            throw failure(
+                .unsupportedSyntax,
+                at: at,
+                item: "a string literal over \(longestLiteralCheckedForLinks / 1024) KB with link characters on iOS, too long to check for Markdown links",
+                alternative: "split the text into shorter literals, or show it with Text(verbatim:)"
+            )
+        }
+        guard hasBracketBeforeLinkTarget(text) || hasAngleBracketAutolink(text) || markdownParsesALink(text) else { return }
         throw failure(
             .unsupportedSyntax,
             at: at,
             item: "a Markdown link, web address or email address in a string literal on iOS, whose long-press preview offers to open and share the URL outside the program",
             alternative: "write the words without link syntax or an address, show the text with Text(verbatim:), or use Link(\"Title\", destination: url)"
         )
+    }
+
+    private var longestLiteralCheckedForLinks: Int { 16 * 1024 }
+
+    private func mayHoldALink(_ text: String) -> Bool {
+        text.utf8.contains { $0 == UInt8(ascii: ":") || $0 == UInt8(ascii: "@") || $0 == UInt8(ascii: ".") || $0 == UInt8(ascii: "[") || $0 == UInt8(ascii: "<") }
+    }
+
+    private func hasBracketBeforeLinkTarget(_ text: String) -> Bool {
+        let bytes = Array(text.utf8)
+        guard let opening = bytes.firstIndex(of: UInt8(ascii: "[")) else { return false }
+        var index = opening + 1
+        while index + 1 < bytes.count {
+            if bytes[index] == UInt8(ascii: "]"), bytes[index + 1] == UInt8(ascii: "(") { return true }
+            index += 1
+        }
+        return false
+    }
+
+    private func hasAngleBracketAutolink(_ text: String) -> Bool {
+        let bytes = Array(text.utf8)
+        var index = 0
+        while index < bytes.count {
+            guard bytes[index] == UInt8(ascii: "<") else {
+                index += 1
+                continue
+            }
+            switch autolinkEnd(in: bytes, openingAt: index) {
+            case .found:
+                return true
+            case .failedInScheme(let next), .failedInTarget(let next):
+                index = next
+            }
+        }
+        return false
+    }
+
+    private enum AutolinkScan {
+        case found
+        case failedInScheme(next: Int)
+        case failedInTarget(next: Int)
+    }
+
+    private func autolinkEnd(in bytes: [UInt8], openingAt opening: Int) -> AutolinkScan {
+        var index = opening + 1
+        guard index < bytes.count, isASCIILetter(bytes[index]) else { return .failedInScheme(next: index) }
+        index += 1
+        while index < bytes.count, isSchemeCharacter(bytes[index]) { index += 1 }
+        guard index < bytes.count, bytes[index] == UInt8(ascii: ":") else { return .failedInScheme(next: index) }
+        index += 1
+        let targetStart = index
+        while index < bytes.count, bytes[index] != UInt8(ascii: ">"), !isASCIIWhitespace(bytes[index]) { index += 1 }
+        if index < bytes.count, bytes[index] == UInt8(ascii: ">"), index > targetStart { return .found }
+        return .failedInTarget(next: max(index, opening + 1))
+    }
+
+    private func isASCIILetter(_ byte: UInt8) -> Bool {
+        (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(byte) || (UInt8(ascii: "A")...UInt8(ascii: "Z")).contains(byte)
+    }
+
+    private func isSchemeCharacter(_ byte: UInt8) -> Bool {
+        isASCIILetter(byte) || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte) || byte == UInt8(ascii: "+") || byte == UInt8(ascii: ".") || byte == UInt8(ascii: "-")
+    }
+
+    private func isASCIIWhitespace(_ byte: UInt8) -> Bool {
+        byte == UInt8(ascii: " ") || byte == UInt8(ascii: "\t") || byte == UInt8(ascii: "\n") || byte == UInt8(ascii: "\r") || byte == 0x0B || byte == 0x0C
     }
 
     private func markdownParsesALink(_ text: String) -> Bool {
