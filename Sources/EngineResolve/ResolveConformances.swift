@@ -392,7 +392,7 @@ extension Resolver {
         report(.typeMismatch, at: declaration.position, item: "type '\(typeName)' does not conform to protocol '\(protocolName)' because of \(field)")
     }
 
-    private func isEquatableStorage(_ type: TypeRef, hashable: Bool) -> Bool {
+    func isEquatableStorage(_ type: TypeRef, hashable: Bool) -> Bool {
         if solver.isPoisoned(type) { return true }
         switch solver.shallow(type) {
         case .int, .double, .bool, .string, .uuid, .date:

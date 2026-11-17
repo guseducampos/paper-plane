@@ -144,6 +144,9 @@ final class Resolver {
     var specializationsByKey: [String: TypeRef] = [:]
     var specializationsBySyntax: [SyntaxIdentifier: [TypeRef]] = [:]
     var specializationParameters: [ObjectIdentifier: [String: TypeRef]] = [:]
+    var archetypeSpecializations = 0
+    var archetypes: Set<ObjectIdentifier> = []
+    var genericSendableArguments: [(TypeRef, String, Int32)] = []
     var acceptsNewSpecializations = false
     var specializationDepth = 0
     var specializationLimitReached = false
@@ -544,6 +547,11 @@ final class Resolver {
         guard let owner = fieldDefaultOwner, viewStructs[ObjectIdentifier(owner)] == nil,
               classOwner(of: .structure(owner))?.isMainActor != true else { return nil }
         return owner
+    }
+
+    func isSendableArgument(_ type: TypeRef) -> Bool {
+        var visited: Set<TypeRef> = []
+        return isSendable(type, visited: &visited)
     }
 
     private func isSendable(_ type: TypeRef, visited: inout Set<TypeRef>) -> Bool {

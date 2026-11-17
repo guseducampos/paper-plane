@@ -6976,5 +6976,71 @@
     "code": "unsupportedSyntax",
     "line": 1,
     "swiftcAccepts": true
+  },
+  {
+    "file": "generic-body-adds-unconstrained-values.swift",
+    "code": "typeMismatch",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-body-assigns-a-literal-to-the-parameter.swift",
+    "code": "typeMismatch",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-body-creates-a-parameter-value.swift",
+    "code": "unknownName",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-body-orders-equatable-values.swift",
+    "code": "typeMismatch",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-body-reads-a-member-the-parameter-lacks.swift",
+    "code": "unknownName",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-body-reads-id-without-identifiable.swift",
+    "code": "unknownName",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-equatable-without-an-equatable-parameter.swift",
+    "code": "typeMismatch",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-decodable-without-a-decodable-parameter.swift",
+    "code": "unsupportedType",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-type-with-a-static-stored-property.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-type-unused-with-an-undefined-name.swift",
+    "code": "unknownName",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-argument-missing-its-constraint.swift",
+    "code": "typeMismatch",
+    "line": 9,
+    "swiftcAccepts": false
   }
 ]

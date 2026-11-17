@@ -38,7 +38,7 @@ extension Resolver {
 
     func checkIdentifiableConformances() {
         for structure in allStructs {
-            guard let at = identifiableStructs[ObjectIdentifier(structure)] else { continue }
+            guard let at = identifiableStructs[ObjectIdentifier(structure)], !archetypes.contains(ObjectIdentifier(structure)) else { continue }
             let required = identifiableAccess[ObjectIdentifier(structure)] ?? .internal
             guard let field = structure.fields.first(where: { $0.name == "id" && !$0.isStateBox }) else {
                 guard let getter = members[ObjectIdentifier(structure)]?.computed["id"] else {

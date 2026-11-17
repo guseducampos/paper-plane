@@ -569,6 +569,10 @@ extension Resolver {
 
     private func checkDecodableStruct(_ structure: StructDecl, at: Int32) {
         let identity = ObjectIdentifier(structure)
+        if archetypes.contains(identity) {
+            decodablePlans[identity] = DecodablePlan(decodedFields: [], decodeOrder: [])
+            return
+        }
         guard let syntax = nominalDeclarations[identity]?.as(StructDeclSyntax.self) else { return }
         rejectHandWrittenCoding(syntax.memberBlock, name: structure.name)
         if let field = structure.fields.first(where: \.isStateBox) {

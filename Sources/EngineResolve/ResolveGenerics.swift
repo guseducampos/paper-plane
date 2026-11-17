@@ -30,9 +30,13 @@ extension Resolver {
         }
     }
 
-    private func genericParameterNames(of declaration: DeclSyntax) -> [String] {
+    private func genericParameters(of declaration: DeclSyntax) -> [(name: String, constraint: String?)] {
         let clause = declaration.as(StructDeclSyntax.self)?.genericParameterClause ?? declaration.as(EnumDeclSyntax.self)?.genericParameterClause
-        return clause?.parameters.map(\.name.text) ?? []
+        return clause?.parameters.map { ($0.name.text, $0.inheritedType.map { text(of: $0) }) } ?? []
+    }
+
+    private func genericParameterNames(of declaration: DeclSyntax) -> [String] {
+        genericParameters(of: declaration).map(\.name)
     }
 
     func substitutedGenericParameter(_ name: String) -> TypeRef? {
@@ -81,6 +85,7 @@ extension Resolver {
         guard parameters.count == arguments.count else {
             throw failure(.wrongArguments, at: at, item: "\(key) needs \(parameters.count) type argument\(parameters.count == 1 ? "" : "s")")
         }
+        try checkConstraints(of: declaration, named: name, arguments: arguments, at: at)
         guard acceptsNewSpecializations else {
             throw failure(.unsupportedType, at: at, item: "type \(key), which is only formed while the program runs", alternative: "write \(key) in a type annotation or a call such as \(key)(...)")
         }
@@ -88,7 +93,7 @@ extension Resolver {
             specializationLimitReached = true
             throw failure(.unsupportedType, at: position(of: declaration), item: "generic type \(name), which uses itself with other type arguments", alternative: "use \(name) only with the type arguments the program writes")
         }
-        guard specializationsByKey.count < maximumGenericSpecializations else {
+        guard specializationsByKey.count - archetypeSpecializations < maximumGenericSpecializations else {
             specializationLimitReached = true
             throw failure(.unsupportedSyntax, at: at, item: "more than \(maximumGenericSpecializations) uses of generic types with different type arguments", alternative: "use fewer combinations of type arguments")
         }
@@ -118,6 +123,9 @@ extension Resolver {
         guard !genericDeclarations.isEmpty else { return }
         acceptsNewSpecializations = true
         defer { acceptsNewSpecializations = false }
+        for declaration in genericDeclarations.values.sorted(by: { $0.position < $1.position }) {
+            checkAgainstConstraints(declaration)
+        }
         for item in tree.statements {
             if case .decl(let declaration) = item.item, isGenericDeclaration(declaration) { continue }
             specializeUses(in: Syntax(item))
@@ -186,5 +194,134 @@ private final class GenericUseFinder: SyntaxVisitor {
             uses.append(GenericUse(name: name, clause: node.genericArgumentClause, node: Syntax(node)))
         }
         return .visitChildren
+    }
+}
+
+extension Resolver {
+    private func checkAgainstConstraints(_ declaration: DeclSyntax) {
+        let name = declaration.as(StructDeclSyntax.self)?.name.text ?? declaration.as(EnumDeclSyntax.self)?.name.text ?? ""
+        let at = position(of: declaration)
+        rejectStaticStoredProperties(in: declaration, of: name)
+        let parameters = genericParameters(of: declaration)
+        for parameter in parameters where declaredTypeNames.contains(parameter.name) {
+            report(
+                .unsupportedSyntax,
+                at: at,
+                item: "generic parameter \(parameter.name) of \(name), named like a type the program declares",
+                alternative: "rename the generic parameter or the type"
+            )
+            return
+        }
+        let archetypes = parameters.map { archetype(named: $0.name, constraint: $0.constraint, at: at) }
+        let mark = specializationsByKey.count
+        specializationLimitReached = false
+        _ = try? specialization(of: name, arguments: archetypes, at: at)
+        if specializationsByKey.count > mark {
+            archetypeSpecializations += 1
+        }
+    }
+
+    private func rejectStaticStoredProperties(in declaration: DeclSyntax, of name: String) {
+        guard let block = memberBlock(of: declaration) else { return }
+        for member in block.members {
+            guard let variable = member.decl.as(VariableDeclSyntax.self),
+                  variable.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) || $0.name.tokenKind == .keyword(.class) }) else { continue }
+            for binding in variable.bindings where binding.accessorBlock == nil {
+                report(
+                    .unsupportedSyntax,
+                    at: position(of: binding),
+                    item: "static stored property in generic type \(name)",
+                    alternative: "declare it at the top level or in a type that is not generic"
+                )
+            }
+        }
+    }
+
+    private func archetype(named name: String, constraint: String?, at: Int32) -> TypeRef {
+        let structure = StructDecl(name: name)
+        let identity = ObjectIdentifier(structure)
+        allStructs.append(structure)
+        archetypes.insert(identity)
+        members[identity] = NominalMembers()
+        switch constraint {
+        case "Equatable":
+            equatableDeclarations[identity] = EquatableDeclaration(position: at, requiresHashable: false)
+        case "Hashable":
+            equatableDeclarations[identity] = EquatableDeclaration(position: at, requiresHashable: true)
+        case "Decodable":
+            registerDecodableStruct(structure, at: at)
+        case "Identifiable":
+            let identifier = archetype(named: "\(name).ID", constraint: "Hashable", at: at)
+            structure.fields = [StructField(name: "id", isMutable: false, type: identifier, hasDefault: false)]
+            identifiableStructs[identity] = at
+        default:
+            break
+        }
+        return .structure(structure)
+    }
+
+    func checkConstraints(of declaration: DeclSyntax, named name: String, arguments: [TypeRef], at: Int32) throws {
+        for (parameter, argument) in zip(genericParameters(of: declaration), arguments) {
+            guard let constraint = parameter.constraint else { continue }
+            if constraint == "Sendable" {
+                genericSendableArguments.append((argument, "\(name)'s parameter \(parameter.name)", at))
+                continue
+            }
+            guard satisfies(argument, constraint) else {
+                throw failure(
+                    .typeMismatch,
+                    at: at,
+                    item: "type \(solver.describe(argument)) does not conform to \(constraint), which \(name)'s parameter \(parameter.name) requires",
+                    alternative: "declare the type as \(constraint), or use a type argument that is"
+                )
+            }
+        }
+    }
+
+    private func satisfies(_ type: TypeRef, _ constraint: String) -> Bool {
+        switch constraint {
+        case "Equatable": isEquatableStorage(type, hashable: false)
+        case "Hashable": isEquatableStorage(type, hashable: true)
+        case "Decodable": isDecodableArgument(type)
+        case "Identifiable": isIdentifiableArgument(type)
+        default: false
+        }
+    }
+
+    private func isDecodableArgument(_ type: TypeRef) -> Bool {
+        switch solver.shallow(type) {
+        case .int, .double, .bool, .string, .uuid, .date:
+            return true
+        case .array(let element), .optional(let element):
+            return isDecodableArgument(element)
+        case .sequence(.dictionary, _):
+            guard let parts = dictionaryParts(type), solver.shallow(parts.key) == .string else { return false }
+            return isDecodableArgument(parts.value)
+        case .structure(let structure):
+            return decodableStructDeclarations.contains { $0.0 === structure }
+        case .enumeration(let enumeration):
+            return decodableEnumDeclarations.contains { $0.0 === enumeration }
+        default:
+            return false
+        }
+    }
+
+    private func isIdentifiableArgument(_ type: TypeRef) -> Bool {
+        switch solver.shallow(type) {
+        case .structure(let structure): identifiableStructs[ObjectIdentifier(structure)] != nil
+        case .enumeration(let enumeration): identifiableEnums[ObjectIdentifier(enumeration)] != nil
+        default: false
+        }
+    }
+
+    func checkGenericSendableArguments() {
+        for (argument, requirement, at) in genericSendableArguments where !isSendableArgument(argument) {
+            report(
+                .typeMismatch,
+                at: at,
+                item: "type \(solver.describe(argument)) does not conform to Sendable, which \(requirement) requires",
+                alternative: "use a value type whose stored properties are Sendable"
+            )
+        }
     }
 }
