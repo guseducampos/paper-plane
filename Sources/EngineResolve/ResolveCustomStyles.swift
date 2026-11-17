@@ -138,4 +138,27 @@ extension Resolver {
         let node = Expr(.view(api: api, arguments: [receiver] + bodies), type: .view, position: at)
         return locals.value([.declare(held, style), locals.assign(result, node)], result: result)
     }
+
+    func recordViewCreatedInBuilder(_ structure: StructDecl) {
+        guard case .structure(let owner)? = currentTypeContext() else { return }
+        viewsCreatedInBuilders[ObjectIdentifier(owner), default: []].append(structure)
+    }
+
+    func rejectStatefulViewsInButtonStyles() {
+        for structure in allStructs where customStyleStructs[ObjectIdentifier(structure)] == .button {
+            guard let stateful = statefulViewReached(from: structure) else { continue }
+            report(.unsupportedSyntax, at: customStylePositions[ObjectIdentifier(structure)] ?? 0, item: "\(stateful.name), a view with @State, inside the ButtonStyle \(structure.name)", alternative: "keep state in the view that applies the style, and pass values into the style's body")
+        }
+    }
+
+    private func statefulViewReached(from style: StructDecl) -> StructDecl? {
+        var seen: Set<ObjectIdentifier> = [ObjectIdentifier(style)]
+        var pending = viewsCreatedInBuilders[ObjectIdentifier(style)] ?? []
+        while let next = pending.popLast() {
+            guard seen.insert(ObjectIdentifier(next)).inserted else { continue }
+            if next.fields.contains(where: \.isStateBox) { return next }
+            pending += viewsCreatedInBuilders[ObjectIdentifier(next)] ?? []
+        }
+        return nil
+    }
 }

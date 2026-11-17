@@ -172,6 +172,7 @@ final class Resolver {
     var setterNames: Set<String> = []
     var customStyleStructs: [ObjectIdentifier: CustomStyleKind] = [:]
     var customStylePositions: [ObjectIdentifier: Int32] = [:]
+    var viewsCreatedInBuilders: [ObjectIdentifier: [StructDecl]] = [:]
     var styleConfigurations: [CustomStyleKind: StructDecl] = [:]
     var styleShortcuts: [CustomStyleKind: [String: StructDecl]] = [:]
     var loadedImageVariables: Set<ObjectIdentifier> = []
@@ -315,6 +316,7 @@ final class Resolver {
             index += 1
         }
         rejectRecursiveViewHelpers()
+        rejectStatefulViewsInButtonStyles()
         finishNavigation()
         finishListEditing()
         let taskInvoker = makeTaskInvoker()

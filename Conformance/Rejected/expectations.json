@@ -6760,5 +6760,11 @@
     "code": "nonExhaustiveSwitch",
     "line": 6,
     "swiftcAccepts": false
+  },
+  {
+    "file": "button-style-holding-a-stateful-view.swift",
+    "code": "unsupportedSyntax",
+    "line": 19,
+    "swiftcAccepts": true
   }
 ]
