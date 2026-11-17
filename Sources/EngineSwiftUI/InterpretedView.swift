@@ -42,6 +42,9 @@ struct RenderContext: Equatable {
     var ownsPresentation = false
     var presentationGate: PresentationGate?
     var sandboxOpenURL: OpenURLAction?
+    var loadImage: (@MainActor (String) async -> LoadedImage?)?
+    var loadedImage: Image?
+    var loadedImageID = 0
 
     @MainActor @inline(never)
     func control(_ view: AnyView, _ node: ViewNode) -> AnyView {
@@ -171,7 +174,7 @@ struct RenderContext: Equatable {
     static func == (lhs: RenderContext, rhs: RenderContext) -> Bool {
         lhs.owner === rhs.owner && lhs.epoch == rhs.epoch && lhs.design == rhs.design && lhs.showsNavigationBars == rhs.showsNavigationBars
             && lhs.usesNativeChrome == rhs.usesNativeChrome && lhs.ownsNavigationStack == rhs.ownsNavigationStack
-            && lhs.ownsPresentation == rhs.ownsPresentation
+            && lhs.ownsPresentation == rhs.ownsPresentation && lhs.loadedImageID == rhs.loadedImageID
     }
 
     func font(_ name: String) -> Font? {
@@ -225,7 +228,8 @@ public struct InterpretedView: View {
         showsNavigationBars: Bool = true,
         chrome: ProgramChrome = .contained,
         presentationGate: PresentationGate? = nil,
-        openURL: OpenURLAction? = nil
+        openURL: OpenURLAction? = nil,
+        loadImage: (@MainActor (String) async -> LoadedImage?)? = nil
     ) {
         self.node = node
         self.openURL = openURL
@@ -248,6 +252,7 @@ public struct InterpretedView: View {
         context.usesNativeChrome = chrome.drawsNatively
         context.presentationGate = presentationGate
         context.sandboxOpenURL = openURL
+        context.loadImage = loadImage
         self.tokens = context
     }
 
@@ -267,6 +272,7 @@ public final class ProgramModel: ObservableObject {
     private let takeTransaction: @MainActor () -> BatchTransaction
     private let countLiveTasks: @MainActor () -> Int
     private let readFailure: @MainActor () -> ProgramFailure?
+    let loadImage: @MainActor (String) async -> LoadedImage?
     private var taskContinuations: [Int: CheckedContinuation<Void, Never>] = [:]
     private var nextTaskToken = 0
     private var pendingEvents: [ProgramEvent] = []
@@ -281,9 +287,11 @@ public final class ProgramModel: ObservableObject {
         handle: @escaping @MainActor ([ProgramEvent]) async -> ViewNode?,
         transaction: @escaping @MainActor () -> BatchTransaction = { .plain },
         liveTasks: @escaping @MainActor () -> Int = { 0 },
-        failure: @escaping @MainActor () -> ProgramFailure? = { nil }
+        failure: @escaping @MainActor () -> ProgramFailure? = { nil },
+        loadImage: @escaping @MainActor (String) async -> LoadedImage? = { _ in nil }
     ) {
         self.node = node
+        self.loadImage = loadImage
         handleEvents = handle
         takeTransaction = transaction
         countLiveTasks = liveTasks
@@ -536,7 +544,8 @@ public struct ProgramView: View {
                 showsNavigationBars: showsNavigationBars,
                 chrome: chrome,
                 presentationGate: model.presentationGate,
-                openURL: model.sandboxOpenURL
+                openURL: model.sandboxOpenURL,
+                loadImage: model.loadImage
             )
         }
     }
@@ -670,6 +679,10 @@ struct SpecialView: View {
             }
         } else if node.api == textSelectionAPI {
             TextSelectionModifier(node: node, tokens: tokens)
+        } else if node.api == asyncImageAPI {
+            ProgramAsyncImage(node: node, tokens: tokens)
+        } else if node.api == loadedImageAPI {
+            imageLoadedForTheProgram(tokens)
         } else if node.api == customLabelStyleAPI || node.api == customButtonStyleAPI {
             CustomStyleModifier(node: node, tokens: tokens)
         } else if node.api == labelTitlePartAPI || node.api == labelIconPartAPI || node.api == buttonLabelPartAPI {

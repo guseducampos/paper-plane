@@ -15,10 +15,11 @@ public final class LiveProgram {
     private let settledChecksNeeded: Int
 
     public init?(
-        _ compiled: CompiledProgram, animates: Bool = false, showsNavigationBars: Bool = true, hostFrame: CGSize? = nil, hostAlignment: Alignment = .center
+        _ compiled: CompiledProgram, animates: Bool = false, showsNavigationBars: Bool = true, hostFrame: CGSize? = nil, hostAlignment: Alignment = .center,
+        network: NetworkAccess = .none
     ) {
         let buildStart = ContinuousClock.now
-        let session = ProgramSession(compiled)
+        let session = ProgramSession(compiled, network: network)
         guard case .rendered(let first) = session.outcome else {
             _ = session.close()
             return nil
@@ -33,7 +34,8 @@ public final class LiveProgram {
             },
             transaction: { session.takeTransaction() },
             liveTasks: { session.liveTaskCount },
-            failure: { session.failure }
+            failure: { session.failure },
+            loadImage: { await session.loadImage($0) }
         )
         session.taskReady = { [weak model] event in model?.deliver(event) }
         session.taskFinished = { [weak model] token in model?.finishTask(token) }

@@ -934,6 +934,8 @@ private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinc
     "TextField(\"a\", text: $s, axis: .vertical).lineLimit(1_000_000_000)",
     "TextField(\"a\", text: $s, axis: .vertical).lineLimit(-1_000_000_000)",
     "Slider(value: $v, in: -1e9...1e9)",
+    String(repeating: "AsyncImage(url: nil) { $0.resizable() } placeholder: { ", count: 40) + "Text(\"deep\")" + String(repeating: " }", count: 40),
+    String(repeating: "AsyncImage(url: nil) { phase in switch phase { case .success(let image): image; default: ", count: 30) + "Text(\"deep\")" + String(repeating: " } }", count: 30),
     "Text(\"a\").background(.quaternary.opacity(1_000_000_000))",
     "Text(\"a\").background(.tint.opacity(-1_000_000_000))",
     "Text(\"a\").foregroundStyle(.secondary.opacity(0))",
@@ -1203,6 +1205,11 @@ struct LiveWindowTests {
     @Test("A grouped Form draws its largest allowed size within the stall cap and stops beyond it")
     func groupedFormsStayWithinTheStallCap() async throws {
         try await checkGroupedFormsStayWithinTheStallCap()
+    }
+
+    @Test("AsyncImage loads through the program's policy and transport, and keeps its placeholder when refused")
+    func asyncImageLoadsThroughTheProgramsPolicy() async throws {
+        try await checkAsyncImageLoadsThroughTheProgramsPolicy()
     }
 
     @Test("A date picker writes its date and leaves the host window alone")

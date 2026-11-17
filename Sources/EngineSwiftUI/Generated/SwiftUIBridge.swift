@@ -2845,6 +2845,7 @@ func renderImage(_ node: ViewNode, _ tokens: RenderContext) -> Image {
     case 283: return image283(node, tokens)
     case 284: return image284(node, tokens)
     case 285: return image285(node, tokens)
+    case loadedImageAPI: return imageLoadedForTheProgram(tokens)
     default: return Image(size: CGSize(width: 0, height: 0)) { _ in }
     }
 }

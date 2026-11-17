@@ -4236,12 +4236,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "async-image.swift",
-    "code": "unsupportedType",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
     "file": "color-picker.swift",
     "code": "unsupportedType",
     "line": 7,
@@ -6741,6 +6735,30 @@
     "file": "navigation-destination-with-two-shorthand-arguments.swift",
     "code": "unsupportedSyntax",
     "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "async-image-with-a-scale.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "async-image-phase-binding-its-error.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "async-image-phase-read-as-a-property.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "async-image-phase-switch-missing-a-case.swift",
+    "code": "nonExhaustiveSwitch",
+    "line": 6,
     "swiftcAccepts": false
   }
 ]

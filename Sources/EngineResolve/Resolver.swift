@@ -174,6 +174,8 @@ final class Resolver {
     var customStylePositions: [ObjectIdentifier: Int32] = [:]
     var styleConfigurations: [CustomStyleKind: StructDecl] = [:]
     var styleShortcuts: [CustomStyleKind: [String: StructDecl]] = [:]
+    var loadedImageVariables: Set<ObjectIdentifier> = []
+    var loadedImageStructure: StructDecl?
     var speculationBudget = 4096
     var expressionDepth = 0
     var syntheticPosition: Int32?

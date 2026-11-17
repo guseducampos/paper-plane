@@ -569,6 +569,7 @@ public func writeBridge(
     for (index, entry) in callable where entry.result == .image {
         output += caseLine("\(index)", "image\(index)(node, tokens)", since: entry.availability, otherwise: emptyImage)
     }
+    output += "    case loadedImageAPI: return imageLoadedForTheProgram(tokens)\n"
     output += "    default: return \(emptyImage)\n    }\n}\n\n"
     output += "@MainActor\nfunc renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {\n    switch node.api {\n"
     for (index, entry) in callable where entry.result == .image {

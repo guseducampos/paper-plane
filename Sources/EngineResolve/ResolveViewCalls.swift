@@ -14,6 +14,9 @@ extension Resolver {
         if let part = try styleConfigurationPart(syntax) {
             return (part, nil)
         }
+        if let image = loadedImagePart(syntax) {
+            return (image, "Image")
+        }
         if isColorViewValue(syntax) {
             let color = try valueExpressionNode(syntax, type: "Color", root: .qualified)
             return (Expr(.view(api: colorViewAPI, arguments: [color]), type: .view, position: at), "Color")
@@ -98,6 +101,9 @@ extension Resolver {
         }
         if name == "TabView" {
             return (try tabView(call, at: at), name)
+        }
+        if name == "AsyncImage", isUnshadowedTypeName(name) {
+            return (try asyncImage(call, at: at), name)
         }
         if name == "Tab" {
             throw failure(.unsupportedSyntax, at: at, item: "Tab outside a TabView", alternative: "put each Tab directly inside TabView { }")
@@ -695,7 +701,6 @@ private let childViewTypePrefix = "struct:"
 private let pendingViewAlternatives: [String: String] = [
     "GeometryReader": "size views with frame(maxWidth: .infinity) or frame(width:height:), or lay them out with Spacer in stacks",
     "ScrollViewReader": "use a ScrollView without scrolling to a position from code",
-    "AsyncImage": "show Image(systemName:), because loading from the network needs a host capability",
     "ColorPicker": "offer a few colors as buttons that set a Color in @State",
     "MultiDatePicker": dateAlternative,
     "ShareLink": "sharing reaches other apps, which needs a host capability; show the text to copy instead",
