@@ -96,6 +96,7 @@ extension Resolver {
         case "Calendar": return try calendarInitializer(callArguments, at: at)
         case "TimeZone": return try timeZoneInitializer(callArguments, at: at)
         case "DateComponents": return try componentsInitializer(callArguments, at: at)
+        case "TimeInterval": return try numericConversion(.double, callArguments, at: at)
         default: throw failure(.unsupportedMember, at: at, item: "\(name)(...)", alternative: "write a Double, as in let delay: TimeInterval = 2")
         }
     }

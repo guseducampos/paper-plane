@@ -94,12 +94,9 @@ private func compiles(_ body: String, platform: TargetPlatform) -> Bool {
         ("TextField(\"N\", text: .constant(\"\")).textContentType(.password)", .unsupportedMember, "marks a secret"),
         ("TextField(\"N\", text: .constant(\"\")).textContentType(.oneTimeCode)", .unsupportedMember, "marks a secret"),
         ("List { Text(\"a\") }.environment(\\.editMode, .constant(.active))", .unsupportedMember, "editMode"),
-        ("ContentUnavailableView(\"None\", systemImage: \"tray\")", .unsupportedMember, "title and an image"),
         ("Text(\"a\").foregroundStyle(Color(uiColor: .systemPurpleish))", .unsupportedMember, "UIKit color"),
         ("NavigationStack { Text(\"a\").navigationDestination(isPresented: $flag) { Text(\"b\") } }", .unsupportedMember, "navigationDestination(isPresented:)"),
-        ("Text(\"a\").sheet(isPresented: $flag) { Text(\"b\").presentationDetents([.medium]) }", .unsupportedMember, "does not bridge yet"),
         ("Button(\"a\") { flag.toggle() }.sensoryFeedback(.success, trigger: flag)", .unsupportedMember, "sensoryFeedback"),
-        ("List { Text(\"a\").listRowBackground(Color.yellow) }", .unsupportedMember, "listRowBackground"),
         ("Text(\"a\").lineLimit(2...4)", .unsupportedType, "range"),
         ("NavigationStack { Text(\"a\").toolbar { ToolbarItem(placement: .navigationBarLeading) { Text(\"b\") } } }", .unsupportedMember, "navigationBarLeading"),
         ("NavigationStack { Text(\"a\").navigationBarItems(trailing: Text(\"b\")) }", .unsupportedMember, "deprecated"),
@@ -158,4 +155,46 @@ private func compiles(_ body: String, platform: TargetPlatform) -> Bool {
     let iOSChoices = onIOS.first?.alternative ?? ""
     #expect(iOSChoices.contains(".wheel"))
     #expect(!iOSChoices.contains(".radioGroup"))
+}
+
+@Test(arguments: [
+    ("ContentUnavailableView(\"No Mail\", systemImage: \"tray\", description: Image(systemName: \"tray\"))", DiagnosticCode.typeMismatch),
+    ("ContentUnavailableView(\"No Mail\", systemImage: \"tray\", description: nil)", DiagnosticCode.unsupportedSyntax),
+    ("ContentUnavailableView(\"No Mail\", systemImage: \"tray\", description: Text(\"a\"), extra: 1)", DiagnosticCode.wrongArguments),
+    ("ContentUnavailableView(\"No Mail\")", DiagnosticCode.wrongArguments),
+    ("ContentUnavailableView.search(text: 3)", DiagnosticCode.typeMismatch),
+    ("ContentUnavailableView.search(query: \"a\")", DiagnosticCode.wrongArguments),
+])
+func unsupportedContentUnavailableFormsAreRejectedOnIOS(_ body: String, _ code: DiagnosticCode) {
+    let found = diagnostics(body, platform: .iOS)
+    #expect(found.contains { $0.code == code }, "\(found)")
+}
+
+@Test func contentUnavailableTitleFormsAndSearchCompileOnIOS() {
+    #expect(compiles("ContentUnavailableView(\"No Mail\", systemImage: \"tray\", description: Text(\"New\").bold())", platform: .iOS))
+    #expect(compiles("ContentUnavailableView(\"No Mail\", image: \"tray\")", platform: .iOS))
+    #expect(compiles("VStack { ContentUnavailableView.search; ContentUnavailableView.search(text: \"q\") }", platform: .iOS))
+}
+
+@Test func appStorageIsRejectedWithStateAsTheAlternative() {
+    let source = """
+    import SwiftUI
+
+    struct ContentView: View {
+        @AppStorage("currencyCode") private var currencyCode = "USD"
+        var body: some View { Text(currencyCode) }
+    }
+    """
+    guard case .rejected(let found) = compileProgram(source: source, platform: .iOS) else {
+        Issue.record("@AppStorage was accepted")
+        return
+    }
+    #expect(found.contains { $0.line == 4 && $0.alternative?.contains("@State") == true }, "\(found)")
+}
+
+@Test func detentsAndRowBackgroundsCompileOnIOS() {
+    #expect(compiles("Text(\"a\").sheet(isPresented: $flag) { Text(\"b\").presentationDetents([.medium, .large]) }", platform: .iOS))
+    #expect(compiles("List { Text(\"a\").listRowBackground(Color.yellow) }", platform: .iOS))
+    #expect(compiles("List { Text(\"a\").listRowBackground(Color.yellow) }", platform: .macOS))
+    #expect(!compiles("Text(\"a\").sheet(isPresented: $flag) { Text(\"b\").presentationDetents([.fraction(0.3)]) }", platform: .iOS))
 }

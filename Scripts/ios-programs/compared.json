@@ -222,5 +222,45 @@
         "element": "Add"
       }
     ]
+  },
+  {
+    "file": "Conformance/iOS/Rendered/content-unavailable-title-image-and-search.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/iOS/Interactive/sheet-with-detents.swift",
+    "steps": [
+      {
+        "element": "Notes"
+      },
+      {
+        "element": "Save"
+      },
+      {
+        "element": "Sizes"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/button-inside-a-link-row.swift",
+    "steps": [
+      {
+        "element": "Boost 0"
+      },
+      {
+        "element": "Boost 1"
+      },
+      {
+        "element": "Second"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/Rendered/Lists/row-backgrounds.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/edge-insets-through-each-api.swift",
+    "steps": []
   }
 ]

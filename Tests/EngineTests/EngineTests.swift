@@ -3809,3 +3809,45 @@ private func appKitUses(in line: Substring) -> [String] {
     #expect(diagnostics.first?.code == .unsupportedSyntax)
     #expect(diagnostics.first?.line == 3)
 }
+
+private func linkProgram(label inner: String) -> String {
+    """
+    import SwiftUI
+
+    struct Inner: View {
+        var body: some View {
+            \(inner)
+        }
+    }
+
+    struct ContentView: View {
+        var body: some View {
+            NavigationStack {
+                NavigationLink {
+                    Text("Detail")
+                } label: {
+                    Inner()
+                }
+            }
+        }
+    }
+    """
+}
+
+@Test func aButtonInsideALinkLabelRendersButALinkInsideOneTraps() throws {
+    let button = try #require(session(linkProgram(label: "Button(\"Boost\") { }")))
+    guard case .rendered = button.outcome else {
+        Issue.record("a Button in a link's label did not render: \(button.outcome)")
+        return
+    }
+    #expect(button.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    for inner in ["NavigationLink(\"Inner\") { Text(\"Other\") }"] {
+        let nested = try #require(session(linkProgram(label: inner)), "\(inner)")
+        guard case .trapped(let trap) = nested.outcome else {
+            Issue.record("\(inner): expected a trap, got \(nested.outcome)")
+            continue
+        }
+        #expect(trap.cause == .nestedButton, "\(inner)")
+        #expect(nested.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+}

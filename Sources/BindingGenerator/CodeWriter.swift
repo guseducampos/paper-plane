@@ -210,7 +210,7 @@ private func argumentExpression(
     case .viewValue: return "renderView(node.view(\(index)), tokens)"
     case .valueArray:
         guard let type = parameter.valueType else { return nil }
-        accessor = "node.values(\(index), tokens, \(valueArgumentFunction(type)))"
+        accessor = "node.values(\(index), tokens, \(valueArgumentFunction(type)))" + (parameter.isSet ? ".map { Set($0) }" : "")
     case .value:
         guard let type = parameter.valueType else { return nil }
         accessor = "\(valueArgumentFunction(type))(node.argumentValue(\(index)), tokens)"
@@ -329,7 +329,7 @@ private func switchBody(_ choices: [(value: String, availability: Availability)]
 }
 
 private let colorQualifier = "Color."
-private let computedOnlyFallbacks = ["Gradient": "Gradient(colors: [])", "GridItem": "GridItem()", "GridItem.Size": ".flexible()"]
+private let computedOnlyFallbacks = ["Gradient": "Gradient(colors: [])", "GridItem": "GridItem()", "GridItem.Size": ".flexible()", "EdgeInsets": "EdgeInsets()"]
 private let emptyImage = "Image(size: CGSize(width: 0, height: 0)) { _ in }"
 
 private func zeroValue(_ kind: ParameterKind) -> String {

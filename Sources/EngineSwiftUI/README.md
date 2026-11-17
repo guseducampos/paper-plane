@@ -68,6 +68,7 @@ A bridged control can show a value its node no longer holds: typed text that a l
 ## Files
 
 - `InterpretedView.swift`: the hand-written entry point, `DesignTokens`, `SandboxedContent` and `ChildViews`.
+- `ContentUnavailableSearch` in `InterpretedView.swift` draws API -47 as `ContentUnavailableView.search` or `.search(text:)`.
 - `NativeChrome.swift`: `ProgramChrome`, `PresentationGate`, and the native navigation, toolbar, search, split view and presentations drawn on iOS.
 - `Navigation.swift`: the contained navigation container, its bar with toolbar items and the search field, links, the scan for titles, and `TabView`.
 - `NodeSharing.swift`: reusing unchanged subtrees between renders.

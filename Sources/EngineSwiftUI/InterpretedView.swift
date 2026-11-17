@@ -571,6 +571,7 @@ struct NodeView: View, Equatable {
 }
 
 private let conditionalAPI = -3
+let contentUnavailableSearchAPI = -47
 private let forEachAPI = -4
 
 @MainActor @inline(never)
@@ -645,6 +646,8 @@ struct SpecialView: View {
             tokens.control(AnyView(DatePickerView(node: node, tokens: tokens)), node)
         } else if node.api == dateTextAPI {
             DateText(node: node)
+        } else if node.api == contentUnavailableSearchAPI {
+            ContentUnavailableSearch(node: node)
         } else if node.api == computedBindingAPI {
             renderView(node.view(0), tokens.committing(node))
         } else if node.api == listEditingAPI {
@@ -852,5 +855,17 @@ extension ViewNode {
         if let number = int(0) { return .number(number) }
         if let text = string(0) { return .text(text) }
         return .missing
+    }
+}
+
+struct ContentUnavailableSearch: View {
+    let node: ViewNode
+
+    var body: some View {
+        if let text = node.string(0) {
+            ContentUnavailableView.search(text: text)
+        } else {
+            ContentUnavailableView.search
+        }
     }
 }

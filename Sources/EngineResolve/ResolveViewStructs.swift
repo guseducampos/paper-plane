@@ -13,7 +13,13 @@ let pendingPropertyWrapperAlternatives: [String: String] = [
     "@ObservedObject": "mark the class @Observable and pass it as let model: Model, or @Bindable var model: Model to bind its properties",
     "@EnvironmentObject": "mark the class @Observable, put it in the environment with .environment(model), and read it with @Environment(Model.self)",
     "@Published": "mark the class @Observable and declare a plain var",
+    "@AppStorage": "programs cannot read or write the host's stored settings; keep the value in @State private var, with the same default, and pass it to child views as a binding",
+    "@SceneStorage": "programs cannot read or write the host's stored scene state; keep the value in @State private var, with the same default",
 ]
+
+func propertyWrapperName(_ attribute: String) -> String {
+    String(attribute.prefix { $0 != "(" }).trimmingCharacters(in: .whitespacesAndNewlines)
+}
 
 extension Resolver {
     func findSwiftUIImport(in tree: SourceFileSyntax) {

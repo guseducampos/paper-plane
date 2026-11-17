@@ -232,6 +232,7 @@ extension Resolver {
         if context.links.isEmpty, let write = try decoderStrategyWrite(place, operatorName: operatorName, value: value, at: at) {
             return write
         }
+        try checkComponentsSchemeWrite(place, operatorName: operatorName, value: value, at: at)
         try requireMutable(place, at: at, item: text(of: target), allowsInitializerWrite: operatorName == "=")
         var statement = try storeStatement(operatorName, place: place, value: value, at: at)
         for link in context.links.reversed() {

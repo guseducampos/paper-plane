@@ -178,6 +178,7 @@ final class Resolver {
     var valueProbeResults: [ValueProbeKey: Bool] = [:]
     var viewDepth = 0
     var isInsideButton = false
+    var isInsideLinkLabel = false
     var fieldDefaultOwner: StructDecl?
     var isBuildingView = false
     var nextViewSite = 0

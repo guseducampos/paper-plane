@@ -840,7 +840,7 @@ extension ChartContent where Self : VectorizedChartContent {
     let reviewed: Set<String> = [
         "Angle", "AngularGradient", "AnyShape", "AreaMark", "ArrangementView", "BarMark", "Button", "Capsule", "Chart", "Circle",
         "Color", "ConcentricRectangle", "ContainerRelativeShape", "ControlGroup", "DefaultGlassEffectShape", "DisclosureGroup",
-        "Divider", "Ellipse", "EllipticalGradient", "EmptyView", "Form", "Gauge", "GlassEffectContainer", "Gradient", "Grid",
+        "Divider", "EdgeInsets", "Ellipse", "EllipticalGradient", "EmptyView", "Form", "Gauge", "GlassEffectContainer", "Gradient", "Grid",
         "GridItem", "GridRow", "Group", "GroupBox", "HStack", "Image", "Label", "LabeledContent", "LazyHGrid", "LazyHStack", "LazyVGrid",
         "LazyVStack", "LinearGradient",
         "LineMark", "List", "Menu", "MenuButton", "Path", "PointMark", "ProgressView",

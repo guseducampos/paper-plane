@@ -1,13 +1,15 @@
 import EngineDiagnostics
 import EngineIR
+import Foundation
 import SwiftSyntax
 
-let networkTypeNames: Set<String> = ["URL", "URLRequest", "URLResponse", "HTTPURLResponse", "URLSession", "URLError", "URLQueryItem"]
+let networkTypeNames: Set<String> = ["URL", "URLRequest", "URLResponse", "HTTPURLResponse", "URLSession", "URLError", "URLQueryItem", "URLComponents"]
 let fetchAlternative = "fetch with let (data, response) = try await URLSession.shared.data(from: url) or data(for: request), from a host the program is allowed to reach"
 
 final class FoundationNetworkTypes {
     let url: StructDecl
     let queryItem: StructDecl
+    let components: StructDecl
     let request: StructDecl
     let response: StructDecl
     let httpResponse: StructDecl
@@ -24,6 +26,13 @@ final class FoundationNetworkTypes {
         queryItem.fields = [
             StructField(name: "name", isMutable: true, type: .string, hasDefault: false),
             StructField(name: "value", isMutable: true, type: .optional(.string), hasDefault: false),
+        ]
+        components = StructDecl(name: "URLComponents")
+        components.fields = [
+            StructField(name: "scheme", isMutable: true, type: .optional(.string), hasDefault: false),
+            StructField(name: "host", isMutable: true, type: .optional(.string), hasDefault: false),
+            StructField(name: "path", isMutable: true, type: .string, hasDefault: false),
+            StructField(name: "queryItems", isMutable: true, type: .optional(.array(.structure(queryItem))), hasDefault: false),
         ]
         request = StructDecl(name: "URLRequest")
         request.fields = [
@@ -71,7 +80,7 @@ extension Resolver {
     var network: FoundationNetworkTypes {
         if let foundationNetwork { return foundationNetwork }
         let made = FoundationNetworkTypes(data: json.data)
-        for structure in [made.url, made.queryItem, made.request, made.response, made.httpResponse, made.session, made.error, made.fetched, made.outcome] {
+        for structure in [made.url, made.queryItem, made.components, made.request, made.response, made.httpResponse, made.session, made.error, made.fetched, made.outcome] {
             members[ObjectIdentifier(structure)] = NominalMembers()
         }
         members[ObjectIdentifier(made.errorCode)] = NominalMembers()
@@ -95,6 +104,7 @@ extension Resolver {
         case "HTTPURLResponse": return .structure(types.httpResponse)
         case "URLSession": return .structure(types.session)
         case "URLQueryItem": return .structure(types.queryItem)
+        case "URLComponents": return .structure(types.components)
         default: return .structure(types.error)
         }
     }
@@ -159,6 +169,12 @@ extension Resolver {
             let itemName = try argument(callArguments.items[0], .string)
             let value = try argument(callArguments.items[1], .optional(.string))
             return Expr(.structInit(types.queryItem, [itemName, value]), type: .structure(types.queryItem), position: at)
+        case ("URLComponents", []):
+            return componentsValue(scheme: nil, host: nil, path: "", at: at)
+        case ("URLComponents", ["string"]):
+            return try parsedComponents(callArguments.items[0], at: at)
+        case ("URLComponents", _):
+            throw failure(.unsupportedMember, at: at, item: "URLComponents(\(labelList(callArguments)))", alternative: componentsAlternative)
         case ("URLError", [nil]):
             let code = try argument(callArguments.items[0], .enumeration(types.errorCode))
             let held = Variable(name: "", isMutable: false, type: code.type, owner: currentFunction)
@@ -204,6 +220,9 @@ extension Resolver {
             default: throw failure(.unsupportedMember, at: at, item: "URL.\(name)", alternative: "use absoluteString, host, appending(path:) or appending(queryItems:)")
             }
         }
+        if structure === foundationNetwork.components {
+            return try componentsMember(name, base: base, at: at)
+        }
         if structure === foundationNetwork.response, name == "statusCode" {
             throw failure(.unknownName, at: at, item: "URLResponse.statusCode", alternative: "cast it first, as in (response as? HTTPURLResponse)?.statusCode")
         }
@@ -227,8 +246,13 @@ extension Resolver {
             case ("appending", ["queryItems"]):
                 let items = try argument(callArguments.items[0], .array(.structure(foundationNetwork.queryItem)))
                 return urlValue(library(.urlAppendingQueryItems, [absoluteString(base, at: at), items], .string, at: at), at: at)
+            case ("appendingPathComponent", [nil]):
+                let component = try argument(callArguments.items[0], .string)
+                return urlValue(library(.urlAppendingPathComponent, [absoluteString(base, at: at), component], .string, at: at), at: at)
+            case ("host", []):
+                return library(.urlHostEncoded, [absoluteString(base, at: at)], .optional(.string), at: at)
             default:
-                throw failure(.unsupportedMember, at: at, item: "URL.\(name)(\(labelList(callArguments)))", alternative: "use appending(path:) or appending(queryItems:)")
+                throw failure(.unsupportedMember, at: at, item: "URL.\(name)(\(labelList(callArguments)))", alternative: "use appending(path:), appending(queryItems:), appendingPathComponent(_:) or host()")
             }
         }
         if structure === foundationNetwork.request {
@@ -365,5 +389,96 @@ extension Resolver {
         }
         let text = literal.segments.compactMap { $0.as(StringSegmentSyntax.self)?.content.text }.joined()
         literalURLs.append(LiteralURL(text: text, offset: position(of: literal)))
+    }
+}
+
+private let componentsAlternative = "write URLComponents(string: \"https://example.com/path\") with a string literal, or URLComponents() and set scheme, host, path and queryItems"
+
+extension Resolver {
+    private func componentsValue(scheme: String?, host: String?, path: String, at: Int32) -> Expr {
+        let optionalString = { (text: String?) in
+            text.map { Expr(.optionalWrap(Expr(.stringLiteral($0), type: .string, position: at)), type: .optional(.string), position: at) }
+                ?? Expr(.nilLiteral, type: .optional(.string), position: at)
+        }
+        let items = TypeRef.optional(.array(.structure(network.queryItem)))
+        return Expr(.structInit(network.components, [
+            optionalString(scheme),
+            optionalString(host),
+            Expr(.stringLiteral(path), type: .string, position: at),
+            Expr(.nilLiteral, type: items, position: at),
+        ]), type: .structure(network.components), position: at)
+    }
+
+    private func parsedComponents(_ item: CallArgument, at: Int32) throws -> Expr {
+        guard let literal = item.value.as(StringLiteralExprSyntax.self), literal.segments.allSatisfy({ $0.is(StringSegmentSyntax.self) }) else {
+            throw failure(.unsupportedMember, at: item.position, item: "URLComponents(string:) with a string that is not a literal", alternative: componentsAlternative)
+        }
+        let text = literal.segments.compactMap { $0.as(StringSegmentSyntax.self)?.content.text }.joined()
+        literalURLs.append(LiteralURL(text: text, offset: position(of: literal)))
+        let type = TypeRef.optional(.structure(network.components))
+        guard let parsed = URLComponents(string: text) else {
+            return Expr(.nilLiteral, type: type, position: at)
+        }
+        guard parsed.port == nil, parsed.user == nil, parsed.password == nil, parsed.fragment == nil, parsed.query == nil else {
+            throw failure(.unsupportedMember, at: item.position, item: "URLComponents(string:) with a port, user, password, query or fragment", alternative: "set queryItems after creating the components")
+        }
+        return Expr(.optionalWrap(componentsValue(scheme: parsed.scheme, host: parsed.host, path: parsed.path, at: at)), type: type, position: at)
+    }
+
+    private func componentsArguments(_ base: Expr, at: Int32) -> [Expr] {
+        network.components.fields.indices.map { Expr(.field(base, $0), type: network.components.fields[$0].type, position: at) }
+    }
+
+    func componentsMember(_ name: String, base: Expr, at: Int32) throws -> Expr? {
+        switch name {
+        case "scheme", "host", "path", "queryItems":
+            return nil
+        case "url":
+            let text = library(.urlComponentsURL, componentsArguments(base, at: at), .optional(.string), at: at)
+            return optionalURL(text, at: at)
+        case "string":
+            return library(.urlComponentsString, componentsArguments(base, at: at), .optional(.string), at: at)
+        default:
+            throw failure(.unsupportedMember, at: at, item: "URLComponents.\(name)", alternative: "use scheme, host, path, queryItems, url or string")
+        }
+    }
+
+    private func optionalURL(_ text: Expr, at: Int32) -> Expr {
+        let reader = Variable(name: "", isMutable: false, type: .optional(.string), owner: currentFunction)
+        let unwrapped = Variable(name: "", isMutable: false, type: .string, owner: currentFunction)
+        let urlType = TypeRef.structure(network.url)
+        let result = Variable(name: "", isMutable: true, type: .optional(urlType), owner: currentFunction)
+        let resultRead = Expr(.variable(result), type: result.type, position: at)
+        let url = Expr(.structInit(network.url, [Expr(.variable(unwrapped), type: .string, position: at)]), type: urlType, position: at)
+        return Expr(.viewStatements([
+            .declare(reader, text),
+            .assign(target: resultRead, value: Expr(.nilLiteral, type: result.type, position: at), position: at),
+            .ifElse([.optionalBinding(unwrapped, Expr(.variable(reader), type: reader.type, position: at))], then: [
+                .assign(target: resultRead, value: Expr(.optionalWrap(url), type: result.type, position: at), position: at),
+            ], otherwise: []),
+        ], result: result), type: result.type, position: at)
+    }
+
+    func checkComponentsSchemeWrite(_ place: Expr, operatorName: String, value: FoldedExpr, at: Int32) throws {
+        guard let foundationNetwork, case .field(let base, 0) = place.kind, case .structure(let structure) = solver.shallow(base.type),
+              structure === foundationNetwork.components else {
+            return
+        }
+        guard operatorName == "=", case .leaf(let syntax) = value else {
+            throw failure(.unsupportedMember, at: at, item: "URLComponents.scheme set from an expression", alternative: "set it to a string literal such as \"https\"")
+        }
+        if syntax.is(NilLiteralExprSyntax.self) { return }
+        guard let literal = syntax.as(StringLiteralExprSyntax.self), literal.segments.allSatisfy({ $0.is(StringSegmentSyntax.self) }) else {
+            throw failure(.unsupportedMember, at: at, item: "URLComponents.scheme set from an expression", alternative: "set it to a string literal such as \"https\"")
+        }
+        let scheme = literal.segments.compactMap { $0.as(StringSegmentSyntax.self)?.content.text }.joined()
+        guard isValidScheme(scheme) else {
+            throw failure(.unsupportedMember, at: at, item: "URLComponents.scheme \"\(scheme)\", which Foundation stops the program for", alternative: "use a scheme of letters, digits, +, - and ., starting with a letter, such as \"https\"")
+        }
+    }
+
+    private func isValidScheme(_ scheme: String) -> Bool {
+        guard let first = scheme.unicodeScalars.first, first.isASCII, CharacterSet.letters.contains(first) else { return false }
+        return scheme.unicodeScalars.allSatisfy { $0.isASCII && (CharacterSet.alphanumerics.contains($0) || "+-.".unicodeScalars.contains($0)) }
     }
 }

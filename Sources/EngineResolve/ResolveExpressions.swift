@@ -82,7 +82,7 @@ extension Resolver {
             return try nilLiteral(expected: expected, at: at)
         case .tupleExpr(let node):
             guard node.elements.count == 1, let element = node.elements.first, element.label == nil else {
-                throw failure(.unsupportedType, at: at, item: "tuple expression \(text(of: node))")
+                return try labeledTuple(node, expected: expected, at: at)
             }
             return try expression(element.expression, expected: expected)
         case .declReferenceExpr(let node):

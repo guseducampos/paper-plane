@@ -48,6 +48,7 @@ public struct APIParameter: Sendable, Equatable {
     public let defaultText: String?
     public var valueType: String? = nil
     public var group: String? = nil
+    public var isSet = false
 
     public var isSupported: Bool {
         kind != .unsupportedConcrete && kind != .unsupportedGeneric && kind != .unsupportedBuilder && kind != .unsupportedRange
@@ -200,6 +201,8 @@ private let initializersTakingViews: Set<String> = ["Section"]
 
 public let nativeViewTypesOnIOS: Set<String> = ["ContentUnavailableView"]
 
+public let modifiersTakingOptionalViews: Set<String> = ["listRowBackground"]
+
 public let modifiersActingOnTheNearestStack: Set<String> = [
     "navigationBarBackButtonHidden",
     "navigationBarTitleDisplayMode",
@@ -344,8 +347,8 @@ func newer(_ first: APIVersion?, _ second: APIVersion?) -> APIVersion? {
 let shapeStyleColorType = "ShapeStyleColor"
 let shapeStyleType = "AnyShapeStyleValue"
 let colorStyleType = "ColorStyleValue"
-private let computedValueTypes: Set<String> = ["Font", "Color", "Angle", "UnitPoint", "Gradient", "GridItem", "GridItem.Size", "Animation", "AnyTransition", "ContentTransition"]
-public let computedOnlyValueTypes: Set<String> = ["Gradient", "GridItem", "GridItem.Size"]
+private let computedValueTypes: Set<String> = ["Font", "Color", "Angle", "UnitPoint", "Gradient", "GridItem", "GridItem.Size", "Animation", "AnyTransition", "ContentTransition", "EdgeInsets"]
+public let computedOnlyValueTypes: Set<String> = ["Gradient", "GridItem", "GridItem.Size", "EdgeInsets"]
 public let shapeProtocols: Set<String> = ["Shape", "InsettableShape"]
 private let shapeViewResults = ["_ShapeView<", "StrokeShapeView<", "StrokeBorderShapeView<"]
 private let shapeStyleRequirementPrefix = "whereSelf=="
@@ -433,7 +436,13 @@ private func styleProtocol(of type: String, context: GenericContext) -> String? 
     context.constraints[type]?.first { context.styleProtocols.contains($0) }
 }
 
+private let setElementTypes: Set<String> = ["PresentationDetent"]
+
 private func arrayElement(of type: String, context: GenericContext) -> String? {
+    if type.hasPrefix("Set<"), type.hasSuffix(">") {
+        let element = String(type.dropFirst(4).dropLast())
+        return context.valueTypes.contains(element) && setElementTypes.contains(element) ? element : nil
+    }
     guard type.hasPrefix("["), type.hasSuffix("]") else { return nil }
     let element = String(type.dropFirst().dropLast())
     return context.valueTypes.contains(element) && computedValueTypes.contains(element) ? element : nil
@@ -567,7 +576,8 @@ private func parameters(
     _ clause: FunctionParameterClauseSyntax,
     context: GenericContext,
     substitutions: [String: String] = [:],
-    takesViews: Bool = false
+    takesViews: Bool = false,
+    takesOptionalViews: Bool = false
 ) -> [APIParameter] {
     clause.parameters.map { parameter in
         let type = substituted(trimmed(parameter.type), substitutions)
@@ -576,7 +586,7 @@ private func parameters(
             attributes: trimmed(parameter.attributes),
             context: context
         )
-        let parameterKind = foundKind == .viewValue && (!takesViews || isOptional) ? .unsupportedGeneric : foundKind
+        let parameterKind = foundKind == .viewValue && (!takesViews || (isOptional && !takesOptionalViews)) ? .unsupportedGeneric : foundKind
         let label = parameter.firstName.text == "_" ? nil : parameter.firstName.text
         return APIParameter(
             label: label,
@@ -584,7 +594,8 @@ private func parameters(
             isOptional: isOptional,
             defaultText: parameter.defaultValue.map { trimmed($0.value) },
             valueType: valueType(of: type, context: context),
-            group: parameterKind == .plottable ? plottableGroup(of: type, context: context) : nil
+            group: parameterKind == .plottable ? plottableGroup(of: type, context: context) : nil,
+            isSet: parameterKind == .valueArray && type.hasPrefix("Set<")
         )
     }
 }
@@ -1260,7 +1271,7 @@ public struct InterfaceReader {
                     owner: owner,
                     name: name,
                     parameters: limitingControls(
-                        parameters(node.signature.parameterClause, context: local, substitutions: substitutions, takesViews: owner == "View"),
+                        parameters(node.signature.parameterClause, context: local, substitutions: substitutions, takesViews: owner == "View", takesOptionalViews: owner == "View" && modifiersTakingOptionalViews.contains(name)),
                         owner: owner,
                         name: name
                     ),

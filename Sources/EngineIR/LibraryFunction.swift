@@ -115,6 +115,10 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case environmentPush
     case environmentPop
     case environmentRead
+    case urlHostEncoded
+    case urlAppendingPathComponent
+    case urlComponentsURL
+    case urlComponentsString
 }
 
 extension LibraryFunction {

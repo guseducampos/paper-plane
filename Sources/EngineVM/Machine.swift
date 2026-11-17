@@ -264,7 +264,7 @@ public final class Machine {
         identityCount = 0
         viewNodeCount = 0
         costlyContainerNesting = 0
-        let node = viewNode(result, depth: 0, isInsideButton: false)
+        let node = viewNode(result, depth: 0, nesting: .none)
         keepRemovedActions()
         releaseActions()
         sweepViewState()
@@ -445,7 +445,7 @@ public final class Machine {
         return isValid
     }
 
-    private func viewNode(_ reference: Ref, depth: Int, isInsideButton: Bool) -> ViewNode? {
+    private func viewNode(_ reference: Ref, depth: Int, nesting: ControlNesting) -> ViewNode? {
         guard reference != nil, viewTreeProblem == nil else { return nil }
         viewNodeCount += 1
         guard depth < maximumViewDepth, viewNodeCount <= maximumViewNodes else {
@@ -462,12 +462,11 @@ public final class Machine {
         let outerPosition = readingViewPosition
         if layout.position != 0 { readingViewPosition = layout.position }
         defer { readingViewPosition = outerPosition }
-        let isButton = program.buttonAPIs.contains(layout.api)
-        if isButton, isInsideButton {
+        let childNesting = nesting.entering(layout.api, isControl: program.buttonAPIs.contains(layout.api))
+        if childNesting == .refused {
             setViewTreeProblem(.nestedButton)
             return nil
         }
-        let childIsInsideButton = isButton || isInsideButton
         let isCostly = costlyContainerAPIs.contains(layout.api)
         if isCostly, !enterCostlyContainer() {
             return nil
@@ -497,7 +496,7 @@ public final class Machine {
             }
             let entered = canHoldAction(kind) && enterIdentity(position)
             defer { if entered { leaveIdentity(1) } }
-            return viewArgument(kind, reference: storage.pointee.refs[nextRef], depth: depth + 1, isInsideButton: childIsInsideButton, keyedRows: keyedRows)
+            return viewArgument(kind, reference: storage.pointee.refs[nextRef], depth: depth + 1, nesting: childNesting, keyedRows: keyedRows)
         }
         return ViewNode(api: layout.api, arguments: arguments)
     }
@@ -514,7 +513,7 @@ public final class Machine {
 
     @inline(never)
     func valueNode(_ reference: Ref) -> ViewNode? {
-        viewNode(reference, depth: 0, isInsideButton: false)
+        viewNode(reference, depth: 0, nesting: .none)
     }
 
     private func isRawViewArgument(_ kind: ViewArgumentKind?) -> Bool {
@@ -595,12 +594,12 @@ public final class Machine {
         return Int(bitPattern: UInt(hash))
     }
 
-    private func viewArgument(_ kind: ViewArgumentKind, reference: Ref, depth: Int, isInsideButton: Bool, keyedRows: Bool) -> ViewArgument? {
+    private func viewArgument(_ kind: ViewArgumentKind, reference: Ref, depth: Int, nesting: ControlNesting, keyedRows: Bool) -> ViewArgument? {
         switch kind {
         case .string:
             return .string(stringValue(reference))
         case .view:
-            return viewNode(reference, depth: depth, isInsideButton: isInsideButton).map { .view($0) }
+            return viewNode(reference, depth: depth, nesting: nesting).map { .view($0) }
         case .action:
             return .action(actionID(reference))
         default:
@@ -608,7 +607,7 @@ public final class Machine {
             return .views((0..<array.pointee.count).compactMap { element in
                 let entered = !keyedRows && enterIdentity(element)
                 defer { if entered { leaveIdentity(1) } }
-                return viewNode(array.pointee.refs?[element], depth: depth, isInsideButton: isInsideButton)
+                return viewNode(array.pointee.refs?[element], depth: depth, nesting: nesting)
             })
         }
     }

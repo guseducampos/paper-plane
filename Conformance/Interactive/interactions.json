@@ -1237,5 +1237,13 @@
     "steps": [
       0
     ]
+  },
+  {
+    "file": "button-inside-a-navigation-link-label.swift",
+    "steps": [
+      1,
+      1,
+      0
+    ]
   }
 ]

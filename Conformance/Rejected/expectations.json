@@ -4573,8 +4573,8 @@
   },
   {
     "file": "rotation-3d-axis-stored-in-a-variable.swift",
-    "code": "unsupportedType",
-    "line": 4,
+    "code": "unsupportedMember",
+    "line": 8,
     "swiftcAccepts": false
   },
   {
@@ -4623,12 +4623,6 @@
     "file": "navigation-link-inside-a-button.swift",
     "code": "unsupportedSyntax",
     "line": 7,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "navigation-link-with-a-button-label.swift",
-    "code": "unsupportedSyntax",
-    "line": 9,
     "swiftcAccepts": true
   },
   {
@@ -4879,8 +4873,8 @@
   },
   {
     "file": "presentation-detents-in-a-sheet.swift",
-    "code": "unsupportedMember",
-    "line": 8,
+    "code": "unavailableOnPlatform",
+    "line": 9,
     "swiftcAccepts": true
   },
   {
@@ -5433,12 +5427,6 @@
     "file": "dates-maximum.swift",
     "code": "typeMismatch",
     "line": 5,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "implicit-now-in-a-member-chain.swift",
-    "code": "ambiguous",
-    "line": 7,
     "swiftcAccepts": true
   },
   {
@@ -6417,6 +6405,72 @@
     "file": "plain-class-static-read-by-a-method-an-initializer-default-calls.swift",
     "code": "unsupportedType",
     "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "url-components-from-a-string-variable.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "url-components-scheme-from-an-expression.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "url-components-invalid-scheme.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "url-components-with-a-query-in-the-string.swift",
+    "code": "unsupportedMember",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "url-components-fragment.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-link-inside-a-navigation-link-label.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "app-storage-suggests-state.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "list-row-background-nil.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "labeled-tuple-printed.swift",
+    "code": "unsupportedType",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "unlabeled-tuple-expression.swift",
+    "code": "unsupportedType",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "labeled-tuples-compared.swift",
+    "code": "unsupportedType",
+    "line": 5,
     "swiftcAccepts": true
   }
 ]

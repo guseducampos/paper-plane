@@ -18,6 +18,9 @@ extension Resolver {
         if let text = try textValueView(syntax) {
             return (Expr(text.kind, type: .view, position: at), textValueType)
         }
+        if let search = try contentUnavailableSearch(syntax, at: at) {
+            return (search, "ContentUnavailableView")
+        }
         if isColorValueView(syntax) {
             let color = try expression(syntax)
             return (Expr(.view(api: colorViewAPI, arguments: [color]), type: .view, position: at), "Color")
@@ -107,12 +110,7 @@ extension Resolver {
             throw unavailableOnPlatform("view \(name)", alternative: platformAlternatives[name] ?? "use a view that \(platform.rawValue) has", at: at)
         }
         if name == "ContentUnavailableView", call.trailingClosure == nil {
-            throw failure(
-                .unsupportedMember,
-                at: at,
-                item: "ContentUnavailableView with a title and an image",
-                alternative: "write ContentUnavailableView { Label(\"No items\", systemImage: \"tray\") } description: { Text(\"Add one to start\") }"
-            )
+            return (try contentUnavailableView(call, candidates: candidates, at: at), name)
         }
         if candidates.contains(where: \.isChartContent) {
             throw failure(.unsupportedSyntax, at: at, item: "chart content \(name) outside a Chart", alternative: "put it inside Chart { }")
@@ -697,7 +695,7 @@ let pendingNameAlternatives: [String: String] = [
 ]
 
 private let pendingModifierAlternatives: [String: String] = [
-    "listRowBackground": "leave it out, or color the row's own content with .background(...)",
+    "textSelection": "leave it out; selected text offers Search Web, Share and Look Up, which would hand the program's text to other apps and open URLs",
     "sensoryFeedback": "leave it out; the engine plays no haptics yet",
     "gesture": gestureAlternative,
     "simultaneousGesture": gestureAlternative,

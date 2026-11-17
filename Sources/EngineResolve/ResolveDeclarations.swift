@@ -194,7 +194,7 @@ extension Resolver {
         let isBindable = isBindableAttribute(node.attributes) && viewStructs[ObjectIdentifier(structure)] != nil
         if !node.attributes.isEmpty, !isBindable, !isViewBuilderHelper(node, in: structure) {
             let attribute = text(of: node.attributes)
-            let alternative = structure.isClass ? observableAlternative : pendingPropertyWrapperAlternatives[attribute]
+            let alternative = structure.isClass ? observableAlternative : pendingPropertyWrapperAlternatives[propertyWrapperName(attribute)]
             report(.unsupportedSyntax, at: position(of: node), item: "attribute \(attribute)", alternative: alternative)
         }
         for binding in node.bindings where binding.accessorBlock == nil {

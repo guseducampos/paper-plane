@@ -6,7 +6,7 @@ struct ContentView: View {
             NavigationLink {
                 Text("Detail")
             } label: {
-                Button("Inner") { }
+                NavigationLink("Inner") { Text("Other") }
             }
         }
     }

@@ -387,6 +387,14 @@ extension Resolver {
                 throw unsupportedBindingConstruction(name, at: at)
             }
         }
+        if let chainType = implicitChainType(baseSyntax, expected: expected) {
+            let base = try expression(baseSyntax, expected: chainType)
+            let result = try methodCall(name, base: base, node: node, callArguments, at: at)
+            guard solver.shallow(result.type) == solver.shallow(chainType) else {
+                throw failure(.typeMismatch, at: at, item: "implicit member chain ending in \(name), whose result is not \(solver.describe(chainType))", alternative: "write the type, as in \(solver.describe(chainType))\(text(of: baseSyntax))")
+            }
+            return result
+        }
         let base = try expression(baseSyntax)
         settleLiteralBase(base)
         if let call = try mutatingCallThroughDictionary(base: base, name: name, at: at, call: { place in
@@ -395,6 +403,15 @@ extension Resolver {
             return call
         }
         return try methodCall(name, base: base, node: node, callArguments, at: at)
+    }
+
+    private func implicitChainType(_ baseSyntax: ExprSyntax, expected: TypeRef?) -> TypeRef? {
+        guard let member = baseSyntax.as(MemberAccessExprSyntax.self), member.base == nil, let expected else { return nil }
+        var type = solver.shallow(expected)
+        while case .optional(let wrapped) = type {
+            type = solver.shallow(wrapped)
+        }
+        return solver.isUnresolved(type) ? nil : type
     }
 
     private func methodCall(_ name: String, base: Expr, node: MemberAccessExprSyntax, _ callArguments: CallArguments, at: Int32) throws -> Expr {
@@ -459,6 +476,8 @@ extension Resolver {
             throw failure(.ambiguous, at: at, item: "cannot infer the type of the base of .\(name)")
         case .optional(let wrapped) where name == "map":
             return try optionalMap(base: base, wrapped: wrapped, callArguments, at: at)
+        case .optional(let wrapped) where name == "flatMap":
+            return try optionalFlatMap(base: base, wrapped: wrapped, callArguments, at: at)
         case .optional:
             throw failure(.typeMismatch, at: at, item: "optional value must be unwrapped to call \(name)")
         default:

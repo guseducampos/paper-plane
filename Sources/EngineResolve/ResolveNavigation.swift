@@ -386,6 +386,9 @@ extension Resolver {
         if isInsideButton {
             throw failure(.unsupportedSyntax, at: at, item: "NavigationLink inside a Button", alternative: "put the link beside the button")
         }
+        if isInsideLinkLabel {
+            throw failure(.unsupportedSyntax, at: at, item: "NavigationLink inside a NavigationLink's label", alternative: "put the links side by side")
+        }
         let parts = try navigationLinkParts(call, at: at)
         let navigation = navigationEnvironment
         let label = try linkLabel(parts)
@@ -448,9 +451,9 @@ extension Resolver {
     }
 
     private func linkLabel(_ parts: NavigationLinkParts) throws -> Expr {
-        let wasInsideButton = isInsideButton
-        isInsideButton = true
-        defer { isInsideButton = wasInsideButton }
+        let wasInsideLinkLabel = isInsideLinkLabel
+        isInsideLinkLabel = true
+        defer { isInsideLinkLabel = wasInsideLinkLabel }
         return try parts.label()
     }
 

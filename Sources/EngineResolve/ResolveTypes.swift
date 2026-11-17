@@ -47,7 +47,7 @@ extension Resolver {
             if node.elements.isEmpty {
                 return .void
             }
-            throw failure(.unsupportedType, at: position(of: node), item: "tuple type \(text(of: node))")
+            return try labeledTupleType(node)
         default:
             throw failure(.unsupportedType, at: position(of: syntax), item: "type \(text(of: syntax))")
         }

@@ -68,6 +68,15 @@ extension Machine {
             storeString(base?.appending(path: registers.string(1)).absoluteString ?? registers.string(0), into: registers.resultRefs)
         case .urlAppendingQueryItems:
             storeString(appendingQueryItems(registers), into: registers.resultRefs)
+        case .urlHostEncoded:
+            storeOptionalString(URL(string: registers.string(0))?.host(), registers: registers)
+        case .urlAppendingPathComponent:
+            let base = URL(string: registers.string(0))
+            storeString(base?.appendingPathComponent(registers.string(1)).absoluteString ?? registers.string(0), into: registers.resultRefs)
+        case .urlComponentsURL:
+            storeOptionalString(urlComponents(registers).url?.absoluteString, registers: registers)
+        case .urlComponentsString:
+            storeOptionalString(urlComponents(registers).string, registers: registers)
         case .headerSet:
             storeStringArray(settingHeader(registers), into: registers.resultRefs)
         case .networkStart:
@@ -92,20 +101,37 @@ extension Machine {
         return (0..<object.pointee.count).map { stringValue(refs[$0 * stride]) }
     }
 
+    private func urlComponents(_ registers: LibraryRegisters) -> URLComponents {
+        var components = URLComponents()
+        components.scheme = registers.raw[0] != 0 ? validScheme(registers.string(0)) : nil
+        components.host = registers.raw[1] != 0 ? registers.string(1) : nil
+        components.path = registers.string(2)
+        components.queryItems = registers.raw[2] != 0 ? queryItems(registers.refs[3]) : nil
+        chargeWork(bytes: components.path.utf8.count + (components.queryItems?.count ?? 0) * 64)
+        return components
+    }
+
+    private func validScheme(_ scheme: String) -> String? {
+        isValidURLScheme(scheme) ? scheme : nil
+    }
+
+    private func queryItems(_ array: Ref) -> [URLQueryItem] {
+        guard array != nil else { return [] }
+        let object = arrayPointer(array)
+        guard let raw = object.pointee.raw, let refs = object.pointee.refs else { return [] }
+        let rawStride = Int(object.pointee.rawStride)
+        let refStride = Int(object.pointee.refStride)
+        return (0..<object.pointee.count).map { index in
+            let name = stringValue(refs[index * refStride])
+            let value = raw[index * rawStride] != 0 ? stringValue(refs[index * refStride + 1]) : nil
+            return URLQueryItem(name: name, value: value)
+        }
+    }
+
     private func appendingQueryItems(_ registers: LibraryRegisters) -> String {
         let text = registers.string(0)
         guard let base = URL(string: text) else { return text }
-        let object = arrayPointer(registers.refs[1])
-        var items: [URLQueryItem] = []
-        if let raw = object.pointee.raw, let refs = object.pointee.refs {
-            let rawStride = Int(object.pointee.rawStride)
-            let refStride = Int(object.pointee.refStride)
-            for index in 0..<object.pointee.count {
-                let name = stringValue(refs[index * refStride])
-                let value = raw[index * rawStride] != 0 ? stringValue(refs[index * refStride + 1]) : nil
-                items.append(URLQueryItem(name: name, value: value))
-            }
-        }
+        let items = queryItems(registers.refs[1])
         chargeWork(bytes: items.count * 64)
         return base.appending(queryItems: items).absoluteString
     }
@@ -161,4 +187,9 @@ extension Machine {
         }
         return nil
     }
+}
+
+public func isValidURLScheme(_ scheme: String) -> Bool {
+    guard let first = scheme.unicodeScalars.first, first.isASCII, CharacterSet.letters.contains(first) else { return false }
+    return scheme.unicodeScalars.allSatisfy { $0.isASCII && (CharacterSet.alphanumerics.contains($0) || "+-.".unicodeScalars.contains($0)) }
 }
