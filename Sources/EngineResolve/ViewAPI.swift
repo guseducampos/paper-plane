@@ -143,6 +143,7 @@ let platformAlternatives: [String: String] = [
     "View.presentationDragIndicator": "leave it out; on macOS the engine draws sheets inside the program's bounds",
     "View.navigationBarBackButtonHidden": "leave it out; on macOS the engine draws its own bar inside the program's bounds",
     "View.tabViewStyle": "leave it out; on macOS the engine keeps TabView's default style",
+    "View.textContentType": "leave it out; the engine passes content types to the keyboard only on iOS",
     "ToggleStyle.checkbox": "leave the toggle style out, or use .switch or .button",
     "PickerStyle.radioGroup": "use .segmented, .menu or .inline",
     "PrimitiveButtonStyle.link": "use .plain or .borderless",

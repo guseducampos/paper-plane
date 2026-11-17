@@ -155,54 +155,96 @@ run_benchmarks() {
     grep 'median' "$data/Documents/results/bench/log.txt" | sed 's/^/iOS simulator, /' | tee -a "$RESULTS/summary.txt" || true
 }
 
-trap 'terminate_host; shutdown_if_booted_by_us' EXIT
-if [ "${1:-}" = extreme ]; then
+prepare_results() {
     rm -rf "$RESULTS"
-    mkdir -p "$RESULTS/check" "$SCREENSHOTS"
+    mkdir -p "$RESULTS/check" "$SCREENSHOTS" "$EXAMPLE_SCREENSHOTS"
+    (cd "$REPO_ROOT" && find Conformance/Accepted -name '*.swift' | sort) > "$RESULTS/accepted.txt"
+}
+
+start_device() {
     build_host
     find_device
     boot_device
     install_host
-    run_extreme_programs "$(container)"
-    cat "$RESULTS/summary.txt"
-    [ "$failures" = 0 ]
-    exit
-fi
-if [ "${1:-}" = compare ]; then
+}
+
+check_sample_and_examples() {
     deadline 900 swift build --package-path "$REPO_ROOT" -c release --product dui >&2
-    build_host
-    find_device
-    boot_device
-    install_host
-    compare_with_swiftc
-    [ "$compare_failures" = 0 ]
-    exit
-fi
-rm -rf "$RESULTS"
-mkdir -p "$RESULTS/check" "$SCREENSHOTS" "$EXAMPLE_SCREENSHOTS"
-(cd "$REPO_ROOT" && find Conformance/Accepted -name '*.swift' | sort) > "$RESULTS/accepted.txt"
-macos_reference
-while IFS= read -r file; do check_for_ios "$file" "$(flat_name "$file")" || true; done < "$SAMPLE_LIST"
-while IFS= read -r file; do check_rejected_for_ios "$file"; done < "$MACOS_ONLY_LIST"
-for file in "$REPO_ROOT"/Examples/*.swift; do
-    check_for_ios "Examples/$(basename "$file")" "example-$(basename "$file")" || true
-done
-build_host
-find_device
-boot_device
-install_host
-data=$(container)
-run_accepted_batch "$data"
-while IFS= read -r file; do
-    show_program "$data" "$file" "$SCREENSHOTS/$(flat_name "$file" | sed 's/\.swift$/.png/')"
-done < "$SAMPLE_LIST"
-for file in "$REPO_ROOT"/Examples/*.swift; do
-    show_program "$data" "Examples/$(basename "$file")" "$EXAMPLE_SCREENSHOTS/$(basename "$file" .swift).png"
-done
-run_extreme_programs "$data"
-run_benchmarks "$data"
-compare_with_swiftc
-failures=$((failures + compare_failures))
-echo "$(grep -c '^ok ' "$RESULTS/summary.txt") programs drew a first frame on iOS with no failure"
-echo "$failures failures; details in $RESULTS/summary.txt"
-[ "$failures" = 0 ]
+    while IFS= read -r file; do check_for_ios "$file" "$(flat_name "$file")" || true; done < "$SAMPLE_LIST"
+    while IFS= read -r file; do check_rejected_for_ios "$file"; done < "$MACOS_ONLY_LIST"
+    for file in "$REPO_ROOT"/Examples/*.swift; do
+        check_for_ios "Examples/$(basename "$file")" "example-$(basename "$file")" || true
+    done
+}
+
+show_sample_and_examples() {
+    local data=$1
+    while IFS= read -r file; do
+        show_program "$data" "$file" "$SCREENSHOTS/$(flat_name "$file" | sed 's/\.swift$/.png/')"
+    done < "$SAMPLE_LIST"
+    for file in "$REPO_ROOT"/Examples/*.swift; do
+        show_program "$data" "Examples/$(basename "$file")" "$EXAMPLE_SCREENSHOTS/$(basename "$file" .swift).png"
+    done
+}
+
+finish_slice() {
+    cat "$RESULTS/summary.txt" 2>/dev/null || true
+    echo "$failures failures"
+    [ "$failures" = 0 ]
+}
+
+trap 'terminate_host; shutdown_if_booted_by_us' EXIT
+case "${1:-all}" in
+    accepted)
+        prepare_results
+        macos_reference
+        start_device
+        run_accepted_batch "$(container)"
+        finish_slice
+        ;;
+    sample)
+        prepare_results
+        check_sample_and_examples
+        start_device
+        show_sample_and_examples "$(container)"
+        finish_slice
+        ;;
+    extreme)
+        prepare_results
+        start_device
+        run_extreme_programs "$(container)"
+        finish_slice
+        ;;
+    bench)
+        prepare_results
+        start_device
+        run_benchmarks "$(container)"
+        finish_slice
+        ;;
+    compare)
+        deadline 900 swift build --package-path "$REPO_ROOT" -c release --product dui >&2
+        start_device
+        compare_with_swiftc
+        [ "$compare_failures" = 0 ]
+        ;;
+    all)
+        prepare_results
+        macos_reference
+        check_sample_and_examples
+        start_device
+        data=$(container)
+        run_accepted_batch "$data"
+        show_sample_and_examples "$data"
+        run_extreme_programs "$data"
+        run_benchmarks "$data"
+        compare_with_swiftc
+        failures=$((failures + compare_failures))
+        echo "$(grep -c '^ok ' "$RESULTS/summary.txt") programs drew a first frame on iOS with no failure"
+        echo "$failures failures; details in $RESULTS/summary.txt"
+        [ "$failures" = 0 ]
+        ;;
+    *)
+        echo "usage: $0 [all|accepted|sample|extreme|bench|compare]" >&2
+        exit 2
+        ;;
+esac

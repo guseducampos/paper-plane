@@ -52,9 +52,16 @@ extension Resolver {
         failure(.unavailableOnPlatform, at: at, item: "\(item), which is unavailable on \(platform.rawValue)", alternative: alternative)
     }
 
-    func unavailableOnMacOS(_ item: String, alternative: String?, at: Int32) -> ResolveAbort {
-        guard platform == .macOS else { return notYetSupportedOnIOS(item, at: at) }
-        return unavailableOnPlatform(item, alternative: alternative, at: at)
+    func leftOutOnMacOS(_ item: String, key: String, at: Int32) -> ResolveAbort? {
+        let typeName = String(key.prefix { $0 != "." })
+        let bareKey = key.hasPrefix("View.") ? String(key.dropFirst("View.".count)) : modifiersTakingValuesOf[typeName] ?? key
+        guard platform == .macOS, leftOutOnMacOSThoughMacOSHasIt.contains(bareKey) else { return nil }
+        return failure(
+            .unsupportedMember,
+            at: at,
+            item: "\(item), which the engine leaves out on macOS",
+            alternative: platformAlternatives[key] ?? platformAlternatives["View.\(bareKey)"] ?? "leave it out"
+        )
     }
 
     var iOSOnlyAPIsEnabled: Set<String> {
@@ -66,6 +73,9 @@ extension Resolver {
     }
 
     private func requireAvailable(_ availability: APIAvailability, name: String, alternativeKey: String, at: Int32) throws {
+        if availability.version(on: platform) == nil, let leftOut = leftOutOnMacOS(name, key: alternativeKey, at: at) {
+            throw leftOut
+        }
         guard let introduced = availability.version(on: platform) else {
             throw failure(
                 .unavailableOnPlatform,
@@ -470,4 +480,20 @@ let enabledIOSOnlyAPIs: Set<String> = [
     "EditButton",
     "ContentUnavailableView",
     "ContentUnavailableView.init",
+]
+
+let leftOutOnMacOSThoughMacOSHasIt: Set<String> = [
+    "ContentUnavailableView",
+    "interactiveDismissDisabled",
+    "navigationBarBackButtonHidden",
+    "presentationCornerRadius",
+    "presentationDetents",
+    "presentationDragIndicator",
+    "tabViewStyle",
+    "textContentType",
+]
+
+private let modifiersTakingValuesOf: [String: String] = [
+    "TabViewStyle": "tabViewStyle",
+    "PresentationDetent": "presentationDetents",
 ]

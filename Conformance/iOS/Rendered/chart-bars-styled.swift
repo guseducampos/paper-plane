@@ -12,7 +12,7 @@ struct ContentView: View {
 
     var body: some View {
         Chart(totals) { total in
-            BarMark(x: .value("Total", total.value), y: .value("Category", total.name))
+            BarMark(x: .value("Category", total.name), y: .value("Total", total.value))
                 .foregroundStyle(by: .value("Category", total.name))
                 .cornerRadius(3)
         }

@@ -125,7 +125,7 @@ final class HostState: ObservableObject {
             Task {
                 await driver.run()
                 log.write(session.takeOutput(), to: "output.txt")
-                if let failure = session.failure {
+                if let failure = model.failure {
                     log.record("failure: \(failure.line):\(failure.column): \(failure.message)")
                 }
                 finish(log, model.isSettled ? "settled" : "still running after the steps")

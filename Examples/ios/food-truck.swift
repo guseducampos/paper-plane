@@ -150,7 +150,7 @@ struct DashboardView: View {
                         Text("Top Donuts")
                             .font(.headline)
                         Chart(model.donutTotals, id: \.donut) { entry in
-                            BarMark(x: .value("Count", entry.count), y: .value("Donut", entry.donut.rawValue))
+                            BarMark(x: .value("Donut", entry.donut.rawValue), y: .value("Count", entry.count))
                                 .foregroundStyle(entry.donut.color)
                                 .cornerRadius(4)
                         }

@@ -107,6 +107,7 @@ extension Resolver {
         }
         let candidates = importedAPIs("\(name).init").filter { !$0.isValueOnly }
         if !candidates.isEmpty, candidates.allSatisfy({ $0.availability.version(on: platform) == nil }) {
+            if let leftOut = leftOutOnMacOS("view \(name)", key: name, at: at) { throw leftOut }
             throw unavailableOnPlatform("view \(name)", alternative: platformAlternatives[name] ?? "use a view that \(platform.rawValue) has", at: at)
         }
         if name == "ContentUnavailableView", call.trailingClosure == nil {
@@ -204,6 +205,7 @@ extension Resolver {
             )
         }
         if platform == .macOS, let alternative = unavailableOnMacOSModifiers[name] {
+            if let leftOut = leftOutOnMacOS("view modifier \(name)", key: name, at: at) { throw leftOut }
             throw unavailableOnPlatform("view modifier \(name)", alternative: alternative, at: at)
         }
         if platform == .iOS, let alternative = deprecatedOnIOSModifiers[name] {
@@ -437,6 +439,7 @@ extension Resolver {
         for group in groupOrder {
             try unifyPlotted(groups[group] ?? [], group: group, at: at)
         }
+        try rejectCategoryBarsAlongYOnIOS(api, labeled: zip(api.parameters.map(\.label), arguments.suffix(api.parameters.count)), at: at)
         try requireAvailable(api, at: at)
         if !isProbingValues, let ordered = swiftUIOrderedNumberParameters["\(api.owner).\(api.name)"] {
             try requireOrderedLiterals(api, arguments: arguments, receiverCount: receiver == nil ? 0 : 1, ordered: ordered, at: at)
@@ -491,6 +494,19 @@ extension Resolver {
         let lower = try literal(lowerIndex) ?? ordered.lowerDefault
         if let upper, let lower, !(lower <= upper) {
             throw failure(.wrongArguments, at: at, item: "\(name) with \(ordered.lower) \(lower) above \(ordered.upper) \(upper)", alternative: alternative)
+        }
+    }
+
+    private func rejectCategoryBarsAlongYOnIOS(_ api: ViewAPI, labeled: some Sequence<(String?, Expr?)>, at: Int32) throws {
+        guard platform == .iOS, api.owner == "BarMark" else { return }
+        for (label, value) in labeled where label == "y" || label == "yStart" || label == "yEnd" {
+            guard let value, plottedType(value) == .string else { continue }
+            throw failure(
+                .unsupportedMember,
+                at: at,
+                item: "BarMark with String values along y on iOS, whose axis labels Swift Charts places differently in the engine than in a swiftc build",
+                alternative: "plot the categories along x, as in BarMark(x: .value(\"Category\", name), y: .value(\"Total\", total))"
+            )
         }
     }
 
@@ -683,7 +699,7 @@ private let unavailableOnMacOSModifiers: [String: String] = [
 
 private let deprecatedOnIOSModifiers: [String: String] = [
     "navigationBarItems": "use .toolbar { ToolbarItem(placement: .topBarTrailing) { ... } }",
-    "navigationBarHidden": "use .toolbar(.hidden, for: .navigationBar)",
+    "navigationBarHidden": "leave it out; a navigation stack keeps its bar",
     "navigationBarTitle": "use .navigationTitle",
 ]
 
@@ -756,11 +772,11 @@ let textContentTypeNames = [
     "name", "namePrefix", "givenName", "middleName", "familyName", "nameSuffix", "nickname", "jobTitle",
     "organizationName", "location", "fullStreetAddress", "streetAddressLine1", "streetAddressLine2",
     "addressCity", "addressState", "addressCityAndState", "sublocality", "countryName", "postalCode",
-    "telephoneNumber", "emailAddress", "URL", "username",
+    "telephoneNumber", "emailAddress", "URL",
 ]
 
 private let secretContentTypes: Set<String> = [
-    "password", "newPassword", "oneTimeCode", "creditCardNumber", "creditCardSecurityCode", "creditCardExpiration",
+    "username", "password", "newPassword", "oneTimeCode", "creditCardNumber", "creditCardSecurityCode", "creditCardExpiration",
     "creditCardExpirationMonth", "creditCardExpirationYear", "creditCardName", "creditCardGivenName",
     "creditCardMiddleName", "creditCardFamilyName", "creditCardType", "cellularEID", "cellularIMEI",
 ]
@@ -769,6 +785,7 @@ extension Resolver {
     func textInputModifier(receiver: Expr, call: FunctionCallExprSyntax, name: String, at: Int32) throws -> Expr {
         let alternative = name == "keyboardType" ? "write .keyboardType(.numberPad)" : "write .textContentType(.emailAddress)"
         guard platform == .iOS else {
+            if let leftOut = leftOutOnMacOS("view modifier \(name)", key: name, at: at) { throw leftOut }
             throw unavailableOnPlatform("view modifier \(name)", alternative: "leave it out; macOS has no on-screen keyboard", at: at)
         }
         guard call.arguments.count == 1, call.trailingClosure == nil, let argument = call.arguments.first, argument.label == nil,

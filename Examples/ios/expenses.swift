@@ -95,7 +95,7 @@ struct SummaryView: View {
                 }
                 Section("By Category") {
                     Chart(store.totalsByCategory, id: \.category) { item in
-                        BarMark(x: .value("Total", item.total), y: .value("Category", item.category.rawValue))
+                        BarMark(x: .value("Category", item.category.rawValue), y: .value("Total", item.total))
                             .foregroundStyle(by: .value("Category", item.category.rawValue))
                             .cornerRadius(3)
                     }

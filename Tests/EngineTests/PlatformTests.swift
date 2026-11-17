@@ -198,3 +198,57 @@ func unsupportedContentUnavailableFormsAreRejectedOnIOS(_ body: String, _ code: 
     #expect(compiles("List { Text(\"a\").listRowBackground(Color.yellow) }", platform: .macOS))
     #expect(!compiles("Text(\"a\").sheet(isPresented: $flag) { Text(\"b\").presentationDetents([.fraction(0.3)]) }", platform: .iOS))
 }
+
+@Test func categoryBarsAlongYAreRejectedOnIOSOnly() {
+    let source = """
+    import SwiftUI
+    import Charts
+
+    struct ContentView: View {
+        let names = ["Home", "Food"]
+        var body: some View {
+            Chart(names, id: \\.self) { name in
+                BarMark(x: .value("Total", 3.0), y: .value("Category", name))
+            }
+        }
+    }
+    """
+    guard case .rejected(let found) = compileProgram(source: source, platform: .iOS) else {
+        Issue.record("a horizontal category bar chart was accepted on iOS")
+        return
+    }
+    #expect(found.contains { $0.code == .unsupportedMember && $0.line == 8 && $0.alternative?.contains("BarMark(x: .value(\"Category\"") == true }, "\(found)")
+    if case .rejected(let onMacOS) = compileProgram(source: source, platform: .macOS) {
+        Issue.record("\(onMacOS)")
+    }
+    let vertical = source.replacingOccurrences(of: "x: .value(\"Total\", 3.0), y: .value(\"Category\", name)", with: "x: .value(\"Category\", name), y: .value(\"Total\", 3.0)")
+    if case .rejected(let verticalFound) = compileProgram(source: vertical, platform: .iOS) {
+        Issue.record("\(verticalFound)")
+    }
+}
+
+@Test(arguments: [
+    "ContentUnavailableView(\"No Mail\", systemImage: \"tray\")",
+    "Text(\"a\").sheet(isPresented: $flag) { Text(\"b\").interactiveDismissDisabled() }",
+    "Text(\"a\").sheet(isPresented: $flag) { Text(\"b\").presentationDragIndicator(.visible) }",
+    "TabView { Text(\"a\") }.tabViewStyle(.automatic)",
+    "TextField(\"Name\", text: .constant(\"\")).textContentType(.name)",
+])
+func apisMacOSHasButTheEngineLeavesOutAreNotCalledUnavailable(_ body: String) {
+    let found = diagnostics(body, platform: .macOS)
+    #expect(found.first?.code == .unsupportedMember, "\(found)")
+    #expect(found.first?.item.contains("leaves out on macOS") == true, "\(found)")
+    #expect(found.allSatisfy { !$0.item.contains("unavailable on macOS") }, "\(found)")
+}
+
+@Test func usernameContentTypeIsRejectedAsASecret() {
+    let found = diagnostics("TextField(\"Name\", text: .constant(\"\")).textContentType(.username)", platform: .iOS)
+    #expect(found.first?.code == .unsupportedMember, "\(found)")
+    #expect(found.first?.item.contains("marks a secret") == true, "\(found)")
+    #expect(compiles("TextField(\"Mail\", text: .constant(\"\")).textContentType(.emailAddress)", platform: .iOS))
+}
+
+@Test func navigationBarHiddenSuggestsLeavingItOut() {
+    let found = diagnostics("NavigationStack { Text(\"a\").navigationBarHidden(true) }", platform: .iOS)
+    #expect(found.first?.alternative?.contains("toolbar") == false, "\(found)")
+}

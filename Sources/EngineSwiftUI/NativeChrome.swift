@@ -78,22 +78,6 @@ func nativeChrome(_ node: ViewNode, _ tokens: RenderContext) -> AnyView? {
     #endif
 }
 
-#if os(iOS)
-extension RenderContext {
-    var insideProgramStack: RenderContext {
-        var inside = self
-        inside.ownsNavigationStack = true
-        return inside
-    }
-
-    var insideProgramPresentation: RenderContext {
-        var inside = self
-        inside.ownsPresentation = true
-        inside.ownsNavigationStack = false
-        return inside
-    }
-}
-
 enum NativeEntry: Hashable {
     case screen(Int)
     case link(Int)
@@ -103,6 +87,20 @@ enum NativeEntry: Hashable {
 final class NativeStackKeys {
     var keys: [Int: NativeEntry] = [:]
     var pending: NativeEntry?
+    private var shownViews: [NativeEntry: [ViewNode]] = [:]
+    private var poppedViews: [NativeEntry: [ViewNode]] = [:]
+
+    func views(for path: [NativeEntry], _ levels: [[ViewNode]]) -> [NativeEntry: [ViewNode]] {
+        let current = Dictionary(zip(path, levels), uniquingKeysWith: { first, _ in first })
+        if current.keys.contains(where: { shownViews[$0] == nil && poppedViews[$0] == nil }) {
+            poppedViews = [:]
+        }
+        for (entry, views) in shownViews where current[entry] == nil {
+            poppedViews[entry] = views
+        }
+        shownViews = current
+        return current.merging(poppedViews) { shown, _ in shown }
+    }
 
     func entries(for levels: [NavigationLevel]) -> [NativeEntry] {
         let serials = Set(levels.map(\.serial))
@@ -122,6 +120,22 @@ final class NativeStackKeys {
     }
 }
 
+#if os(iOS)
+extension RenderContext {
+    var insideProgramStack: RenderContext {
+        var inside = self
+        inside.ownsNavigationStack = true
+        return inside
+    }
+
+    var insideProgramPresentation: RenderContext {
+        var inside = self
+        inside.ownsPresentation = true
+        inside.ownsNavigationStack = false
+        return inside
+    }
+}
+
 struct NativeNavigationStack: View {
     let node: ViewNode
     let tokens: RenderContext
@@ -131,7 +145,7 @@ struct NativeNavigationStack: View {
         let levels = node.navigationLevels
         let pushed = Array(levels.dropFirst())
         let path = registry.entries(for: pushed)
-        let byEntry = Dictionary(zip(path, pushed.map(\.views)), uniquingKeysWith: { first, _ in first })
+        let byEntry = registry.views(for: path, pushed.map(\.views))
         let tokens = tokens.insideProgramStack
         NavigationStack(path: pathBinding(path)) {
             ChildViews(nodes: levels[0].views, tokens: tokens)

@@ -69,6 +69,34 @@ A release `dui check` of the ten unchanged first drafts, after classes with `@Ob
 
 The 39 diagnostics about classes, the models' type names, `@Environment(Model.self)`, `@Bindable`, `$store`, `.environment(_:)`, `CGFloat` and `TextEditor` are all gone; the count fell less than that because checking now gets further into each draft and finds what was hidden behind them, such as named tuples and `URLComponents`. The 40-program census accepts 20.
 
+## iPhone (rounds 16 and 17)
+
+`ios/first-drafts/` holds ten iPhone apps written the way a model writes them for `swiftc` on iOS, never edited after; `ios/` holds the versions adapted until the engine runs them. Run one in the simulator, with the existing iPhone 17 on iOS 27.2, which the script boots only if nothing is booted and shuts down afterwards:
+
+```sh
+Scripts/run-ios.sh Examples/ios/timeline.swift timeline.png
+.build/release/dui check Examples/ios/first-drafts/landmarks.swift --platform ios
+```
+
+`Scripts/test-ios.sh compare` builds each program in `Scripts/ios-programs/compared.json` with `swiftc` as a simulator app, drives it and the engine's `DUIHost` through the same steps with `IOSDriver`, and compares their printed output and every screenshot pixel for pixel, allowing 16 pixels of Liquid Glass noise. The apps that fetch run there from their `Conformance/iOS/Apps/` copies, which read the same JSON from a string literal. Screenshots of each app's first screen are in `screenshots/ios/`.
+
+| App | First-draft diagnostics (`dui check --platform ios`, round 16 before → after) | Fixed in the engine | Adapted in `ios/` | Still impossible |
+|---|---|---|---|---|
+| timeline | 1 → 0 | `.medium` detents | nothing; the draft is the app | — |
+| landmarks | 2 → 1 | `EdgeInsets` | `$flag.animation()` dropped | `Binding.animation(_:)` |
+| reminders | 5 → 1 | `ContentUnavailableView`, detents | `filter(Calendar.current.isDateInToday)` written as a closure | a method reference as a function value |
+| hacker-news | 7 → 1 | `URLComponents`, `URL.host()`, `appendingPathComponent` | `Link` and `URL.init(string:)` replaced by a label with the host | `Link`, `URL.init(string:)` as a function value |
+| weather | 4 → 1 | `URLComponents` | `toolbarBackground` dropped | `toolbarBackground` |
+| food-truck | 11 → 6 | labeled tuples | `OrderItem` structs instead of a dictionary of counts in a `Hashable` struct, labeled tuples | unlabeled tuples, a dictionary inside a `Hashable` struct, `.background` and `.pink` as implicit members there, `SectorMark` |
+| expenses | 17 → 10 | labeled tuples | `"USD"` literal, `@State` instead of `@AppStorage`, `Gauge` kept, bars instead of `SectorMark` | `@AppStorage`, `.currency(code:)` with a variable, `SectorMark` |
+| scrums | 9 → 9 | — | `TrailingIconLabel` view instead of a custom `LabelStyle`, `Stepper` instead of a `Slider` through a computed binding | custom `LabelStyle`, computed property setters, `accessibilityLabel` |
+| feed-reader | 13 → 12 | — | `var` with a nested `switch`, `toggleRead` instead of an `inout` closure, no `textSelection` | a `let` assigned once in a `switch`, `inout` closure parameters, `textSelection` (refused on purpose) |
+| repo-browser | 13 → 11 | `.number.notation(.compactName)` | `String` URLs, initials in a circle instead of `AsyncImage`, the address as text instead of `Link` | `URL` and nested types in `Decodable`, `switch` over `String?`, `AsyncImage`, `Link`, `.quaternary` as a value |
+
+Before round 16, 1 of 10 drafts passed validation, with 82 diagnostics (`ios/first-drafts/check-output.txt`); after round 16, 1 of 10, with 52 (`check-output-after.txt`). Each count is a lower bound, because checking stops inside a failed statement. On macOS, a release `dui check` at the start of round 17 accepts 2 of 10 Mac first drafts (`timeline` and `weather`, which only warns about its host) with 43 diagnostics, and 21 of the 40 census programs.
+
+What the comparison found at the start of round 17, for the adapted apps and the comparison programs: horizontal `BarMark`s with `String` values along y placed their axis labels lower in the engine than in a `swiftc` build on iOS, though they match on macOS, so that spelling is now rejected on iOS and the iPhone apps plot categories along x. Text inside a `.medium` detent sheet and over its Liquid Glass backdrop (`timeline`'s compose sheet), a confirmation dialog's button fill, and a segmented `Picker` in a principal toolbar item of an app whose tree is rebuilt after its first frame (`hacker-news`, `weather`) still differ by a few levels; `Docs/Pending.md` lists what was ruled out.
+
 ## Timings
 
 Release build on the test Mac, middle of `dui bench`'s runs. `check` is a cold `dui check` process, launch included; compile is parse, resolve and emit.

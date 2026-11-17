@@ -35,6 +35,6 @@ private let contentTypes: [UITextContentType] = [
     .name, .namePrefix, .givenName, .middleName, .familyName, .nameSuffix, .nickname, .jobTitle,
     .organizationName, .location, .fullStreetAddress, .streetAddressLine1, .streetAddressLine2,
     .addressCity, .addressState, .addressCityAndState, .sublocality, .countryName, .postalCode,
-    .telephoneNumber, .emailAddress, .URL, .username,
+    .telephoneNumber, .emailAddress, .URL,
 ]
 #endif

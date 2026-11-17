@@ -154,8 +154,15 @@ native_frames() {
     build_native_app "$REPO_ROOT/$file" "$directory" || return 1
     simctl install "$DEVICE" "$directory/DUINative.app" || return 1
     capture_frames "$NATIVE_BUNDLE_ID" "$results" "$steps"
-    touch "$results/complete"
+    if is_complete_capture "$results"; then
+        touch "$results/complete"
+    fi
     echo "$results"
+}
+
+is_complete_capture() {
+    local results=$1
+    [ "$(cat "$results/frames" 2>/dev/null || echo 0)" != 0 ] && ! grep -qi 'fatal error\|crash' "$results/stderr.txt" 2>/dev/null
 }
 
 engine_frames() {

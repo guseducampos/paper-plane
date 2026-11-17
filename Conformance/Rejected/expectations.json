@@ -955,7 +955,7 @@
   },
   {
     "file": "presentation-surface-modifier.swift",
-    "code": "unavailableOnPlatform",
+    "code": "unsupportedMember",
     "line": 5,
     "swiftcAccepts": true
   },
@@ -4867,13 +4867,13 @@
   },
   {
     "file": "presentation-detents-in-a-sheet.swift",
-    "code": "unavailableOnPlatform",
+    "code": "unsupportedMember",
     "line": 9,
     "swiftcAccepts": true
   },
   {
     "file": "interactive-dismiss-disabled-in-a-sheet.swift",
-    "code": "unavailableOnPlatform",
+    "code": "unsupportedMember",
     "line": 8,
     "swiftcAccepts": true
   },
@@ -6331,7 +6331,7 @@
   },
   {
     "file": "text-content-type-on-macos.swift",
-    "code": "unavailableOnPlatform",
+    "code": "unsupportedMember",
     "line": 7,
     "swiftcAccepts": true
   },
@@ -6349,7 +6349,7 @@
   },
   {
     "file": "content-unavailable-view-on-macos.swift",
-    "code": "unavailableOnPlatform",
+    "code": "unsupportedMember",
     "line": 5,
     "swiftcAccepts": true
   },

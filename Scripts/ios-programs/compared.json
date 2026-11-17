@@ -383,11 +383,7 @@
     ]
   },
   {
-    "file": "Conformance/Rendered/chart-horizontal-bars-by-category.swift",
-    "steps": []
-  },
-  {
-    "file": "Conformance/iOS/Rendered/chart-horizontal-bars-styled.swift",
+    "file": "Conformance/iOS/Rendered/chart-bars-styled.swift",
     "steps": []
   },
   {
