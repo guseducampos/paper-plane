@@ -187,6 +187,10 @@ extension Resolver {
             resolveStateProperty(node, in: structure)
             return
         }
+        if isAppStorageDeclaration(node) {
+            resolveAppStorageProperty(node, in: structure)
+            return
+        }
         if isEnvironmentDeclaration(node) {
             resolveEnvironmentProperty(node, in: structure)
             return
@@ -265,13 +269,18 @@ extension Resolver {
             scope = Scope(parent: memberScopeParent(of: .structure(pending.owner)))
             scope.staticOwner = .structure(pending.owner)
             let start = solver.variableCount
+            var storedSettingDefault: Expr?
             do {
                 var type = pending.field.type
                 if case .stateBox(let value) = type { type = value }
                 let value = try initialValue(pending.value, of: pending.field.name, declared: type, isAnnotated: pending.isAnnotated)
-                pending.field.defaultValue = pending.field.isStateBox
-                    ? stateSlot(pending.field, in: pending.owner, defaultValue: value)
-                    : value
+                if pending.field.storedSettingKey != nil {
+                    storedSettingDefault = value
+                } else {
+                    pending.field.defaultValue = pending.field.isStateBox
+                        ? stateSlot(pending.field, in: pending.owner, defaultValue: value)
+                        : value
+                }
                 resolvedDefaultValues.append(value)
                 defaultValueRoots.append(value)
                 fieldDefaultRoots.append(value)
@@ -283,6 +292,9 @@ extension Resolver {
                 poisonIfUnresolved(pending.field.type)
             }
             finishStatement(typeVariablesFrom: start)
+            if let storedSettingDefault {
+                finishStoredSetting(pending.field, defaultValue: storedSettingDefault, syntax: pending.value)
+            }
         }
         pendingFieldDefaults = []
     }

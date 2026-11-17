@@ -155,6 +155,7 @@ struct RenderContext: Equatable {
 public struct InterpretedView: View {
     let node: ViewNode
     let tokens: RenderContext
+    var openURL: @MainActor (URL) -> Void = { _ in }
 
     public init(
         node: ViewNode,
@@ -192,9 +193,11 @@ public struct InterpretedView: View {
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?,
         showsNavigationBars: Bool = true,
         chrome: ProgramChrome = .contained,
-        presentationGate: PresentationGate? = nil
+        presentationGate: PresentationGate? = nil,
+        openURL: @escaping @MainActor (URL) -> Void = { _ in }
     ) {
         self.node = node
+        self.openURL = openURL
         var context = RenderContext(
             design: tokens,
             owner: owner,
@@ -217,7 +220,7 @@ public struct InterpretedView: View {
     }
 
     public var body: some View {
-        SandboxedContent { NodeView(node: node, tokens: tokens) }
+        SandboxedContent(onBlockedLink: openURL) { NodeView(node: node, tokens: tokens) }
     }
 }
 
@@ -226,6 +229,7 @@ public final class ProgramModel: ObservableObject {
     @Published public private(set) var node: ViewNode?
     @Published public private(set) var epoch = 0
     @Published public private(set) var failure: ProgramFailure?
+    public private(set) var openURLRequests: [URL] = []
     public private(set) var isIdle = true
     private let handleEvents: @MainActor ([ProgramEvent]) async -> ViewNode?
     private let takeTransaction: @MainActor () -> BatchTransaction
@@ -300,6 +304,13 @@ public final class ProgramModel: ObservableObject {
     private func cancelTask(_ token: Int) {
         guard taskContinuations[token] != nil else { return }
         enqueue(.cancelTask(token: token))
+    }
+
+    public static let maximumRecordedOpenURLRequests = 64
+
+    func recordOpenURLRequest(_ url: URL) {
+        guard openURLRequests.count < Self.maximumRecordedOpenURLRequests else { return }
+        openURLRequests.append(url)
     }
 
     public func finishTask(_ token: Int) {
@@ -440,6 +451,7 @@ public struct ProgramView: View {
     private let showsNavigationBars: Bool
     private let failureNotice: FailureNotice
     private let chrome: ProgramChrome
+    private let openURL: (@MainActor (URL) -> Void)?
 
     public init(
         model: ProgramModel,
@@ -447,9 +459,11 @@ public struct ProgramView: View {
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil,
         showsNavigationBars: Bool = true,
         failureNotice: FailureNotice = .standard,
-        chrome: ProgramChrome = ProgramChrome.platformDefault
+        chrome: ProgramChrome = ProgramChrome.platformDefault,
+        openURL: (@MainActor (URL) -> Void)? = nil
     ) {
         self.chrome = chrome
+        self.openURL = openURL
         self.model = model
         self.tokens = tokens
         self.decorateControl = decorateControl
@@ -483,7 +497,11 @@ public struct ProgramView: View {
                 decorateControl: decorateControl,
                 showsNavigationBars: showsNavigationBars,
                 chrome: chrome,
-                presentationGate: model.presentationGate
+                presentationGate: model.presentationGate,
+                openURL: { [openURL] url in
+                    model.recordOpenURLRequest(url)
+                    openURL?(url)
+                }
             )
         }
     }
@@ -610,6 +628,8 @@ struct SpecialView: View {
             ForEach(node.views(0), id: \.elementID) { row in
                 ChildViews(nodes: row.views(1), tokens: tokens)
             }
+        } else if node.api == programLinkAPI {
+            ProgramLink(node: node, tokens: tokens)
         } else if node.api == colorViewAPI {
             valueArgument_Color(node.argumentValue(0), tokens) ?? Color.clear
         } else if node.api == animationObserverAPI {

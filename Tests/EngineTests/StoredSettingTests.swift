@@ -1,0 +1,84 @@
+import Engine
+import EngineVM
+import Testing
+
+private let program = """
+import SwiftUI
+
+struct ContentView: View {
+    @AppStorage("name") private var name = "Ada"
+    @AppStorage("count") private var count = 0
+    var body: some View {
+        VStack {
+            Button("Grow") { name += "!"; count += 1 }
+            Text(name)
+        }
+    }
+}
+"""
+
+private func settingsSession(_ store: any ProgramSettingsStore) -> ProgramSession? {
+    guard case .compiled(let compiled) = compileProgram(source: program) else { return nil }
+    return ProgramSession(compiled, settings: store)
+}
+
+private func strings(in node: ViewNode) -> [String] {
+    node.arguments.flatMap { argument -> [String] in
+        switch argument {
+        case .string(let value)?: [value]
+        case .view(let child)?: strings(in: child)
+        case .views(let children)?: children.flatMap(strings)
+        default: []
+        }
+    }
+}
+
+extension OneAtATimeOnTheMainActor {
+    @MainActor @Suite(.serialized) struct StoredSettingTests {
+        @Test func aStoreKeepsWrittenValuesForTheNextSessionAndNeverTheDefaults() async throws {
+            let store = InMemorySettingsStore()
+            let first = try #require(settingsSession(store))
+            #expect(store.settings.isEmpty)
+            guard case .rendered(let root) = first.outcome, let action = buttonAction(in: root) else {
+                Issue.record("no button")
+                return
+            }
+            _ = await first.handle([.action(action)])
+            #expect(store.settings["name"] == .string("Ada!"))
+            #expect(store.settings["count"] == .int(1))
+            first.close()
+            let second = try #require(settingsSession(store))
+            guard case .rendered(let reopened) = second.outcome else {
+                Issue.record("no view")
+                return
+            }
+            #expect(strings(in: reopened).contains("Ada!"))
+            second.close()
+        }
+
+        @Test func aStoredValueOfAnotherTypeFallsBackToTheDefault() throws {
+            let store = InMemorySettingsStore(["name": .int(3), "count": .string("x")])
+            let session = try #require(settingsSession(store))
+            guard case .rendered(let root) = session.outcome else {
+                Issue.record("no view")
+                return
+            }
+            #expect(strings(in: root).contains("Ada"))
+            session.close()
+        }
+
+        @Test func aStringPastTheCapIsNotStoredAndIsReported() async throws {
+            let store = InMemorySettingsStore(["name": .string(String(repeating: "a", count: maximumStoredSettingBytes))])
+            let session = try #require(settingsSession(store))
+            guard case .rendered(let root) = session.outcome, let action = buttonAction(in: root) else {
+                Issue.record("no button")
+                return
+            }
+            _ = await session.handle([.action(action)])
+            #expect(session.settingsFailures == [.valueTooLarge(key: "name", bytes: maximumStoredSettingBytes + 1)])
+            #expect(store.settings["count"] == .int(1))
+            #expect(store.settings["name"] == .string(String(repeating: "a", count: maximumStoredSettingBytes)))
+            session.close()
+        }
+    }
+}

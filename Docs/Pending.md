@@ -189,6 +189,9 @@ The engine builds for the iOS simulator and runs programs in `DUIHost` (round 14
 
 ## Valid Swift still refused
 
+- `@AppStorage` with a key that is not a string literal, a `store:`, a default that is not a literal (such as `Date()`), an optional, `Date`, `URL` or `Data` values, the same key declared with another type or default, more than 32 keys, or outside a view; `@SceneStorage`; `@Environment(\.openURL)`. Persistence across launches is not comparable with `swiftc`, whose values outlive the process in `UserDefaults`, so the conformance harness deletes each program's keys before running its `swiftc` build; a host store keeps only values the program changed, and a `String` over 8,192 bytes is not stored and is reported in `ProgramSession.settingsFailures`.
+- A `Link` tap cannot be driven in a conformance test, because a `swiftc` build would open the URL; `Link` is compared only as drawn.
+
 - `final` on a member of a class, which Swift allows (round 13 review finding 10).
 
 - `self` as a value inside a class initializer, such as `let alias = self`, because the engine's initializer builds a copy of the storage, not the object. A `static let` of a non-`Sendable` type in a `@MainActor` struct or view, which Swift allows because the type is main-actor isolated; in a `@MainActor` class it works.

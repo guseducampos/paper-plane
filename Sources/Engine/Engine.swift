@@ -285,24 +285,38 @@ public final class ProgramSession {
     private var defaultTransport: URLSessionTransport?
     private var requestsInFlight: [Int: (id: Int, cancellation: any NetworkCancellable)] = [:]
     private var waitingRequests: [(task: Int, request: NetworkRequestRecord)] = []
+    private let settingsStore: (any ProgramSettingsStore)?
+    private var settingsLedger = SettingsLedger()
+    public var settingsFailures: [SettingsFailure] { settingsLedger.failures }
 
     public init(
         _ compiled: CompiledProgram,
         limits: ResourceLimits = ResourceLimits(),
         stepQuantum: Int = .max,
         eventSteps: Int = defaultEventSteps,
-        network: NetworkAccess = .none
+        network: NetworkAccess = .none,
+        settings: (any ProgramSettingsStore)? = nil
     ) {
         networkAccess = network
+        settingsStore = settings
         machine = Machine(program: compiled.program, limits: limits)
         map = compiled.map
         self.eventSteps = eventSteps
         self.stepQuantum = stepQuantum
+        let initialSettings = settings?.storedSettings() ?? [:]
+        machine.initialSettings = initialSettings
+        settingsLedger.persisted = initialSettings
         if let trap = trapOf(runToEnd()) ?? setUpRootView() {
             outcome = .trapped(trap)
         } else {
             evaluate()
         }
+        persistSettings()
+    }
+
+    private func persistSettings() {
+        guard settingsStore != nil, !isClosed else { return }
+        settingsLedger.persist(machine.currentSettings(), into: settingsStore)
     }
 
     @MainActor
@@ -734,6 +748,7 @@ public final class ProgramSession {
 
     @MainActor
     private func finishHandling() {
+        persistSettings()
         idleAfterBatch.awaitNext()
         isHandling = false
         if isClosed {

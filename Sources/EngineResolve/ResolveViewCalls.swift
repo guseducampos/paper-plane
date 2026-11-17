@@ -72,6 +72,9 @@ extension Resolver {
         if name == "NavigationStack" {
             return (try navigationStack(call, at: at), name)
         }
+        if name == "Link", isUnshadowedTypeName(name) {
+            return (try linkView(call, at: at), name)
+        }
         if name == "NavigationLink" {
             if let selectionRow = try splitColumnLink(call, at: at) {
                 return (selectionRow, name)
@@ -676,7 +679,6 @@ private let pendingViewAlternatives: [String: String] = [
     "ScrollViewReader": "use a ScrollView without scrolling to a position from code",
     "AsyncImage": "show Image(systemName:), because loading from the network needs a host capability",
     "ColorPicker": "offer a few colors as buttons that set a Color in @State",
-    "Link": "interpreted views cannot open URLs, so a Link would draw a control that does nothing; show the address as Text, which the user can select and copy",
     "MultiDatePicker": dateAlternative,
     "ShareLink": "sharing reaches other apps, which needs a host capability; show the text to copy instead",
     "PhotosPicker": photoAlternative,

@@ -176,7 +176,7 @@ func unsupportedContentUnavailableFormsAreRejectedOnIOS(_ body: String, _ code: 
     #expect(compiles("VStack { ContentUnavailableView.search; ContentUnavailableView.search(text: \"q\") }", platform: .iOS))
 }
 
-@Test func appStorageIsRejectedWithStateAsTheAlternative() {
+@Test func appStorageCompilesOnBothPlatforms() {
     let source = """
     import SwiftUI
 
@@ -185,11 +185,11 @@ func unsupportedContentUnavailableFormsAreRejectedOnIOS(_ body: String, _ code: 
         var body: some View { Text(currencyCode) }
     }
     """
-    guard case .rejected(let found) = compileProgram(source: source, platform: .iOS) else {
-        Issue.record("@AppStorage was accepted")
-        return
+    for platform in [TargetPlatform.macOS, .iOS] {
+        if case .rejected(let found) = compileProgram(source: source, platform: platform) {
+            Issue.record("\(platform): \(found)")
+        }
     }
-    #expect(found.contains { $0.line == 4 && $0.alternative?.contains("@State") == true }, "\(found)")
 }
 
 @Test func detentsAndRowBackgroundsCompileOnIOS() {

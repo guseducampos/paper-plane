@@ -120,6 +120,7 @@ public enum LibraryOperation: UInt16, Sendable, CaseIterable {
     case urlComponentsURL
     case urlComponentsString
     case urlComponentsHost
+    case settingBox
 }
 
 public enum TrimmedCharacters: Int, Sendable, CaseIterable {

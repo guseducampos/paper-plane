@@ -39,7 +39,7 @@ extension Machine {
             ?? performArrayOperation(operation, registers) ?? performTransactionOperation(operation, registers)
             ?? performTaskOperation(operation, registers)
             ?? performDateOperation(operation, registers) ?? performJSONOperation(operation, registers) ?? performNetworkOperation(operation, registers)
-            ?? performObjectOperation(operation, registers) {
+            ?? performObjectOperation(operation, registers) ?? performSettingOperation(operation, registers) {
             return reason
         }
         if stepsUsed >= limits.maximumSteps { return .stepLimitExceeded }

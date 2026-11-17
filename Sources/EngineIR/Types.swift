@@ -61,6 +61,7 @@ public final class StructField {
     public var isStateBox = false
     public var isBinding = false
     public var isFocusState = false
+    public var storedSettingKey: String?
     public var isBindable = false
 
     public init(name: String, isMutable: Bool, type: TypeRef, hasDefault: Bool) {

@@ -259,6 +259,21 @@ enum NativeRuns {
 }
 
 enum ProcessRunner {
+    static func forgetStoredSettings(of executable: URL) {
+        let source = executable.deletingLastPathComponent().appending(path: "main.swift")
+        guard let text = try? String(contentsOf: source, encoding: .utf8), text.contains("@AppStorage(") else { return }
+        let keys = Set(text.matches(of: /@AppStorage\("([^"]+)"\)/).map { String($0.output.1) })
+        for key in keys {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/defaults")
+            process.arguments = ["delete", executable.lastPathComponent, key]
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            try? process.run()
+            process.waitUntilExit()
+        }
+    }
+
     static func run(
         executable: URL,
         arguments: [String],
@@ -303,6 +318,7 @@ enum ProcessRunner {
             try? stderrHandle.close()
         }
 
+        forgetStoredSettings(of: executable)
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments

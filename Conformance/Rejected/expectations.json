@@ -5910,12 +5910,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "app-storage.swift",
-    "code": "unsupportedSyntax",
-    "line": 4,
-    "swiftcAccepts": true
-  },
-  {
     "file": "nsurl.swift",
     "code": "unknownName",
     "line": 3,
@@ -6252,12 +6246,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "link-to-a-url.swift",
-    "code": "unsupportedType",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
     "file": "plain-class-global-read-through-an-observable-method.swift",
     "code": "unsupportedType",
     "line": 11,
@@ -6438,12 +6426,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "app-storage-suggests-state.swift",
-    "code": "unsupportedSyntax",
-    "line": 4,
-    "swiftcAccepts": true
-  },
-  {
     "file": "list-row-background-nil.swift",
     "code": "unsupportedSyntax",
     "line": 7,
@@ -6519,6 +6501,60 @@
     "file": "unobserved-class-read-in-a-closure-in-a-parameter-default.swift",
     "code": "unsupportedType",
     "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "app-storage-key-from-a-constant.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "app-storage-with-a-store.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "app-storage-with-a-computed-default.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "app-storage-with-two-defaults.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "app-storage-outside-a-view.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "app-storage-of-an-optional.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "scene-storage.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "user-defaults-read.swift",
+    "code": "unknownName",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "environment-open-url.swift",
+    "code": "unsupportedMember",
+    "line": 4,
     "swiftcAccepts": true
   }
 ]

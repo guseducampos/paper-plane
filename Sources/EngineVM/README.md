@@ -96,6 +96,8 @@ The `library` opcode, with an `extended` word naming a `LibraryOperation`, its a
 
 ### Network
 
+`Settings.swift` keeps one box per `@AppStorage` key in the machine's object state: `settingBox` returns the key's box, made on first use from the host's stored value when one of the right kind is there, otherwise from the program's default, so every view with that key reads and writes the same box, and `currentSettings()` reads each box's starting and current value for the session.
+
 `LibraryNetwork.swift` runs the `URL` operations on Foundation's `URL`, `URL(string:)`, `host`, `host()`, `appending(path:)`, `appending(queryItems:)` and `appendingPathComponent(_:)`, builds Foundation's `URLComponents` for `url`, `string` and `host`, trapping with `invalidURLScheme` where Foundation would stop on an invalid scheme, keeps a request's headers as a flat array of names and values that `setValue(_:forHTTPHeaderField:)` replaces case-insensitively, and records a request: `networkStart` stores the URL, method, headers and body as the machine's pending request and returns its id, and the task then suspends. The host takes the request with `takePendingRequest()`, answers with `completeRequest(_:with:)`, and resumes the task; `networkFinish` reads the answer, or a cancellation, into a status, a body, the final URL and, for a failure, the index of its `URLError` code and Foundation's own description. The machine never touches the network or a policy.
 
 ### Dates

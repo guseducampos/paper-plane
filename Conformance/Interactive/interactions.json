@@ -1245,5 +1245,19 @@
       1,
       0
     ]
+  },
+  {
+    "file": "app-storage-shared-between-views.swift",
+    "steps": [
+      0,
+      1,
+      {
+        "toggle": 0,
+        "to": true
+      },
+      2,
+      3,
+      0
+    ]
   }
 ]

@@ -8,6 +8,8 @@ struct EnvironmentEntry {
 struct ObjectState {
     var environment: [EnvironmentEntry] = []
     var missingEnvironmentType: String?
+    var settings: [Int: SettingSlot] = [:]
+    var initialSettings: [String: StoredSetting] = [:]
 }
 
 extension Machine {
@@ -74,6 +76,7 @@ extension Machine {
     }
 
     func releaseEnvironment() {
+        releaseSettings()
         for entry in objects.environment {
             heap.release(entry.object)
         }

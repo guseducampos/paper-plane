@@ -825,7 +825,9 @@ extension Resolver {
                 .unsupportedMember,
                 at: position(of: argument.expression),
                 item: "environment value \\.\(key)",
-                alternative: "the engine reads only \(supportedEnvironmentKeys) so far"
+                alternative: key == "openURL"
+                    ? "show a Link(\"Title\", destination: url), whose tap the host receives"
+                    : "the engine reads only \(supportedEnvironmentKeys) so far"
             )
             return
         }
