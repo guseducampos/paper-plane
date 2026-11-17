@@ -422,7 +422,18 @@ extension Resolver {
         guard parsed.port == nil, parsed.user == nil, parsed.password == nil, parsed.fragment == nil, parsed.query == nil else {
             throw failure(.unsupportedMember, at: item.position, item: "URLComponents(string:) with a port, user, password, query or fragment", alternative: "set queryItems after creating the components")
         }
+        guard rebuiltString(of: parsed) == parsed.string else {
+            throw failure(.unsupportedMember, at: item.position, item: "URLComponents(string:) with percent-encoded characters that Foundation would keep encoded", alternative: "write the characters unencoded, as in \"https://example.com/a b\", or set path after creating the components")
+        }
         return Expr(.optionalWrap(componentsValue(scheme: parsed.scheme, host: parsed.host, path: parsed.path, at: at)), type: type, position: at)
+    }
+
+    private func rebuiltString(of parsed: URLComponents) -> String? {
+        var rebuilt = URLComponents()
+        rebuilt.scheme = parsed.scheme
+        rebuilt.host = parsed.host
+        rebuilt.path = parsed.path
+        return rebuilt.string
     }
 
     private func componentsArguments(_ base: Expr, at: Int32) -> [Expr] {
@@ -431,8 +442,10 @@ extension Resolver {
 
     func componentsMember(_ name: String, base: Expr, at: Int32) throws -> Expr? {
         switch name {
-        case "scheme", "host", "path", "queryItems":
+        case "scheme", "path", "queryItems":
             return nil
+        case "host":
+            return resolvingAssignmentTarget ? nil : library(.urlComponentsHost, componentsArguments(base, at: at), .optional(.string), at: at)
         case "url":
             let text = library(.urlComponentsURL, componentsArguments(base, at: at), .optional(.string), at: at)
             return optionalURL(text, at: at)
@@ -475,6 +488,11 @@ extension Resolver {
         guard isValidScheme(scheme) else {
             throw failure(.unsupportedMember, at: at, item: "URLComponents.scheme \"\(scheme)\", which Foundation stops the program for", alternative: "use a scheme of letters, digits, +, - and ., starting with a letter, such as \"https\"")
         }
+    }
+
+    func rejectComponentsSchemeMutation(_ structure: StructDecl, field: Int, isPlainAssignment: Bool, at: Int32) throws {
+        guard !isPlainAssignment, field == 0, let foundationNetwork, structure === foundationNetwork.components else { return }
+        throw failure(.unsupportedMember, at: at, item: "URLComponents.scheme changed in place", alternative: "set it to a string literal such as \"https\"")
     }
 
     private func isValidScheme(_ scheme: String) -> Bool {

@@ -74,9 +74,14 @@ extension Machine {
             let base = URL(string: registers.string(0))
             storeString(base?.appendingPathComponent(registers.string(1)).absoluteString ?? registers.string(0), into: registers.resultRefs)
         case .urlComponentsURL:
-            storeOptionalString(urlComponents(registers).url?.absoluteString, registers: registers)
+            guard let components = urlComponents(registers) else { return .invalidURLScheme }
+            storeOptionalString(components.url?.absoluteString, registers: registers)
         case .urlComponentsString:
-            storeOptionalString(urlComponents(registers).string, registers: registers)
+            guard let components = urlComponents(registers) else { return .invalidURLScheme }
+            storeOptionalString(components.string, registers: registers)
+        case .urlComponentsHost:
+            guard let components = urlComponents(registers) else { return .invalidURLScheme }
+            storeOptionalString(components.host, registers: registers)
         case .headerSet:
             storeStringArray(settingHeader(registers), into: registers.resultRefs)
         case .networkStart:
@@ -101,18 +106,18 @@ extension Machine {
         return (0..<object.pointee.count).map { stringValue(refs[$0 * stride]) }
     }
 
-    private func urlComponents(_ registers: LibraryRegisters) -> URLComponents {
+    private func urlComponents(_ registers: LibraryRegisters) -> URLComponents? {
         var components = URLComponents()
-        components.scheme = registers.raw[0] != 0 ? validScheme(registers.string(0)) : nil
+        if registers.raw[0] != 0 {
+            let scheme = registers.string(0)
+            guard isValidURLScheme(scheme) else { return nil }
+            components.scheme = scheme
+        }
         components.host = registers.raw[1] != 0 ? registers.string(1) : nil
         components.path = registers.string(2)
         components.queryItems = registers.raw[2] != 0 ? queryItems(registers.refs[3]) : nil
         chargeWork(bytes: components.path.utf8.count + (components.queryItems?.count ?? 0) * 64)
         return components
-    }
-
-    private func validScheme(_ scheme: String) -> String? {
-        isValidURLScheme(scheme) ? scheme : nil
     }
 
     private func queryItems(_ array: Ref) -> [URLQueryItem] {

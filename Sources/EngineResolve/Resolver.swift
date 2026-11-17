@@ -151,6 +151,7 @@ final class Resolver {
     var currentFunction: FunctionDecl
     var jumps: [LabeledJump] = []
     var chain: OptionalChainContext?
+    var resolvingAssignmentTarget = false
     var deferredChecks: [DeferredCheck] = []
     var deferredBodies: [DeferredBody] = []
     var initializerSelf: Variable?

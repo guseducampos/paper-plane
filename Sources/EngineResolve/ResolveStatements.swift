@@ -223,7 +223,9 @@ extension Resolver {
         let root: ExprSyntax? = if case .leaf(let leaf) = target { leaf } else { nil }
         let context = OptionalChainContext(root: root)
         chain = context
+        resolvingAssignmentTarget = true
         let resolvedTarget = Result { try resolveFolded(target, expected: nil) }
+        resolvingAssignmentTarget = false
         chain = nil
         let place = try resolvedTarget.get()
         if context.links.isEmpty, let write = try dictionaryWrite(place, operatorName: operatorName, value: value, at: at) {
@@ -293,6 +295,7 @@ extension Resolver {
             }
         case .field(let base, let index):
             if case .structure(let structure) = solver.shallow(base.type) {
+                try rejectComponentsSchemeMutation(structure, field: index, isPlainAssignment: allowsInitializerWrite, at: position)
                 let field = structure.fields[index]
                 let isInitializerWrite: Bool
                 if case .variable(let variable) = base.kind, variable === initializerSelf {

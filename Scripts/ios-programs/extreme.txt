@@ -11,3 +11,5 @@ Scripts/ios-programs/extreme/nested-content-unavailable-12.swift	drawn
 Scripts/ios-programs/extreme/nested-content-unavailable-40.swift	drawn
 Scripts/ios-programs/extreme/sheet-items-switching-too-fast.swift	sheets, alerts or dialogs within
 Scripts/ios-programs/extreme/line-limits-at-the-cap.swift	drawn
+Scripts/ios-programs/extreme/sheet-with-no-detents.swift	drawn
+Scripts/ios-programs/extreme/sheet-with-duplicate-detents.swift	drawn

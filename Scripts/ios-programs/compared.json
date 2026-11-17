@@ -343,7 +343,7 @@
     "file": "Conformance/iOS/Apps/weather.swift",
     "steps": [
       {
-        "element": "°F"
+        "element": "\u00b0F"
       }
     ]
   },
@@ -388,6 +388,10 @@
   },
   {
     "file": "Conformance/iOS/Rendered/chart-horizontal-bars-styled.swift",
+    "steps": []
+  },
+  {
+    "file": "Scripts/ios-programs/extreme/sheet-with-no-detents.swift",
     "steps": []
   }
 ]

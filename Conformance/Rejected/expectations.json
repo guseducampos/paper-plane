@@ -6484,5 +6484,41 @@
     "code": "unsupportedMember",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "url-components-scheme-appended-through-an-optional-chain.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "url-components-scheme-compound-through-a-force-unwrap.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "url-components-scheme-swapped.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "url-components-literal-with-percent-encoding.swift",
+    "code": "unsupportedMember",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "url-components-literal-with-an-encoded-host.swift",
+    "code": "unsupportedMember",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "unobserved-class-read-in-a-closure-in-a-parameter-default.swift",
+    "code": "unsupportedType",
+    "line": 12,
+    "swiftcAccepts": true
   }
 ]

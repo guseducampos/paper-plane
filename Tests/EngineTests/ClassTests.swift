@@ -434,6 +434,26 @@ private let tallyReadPositions: [(name: String, source: String)] = [
     @MainActor @Observable final class Model { var total = Tally.current() }
     struct ContentView: View { @State private var model = Model(); var body: some View { Text("\\(model.total)") } }
     """),
+    ("closure in a class initializer default", """
+    @MainActor final class Counter {
+        let read: () -> Int
+        init(read: @escaping () -> Int = { Tally.shared.total }) { self.read = read }
+    }
+    let counter = Counter()
+    struct ContentView: View { var body: some View { Text("\\(counter.read())") } }
+    """),
+    ("closure in a free function default", """
+    func describe(_ read: () -> Int = { Tally.shared.total }) -> String { "\\(read())" }
+    struct ContentView: View { var body: some View { Text(describe()) } }
+    """),
+    ("closure in a view initializer default", """
+    struct Badge: View {
+        let read: () -> Int
+        init(read: @escaping () -> Int = { Tally.shared.total }) { self.read = read }
+        var body: some View { Text("\\(read())") }
+    }
+    struct ContentView: View { var body: some View { Badge() } }
+    """),
 ]
 
 private func tallyProgram(observable: Bool, reading body: String) -> String {

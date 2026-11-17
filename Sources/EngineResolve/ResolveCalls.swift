@@ -763,15 +763,18 @@ extension Resolver {
         let outerJumps = jumps
         let outerChain = chain
         let outerReading = isReadingViewHelper
+        let outerDefaultValueFunction = defaultValueFunction
         var outerChecks = deferredChecks
         scope = Scope(parent: closureScope)
         currentFunction = function
         jumps = []
         chain = nil
         isReadingViewHelper = false
+        defaultValueFunction = nil
         deferredChecks = []
         defer {
             scope = outerScope
+            defaultValueFunction = outerDefaultValueFunction
             currentFunction = outerFunction
             jumps = outerJumps
             chain = outerChain

@@ -202,6 +202,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case suspendedOutsideATask
     case missingEnvironmentObject
     case tooManyPresentations
+    case invalidURLScheme
 
     public var message: String {
         switch self {
@@ -233,6 +234,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .tooManyTasks: "more than \(maximumLiveTasks) tasks are running or sleeping at once"
         case .suspendedOutsideATask: "the program awaited outside a task"
         case .missingEnvironmentObject: "No Observable object of the requested type found. A View.environment(_:) for it may be missing as an ancestor of this view."
+        case .invalidURLScheme: "Attempting to set an invalid URL scheme"
         case .tooManyPresentations: "the program presented more than \(maximumPresentationsPerWindow) sheets, alerts or dialogs within \(presentationRateWindowSeconds) seconds"
         case .containersNestedTooDeeply: "navigation stacks, split views, tab views, pickers or presentations are nested more than \(maximumCostlyContainerNesting) deep"
         }

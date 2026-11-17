@@ -119,6 +119,7 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case urlAppendingPathComponent
     case urlComponentsURL
     case urlComponentsString
+    case urlComponentsHost
 }
 
 extension LibraryFunction {
