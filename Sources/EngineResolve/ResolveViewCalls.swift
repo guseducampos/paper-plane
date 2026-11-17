@@ -202,6 +202,12 @@ extension Resolver {
         if let extensionMethod = try viewExtensionCall(name, receiver: base.expression, call: call, at: at) {
             return (extensionMethod, nil)
         }
+        let isOwnMember = base.concreteType
+            .flatMap { $0.hasPrefix(childViewTypePrefix) ? structNamed(String($0.dropFirst(childViewTypePrefix.count))) : nil }
+            .map { hasMember(name, on: .structure($0)) } == true
+        if !isOwnMember {
+            try rejectModifierOutsideLoadedImageScope(name, at: at)
+        }
         if name == "onChange" {
             return (try changeObserver(receiver: base.expression, call: call, at: at), nil)
         }
@@ -256,12 +262,6 @@ extension Resolver {
         let ownType = base.concreteType.flatMap { concreteTypesWithOwnMethods.contains($0) ? $0 : nil }
         let textCandidates = ownType.map { type in importedAPIs("\(type).\(name)").filter { $0.isText || $0.isImage } } ?? []
         let viewCandidates = name == "transition" ? importedAPIs("View.transition").filter(\.isCallable) : importedAPIs("View.\(name)")
-        let isOwnMember = base.concreteType
-            .flatMap { $0.hasPrefix(childViewTypePrefix) ? structNamed(String($0.dropFirst(childViewTypePrefix.count))) : nil }
-            .map { hasMember(name, on: .structure($0)) } == true
-        if !isOwnMember {
-            try rejectModifierOutsideLoadedImageScope(name, at: at)
-        }
         if presentationModifierNames.contains(name), !isOwnMember {
             return (try presentationWithComputedBinding(call, at: at) {
                 try presentationModifier(receiver: base.expression, call: call, name: name, at: at)

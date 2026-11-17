@@ -6844,5 +6844,23 @@
     "code": "unsupportedSyntax",
     "line": 8,
     "swiftcAccepts": false
+  },
+  {
+    "file": "async-image-content-with-a-toolbar.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "async-image-content-with-a-searchable.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "async-image-content-with-a-destination.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
   }
 ]
