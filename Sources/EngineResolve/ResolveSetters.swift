@@ -23,10 +23,13 @@ extension Resolver {
             let converted = try coerceResolved(source, to: getter.result, at: value.position(using: self))
             return .expression(Expr(.mutatingCall(setter, target: base, [converted]), type: .void, position: at))
         }
+        let resolvedOperand = try compoundOperand(operatorName, placeType: getter.result, value: value, at: at)
         let locals = LoopLocals(resolver: self, at: at)
+        let operand = locals.variable("$operand", resolvedOperand.type)
         let current = locals.variable("$current", getter.result)
-        let change = try storeStatement(operatorName, place: locals.read(current), value: value, at: at)
+        let change = try compoundStatement(operatorName, place: locals.read(current), operand: locals.read(operand), checkedOperand: resolvedOperand, at: at)
         return .block([
+            .declare(operand, resolvedOperand),
             .declare(current, place),
             change,
             .expression(Expr(.mutatingCall(setter, target: base, [locals.read(current)]), type: .void, position: at)),

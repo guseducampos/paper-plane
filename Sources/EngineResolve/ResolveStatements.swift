@@ -278,22 +278,35 @@ extension Resolver {
             let converted = try coerceResolved(source, to: place.type, at: value.position(using: self))
             return .assign(target: place, value: converted, position: at)
         }
+        let operand = try compoundOperand(operatorName, placeType: place.type, value: value, at: at)
+        return try compoundStatement(operatorName, place: place, operand: operand, checkedOperand: operand, at: at)
+    }
+
+    func compoundOperand(_ operatorName: String, placeType: TypeRef, value: FoldedExpr, at: Int32) throws -> Expr {
+        guard compoundOperators[operatorName] != nil else {
+            throw failure(.unsupportedSyntax, at: at, item: "operator \(operatorName)")
+        }
+        if solver.shallow(placeType) == .date {
+            return try resolveFolded(value, expected: .double)
+        }
+        let source = try resolveFolded(value, expected: placeType)
+        return try coerceResolved(source, to: placeType, at: value.position(using: self))
+    }
+
+    func compoundStatement(_ operatorName: String, place: Expr, operand: Expr, checkedOperand: Expr, at: Int32) throws -> Stmt {
         guard let arithmetic = compoundOperators[operatorName] else {
             throw failure(.unsupportedSyntax, at: at, item: "operator \(operatorName)")
         }
         if solver.shallow(place.type) == .date {
-            let seconds = try resolveFolded(value, expected: .double)
-            return .assign(target: place, value: try dateArithmetic(String(operatorName.dropLast()), left: place, right: seconds, at: at), position: at)
+            return .assign(target: place, value: try dateArithmetic(String(operatorName.dropLast()), left: place, right: operand, at: at), position: at)
         }
-        let source = try resolveFolded(value, expected: place.type)
-        let converted = try coerceResolved(source, to: place.type, at: value.position(using: self))
         let name = String(operatorName.dropLast())
         deferredChecks.append(.arithmetic(place.type, operatorName: name, position: at))
-        deferredChecks.append(.constantArithmetic(arithmetic, place, converted, position: at))
+        deferredChecks.append(.constantArithmetic(arithmetic, place, checkedOperand, position: at))
         if arithmetic == .remainder, !solver.unify(place.type, .int) {
             throw failure(.typeMismatch, at: at, item: "'%=' requires Int")
         }
-        return .compoundAssign(arithmetic, target: place, value: converted, position: at)
+        return .compoundAssign(arithmetic, target: place, value: operand, position: at)
     }
 
     func requireMutable(_ place: Expr, at position: Int32, item: String, allowsInitializerWrite: Bool = false) throws {
