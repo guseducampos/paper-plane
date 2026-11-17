@@ -252,3 +252,30 @@ func apisMacOSHasButTheEngineLeavesOutAreNotCalledUnavailable(_ body: String) {
     let found = diagnostics("NavigationStack { Text(\"a\").navigationBarHidden(true) }", platform: .iOS)
     #expect(found.first?.alternative?.contains("toolbar") == false, "\(found)")
 }
+
+@Test func toolbarBackgroundForTheNavigationBarCompilesOnIOSOnly() {
+    let body = "NavigationStack { Text(\"a\").toolbarBackground(.hidden, for: .navigationBar) }"
+    #expect(compiles(body, platform: .iOS))
+    #expect(!compiles(body, platform: .macOS))
+    let tabBar = diagnostics("NavigationStack { Text(\"a\").toolbarBackground(.hidden, for: .tabBar) }", platform: .iOS)
+    #expect(tabBar.first?.code == .unsupportedMember, "\(tabBar)")
+    let styled = diagnostics("NavigationStack { Text(\"a\").toolbarBackground(Color.red, for: .navigationBar) }", platform: .iOS)
+    #expect(styled.first?.code == .unsupportedSyntax, "\(styled)")
+}
+
+@Test func textSelectionStaysRejectedOnBothPlatforms() {
+    for platform in [TargetPlatform.macOS, .iOS] {
+        let found = diagnostics("Text(\"a\").textSelection(.enabled)", platform: platform)
+        #expect(found.first?.code == .unsupportedMember, "\(platform): \(found)")
+    }
+}
+
+@Test(arguments: [
+    "Text(\"a\").sheet(isPresented: $flag) { Text(\"b\").presentationDetents([.height(200)]) }",
+    "Text(\"a\").sheet(isPresented: $flag) { Text(\"b\").presentationDetents([.fraction(0.3)]) }",
+    "Text(\"a\").sheet(isPresented: $flag) { Text(\"b\").presentationDetents([.medium], selection: .constant(.medium)) }",
+])
+func unsupportedDetentFormsAreRejectedOnIOS(_ body: String) {
+    let found = diagnostics(body, platform: .iOS)
+    #expect(found.first?.code == .unsupportedMember, "\(found)")
+}

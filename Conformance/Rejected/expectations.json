@@ -6556,5 +6556,17 @@
     "code": "unsupportedMember",
     "line": 4,
     "swiftcAccepts": true
+  },
+  {
+    "file": "binding-animation-passed-to-a-child-view.swift",
+    "code": "unsupportedMember",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "labeled-library-method-as-a-function-value.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": true
   }
 ]

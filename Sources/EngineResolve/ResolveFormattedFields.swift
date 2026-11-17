@@ -49,7 +49,7 @@ extension Resolver {
                     titleValue,
                     binding,
                     integer(style.kind),
-                    Expr(.stringLiteral(style.currencyCode), type: .string, position: at),
+                    style.currencyCode ?? Expr(.stringLiteral(""), type: .string, position: at),
                     integer(style.precision),
                     integer(style.minimum),
                     integer(style.maximum),

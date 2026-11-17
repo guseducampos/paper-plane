@@ -83,3 +83,4 @@ A bridged control can show a value its node no longer holds: typed text that a l
 - `ChartContent.swift`: hand-written chart content: plottable values, `ChartChildren` and `SpecialChartContent`.
 - `Generated/SwiftUIBridge.swift`: generated calls into SwiftUI.
 - Links: `Links.swift` draws a link node, API -48, as SwiftUI's own `Link`, hand-written because the generated table has no `URL` parameter. Its tap reaches the `openURL` action `SandboxedContent` sets, which discards it, records it in `ProgramModel.openURLRequests` and calls the host's `ProgramView(openURL:)` handler.
+- Toolbar background: `ToolbarBackground.swift` draws a node, API -49, as the real `toolbarBackground(_:for: .navigationBar)` only on iOS with native chrome inside a stack the program owns, and as its receiver everywhere else, so it never reaches a host's bar.

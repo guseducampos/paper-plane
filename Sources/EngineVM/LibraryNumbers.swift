@@ -4,6 +4,12 @@ import Foundation
 extension Machine {
     func performNumberOperation(_ operation: LibraryOperation, _ registers: LibraryRegisters) -> TrapReason? {
         switch operation {
+        case .checkCurrencyCode:
+            let code = registers.string(0)
+            guard isEngineCurrencyCode(code) else { return .invalidCurrencyCode }
+            retain(registers.refs[0])
+            heap.release(registers.resultRefs[0])
+            registers.resultRefs[0] = registers.refs[0]
         case .rounded:
             registers.resultRaw[0] = doubleBits(registers.double(0).rounded(roundingRule(registers.raw[1])))
         case .truncatingRemainder:
@@ -134,4 +140,8 @@ private func roundingRule(_ code: Int) -> FloatingPointRoundingRule {
     case .awayFromZero: .awayFromZero
     case .toNearestOrAwayFromZero, nil: .toNearestOrAwayFromZero
     }
+}
+
+func isEngineCurrencyCode(_ code: String) -> Bool {
+    code.unicodeScalars.count == 3 && code.unicodeScalars.allSatisfy { ("A"..."Z").contains($0) }
 }

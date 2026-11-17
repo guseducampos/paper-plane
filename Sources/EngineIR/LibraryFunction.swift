@@ -121,6 +121,7 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case urlComponentsString
     case urlComponentsHost
     case settingBox
+    case checkCurrencyCode
 }
 
 extension LibraryFunction {

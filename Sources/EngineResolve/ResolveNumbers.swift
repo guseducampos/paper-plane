@@ -10,7 +10,7 @@ private let supportedStyles = "use .number, .number.notation(.compactName), .per
 
 struct NumberStyle {
     var kind = 0
-    var currencyCode = ""
+    var currencyCode: Expr?
     var precision = 0
     var minimum = 0
     var maximum = 0
@@ -83,7 +83,7 @@ extension Resolver {
         let arguments = [
             value,
             integerConstant(style.kind, at: at),
-            Expr(.stringLiteral(style.currencyCode), type: .string, position: at),
+            style.currencyCode ?? Expr(.stringLiteral(""), type: .string, position: at),
             integerConstant(style.precision, at: at),
             integerConstant(style.minimum, at: at),
             integerConstant(style.maximum, at: at),
@@ -124,13 +124,20 @@ extension Resolver {
         throw failure(.unsupportedMember, at: at, item: "format style \(text(of: syntax))", alternative: supportedStyles)
     }
 
-    private func currencyCode(_ call: FunctionCallExprSyntax, at: Int32) throws -> String {
-        guard call.arguments.count == 1, let argument = call.arguments.first, argument.label?.text == "code",
-              let literal = argument.expression.as(StringLiteralExprSyntax.self), let code = literal.representedLiteralValue,
-              code.unicodeScalars.count == 3, code.unicodeScalars.allSatisfy({ ("A"..."Z").contains($0) }) else {
-            throw failure(.unsupportedMember, at: at, item: "currency style \(text(of: call))", alternative: "write .currency(code: \"USD\") with a three-letter code literal")
+    private func currencyCode(_ call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
+        let alternative = "write .currency(code: \"USD\") with three letters A to Z, or a String holding them"
+        guard call.arguments.count == 1, let argument = call.arguments.first, argument.label?.text == "code" else {
+            throw failure(.unsupportedMember, at: at, item: "currency style \(text(of: call))", alternative: alternative)
         }
-        return code
+        let codeAt = position(of: argument.expression)
+        if let literal = argument.expression.as(StringLiteralExprSyntax.self), let code = literal.representedLiteralValue {
+            guard code.unicodeScalars.count == 3, code.unicodeScalars.allSatisfy({ ("A"..."Z").contains($0) }) else {
+                throw failure(.unsupportedMember, at: at, item: "currency style \(text(of: call))", alternative: alternative)
+            }
+            return Expr(.stringLiteral(code), type: .string, position: codeAt)
+        }
+        let code = try coerce(try expression(argument.expression, expected: .string), to: .string, syntax: argument.expression)
+        return library(.checkCurrencyCode, [code], .string, at: codeAt)
     }
 
     private func applyPrecision(_ call: FunctionCallExprSyntax, to style: inout NumberStyle, at: Int32) throws {

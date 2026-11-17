@@ -128,13 +128,15 @@ extension Resolver {
         if name == "Button", isInsideButton {
             throw failure(.unsupportedSyntax, at: at, item: "Button inside a Button", alternative: "put the buttons side by side")
         }
-        let built = try controlWithComputedBinding(call, at: at) {
-            let values = try viewArguments(call, candidates: candidates)
-            let api = try select(candidates, values, item: "\(name) arguments", at: at)
-            let wasInsideButton = isInsideButton
-            isInsideButton = isInsideButton || name == "Button"
-            defer { isInsideButton = wasInsideButton }
-            return try view(api, receiver: nil, values, at: at)
+        let built = try controlWithAnimatedBinding(call, at: at) {
+            try controlWithComputedBinding(call, at: at) {
+                let values = try viewArguments(call, candidates: candidates)
+                let api = try select(candidates, values, item: "\(name) arguments", at: at)
+                let wasInsideButton = isInsideButton
+                isInsideButton = isInsideButton || name == "Button"
+                defer { isInsideButton = wasInsideButton }
+                return try view(api, receiver: nil, values, at: at)
+            }
         }
         return (name == "List" ? insideList(built, at: at) : built, name)
     }
@@ -233,6 +235,9 @@ extension Resolver {
         }
         if name == "keyboardType" || name == "textContentType", !isOwnMember {
             return (try textInputModifier(receiver: base.expression, call: call, name: name, at: at), nil)
+        }
+        if name == "toolbarBackground", platform == .iOS, !isOwnMember {
+            return (try toolbarBackgroundModifier(receiver: base.expression, call: call, at: at), nil)
         }
         if name == "refreshable", platform == .iOS, !isOwnMember {
             return (try refreshableModifier(receiver: base.expression, call: call, at: at), nil)
@@ -813,5 +818,32 @@ extension Resolver {
         }
         let api = name == "keyboardType" ? keyboardTypeAPI : textContentTypeAPI
         return Expr(.view(api: api, arguments: [receiver, Expr(.integerLiteral(index, Double(index)), type: .int, position: at)]), type: .view, position: at)
+    }
+}
+
+let toolbarBackgroundAPI = -49
+let toolbarVisibilityNames = ["automatic", "visible", "hidden"]
+private let toolbarBackgroundAlternative = "write .toolbarBackground(.hidden, for: .navigationBar), or .visible or .automatic"
+
+extension Resolver {
+    func toolbarBackgroundModifier(receiver: Expr, call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
+        let arguments = Array(call.arguments)
+        guard call.trailingClosure == nil, arguments.count == 2, arguments[0].label == nil, arguments[1].label?.text == "for",
+              let visibility = arguments[0].expression.as(MemberAccessExprSyntax.self), visibility.declName.argumentNames == nil,
+              visibility.base == nil || visibility.base.map({ text(of: $0) }) == "Visibility",
+              let index = toolbarVisibilityNames.firstIndex(of: visibility.declName.baseName.text) else {
+            throw failure(.unsupportedSyntax, at: at, item: "arguments of toolbarBackground", alternative: toolbarBackgroundAlternative)
+        }
+        guard let bar = arguments[1].expression.as(MemberAccessExprSyntax.self), bar.declName.argumentNames == nil,
+              bar.base == nil || bar.base.map({ text(of: $0) }) == "ToolbarPlacement",
+              bar.declName.baseName.text == "navigationBar" else {
+            throw failure(
+                .unsupportedMember,
+                at: position(of: arguments[1].expression),
+                item: "toolbarBackground for \(text(of: arguments[1].expression))",
+                alternative: "the engine changes only the navigation bar of a stack the program draws; write for: .navigationBar"
+            )
+        }
+        return Expr(.view(api: toolbarBackgroundAPI, arguments: [receiver, Expr(.integerLiteral(index, Double(index)), type: .int, position: at)]), type: .view, position: at)
     }
 }

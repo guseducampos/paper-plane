@@ -1259,5 +1259,22 @@
       3,
       0
     ]
+  },
+  {
+    "file": "binding-animation-on-controls.swift",
+    "steps": [
+      {
+        "toggle": 0,
+        "to": true
+      },
+      {
+        "toggle": 1,
+        "to": true
+      },
+      {
+        "toggle": 0,
+        "to": false
+      }
+    ]
   }
 ]

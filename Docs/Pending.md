@@ -181,6 +181,8 @@ The engine builds for the iOS simulator and runs programs in `DUIHost` (round 14
 
 ## Invalid Swift still accepted
 
+- An initializer reference `swiftc` finds ambiguous, such as `["a"].map(String.init)`, is accepted, because the engine resolves it as a closure over its argument.
+
 - A `static func` of a `View` struct called from nonisolated code, which Swift rejects because the struct is main-actor isolated.
 - An enum used as a member base skips the check that a `View` member or `@State` storage shadows a global.
 - `guard let` and `guard case` accept a binding that redeclares a name already declared in the same scope, where Swift reports an invalid redeclaration.
@@ -189,6 +191,7 @@ The engine builds for the iOS simulator and runs programs in `DUIHost` (round 14
 
 ## Valid Swift still refused
 
+- A library method used as a function value whose argument has a label, such as `map(Calendar.current.startOfDay)`, unless written with its compound name; one whose base calls a function; `$name.animation()` anywhere but straight in a control's binding, such as passed to a child view's `@Binding`; `.toolbarBackground` with a style, or for a bar other than `.navigationBar`; `TextField(value:format:)` bound to an optional; `SectorMark`.
 - `@AppStorage` with a key that is not a string literal, a `store:`, a default that is not a literal (such as `Date()`), an optional, `Date`, `URL` or `Data` values, the same key declared with another type or default, more than 32 keys, or outside a view; `@SceneStorage`; `@Environment(\.openURL)`. Persistence across launches is not comparable with `swiftc`, whose values outlive the process in `UserDefaults`, so the conformance harness deletes each program's keys before running its `swiftc` build; a host store keeps only values the program changed, and a `String` over 8,192 bytes is not stored and is reported in `ProgramSession.settingsFailures`.
 - A `Link` tap cannot be driven in a conformance test, because a `swiftc` build would open the URL; `Link` is compared only as drawn.
 

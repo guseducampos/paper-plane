@@ -51,6 +51,9 @@ extension Resolver {
         if let substitute = computedBindingSubstitute(syntax) {
             return substitute
         }
+        if let closure = libraryMethodReference(syntax, expected: expected) {
+            return try dispatchExpression(closure, expected: expected)
+        }
         if let context = chain, let root = context.root, !isOnSpine(syntax, of: root) {
             chain = nil
             defer { chain = context }

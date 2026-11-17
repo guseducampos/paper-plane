@@ -34,6 +34,10 @@ extension Resolver {
         return Expr(.viewStatements(statements, result: result), type: resultType, position: at)
     }
 
+    func defaultBindingAnimation(at: Int32) throws -> Expr {
+        try defaultAnimation(at: at)
+    }
+
     private func defaultAnimation(at: Int32) throws -> Expr {
         guard let index = swiftUIValues[animationTypeName]?.firstIndex(of: defaultAnimationName) else { throw ResolveAbort() }
         let literal = Expr(.integerLiteral(index, Double(index)), type: .int, position: at)

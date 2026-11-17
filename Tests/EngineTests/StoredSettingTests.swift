@@ -82,3 +82,20 @@ extension OneAtATimeOnTheMainActor {
         }
     }
 }
+
+@Test func aCurrencyCodeOtherThanThreeCapitalLettersStopsTheProgram() {
+    let result = runProgram(source: """
+    import SwiftUI
+
+    let code = "usd"
+    print("before")
+    print(3.5.formatted(.currency(code: code)))
+    """)
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected a trap, got \(result.outcome)")
+        return
+    }
+    #expect(trap.cause == .invalidCurrencyCode)
+    #expect(trap.line == 5)
+    #expect(result.output == "before\n")
+}
