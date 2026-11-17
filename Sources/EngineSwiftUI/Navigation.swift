@@ -255,14 +255,18 @@ struct NavigationLinkView: View {
     var body: some View {
         let perform = tokens.perform
         let push = node.action(1)
-        let button = Button(action: { perform(push) }) {
-            ChildViews(nodes: node.views(0), tokens: tokens)
-        }
-        .disabled(node.bool(2) != true)
         if node.bool(3) == true {
-            button.buttonStyle(.plain)
+            Button(action: { perform(push) }) {
+                ChildViews(nodes: node.views(0), tokens: tokens)
+                    .contentShape(Rectangle())
+            }
+            .disabled(node.bool(2) != true)
+            .buttonStyle(.plain)
         } else {
-            button
+            Button(action: { perform(push) }) {
+                ChildViews(nodes: node.views(0), tokens: tokens)
+            }
+            .disabled(node.bool(2) != true)
         }
     }
 }

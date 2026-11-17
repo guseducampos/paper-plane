@@ -1,0 +1,30 @@
+== expenses.swift
+== feed-reader.swift
+== food-truck.swift
+== hacker-news.swift
+hacker-news.swift:1:1: unknownName: T
+hacker-news.swift:26:1: unsupportedSyntax: generic type declaration (declare a type for each use with concrete types, as in enum StoriesState { case loading, loaded([Story]), failed(String) })
+hacker-news.swift:29:17: unknownName: Value
+hacker-news.swift:36:18: unsupportedType: type LoadState<[Story]>
+hacker-news.swift:46:43: wrongArguments: no overload of item accepts these arguments
+hacker-news.swift:56:5: unsupportedSyntax: generic function (write the function with concrete types, one for each type it is used with)
+hacker-news.swift:56:37: unsupportedType: type T.Type
+hacker-news.swift:57:55: unknownName: id
+hacker-news.swift:133:52: wrongArguments: no overload of item accepts these arguments
+== landmarks.swift
+landmarks.swift:141:21: unsupportedSyntax: NavigationLink in a NavigationSplitView column without a NavigationStack (select rows with List(items, selection: $selected) and NavigationLink(value:) of the selection's type, show the selection in detail:, or put a NavigationStack inside the column)
+== reminders.swift
+== repo-browser.swift
+repo-browser.swift:103:17: unsupportedType: view AsyncImage, which the engine does not support yet (show Image(systemName:), because loading from the network needs a host capability)
+repo-browser.swift:140:21: unsupportedMember: value .quaternary here (write Color.quaternary)
+repo-browser.swift:194:58: unsupportedSyntax: navigationDestination content without one named parameter (write .navigationDestination(for: Item.self) { item in Detail(item: item) } and push with NavigationLink(value:))
+== scrums.swift
+scrums.swift:82:33: unsupportedMember: style .trailingIcon (use one of .automatic, .iconOnly, .titleAndIcon, .titleOnly)
+scrums.swift:91:32: unsupportedSyntax: conformance to LabelStyle (use View, Identifiable, Equatable, Hashable, CaseIterable, Error, LocalizedError, or a String or Int raw type)
+scrums.swift:92:34: unknownName: Configuration
+scrums.swift:93:9: unsupportedSyntax: view HStack outside a view builder (write it inside var body)
+scrums.swift:100:11: unknownName: LabelStyle
+scrums.swift:113:21: unsupportedMember: Slider with arguments (value:in:step:{ }) (use the labels of one of (value:in:label:minimumValueLabel:maximumValueLabel:onEditingChanged:), (value:in:label:onEditingChanged:), (value:in:onEditingChanged:), (value:in:onEditingChanged:label:))
+== timeline.swift
+== weather.swift
+weather.swift:69:48: warning: networkNotAllowed: https://api.open-meteo.com/v1/forecast noNetworkGranted (allow it with --allow-host api.open-meteo.com, or change the URL)

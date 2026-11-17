@@ -1084,8 +1084,9 @@
   {
     "file": "example-food-truck.swift",
     "steps": [
-      1,
-      0
+      2,
+      14,
+      14
     ]
   },
   {
@@ -1311,6 +1312,36 @@
         "submit": 1
       },
       0
+    ]
+  },
+  {
+    "file": "value-links-in-a-list.swift",
+    "steps": [
+      1
+    ]
+  },
+  {
+    "file": "value-links-in-a-list-of-colored-items.swift",
+    "steps": [
+      1
+    ]
+  },
+  {
+    "file": "value-links-in-a-searchable-list.swift",
+    "steps": [
+      1
+    ]
+  },
+  {
+    "file": "value-links-in-a-list-in-a-tab.swift",
+    "steps": [
+      1
+    ]
+  },
+  {
+    "file": "value-links-in-a-list-clicked-between-views.swift",
+    "steps": [
+      1
     ]
   }
 ]

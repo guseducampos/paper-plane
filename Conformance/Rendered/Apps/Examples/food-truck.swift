@@ -1,5 +1,5 @@
-import Charts
 import SwiftUI
+import Charts
 
 enum OrderStatus: String, CaseIterable {
     case placed = "Placed"
@@ -15,75 +15,75 @@ enum OrderStatus: String, CaseIterable {
         case .completed: .gray
         }
     }
-
-    var next: OrderStatus {
-        switch self {
-        case .placed: .preparing
-        case .preparing: .ready
-        case .ready: .completed
-        case .completed: .completed
-        }
-    }
 }
 
 struct Donut: Identifiable, Hashable {
     let id: Int
     let name: String
     let color: Color
-
-    static let all = [
-        Donut(id: 0, name: "Classic", color: .brown),
-        Donut(id: 1, name: "Strawberry", color: .pink),
-        Donut(id: 2, name: "Blueberry", color: .indigo),
-        Donut(id: 3, name: "Matcha", color: .green),
-        Donut(id: 4, name: "Lemon", color: .yellow),
-    ]
 }
 
 struct Order: Identifiable, Hashable {
-    let id: Int
+    let id: String
     let donut: Donut
     let quantity: Int
     var status: OrderStatus
+    let placed: Date
     let city: String
 
-    var number: String { "Order#\(id)" }
     var total: Double { Double(quantity) * 2.5 }
-
-    static let samples: [Order] = (0..<12).map { index in
-        Order(
-            id: 1200 + index,
-            donut: Donut.all[index % 5],
-            quantity: (index * 7) % 9 + 1,
-            status: OrderStatus.allCases[index % 4],
-            city: ["San Francisco", "Cupertino", "London"][index % 3]
-        )
-    }
 }
 
 struct DailySales: Identifiable {
+    let id = UUID()
     let day: String
     let count: Int
+}
 
-    var id: String { day }
+let donuts = [
+    Donut(id: 0, name: "Classic", color: .brown),
+    Donut(id: 1, name: "Strawberry", color: .pink),
+    Donut(id: 2, name: "Blueberry", color: .indigo),
+    Donut(id: 3, name: "Matcha", color: .green),
+    Donut(id: 4, name: "Lemon", color: .yellow),
+]
 
-    static let month = [
-        DailySales(day: "Week 1", count: 310), DailySales(day: "Week 2", count: 355),
-        DailySales(day: "Week 3", count: 402), DailySales(day: "Week 4", count: 443),
-    ]
+@Observable
+final class TruckModel {
+    var orders: [Order] = {
+        let cities = ["San Francisco", "Cupertino", "London"]
+        let base = Date(timeIntervalSince1970: 1_700_000_000)
+        return (0..<14).map { index in
+            Order(
+                id: "Order#\(1200 + index)",
+                donut: donuts[index % donuts.count],
+                quantity: (index * 7) % 9 + 1,
+                status: OrderStatus.allCases[index % 4],
+                placed: base.addingTimeInterval(Double(index) * -1800),
+                city: cities[index % cities.count]
+            )
+        }
+    }()
 
-    static let week = [
+    let weekly: [DailySales] = [
         DailySales(day: "Mon", count: 42), DailySales(day: "Tue", count: 38), DailySales(day: "Wed", count: 55),
         DailySales(day: "Thu", count: 61), DailySales(day: "Fri", count: 80), DailySales(day: "Sat", count: 96),
         DailySales(day: "Sun", count: 71),
     ]
-}
 
-struct DonutTotal: Identifiable {
-    let name: String
-    let count: Int
+    var donutTotals: [(donut: Donut, count: Int)] {
+        donuts.map { donut in
+            (donut, orders.filter { $0.donut == donut }.reduce(0) { $0 + $1.quantity })
+        }
+        .sorted { $0.count > $1.count }
+    }
 
-    var id: String { name }
+    func advance(_ order: Order) {
+        guard let index = orders.firstIndex(of: order) else { return }
+        let all = OrderStatus.allCases
+        let next = (all.firstIndex(of: order.status)! + 1) % all.count
+        orders[index].status = all[next]
+    }
 }
 
 struct StatCard: View {
@@ -102,48 +102,36 @@ struct StatCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
     }
 }
 
 struct DashboardView: View {
-    let orders: [Order]
-    @State private var showsMonth = false
-
-    var donutTotals: [DonutTotal] {
-        Donut.all.map { donut in
-            DonutTotal(name: donut.name, count: orders.filter { $0.donut.id == donut.id }.reduce(0) { $0 + $1.quantity })
-        }
-        .sorted { $0.count > $1.count }
-    }
+    let model: TruckModel
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 HStack(spacing: 12) {
-                    StatCard(title: "Orders", value: "\(orders.count)", systemImage: "shippingbox", tint: .blue)
-                    StatCard(title: "Donuts", value: "\(orders.reduce(0) { $0 + $1.quantity })", systemImage: "circle.circle", tint: .pink)
-                    StatCard(title: "Revenue", value: orders.reduce(0) { $0 + $1.total }.formatted(.currency(code: "USD")), systemImage: "dollarsign.circle", tint: .green)
+                    StatCard(title: "Orders", value: "\(model.orders.count)", systemImage: "shippingbox", tint: .blue)
+                    StatCard(title: "Donuts", value: "\(model.orders.reduce(0) { $0 + $1.quantity })", systemImage: "circle.circle", tint: .pink)
+                    StatCard(title: "Revenue", value: model.orders.reduce(0) { $0 + $1.total }.formatted(.currency(code: "USD")), systemImage: "dollarsign.circle", tint: .green)
                 }
-                HStack {
-                    Text(showsMonth ? "Sales this month" : "Sales this week").font(.headline)
-                    Spacer()
-                    Button("Week") { showsMonth = false }
-                        .disabled(!showsMonth)
-                    Button("Month") { showsMonth = true }
-                        .disabled(showsMonth)
-                }
-                GroupBox {
-                    Chart(showsMonth ? DailySales.month : DailySales.week) { day in
+                GroupBox("Sales this week") {
+                    Chart(model.weekly) { day in
                         BarMark(x: .value("Day", day.day), y: .value("Donuts", day.count))
-                            .foregroundStyle(.pink)
+                            .foregroundStyle(.pink.gradient)
+                            .cornerRadius(4)
                     }
                     .frame(height: 200)
                 }
                 GroupBox("Top donuts") {
-                    Chart(donutTotals) { entry in
-                        BarMark(x: .value("Count", entry.count), y: .value("Donut", entry.name))
-                            .foregroundStyle(by: .value("Donut", entry.name))
+                    Chart(model.donutTotals, id: \.donut.id) { entry in
+                        BarMark(x: .value("Count", entry.count), y: .value("Donut", entry.donut.name))
+                            .foregroundStyle(by: .value("Donut", entry.donut.name))
+                            .annotation(position: .trailing) {
+                                Text("\(entry.count)").font(.caption)
+                            }
                     }
                     .chartLegend(.hidden)
                     .frame(height: 180)
@@ -162,7 +150,7 @@ struct OrderRow: View {
         HStack {
             Circle().fill(order.donut.color).frame(width: 28, height: 28)
             VStack(alignment: .leading) {
-                Text(order.number).font(.headline)
+                Text(order.id).font(.headline)
                 Text("\(order.quantity) × \(order.donut.name)").font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer()
@@ -173,68 +161,63 @@ struct OrderRow: View {
                 .background(order.status.color.opacity(0.2), in: Capsule())
                 .foregroundStyle(order.status.color)
         }
-        .padding(.vertical, 2)
     }
 }
 
 struct OrderDetailView: View {
-    @Binding var order: Order
+    let order: Order
+    let model: TruckModel
 
     var body: some View {
         Form {
             Section("Order") {
-                LabeledContent("Number", value: order.number)
+                LabeledContent("Number", value: order.id)
                 LabeledContent("Donut", value: order.donut.name)
                 LabeledContent("Quantity", value: "\(order.quantity)")
-                LabeledContent("Total", value: order.total.formatted(.currency(code: "USD")))
+                LabeledContent("Total", value: order.total, format: .currency(code: "USD"))
                 LabeledContent("City", value: order.city)
             }
             Section("Status") {
                 LabeledContent("Current", value: order.status.rawValue)
-                Button("Advance Status") {
-                    order.status = order.status.next
-                }
-                .disabled(order.status == .completed)
+                Button("Advance Status") { model.advance(order) }
             }
         }
-        .navigationTitle(order.number)
+        .formStyle(.grouped)
+        .navigationTitle(order.id)
     }
 }
 
 struct OrdersView: View {
-    @Binding var orders: [Order]
+    let model: TruckModel
+    @State private var search = ""
+
+    var filtered: [Order] {
+        search.isEmpty ? model.orders : model.orders.filter { $0.donut.name.localizedCaseInsensitiveContains(search) || $0.id.contains(search) }
+    }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach($orders) { $order in
-                    NavigationLink {
-                        OrderDetailView(order: $order)
-                    } label: {
-                        OrderRow(order: order)
-                    }
-                    .buttonStyle(.plain)
-                    Divider()
-                }
+        List(filtered) { order in
+            NavigationLink(value: order) {
+                OrderRow(order: order)
             }
-            .padding()
         }
+        .searchable(text: $search)
         .navigationTitle("Orders")
+        .navigationDestination(for: Order.self) { order in
+            OrderDetailView(order: order, model: model)
+        }
     }
 }
 
 struct ContentView: View {
-    @State private var orders = Order.samples
+    @State private var model = TruckModel()
 
     var body: some View {
         TabView {
-            Tab("Dashboard", systemImage: "chart.bar") {
-                NavigationStack { DashboardView(orders: orders) }
-            }
-            Tab("Orders", systemImage: "list.bullet") {
-                NavigationStack { OrdersView(orders: $orders) }
-            }
+            NavigationStack { DashboardView(model: model) }
+                .tabItem { Label("Dashboard", systemImage: "chart.bar") }
+            NavigationStack { OrdersView(model: model) }
+                .tabItem { Label("Orders", systemImage: "list.bullet") }
         }
-        .frame(minWidth: 640, minHeight: 640)
     }
 }

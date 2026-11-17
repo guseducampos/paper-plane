@@ -1,88 +1,115 @@
 import SwiftUI
 
 struct Article: Identifiable, Hashable {
-    let id: Int
-    let feedID: Int
+    let id = UUID()
     let title: String
+    let summary: String
+    let body: String
     let author: String
-    let published: String
+    let published: Date
     var isRead = false
     var isStarred = false
-
-    var summary: String { "A short look at \(title.lowercased()) and why it matters." }
-
-    var body: String {
-        "This is the full text of “\(title)”. It goes into detail across several paragraphs.\n\nThe second paragraph adds context, with examples and a few links you cannot follow here.\n\nThe last paragraph sums it up."
-    }
 }
 
 struct Feed: Identifiable, Hashable {
-    let id: Int
+    let id = UUID()
     let name: String
     let symbol: String
+    var articles: [Article]
+
+    var unreadCount: Int { articles.filter { !$0.isRead }.count }
 }
 
 enum SidebarItem: Hashable {
+    case today
     case unread
     case starred
-    case feed(Int)
+    case feed(UUID)
 }
 
-struct Library {
-    var feeds: [Feed] = [
-        Feed(id: 1, name: "Swift Blog", symbol: "swift"),
-        Feed(id: 2, name: "Design Notes", symbol: "paintbrush"),
-        Feed(id: 3, name: "Open Source Weekly", symbol: "chevron.left.forwardslash.chevron.right"),
-    ]
-
-    var articles: [Article] = [
-        Article(id: 1, feedID: 3, title: "Maintainer burnout and what helps", author: "Sam K.", published: "1 hour ago"),
-        Article(id: 2, feedID: 1, title: "What's new in Swift 6", author: "The Swift Team", published: "2 hours ago"),
-        Article(id: 3, feedID: 2, title: "Typography on small screens", author: "M. Rivera", published: "5 hours ago", isStarred: true),
-        Article(id: 4, feedID: 1, title: "Strict concurrency, explained", author: "Holly B.", published: "Yesterday", isRead: true),
-        Article(id: 5, feedID: 2, title: "Color systems that scale", author: "J. Park", published: "2 days ago"),
-        Article(id: 6, feedID: 2, title: "Motion with purpose", author: "M. Rivera", published: "3 days ago", isRead: true),
-    ]
+@Observable
+final class Library {
+    var feeds: [Feed] = Library.sample
 
     func articles(for item: SidebarItem?) -> [Article] {
-        guard let item else { return [] }
+        let all = feeds.flatMap(\.articles).sorted { $0.published > $1.published }
         switch item {
-        case .unread: return articles.filter { !$0.isRead }
-        case .starred: return articles.filter(\.isStarred)
-        case .feed(let id): return articles.filter { $0.feedID == id }
+        case .today: return all.filter { Calendar.current.isDateInToday($0.published) }
+        case .unread: return all.filter { !$0.isRead }
+        case .starred: return all.filter(\.isStarred)
+        case .feed(let id): return feeds.first { $0.id == id }?.articles ?? []
+        case nil: return []
         }
     }
 
-    func unreadCount(of feed: Feed) -> Int {
-        articles.filter { $0.feedID == feed.id && !$0.isRead }.count
-    }
-
-    func feedName(of article: Article) -> String {
-        feeds.first { $0.id == article.feedID }?.name ?? ""
-    }
-}
-
-struct SidebarRow: View {
-    let title: String
-    let symbol: String
-    let count: Int
-
-    var body: some View {
-        HStack {
-            Label(title, systemImage: symbol)
-            Spacer()
-            if count > 0 {
-                Text("\(count)")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+    func update(_ article: Article, _ change: (inout Article) -> Void) {
+        for feedIndex in feeds.indices {
+            if let index = feeds[feedIndex].articles.firstIndex(where: { $0.id == article.id }) {
+                change(&feeds[feedIndex].articles[index])
             }
         }
+    }
+
+    static let sample: [Feed] = {
+        let now = Date()
+        func article(_ title: String, _ author: String, hoursAgo: Double) -> Article {
+            Article(
+                title: title,
+                summary: "A short look at \(title.lowercased()) and why it matters.",
+                body: "This is the full text of “\(title)”. It goes into detail across several paragraphs.\n\nThe second paragraph adds more context, with examples and a few links you cannot follow here.",
+                author: author,
+                published: now.addingTimeInterval(-hoursAgo * 3600)
+            )
+        }
+        return [
+            Feed(name: "Swift Blog", symbol: "swift", articles: [
+                article("What's new in Swift 6", "The Swift Team", hoursAgo: 2),
+                article("Strict concurrency, explained", "Holly B.", hoursAgo: 30),
+            ]),
+            Feed(name: "Design Notes", symbol: "paintbrush", articles: [
+                article("Typography on small screens", "M. Rivera", hoursAgo: 5),
+                article("Color systems that scale", "J. Park", hoursAgo: 50),
+                article("Motion with purpose", "M. Rivera", hoursAgo: 80),
+            ]),
+            Feed(name: "Open Source Weekly", symbol: "chevron.left.forwardslash.chevron.right", articles: [
+                article("Maintainer burnout and what helps", "Sam K.", hoursAgo: 1),
+            ]),
+        ]
+    }()
+}
+
+struct SidebarView: View {
+    let library: Library
+    @Binding var selection: SidebarItem?
+
+    var body: some View {
+        List(selection: $selection) {
+            Section("Smart Feeds") {
+                Label("Today", systemImage: "sun.max").tag(SidebarItem.today)
+                Label("All Unread", systemImage: "circle.inset.filled").tag(SidebarItem.unread)
+                Label("Starred", systemImage: "star.fill").tag(SidebarItem.starred)
+            }
+            Section("Feeds") {
+                ForEach(library.feeds) { feed in
+                    HStack {
+                        Label(feed.name, systemImage: feed.symbol)
+                        Spacer()
+                        if feed.unreadCount > 0 {
+                            Text("\(feed.unreadCount)")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .tag(SidebarItem.feed(feed.id))
+                }
+            }
+        }
+        .navigationTitle("Feeds")
     }
 }
 
 struct ArticleRow: View {
     let article: Article
-    let feedName: String
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -93,11 +120,10 @@ struct ArticleRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(article.title).font(.headline).lineLimit(2)
                 Text(article.summary).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-                Text("\(feedName) · \(article.published)")
+                Text(article.published, format: .relative(presentation: .named))
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             }
-            Spacer()
             if article.isStarred {
                 Image(systemName: "star.fill").foregroundStyle(.yellow).font(.caption)
             }
@@ -108,25 +134,32 @@ struct ArticleRow: View {
 
 struct ArticleView: View {
     let article: Article
-    let feedName: String
-    let onToggleStar: () -> Void
+    let library: Library
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text(feedName.uppercased())
-                    .font(.caption.bold())
-                    .foregroundStyle(.secondary)
                 Text(article.title).font(.largeTitle.bold())
-                Text("\(article.author) · \(article.published)")
+                Text("\(article.author) · \(article.published.formatted(date: .long, time: .shortened))")
                     .foregroundStyle(.secondary)
-                Button(article.isStarred ? "Unstar" : "Star", systemImage: article.isStarred ? "star.fill" : "star", action: onToggleStar)
                 Divider()
                 Text(article.body)
+                    .font(.body)
                     .lineSpacing(4)
+                    .textSelection(.enabled)
             }
             .padding(24)
             .frame(maxWidth: 680, alignment: .leading)
+        }
+        .toolbar {
+            Button {
+                library.update(article) { $0.isStarred.toggle() }
+            } label: {
+                Image(systemName: article.isStarred ? "star.fill" : "star")
+            }
+        }
+        .onAppear {
+            library.update(article) { $0.isRead = true }
         }
     }
 }
@@ -134,56 +167,22 @@ struct ArticleView: View {
 struct ContentView: View {
     @State private var library = Library()
     @State private var sidebarSelection: SidebarItem? = .unread
-    @State private var articleSelection: Int?
-
-    var selectedArticle: Article? {
-        library.articles.first { $0.id == articleSelection }
-    }
+    @State private var articleSelection: Article.ID?
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $sidebarSelection) {
-                Section("Smart Feeds") {
-                    SidebarRow(title: "All Unread", symbol: "circle.inset.filled", count: library.articles(for: .unread).count)
-                        .tag(SidebarItem.unread)
-                    SidebarRow(title: "Starred", symbol: "star.fill", count: 0)
-                        .tag(SidebarItem.starred)
-                }
-                Section("Feeds") {
-                    ForEach(library.feeds) { feed in
-                        SidebarRow(title: feed.name, symbol: feed.symbol, count: library.unreadCount(of: feed))
-                            .tag(SidebarItem.feed(feed.id))
-                    }
-                }
-            }
+            SidebarView(library: library, selection: $sidebarSelection)
         } content: {
             List(library.articles(for: sidebarSelection), selection: $articleSelection) { article in
-                ArticleRow(article: article, feedName: library.feedName(of: article))
-                    .tag(article.id)
+                ArticleRow(article: article)
             }
+            .navigationTitle("Articles")
         } detail: {
-            if let article = selectedArticle {
-                ArticleView(article: article, feedName: library.feedName(of: article)) {
-                    toggleStar(article.id)
-                }
+            if let id = articleSelection, let article = library.feeds.flatMap(\.articles).first(where: { $0.id == id }) {
+                ArticleView(article: article, library: library)
             } else {
-                VStack(spacing: 8) {
-                    Image(systemName: "doc.text").font(.largeTitle).foregroundStyle(.secondary)
-                    Text("No Article Selected").font(.title3).foregroundStyle(.secondary)
-                }
+                ContentUnavailableView("No Article Selected", systemImage: "doc.text")
             }
-        }
-        .onChange(of: articleSelection) {
-            if let index = library.articles.firstIndex(where: { $0.id == articleSelection }) {
-                library.articles[index].isRead = true
-            }
-        }
-        .frame(minWidth: 900, minHeight: 560)
-    }
-
-    func toggleStar(_ id: Int) {
-        if let index = library.articles.firstIndex(where: { $0.id == id }) {
-            library.articles[index].isStarred.toggle()
         }
     }
 }

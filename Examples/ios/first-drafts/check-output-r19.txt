@@ -1,0 +1,28 @@
+== expenses.swift
+== feed-reader.swift
+== food-truck.swift
+== hacker-news.swift
+hacker-news.swift:64:48: warning: networkNotAllowed: https://hn.algolia.com/api/v1/search noNetworkGranted (allow it with --allow-host hn.algolia.com, or change the URL)
+== landmarks.swift
+== reminders.swift
+== repo-browser.swift
+repo-browser.swift:3:1: typeMismatch: type 'Owner' does not conform to protocol 'Hashable' because of avatarUrl
+repo-browser.swift:3:1: unsupportedType: field avatarUrl of type URL in a Decodable type (use Int, Double, Bool, String, Date, UUID, optionals, arrays, [String: Value], and Decodable structs and raw value enums)
+repo-browser.swift:8:1: typeMismatch: type 'Repository' does not conform to protocol 'Hashable' because of htmlUrl
+repo-browser.swift:8:1: unsupportedType: field htmlUrl of type URL in a Decodable type (use Int, Double, Bool, String, Date, UUID, optionals, arrays, [String: Value], and Decodable structs and raw value enums)
+repo-browser.swift:8:1: unsupportedType: field owner of type Owner in a Decodable type (use Int, Double, Bool, String, Date, UUID, optionals, arrays, [String: Value], and Decodable structs and raw value enums)
+repo-browser.swift:22:1: unsupportedType: field items of type [Repository] in a Decodable type (use Int, Double, Bool, String, Date, UUID, optionals, arrays, [String: Value], and Decodable structs and raw value enums)
+repo-browser.swift:64:46: unsupportedType: decoding SearchResults (decode with try JSONDecoder().decode(Item.self, from: data), where Item is a struct or a String or Int raw value enum that declares Decodable or Codable)
+repo-browser.swift:91:9: unsupportedType: view AsyncImage, which the engine does not support yet (show Image(systemName:), because loading from the network needs a host capability)
+repo-browser.swift:150:21: unsupportedMember: value .quaternary here (write Color.quaternary)
+== scrums.swift
+scrums.swift:41:9: unsupportedSyntax: computed property setter or observer
+scrums.swift:57:32: unsupportedSyntax: conformance to LabelStyle (use View, Identifiable, Equatable, Hashable, CaseIterable, Error, LocalizedError, or a String or Int raw type)
+scrums.swift:58:34: unknownName: Configuration
+scrums.swift:59:9: unsupportedSyntax: view HStack outside a view builder (write it inside var body)
+scrums.swift:66:11: unknownName: LabelStyle
+scrums.swift:82:33: unsupportedMember: style .trailingIcon (use one of .automatic, .iconOnly, .titleAndIcon, .titleOnly)
+scrums.swift:100:42: unsupportedMember: binding through computed property lengthInMinutesAsDouble (project a stored var field or an array element, as in $item.done or $items[index])
+scrums.swift:156:37: unsupportedMember: style .trailingIcon (use one of .automatic, .iconOnly, .titleAndIcon, .titleOnly)
+== timeline.swift
+== weather.swift
