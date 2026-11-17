@@ -245,6 +245,9 @@ extension Resolver {
             return write
         }
         try checkComponentsSchemeWrite(place, operatorName: operatorName, value: value, at: at)
+        if let write = try setterAssignment(operatorName, place: place, value: value, hasOptionalLinks: !context.links.isEmpty, at: at) {
+            return write
+        }
         try requireMutable(place, at: at, item: text(of: target), allowsInitializerWrite: operatorName == "=")
         var statement = try storeStatement(operatorName, place: place, value: value, at: at)
         for link in context.links.reversed() {
@@ -323,6 +326,7 @@ extension Resolver {
         case .stateValue, .bindingValue:
             break
         default:
+            try rejectChangeThroughSetter(place, at: position)
             if dictionaryReads[ObjectIdentifier(place)] != nil {
                 throw failure(
                     .unsupportedSyntax,

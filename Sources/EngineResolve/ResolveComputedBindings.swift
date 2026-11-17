@@ -23,10 +23,11 @@ extension Resolver {
         return call
     }
 
-    func computedBindingArguments(of call: FunctionCallExprSyntax, labels: Set<String>? = nil) -> [FunctionCallExprSyntax] {
+    func computedBindingArguments(of call: FunctionCallExprSyntax, labels: Set<String>? = nil) -> [ExprSyntax] {
         call.arguments.compactMap { argument in
             if let labels, !labels.contains(argument.label?.text ?? "") { return nil }
-            return computedBindingSyntax(argument.expression)
+            if let binding = computedBindingSyntax(argument.expression) { return ExprSyntax(binding) }
+            return setterProjectionSyntax(argument.expression).map(ExprSyntax.init)
         }
     }
 
@@ -66,7 +67,11 @@ extension Resolver {
         }
     }
 
-    private func withComputedBinding(_ call: FunctionCallExprSyntax, at: Int32, build: (ComputedBindingParts) throws -> Expr) throws -> Expr {
+    private func withComputedBinding(_ syntax: ExprSyntax, at: Int32, build: (ComputedBindingParts) throws -> Expr) throws -> Expr {
+        if let member = syntax.as(MemberAccessExprSyntax.self) {
+            return try withSetterProjection(member, at: at, build: build)
+        }
+        guard let call = syntax.as(FunctionCallExprSyntax.self) else { throw ResolveAbort() }
         let arguments = Array(call.arguments)
         let bindingAt = position(of: call)
         let firstVariable = solver.variableCount
@@ -86,10 +91,73 @@ extension Resolver {
         }
         let setterType = TypeRef.function(parameters: [value], result: .void)
         let setter = try coerce(try expression(arguments[1].expression, expected: setterType), to: setterType, syntax: arguments[1].expression)
+        let getterLocal = Variable(name: "", isMutable: false, type: getter.type, owner: currentFunction)
+        let setterLocal = Variable(name: "", isMutable: false, type: setter.type, owner: currentFunction)
+        let read = { (variable: Variable) in Expr(.variable(variable), type: variable.type, position: bindingAt) }
+        return try finishComputedBinding(
+            syntax.id,
+            value: value,
+            prelude: [.declare(getterLocal, getter), .declare(setterLocal, setter)],
+            current: Expr(.closureCall(read(getterLocal), []), type: value, position: bindingAt),
+            captured: setterLocal,
+            commit: { newValue in .expression(Expr(.closureCall(read(setterLocal), [newValue]), type: .void, position: bindingAt)) },
+            bindingAt: bindingAt,
+            at: at,
+            build: build
+        )
+    }
+
+    func setterProjectionSyntax(_ syntax: ExprSyntax) -> MemberAccessExprSyntax? {
+        guard importsSwiftUI, !setterNames.isEmpty, let member = syntax.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
+              setterNames.contains(member.declName.baseName.text), let base = member.base else { return nil }
+        var root = base
+        while let inner = root.as(MemberAccessExprSyntax.self)?.base {
+            root = inner
+        }
+        guard root.as(DeclReferenceExprSyntax.self)?.baseName.text.hasPrefix("$") == true else { return nil }
+        return member
+    }
+
+    private func withSetterProjection(_ member: MemberAccessExprSyntax, at: Int32, build: (ComputedBindingParts) throws -> Expr) throws -> Expr {
+        let bindingAt = position(of: member)
+        let name = member.declName.baseName.text
+        guard let baseSyntax = member.base else { throw ResolveAbort() }
+        let base = try expression(baseSyntax)
+        guard case .stateBox(let owner) = solver.shallow(base.type), let getter = membersTable(of: owner)?.computed[name],
+              let setter = membersTable(of: owner)?.setters[name] else {
+            return try bindingMember(name, base: base, at: bindingAt)
+        }
+        try requireAccess(isPrivate: getter.isPrivate, in: owner, name, at: bindingAt)
+        try requireAccess(isPrivate: setter.isPrivate, in: owner, name, at: bindingAt)
+        let baseLocal = Variable(name: "", isMutable: false, type: base.type, owner: currentFunction)
+        internalBindingLocals.insert(ObjectIdentifier(baseLocal))
+        let ownerValue = { Expr(.bindingValue(Expr(.variable(baseLocal), type: base.type, position: bindingAt)), type: owner, position: bindingAt) }
+        return try finishComputedBinding(
+            member.id,
+            value: getter.result,
+            prelude: [.declare(baseLocal, base)],
+            current: Expr(.call(getter, [ownerValue()]), type: getter.result, position: bindingAt),
+            captured: baseLocal,
+            commit: { newValue in .expression(Expr(.mutatingCall(setter, target: ownerValue(), [newValue]), type: .void, position: bindingAt)) },
+            bindingAt: bindingAt,
+            at: at,
+            build: build
+        )
+    }
+
+    private func finishComputedBinding(
+        _ id: SyntaxIdentifier,
+        value: TypeRef,
+        prelude: [Stmt],
+        current currentValue: Expr,
+        captured: Variable,
+        commit: (Expr) -> Stmt,
+        bindingAt: Int32,
+        at: Int32,
+        build: (ComputedBindingParts) throws -> Expr
+    ) throws -> Expr {
         let local = { (type: TypeRef) in Variable(name: "", isMutable: false, type: type, owner: self.currentFunction) }
         let read = { (variable: Variable) in Expr(.variable(variable), type: variable.type, position: bindingAt) }
-        let getterLocal = local(getter.type)
-        let setterLocal = local(setter.type)
         let current = local(value)
         let box = local(.stateBox(value))
         internalBindingLocals.insert(ObjectIdentifier(box))
@@ -98,22 +166,20 @@ extension Resolver {
         commitFunction.parent = currentFunction
         commitFunction.result = .void
         box.isCaptured = true
-        setterLocal.isCaptured = true
-        commitFunction.captures = [box, setterLocal]
-        commitFunction.body = [.expression(Expr(.closureCall(read(setterLocal), [boxValue()]), type: .void, position: bindingAt))]
+        captured.isCaptured = true
+        commitFunction.captures = [box, captured]
+        commitFunction.body = [commit(boxValue())]
         allFunctions.append(commitFunction)
-        let commit = local(commitFunction.functionType)
-        var statements: [Stmt] = [
-            .declare(getterLocal, getter),
-            .declare(setterLocal, setter),
-            .declare(current, Expr(.closureCall(read(getterLocal), []), type: value, position: bindingAt)),
+        let commitLocal = local(commitFunction.functionType)
+        var statements: [Stmt] = prelude + [
+            .declare(current, currentValue),
             .declare(box, Expr(.stateSlot(index: 0, defaultValue: read(current)), type: box.type, position: bindingAt)),
             .assign(target: boxValue(), value: read(current), position: bindingAt),
-            .declare(commit, Expr(.closure(commitFunction), type: commitFunction.functionType, position: bindingAt)),
+            .declare(commitLocal, Expr(.closure(commitFunction), type: commitFunction.functionType, position: bindingAt)),
         ]
-        computedBindingSubstitutes[call.id] = { read(box) }
-        defer { computedBindingSubstitutes[call.id] = nil }
-        let inner = try build(ComputedBindingParts(box: box, commit: commit))
+        computedBindingSubstitutes[id] = { read(box) }
+        defer { computedBindingSubstitutes[id] = nil }
+        let inner = try build(ComputedBindingParts(box: box, commit: commitLocal))
         let result = Variable(name: "", isMutable: true, type: .view, owner: currentFunction)
         statements.append(.assign(target: Expr(.variable(result), type: .view, position: at), value: inner, position: at))
         nextViewSite += 1

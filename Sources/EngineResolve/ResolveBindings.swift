@@ -39,6 +39,9 @@ extension Resolver {
                 return projected(base, .field(index), type: .stateBox(field.type), at: at)
             }
             let table = members[ObjectIdentifier(structure)]
+            if table?.setters[name] != nil {
+                throw failure(.unsupportedMember, at: at, item: "binding through computed property \(name) here", alternative: "pass $value.\(name) straight to a control's binding, or \(supportedProjections)")
+            }
             if table?.computed[name] != nil {
                 throw failure(.unsupportedMember, at: at, item: "binding through computed property \(name)", alternative: supportedProjections)
             }

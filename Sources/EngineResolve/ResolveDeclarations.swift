@@ -1002,15 +1002,20 @@ extension Resolver {
         case .getter(let items):
             statements = items
         case .accessors(let list):
-            guard list.count == 1, let getter = list.first, getter.accessorSpecifier.tokenKind == .keyword(.get),
-                  let body = getter.body else {
-                report(.unsupportedSyntax, at: at, item: "computed property setter or observer")
+            let getters = list.filter { $0.accessorSpecifier.tokenKind == .keyword(.get) }
+            let setters = list.filter { $0.accessorSpecifier.tokenKind == .keyword(.set) }
+            guard getters.count == 1, let getter = getters.first, let body = getter.body, setters.count <= 1,
+                  getters.count + setters.count == list.count else {
+                report(.unsupportedSyntax, at: at, item: "computed property observer or accessor other than get and set", alternative: "write get { } and set { }")
                 return
             }
             if getter.effectSpecifiers != nil || getter.modifier != nil || !getter.attributes.isEmpty {
                 report(.unsupportedSyntax, at: at, item: "getter with effects or modifiers")
             }
             statements = body.statements
+            if let setter = setters.first {
+                declareComputedSetter(setter, of: function, owner: owner, modifiers: modifiers, isViewBody: isViewBody)
+            }
         }
         deferredBodies.append(DeferredBody { [unowned self] in
             if isViewBody {
@@ -1019,6 +1024,35 @@ extension Resolver {
             } else {
                 resolveBody(of: function, statementsOf: statements, scope: functionScope)
             }
+        })
+    }
+
+    private func declareComputedSetter(_ accessor: AccessorDeclSyntax, of getter: FunctionDecl, owner: TypeRef, modifiers: DeclModifierListSyntax, isViewBody: Bool) {
+        let at = position(of: accessor)
+        guard case .structure(let structure) = owner, !structure.isClass, !isViewBody, let body = accessor.body else {
+            report(.unsupportedSyntax, at: at, item: "a setter here", alternative: "write a computed property with set { } only in a struct that is not a view")
+            return
+        }
+        if accessor.effectSpecifiers != nil || accessor.modifier != nil || !accessor.attributes.isEmpty {
+            report(.unsupportedSyntax, at: at, item: "setter with effects, modifiers or attributes")
+        }
+        if modifiers.contains(where: { $0.name.text == "nonmutating" || $0.name.text == "mutating" }) {
+            report(.unsupportedSyntax, at: at, item: "mutating or nonmutating on a computed property")
+        }
+        let parameterName = accessor.parameters?.name.text
+        let function = FunctionDecl(name: getter.name, position: at)
+        applyAccess(modifiers, to: function)
+        let functionScope = Scope(parent: memberScopeParent(of: owner))
+        prepareSelf(of: function, owner: owner, isMutable: true, scope: functionScope)
+        let newValue = Variable(name: parameterName ?? "newValue", isMutable: false, type: getter.result, owner: function)
+        function.parameters = [Parameter(label: nil, variable: newValue, defaultValue: nil)]
+        functionScope.variables[newValue.name] = newValue
+        function.result = .void
+        allFunctions.append(function)
+        membersTable(of: owner)?.setters[getter.name] = function
+        setterNames.insert(getter.name)
+        deferredBodies.append(DeferredBody { [unowned self] in
+            resolveBody(of: function, statementsOf: body.statements, scope: functionScope)
         })
     }
 

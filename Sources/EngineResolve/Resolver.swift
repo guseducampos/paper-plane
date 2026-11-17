@@ -26,6 +26,7 @@ public func resolve(_ parsed: ParsedSource, system: SystemVersion = .current, pl
 final class NominalMembers {
     var methods: [String: [FunctionDecl]] = [:]
     var computed: [String: FunctionDecl] = [:]
+    var setters: [String: FunctionDecl] = [:]
     var initializers: [FunctionDecl] = []
     var hasExplicitInitializer = false
     var memberwiseInitializer: FunctionDecl?
@@ -168,6 +169,7 @@ final class Resolver {
     var lateFieldDefaults: [PendingFieldDefault] = []
     var postponesFieldDefaultsReadingGlobals = true
     var lateStaticInitializers: [PendingStaticInitializer] = []
+    var setterNames: Set<String> = []
     var speculationBudget = 4096
     var expressionDepth = 0
     var syntheticPosition: Int32?

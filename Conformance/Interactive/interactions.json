@@ -1352,5 +1352,23 @@
       2,
       0
     ]
+  },
+  {
+    "file": "bindings-through-computed-setters.swift",
+    "steps": [
+      {
+        "toggle": 0,
+        "to": true
+      },
+      {
+        "toggle": 1,
+        "to": false
+      },
+      0,
+      {
+        "toggle": 1,
+        "to": true
+      }
+    ]
   }
 ]
