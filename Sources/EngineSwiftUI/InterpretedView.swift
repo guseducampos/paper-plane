@@ -41,6 +41,7 @@ struct RenderContext: Equatable {
     var ownsNavigationStack = false
     var ownsPresentation = false
     var presentationGate: PresentationGate?
+    var sandboxOpenURL: OpenURLAction?
 
     @MainActor @inline(never)
     func control(_ view: AnyView, _ node: ViewNode) -> AnyView {
@@ -216,6 +217,7 @@ public struct InterpretedView: View {
         }
         context.usesNativeChrome = chrome.drawsNatively
         context.presentationGate = presentationGate
+        context.sandboxOpenURL = openURL
         self.tokens = context
     }
 
@@ -585,7 +587,7 @@ func makeDiscardingOpenURL(reporting onBlockedLink: @escaping @MainActor (URL) -
 }
 
 @MainActor
-private let discardingOpenURL = makeDiscardingOpenURL(reporting: { _ in })
+let discardingOpenURL = makeDiscardingOpenURL(reporting: { _ in })
 
 struct NodeView: View, Equatable {
     let node: ViewNode
@@ -737,6 +739,16 @@ struct ChildViews: View {
         ForEach(nodes.indices, id: \.self) { index in
             NodeView(node: nodes[index], tokens: tokens)
         }
+    }
+}
+
+struct SandboxedChildViews: View {
+    let nodes: [ViewNode]
+    let tokens: RenderContext
+
+    var body: some View {
+        ChildViews(nodes: nodes, tokens: tokens)
+            .environment(\.openURL, tokens.sandboxOpenURL ?? discardingOpenURL)
     }
 }
 

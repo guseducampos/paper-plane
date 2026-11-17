@@ -116,6 +116,10 @@ final class HostState: ObservableObject {
         }
     }
 
+    func record(handedLink url: URL) {
+        log?.record("link handed to the host: \(url.absoluteString)")
+    }
+
     func firstFrameDrawn() {
         guard !hasDrawnFirstFrame, let log, let model, let session else { return }
         hasDrawnFirstFrame = true
@@ -240,7 +244,7 @@ struct HostView: View {
     var body: some View {
         Group {
             if let model = state.model {
-                ProgramView(model: model)
+                ProgramView(model: model, openURL: { state.record(handedLink: $0) })
                     .onAppear {
                         DispatchQueue.main.async { state.firstFrameDrawn() }
                     }

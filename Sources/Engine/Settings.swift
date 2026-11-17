@@ -27,6 +27,12 @@ public final class InMemorySettingsStore: ProgramSettingsStore {
 
 public enum SettingsFailure: Equatable, Sendable {
     case valueTooLarge(key: String, bytes: Int)
+
+    public var key: String {
+        switch self {
+        case .valueTooLarge(let key, _): key
+        }
+    }
 }
 
 struct SettingsLedger {
@@ -39,8 +45,7 @@ struct SettingsLedger {
         for (key, setting) in current where (persisted[key] ?? setting.created) != setting.current {
             let value = setting.current
             if case .string(let text) = value, text.utf8.count > maximumStoredSettingBytes {
-                let failure = SettingsFailure.valueTooLarge(key: key, bytes: text.utf8.count)
-                if failures.last != failure { failures.append(failure) }
+                record(.valueTooLarge(key: key, bytes: text.utf8.count))
                 continue
             }
             changed[key] = value
@@ -48,5 +53,13 @@ struct SettingsLedger {
         guard !changed.isEmpty else { return }
         persisted.merge(changed) { _, new in new }
         store.store(changed)
+    }
+
+    private mutating func record(_ failure: SettingsFailure) {
+        guard let index = failures.firstIndex(where: { $0.key == failure.key }) else {
+            failures.append(failure)
+            return
+        }
+        failures[index] = failure
     }
 }

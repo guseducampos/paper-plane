@@ -279,3 +279,14 @@ func unsupportedDetentFormsAreRejectedOnIOS(_ body: String) {
     let found = diagnostics(body, platform: .iOS)
     #expect(found.first?.code == .unsupportedMember, "\(found)")
 }
+
+@Test func aMarkdownLinkInAStringLiteralIsRejectedOnIOSOnly() {
+    for body in ["Text(\"Read [the docs](https://example.com)\")", "Text(\"Mail <mailto:a@example.com>\")", "Label(\"See [docs](https://example.com) \\(3)\", systemImage: \"book\")"] {
+        let found = diagnostics(body, platform: .iOS)
+        #expect(found.first?.code == .unsupportedSyntax, "\(body)")
+        #expect(found.first?.item.contains("Markdown link") == true, "\(body)")
+        #expect(found.first?.line == 7, "\(body)")
+        #expect(compiles(body, platform: .macOS), "\(body)")
+    }
+    #expect(compiles("Text(\"Plain [brackets] and (parentheses) and a < b > c\")", platform: .iOS))
+}

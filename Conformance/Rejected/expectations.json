@@ -6568,5 +6568,17 @@
     "code": "unsupportedType",
     "line": 7,
     "swiftcAccepts": true
+  },
+  {
+    "file": "method-reference-whose-base-reads-the-clock.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "method-reference-through-self-and-a-computed-static.swift",
+    "code": "unsupportedSyntax",
+    "line": 12,
+    "swiftcAccepts": true
   }
 ]

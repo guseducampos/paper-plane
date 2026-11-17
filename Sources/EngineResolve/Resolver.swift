@@ -163,6 +163,7 @@ final class Resolver {
     var chainBases: [ObjectIdentifier: Expr] = [:]
     var speculationBudget = 4096
     var expressionDepth = 0
+    var syntheticPosition: Int32?
     var typeDepth = 0
     var currentCasePosition: Int32 = 0
     var importsSwiftUI = false
@@ -324,10 +325,11 @@ final class Resolver {
     }
 
     func position(of node: some SyntaxProtocol) -> Int32 {
-        Int32(node.positionAfterSkippingLeadingTrivia.utf8Offset)
+        syntheticPosition ?? Int32(node.positionAfterSkippingLeadingTrivia.utf8Offset)
     }
 
     func text(of node: some SyntaxProtocol) -> String {
+        if syntheticPosition != nil { return node.trimmedDescription }
         let start = node.positionAfterSkippingLeadingTrivia.utf8Offset
         let end = node.endPositionBeforeTrailingTrivia.utf8Offset
         guard start <= end, end <= source.count else { return node.trimmedDescription }

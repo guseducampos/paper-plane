@@ -80,6 +80,53 @@ extension OneAtATimeOnTheMainActor {
             #expect(store.settings["name"] == .string(String(repeating: "a", count: maximumStoredSettingBytes)))
             session.close()
         }
+
+        @Test func aSettingBoxThatTripsTheMemoryLimitIsReleased() throws {
+            guard case .compiled(let compiled) = compileProgram(source: program) else {
+                Issue.record("rejected")
+                return
+            }
+            let store = InMemorySettingsStore(["name": .string(String(repeating: "a", count: 200_000))])
+            let session = ProgramSession(compiled, limits: ResourceLimits(maximumHeapBytes: 100_000), settings: store)
+            guard case .trapped(let trap) = session.outcome else {
+                Issue.record("expected the memory limit, got \(session.outcome)")
+                return
+            }
+            #expect(trap.cause == .memoryLimitExceeded)
+            #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+        }
+
+        @Test func oversizedValuesAreReportedOncePerKeyWhateverTheNumberOfBatches() async throws {
+            let source = """
+            import SwiftUI
+
+            struct ContentView: View {
+                @AppStorage("first") private var first = ""
+                @AppStorage("second") private var second = ""
+                @AppStorage("count") private var count = 0
+                var body: some View {
+                    Button("Tap \\(count)") {
+                        if first.isEmpty { first = String(repeating: "a", count: 9000); second = String(repeating: "b", count: 9000) }
+                        count += 1
+                    }
+                }
+            }
+            """
+            guard case .compiled(let compiled) = compileProgram(source: source) else {
+                Issue.record("rejected")
+                return
+            }
+            let session = ProgramSession(compiled, settings: InMemorySettingsStore())
+            for _ in 0..<6 {
+                guard case .rendered(let root) = session.outcome, let action = buttonAction(in: root) else {
+                    Issue.record("no button")
+                    return
+                }
+                _ = await session.handle([.action(action)])
+            }
+            #expect(session.settingsFailures.count == 2, "\(session.settingsFailures)")
+            session.close()
+        }
     }
 }
 

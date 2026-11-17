@@ -150,7 +150,7 @@ struct NativeNavigationStack: View {
         NavigationStack(path: pathBinding(path)) {
             ChildViews(nodes: levels[0].views, tokens: tokens)
                 .navigationDestination(for: NativeEntry.self) { entry in
-                    ChildViews(nodes: byEntry[entry] ?? [], tokens: tokens)
+                    SandboxedChildViews(nodes: byEntry[entry] ?? [], tokens: tokens)
                 }
         }
     }
@@ -249,7 +249,7 @@ struct NativeToolbarItem: View {
 
     var body: some View {
         if box.items.indices.contains(index), let tokens = box.tokens {
-            ChildViews(nodes: box.items[index].views(1), tokens: tokens)
+            SandboxedChildViews(nodes: box.items[index].views(1), tokens: tokens)
         }
     }
 }
@@ -329,6 +329,7 @@ struct DialogActions: View {
         ForEach(nodes.indices, id: \.self) { index in
             renderView(nodes[index], tokens)
         }
+        .environment(\.openURL, tokens.sandboxOpenURL ?? discardingOpenURL)
     }
 }
 
@@ -372,15 +373,15 @@ struct NativePresentedReceiver: View {
         switch kind {
         case .sheet:
             base.sheet(item: itemBinding(layer), onDismiss: dismissed) { _ in
-                ChildViews(nodes: shown?.views(2) ?? [], tokens: tokens)
+                SandboxedChildViews(nodes: shown?.views(2) ?? [], tokens: tokens)
             }
         case .fullScreenCover:
             base.fullScreenCover(item: itemBinding(layer), onDismiss: dismissed) { _ in
-                ChildViews(nodes: shown?.views(2) ?? [], tokens: tokens)
+                SandboxedChildViews(nodes: shown?.views(2) ?? [], tokens: tokens)
             }
         case .popover:
             base.popover(item: itemBinding(layer)) { _ in
-                ChildViews(nodes: shown?.views(2) ?? [], tokens: tokens)
+                SandboxedChildViews(nodes: shown?.views(2) ?? [], tokens: tokens)
             }
         case .alert:
             base.alert(title(of: shown), isPresented: flagBinding(layer)) {

@@ -3851,3 +3851,19 @@ private func linkProgram(label inner: String) -> String {
         #expect(nested.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 }
+
+@Test func methodReferencesCompileInTimeLinearInTheSource() {
+    var source = "import SwiftUI\n\n"
+    var index = 0
+    while source.utf8.count < 1_000_000 {
+        source += "let a\(index) = [1].map(String.init)\n"
+        index += 1
+    }
+    let start = ContinuousClock.now
+    let result = compileProgram(source: source)
+    let elapsed = ContinuousClock.now - start
+    if case .rejected(let found) = result {
+        Issue.record("rejected: \(found.prefix(2))")
+    }
+    #expect(elapsed < .seconds(20), "\(index) references took \(elapsed)")
+}

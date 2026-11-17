@@ -252,3 +252,19 @@ compare_with_swiftc() {
     done
     echo "Compared with swiftc: $compared_same same, $compare_failures different; details in $COMPARE_RESULTS/summary.txt" | tee -a "$COMPARE_RESULTS/summary.txt"
 }
+
+readonly LINKS_PROGRAM="Scripts/ios-programs/links/links-in-every-container.swift"
+readonly LINKS_STEPS='[{"element": "Root link"}, {"element": "Bar link"}, {"element": "Push"}, {"element": "Pushed link"}, {"element": "Back"}, {"element": "Open sheet"}, {"element": "Sheet link"}, {"element": "Close sheet"}, {"element": "Open popover"}, {"element": "Popover link"}, {"element": "Close popover"}, {"element": "Open cover"}, {"element": "Cover link"}, {"element": "Close cover"}]'
+readonly LINKS_EXPECTED="root toolbar pushed sheet popover cover"
+
+check_links_stay_in_the_program() {
+    local output="$COMPARE_RESULTS/links"
+    engine_frames "$LINKS_PROGRAM" "$LINKS_STEPS" "$output"
+    local handed
+    handed=$(sed -n 's|^link handed to the host: https://example.com/||p' "$output/log.txt" 2>/dev/null | tr '\n' ' ' | sed 's/ $//')
+    if [ "$handed" = "$LINKS_EXPECTED" ] && grep -qx "steps done" "$output/driver.txt"; then
+        echo "links stay in the program: every Link reached the host's handler ($handed)" >> "$COMPARE_RESULTS/summary.txt"
+    else
+        note_compare_failure "$LINKS_PROGRAM: links handed to the host were '$handed', expected '$LINKS_EXPECTED'; see $output"
+    fi
+}

@@ -35,7 +35,10 @@ extension Machine {
         let kind = StoredSettingKind(rawValue: registers.raw[1]) ?? .int
         let name = registers.string(0)
         let box = makeSettingBox(kind: kind, initial: objects.initialSettings[name], caseCount: registers.raw[2], registers: registers)
-        if heap.isOverLimit { return .memoryLimitExceeded }
+        if heap.isOverLimit {
+            heap.release(box)
+            return .memoryLimitExceeded
+        }
         objects.settings[key] = SettingSlot(name: name, kind: kind, box: box, created: settingValue(kind: kind, box: box))
         retain(box)
         heap.release(registers.resultRefs[0])

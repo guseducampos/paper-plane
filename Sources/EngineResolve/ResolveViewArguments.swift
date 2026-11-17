@@ -193,6 +193,9 @@ extension Resolver {
         if kind == .viewValue {
             return try viewValueArgument(argument, at: at)
         }
+        if kind == .localizedKey || kind == .localizedResource, let literal = withoutParentheses(argument.syntax).as(StringLiteralExprSyntax.self) {
+            try rejectMarkdownLinkOnIOS(literal, at: position(of: argument.syntax))
+        }
         switch argument.value {
         case .unboundedNumber:
             return Expr(.view(api: unboundedNumberAPI, arguments: []), type: .view, position: at)
@@ -334,6 +337,7 @@ extension Resolver {
             return nil
         }
         let at = position(of: syntax)
+        try rejectMarkdownLinkOnIOS(literal, at: at)
         let type = TypeRef.swiftUIValue(name)
         guard literal.segments.contains(where: { $0.is(ExpressionSegmentSyntax.self) }) else {
             let plain = try expression(syntax, expected: .string)
@@ -344,6 +348,19 @@ extension Resolver {
             try requireResourceParts(key, at: at)
         }
         return Expr(key.kind, type: type, position: at)
+    }
+
+    private func rejectMarkdownLinkOnIOS(_ literal: StringLiteralExprSyntax, at: Int32) throws {
+        guard platform == .iOS else { return }
+        let text = literal.segments.compactMap { $0.as(StringSegmentSyntax.self)?.content.text }.joined()
+        let patterns = [#"\[[^\]]*\]\([^)]*\)"#, #"<[A-Za-z][A-Za-z0-9+.-]*:[^>\s]+>"#]
+        guard patterns.contains(where: { text.range(of: $0, options: .regularExpression) != nil }) else { return }
+        throw failure(
+            .unsupportedSyntax,
+            at: at,
+            item: "a Markdown link in a string literal on iOS, whose long-press preview offers to open and share the URL outside the program",
+            alternative: "write the words without link syntax, or use Link(\"Title\", destination: url)"
+        )
     }
 
     private func requireResourceParts(_ key: Expr, at: Int32) throws {

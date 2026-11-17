@@ -225,6 +225,7 @@ case "${1:-all}" in
         deadline 900 swift build --package-path "$REPO_ROOT" -c release --product dui >&2
         start_device
         compare_with_swiftc
+        check_links_stay_in_the_program
         [ "$compare_failures" = 0 ]
         ;;
     all)
@@ -238,6 +239,7 @@ case "${1:-all}" in
         run_extreme_programs "$data"
         run_benchmarks "$data"
         compare_with_swiftc
+        check_links_stay_in_the_program
         failures=$((failures + compare_failures))
         echo "$(grep -c '^ok ' "$RESULTS/summary.txt") programs drew a first frame on iOS with no failure"
         echo "$failures failures; details in $RESULTS/summary.txt"
