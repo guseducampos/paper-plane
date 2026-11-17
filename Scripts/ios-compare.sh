@@ -182,8 +182,22 @@ is_glass_noise() {
     [ -n "$count" ] && [ "$count" -le "$GLASS_NOISE_PIXELS" ]
 }
 
+is_in_noise_band() {
+    local verdict=$1 frame=$2 bands=$3 top bottom band
+    top=$(echo "$verdict" | sed -n 's/.* y \([0-9]*\)-\([0-9]*\).*/\1/p')
+    bottom=$(echo "$verdict" | sed -n 's/.* y \([0-9]*\)-\([0-9]*\).*/\2/p')
+    [ -n "$top" ] && [ -n "$bottom" ] || return 1
+    for band in $(echo "$bands" | tr -d '[]" ' | tr ',' ' '); do
+        IFS=: read -r band_frame band_top band_bottom <<< "$band"
+        if [ "$band_frame" = "$frame" ] && [ "$top" -ge "$band_top" ] && [ "$bottom" -le "$band_bottom" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 compare_program() {
-    local file=$1 steps=$2 environment=$3
+    local file=$1 steps=$2 environment=$3 bands=${4:-[]}
     local name
     name=$(echo "${file#Conformance/}" | sed 's|/|__|g; s|\.swift$||')
     local native engine="$COMPARE_RESULTS/$name/engine"
@@ -215,6 +229,8 @@ compare_program() {
         if ! verdict=$("$DUI" compare-images "$native/$frame.png" "$engine/$frame.png" 0 2>&1); then
             if is_glass_noise "$verdict"; then
                 noise="$noise frame $frame: $verdict;"
+            elif is_in_noise_band "$verdict" "$frame" "$bands"; then
+                noise="$noise frame $frame, in a band where the swiftc build differs between runs: $verdict;"
             else
                 problems="$problems frame $frame: $verdict;"
             fi
@@ -239,16 +255,17 @@ compare_with_swiftc() {
     mkdir -p "$COMPARE_RESULTS" "$NATIVE_CACHE"
     : > "$COMPARE_RESULTS/summary.txt"
     override_status_bar
-    local environment index file steps
+    local environment index file steps bands
     environment=$(environment_key)
     index=0
     while file=$(plutil -extract "$index.file" raw -o - "$COMPARED_LIST" 2>/dev/null); do
         steps=$(plutil -extract "$index.steps" json -o - "$COMPARED_LIST" 2>/dev/null || echo "[]")
+        bands=$(plutil -extract "$index.noiseBands" json -o - "$COMPARED_LIST" 2>/dev/null || echo "[]")
         index=$((index + 1))
         if [ -n "${DUI_IOS_ONLY:-}" ] && ! echo "$file" | grep -qE "$(echo "$DUI_IOS_ONLY" | tr ',' '|')"; then
             continue
         fi
-        compare_program "$file" "$steps" "$environment"
+        compare_program "$file" "$steps" "$environment" "$bands"
     done
     echo "Compared with swiftc: $compared_same same, $compare_failures different; details in $COMPARE_RESULTS/summary.txt" | tee -a "$COMPARE_RESULTS/summary.txt"
 }
