@@ -6904,5 +6904,23 @@
     "code": "unsupportedSyntax",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "button-style-reaching-a-stateful-view-through-a-view-method.swift",
+    "code": "unsupportedSyntax",
+    "line": 20,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "button-style-reaching-a-stateful-view-through-a-label-style.swift",
+    "code": "unsupportedSyntax",
+    "line": 20,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "button-style-reaching-a-stateful-view-through-a-view-modifier.swift",
+    "code": "unsupportedSyntax",
+    "line": 20,
+    "swiftcAccepts": true
   }
 ]

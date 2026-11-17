@@ -179,7 +179,7 @@ final class Resolver {
     var viewExtensionSelf: Variable?
     var receivedViewReads: [ObjectIdentifier: (positions: Set<Int32>, position: Int32, isInBranch: Bool)] = [:]
     var receivedViewVariables: [(variable: Variable, owner: String)] = []
-    var viewsCreatedInBuilders: [ObjectIdentifier: [StructDecl]] = [:]
+    var viewsCreatedInBuilders: [ObjectIdentifier: [ReachedView]] = [:]
     var styleConfigurations: [CustomStyleKind: StructDecl] = [:]
     var styleShortcuts: [CustomStyleKind: [String: StructDecl]] = [:]
     var loadedImageVariables: Set<ObjectIdentifier> = []

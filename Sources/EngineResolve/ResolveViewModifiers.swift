@@ -123,6 +123,7 @@ extension Resolver {
         guard let candidates = viewExtensionMethods[name], !candidates.isEmpty else { return nil }
         let callArguments = try arguments(of: call)
         let function = try selectOverload(candidates, callArguments, name: name, at: at)
+        recordReachedView(.viewMethod(function))
         let values = try applied(function, callArguments, at: at)
         let locals = LoopLocals(resolver: self, at: at)
         let received = locals.variable("$received", .view, mutable: false)

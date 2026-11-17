@@ -122,6 +122,7 @@ extension Resolver {
               let makeBody = members[ObjectIdentifier(structure)]?.methods["makeBody"]?.first else {
             throw failure(.typeMismatch, at: position(of: syntax), item: "\(text(of: syntax)) is not a \(kind.rawValue)", alternative: styleAlternative)
         }
+        recordReachedView(.structure(structure))
         let locals = LoopLocals(resolver: self, at: at)
         let held = locals.variable("$style", style.type, mutable: false)
         let configuration = styleConfigurationType(kind)
@@ -140,8 +141,19 @@ extension Resolver {
     }
 
     func recordViewCreatedInBuilder(_ structure: StructDecl) {
-        guard case .structure(let owner)? = currentTypeContext() else { return }
-        viewsCreatedInBuilders[ObjectIdentifier(owner), default: []].append(structure)
+        recordReachedView(.structure(structure))
+    }
+
+    func recordReachedView(_ reached: ReachedView) {
+        let owner: ObjectIdentifier
+        if let extensionSelf = viewExtensionSelf {
+            owner = ObjectIdentifier(extensionSelf.owner)
+        } else if case .structure(let structure)? = currentTypeContext() {
+            owner = ObjectIdentifier(structure)
+        } else {
+            return
+        }
+        viewsCreatedInBuilders[owner, default: []].append(reached)
     }
 
     func rejectStatefulViewsInButtonStyles() {
@@ -155,10 +167,22 @@ extension Resolver {
         var seen: Set<ObjectIdentifier> = [ObjectIdentifier(style)]
         var pending = viewsCreatedInBuilders[ObjectIdentifier(style)] ?? []
         while let next = pending.popLast() {
-            guard seen.insert(ObjectIdentifier(next)).inserted else { continue }
-            if next.fields.contains(where: \.isStateBox) { return next }
-            pending += viewsCreatedInBuilders[ObjectIdentifier(next)] ?? []
+            guard seen.insert(next.identifier).inserted else { continue }
+            if case .structure(let structure) = next, structure.fields.contains(where: \.isStateBox) { return structure }
+            pending += viewsCreatedInBuilders[next.identifier] ?? []
         }
         return nil
+    }
+}
+
+enum ReachedView {
+    case structure(StructDecl)
+    case viewMethod(FunctionDecl)
+
+    var identifier: ObjectIdentifier {
+        switch self {
+        case .structure(let structure): ObjectIdentifier(structure)
+        case .viewMethod(let function): ObjectIdentifier(function)
+        }
     }
 }
