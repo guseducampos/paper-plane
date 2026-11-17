@@ -85,3 +85,5 @@ An entry's position in the sorted list is its API number, so the table and the b
 - `BindingOutputs.swift`: input paths for both SDKs, output paths, and the combined result.
 - `BindingModel.swift`: merging the two platforms' readers.
 - `Availability.swift`: per-platform versions.
+
+A chart mark parameter typed `PlottableValue<some Plottable>`, as `SectorMark(angle:)` takes, is read as a plottable group of its own, `OpaquePlottable`. `MarkDimension` is a computed value type, so `.ratio(_:)`, `.fixed(_:)` and `.inset(_:)` are callable; the extreme sweep carries them in a chart mark and counts them as chart draws.

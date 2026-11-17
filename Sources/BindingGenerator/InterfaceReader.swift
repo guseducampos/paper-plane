@@ -348,7 +348,7 @@ func newer(_ first: APIVersion?, _ second: APIVersion?) -> APIVersion? {
 let shapeStyleColorType = "ShapeStyleColor"
 let shapeStyleType = "AnyShapeStyleValue"
 let colorStyleType = "ColorStyleValue"
-private let computedValueTypes: Set<String> = ["Font", "Color", "Angle", "UnitPoint", "Gradient", "GridItem", "GridItem.Size", "Animation", "AnyTransition", "ContentTransition", "EdgeInsets"]
+private let computedValueTypes: Set<String> = ["Font", "Color", "Angle", "UnitPoint", "Gradient", "GridItem", "GridItem.Size", "Animation", "AnyTransition", "ContentTransition", "EdgeInsets", "MarkDimension"]
 public let computedOnlyValueTypes: Set<String> = ["Gradient", "GridItem", "GridItem.Size", "EdgeInsets"]
 public let shapeProtocols: Set<String> = ["Shape", "InsettableShape"]
 private let shapeViewResults = ["_ShapeView<", "StrokeShapeView<", "StrokeBorderShapeView<"]
@@ -542,9 +542,12 @@ private func builderNames(in attributes: String) -> Set<String> {
     return Set(names)
 }
 
+private let opaquePlottableGroup = "OpaquePlottable"
+
 private func plottableGroup(of type: String, context: GenericContext) -> String? {
     guard type.hasPrefix("PlottableValue<"), type.hasSuffix(">") else { return nil }
     let argument = String(type.dropFirst("PlottableValue<".count).dropLast())
+    if argument == "some Plottable" { return opaquePlottableGroup }
     return context.requires(argument, "Plottable") ? argument : ""
 }
 

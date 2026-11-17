@@ -684,8 +684,8 @@ extension ChartContent where Self : VectorizedChartContent {
     #expect(range.parameters.map(\.kind) == [.plottable, .plottable, .plottable])
     #expect(range.parameters.map(\.group) == ["X", "X", "Y"])
     let opaque = try #require(found.first { $0.owner == "BarMark" && $0.parameters.count == 2 })
-    #expect(opaque.parameters.first?.kind == .unsupportedGeneric)
-    #expect(!opaque.isCallable)
+    #expect(opaque.parameters.first?.kind == .plottable)
+    #expect(opaque.parameters.first?.group == "OpaquePlottable")
     let byValue = try #require(found.first { $0.owner == "ChartContent" && $0.name == "foregroundStyle" })
     #expect(byValue.result == .chartContent)
     #expect(byValue.parameters.first?.group == "D")
@@ -841,8 +841,8 @@ extension ChartContent where Self : VectorizedChartContent {
         "Divider", "EdgeInsets", "Ellipse", "EllipticalGradient", "EmptyView", "Form", "Gauge", "GlassEffectContainer", "Gradient", "Grid",
         "GridItem", "GridRow", "Group", "GroupBox", "HStack", "Image", "Label", "LabeledContent", "LazyHGrid", "LazyHStack", "LazyVGrid",
         "LazyVStack", "LinearGradient",
-        "LineMark", "List", "Menu", "MenuButton", "Path", "PointMark", "ProgressView",
-        "RadialGradient", "Rectangle", "RectangleMark", "RoundedRectangle", "RuleMark", "ScrollView", "Section", "Slider", "Spacer",
+        "LineMark", "List", "MarkDimension", "Menu", "MenuButton", "Path", "PointMark", "ProgressView",
+        "RadialGradient", "Rectangle", "RectangleMark", "RoundedRectangle", "RuleMark", "ScrollView", "Section", "SectorMark", "Slider", "Spacer",
         "Stepper", "Text", "TextEditor", "TextField", "Toggle", "UnevenRoundedRectangle", "UnitPoint", "VStack", "ViewThatFits", "ZStack",
     ]
     #expect(owners.subtracting(reviewed).isEmpty, "check these new types against AGENTS.md Capabilities, then add them: \(owners.subtracting(reviewed).sorted())")

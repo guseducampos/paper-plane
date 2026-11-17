@@ -506,6 +506,12 @@ extension Resolver {
     }
 
     private func rejectCategoryBarsAlongYOnIOS(_ api: ViewAPI, labeled: some Sequence<(String?, Expr?)>, at: Int32) throws {
+        if api.owner == "SectorMark" {
+            for (label, value) in labeled where label == "angle" {
+                guard let value, plottedType(value) == .string else { continue }
+                throw failure(.unsupportedType, at: at, item: "SectorMark with String angles", alternative: "plot an Int or Double angle, as in SectorMark(angle: .value(\"Total\", total))")
+            }
+        }
         guard platform == .iOS, api.owner == "BarMark" else { return }
         for (label, value) in labeled where label == "y" || label == "yStart" || label == "yEnd" {
             guard let value, plottedType(value) == .string else { continue }

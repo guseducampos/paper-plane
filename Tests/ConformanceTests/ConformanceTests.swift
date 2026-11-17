@@ -1279,6 +1279,7 @@ private let extremePlottables: [ViewArgument] = [
     .string(""), .string(String(repeating: "w", count: 2_000)),
 ]
 private let drawsPerChartNumber = 2
+private let chartOnlyValueTypes: Set<String> = ["MarkDimension"]
 private let animationValueTypes: Set<String> = ["Animation", "AnyTransition", "ContentTransition"]
 
 private func closedRange(_ lower: ViewArgument, _ upper: ViewArgument) -> ViewArgument {
@@ -1505,7 +1506,12 @@ private func sweepDrawsEveryAPIWithExtremeNumbers() throws -> Bool {
             let wrapped = node(index, entry, label: label, replacing: position, with: .view(value))
             return try carried(wrapped, of: outer, depth: depth + 1)
         }
-        Issue.record("no view modifier or container takes a \(type)")
+        if let (index, entry) = entries.enumerated().first(where: { $0.element.isCallable && $0.element.result == .chartContent && $0.element.isInitializer
+            && $0.element.parameters.contains { $0.kind == .value && $0.valueType == type } }),
+           let position = entry.parameters.firstIndex(where: { $0.kind == .value && $0.valueType == type }) {
+            return wrapped(node(index, entry, label: label, replacing: position, with: .view(value)), in: chartIndex)
+        }
+        Issue.record("no view modifier, container or chart mark takes a \(type)")
         throw CarrierMissing()
     }
     func drawable(_ swept: ViewNode, _ entry: APIEntry) throws -> ViewNode {
@@ -1538,7 +1544,7 @@ private func sweepDrawsEveryAPIWithExtremeNumbers() throws -> Bool {
             for value in values {
                 let isAnimationValue = entry.result == .value && animationValueTypes.contains(entry.valueType ?? "")
                 let isSampled = parameter.kind == .value || parameter.kind == .styleValue || parameter.kind == .plottable || isAnimationValue
-                let isChart = entry.result == .chartContent
+                let isChart = entry.result == .chartContent || chartOnlyValueTypes.contains(entry.valueType ?? "")
                 let styles = isControlParameter ? [sweepStyles[0]] : sweepStyles
                 let cost = isSampled ? drawsPerValue : isChart ? drawsPerChartNumber : drawsPerNumberStyle * styles.count
                 guard remainingDraws >= cost else {
