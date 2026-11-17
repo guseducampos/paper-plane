@@ -138,6 +138,36 @@ struct RenderContext: Equatable {
         )
     }
 
+    func optionalIntBinding(_ node: ViewNode, _ index: Int) -> Binding<Int?>? {
+        guard let (id, value) = node.optionalIntBinding(index) else { return nil }
+        let write = write
+        let pendingValue = pendingValue
+        return Binding(
+            get: {
+                MainActor.assumeIsolated {
+                    if case .optionalIntBinding(_, let pending)? = pendingValue(id) { return pending }
+                    return value
+                }
+            },
+            set: { newValue in MainActor.assumeIsolated { write(id, .optionalIntBinding(id, newValue)) } }
+        )
+    }
+
+    func optionalDoubleBinding(_ node: ViewNode, _ index: Int) -> Binding<Double?>? {
+        guard let (id, value) = node.optionalDoubleBinding(index) else { return nil }
+        let write = write
+        let pendingValue = pendingValue
+        return Binding(
+            get: {
+                MainActor.assumeIsolated {
+                    if case .optionalDoubleBinding(_, let pending)? = pendingValue(id) { return pending }
+                    return value
+                }
+            },
+            set: { newValue in MainActor.assumeIsolated { write(id, .optionalDoubleBinding(id, newValue)) } }
+        )
+    }
+
     static func == (lhs: RenderContext, rhs: RenderContext) -> Bool {
         lhs.owner === rhs.owner && lhs.epoch == rhs.epoch && lhs.design == rhs.design && lhs.showsNavigationBars == rhs.showsNavigationBars
             && lhs.usesNativeChrome == rhs.usesNativeChrome && lhs.ownsNavigationStack == rhs.ownsNavigationStack
@@ -879,7 +909,8 @@ extension ViewNode {
         for argument in arguments {
             switch argument {
             case .action(let id)?: return ControlIdentity(isAction: true, id: id)
-            case .boolBinding(let id, _)?, .stringBinding(let id, _)?, .intBinding(let id, _)?, .doubleBinding(let id, _)?:
+            case .boolBinding(let id, _)?, .stringBinding(let id, _)?, .intBinding(let id, _)?, .doubleBinding(let id, _)?,
+                 .optionalIntBinding(let id, _)?, .optionalDoubleBinding(let id, _)?:
                 return ControlIdentity(isAction: false, id: id)
             default: continue
             }

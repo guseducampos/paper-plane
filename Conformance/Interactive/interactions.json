@@ -1276,5 +1276,33 @@
         "to": false
       }
     ]
+  },
+  {
+    "file": "text-fields-with-optional-numbers.swift",
+    "steps": [
+      0,
+      {
+        "type": 0,
+        "text": "12.5"
+      },
+      0,
+      {
+        "type": 1,
+        "text": ""
+      },
+      0,
+      {
+        "type": 1,
+        "text": "abc"
+      },
+      0,
+      {
+        "type": 2,
+        "text": "$7.25"
+      },
+      0,
+      1,
+      0
+    ]
   }
 ]

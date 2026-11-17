@@ -291,7 +291,8 @@ extension Machine {
         case .failed(let reason): return .trapped(MachineTrap(reason: reason, position: state.position))
         }
         let isString = state.kind == .stringBinding
-        guard leaf.fits(raw: isString ? 0 : 1, refs: isString ? 1 : 0) else {
+        let isOptional = state.kind == .optionalIntBinding || state.kind == .optionalDoubleBinding
+        guard leaf.fits(raw: isString ? 0 : isOptional ? 2 : 1, refs: isString ? 1 : 0) else {
             return .trapped(MachineTrap(reason: .invalidViewArgument, position: state.position))
         }
         switch (state.kind, value) {
@@ -304,6 +305,12 @@ extension Machine {
         case (.dateBinding, .double(let seconds)):
             guard abs(seconds) <= 1e12 else { return .ignored }
             leaf.raw?.pointee = Int(Int64(bitPattern: seconds.bitPattern))
+        case (.optionalIntBinding, .optionalIntBinding(_, let number)):
+            leaf.raw?[0] = number == nil ? 0 : 1
+            leaf.raw?[1] = number ?? 0
+        case (.optionalDoubleBinding, .optionalDoubleBinding(_, let number)):
+            leaf.raw?[0] = number == nil ? 0 : 1
+            leaf.raw?[1] = number.map { Int(Int64(bitPattern: $0.bitPattern)) } ?? 0
         case (.stringBinding, .string(let text)):
             guard let slot = leaf.refs else { return .ignored }
             let string = heap.makeString(text)
@@ -319,6 +326,7 @@ extension Machine {
     private static func matches(_ kind: ViewArgumentKind, _ value: ViewArgument) -> Bool {
         switch (kind, value) {
         case (.boolBinding, .bool), (.intBinding, .int), (.doubleBinding, .double), (.dateBinding, .double), (.stringBinding, .string): true
+        case (.optionalIntBinding, .optionalIntBinding), (.optionalDoubleBinding, .optionalDoubleBinding): true
         default: false
         }
     }

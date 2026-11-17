@@ -181,7 +181,8 @@ public enum EngineControls {
         guard arguments.indices.contains(position) else { return nil }
         let ids = arguments.map { argument -> Int in
             switch argument {
-            case .boolBinding(let id, _), .stringBinding(let id, _), .intBinding(let id, _), .doubleBinding(let id, _): id
+            case .boolBinding(let id, _), .stringBinding(let id, _), .intBinding(let id, _), .doubleBinding(let id, _),
+                 .optionalIntBinding(let id, _), .optionalDoubleBinding(let id, _): id
             default: -1
             }
         }
@@ -204,7 +205,7 @@ extension ViewArgument {
 
     var isNumberBinding: Bool {
         switch self {
-        case .intBinding, .doubleBinding: true
+        case .intBinding, .doubleBinding, .optionalIntBinding, .optionalDoubleBinding: true
         default: false
         }
     }

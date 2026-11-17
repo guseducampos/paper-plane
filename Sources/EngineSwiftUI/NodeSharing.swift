@@ -83,6 +83,8 @@ extension ViewNode {
             case .stringBinding(id, let value)?: return .string(value)
             case .intBinding(id, let value)?: return .int(value)
             case .doubleBinding(id, let value)?: return .double(value)
+            case .optionalIntBinding(id, let value)?: return .optionalIntBinding(id, value)
+            case .optionalDoubleBinding(id, let value)?: return .optionalDoubleBinding(id, value)
             case .view(let child)?:
                 if let value = child.boundValue(id) { return value }
             case .views(let children)?:

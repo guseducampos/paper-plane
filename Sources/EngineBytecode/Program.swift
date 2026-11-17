@@ -118,6 +118,8 @@ public enum ViewArgumentKind: Sendable, Hashable {
     case doubleBinding
     case date
     case dateBinding
+    case optionalIntBinding
+    case optionalDoubleBinding
 }
 
 public let conditionalViewAPI = -3

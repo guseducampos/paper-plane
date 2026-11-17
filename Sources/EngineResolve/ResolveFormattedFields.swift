@@ -4,9 +4,17 @@ import SwiftSyntax
 
 let formattedFieldAPI = -39
 
-private let formattedFieldAlternative = "write TextField(\"Amount\", value: $amount, format: .number) with an Int or Double binding"
+private let formattedFieldAlternative = "write TextField(\"Amount\", value: $amount, format: .number) with an Int, Double, Int? or Double? binding"
 
 extension Resolver {
+    private func isFormattedFieldValue(_ type: TypeRef) -> Bool {
+        switch solver.shallow(type) {
+        case .int, .double: true
+        case .optional(let wrapped): [.int, .double].contains(solver.shallow(wrapped))
+        default: false
+        }
+    }
+
     func isFormattedTextField(_ call: FunctionCallExprSyntax) -> Bool {
         call.arguments.contains { $0.label?.text == "format" }
     }
@@ -27,7 +35,7 @@ extension Resolver {
         return try controlWithComputedBinding(call, at: at) {
             let binding = try expression(arguments[1].expression)
             let bound = solver.shallow(binding.type)
-            guard case .stateBox(let value) = bound, [.int, .double].contains(solver.shallow(value)) else {
+            guard case .stateBox(let value) = bound, isFormattedFieldValue(value) else {
                 if solver.isPoisoned(bound) { throw ResolveAbort() }
                 throw failure(
                     .unsupportedType,

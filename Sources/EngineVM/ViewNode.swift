@@ -12,6 +12,8 @@ public enum ViewArgument: Sendable, Equatable {
     case stringBinding(Int, String)
     case intBinding(Int, Int)
     case doubleBinding(Int, Double)
+    case optionalIntBinding(Int, Int?)
+    case optionalDoubleBinding(Int, Double?)
 
     public static func == (lhs: ViewArgument, rhs: ViewArgument) -> Bool {
         switch lhs {
@@ -48,6 +50,12 @@ public enum ViewArgument: Sendable, Equatable {
         case .doubleBinding(let leftID, let left):
             guard case .doubleBinding(let rightID, let right) = rhs else { return false }
             return leftID == rightID && left.bitPattern == right.bitPattern
+        case .optionalIntBinding(let leftID, let left):
+            guard case .optionalIntBinding(let rightID, let right) = rhs else { return false }
+            return leftID == rightID && left == right
+        case .optionalDoubleBinding(let leftID, let left):
+            guard case .optionalDoubleBinding(let rightID, let right) = rhs else { return false }
+            return leftID == rightID && left?.bitPattern == right?.bitPattern
         }
     }
 
@@ -114,6 +122,16 @@ public struct ViewNode: Sendable, Equatable {
 
     public func intBinding(_ index: Int) -> (id: Int, value: Int)? {
         if case .intBinding(let id, let value)? = argument(index) { return (id, value) }
+        return nil
+    }
+
+    public func optionalIntBinding(_ index: Int) -> (id: Int, value: Int?)? {
+        if case .optionalIntBinding(let id, let value)? = argument(index) { return (id, value) }
+        return nil
+    }
+
+    public func optionalDoubleBinding(_ index: Int) -> (id: Int, value: Double?)? {
+        if case .optionalDoubleBinding(let id, let value)? = argument(index) { return (id, value) }
         return nil
     }
 

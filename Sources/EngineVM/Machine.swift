@@ -522,7 +522,7 @@ public final class Machine {
 
     private func isRefViewArgument(_ kind: ViewArgumentKind?) -> Bool {
         kind == .string || kind == .view || kind == .views || kind == .action || kind == .boolBinding || kind == .stringBinding
-            || kind == .intBinding || kind == .doubleBinding || kind == .dateBinding
+            || kind == .intBinding || kind == .doubleBinding || kind == .dateBinding || kind == .optionalIntBinding || kind == .optionalDoubleBinding
     }
 
     private func viewArgument(_ kind: ViewArgumentKind, raw value: Int) -> ViewArgument {
@@ -535,6 +535,7 @@ public final class Machine {
 
     private func isBindingViewArgument(_ kind: ViewArgumentKind) -> Bool {
         kind == .boolBinding || kind == .stringBinding || kind == .intBinding || kind == .doubleBinding || kind == .dateBinding
+            || kind == .optionalIntBinding || kind == .optionalDoubleBinding
     }
 
     private func bindingPlace(_ position: Int) -> UInt64 {
@@ -549,10 +550,13 @@ public final class Machine {
         case .found(let found): leaf = found
         case .failed(let reason): return viewTreeFailure(reason)
         }
-        guard leaf.fits(raw: kind == .stringBinding ? 0 : 1, refs: kind == .stringBinding ? 1 : 0) else {
+        guard leaf.fits(raw: rawSlots(ofBinding: kind), refs: kind == .stringBinding ? 1 : 0) else {
             return viewTreeFailure(.invalidViewArgument)
         }
         let id = bindingID(target, kind: kind, place: place)
+        if kind == .optionalIntBinding || kind == .optionalDoubleBinding {
+            return optionalNumberArgument(leaf, kind: kind, id: id)
+        }
         if kind == .stringBinding {
             guard let refs = leaf.refs, refs.pointee?.pointee.kind == .string else { return viewTreeFailure(.invalidViewArgument) }
             return .stringBinding(id, stringValue(refs.pointee))
@@ -573,6 +577,27 @@ public final class Machine {
             guard abs(number) <= maximumViewNumber else { return viewTreeFailure(.invalidViewArgument) }
             return .doubleBinding(id, number)
         }
+    }
+
+    private func rawSlots(ofBinding kind: ViewArgumentKind) -> Int {
+        switch kind {
+        case .stringBinding: 0
+        case .optionalIntBinding, .optionalDoubleBinding: 2
+        default: 1
+        }
+    }
+
+    @inline(never)
+    private func optionalNumberArgument(_ leaf: BindingLeaf, kind: ViewArgumentKind, id: Int) -> ViewArgument? {
+        guard let raw = leaf.raw else { return viewTreeFailure(.invalidViewArgument) }
+        let isPresent = raw[0] != 0
+        if kind == .optionalIntBinding {
+            guard !isPresent || Double(raw[1]).magnitude <= maximumViewNumber else { return viewTreeFailure(.invalidViewArgument) }
+            return .optionalIntBinding(id, isPresent ? raw[1] : nil)
+        }
+        let number = Double(bitPattern: UInt64(bitPattern: Int64(raw[1])))
+        guard !isPresent || abs(number) <= maximumViewNumber else { return viewTreeFailure(.invalidViewArgument) }
+        return .optionalDoubleBinding(id, isPresent ? number : nil)
     }
 
     private func setViewTreeProblem(_ reason: TrapReason) {

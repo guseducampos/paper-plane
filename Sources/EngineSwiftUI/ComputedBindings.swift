@@ -27,7 +27,8 @@ extension RenderContext {
 extension ViewArgument {
     var bindingID: Int? {
         switch self {
-        case .boolBinding(let id, _), .stringBinding(let id, _), .intBinding(let id, _), .doubleBinding(let id, _): id
+        case .boolBinding(let id, _), .stringBinding(let id, _), .intBinding(let id, _), .doubleBinding(let id, _),
+             .optionalIntBinding(let id, _), .optionalDoubleBinding(let id, _): id
         default: nil
         }
     }

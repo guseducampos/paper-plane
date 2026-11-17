@@ -451,6 +451,8 @@ extension FunctionEmitter {
         case .stateBox(let value) where resolved(value) == .int: .intBinding
         case .stateBox(let value) where resolved(value) == .double: .doubleBinding
         case .stateBox(let value) where resolved(value) == .date: .dateBinding
+        case .stateBox(let value) where resolved(value) == .optional(.int): .optionalIntBinding
+        case .stateBox(let value) where resolved(value) == .optional(.double): .optionalDoubleBinding
         default: .view
         }
     }
