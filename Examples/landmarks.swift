@@ -1,14 +1,13 @@
 import SwiftUI
 
-enum Category: String, CaseIterable, Identifiable {
-    case lakes = "Lakes"
-    case rivers = "Rivers"
-    case mountains = "Mountains"
-
-    var id: String { rawValue }
-}
-
 struct Landmark: Identifiable, Hashable {
+    enum Category: String, CaseIterable, Identifiable {
+        case lakes = "Lakes"
+        case rivers = "Rivers"
+        case mountains = "Mountains"
+        var id: String { rawValue }
+    }
+
     let id: Int
     let name: String
     let park: String
@@ -16,23 +15,31 @@ struct Landmark: Identifiable, Hashable {
     let description: String
     let category: Category
     var isFavorite: Bool
+    let isFeatured: Bool
     let color: Color
     let symbol: String
+}
 
-    static let samples: [Landmark] = [
-        Landmark(id: 1001, name: "Turtle Rock", park: "Joshua Tree National Park", state: "California", description: "A granite formation shaped by wind and time, popular at sunset.", category: .mountains, isFavorite: true, color: .orange, symbol: "mountain.2.fill"),
-        Landmark(id: 1002, name: "Silver Salmon Creek", park: "Lake Clark National Park", state: "Alaska", description: "A coastal creek where bears fish for salmon in late summer.", category: .rivers, isFavorite: false, color: .teal, symbol: "water.waves"),
-        Landmark(id: 1003, name: "Chilkoot Trail", park: "Klondike Gold Rush", state: "Alaska", description: "A historic route over the mountains used during the gold rush.", category: .mountains, isFavorite: true, color: .brown, symbol: "figure.hiking"),
-        Landmark(id: 1004, name: "St. Mary Lake", park: "Glacier National Park", state: "Montana", description: "A long glacial lake framed by steep peaks.", category: .lakes, isFavorite: false, color: .blue, symbol: "drop.fill"),
-        Landmark(id: 1005, name: "Twin Lake", park: "Lake Clark National Park", state: "Alaska", description: "Two connected lakes with clear water and quiet camps.", category: .lakes, isFavorite: false, color: .cyan, symbol: "drop.halffull"),
-        Landmark(id: 1006, name: "Lake McDonald", park: "Glacier National Park", state: "Montana", description: "Known for its colorful stones under very clear water.", category: .lakes, isFavorite: true, color: .indigo, symbol: "sparkles"),
-        Landmark(id: 1007, name: "Charley Rivers", park: "Yukon-Charley Rivers", state: "Alaska", description: "A wild river reached mostly by small plane or boat.", category: .rivers, isFavorite: false, color: .green, symbol: "leaf.fill"),
+@Observable
+final class ModelData {
+    var landmarks: [Landmark] = [
+        Landmark(id: 1001, name: "Turtle Rock", park: "Joshua Tree National Park", state: "California", description: "A granite formation shaped by wind and time, popular at sunset.", category: .mountains, isFavorite: true, isFeatured: true, color: .orange, symbol: "mountain.2.fill"),
+        Landmark(id: 1002, name: "Silver Salmon Creek", park: "Lake Clark National Park", state: "Alaska", description: "A coastal creek where bears fish for salmon in late summer.", category: .rivers, isFavorite: false, isFeatured: false, color: .teal, symbol: "water.waves"),
+        Landmark(id: 1003, name: "Chilkoot Trail", park: "Klondike Gold Rush", state: "Alaska", description: "A historic route over the mountains used during the gold rush.", category: .mountains, isFavorite: true, isFeatured: false, color: .brown, symbol: "figure.hiking"),
+        Landmark(id: 1004, name: "St. Mary Lake", park: "Glacier National Park", state: "Montana", description: "A long glacial lake framed by steep peaks.", category: .lakes, isFavorite: false, isFeatured: true, color: .blue, symbol: "drop.fill"),
+        Landmark(id: 1005, name: "Twin Lake", park: "Lake Clark National Park", state: "Alaska", description: "Two connected lakes with clear water and quiet camps.", category: .lakes, isFavorite: false, isFeatured: false, color: .cyan, symbol: "drop.halffull"),
+        Landmark(id: 1006, name: "Lake McDonald", park: "Glacier National Park", state: "Montana", description: "Known for its colorful stones under very clear water.", category: .lakes, isFavorite: true, isFeatured: false, color: .indigo, symbol: "sparkles"),
+        Landmark(id: 1007, name: "Charley Rivers", park: "Yukon-Charley Rivers", state: "Alaska", description: "A wild river reached mostly by small plane or boat.", category: .rivers, isFavorite: false, isFeatured: false, color: .green, symbol: "leaf.fill"),
     ]
+
+    var categories: [String: [Landmark]] {
+        Dictionary(grouping: landmarks, by: { $0.category.rawValue })
+    }
 }
 
 struct LandmarkBadge: View {
     let landmark: Landmark
-    var size: Double = 50
+    var size: CGFloat = 50
 
     var body: some View {
         RoundedRectangle(cornerRadius: size * 0.2)
@@ -81,9 +88,15 @@ struct LandmarkRow: View {
 }
 
 struct LandmarkDetail: View {
-    @Binding var landmark: Landmark
+    @Environment(ModelData.self) var modelData
+    let landmark: Landmark
+
+    var landmarkIndex: Int {
+        modelData.landmarks.firstIndex(where: { $0.id == landmark.id })!
+    }
 
     var body: some View {
+        @Bindable var modelData = modelData
         ScrollView {
             LandmarkBadge(landmark: landmark, size: 160)
                 .shadow(radius: 8)
@@ -91,7 +104,7 @@ struct LandmarkDetail: View {
             VStack(alignment: .leading) {
                 HStack {
                     Text(landmark.name).font(.title)
-                    FavoriteButton(isSet: $landmark.isFavorite)
+                    FavoriteButton(isSet: $modelData.landmarks[landmarkIndex].isFavorite)
                 }
                 HStack {
                     Text(landmark.park)
@@ -111,69 +124,68 @@ struct LandmarkDetail: View {
 }
 
 struct LandmarkList: View {
-    @Binding var landmarks: [Landmark]
+    @Environment(ModelData.self) var modelData
     @State private var showFavoritesOnly = false
 
+    var filteredLandmarks: [Landmark] {
+        modelData.landmarks.filter { !showFavoritesOnly || $0.isFavorite }
+    }
+
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 4) {
-                    Toggle("Favorites only", isOn: $showFavoritesOnly)
-                        .padding(.bottom, 8)
-                    ForEach($landmarks) { $landmark in
-                        if !showFavoritesOnly || landmark.isFavorite {
-                            NavigationLink {
-                                LandmarkDetail(landmark: $landmark)
-                            } label: {
-                                LandmarkRow(landmark: landmark)
-                            }
-                            .buttonStyle(.plain)
-                            Divider()
-                        }
+        NavigationSplitView {
+            List {
+                Toggle(isOn: $showFavoritesOnly) {
+                    Text("Favorites only")
+                }
+                ForEach(filteredLandmarks) { landmark in
+                    NavigationLink {
+                        LandmarkDetail(landmark: landmark)
+                    } label: {
+                        LandmarkRow(landmark: landmark)
                     }
                 }
-                .padding()
             }
+            .animation(.default, value: filteredLandmarks)
             .navigationTitle("Landmarks")
+        } detail: {
+            Text("Select a Landmark")
         }
     }
 }
 
 struct CategoryRow: View {
-    let category: Category
+    let name: String
     let items: [Landmark]
 
     var body: some View {
         VStack(alignment: .leading) {
-            Text(category.rawValue).font(.headline).padding(.leading, 15).padding(.top, 5)
+            Text(name).font(.headline).padding(.leading, 15).padding(.top, 5)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(items) { landmark in
                         VStack(alignment: .leading) {
-                            LandmarkBadge(landmark: landmark, size: 110)
+                            LandmarkBadge(landmark: landmark, size: 120)
                             Text(landmark.name).font(.caption)
                         }
                         .padding(.leading, 15)
                     }
                 }
             }
-            .frame(height: 150)
+            .frame(height: 160)
         }
     }
 }
 
 struct CategoryHome: View {
-    let landmarks: [Landmark]
+    @Environment(ModelData.self) var modelData
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    let grouped = Dictionary(grouping: landmarks, by: \.category)
-                    ForEach(Category.allCases) { category in
-                        CategoryRow(category: category, items: grouped[category] ?? [])
-                    }
+            List {
+                ForEach(modelData.categories.keys.sorted(), id: \.self) { key in
+                    CategoryRow(name: key, items: modelData.categories[key]!)
                 }
+                .listRowInsets(EdgeInsets())
             }
             .navigationTitle("Featured")
         }
@@ -181,17 +193,23 @@ struct CategoryHome: View {
 }
 
 struct ContentView: View {
-    @State private var landmarks = Landmark.samples
+    @State private var modelData = ModelData()
+    @State private var selection: Tab = .featured
+
+    enum Tab {
+        case featured
+        case list
+    }
 
     var body: some View {
-        TabView {
-            Tab("List", systemImage: "list.bullet") {
-                LandmarkList(landmarks: $landmarks)
-            }
-            Tab("Featured", systemImage: "star") {
-                CategoryHome(landmarks: landmarks)
-            }
+        TabView(selection: $selection) {
+            CategoryHome()
+                .tabItem { Label("Featured", systemImage: "star") }
+                .tag(Tab.featured)
+            LandmarkList()
+                .tabItem { Label("List", systemImage: "list.bullet") }
+                .tag(Tab.list)
         }
-        .frame(minWidth: 560, minHeight: 640)
+        .environment(modelData)
     }
 }

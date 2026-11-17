@@ -125,6 +125,25 @@ private func action(labeled label: String, in root: ViewNode) -> Int? {
     return found
 }
 
+private func innermostAction(around label: String, in root: ViewNode) -> Int? {
+    var found: Int?
+    func visit(_ node: ViewNode) {
+        guard texts(in: node).contains(label) else { return }
+        for argument in node.arguments {
+            if case .action(let id)? = argument { found = id }
+        }
+        for argument in node.arguments {
+            switch argument {
+            case .view(let child)?: visit(child)
+            case .views(let children)?: children.forEach(visit)
+            default: continue
+            }
+        }
+    }
+    visit(root)
+    return found
+}
+
 private func layers(in root: ViewNode) -> [ViewNode] {
     nodes(withAPI: presentationLayerAPI, in: root)
 }
@@ -691,6 +710,28 @@ struct SplitViewSessionTests {
         #expect(links.count == 1)
         #expect(links.first?.bool(2) == false)
         #expect(nodes(withAPI: tagAPI, in: node).count == 1)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func theLandmarksDraftShowsAChosenLandmarkAndTogglesItsFavorite() async throws {
+        let draft = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "Examples/first-drafts/landmarks.swift")
+        let source = try String(contentsOf: draft, encoding: .utf8)
+            .replacingOccurrences(of: "@State private var selection: Tab = .featured", with: "@State private var selection: Tab = .list")
+            .replacingOccurrences(of: "import SwiftUI\n", with: "")
+        let session = try #require(selectionSession(source))
+        var node = try #require(rendered(session.outcome))
+        #expect(texts(in: node).contains("Select a Landmark"))
+        var rows = nodes(withAPI: tagAPI, in: node).filter { texts(in: $0).contains("Silver Salmon Creek") }
+        let row = try #require(rows.last)
+        node = try #require(rendered(await session.handle([.action(row.action(3))])))
+        #expect(!texts(in: node).contains("Select a Landmark"))
+        #expect(texts(in: node).joined().contains("About Silver Salmon Creek"))
+        let favorite = try #require(innermostAction(around: "Toggle Favorite", in: node))
+        node = try #require(rendered(await session.handle([.action(favorite)])))
+        rows = nodes(withAPI: tagAPI, in: node).filter { texts(in: $0).contains("Silver Salmon Creek") }
+        #expect(rows.last?.bool(2) == true)
+        #expect(texts(in: node).joined().contains("About Silver Salmon Creek"))
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
