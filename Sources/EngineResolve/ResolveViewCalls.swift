@@ -223,10 +223,10 @@ extension Resolver {
             return (try searchable(receiver: base.expression, call: call, at: at), nil)
         }
         if name == "toolbar" {
-            return (try toolbar(receiver: base.expression, call: call, at: at), nil)
+            return (try withinLazyContent { try toolbar(receiver: base.expression, call: call, at: at) }, nil)
         }
         if name == "navigationDestination" {
-            return (try navigationDestination(receiver: base.expression, call: call, at: at), nil)
+            return (try withinLazyContent { try navigationDestination(receiver: base.expression, call: call, at: at) }, nil)
         }
         if name == "navigationTitle" || name == "navigationSubtitle" {
             return (try navigationTitle(receiver: base.expression, call: call, name: name, at: at), nil)
@@ -268,8 +268,10 @@ extension Resolver {
         let textCandidates = ownType.map { type in importedAPIs("\(type).\(name)").filter { $0.isText || $0.isImage } } ?? []
         let viewCandidates = name == "transition" ? importedAPIs("View.transition").filter(\.isCallable) : importedAPIs("View.\(name)")
         if presentationModifierNames.contains(name), !isOwnMember {
-            return (try presentationWithComputedBinding(call, at: at) {
-                try presentationModifier(receiver: base.expression, call: call, name: name, at: at)
+            return (try withinLazyContent {
+                try presentationWithComputedBinding(call, at: at) {
+                    try presentationModifier(receiver: base.expression, call: call, name: name, at: at)
+                }
             }, nil)
         }
         if name == "task", !isOwnMember {

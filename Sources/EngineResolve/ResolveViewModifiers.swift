@@ -14,7 +14,17 @@ extension Resolver {
         return readReceivedView(variable, at: position(of: syntax))
     }
 
+    func withinLazyContent<Result>(_ resolve: () throws -> Result) rethrows -> Result {
+        lazyContentDepth += 1
+        defer { lazyContentDepth -= 1 }
+        return try resolve()
+    }
+
     func readReceivedView(_ variable: Variable, at: Int32) -> Expr {
+        if lazyContentDepth > 0 {
+            let owner = receivedViewVariables.first { $0.variable === variable }?.owner ?? variable.name
+            report(.unsupportedSyntax, at: at, item: "\(owner) inside a sheet, popover, alert, dialog, toolbar or navigation destination, which SwiftUI builds afresh each time it appears", alternative: "present a child view struct there instead, as in .sheet(isPresented: $isPresented) { Detail() }")
+        }
         let previous = receivedViewReads[ObjectIdentifier(variable)]
         receivedViewReads[ObjectIdentifier(variable)] = ((previous?.count ?? 0) + 1, previous?.position ?? at, (previous?.isInBranch ?? false) || viewBranchDepth > 0)
         return Expr(.variable(variable), type: .view, position: at)

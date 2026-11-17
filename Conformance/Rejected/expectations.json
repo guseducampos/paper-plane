@@ -6874,5 +6874,23 @@
     "code": "unsupportedSyntax",
     "line": 19,
     "swiftcAccepts": true
+  },
+  {
+    "file": "view-modifier-content-inside-a-sheet.swift",
+    "code": "unsupportedSyntax",
+    "line": 17,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-extension-self-inside-a-popover.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-modifier-content-inside-a-toolbar.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
   }
 ]
