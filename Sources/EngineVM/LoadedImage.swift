@@ -38,7 +38,8 @@ public func decodedProgramImage(_ data: Data, budget: DecodedImageBudget? = nil)
           let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int,
           width > 0, height > 0, width <= maximumLoadedImageSide, height <= maximumLoadedImageSide,
           width * height <= maximumLoadedImagePixels else { return nil }
-    let held = budget?.charge(width * height * decodedImageBytesPerPixel)
+    let bytesPerPixel = decodedBytesPerPixel(depth: properties[kCGImagePropertyDepth] as? Int)
+    let held = budget?.charge(width * height * bytesPerPixel)
     if budget != nil, held == nil { return nil }
     let options: [CFString: Any] = [
         kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -46,7 +47,14 @@ public func decodedProgramImage(_ data: Data, budget: DecodedImageBudget? = nil)
         kCGImageSourceShouldCacheImmediately: true,
         kCGImageSourceThumbnailMaxPixelSize: max(width, height),
     ]
-    return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { LoadedImage(image: $0, charge: held) }
+    guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+          image.bitsPerPixel <= bytesPerPixel * 8 else { return nil }
+    return LoadedImage(image: image, charge: held)
+}
+
+private func decodedBytesPerPixel(depth: Int?) -> Int {
+    guard let depth, depth > 8 else { return decodedImageBytesPerPixel }
+    return decodedImageBytesPerPixel * 2
 }
 
 public final class DecodedImageBudget: @unchecked Sendable {

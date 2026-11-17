@@ -6,10 +6,10 @@ import ImageIO
 import Testing
 import UniformTypeIdentifiers
 
-private func pngData(width: Int, height: Int) -> Data {
+private func pngData(width: Int, height: Int, bitsPerComponent: Int = 8, space: CGColorSpace = CGColorSpaceCreateDeviceRGB()) -> Data {
     let context = CGContext(
-        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        data: nil, width: width, height: height, bitsPerComponent: bitsPerComponent, bytesPerRow: 0,
+        space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
     )
     context?.setFillColor(CGColor(red: 0.9, green: 0.2, blue: 0.1, alpha: 1))
     context?.fill(CGRect(x: 0, y: 0, width: width, height: height))
@@ -123,4 +123,16 @@ struct ImageLoadingTests {
         _ = harness.session.close()
     }
 }
+}
+
+@Test(arguments: [8, 16])
+func aDecodedImageIsChargedAtLeastWhatItHolds(bitsPerComponent: Int) throws {
+    let space = CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
+    let png = pngData(width: 300, height: 200, bitsPerComponent: bitsPerComponent, space: space)
+    try #require(!png.isEmpty)
+    let budget = DecodedImageBudget(limit: 10_000_000)
+    let loaded = try #require(decodedProgramImage(png, budget: budget))
+    let held = loaded.image.bitsPerPixel / 8 * loaded.image.width * loaded.image.height
+    #expect(loaded.image.bitsPerComponent == bitsPerComponent || bitsPerComponent == 8, "decoded at \(loaded.image.bitsPerComponent) bits")
+    #expect(budget.usedBytes >= held, "charged \(budget.usedBytes), holds \(held) at \(loaded.image.bitsPerPixel) bits per pixel")
 }
