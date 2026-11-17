@@ -422,6 +422,10 @@ extension Resolver {
         if let optional = syntax.as(OptionalChainingExprSyntax.self) {
             return .optional(try typeOfTypeExpression(optional.expression))
         }
+        if let specialization = syntax.as(GenericSpecializationExprSyntax.self), let name = specialization.expression.as(DeclReferenceExprSyntax.self)?.baseName.text,
+           genericDeclarations[name] != nil {
+            return try specializedType(name, specialization.genericArgumentClause, at: position(of: syntax))
+        }
         if let typeExpression = syntax.as(TypeExprSyntax.self) {
             return try resolveType(typeExpression.type)
         }

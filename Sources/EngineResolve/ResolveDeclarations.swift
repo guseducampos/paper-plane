@@ -10,7 +10,9 @@ extension Resolver {
         }
         var declaredTypes: Set<String> = []
         collectTypeNames(declarations, into: &declaredTypes)
+        declaredTypeNames = declaredTypes
         declareNominalNames(declarations, outer: nil, declaredTypes: declaredTypes)
+        specializeGenericTypeUses(tree)
         resolveNominalShapes()
         shareClassStorage()
         rejectInfiniteLayouts()
@@ -46,63 +48,70 @@ extension Resolver {
 
     private func declareNominalNames(_ declarations: [DeclSyntax], outer: TypeRef?, declaredTypes: Set<String>) {
         for declaration in declarations {
-            var declared: TypeRef?
-            if let node = declaration.as(StructDeclSyntax.self) {
-                let name = node.name.text
-                let conformances = declaredConformances(node.inheritanceClause, declaredTypes: declaredTypes, isEnum: false)
-                let conformsToView = conformances.view
-                let conformsToIdentifiable = conformances.identifiable
-                rejectUnsupportedModifiers(node.modifiers, allowing: [])
-                rejectNominalFeatures(node.genericParameterClause, node.genericWhereClause, node.attributes, position(of: node))
-                reportUnsupportedConformances(conformances, at: position(of: node))
-                rejectDuplicateType(name, in: outer, at: position(of: node))
-                let structure = StructDecl(name: qualifiedTypeName(name, in: outer))
-                declared = .structure(structure)
-                allStructs.append(structure)
-                if conformsToView {
-                    viewStructs[ObjectIdentifier(structure)] = position(of: node)
-                }
-                if conformances.viewModifier {
-                    viewModifierStructs[ObjectIdentifier(structure)] = position(of: node)
-                }
-                if let style = conformances.style {
-                    customStyleStructs[ObjectIdentifier(structure)] = style
-                    customStylePositions[ObjectIdentifier(structure)] = position(of: node)
-                }
-                if conformsToIdentifiable {
-                    identifiableStructs[ObjectIdentifier(structure)] = position(of: node)
-                    identifiableAccess[ObjectIdentifier(structure)] = topLevelAccessRank(node.modifiers)
-                }
-                members[ObjectIdentifier(structure)] = NominalMembers()
-                registerStructConformances(conformances, of: structure, at: position(of: node))
-            } else if let node = declaration.as(ClassDeclSyntax.self), outer == nil {
-                let structure = declareClass(node, declaredTypes: declaredTypes)
-                rejectDuplicateType(node.name.text, in: outer, at: position(of: node))
-                declared = .structure(structure)
-                allStructs.append(structure)
-                members[ObjectIdentifier(structure)] = NominalMembers()
-            } else if let node = declaration.as(EnumDeclSyntax.self) {
-                let name = node.name.text
-                let conformances = declaredConformances(node.inheritanceClause, declaredTypes: declaredTypes, isEnum: true)
-                rejectUnsupportedModifiers(node.modifiers, allowing: [])
-                rejectNominalFeatures(node.genericParameterClause, node.genericWhereClause, node.attributes, position(of: node))
-                reportUnsupportedConformances(conformances, at: position(of: node))
-                rejectDuplicateType(name, in: outer, at: position(of: node))
-                let enumeration = EnumDecl(name: qualifiedTypeName(name, in: outer))
-                declared = .enumeration(enumeration)
-                allEnums.append(enumeration)
-                members[ObjectIdentifier(enumeration)] = NominalMembers()
-                registerEnumConformances(conformances, of: enumeration, modifiers: node.modifiers, at: position(of: node))
+            if outer == nil, recordGenericTypeDeclaration(declaration) {
+                continue
             }
-            guard let declared, let identity = nominalIdentity(declared), let block = memberBlock(of: declaration) else { continue }
             let simpleName = declaration.as(StructDeclSyntax.self)?.name.text ?? declaration.as(EnumDeclSyntax.self)?.name.text
                 ?? declaration.as(ClassDeclSyntax.self)?.name.text ?? ""
-            register(declared, named: simpleName, in: outer, private: declaration.asProtocol(WithModifiersSyntax.self).map { hasModifier("private", $0.modifiers) } == true)
-            nominalDeclarations[identity] = declaration
-            nominalTypesBySyntax[declaration.id] = declared
-            nominals.append(NominalSyntax(node: declaration, type: declared, name: simpleName))
-            declareNominalNames(nestedTypeDeclarations(in: block), outer: declared, declaredTypes: declaredTypes)
+            declareNominal(declaration, named: simpleName, outer: outer, declaredTypes: declaredTypes, generics: true)
         }
+    }
+
+    @discardableResult
+    func declareNominal(_ declaration: DeclSyntax, named simpleName: String, outer: TypeRef?, declaredTypes: Set<String>, generics checksGenerics: Bool) -> TypeRef? {
+        var declared: TypeRef?
+        if let node = declaration.as(StructDeclSyntax.self) {
+            let conformances = declaredConformances(node.inheritanceClause, declaredTypes: declaredTypes, isEnum: false)
+            let conformsToView = conformances.view
+            let conformsToIdentifiable = conformances.identifiable
+            rejectUnsupportedModifiers(node.modifiers, allowing: [])
+            rejectNominalFeatures(checksGenerics ? node.genericParameterClause : nil, node.genericWhereClause, node.attributes, position(of: node))
+            reportUnsupportedConformances(conformances, at: position(of: node))
+            rejectDuplicateType(simpleName, in: outer, at: position(of: node))
+            let structure = StructDecl(name: qualifiedTypeName(simpleName, in: outer))
+            declared = .structure(structure)
+            allStructs.append(structure)
+            if conformsToView {
+                viewStructs[ObjectIdentifier(structure)] = position(of: node)
+            }
+            if conformances.viewModifier {
+                viewModifierStructs[ObjectIdentifier(structure)] = position(of: node)
+            }
+            if let style = conformances.style {
+                customStyleStructs[ObjectIdentifier(structure)] = style
+                customStylePositions[ObjectIdentifier(structure)] = position(of: node)
+            }
+            if conformsToIdentifiable {
+                identifiableStructs[ObjectIdentifier(structure)] = position(of: node)
+                identifiableAccess[ObjectIdentifier(structure)] = topLevelAccessRank(node.modifiers)
+            }
+            members[ObjectIdentifier(structure)] = NominalMembers()
+            registerStructConformances(conformances, of: structure, at: position(of: node))
+        } else if let node = declaration.as(ClassDeclSyntax.self), outer == nil {
+            let structure = declareClass(node, declaredTypes: declaredTypes)
+            rejectDuplicateType(node.name.text, in: outer, at: position(of: node))
+            declared = .structure(structure)
+            allStructs.append(structure)
+            members[ObjectIdentifier(structure)] = NominalMembers()
+        } else if let node = declaration.as(EnumDeclSyntax.self) {
+            let conformances = declaredConformances(node.inheritanceClause, declaredTypes: declaredTypes, isEnum: true)
+            rejectUnsupportedModifiers(node.modifiers, allowing: [])
+            rejectNominalFeatures(checksGenerics ? node.genericParameterClause : nil, node.genericWhereClause, node.attributes, position(of: node))
+            reportUnsupportedConformances(conformances, at: position(of: node))
+            rejectDuplicateType(simpleName, in: outer, at: position(of: node))
+            let enumeration = EnumDecl(name: qualifiedTypeName(simpleName, in: outer))
+            declared = .enumeration(enumeration)
+            allEnums.append(enumeration)
+            members[ObjectIdentifier(enumeration)] = NominalMembers()
+            registerEnumConformances(conformances, of: enumeration, modifiers: node.modifiers, at: position(of: node))
+        }
+        guard let declared, let identity = nominalIdentity(declared), let block = memberBlock(of: declaration) else { return nil }
+        register(declared, named: simpleName, in: outer, private: declaration.asProtocol(WithModifiersSyntax.self).map { hasModifier("private", $0.modifiers) } == true)
+        nominalDeclarations[identity] = declaration
+        nominalTypesBySyntax[declaration.id] = declared
+        nominals.append(NominalSyntax(node: declaration, type: declared, name: simpleName))
+        declareNominalNames(nestedTypeDeclarations(in: block), outer: declared, declaredTypes: declaredTypes)
+        return declared
     }
 
     private func qualifiedTypeName(_ name: String, in outer: TypeRef?) -> String {
@@ -405,6 +414,10 @@ extension Resolver {
                 declareFunction(node, owner: nil)
             } else if let node = declaration.as(ExtensionDeclSyntax.self) {
                 declareExtension(node)
+            } else if let specializations = specializationsBySyntax[declaration.id] {
+                for type in specializations {
+                    declareNominalMembers(declaration, as: type)
+                }
             } else {
                 declareNominalMembers(declaration)
             }
@@ -412,7 +425,12 @@ extension Resolver {
     }
 
     private func declareNominalMembers(_ declaration: DeclSyntax) {
-        guard let type = nominalTypesBySyntax[declaration.id], let block = memberBlock(of: declaration) else { return }
+        guard let type = nominalTypesBySyntax[declaration.id] else { return }
+        declareNominalMembers(declaration, as: type)
+    }
+
+    private func declareNominalMembers(_ declaration: DeclSyntax, as type: TypeRef) {
+        guard let block = memberBlock(of: declaration) else { return }
         withDeclarationContext(type) {
             declareMembers(block, owner: type)
             if case .structure(let structure) = type, structure.isClass {
@@ -449,6 +467,10 @@ extension Resolver {
             return
         }
         let name = extended.name.text
+        if genericDeclarations[name] != nil {
+            report(.unsupportedSyntax, at: at, item: "extension of the generic type \(name)", alternative: "declare the members inside \(name) itself")
+            return
+        }
         if name == "View", importsSwiftUI, structs[name] == nil {
             declareViewExtension(node)
             return

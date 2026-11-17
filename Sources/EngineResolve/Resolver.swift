@@ -139,6 +139,14 @@ final class Resolver {
     var privateNestedTypes: Set<ObjectIdentifier> = []
     var nominalDeclarations: [ObjectIdentifier: DeclSyntax] = [:]
     var nominalTypesBySyntax: [SyntaxIdentifier: TypeRef] = [:]
+    var declaredTypeNames: Set<String> = []
+    var genericDeclarations: [String: DeclSyntax] = [:]
+    var specializationsByKey: [String: TypeRef] = [:]
+    var specializationsBySyntax: [SyntaxIdentifier: [TypeRef]] = [:]
+    var specializationParameters: [ObjectIdentifier: [String: TypeRef]] = [:]
+    var acceptsNewSpecializations = false
+    var specializationDepth = 0
+    var specializationLimitReached = false
     var shapedNominals: Set<ObjectIdentifier> = []
     var declarationContext: TypeRef?
     var members: [ObjectIdentifier: NominalMembers] = [:]

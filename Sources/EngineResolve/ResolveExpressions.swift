@@ -367,6 +367,9 @@ extension Resolver {
         if structNamed(name) != nil || enumNamed(name) != nil {
             throw failure(.unsupportedSyntax, at: at, item: "type name \(name) used as a value")
         }
+        if genericDeclarations[name] != nil {
+            throw missingTypeArguments(name, at: at)
+        }
         throw failure(.unknownName, at: at, item: name, alternative: importsSwiftUI ? pendingNameAlternatives[name] : nil)
     }
 

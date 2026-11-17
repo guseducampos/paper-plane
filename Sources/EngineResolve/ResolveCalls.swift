@@ -54,6 +54,10 @@ extension Resolver {
 
     private func specializedCall(_ node: GenericSpecializationExprSyntax, _ callArguments: CallArguments, expected: TypeRef?, at: Int32) throws -> Expr {
         let name = text(of: node.expression)
+        if genericDeclarations[name] != nil {
+            let specialized = try specializedType(name, node.genericArgumentClause, at: at)
+            return try namedCall(typeName(of: specialized), callArguments, expected: expected, at: at)
+        }
         let types = try node.genericArgumentClause.arguments.map { argument -> TypeRef in
             guard case .type(let type) = argument.argument else {
                 throw failure(.unsupportedType, at: at, item: "generic argument \(text(of: argument))")
@@ -82,6 +86,12 @@ extension Resolver {
     }
 
     private func namedCall(_ name: String, _ callArguments: CallArguments, expected: TypeRef?, at: Int32) throws -> Expr {
+        if genericDeclarations[name] != nil, lookup(name) == nil {
+            guard let specialized = expectedSpecialization(of: name, expected) else {
+                throw missingTypeArguments(name, at: at)
+            }
+            return try namedCall(typeName(of: specialized), callArguments, expected: expected, at: at)
+        }
         let found = lookup(name)
         if isFileScopeOrMissing(found) {
             try rejectGlobalShadowedByViewMember(name, at: at)

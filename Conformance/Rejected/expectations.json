@@ -13,8 +13,8 @@
   },
   {
     "file": "generic-struct.swift",
-    "code": "unsupportedSyntax",
-    "line": 1,
+    "code": "unsupportedType",
+    "line": 4,
     "swiftcAccepts": true
   },
   {
@@ -6933,6 +6933,48 @@
     "file": "navigation-link-with-a-destination-view-value.swift",
     "code": "unsupportedMember",
     "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-struct.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-type-with-a-where-clause.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-type-with-an-unsupported-constraint.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-type-extension.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-type-nesting-itself-deeper.swift",
+    "code": "unsupportedType",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-type-arguments-inferred-from-a-value.swift",
+    "code": "unsupportedType",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-type-associated-type-protocol.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
     "swiftcAccepts": true
   }
 ]

@@ -62,6 +62,15 @@ extension Resolver {
         if let handle = try taskHandleType(node) {
             return handle
         }
+        if node.genericArgumentClause == nil, let substituted = substitutedGenericParameter(name) {
+            return substituted
+        }
+        if let clause = node.genericArgumentClause, genericDeclarations[name] != nil {
+            return try specializedType(name, clause, at: at)
+        }
+        if node.genericArgumentClause == nil, genericDeclarations[name] != nil {
+            throw missingTypeArguments(name, at: at)
+        }
         if let arguments = node.genericArgumentClause?.arguments {
             let types = try arguments.map { argument -> TypeRef in
                 guard case .type(let type) = argument.argument else {
