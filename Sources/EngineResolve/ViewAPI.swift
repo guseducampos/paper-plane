@@ -159,4 +159,4 @@ let platformAlternatives: [String: String] = [
     "View.dialogSeverity": "leave it out",
 ]
 
-let formRowGroupAPIs = Set(["Group.init", "Section.init", "DisclosureGroup.init"].flatMap { swiftUIAPIsByName[$0]?.map(\.id) ?? [] })
+let formRowGroupAPIs = Set(["Group.init", "Section.init", "DisclosureGroup.init"].flatMap { swiftUIAPIsByName[$0]?.map(\.id) ?? [] }).union([asyncImageAPI])

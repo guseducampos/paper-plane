@@ -113,3 +113,26 @@ func rowsDoublingThroughGroupsInAFormStopAtTheRowLimit(wrapper: String) throws {
     #expect(isRendered(session.outcome), "\(String(describing: trapReason(session.outcome)))")
     _ = session.close()
 }
+
+@Test(arguments: ["placeholder", "content"])
+func rowsInsideAnAsyncImageCountTowardTheRowLimit(part: String) throws {
+    let rows = "ForEach(0..<1000, id: \\.self) { Text(\"row \\($0)\") }"
+    let content = part == "content" ? "image; \(rows)" : "image"
+    let placeholder = part == "placeholder" ? rows : "ProgressView()"
+    let session = try #require(formSession("""
+    struct ContentView: View {
+        var body: some View {
+            Form {
+                AsyncImage(url: nil) { image in
+                    \(content)
+                } placeholder: {
+                    \(placeholder)
+                }
+            }
+            .formStyle(.grouped)
+        }
+    }
+    """))
+    #expect(trapReason(session.outcome) == TrapReason.formTooLarge.message)
+    _ = session.close()
+}
