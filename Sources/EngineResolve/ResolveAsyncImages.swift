@@ -28,6 +28,7 @@ extension Resolver {
         guard !loadedImageVariables.isEmpty, let reference = syntax.as(DeclReferenceExprSyntax.self), reference.argumentNames == nil,
               case .variable(let variable)? = lookup(reference.baseName.text),
               loadedImageVariables.contains(ObjectIdentifier(variable)) else { return nil }
+        loadedImagePartReads += 1
         return Expr(.view(api: loadedImageAPI, arguments: []), type: .view, position: position(of: syntax))
     }
 
@@ -229,6 +230,12 @@ extension Resolver {
             }
             return try viewBuilderChildren(switchCase.statements)
         }
+    }
+
+    func rejectLoadedImageThroughUserModifier(_ name: String, at: Int32) throws {
+        guard viewExtensionMethods[name] != nil || (name == "modifier" && !viewModifierStructs.isEmpty) else { return }
+        let item = name == "modifier" ? "a loaded AsyncImage image passed to a ViewModifier" : "a loaded AsyncImage image passed to the View method \(name)"
+        throw failure(.unsupportedSyntax, at: at, item: item, alternative: "apply the modifier to the whole AsyncImage, or write its views inline in the AsyncImage's content")
     }
 
     func rejectModifierOutsideLoadedImageScope(_ name: String, at: Int32) throws {

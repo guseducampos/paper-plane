@@ -184,6 +184,7 @@ final class Resolver {
     var styleShortcuts: [CustomStyleKind: [String: StructDecl]] = [:]
     var loadedImageVariables: Set<ObjectIdentifier> = []
     var loadedImageScopeDepth = 0
+    var loadedImagePartReads = 0
     var loadedImageStructure: StructDecl?
     var speculationBudget = 4096
     var expressionDepth = 0

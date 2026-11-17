@@ -6862,5 +6862,17 @@
     "code": "unsupportedSyntax",
     "line": 7,
     "swiftcAccepts": true
+  },
+  {
+    "file": "async-image-loaded-through-a-view-modifier.swift",
+    "code": "unsupportedSyntax",
+    "line": 21,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "async-image-loaded-through-a-view-extension.swift",
+    "code": "unsupportedSyntax",
+    "line": 19,
+    "swiftcAccepts": true
   }
 ]

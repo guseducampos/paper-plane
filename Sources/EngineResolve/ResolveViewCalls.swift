@@ -190,7 +190,12 @@ extension Resolver {
         if name == "environment", let object = environmentObjectArgument(call) {
             return (try environmentObjectScope(baseSyntax, object: object, at: at), nil)
         }
-        return try appliedModifier(name, base: try viewExpression(baseSyntax), call: call, at: at)
+        let loadedImageReadsBefore = loadedImagePartReads
+        let base = try viewExpression(baseSyntax)
+        if loadedImagePartReads > loadedImageReadsBefore {
+            try rejectLoadedImageThroughUserModifier(name, at: at)
+        }
+        return try appliedModifier(name, base: base, call: call, at: at)
     }
 
     func appliedModifier(
