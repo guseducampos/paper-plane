@@ -1,50 +1,37 @@
 import SwiftUI
 
-enum Priority: String, CaseIterable, Identifiable {
-    case none = "None"
-    case low = "Low"
-    case medium = "Medium"
-    case high = "High"
+struct Reminder: Identifiable, Hashable {
+    let id = UUID()
+    var title: String
+    var notes: String = ""
+    var dueDate: Date?
+    var isCompleted = false
+    var priority: Priority = .none
 
-    var id: String { rawValue }
+    enum Priority: String, CaseIterable, Identifiable {
+        case none = "None"
+        case low = "Low"
+        case medium = "Medium"
+        case high = "High"
+        var id: Self { self }
 
-    var marks: String {
-        switch self {
-        case .none: ""
-        case .low: "!"
-        case .medium: "!!"
-        case .high: "!!!"
+        var marks: String {
+            switch self {
+            case .none: ""
+            case .low: "!"
+            case .medium: "!!"
+            case .high: "!!!"
+            }
         }
     }
 }
 
-struct Reminder: Identifiable, Hashable {
-    let id: Int
-    var title: String
-    var dueDate: Date?
-    var isCompleted = false
-    var priority: Priority = .none
-}
-
 struct ReminderList: Identifiable, Hashable {
-    let id: Int
+    let id = UUID()
     var name: String
     var color: Color
     var symbol: String
     var reminders: [Reminder]
-
-    static let samples: [ReminderList] = [
-        ReminderList(id: 1, name: "Today", color: .blue, symbol: "calendar", reminders: [
-            Reminder(id: 1, title: "Call the dentist", dueDate: Date(timeIntervalSince1970: 1_700_000_000), priority: .high),
-            Reminder(id: 2, title: "Buy oat milk"),
-            Reminder(id: 3, title: "Water the plants", isCompleted: true),
-        ]),
-        ReminderList(id: 2, name: "Work", color: .orange, symbol: "briefcase", reminders: [
-            Reminder(id: 4, title: "Review pull request", priority: .medium),
-            Reminder(id: 5, title: "Prepare slides for Friday", dueDate: Date(timeIntervalSince1970: 1_700_200_000)),
-        ]),
-        ReminderList(id: 3, name: "Groceries", color: .green, symbol: "cart", reminders: []),
-    ]
 }
 
 struct ReminderRow: View {
@@ -53,7 +40,7 @@ struct ReminderRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Button {
-                reminder.isCompleted.toggle()
+                withAnimation { reminder.isCompleted.toggle() }
             } label: {
                 Image(systemName: reminder.isCompleted ? "largecircle.fill.circle" : "circle")
                     .foregroundStyle(reminder.isCompleted ? Color.accentColor : .secondary)
@@ -65,17 +52,17 @@ struct ReminderRow: View {
                     if reminder.priority != .none {
                         Text(reminder.priority.marks).foregroundStyle(.orange).bold()
                     }
-                    Text(reminder.title)
+                    TextField("Reminder", text: $reminder.title)
+                        .textFieldStyle(.plain)
                         .strikethrough(reminder.isCompleted)
                         .foregroundStyle(reminder.isCompleted ? .secondary : .primary)
                 }
                 if let due = reminder.dueDate {
-                    Text(due.formatted(date: .abbreviated, time: .shortened))
+                    Text(due, format: .dateTime.month().day().hour().minute())
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(due < .now && !reminder.isCompleted ? .red : .secondary)
                 }
             }
-            Spacer()
         }
         .padding(.vertical, 2)
     }
@@ -84,38 +71,41 @@ struct ReminderRow: View {
 struct NewReminderSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
+    @State private var notes = ""
     @State private var hasDueDate = false
-    @State private var dueDate = Date(timeIntervalSince1970: 1_700_000_000)
-    @State private var priority = Priority.none
-    let onAdd: (String, Date?, Priority) -> Void
+    @State private var dueDate = Date().addingTimeInterval(3600)
+    @State private var priority = Reminder.Priority.none
+    let onAdd: (Reminder) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("New Reminder").font(.headline)
+        Form {
             TextField("Title", text: $title)
-                .textFieldStyle(.roundedBorder)
+            TextField("Notes", text: $notes, axis: .vertical)
+                .lineLimit(2...4)
             Toggle("Due date", isOn: $hasDueDate)
             if hasDueDate {
                 DatePicker("Date", selection: $dueDate, displayedComponents: [.date, .hourAndMinute])
             }
             Picker("Priority", selection: $priority) {
-                ForEach(Priority.allCases) { priority in
+                ForEach(Reminder.Priority.allCases) { priority in
                     Text(priority.rawValue).tag(priority)
                 }
             }
-            HStack {
-                Spacer()
+        }
+        .formStyle(.grouped)
+        .frame(width: 380)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
                 Button("Cancel") { dismiss() }
+            }
+            ToolbarItem(placement: .confirmationAction) {
                 Button("Add") {
-                    onAdd(title, hasDueDate ? dueDate : nil, priority)
+                    onAdd(Reminder(title: title, notes: notes, dueDate: hasDueDate ? dueDate : nil, priority: priority))
                     dismiss()
                 }
-                .buttonStyle(.borderedProminent)
                 .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
-        .padding()
-        .frame(width: 360)
     }
 }
 
@@ -123,62 +113,53 @@ struct ListDetailView: View {
     @Binding var list: ReminderList
     @State private var showCompleted = true
     @State private var isAdding = false
-    @State private var quickTitle = ""
+
+    var visibleIndices: [Int] {
+        list.reminders.indices.filter { showCompleted || !list.reminders[$0].isCompleted }
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(list.name)
-                    .font(.largeTitle.bold())
-                    .foregroundStyle(list.color)
-                Spacer()
-                Toggle("Show Completed", isOn: $showCompleted)
-            }
-            .padding()
-            List {
-                ForEach($list.reminders) { $reminder in
-                    if showCompleted || !reminder.isCompleted {
-                        ReminderRow(reminder: $reminder)
-                    }
-                }
-                .onDelete { list.reminders.remove(atOffsets: $0) }
-                .onMove { list.reminders.move(fromOffsets: $0, toOffset: $1) }
-            }
-            .overlay {
-                if list.reminders.isEmpty {
-                    Text("No Reminders").font(.title3).foregroundStyle(.secondary)
+        List {
+            ForEach($list.reminders) { $reminder in
+                if showCompleted || !reminder.isCompleted {
+                    ReminderRow(reminder: $reminder)
                 }
             }
-            HStack {
-                TextField("Quick add", text: $quickTitle)
-                    .textFieldStyle(.roundedBorder)
-                    .onSubmit { addQuick() }
-                Button("Add", systemImage: "plus") { addQuick() }
-                Button("Details…") { isAdding = true }
+            .onDelete { list.reminders.remove(atOffsets: $0) }
+            .onMove { list.reminders.move(fromOffsets: $0, toOffset: $1) }
+        }
+        .navigationTitle(list.name)
+        .toolbar {
+            Toggle(isOn: $showCompleted) {
+                Label("Show Completed", systemImage: "checkmark.circle")
             }
-            .padding()
+            Button("New Reminder", systemImage: "plus") { isAdding = true }
         }
         .sheet(isPresented: $isAdding) {
-            NewReminderSheet { title, due, priority in
-                list.reminders.append(Reminder(id: nextID, title: title, dueDate: due, priority: priority))
+            NewReminderSheet { list.reminders.append($0) }
+        }
+        .overlay {
+            if list.reminders.isEmpty {
+                ContentUnavailableView("No Reminders", systemImage: "checklist")
             }
         }
-    }
-
-    var nextID: Int {
-        (list.reminders.map(\.id).max() ?? 0) + 1
-    }
-
-    func addQuick() {
-        guard !quickTitle.isEmpty else { return }
-        list.reminders.append(Reminder(id: nextID, title: quickTitle))
-        quickTitle = ""
     }
 }
 
 struct ContentView: View {
-    @State private var lists = ReminderList.samples
-    @State private var selection: Int? = 1
+    @State private var lists: [ReminderList] = [
+        ReminderList(name: "Today", color: .blue, symbol: "calendar", reminders: [
+            Reminder(title: "Call the dentist", dueDate: Date().addingTimeInterval(7200), priority: .high),
+            Reminder(title: "Buy oat milk"),
+            Reminder(title: "Water the plants", isCompleted: true),
+        ]),
+        ReminderList(name: "Work", color: .orange, symbol: "briefcase", reminders: [
+            Reminder(title: "Review pull request", priority: .medium),
+            Reminder(title: "Prepare slides for Friday", dueDate: Date().addingTimeInterval(86400 * 2)),
+        ]),
+        ReminderList(name: "Groceries", color: .green, symbol: "cart", reminders: []),
+    ]
+    @State private var selection: ReminderList.ID?
 
     var body: some View {
         NavigationSplitView {
@@ -199,6 +180,7 @@ struct ContentView: View {
                     }
                 }
             }
+            .navigationTitle("Reminders")
         } detail: {
             if let index = lists.firstIndex(where: { $0.id == selection }) {
                 ListDetailView(list: $lists[index])
@@ -206,6 +188,6 @@ struct ContentView: View {
                 Text("Select a list").foregroundStyle(.secondary)
             }
         }
-        .frame(minWidth: 760, minHeight: 520)
+        .onAppear { selection = lists.first?.id }
     }
 }

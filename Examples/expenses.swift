@@ -1,14 +1,14 @@
-import Charts
 import SwiftUI
+import Charts
 
-enum Category: String, CaseIterable, Identifiable {
+enum Category: String, CaseIterable, Identifiable, Codable {
     case food = "Food"
     case transport = "Transport"
     case home = "Home"
     case fun = "Fun"
     case health = "Health"
 
-    var id: String { rawValue }
+    var id: Self { self }
 
     var symbol: String {
         switch self {
@@ -31,72 +31,120 @@ enum Category: String, CaseIterable, Identifiable {
     }
 }
 
-struct Expense: Identifiable {
-    let id: Int
+struct Expense: Identifiable, Codable {
+    var id = UUID()
     var title: String
     var amount: Double
     var category: Category
-
-    static let samples = [
-        Expense(id: 1, title: "Groceries", amount: 82.40, category: .food),
-        Expense(id: 2, title: "Train pass", amount: 64, category: .transport),
-        Expense(id: 3, title: "Rent", amount: 950, category: .home),
-        Expense(id: 4, title: "Concert", amount: 45, category: .fun),
-        Expense(id: 5, title: "Pharmacy", amount: 18.75, category: .health),
-        Expense(id: 6, title: "Lunch", amount: 14.20, category: .food),
-    ]
+    var date: Date
 }
 
-struct CategoryTotal: Identifiable {
-    let category: Category
-    let total: Double
+@Observable
+final class ExpenseStore {
+    var expenses: [Expense] = []
+    var currency = "USD"
+    var monthlyBudget = 1500.0
 
-    var id: String { category.rawValue }
-}
-
-func totals(of expenses: [Expense]) -> [CategoryTotal] {
-    let grouped = Dictionary(grouping: expenses, by: \.category)
-    return Category.allCases.compactMap { category in
-        guard let items = grouped[category] else { return nil }
-        return CategoryTotal(category: category, total: items.reduce(0) { $0 + $1.amount })
+    init() {
+        let start = Calendar.current.startOfDay(for: .now)
+        expenses = [
+            Expense(title: "Groceries", amount: 82.40, category: .food, date: start),
+            Expense(title: "Train pass", amount: 64, category: .transport, date: start.addingTimeInterval(-86400)),
+            Expense(title: "Rent", amount: 950, category: .home, date: start.addingTimeInterval(-86400 * 3)),
+            Expense(title: "Concert", amount: 45, category: .fun, date: start.addingTimeInterval(-86400 * 4)),
+            Expense(title: "Pharmacy", amount: 18.75, category: .health, date: start.addingTimeInterval(-86400 * 5)),
+            Expense(title: "Lunch", amount: 14.20, category: .food, date: start.addingTimeInterval(-86400 * 5)),
+        ]
     }
-    .sorted { $0.total > $1.total }
+
+    var total: Double { expenses.reduce(0) { $0 + $1.amount } }
+
+    var totalsByCategory: [(category: Category, total: Double)] {
+        Dictionary(grouping: expenses, by: \.category)
+            .map { (category: $0.key, total: $0.value.reduce(0) { $0 + $1.amount }) }
+            .sorted { $0.total > $1.total }
+    }
+
+    func add(_ expense: Expense) {
+        expenses.append(expense)
+        expenses.sort { $0.date > $1.date }
+    }
+}
+
+struct AddExpenseView: View {
+    let store: ExpenseStore
+    @State private var title = ""
+    @State private var amount: Double?
+    @State private var category = Category.food
+    @State private var date = Date.now
+    @FocusState private var titleFocused: Bool
+
+    var body: some View {
+        Form {
+            Section("New Expense") {
+                TextField("What was it?", text: $title)
+                    .focused($titleFocused)
+                TextField("Amount", value: $amount, format: .currency(code: store.currency))
+                Picker("Category", selection: $category) {
+                    ForEach(Category.allCases) { category in
+                        Label(category.rawValue, systemImage: category.symbol).tag(category)
+                    }
+                }
+                DatePicker("Date", selection: $date, displayedComponents: .date)
+            }
+            Section {
+                Button("Add Expense") {
+                    guard let amount else { return }
+                    store.add(Expense(title: title, amount: amount, category: category, date: date))
+                    title = ""
+                    self.amount = nil
+                    titleFocused = true
+                }
+                .disabled(title.isEmpty || amount == nil)
+            }
+            Section("Recent") {
+                ForEach(store.expenses.prefix(5)) { expense in
+                    HStack {
+                        Image(systemName: expense.category.symbol).foregroundStyle(expense.category.color)
+                        Text(expense.title)
+                        Spacer()
+                        Text(expense.amount, format: .currency(code: store.currency))
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
 }
 
 struct SummaryView: View {
-    let expenses: [Expense]
-    let budget: Double
-    @State private var showsChart = true
-
-    var total: Double { expenses.reduce(0) { $0 + $1.amount } }
+    let store: ExpenseStore
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading) {
                     Text("Spent this month").font(.headline).foregroundStyle(.secondary)
-                    Text(total.formatted(.currency(code: "USD")))
+                    Text(store.total, format: .currency(code: store.currency))
                         .font(.system(size: 40, weight: .bold, design: .rounded))
-                    ProgressView(value: min(total, budget), total: budget) {
-                        Text("Budget \(budget.formatted(.currency(code: "USD")))")
+                    Gauge(value: min(store.total, store.monthlyBudget), in: 0...store.monthlyBudget) {
+                        Text("Budget")
+                    } currentValueLabel: {
+                        Text("\(Int(store.total / store.monthlyBudget * 100))%")
                     }
-                    .tint(total > budget ? .red : .green)
+                    .tint(store.total > store.monthlyBudget ? .red : .green)
                 }
-                Toggle("Show chart", isOn: $showsChart)
-                if showsChart {
-                    Chart(totals(of: expenses)) { entry in
-                        BarMark(x: .value("Total", entry.total), y: .value("Category", entry.category.rawValue))
-                            .foregroundStyle(by: .value("Category", entry.category.rawValue))
-                    }
-                    .chartLegend(.hidden)
-                    .frame(height: 180)
+                Chart(store.totalsByCategory, id: \.category) { entry in
+                    SectorMark(angle: .value("Total", entry.total), innerRadius: .ratio(0.6))
+                        .foregroundStyle(entry.category.color)
                 }
-                ForEach(totals(of: expenses)) { entry in
+                .frame(height: 200)
+                ForEach(store.totalsByCategory, id: \.category) { entry in
                     HStack {
                         Label(entry.category.rawValue, systemImage: entry.category.symbol)
                             .foregroundStyle(entry.category.color)
                         Spacer()
-                        Text(entry.total.formatted(.currency(code: "USD"))).monospacedDigit()
+                        Text(entry.total, format: .currency(code: store.currency)).monospacedDigit()
                     }
                 }
             }
@@ -105,76 +153,42 @@ struct SummaryView: View {
     }
 }
 
-struct AddExpenseView: View {
-    @Binding var expenses: [Expense]
-    @State private var title = ""
-    @State private var amount = 0.0
-    @State private var category = Category.food
-
-    var body: some View {
-        Form {
-            Section("New Expense") {
-                TextField("What was it?", text: $title)
-                TextField("Amount", value: $amount, format: .number)
-                Picker("Category", selection: $category) {
-                    ForEach(Category.allCases) { category in
-                        Text(category.rawValue).tag(category)
-                    }
-                }
-                Button("Add Expense") {
-                    let next = (expenses.map(\.id).max() ?? 0) + 1
-                    expenses.insert(Expense(id: next, title: title, amount: amount, category: category), at: 0)
-                    title = ""
-                    amount = 0
-                }
-                .disabled(title.isEmpty || amount <= 0)
-            }
-            Section("Recent") {
-                ForEach(expenses.prefix(5)) { expense in
-                    HStack {
-                        Image(systemName: expense.category.symbol).foregroundStyle(expense.category.color)
-                        Text(expense.title)
-                        Spacer()
-                        Text(expense.amount.formatted(.currency(code: "USD")))
-                    }
-                }
-            }
-        }
-    }
-}
-
 struct SettingsView: View {
-    @Binding var budget: Double
-    @Binding var expenses: [Expense]
-    @State private var showCents = true
+    @Bindable var store: ExpenseStore
+    @AppStorage("showCents") private var showCents = true
 
     var body: some View {
         Form {
-            Stepper("Monthly budget: \(Int(budget))", value: $budget, in: 100...10_000, step: 100)
+            Picker("Currency", selection: $store.currency) {
+                ForEach(["USD", "EUR", "GBP", "JPY"], id: \.self) { Text($0) }
+            }
+            LabeledContent("Monthly budget") {
+                TextField("Budget", value: $store.monthlyBudget, format: .number)
+                    .frame(width: 100)
+                    .multilineTextAlignment(.trailing)
+            }
+            Stepper("Budget: \(Int(store.monthlyBudget))", value: $store.monthlyBudget, in: 100...10_000, step: 100)
             Toggle("Show cents", isOn: $showCents)
             Button("Clear All Expenses", role: .destructive) {
-                expenses.removeAll()
+                store.expenses.removeAll()
             }
         }
+        .formStyle(.grouped)
     }
 }
 
 struct ContentView: View {
-    @State private var expenses = Expense.samples
-    @State private var budget = 1500.0
+    @State private var store = ExpenseStore()
 
     var body: some View {
         TabView {
-            Tab("Summary", systemImage: "chart.bar") {
-                SummaryView(expenses: expenses, budget: budget)
-            }
-            Tab("Add", systemImage: "plus.circle") {
-                AddExpenseView(expenses: $expenses)
-            }
-            Tab("Settings", systemImage: "gear") {
-                SettingsView(budget: $budget, expenses: $expenses)
-            }
+            SummaryView(store: store)
+                .tabItem { Label("Summary", systemImage: "chart.pie") }
+            AddExpenseView(store: store)
+                .tabItem { Label("Add", systemImage: "plus.circle") }
+            SettingsView(store: store)
+                .tabItem { Label("Settings", systemImage: "gear") }
         }
-        .frame(minWidth: 520, minHeight: 600)
+        .frame(minWidth: 480, minHeight: 520)
     }
 }

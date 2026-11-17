@@ -1101,15 +1101,6 @@
     ]
   },
   {
-    "file": "example-expenses.swift",
-    "steps": [
-      {
-        "toggle": 0,
-        "to": false
-      }
-    ]
-  },
-  {
     "file": "action-closure-passed-through-two-child-views.swift",
     "steps": [
       0,
@@ -1302,6 +1293,23 @@
       },
       0,
       1,
+      0
+    ]
+  },
+  {
+    "file": "example-expenses.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "Coffee"
+      },
+      {
+        "type": 1,
+        "text": "3.5"
+      },
+      {
+        "submit": 1
+      },
       0
     ]
   }

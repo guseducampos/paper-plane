@@ -51,8 +51,6 @@ final class ExpenseStore {
         Expense(title: "Lunch", amount: 14.30, category: .food, date: Date(timeIntervalSince1970: 1_700_000_000)),
     ]
 
-    var monthlyBudget = 1_200.0
-
     var total: Double { expenses.reduce(0) { $0 + $1.amount } }
 
     var totalsByCategory: [(category: ExpenseCategory, total: Double)] {
@@ -73,6 +71,8 @@ final class ExpenseStore {
 
 struct SummaryView: View {
     @Environment(ExpenseStore.self) private var store
+    @AppStorage("currencyCode") private var currencyCode = "USD"
+    @AppStorage("monthlyBudget") private var monthlyBudget = 1_200.0
 
     var body: some View {
         NavigationStack {
@@ -82,20 +82,20 @@ struct SummaryView: View {
                         Text("Spent this month")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
-                        Text(store.total, format: .currency(code: "USD"))
+                        Text(store.total, format: .currency(code: currencyCode))
                             .font(.largeTitle.bold())
-                        Gauge(value: min(store.total, store.monthlyBudget), in: 0...store.monthlyBudget) {
+                        Gauge(value: min(store.total, monthlyBudget), in: 0...monthlyBudget) {
                             Text("Budget")
                         } currentValueLabel: {
-                            Text(store.monthlyBudget - store.total, format: .currency(code: "USD"))
+                            Text(monthlyBudget - store.total, format: .currency(code: currencyCode))
                         }
-                        .tint(store.total > store.monthlyBudget ? .red : .green)
+                        .tint(store.total > monthlyBudget ? .red : .green)
                     }
                     .padding(.vertical, 4)
                 }
                 Section("By Category") {
                     Chart(store.totalsByCategory, id: \.category) { item in
-                        BarMark(x: .value("Category", item.category.rawValue), y: .value("Total", item.total))
+                        SectorMark(angle: .value("Total", item.total), innerRadius: .ratio(0.55), angularInset: 1.5)
                             .foregroundStyle(by: .value("Category", item.category.rawValue))
                             .cornerRadius(3)
                     }
@@ -106,7 +106,7 @@ struct SummaryView: View {
                             Label(item.category.rawValue, systemImage: item.category.symbol)
                                 .foregroundStyle(item.category.color)
                             Spacer()
-                            Text(item.total, format: .currency(code: "USD"))
+                            Text(item.total, format: .currency(code: currencyCode))
                                 .monospacedDigit()
                         }
                     }
@@ -120,8 +120,9 @@ struct SummaryView: View {
 struct AddExpenseView: View {
     @Environment(ExpenseStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("currencyCode") private var currencyCode = "USD"
     @State private var title = ""
-    @State private var amount = 0.0
+    @State private var amount: Double?
     @State private var category: ExpenseCategory = .food
     @State private var date = Date(timeIntervalSince1970: 1_700_000_000)
 
@@ -129,7 +130,7 @@ struct AddExpenseView: View {
         NavigationStack {
             Form {
                 TextField("Title", text: $title)
-                TextField("Amount", value: $amount, format: .currency(code: "USD"))
+                TextField("Amount", value: $amount, format: .currency(code: currencyCode))
                     .keyboardType(.decimalPad)
                 Picker("Category", selection: $category) {
                     ForEach(ExpenseCategory.allCases) { category in
@@ -146,10 +147,10 @@ struct AddExpenseView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        store.add(Expense(title: title, amount: amount, category: category, date: date))
+                        store.add(Expense(title: title, amount: amount ?? 0, category: category, date: date))
                         dismiss()
                     }
-                    .disabled(title.isEmpty || amount <= 0)
+                    .disabled(title.isEmpty || (amount ?? 0) <= 0)
                 }
             }
         }
@@ -159,6 +160,7 @@ struct AddExpenseView: View {
 
 struct ExpensesListView: View {
     @Environment(ExpenseStore.self) private var store
+    @AppStorage("currencyCode") private var currencyCode = "USD"
     @State private var isAdding = false
 
     var sorted: [Expense] { store.expenses.sorted { $0.date > $1.date } }
@@ -179,7 +181,7 @@ struct ExpensesListView: View {
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Text(expense.amount, format: .currency(code: "USD"))
+                        Text(expense.amount, format: .currency(code: currencyCode))
                             .monospacedDigit()
                     }
                 }
@@ -204,14 +206,19 @@ struct ExpensesListView: View {
 }
 
 struct SettingsView: View {
-    @Bindable var store: ExpenseStore
+    @AppStorage("currencyCode") private var currencyCode = "USD"
+    @AppStorage("monthlyBudget") private var monthlyBudget = 1_200.0
 
     var body: some View {
         NavigationStack {
             Form {
-                LabeledContent("Currency", value: "USD")
-                Stepper(value: $store.monthlyBudget, in: 100...10_000, step: 100) {
-                    LabeledContent("Monthly budget", value: store.monthlyBudget, format: .currency(code: "USD"))
+                Picker("Currency", selection: $currencyCode) {
+                    ForEach(["USD", "EUR", "GBP", "JPY"], id: \.self) { code in
+                        Text(code).tag(code)
+                    }
+                }
+                Stepper(value: $monthlyBudget, in: 100...10_000, step: 100) {
+                    LabeledContent("Monthly budget", value: monthlyBudget, format: .currency(code: currencyCode))
                 }
             }
             .navigationTitle("Settings")
@@ -231,7 +238,7 @@ struct ContentView: View {
                 ExpensesListView()
             }
             Tab("Settings", systemImage: "gearshape") {
-                SettingsView(store: store)
+                SettingsView()
             }
         }
         .environment(store)

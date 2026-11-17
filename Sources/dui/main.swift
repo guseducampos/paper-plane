@@ -182,13 +182,13 @@ func benchmark(_ path: String) -> Int32 {
 }
 
 @MainActor
-func render(_ path: String, to imagePath: String, live: Bool) -> Int32 {
+func render(_ path: String, to imagePath: String, live: Bool, size: CGSize?) -> Int32 {
     guard let source = readSource(path) else { return 2 }
     guard case .compiled(let compiled) = compileProgram(source: source) else {
         return check(path, policy: .none)
     }
-    if live || compiled.usesTasks {
-        return renderAfterTasksSettle(compiled, path: path, to: imagePath)
+    if live || size != nil || compiled.usesTasks {
+        return renderAfterTasksSettle(compiled, path: path, to: imagePath, size: size)
     }
     let result = evaluateRootView(compiled)
     print(result.output, terminator: "")
@@ -208,11 +208,17 @@ func render(_ path: String, to imagePath: String, live: Bool) -> Int32 {
     }
 }
 
+func windowSize(_ text: String) -> CGSize? {
+    let parts = text.split(separator: "x").compactMap { Int($0) }
+    guard parts.count == 2, (1...4000).contains(parts[0]), (1...4000).contains(parts[1]) else { return nil }
+    return CGSize(width: parts[0], height: parts[1])
+}
+
 let renderSettlingLimit = Duration.seconds(3)
 
 @MainActor
-func renderAfterTasksSettle(_ compiled: CompiledProgram, path: String, to imagePath: String) -> Int32 {
-    guard let live = LiveProgram(compiled) else {
+func renderAfterTasksSettle(_ compiled: CompiledProgram, path: String, to imagePath: String, size: CGSize?) -> Int32 {
+    guard let live = LiveProgram(compiled, hostFrame: size) else {
         printError("\(path) has no struct ContentView: View, or it stopped while building")
         return 1
     }
@@ -254,12 +260,19 @@ func time(_ path: String, steps json: String) -> Int32 {
 }
 
 var allowedHosts: [String] = []
+var renderSize: CGSize?
 var targetPlatform = TargetPlatform.current
 var arguments: [String] = []
 var remaining = CommandLine.arguments[...]
 while let next = remaining.popFirst() {
     if next == "--allow-host", let host = remaining.popFirst() {
         allowedHosts.append(host)
+    } else if next == "--size" {
+        guard let size = remaining.popFirst().flatMap(windowSize) else {
+            printError("--size takes a width and a height, as in 900x600")
+            exit(2)
+        }
+        renderSize = size
     } else if next == "--platform" {
         guard let name = remaining.popFirst(), let platform = TargetPlatform(argument: name) else {
             printError("--platform takes ios or macos")
@@ -282,10 +295,10 @@ if arguments.count == 4, arguments[1] == "time" {
     exit(MainActor.assumeIsolated { time(arguments[2], steps: arguments[3]) })
 }
 if arguments.count == 4 || (arguments.count == 5 && arguments[4] == "--live"), arguments[1] == "render" {
-    exit(MainActor.assumeIsolated { render(arguments[2], to: arguments[3], live: arguments.count == 5) })
+    exit(MainActor.assumeIsolated { render(arguments[2], to: arguments[3], live: arguments.count == 5, size: renderSize) })
 }
 guard arguments.count == 3 else {
-    printError("usage: dui run|check|bench <file.swift> [--allow-host host]..., dui check <file.swift> --platform ios|macos, dui render <file.swift> <image.png> [--live], dui time <file.swift> <steps.json>, or dui compare-images <a.png> <b.png> <ignored top rows>")
+    printError("usage: dui run|check|bench <file.swift> [--allow-host host]..., dui check <file.swift> --platform ios|macos, dui render <file.swift> <image.png> [--live] [--size 900x600], dui time <file.swift> <steps.json>, or dui compare-images <a.png> <b.png> <ignored top rows>")
     exit(2)
 }
 
