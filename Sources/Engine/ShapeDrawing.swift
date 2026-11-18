@@ -65,7 +65,7 @@ final class ShapePathCache: @unchecked Sendable {
         }
     }
 
-    private func closePass() {
+    func closePass() {
         isPassOpen = false
         passSteps = 0
         passNumbers = 0
@@ -79,6 +79,10 @@ extension ProgramSession {
 
     public var shapePathEvaluations: Int {
         shapePaths.evaluations
+    }
+
+    public func finishShapePass() {
+        shapePaths.closePass()
     }
 
     var cachedShapeNumbers: Int {

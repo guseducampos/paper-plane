@@ -1,5 +1,7 @@
 import Engine
 import EngineBytecode
+import EngineHarness
+import EngineVM
 import EngineSwiftUI
 import ViewSnapshot
 import Foundation
@@ -141,4 +143,74 @@ func aTrapInAShapeReachesTheModel() async throws {
         try await Task.sleep(for: .milliseconds(10))
     }
     #expect(model.failure?.reason == .indexOutOfRange)
+}
+
+private let heavyShapeInAReader = """
+import SwiftUI
+
+struct Heavy: Shape {
+    func path(in rect: CGRect) -> Path {
+        var total = 0.0
+        for index in 0..<190_000 {
+            total += Double(index % 3)
+        }
+        return Path(CGRect(x: 0, y: 0, width: rect.width, height: total > 0 ? rect.height : 0))
+    }
+}
+
+struct ContentView: View {
+    var body: some View {
+        GeometryReader { proxy in
+            Heavy().fill(.red).frame(width: proxy.size.width / 2)
+        }
+        .frame(width: 100, height: 40)
+    }
+}
+"""
+
+private func firstNode(api: Int, in node: ViewNode) -> ViewNode? {
+    if node.api == api { return node }
+    for argument in node.arguments {
+        switch argument {
+        case .view(let child)?:
+            if let found = firstNode(api: api, in: child) { return found }
+        case .views(let children)?:
+            for child in children {
+                if let found = firstNode(api: api, in: child) { return found }
+            }
+        default:
+            break
+        }
+    }
+    return nil
+}
+
+private let customShapeNodeAPI = -64
+
+@MainActor
+@Test("Each settling draw of a snapshot gets its own shape budget")
+func settlingDrawsEachGetTheirOwnShapeBudget() throws {
+    guard case .compiled(let compiled) = compileProgram(source: heavyShapeInAReader) else {
+        Issue.record("the program did not compile")
+        return
+    }
+    let session = ProgramSession(compiled)
+    defer { _ = session.close() }
+    var draws = 0
+    var shapeDraws = 0
+    _ = drawSettled(session) { node, report in
+        draws += 1
+        if let shape = firstNode(api: customShapeNodeAPI, in: node) {
+            shapeDraws += 1
+            for width in 1...9 {
+                let rect = CGRect(x: 0, y: 0, width: Double(draws * 10 + width), height: 10)
+                _ = session.shapePath(action: shape.action(0), fingerprint: shape.int(1) ?? 0, in: rect)
+            }
+        }
+        guard draws < 4, let reader = firstNode(api: geometryReaderViewAPI, in: node) else { return }
+        if let width = reader.doubleBinding(0) { report(width.id, .double(Double(100 + draws))) }
+        if let measured = reader.boolBinding(2), !measured.value { report(measured.id, .bool(true)) }
+    }
+    #expect(shapeDraws >= 3)
+    #expect(session.shapeFailure == nil, "\(String(describing: session.shapeFailure))")
 }

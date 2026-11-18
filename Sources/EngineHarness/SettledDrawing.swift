@@ -18,6 +18,7 @@ public func drawSettled<Drawn>(
     for _ in 0..<maximumSettlingDraws {
         var reported: [Int: ViewArgument] = [:]
         let drawn = draw(node) { binding, value in reported[binding] = value }
+        session.finishShapePass()
         guard !reported.isEmpty else { return SettledDrawing(drawn: drawn, isSettled: true) }
         for (binding, value) in reported.sorted(by: { $0.key < $1.key }) {
             session.write(binding: binding, value)
