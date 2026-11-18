@@ -166,7 +166,11 @@ extension Resolver {
                   mentionsGenericName(item.parameter.type, names), let argument = item.argument,
                   !argument.value.is(ClosureExprSyntax.self) else { continue }
             let expectation = try? withFunctionSubstitutions(bindings) { try fullySubstituted(item.parameter.type, names: names, bindings: bindings) }
-            let value = try expression(argument.value, expected: expectation ?? nil)
+            let annotated = (expectation ?? nil) == nil ? literalTypeFromAnnotatedResult(template, parameterType: item.parameter.type, argument: argument.value, expected: expected) : nil
+            var value = try expression(argument.value, expected: expectation ?? annotated)
+            if let annotated {
+                value = try coerce(value, to: annotated, syntax: argument.value)
+            }
             settleLiteralBase(value)
             try match(item.parameter.type, value.type, names: names, bindings: &bindings, template, at: argument.position)
             resolved[index] = value
@@ -231,6 +235,30 @@ extension Resolver {
             throw failure(.wrongArguments, at: extra.position, item: "extra argument in call to \(template.name)")
         }
         return aligned
+    }
+
+    private func literalTypeFromAnnotatedResult(_ template: GenericFunctionTemplate, parameterType: TypeSyntax, argument: ExprSyntax, expected: TypeRef?) -> TypeRef? {
+        guard let expected, let parameterName = bareGenericName(parameterType, template),
+              let returnType = template.node.signature.returnClause?.type, bareGenericName(returnType, template) == parameterName else { return nil }
+        let concrete = solver.shallow(expected)
+        return literalAccepts(argument.kind, concrete) ? concrete : nil
+    }
+
+    private func literalAccepts(_ kind: SyntaxKind, _ type: TypeRef) -> Bool {
+        switch (kind, solver.shallow(type)) {
+        case (.integerLiteralExpr, .int), (.integerLiteralExpr, .double), (.floatLiteralExpr, .double), (.stringLiteralExpr, .string), (.booleanLiteralExpr, .bool):
+            true
+        case (_, .optional(let wrapped)):
+            literalAccepts(kind, wrapped)
+        default:
+            false
+        }
+    }
+
+    private func bareGenericName(_ type: TypeSyntax, _ template: GenericFunctionTemplate) -> String? {
+        guard let identifier = type.as(IdentifierTypeSyntax.self), identifier.genericArgumentClause == nil,
+              template.parameterNames.contains(identifier.name.text) else { return nil }
+        return identifier.name.text
     }
 
     private func fullySubstituted(_ type: TypeSyntax, names: Set<String>, bindings: [String: TypeRef]) throws -> TypeRef? {
