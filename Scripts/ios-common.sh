@@ -93,6 +93,10 @@ find_device() {
 
 boot_device() {
     if simctl list devices booted | grep -q "$DEVICE"; then
+        if [ "${DUI_IOS_ALONGSIDE:-0}" = 1 ]; then
+            echo "$IOS_DEVICE_NAME is already booted by someone else; DUI_IOS_ALONGSIDE=1 only boots it beside another simulator and never reuses it" >&2
+            return 1
+        fi
         return
     fi
     local other
@@ -104,8 +108,8 @@ boot_device() {
         fi
         require_memory_for_second_simulator
     fi
-    BOOTED_BY_US=1
     simctl boot "$DEVICE"
+    BOOTED_BY_US=1
     deadline 300 xcrun simctl bootstatus "$DEVICE" -b >/dev/null
 }
 
