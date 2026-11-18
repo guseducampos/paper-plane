@@ -14,6 +14,9 @@ extension Resolver {
             if consumedByDeclaration == offset { continue }
             let start = solver.variableCount
             let checkMark = deferredChecks.count
+            if isTopLevel {
+                speculationBudget = maximumSpeculationsPerUnit
+            }
             statementNesting += 1
             do {
                 if case .stmt(let node) = item.item, let deferred = node.as(DeferStmtSyntax.self) {

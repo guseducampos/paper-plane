@@ -1,6 +1,8 @@
 import EngineIR
 import SwiftSyntax
 
+let maximumSpeculationsPerUnit = 4096
+
 struct Speculation {
     let solverMark: SolverMark
     let captures: [Variable]

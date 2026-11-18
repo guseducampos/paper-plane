@@ -211,7 +211,7 @@ final class Resolver {
     var loadedImagePartReads = 0
     var lazyContentDepth = 0
     var loadedImageStructure: StructDecl?
-    var speculationBudget = 4096
+    var speculationBudget = maximumSpeculationsPerUnit
     var expressionDepth = 0
     var syntheticPosition: Int32?
     var typeDepth = 0
@@ -376,6 +376,7 @@ final class Resolver {
         while index < deferredBodies.count || !pendingParameterDefaults.isEmpty {
             resolveParameterDefaults()
             guard index < deferredBodies.count else { continue }
+            speculationBudget = maximumSpeculationsPerUnit
             deferredBodies[index].run()
             index += 1
         }

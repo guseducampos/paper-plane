@@ -216,3 +216,27 @@ private func probesAfterClosures(closures: Int, probes: Int) -> String {
     }
     #expect(many - closuresAlone < few + .milliseconds(250), "\(probes) probes took \(few) after 500 closures and \(many - closuresAlone) after 20,000")
 }
+
+@Test func fiveThousandPlainMixedGenericViewCallsCompile() {
+    let helpers = (0..<5_000).map { "    var list\($0): some View { CardList(items: leaves) { Text(\"\\($0.id)\") } }" }.joined(separator: "\n")
+    let source = """
+    import SwiftUI
+    struct Leaf: Identifiable { let id: Int }
+    struct CardList<Item: Identifiable, Row: View>: View {
+        let items: [Item]
+        @ViewBuilder let row: (Item) -> Row
+        var body: some View { VStack { ForEach(items) { item in row(item) } } }
+    }
+    struct ContentView: View {
+        let leaves = [Leaf(id: 1)]
+    \(helpers)
+        var body: some View { list0 }
+    }
+    """
+    let (time, result) = compileTime(source)
+    guard case .compiled = result else {
+        Issue.record("5,000 plain mixed generic view calls were rejected: \(result)")
+        return
+    }
+    #expect(time < .seconds(10), "5,000 plain mixed generic view calls took \(time)")
+}
