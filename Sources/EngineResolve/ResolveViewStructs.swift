@@ -117,6 +117,9 @@ extension Resolver {
             return index
         case nil:
             if solver.isPoisoned(id.type) { throw ResolveAbort() }
+            if case .array(let element) = solver.shallow(id.type), [.int, .string].contains(solver.shallow(element)) {
+                return Expr(.interpolation([id]), type: .string, position: id.position)
+            }
             throw failure(.unsupportedType, at: at, item: "\(owner) id of type \(solver.describe(id.type))", alternative: "use an id of type \(supportedIdentityTypes)")
         }
     }
