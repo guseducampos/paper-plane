@@ -4,8 +4,8 @@ import SwiftUI
 struct ContentView: View {
     var body: some View {
         Chart {
-            PointMark(x: .value("X", 1), y: .value("Y", 2))
+            PointMark(x: .value("A", 1), y: .value("B", 2))
         }
-        .chartYScale(type: .log)
+        .chartXScale(type: .log)
     }
 }

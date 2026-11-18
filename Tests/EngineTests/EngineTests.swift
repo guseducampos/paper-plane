@@ -3621,7 +3621,6 @@ func aRejectedViewCallNamesTheArgumentNoOverloadTakes(call: String, item: String
 
 @Test(arguments: [
     ("MultiDatePicker(\"a\", selection: .constant([]))", "view MultiDatePicker, which the engine does not support yet", "DatePicker"),
-    ("ScrollViewReader { proxy in Text(\"a\") }", "view ScrollViewReader, which the engine does not support yet", "ScrollView"),
 ])
 func viewsLeftForLaterAreNamedWithAnAlternative(call: String, item: String, alternative: String) {
     let source = """

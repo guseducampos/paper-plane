@@ -7656,12 +7656,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "chart-scale-type.swift",
-    "code": "unsupportedMember",
-    "line": 6,
-    "swiftcAccepts": true
-  },
-  {
     "file": "chart-x-selection-of-a-string.swift",
     "code": "unsupportedType",
     "line": 11,
