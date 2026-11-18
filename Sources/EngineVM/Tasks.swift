@@ -115,7 +115,9 @@ extension Machine {
 
     public func suspendCurrentTask() -> Bool {
         let id = currentTask ?? mainTaskID
-        guard let stack = saveStack() else {
+        let stack = saveStack()
+        guard !heap.isOverLimit else {
+            heap.release(stack.storage)
             tasks[id] = nil
             return false
         }

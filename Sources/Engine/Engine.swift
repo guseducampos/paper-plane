@@ -376,13 +376,29 @@ public final class ProgramSession {
         runtimeTrap(trap)
     }
 
+    private var interruption: RuntimeTrap? {
+        isClosed ? closedTrap : shapePaths.failure
+    }
+
+    func stopForShapeFailure(_ trap: RuntimeTrap) {
+        guard shapePaths.failure == nil else { return }
+        shapePaths.failure = trap
+        guard !isHandling, case .rendered = outcome else { return }
+        outcome = .trapped(trap)
+        cancelAllRequests()
+        let tokens = releaseTaskBookkeeping()
+        if let finished = taskFinished, !tokens.isEmpty, Thread.isMainThread {
+            MainActor.assumeIsolated { tokens.forEach(finished) }
+        }
+    }
+
     var isDrawingShapes: Bool {
         guard !isClosed, case .rendered = outcome else { return false }
         return true
     }
 
-    func machineShapePath(action: Int, in rect: ShapeRect) -> ShapePathResult {
-        machine.shapePath(action: action, in: rect)
+    func machineShapePath(action: Int, in rect: ShapeRect, allowingSteps allowance: Int) -> (result: ShapePathResult, steps: Int) {
+        machine.shapePath(action: action, in: rect, allowingSteps: allowance)
     }
 
     public var failure: ProgramFailure? {
@@ -413,7 +429,7 @@ public final class ProgramSession {
             switch machine.run(stepQuantum: min(stepQuantum, sliceSteps)) {
             case .paused:
                 await restIfDue(slice)
-                if isClosed { return .trapped(closedTrap) }
+                if let stopped = interruption { return .trapped(stopped) }
             case .completed:
                 return .completed
             case .suspended:
@@ -495,11 +511,14 @@ public final class ProgramSession {
             }
             scheduleTaskChanges()
             await restIfDue(slice)
-            if isClosed {
-                return stop(closedTrap)
+            if let stopped = interruption {
+                return stop(stopped)
             }
         }
         scheduleTaskChanges()
+        if let stopped = interruption {
+            return stop(stopped)
+        }
         guard changed, let function = machine.rootViewFunction else { return outcome }
         machine.allowSteps(eventSteps)
         machine.beginCall(function: function)
@@ -532,12 +551,12 @@ public final class ProgramSession {
                         return RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0, cause: .memoryLimitExceeded)
                     }
                     let result = await decodedAwayFromTheMainThread(job)
-                    if isClosed { return closedTrap }
+                    if let stopped = interruption { return stopped }
                     sliceStart = ContinuousClock.now
                     machine.completeDecode(result)
                     while !machine.prepareDecodedTape(entries: decodedEntriesPerSlice) {
                         await restIfDue(slice)
-                        if isClosed { return closedTrap }
+                        if let stopped = interruption { return stopped }
                     }
                     guard machine.beginTask(task, allowingSteps: machine.remainingSteps) else {
                         finishTask(task)
@@ -915,9 +934,9 @@ public func evaluateRootView<Drawn>(
     drawing draw: (ViewOutcome, ProgramSession) -> Drawn
 ) -> (result: ViewResult, drawn: Drawn) {
     let session = ProgramSession(compiled, limits: limits)
+    let drawn = draw(session.outcome, session)
     let output = session.takeOutput()
     let outcome = session.outcome
-    let drawn = draw(outcome, session)
     return (ViewResult(output: output, outcome: outcome, leftover: session.close()), drawn)
 }
 

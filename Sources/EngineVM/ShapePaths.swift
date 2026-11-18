@@ -1,7 +1,5 @@
 import EngineBytecode
 
-private let maximumFingerprintObjects = 4096
-
 public struct ShapeRect: Sendable, Hashable {
     public let x: Double
     public let y: Double
@@ -27,68 +25,84 @@ public enum ShapePathResult: Sendable, Equatable {
 
 extension Machine {
     @inline(never)
-    func customShapeNode(_ arguments: [ViewArgument?], closure: Ref) -> ViewNode {
+    func customShapeNode(_ arguments: [ViewArgument?], closure: Ref) -> ViewNode? {
         var fingerprinted = arguments
+        guard let fingerprint = fingerprint(of: closure) else {
+            setViewTreeProblem(.shapeInputTooLarge)
+            return nil
+        }
         if fingerprinted.count > 1 {
-            fingerprinted[1] = .int(fingerprint(of: closure))
+            fingerprinted[1] = .int(fingerprint)
         }
         return ViewNode(api: customShapeViewAPI, arguments: fingerprinted)
     }
 
-    private func fingerprint(of root: Ref) -> Int {
+    private func chargeShapeInput(_ words: Int) -> Bool {
+        shapeInputWords += words
+        return shapeInputWords <= maximumShapeInputWords
+    }
+
+    private func fingerprint(of root: Ref) -> Int? {
         var hasher = Hasher()
         var pending: [Ref] = [root]
-        var visited = 0
+        var visited: Set<Int> = []
         while let next = pending.popLast() {
-            visited += 1
-            guard visited <= maximumFingerprintObjects else {
-                hasher.combine(nextFingerprintSalt())
-                break
-            }
+            guard chargeShapeInput(1) else { return nil }
             guard let object = next else {
                 hasher.combine(0)
+                continue
+            }
+            guard visited.insert(Int(bitPattern: object)).inserted else {
+                hasher.combine(-1)
                 continue
             }
             hasher.combine(object.pointee.kind.rawValue)
             switch object.pointee.kind {
             case .string:
-                hasher.combine(stringValue(next))
+                let text = stringValue(next)
+                guard chargeShapeInput(text.utf8.count / 8) else { return nil }
+                hasher.combine(text)
             case .array:
                 let array = arrayPointer(next)
                 let count = array.pointee.count
+                let rawWords = count * Int(array.pointee.rawStride)
+                let refWords = count * Int(array.pointee.refStride)
+                guard chargeShapeInput(rawWords + refWords) else { return nil }
                 hasher.combine(count)
                 if let raw = array.pointee.raw {
-                    for index in 0..<(count * Int(array.pointee.rawStride)) { hasher.combine(raw[index]) }
+                    for index in 0..<rawWords { hasher.combine(raw[index]) }
                 }
                 if let refs = array.pointee.refs {
-                    for index in 0..<(count * Int(array.pointee.refStride)) { pending.append(refs[index]) }
+                    for index in 0..<refWords { pending.append(refs[index]) }
                 }
             case .storage:
                 let storage = storagePointer(next)
+                let rawCount = Int(storage.pointee.rawCount)
+                let refCount = Int(storage.pointee.refCount)
+                guard chargeShapeInput(rawCount + refCount) else { return nil }
                 hasher.combine(storage.pointee.function)
-                for index in 0..<Int(storage.pointee.rawCount) { hasher.combine(storage.pointee.raw[index]) }
-                for index in 0..<Int(storage.pointee.refCount) { pending.append(storage.pointee.refs[index]) }
+                for index in 0..<rawCount { hasher.combine(storage.pointee.raw[index]) }
+                for index in 0..<refCount { pending.append(storage.pointee.refs[index]) }
             }
         }
         return hasher.finalize()
     }
 
-    private func nextFingerprintSalt() -> Int {
-        fingerprintSalt += 1
-        return fingerprintSalt
+    public func shapePath(action index: Int, in rect: ShapeRect) -> ShapePathResult {
+        shapePath(action: index, in: rect, allowingSteps: maximumShapeSteps).result
     }
 
-    public func shapePath(action index: Int, in rect: ShapeRect) -> ShapePathResult {
-        guard rect.isDrawable, let invoker = program.shapeInvoker, let closure = recordedClosure(index) else { return .failed(nil) }
+    public func shapePath(action index: Int, in rect: ShapeRect, allowingSteps allowance: Int) -> (result: ShapePathResult, steps: Int) {
+        guard rect.isDrawable, let invoker = program.shapeInvoker, let closure = recordedClosure(index) else { return (.failed(nil), 0) }
         let wasRunning = !finished
         let parked = wasRunning ? saveStack() : nil
-        if wasRunning, parked == nil { return .failed(nil) }
         let outerSteps = stepsUsed
         let outerViewPath = currentViewPath
         let outerViewPathStack = viewPathStack
         let outerTransaction = requestedTransaction
         let outerSuspension = suspension
-        allowSteps(maximumShapeSteps)
+        allowSteps(allowance)
+        let firstStep = stepsUsed
         beginCall(function: invoker)
         retain(closure)
         replaceFirstReference(with: closure)
@@ -102,10 +116,13 @@ extension Machine {
             result = .drawn(takePathResult())
         case .trapped(let trap):
             result = .failed(trap)
+            releaseStackReferences()
         case .paused, .suspended:
             result = .failed(nil)
+            releaseStackReferences()
         }
         finished = true
+        let spent = stepsUsed - firstStep
         if let parked {
             restoreStack(parked)
         }
@@ -114,7 +131,7 @@ extension Machine {
         viewPathStack = outerViewPathStack
         requestedTransaction = outerTransaction
         suspension = outerSuspension
-        return result
+        return (result, spent)
     }
 
     private func takePathResult() -> [Double] {

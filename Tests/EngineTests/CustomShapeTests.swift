@@ -130,7 +130,7 @@ private let unit = ShapeRect(x: 0, y: 0, width: 10, height: 20)
     #expect(session.shapeFailure == nil)
 }
 
-@Test func aShapeThatRunsTooLongDrawsNothingAndRecordsOneFailure() throws {
+@Test func aShapeThatRunsTooLongDrawsNothingAndStopsTheProgram() throws {
     guard case .compiled(let compiled) = compileProgram(source: shapes) else {
         Issue.record("the program did not compile")
         return
@@ -146,8 +146,9 @@ private let unit = ShapeRect(x: 0, y: 0, width: 10, height: 20)
     #expect(session.shapePath(action: endless, fingerprint: fingerprint(of: endless, in: node) ?? 0, in: unit).isEmpty)
     #expect(start.duration(to: .now) < .seconds(2))
     #expect(session.shapeFailure?.cause == .stepLimitExceeded)
-    guard case .rendered = session.perform(action: try #require(firstButtonAction(in: node))) else {
-        Issue.record("the program stopped after the shape failed")
+    #expect(session.failure?.reason == .stepLimitExceeded)
+    guard case .trapped = session.perform(action: try #require(firstButtonAction(in: node))) else {
+        Issue.record("the program kept running after the shape failed")
         return
     }
 }

@@ -95,7 +95,7 @@ public final class Machine {
     private var pendingActions: [RecordedAction] = []
     private var removedActions: [RecordedAction] = []
     var requestedTransaction: BatchTransaction?
-    var fingerprintSalt = 0
+    var shapeInputWords = 0
     private let maximumRemovedActions = 4096
     private var identities: [Int: Int] = [:]
     private var visitedIdentities: [Int: Int] = [:]
@@ -275,6 +275,7 @@ public final class Machine {
         costlyContainerPeak = 0
         unavailableViewPeak = 0
         drawnPathNumbers = 0
+        shapeInputWords = 0
         formRows = -1
         isFormRowPosition = false
         let node = viewNode(result, depth: 0, nesting: .none)
@@ -736,7 +737,7 @@ public final class Machine {
         return .optionalDoubleBinding(id, isPresent ? number : nil)
     }
 
-    private func setViewTreeProblem(_ reason: TrapReason) {
+    func setViewTreeProblem(_ reason: TrapReason) {
         viewTreeProblem = reason
         viewTreeProblemPosition = readingViewPosition
     }
@@ -1549,7 +1550,7 @@ public final class Machine {
     }
 
     @inline(never)
-    func saveStack() -> SavedStack? {
+    func saveStack() -> SavedStack {
         let top = frames[depth]
         let topFunction = functions[Int(top.function)]
         let rawExtent = top.rawBase + topFunction.rawSlots
@@ -1571,10 +1572,6 @@ public final class Machine {
             refStack[index] = nil
         }
         finished = true
-        guard !heap.isOverLimit else {
-            heap.release(storage)
-            return nil
-        }
         return SavedStack(storage: storage, frameCount: frameCount, rawExtent: rawExtent, refExtent: refExtent, offset: savedOffset)
     }
 
@@ -1611,6 +1608,13 @@ public final class Machine {
 
     func recordedClosure(_ index: Int) -> Ref? {
         (actions.first(where: { $0.identity == index }) ?? removedActions.last(where: { $0.identity == index }))?.closure
+    }
+
+    func releaseStackReferences() {
+        for index in 0..<refCapacity {
+            heap.release(refStack[index])
+            refStack[index] = nil
+        }
     }
 
     func takeFirstReference() -> Ref {

@@ -211,6 +211,8 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case unavailableViewsNestedTooDeeply
     case pathTooLarge
     case invalidPathNumber
+    case shapeInputTooLarge
+    case shapesTooSlow
 
     public var message: String {
         switch self {
@@ -252,6 +254,8 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .unavailableViewsNestedTooDeeply: "ContentUnavailableView is nested more than \(maximumUnavailableViewNesting) deep on macOS, where nested ones take exponential time to lay out"
         case .pathTooLarge: "a Path holds more than \(maximumPathNumbers) numbers, or the paths drawn at once hold more than \(maximumDrawnPathNumbers)"
         case .invalidPathNumber: "a Path coordinate, radius or angle is not a finite number within ±1e9"
+        case .shapeInputTooLarge: "the custom shapes in one view tree hold more than \(maximumShapeInputWords) values"
+        case .shapesTooSlow: "the custom shapes drawn in one layout pass ran more than \(maximumShapeStepsPerPass) steps"
         case .containersNestedTooDeeply: "navigation stacks, split views, tab views, pickers or presentations are nested more than \(maximumCostlyContainerNesting) deep"
         }
     }

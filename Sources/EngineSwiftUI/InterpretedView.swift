@@ -278,7 +278,21 @@ public final class ProgramModel: ObservableObject {
     private let countLiveTasks: @MainActor () -> Int
     private let readFailure: @MainActor () -> ProgramFailure?
     let loadImage: @MainActor (String) async -> LoadedImage?
-    let drawShape: (@MainActor (Int, Int, CGRect) -> [Double])?
+    private let hostDrawShape: (@MainActor (Int, Int, CGRect) -> [Double])?
+    private var isShapeFailureNoticeScheduled = false
+    var drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? {
+        guard hostDrawShape != nil else { return nil }
+        return { [weak self] action, fingerprint, rect in
+            self?.drawNoticingFailure(action, fingerprint, rect) ?? []
+        }
+    }
+
+    private func drawNoticingFailure(_ action: Int, _ fingerprint: Int, _ rect: CGRect) -> [Double] {
+        guard let hostDrawShape else { return [] }
+        let numbers = hostDrawShape(action, fingerprint, rect)
+        noticeFailureAfterDrawing()
+        return numbers
+    }
     private var taskContinuations: [Int: CheckedContinuation<Void, Never>] = [:]
     private var nextTaskToken = 0
     private var pendingEvents: [ProgramEvent] = []
@@ -299,7 +313,7 @@ public final class ProgramModel: ObservableObject {
     ) {
         self.node = node
         self.loadImage = loadImage
-        self.drawShape = drawShape
+        hostDrawShape = drawShape
         handleEvents = handle
         takeTransaction = transaction
         countLiveTasks = liveTasks
@@ -316,6 +330,22 @@ public final class ProgramModel: ObservableObject {
 
     public var hasStoppedForTheBridge: Bool {
         bridgeFailure != nil
+    }
+
+    private func noticeFailureAfterDrawing() {
+        guard failure == nil, !isShapeFailureNoticeScheduled, readFailure() != nil else { return }
+        isShapeFailureNoticeScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            self?.stopAfterDrawingFailed()
+        }
+    }
+
+    private func stopAfterDrawingFailed() {
+        isShapeFailureNoticeScheduled = false
+        guard failure == nil, let current = readFailure() else { return }
+        pendingEvents = []
+        failure = current
+        finishAllTasks()
     }
 
     private func refreshFailure() {
