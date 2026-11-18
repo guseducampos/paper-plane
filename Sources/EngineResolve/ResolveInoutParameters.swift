@@ -88,7 +88,7 @@ extension Resolver {
         var receiver: [Expr] = []
         let argumentsRunBeforeTheCall = index > 0 || dictionaryReads[ObjectIdentifier(place)] != nil
         if let base {
-            if case .variable = base.kind, !argumentsRunBeforeTheCall {
+            if case .variable = base.kind, case .variable = place.kind, !argumentsRunBeforeTheCall {
                 receiver = [base]
             } else {
                 let held = locals.variable("$receiver", base.type, mutable: false)
