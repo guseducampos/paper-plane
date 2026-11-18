@@ -48,6 +48,8 @@ extension Machine {
             registers.resultRaw[0] = rect(registers, 0) == rect(registers, 4) ? 1 : 0
         case .geometryDescription:
             storeString(geometryDescription(registers.raw[0], registers), into: registers.resultRefs)
+        case .checkScrollOutsideBody:
+            return viewPathStack.isEmpty ? nil : .scrollWhileTheBodyRuns
         default:
             return nil
         }

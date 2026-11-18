@@ -133,6 +133,7 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case geometryDescription
     case pathAppend
     case pathAppendLines
+    case checkScrollOutsideBody
 }
 
 extension LibraryFunction {
@@ -142,7 +143,7 @@ extension LibraryFunction {
              .dateSinceNow, .dateIntervalSinceNow, .startTask, .cancelTask, .taskIsCancelled, .jsonDecode, .urlParse, .urlHost,
              .urlAppendingPath, .urlAppendingQueryItems, .networkStart, .networkFinish, .urlErrorDescription, .jsonDecodeStart,
              .jsonDecodeFinish, .makeObject, .objectsIdentical, .urlHostEncoded, .urlAppendingPathComponent, .urlComponentsURL,
-             .urlComponentsString, .urlComponentsHost, .settingBox, .calendarIsDateIn, .dateFormattedRelative:
+             .urlComponentsString, .urlComponentsHost, .settingBox, .calendarIsDateIn, .dateFormattedRelative, .checkScrollOutsideBody:
             true
         case .parseInt, .parseDouble, .format, .containsText, .containsCharacters, .localizedCaseInsensitiveContains,
              .localizedStandardContains, .capitalized, .trimming, .replacingOccurrences, .components, .split, .prefix, .suffix,

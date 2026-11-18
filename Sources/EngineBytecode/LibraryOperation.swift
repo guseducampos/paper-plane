@@ -133,6 +133,7 @@ public enum LibraryOperation: UInt16, Sendable, CaseIterable {
     case geometryDescription
     case pathAppend
     case pathAppendLines
+    case checkScrollOutsideBody
 }
 
 public enum TrimmedCharacters: Int, Sendable, CaseIterable {

@@ -153,6 +153,7 @@ extension Resolver {
         let done = locals.variable("$scrolled", .void)
         let sequence = field(.sequence, .int)
         var statements: [Stmt] = [
+            .expression(library(.checkScrollOutsideBody, [], .void, at: at)),
             .assign(target: field(isText ? .textKey : .numberKey, isText ? .string : .int), value: key, position: at),
             .assign(target: field(.isText, .bool), value: Expr(.boolLiteral(isText), type: .bool, position: at), position: at),
             .assign(target: field(.anchor, .int), value: locals.integer(anchor), position: at),

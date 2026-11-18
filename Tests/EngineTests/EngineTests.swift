@@ -338,6 +338,65 @@ private func trapReason(_ outcome: ViewOutcome) -> String? {
     return nil
 }
 
+private let scrollsWhileTheBodyRuns = [
+    """
+    import SwiftUI
+    struct ContentView: View {
+        var body: some View {
+            ScrollViewReader { proxy in
+                let target = ({ () -> Int in
+                    proxy.scrollTo(5); return 5 })()
+                ScrollView {
+                    ForEach(0..<20, id: \\.self) { row in Text("Row \\(row) of \\(target)") }
+                }
+            }
+        }
+    }
+    """,
+    """
+    import SwiftUI
+    struct Runner {
+        let step: () -> Int
+        func run() -> Int { step() }
+    }
+    struct ContentView: View {
+        var body: some View {
+            ScrollViewReader { proxy in
+                let target = Runner(step: { proxy.scrollTo(3); return 3 }).run()
+                ScrollView {
+                    ForEach(0..<20, id: \\.self) { row in Text("Row \\(row) of \\(target)") }
+                }
+            }
+        }
+    }
+    """,
+    """
+    import SwiftUI
+    struct ContentView: View {
+        @State private var flag = true
+        var body: some View {
+            ScrollViewReader { proxy in
+                let target = flag ? ({ () -> Int in proxy.scrollTo(2); return 2 })() : 0
+                ScrollView {
+                    ForEach(0..<20, id: \\.self) { row in Text("Row \\(row) \\(target)") }
+                }
+            }
+        }
+    }
+    """,
+]
+
+@Test(arguments: scrollsWhileTheBodyRuns)
+func scrollToWhileTheBodyRunsStopsWithATypedFailure(source: String) throws {
+    let program = try #require(session(source))
+    guard case .trapped(let trap) = program.outcome else {
+        Issue.record("expected a trap, got \(program.outcome)")
+        return
+    }
+    #expect(trap.cause == .scrollWhileTheBodyRuns)
+    #expect(program.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
 @Test func viewTreeTrapsReportTheLineAndColumnOfTheView() throws {
     let nested = try #require(session("""
     import SwiftUI
