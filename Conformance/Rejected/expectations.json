@@ -7960,5 +7960,17 @@
     "code": "unsupportedSyntax",
     "line": 5,
     "swiftcAccepts": false
+  },
+  {
+    "file": "chart-x-scale-without-importing-charts.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-x-selection-without-importing-charts.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
   }
 ]

@@ -368,6 +368,9 @@ extension Resolver {
                     alternative: "leave it out; the engine sizes its sheet to the content, inside the program's bounds"
                 )
             }
+            if !isDeclaredOnReceiver, !importsCharts, name.hasPrefix("chart") {
+                throw failure(.unsupportedMember, at: at, item: "view modifier \(name), which Swift Charts declares", alternative: "add import Charts")
+            }
             if !isDeclaredOnReceiver, excludedModifierPrefixes.contains(where: name.hasPrefix) {
                 throw failure(
                     .unsupportedMember,
