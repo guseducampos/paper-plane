@@ -8,20 +8,34 @@ let emptyResourceBundleDirectory = FileManager.default.temporaryDirectory.append
     directoryHint: .isDirectory
 )
 
-public let programResourceBundle: Bundle = bundleWithoutResources()
-
-private func bundleWithoutResources() -> Bundle {
-    if recreateEmptyResourceBundleIfMissing(), let bundle = Bundle(url: emptyResourceBundleDirectory) { return bundle }
-    if let bundle = Bundle(url: URL(fileURLWithPath: "/var/empty", isDirectory: true)) { return bundle }
-    return Bundle(url: URL(fileURLWithPath: "/", isDirectory: true)) ?? Bundle(url: FileManager.default.temporaryDirectory) ?? Bundle()
+struct ResourcelessBundle {
+    let bundle: Bundle
+    let directory: URL
 }
 
+let programResources: ResourcelessBundle = bundleWithoutResources()
+
+public var programResourceBundle: Bundle { programResources.bundle }
+
+private func bundleWithoutResources() -> ResourcelessBundle {
+    if recreateEmptyResourceBundleIfMissing(), let bundle = Bundle(url: emptyResourceBundleDirectory) {
+        return ResourcelessBundle(bundle: bundle, directory: emptyResourceBundleDirectory)
+    }
+    for path in directoriesWithoutResources {
+        let directory = URL(fileURLWithPath: path, isDirectory: true)
+        if let bundle = Bundle(url: directory) { return ResourcelessBundle(bundle: bundle, directory: directory) }
+    }
+    preconditionFailure("no directory without resources exists for the program bundle")
+}
+
+private let directoriesWithoutResources = ["/var/empty", "/"]
+
 @discardableResult
-func recreateEmptyResourceBundleIfMissing() -> Bool {
-    if isEmptyDirectory(emptyResourceBundleDirectory) { return true }
-    try? FileManager.default.removeItem(at: emptyResourceBundleDirectory)
-    try? FileManager.default.createDirectory(at: emptyResourceBundleDirectory, withIntermediateDirectories: true)
-    return isEmptyDirectory(emptyResourceBundleDirectory)
+func recreateEmptyResourceBundleIfMissing(at directory: URL = emptyResourceBundleDirectory) -> Bool {
+    if isEmptyDirectory(directory) { return true }
+    try? FileManager.default.removeItem(at: directory)
+    try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    return isEmptyDirectory(directory)
 }
 
 private func isEmptyDirectory(_ directory: URL) -> Bool {
@@ -37,10 +51,14 @@ func isolatedText(_ key: LocalizedStringKey) -> Text {
 }
 
 func isolatedResource(_ value: String.LocalizationValue) -> LocalizedStringResource {
-    if programResourceBundle.bundleURL.standardizedFileURL.path == emptyResourceBundleDirectory.standardizedFileURL.path {
-        recreateEmptyResourceBundleIfMissing()
+    isolatedResource(value, in: programResources)
+}
+
+func isolatedResource(_ value: String.LocalizationValue, in resources: ResourcelessBundle) -> LocalizedStringResource {
+    if resources.directory.lastPathComponent.hasPrefix(emptyResourceBundlePrefix) {
+        recreateEmptyResourceBundleIfMissing(at: resources.directory)
     }
-    return LocalizedStringResource(value, bundle: .atURL(programResourceBundle.bundleURL))
+    return LocalizedStringResource(value, bundle: .atURL(resources.directory))
 }
 
 struct SystemStringTable: Sendable {
