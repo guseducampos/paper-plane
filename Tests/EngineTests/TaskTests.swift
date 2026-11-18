@@ -195,6 +195,45 @@ struct TaskSessionTests {
         #expect(harness.session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
+    @Test func aScrollProxyCalledAfterItsReaderLeftTheTreeIsHarmless() async throws {
+        let harness = try #require(TaskHarness("""
+        struct ContentView: View {
+            @State private var shows = true
+            @State private var log = "waiting"
+
+            var body: some View {
+                VStack {
+                    Button("Hide") { shows = false }
+                    Text(log)
+                    if shows {
+                        ScrollViewReader { proxy in
+                            ScrollView {
+                                ForEach(0..<20, id: \\.self) { row in Text("Row \\(row)") }
+                            }
+                            Button("Later") {
+                                Task {
+                                    try? await Task.sleep(for: .seconds(1))
+                                    proxy.scrollTo(5)
+                                    log = "scrolled"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        """))
+        await harness.press("Later")
+        await harness.press("Hide")
+        #expect(!strings(in: try #require(harness.node)).contains("Row 0"))
+        await harness.advance(.seconds(1))
+        #expect(harness.session.failure == nil)
+        #expect(strings(in: try #require(harness.node)).contains("scrolled"))
+        #expect(!strings(in: try #require(harness.node)).contains("Row 0"))
+        #expect(harness.session.liveTaskCount == 0)
+        #expect(harness.session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
     @Test func aTaskStartedInAnActionWritesStateAfterItsSleep() async throws {
         let harness = try #require(TaskHarness("""
         struct ContentView: View {
