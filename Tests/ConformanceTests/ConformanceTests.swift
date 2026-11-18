@@ -952,7 +952,7 @@ private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinc
     "Circle().fill(.background.secondary.opacity(1_000_000_000))",
     "Text(\"a\").labelStyle(.iconOnly).buttonStyle(.bordered)",
     "Stepper(\"s\", value: $n, in: 1_000_000_000...1_000_000_000, step: 1_000_000_000)",
-] + nestedPickers + extremePresentations + extremeSplitViews + nestedForms + extremeContentUnavailableViews + extremeGeometryReaders
+] + nestedPickers + extremePresentations + extremeSplitViews + nestedForms + extremeContentUnavailableViews
 
 private let extremeGeometryReaders: [String] = [
     String(repeating: "GeometryReader { proxy in VStack { Text(\"\\(proxy.size.width)\"); ", count: maximumCostlyContainerNesting) + "Text(\"deep\")" + String(repeating: " } }", count: maximumCostlyContainerNesting),
@@ -1050,6 +1050,79 @@ func extremeViewArgumentsDoNotCrash(expression: String) throws {
     _ = snapshotPNG(of: InterpretedView(node: view))
     _ = snapshotPNG(of: InterpretedView(node: view), inFixedSize: CGSize(width: 400, height: 400))
     #expect(ContinuousClock.now - start < extremeDrawLimit, "drawing took too long, so this view may lay out in exponential time")
+}
+
+private func extremeReaderSource(_ expression: String) -> String {
+    """
+    import SwiftUI
+
+    struct ContentView: View {
+        var body: some View {
+            \(expression)
+        }
+    }
+    """
+}
+
+private func unmeasuredGeometryReaders(in node: ViewNode) -> Int {
+    let own = node.api == geometryReaderViewAPI && node.boolBinding(2)?.value != true ? 1 : 0
+    return node.arguments.reduce(own) { count, argument in
+        switch argument {
+        case .view(let child)?: count + unmeasuredGeometryReaders(in: child)
+        case .views(let children)?: count + children.reduce(0) { $0 + unmeasuredGeometryReaders(in: $1) }
+        default: count
+        }
+    }
+}
+
+@MainActor
+private func drawExtremeReaders(_ expression: String, in fixedSize: CGSize? = nil) -> (outcome: ViewOutcome, settled: Bool, drewImage: Bool, time: Duration)? {
+    guard case .compiled(let compiled) = compileProgram(source: extremeReaderSource(expression)) else { return nil }
+    let session = ProgramSession(compiled)
+    defer { _ = session.close() }
+    let start = ContinuousClock.now
+    let settled = drawSettled(session) { view, report in
+        let drawn = InterpretedView(node: view, reportGeometry: report)
+        return fixedSize.map { snapshotPNG(of: drawn, inFixedSize: $0) } ?? snapshotPNG(of: drawn)
+    }
+    return (session.outcome, settled?.isSettled ?? false, settled?.drawn != nil, start.duration(to: .now))
+}
+
+@MainActor
+@Test("Extreme GeometryReader programs draw their content within the time limit or stop with a typed failure", arguments: extremeGeometryReaders)
+func extremeGeometryReadersDrawTheirContent(expression: String) throws {
+    for fixedSize in [nil, CGSize(width: 400, height: 400)] {
+        try checkExtremeReadersDrawTheirContent(expression, in: fixedSize)
+    }
+}
+
+@MainActor
+private func checkExtremeReadersDrawTheirContent(_ expression: String, in fixedSize: CGSize?) throws {
+    let drawn = try #require(drawExtremeReaders(expression, in: fixedSize), "engine rejected \(expression)")
+    #expect(drawn.time < extremeDrawLimit * 2, "drawing took \(drawn.time), so this view may lay out in exponential time")
+    switch drawn.outcome {
+    case .rendered(let view):
+        #expect(drawn.settled, "sizes did not settle within \(maximumSettlingDraws) draws")
+        #expect(drawn.drewImage || fixedSize == nil, "nothing was drawn in \(String(describing: fixedSize))")
+        #expect(!drawn.drewImage || unmeasuredGeometryReaders(in: view) == 0, "readers were never measured in \(String(describing: fixedSize)), so their content was never drawn")
+    case .trapped(let trap):
+        #expect(trap.cause == .invalidViewArgument, "stopped with \(trap.reason)")
+    default:
+        Issue.record("unexpected outcome \(drawn.outcome)")
+    }
+}
+
+@MainActor
+@Test("Readers nested one deeper than the container limit stop once drawn")
+func readersNestedBeyondTheLimitStopOnceDrawn() throws {
+    let depth = maximumCostlyContainerNesting + 1
+    let expression = String(repeating: "GeometryReader { _ in ", count: depth) + "Text(\"deep\")" + String(repeating: " }", count: depth)
+    let drawn = try #require(drawExtremeReaders(expression))
+    guard case .trapped(let trap) = drawn.outcome else {
+        Issue.record("expected readers nested \(depth) deep to stop, got \(drawn.outcome)")
+        return
+    }
+    #expect(trap.cause == .containersNestedTooDeeply)
 }
 
 private func nodeHoldingStringBinding(_ root: ViewNode) -> (ViewNode, Int)? {
