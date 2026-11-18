@@ -201,7 +201,7 @@ The engine builds for the iOS simulator and runs programs in `DUIHost` (round 14
 
 ## Tests
 
-- `AsyncImage loads through the program's policy and transport` fails in the `Live windows` suite after the suite's earlier tests, at round 31's `0f2b1ac` as at round 32's head: the allowed image never replaces its placeholder within 10 seconds, while the test passes alone in 0.2 seconds. The cause is not found.
+- `AsyncImage loads through the program's policy and transport` fails in the `Live windows` suite after the suite's earlier tests, at round 31's `0f2b1ac` as at round 32's head: the allowed image never replaces its placeholder within 10 seconds, while the test passes alone in 0.2 seconds. Round 33 could not make it fail: it passed in a full `ConformanceTests` run and in two runs of the `Live windows` suite alone, each in about 0.2 seconds. What was ruled out: the image slots, the decoded image budget, the request ledger and the transport all belong to the program's own `ProgramSession`, so no earlier live window shares them, and the test's transport answers on a global queue with no limit. Not ruled out: SwiftUI starting the bridge's `.task(id:)` late, or not at all, in an off-screen live window while the app or the display is inactive, which the earlier failures' load or the owner's own use of the machine could explain. The cause is not found.
 - `aSlowAndAFiveMegabyteResponseLeaveTheMainThreadFree` measured a 42 ms gap against its 40 ms cap once in a full `EngineTests` run at a load average of 2.2, and passed three times alone.
 
 ## Tools
