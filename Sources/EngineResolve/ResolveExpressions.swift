@@ -359,6 +359,7 @@ extension Resolver {
             if overloads[0].isAsync {
                 throw failure(.asyncContext, at: at, item: "async function \(name) used as a value", alternative: "start it in a task, as in { Task { await \(name)() } }")
             }
+            try rejectInoutFunctionValue(overloads[0], at: at)
             return Expr(.functionReference(overloads[0]), type: overloads[0].functionType, position: at)
         }
         if name.hasPrefix("$") {
@@ -1014,6 +1015,7 @@ extension Resolver {
         guard !method.isMutating else {
             throw failure(.unsupportedSyntax, at: at, item: "mutating method \(name) used as a value")
         }
+        try rejectInoutFunctionValue(method, at: at)
         guard !method.isThrowing else {
             throw failure(.unsupportedSyntax, at: at, item: "throwing method \(name) used as a value", alternative: "call it inside a closure, as in { try? \(name)() }")
         }

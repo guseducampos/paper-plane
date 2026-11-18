@@ -370,6 +370,7 @@ final class Resolver {
         allFunctions += synthesizedEqualities
         rejectBindingsUsedAsValues(in: allFunctions)
         rejectUnobservedGlobalsReachableFromViews(rootViewExists: rootView != nil)
+        finishInoutFunctions()
         return ResolvedProgram(main: main, functions: allFunctions + (geometryTypes?.functions ?? []), typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, taskInvoker: taskInvoker, shapeInvoker: shapeInvoker, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]), costlyViewAPIs: Set(swiftUIAPIsByName["Form.init"]?.map(\.id) ?? []), formRowGroupAPIs: formRowGroupAPIs, unavailableViewAPIs: platform == .macOS ? Set(swiftUIAPIsByName["ContentUnavailableView.init"]?.map(\.id) ?? []) : [])
     }
 

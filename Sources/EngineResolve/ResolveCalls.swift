@@ -151,6 +151,9 @@ extension Resolver {
         }
         if let overloads = globalFunctions[name] {
             let function = try selectOverload(overloads, callArguments, name: name, at: at)
+            if function.inoutParameter != nil {
+                return try inoutFunctionCall(function, base: nil, callArguments, at: at)
+            }
             return Expr(.call(function, try applied(function, callArguments, at: at)), type: function.result, position: at)
         }
         if let type = nominalType(named: name) {
@@ -550,6 +553,9 @@ extension Resolver {
         if function.result == .view, !outerReading {
             throw failure(.unsupportedMember, at: at, item: "view helper \(name) used as a value", alternative: "use it directly in a view builder")
         }
+        if function.inoutParameter != nil {
+            return try inoutFunctionCall(function, base: base, callArguments, at: at)
+        }
         let values = try applied(function, callArguments, at: at)
         if function.isMutating {
             try requireMutable(base, at: at, item: "\(name) on an immutable value")
@@ -755,10 +761,14 @@ extension Resolver {
         var remaining = callArguments.items[...]
         var values: [Expr] = []
         values.reserveCapacity(function.parameters.count)
-        for parameter in function.parameters {
+        for (index, parameter) in function.parameters.enumerated() {
             let type = parameter.variable.type
             if let argument = remaining.first, matches(argument, parameter) {
                 remaining.removeFirst()
+                if index == function.inoutParameter {
+                    values.append(try inoutArgumentPlace(argument, of: function, type: type))
+                    continue
+                }
                 let value = try expression(argument.value, expected: type)
                 values.append(try coerce(value, to: type, syntax: argument.value))
             } else if let defaultValue = parameter.defaultValue {

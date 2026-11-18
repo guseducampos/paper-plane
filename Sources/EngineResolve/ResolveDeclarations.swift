@@ -531,7 +531,7 @@ extension Resolver {
         allFunctions.append(function)
         let functionScope = Scope(parent: mainScope)
         do {
-            try fillSignature(of: function, node.signature.parameterClause, nil, scope: functionScope, defersDefaults: true)
+            try fillSignature(of: function, node.signature.parameterClause, nil, scope: functionScope, defersDefaults: true, inoutPolicy: .rejected("inout parameter of a view builder function"))
             function.result = .view
         } catch {
             function.result = solver.freshPoison()
@@ -708,7 +708,7 @@ extension Resolver {
         }
     }
 
-    private func isMutating(_ modifiers: DeclModifierListSyntax) -> Bool {
+    func isMutating(_ modifiers: DeclModifierListSyntax) -> Bool {
         modifiers.contains { $0.name.text == "mutating" }
     }
 
@@ -765,7 +765,8 @@ extension Resolver {
                     returnsView ? nil : node.signature.returnClause,
                     scope: functionScope,
                     defersDefaults: true,
-                    substitutions: substitutions
+                    substitutions: substitutions,
+                    inoutPolicy: inoutParameterPolicy(node, owner: owner, isStatic: isStatic, returnsView: returnsView, isSpecialized: substitutions != nil, isAsync: function.isAsync)
                 )
             }
             if returnsView { function.result = .view }
@@ -871,13 +872,18 @@ extension Resolver {
         _ returnClause: ReturnClauseSyntax?,
         scope functionScope: Scope,
         defersDefaults: Bool = false,
-        substitutions: [String: TypeRef]? = nil
+        substitutions: [String: TypeRef]? = nil,
+        inoutPolicy: InoutParameterPolicy = .rejected("inout parameter of a local function")
     ) throws {
         for parameter in clause.parameters where !isSkippedMetatypeParameter(parameter, substitutions: substitutions) {
             if parameter.ellipsis != nil {
                 throw failure(.unsupportedSyntax, at: position(of: parameter), item: "variadic parameter")
             }
-            let type = try parameterType(parameter.type)
+            let inoutBase = inoutParameterBase(parameter.type)
+            if inoutBase != nil {
+                declareInoutParameter(of: function, parameter, policy: inoutPolicy)
+            }
+            let type = try parameterType(inoutBase ?? parameter.type)
             let isBindingParameter = if case .stateBox = type { true } else { false }
             if isBindingParameter, let value = parameter.defaultValue?.value {
                 report(.unsupportedSyntax, at: position(of: value), item: "default value of a Binding parameter", alternative: "pass the binding at every call")
@@ -888,12 +894,14 @@ extension Resolver {
             if internalName != "_", functionScope.variables[internalName] != nil {
                 report(.ambiguous, at: position(of: parameter), item: "invalid redeclaration of '\(internalName)'")
             }
-            let variable = Variable(name: internalName, isMutable: false, type: type, owner: function)
+            let variable = Variable(name: internalName, isMutable: function.inoutParameter == function.parameters.count, type: type, owner: function)
             if parameter.type.is(FunctionTypeSyntax.self) {
                 nonEscapingParameters.insert(ObjectIdentifier(variable))
             }
             var defaultValue: Expr?
             if isBindingParameter {
+                defaultValue = nil
+            } else if inoutBase != nil {
                 defaultValue = nil
             } else if let value = parameter.defaultValue?.value, defersDefaults {
                 let placeholder = Expr(.nilLiteral, type: type, position: position(of: value))
@@ -1062,7 +1070,7 @@ extension Resolver {
         let functionScope = Scope(parent: memberScopeParent(of: owner))
         defaultValueOwner = owner
         do {
-            try fillSignature(of: function, node.signature.parameterClause, nil, scope: functionScope, defersDefaults: true)
+            try fillSignature(of: function, node.signature.parameterClause, nil, scope: functionScope, defersDefaults: true, inoutPolicy: .rejected("inout parameter of an initializer"))
         } catch {}
         defaultValueOwner = nil
         function.result = owner

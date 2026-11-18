@@ -37,6 +37,7 @@ public final class FunctionDecl {
     public var body: [Stmt] = []
     public var selfVariable: Variable?
     public var isMutating = false
+    public var inoutParameter: Int?
     public var captures: [Variable] = []
     public var parent: FunctionDecl?
     public var isStaticallyCallable = false

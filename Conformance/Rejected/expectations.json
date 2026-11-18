@@ -7420,5 +7420,77 @@
     "code": "unsupportedSyntax",
     "line": 4,
     "swiftcAccepts": false
+  },
+  {
+    "file": "inout-two-parameters.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "inout-same-variable-twice.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "inout-argument-without-ampersand.swift",
+    "code": "typeMismatch",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "inout-argument-that-is-a-let.swift",
+    "code": "immutableAssignment",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "inout-parameter-with-a-default.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "inout-parameter-captured-by-a-closure.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "inout-parameter-on-a-mutating-method.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "inout-function-used-as-a-value.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "inout-parameter-on-a-local-function.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "inout-parameter-on-a-static-method.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "inout-argument-captured-by-another-argument.swift",
+    "code": "overlappingAccess",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "inout-parameter-on-an-async-function.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": false
   }
 ]
