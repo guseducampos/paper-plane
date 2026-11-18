@@ -156,6 +156,7 @@ public let axisMarksViewAPI = -68
 public let scrollReaderViewAPI = -69
 public let chartScaleDomainViewAPI = -70
 public let chartSelectionViewAPI = -71
+public let pageIndexStyleViewAPI = -72
 public let maximumGeometryReaders = 64
 public let maximumAdaptiveGridTracks = 10_000
 public let smallestAdaptiveGridMinimum = 1.0

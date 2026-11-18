@@ -8,6 +8,7 @@ import Testing
     #expect(EngineResolve.scrollReaderViewAPI == EngineBytecode.scrollReaderViewAPI)
     #expect(chartScaleDomainAPI == chartScaleDomainViewAPI)
     #expect(chartSelectionAPI == chartSelectionViewAPI)
+    #expect(pageIndexStyleAPI == pageIndexStyleViewAPI)
 }
 
 @Test func theAdaptiveGridMinimumIsTheSameInTheResolverAndTheBridge() {

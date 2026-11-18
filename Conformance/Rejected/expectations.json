@@ -7972,5 +7972,11 @@
     "code": "unsupportedMember",
     "line": 7,
     "swiftcAccepts": false
+  },
+  {
+    "file": "page-index-style-on-macos.swift",
+    "code": "unavailableOnPlatform",
+    "line": 5,
+    "swiftcAccepts": false
   }
 ]

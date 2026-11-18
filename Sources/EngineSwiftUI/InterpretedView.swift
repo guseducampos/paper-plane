@@ -791,6 +791,7 @@ func specialView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     if node.api == chartSelectionViewAPI { return chartSelection(node, tokens) }
     if node.api == axisMarksAPI { return axisMarks(node, tokens) }
     if node.api == scrollReaderViewAPI { return AnyView(ProgramScrollReader(node: node, tokens: tokens)) }
+    if node.api == pageIndexStyleViewAPI { return pageIndexStyle(node, tokens) }
     guard node.api == changeObserverAPI else { return AnyView(SpecialView(node: node, tokens: tokens)) }
     var observers: [ViewNode] = []
     var observed = node

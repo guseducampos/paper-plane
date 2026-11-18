@@ -309,6 +309,7 @@ Expression depth 128, view expression depth 128, type depth 32, and 1024 element
 - `ResolveSliderSteps.swift`: the checks on a `Slider` step.
 - `ResolveCustomStyles.swift`: custom `LabelStyle` and `ButtonStyle` structs and their configuration parts.
 - `ResolveErasedViews.swift`: generic views whose type parameters are all `View`, erased to hidden content built where it is placed.
+- `ResolvePageIndexStyle.swift`: `.indexViewStyle(.page(backgroundDisplayMode:))` on iOS, a node holding the receiver and the mode's index, API -72; on macOS it is unavailable, as `indexViewStyle` is.
 - `ResolveViewModifiers.swift`: `ViewModifier` structs applied with `.modifier(_:)`, methods in `extension View`, and the one-use check on their received view.
 - `ResolveAsyncImages.swift`: `AsyncImage` and its loaded image.
 - `ResolveDictionaries.swift`: dictionary types, literals, subscripts and writes through them, members, methods, `Dictionary(grouping:by:)` and `reduce(into:)`.

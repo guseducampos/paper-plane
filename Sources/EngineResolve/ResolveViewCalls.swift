@@ -259,6 +259,9 @@ extension Resolver {
         if name == "navigationTitle" || name == "navigationSubtitle" {
             return (try navigationTitle(receiver: base.expression, call: call, name: name, at: at), nil)
         }
+        if name == "indexViewStyle", !isOwnMember, let style = try pageIndexStyle(receiver: base.expression, call: call, at: at) {
+            return (style, nil)
+        }
         if name == "tabViewStyle" {
             let style = call.arguments.first.map { text(of: $0.expression) } ?? ""
             if platform == .macOS, style == ".page" || style.hasPrefix(".page(") || style.hasPrefix("PageTabViewStyle") {

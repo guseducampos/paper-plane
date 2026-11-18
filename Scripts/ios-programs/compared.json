@@ -674,5 +674,9 @@
       0,
       1
     ]
+  },
+  {
+    "file": "Conformance/iOS/Rendered/page-index-background-modes.swift",
+    "steps": []
   }
 ]
