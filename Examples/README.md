@@ -129,6 +129,10 @@ The 40 census prototypes now live in `Examples/census/`, and `Scripts/census.sh 
 
 A `dui check` of the unchanged drafts (`first-drafts/check-output-r22.txt`, `ios/first-drafts/check-output-r22.txt`) accepts 9 of 10 Mac drafts, up from 8, and all 10 iPhone drafts. The Mac `landmarks` draft now passes: a `NavigationLink` with a destination in a split view's sidebar `List` selects its row and shows its destination in the detail column, and `Examples/landmarks.swift` is now the draft, with its screenshot redrawn. It is not compared with a `swiftc` build, because the engine draws its own split layout and the interactive harness cannot click a list selection row; an engine test drives it instead. The Mac `hacker-news` draft's `LoadState<[Story]>` now resolves, because generic structs and enums are specialized per use; it still needs a generic function over `T.Type` and, on macOS, `ContentUnavailableView` with closures, which stays rejected. The census accepts 22 of 40 on macOS and 27 of 40 on iOS, unchanged.
 
+## Round 23
+
+A `dui check` of the unchanged drafts (`first-drafts/check-output-r23.txt`, `ios/first-drafts/check-output-r23.txt`) accepts 9 of 10 Mac drafts and all 10 iPhone drafts, as in round 22. The Mac `hacker-news` draft now gets past its generic `item<T: Decodable>(_ type: T.Type, id: Int)`, which is specialized per call, and its `ContentUnavailableView` with closures, which macOS accepts when it holds no other one; it stops at `.refreshable`, which macOS rejects because nothing runs the action there, so it is not an example yet and no screenshot changed. The census accepts 23 of 40 on macOS and 28 of 40 on iOS, up from 22 and 27: the calculator now checks, through range patterns over strings and `ForEach` rows identified by arrays of strings. On the iPhone, sidebar links with destinations and `NavigationLink(value:)` rows in a split view now push natively and match their `swiftc` builds.
+
 ## Timings
 
 Release build on the test Mac, middle of `dui bench`'s runs. `check` is a cold `dui check` process, launch included; compile is parse, resolve and emit.

@@ -113,5 +113,5 @@ SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds
 ## Not built yet
 
 - Swift Charts beyond marks over `Int`, `Double` and `String` values, such as a `Date` axis
-- Protocols and result builders in general, generic functions and generic classes, class inheritance. Generic structs and enums are specialized per use at resolve time. `View` and view builders are the only protocols handled so far; classes are single final classes, observed through `@Observable`
+- Protocols and result builders in general, generic classes and generic view structs, class inheritance. Generic structs, enums and functions are specialized per use at resolve time, after each generic declaration is checked once against archetypes of its parameters. `View` and view builders are the only protocols handled so far; classes are single final classes, observed through `@Observable`
 - Incremental parsing for streaming
