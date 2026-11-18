@@ -4446,12 +4446,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "refreshable-modifier.swift",
-    "code": "unsupportedMember",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
     "file": "on-hover.swift",
     "code": "unsupportedMember",
     "line": 7,
@@ -4948,12 +4942,6 @@
     "code": "unavailableOnPlatform",
     "line": 7,
     "swiftcAccepts": false
-  },
-  {
-    "file": "refreshable-list.swift",
-    "code": "unsupportedMember",
-    "line": 7,
-    "swiftcAccepts": true
   },
   {
     "file": "index-set-printed.swift",
@@ -5547,12 +5535,6 @@
     "file": "task-detached.swift",
     "code": "unsupportedMember",
     "line": 1,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "refreshable.swift",
-    "code": "unsupportedMember",
-    "line": 7,
     "swiftcAccepts": true
   },
   {
@@ -7197,6 +7179,12 @@
     "file": "generic-function-named-like-a-standard-function.swift",
     "code": "unsupportedSyntax",
     "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "environment-refresh-action.swift",
+    "code": "unsupportedMember",
+    "line": 4,
     "swiftcAccepts": true
   }
 ]

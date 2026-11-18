@@ -287,7 +287,7 @@ extension Resolver {
         if name == "toolbarBackground", platform == .iOS, !isOwnMember {
             return (try toolbarBackgroundModifier(receiver: base.expression, call: call, at: at), nil)
         }
-        if name == "refreshable", platform == .iOS, !isOwnMember {
+        if name == "refreshable", !isOwnMember {
             return (try refreshableModifier(receiver: base.expression, call: call, at: at), nil)
         }
         if name == "tag", !isOwnMember {
@@ -760,7 +760,6 @@ let fileAlternative = "programs have no file access; reading or writing files ne
 let photoAlternative = "programs have no photo library access; choosing photos needs a host capability"
 
 let timerAlternative = "the engine has no timers; tick with .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(1)); ... } }"
-let refreshableAlternative = "macOS has no pull to refresh, so refreshable never runs there; add a Button that starts Task { await load() }"
 
 let pendingNameAlternatives: [String: String] = [
     "UIScreen": "programs cannot read the screen; let SwiftUI size views with frame(maxWidth: .infinity), Spacer and stacks",
@@ -795,7 +794,6 @@ private let pendingModifierAlternatives: [String: String] = [
     "simultaneousGesture": gestureAlternative,
     "highPriorityGesture": gestureAlternative,
     "onReceive": timerAlternative,
-    "refreshable": refreshableAlternative,
     "matchedGeometryEffect": "animate frame, offset or opacity with withAnimation, or use a transition",
     "phaseAnimator": "animate a state change with withAnimation or animation(_:value:)",
     "keyframeAnimator": "animate a state change with withAnimation or animation(_:value:)",

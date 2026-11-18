@@ -106,8 +106,7 @@ private func compiles(_ body: String, platform: TargetPlatform) -> Bool {
         #expect(found.first?.code == code, "\(program): \(found)")
         #expect(found.first.map { $0.item.contains(text) } == true, "\(program): \(found)")
     }
-    let refreshable = diagnostics("List { Text(\"a\") }.refreshable { flag.toggle() }", platform: .macOS)
-    #expect(refreshable.first?.code == .unsupportedMember)
+    #expect(compiles("List { Text(\"a\") }.refreshable { flag.toggle() }", platform: .macOS))
 }
 
 @Test func theHandWrittenMacOSRejectionsAreUnavailableOnMacOS() {
