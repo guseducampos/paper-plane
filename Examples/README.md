@@ -137,6 +137,8 @@ A `dui check` of the unchanged drafts (`first-drafts/check-output-r23.txt`, `ios
 
 A `dui check` of the unchanged drafts (`first-drafts/check-output-r24.txt`, `ios/first-drafts/check-output-r24.txt`) accepts all 10 Mac drafts, up from 9, and all 10 iPhone drafts. `.refreshable` is now accepted on macOS as SwiftUI's own modifier, which draws no control there and whose action nothing on macOS runs, as in a `swiftc` build, so the Mac `hacker-news` draft runs unchanged and `Examples/hacker-news.swift` is now the draft, fetching from `hacker-news.firebaseio.com`, with both screenshots redrawn. `Conformance/Interactive/example-hacker-news-first-draft.swift` is the draft with its network calls replaced by JSON literals and a button that switches between the loaded list and the first story's detail, compared with its `swiftc` build; the list rows themselves cannot be clicked by the harness. `Scripts/census.sh` passes 24 of 40 on macOS, up from 23, and 28 of 40 on iOS, as before.
 
+## Round 25
+
 Round 25 added drawing: `CGPoint`, `CGSize` and `CGRect`, `Path` values, strokes with `StrokeStyle`, trims and custom `Shape` structs. A `dui check` of the unchanged drafts (`first-drafts/check-output-r25.txt`, `ios/first-drafts/check-output-r25.txt`) still accepts all 10 Mac drafts and all 10 iPhone drafts, with the same output as round 24. `Scripts/census.sh` passes 26 of 40 on macOS, up from 24, and 30 of 40 on iOS, up from 28: the flight pass now draws its dashed `Line: Shape`, and the sleep tracker's goal rule takes `lineStyle(StrokeStyle(lineWidth: 1, dash: [4]))`. The poll still stops at `GeometryReader`, which stays rejected.
 
 ## Timings
