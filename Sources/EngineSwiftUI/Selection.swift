@@ -195,14 +195,12 @@ struct PickerContainer: View {
 final class LatestLinkSelection {
     var shown: EngineTag?
     var chosen: EngineTag??
-    var writes = 0
 }
 
 struct SelectionListContainer: View {
     let node: ViewNode
     let tokens: RenderContext
     @State private var latestLinkSelection = LatestLinkSelection()
-    @State private var expiredLinkSelections = 0
 
     var body: some View {
         let list = node.bool(3) == true ? AnyView(listOfMany) : AnyView(listOfOne)
@@ -234,8 +232,6 @@ struct SelectionListContainer: View {
 
     private func linkSelection(selected: EngineTag?, perform: @escaping @MainActor (Int) -> Void, clear: Int) -> Binding<EngineTag?> {
         let latest = latestLinkSelection
-        let expired = $expiredLinkSelections
-        _ = expiredLinkSelections
         latest.shown = selected
         if latest.chosen == .some(selected) {
             latest.chosen = nil
@@ -244,17 +240,8 @@ struct SelectionListContainer: View {
             get: { MainActor.assumeIsolated { latest.chosen ?? latest.shown } },
             set: { tag in
                 MainActor.assumeIsolated {
-                    latest.writes += 1
-                    let write = latest.writes
                     latest.chosen = .some(tag)
                     perform(tag?.action ?? clear)
-                    DispatchQueue.main.async {
-                        MainActor.assumeIsolated {
-                            guard latest.writes == write, latest.chosen != nil else { return }
-                            latest.chosen = nil
-                            expired.wrappedValue += 1
-                        }
-                    }
                 }
             }
         )
