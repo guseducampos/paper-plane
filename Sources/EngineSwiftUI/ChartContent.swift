@@ -50,7 +50,7 @@ extension ViewNode {
         if parts?.isKey == false {
             return .value(label, value)
         }
-        return .value(LocalizedStringKey(label), value)
+        return .value(isolatedText(LocalizedStringKey(label)), value)
     }
 }
 

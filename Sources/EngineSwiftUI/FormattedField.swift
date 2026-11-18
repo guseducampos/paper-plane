@@ -112,7 +112,7 @@ struct FormattedField: View {
     @ViewBuilder
     private func optionalField<F: ParseableFormatStyle>(_ value: Binding<F.FormatInput?>, _ format: F) -> some View where F.FormatOutput == String {
         if node.int(0) == 1, let key = node.key(1, tokens) {
-            TextField(key, value: value, format: format)
+            TextField(value: value, format: format) { isolatedText(key) }
         } else {
             TextField(node.string(1) ?? "", value: value, format: format)
         }
@@ -121,7 +121,7 @@ struct FormattedField: View {
     @ViewBuilder
     private func field<F: ParseableFormatStyle>(_ value: Binding<F.FormatInput>, _ format: F) -> some View where F.FormatOutput == String {
         if node.int(0) == 1, let key = node.key(1, tokens) {
-            TextField(key, value: value, format: format)
+            TextField(value: value, format: format) { isolatedText(key) }
         } else {
             TextField(node.string(1) ?? "", value: value, format: format)
         }

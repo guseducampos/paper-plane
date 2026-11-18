@@ -241,7 +241,7 @@ struct NavigationBar: View {
         let perform = tokens.perform
         let back = back
         let button = Button(action: { perform(back) }) {
-            Label("Back", systemImage: "chevron.backward")
+            Label { isolatedText("Back") } icon: { Image(systemName: "chevron.backward") }
         }
         .buttonStyle(.borderless)
         return tokens.decorate(AnyView(button), ControlIdentity(isAction: true, id: back))
@@ -354,8 +354,10 @@ struct UnselectedTabItem {
         let views = node.views(3)
         let tokens = tokens
         if node.int(0) == 1, let key = node.key(1, tokens) {
-            Tab(key, systemImage: image) {
+            Tab {
                 ChildViews(nodes: views, tokens: tokens)
+            } label: {
+                Label { isolatedText(key) } icon: { Image(systemName: image) }
             }
         } else {
             Tab(node.string(1) ?? "", systemImage: image) {
@@ -386,8 +388,10 @@ struct TabItem<Value: Hashable> {
         let views = node.views(3)
         let tokens = tokens
         if node.int(0) == 1, let key = node.key(1, tokens) {
-            Tab(key, systemImage: image, value: value) {
+            Tab(value: value) {
                 ChildViews(nodes: views, tokens: tokens)
+            } label: {
+                Label { isolatedText(key) } icon: { Image(systemName: image) }
             }
         } else {
             Tab(node.string(1) ?? "", systemImage: image, value: value) {

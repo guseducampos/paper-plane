@@ -927,13 +927,17 @@ extension ViewNode {
     }
 
     func resource(_ index: Int) -> LocalizedStringResource? {
+        localizationValue(index).map(isolatedResource)
+    }
+
+    private func localizationValue(_ index: Int) -> String.LocalizationValue? {
         guard index < arguments.count, let argument = arguments[index] else { return nil }
         switch argument {
         case .string(let value):
-            return LocalizedStringResource(stringLiteral: value)
+            return String.LocalizationValue(stringLiteral: value)
         case .view(let parts) where parts.api == interpolationAPI:
-            if let literal = parts.onlyLiteral { return LocalizedStringResource(stringLiteral: literal) }
-            return parts.interpolatedResource()
+            if let literal = parts.onlyLiteral { return String.LocalizationValue(stringLiteral: literal) }
+            return parts.interpolatedLocalizationValue()
         default:
             return nil
         }
@@ -944,7 +948,7 @@ extension ViewNode {
         return literal
     }
 
-    private func interpolatedResource() -> LocalizedStringResource {
+    private func interpolatedLocalizationValue() -> String.LocalizationValue {
         var interpolation = String.LocalizationValue.StringInterpolation(literalCapacity: 0, interpolationCount: arguments.count)
         for argument in arguments {
             switch argument {
@@ -960,7 +964,7 @@ extension ViewNode {
                 break
             }
         }
-        return LocalizedStringResource(stringInterpolation: interpolation)
+        return String.LocalizationValue(stringInterpolation: interpolation)
     }
 
     @MainActor

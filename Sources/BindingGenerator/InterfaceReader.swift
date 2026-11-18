@@ -49,6 +49,7 @@ public struct APIParameter: Sendable, Equatable {
     public var valueType: String? = nil
     public var group: String? = nil
     public var isSet = false
+    public var isResourceBundle = false
 
     public var isSupported: Bool {
         kind != .unsupportedConcrete && kind != .unsupportedGeneric && kind != .unsupportedBuilder && kind != .unsupportedRange
@@ -150,6 +151,7 @@ public let maximumLineLimit = 50
 
 public let excludedValueMembers: [String: String] = [
     "GridItem.Size.adaptive": "use .flexible() or .fixed(_:) columns",
+    "Font.custom": "use a text style such as .title2, or .system(size:weight:design:)",
 ]
 
 public let orderedNumberParameters: [String: [String]] = [
@@ -162,6 +164,7 @@ public let excludedModifierPrefixes = [
     "chartSymbolSizeScale",
     "chartXScale",
     "chartYScale",
+    "chartZAxisLabel",
     "containerBackground",
     "containerRelativeFrame",
     "defaultTabBarPlacement",
@@ -597,10 +600,13 @@ private func parameters(
             defaultText: parameter.defaultValue.map { trimmed($0.value) },
             valueType: valueType(of: type, context: context),
             group: parameterKind == .plottable ? plottableGroup(of: type, context: context) : nil,
-            isSet: parameterKind == .valueArray && type.hasPrefix("Set<")
+            isSet: parameterKind == .valueArray && type.hasPrefix("Set<"),
+            isResourceBundle: resourceBundleTypes.contains(type)
         )
     }
 }
+
+private let resourceBundleTypes: Set<String> = ["Bundle?", "Foundation.Bundle?", "Foundation::Bundle?"]
 
 private func isDisfavored(_ attributes: AttributeListSyntax) -> Bool {
     trimmed(attributes).contains("@_disfavoredOverload")

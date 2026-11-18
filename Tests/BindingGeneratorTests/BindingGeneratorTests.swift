@@ -1028,3 +1028,31 @@ extension ChartContent where Self : VectorizedChartContent {
     #expect(bridge.contains("lineLimit(cappedLineLimit((node.intRange(1) ?? 0...1)))"))
     #expect(bridge.contains("lineLimit(node.int(1))"))
 }
+
+@Test func everyGeneratedLookupOfANameMissesTheHostBundle() throws {
+    let bridge = try String(contentsOf: repositoryRoot.appending(path: "Sources/EngineSwiftUI/Generated/SwiftUIBridge.swift"), encoding: .utf8)
+    let lines = bridge.split(separator: "\n").map(String.init)
+    let keyLines = lines.filter { $0.contains("node.key(") }
+    let leaking = keyLines.filter { !$0.contains("isolatedText(node.key(") && !$0.contains("node.key(1, tokens).map(isolatedText)") && !$0.contains("bundle: programResourceBundle") }
+    #expect(!keyLines.isEmpty)
+    #expect(leaking.isEmpty, "keys looked up in the host bundle: \(leaking)")
+    let namedAssets = lines.filter { $0.contains("Image((node.string(0)") || $0.contains("Image(decorative: (node.string(0)") || $0.contains("Color((node.string(0)") }
+    #expect(!namedAssets.isEmpty)
+    #expect(namedAssets.allSatisfy { $0.contains("bundle: programResourceBundle") }, "assets looked up in the host bundle: \(namedAssets)")
+    let imageNames = lines.filter { $0.contains("image: ") && !$0.contains("systemImage: ") && $0.contains("node.string(") }
+    #expect(imageNames.allSatisfy { $0.contains("programImageResource(") }, "image names looked up in the host bundle: \(imageNames)")
+    #expect(!bridge.contains("Font.custom("))
+}
+
+@Test func aBundleParameterIsFilledWithTheProgramBundle() {
+    var reader = InterfaceReader()
+    reader.read(["""
+    extension View {
+      public func named(_ name: Swift.String, bundle: Foundation.Bundle? = nil) -> some View
+      public func titled(_ key: SwiftUICore.LocalizedStringKey) -> some View
+    }
+    """])
+    let bridge = writeBridge(reader.entries)
+    #expect(bridge.contains(".named((node.string(1) ?? \"\"), bundle: programResourceBundle)"))
+    #expect(bridge.contains(".titled(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(\"\")))"))
+}

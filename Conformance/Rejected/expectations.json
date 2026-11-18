@@ -7522,5 +7522,17 @@
     "code": "unsupportedMember",
     "line": 6,
     "swiftcAccepts": true
+  },
+  {
+    "file": "font-custom-reads-host-fonts.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-z-axis-label.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
   }
 ]

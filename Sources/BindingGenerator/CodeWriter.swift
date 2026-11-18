@@ -179,11 +179,15 @@ private func argumentExpression(
     plottables: [String: String] = [:],
     style: String? = nil,
     isUnattended: Bool = false,
-    isUnaryContent: Bool = false
+    isUnaryContent: Bool = false,
+    takesBundle: Bool = false
 ) -> String? {
+    if parameter.isResourceBundle { return programResourceBundle }
     guard parameter.isSupported else { return nil }
     let accessor: String
     switch parameter.kind {
+    case .string where parameter.label == hostImageLabel && !takesBundle:
+        return "programImageResource(\(argumentExpression(parameter, index: index, takesBundle: true) ?? "\"\""))"
     case .styleValue: return style.map { ".\($0)" }
     case .chartBuilder: return "{ ChartChildren(nodes: node.views(\(index)), tokens: tokens) }"
     case .plottable:
@@ -192,6 +196,8 @@ private func argumentExpression(
     case .shape: return "shapeArgument(node.view(\(index)), tokens)"
     case .insettableShape: return "concreteShape"
     case .string: accessor = "node.string(\(index))"
+    case .localizedKey where !takesBundle && parameter.isOptional: return "node.key(\(index), tokens).map(isolatedText)"
+    case .localizedKey where !takesBundle: return isolatedTitleText(index)
     case .localizedKey: accessor = "node.key(\(index), tokens)"
     case .localizedResource: accessor = "node.resource(\(index))"
     case .action: return "{ tokens.\(isUnattended ? "performUnattended" : "perform")(node.action(\(index))) }"
@@ -351,7 +357,65 @@ private func zeroValue(_ kind: ParameterKind) -> String {
     }
 }
 
+private let programResourceBundle = "programResourceBundle"
+private let hostImageLabel = "image"
+private let systemImageLabel = "systemImage"
+private let titleContentModifiers: Set<String> = ["chartXAxisLabel", "chartYAxisLabel"]
+
+private func isolatedTitleText(_ index: Int) -> String {
+    "isolatedText(node.key(\(index), tokens) ?? LocalizedStringKey(\"\"))"
+}
+
+private struct IsolatedTitle {
+    let titleOffset: Int
+    let iconOffset: Int?
+    let valueOffset: Int?
+    let owner: String
+
+    init?(_ entry: APIEntry) {
+        let takesTitleFirst = entry.isInitializer || titleContentModifiers.contains(entry.name)
+        guard takesTitleFirst, !entry.isStaticMember, entry.parameters.first?.kind == .localizedKey,
+              !entry.parameters.contains(where: { $0.isResourceBundle }) else { return nil }
+        titleOffset = 0
+        iconOffset = entry.parameters.firstIndex { $0.kind == .string && ($0.label == systemImageLabel || $0.label == hostImageLabel) }
+        valueOffset = entry.owner == "LabeledContent" ? entry.parameters.firstIndex { $0.kind == .string && $0.label == "value" } : nil
+        owner = entry.isInitializer ? entry.owner : entry.name
+    }
+
+    func skips(_ offset: Int) -> Bool {
+        offset == titleOffset || offset == iconOffset || offset == valueOffset
+    }
+
+    func leadingArguments(firstIndex: Int) -> [String] {
+        owner == "MenuButton" ? ["label: \(isolatedTitleText(titleOffset + firstIndex))"] : []
+    }
+
+    func trailingArguments(_ entry: APIEntry, firstIndex: Int) -> [String] {
+        let title = isolatedTitleText(titleOffset + firstIndex)
+        let icon = iconOffset.map { icon(entry.parameters[$0], index: $0 + firstIndex) }
+        switch owner {
+        case "MenuButton":
+            return []
+        case "Label":
+            return ["title: { \(title) }", "icon: { \(icon ?? "EmptyView()") }"]
+        case "Section":
+            return ["header: { \(title) }"]
+        case _ where titleContentModifiers.contains(owner):
+            return ["content: { \(title) }"]
+        default:
+            let content = valueOffset.map { ["content: { Text(verbatim: (node.string(\($0 + firstIndex)) ?? \"\")) }"] } ?? []
+            return content + ["label: { \(icon.map { "Label(title: { \(title) }, icon: { \($0) })" } ?? title) }"]
+        }
+    }
+
+    private func icon(_ parameter: APIParameter, index: Int) -> String {
+        let name = "(node.string(\(index)) ?? \"\")"
+        return parameter.label == systemImageLabel ? "Image(systemName: \(name))" : "Image(programImageResource(\(name)))"
+    }
+}
+
 private func call(_ entry: APIEntry, firstIndex: Int, plottables: [String: String] = [:], style: String? = nil, isUnaryContent: Bool = false) -> String {
+    let takesBundle = entry.parameters.contains { $0.isResourceBundle }
     func written(_ offset: Int) -> String? {
         let parameter = entry.parameters[offset]
         let laterUnlabeled = entry.parameters[(offset + 1)...].contains { $0.isSupported && $0.label == nil }
@@ -362,11 +426,15 @@ private func call(_ entry: APIEntry, firstIndex: Int, plottables: [String: Strin
             plottables: plottables,
             style: style,
             isUnattended: entry.runsItsActionWithoutAUser,
-            isUnaryContent: isUnaryContent
+            isUnaryContent: isUnaryContent,
+            takesBundle: takesBundle
         ) ?? keptDefault
     }
     let steppedSlider = steppedSliderOffsets(entry)
-    let arguments = entry.parameters.enumerated().compactMap { offset, parameter -> String? in
+    let isolatedTitle = IsolatedTitle(entry)
+    var arguments = isolatedTitle?.leadingArguments(firstIndex: firstIndex) ?? []
+    arguments += entry.parameters.enumerated().compactMap { offset, parameter -> String? in
+        if isolatedTitle?.skips(offset) == true { return nil }
         guard let found = written(offset) else { return nil }
         var value = isCappedLineLimit(entry, parameter) ? "cappedLineLimit(\(found))" : found
         if let steppedSlider, let range = written(steppedSlider.range), let step = written(steppedSlider.step) {
@@ -375,6 +443,7 @@ private func call(_ entry: APIEntry, firstIndex: Int, plottables: [String: Strin
         }
         return parameter.label.map { "\($0): \(value)" } ?? value
     }
+    arguments += isolatedTitle?.trailingArguments(entry, firstIndex: firstIndex) ?? []
     return "(\(arguments.joined(separator: ", ")))"
 }
 
