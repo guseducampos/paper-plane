@@ -302,6 +302,9 @@ extension Resolver {
         if name == "id", !isOwnMember {
             return (try identifiedView(receiver: base.expression, call: call, at: at), nil)
         }
+        if !isOwnMember, isShapeReceiver(base.concreteType), let transformed = try shapeTransform(name, receiver: base.expression, call: call, at: at) {
+            return transformed
+        }
         let shapeCandidates = shapeMemberCandidates(name, receiver: base.concreteType)
         if !shapeCandidates.isEmpty {
             let values = try viewArguments(call, candidates: shapeCandidates)
@@ -350,7 +353,8 @@ extension Resolver {
     }
 
     private func shapeMemberCandidates(_ name: String, receiver: String?) -> [ViewAPI] {
-        guard let receiver, let isInsettable = swiftUIShapeTypes[receiver] else { return [] }
+        guard let receiver, isShapeReceiver(receiver) else { return [] }
+        let isInsettable = swiftUIShapeTypes[receiver] == true
         return importedAPIs("Shape.\(name)") + (isInsettable ? importedAPIs("InsettableShape.\(name)") : [])
     }
 
@@ -408,7 +412,7 @@ extension Resolver {
         if insettable, let type = resolved.concreteType, swiftUIShapeTypes[type] != true {
             throw failure(.unsupportedMember, at: at, item: "shape \(text(of: syntax)), which is not insettable")
         }
-        guard let type = resolved.concreteType, swiftUIShapeTypes[type] != nil else {
+        guard isShapeReceiver(resolved.concreteType) else {
             throw failure(.unsupportedMember, at: at, item: "shape \(text(of: syntax))", alternative: "pass a shape such as Circle() or RoundedRectangle(cornerRadius: 8)")
         }
         return resolved.expression
@@ -768,6 +772,9 @@ let photoAlternative = "programs have no photo library access; choosing photos n
 let timerAlternative = "the engine has no timers; tick with .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(1)); ... } }"
 
 let pendingNameAlternatives: [String: String] = [
+    "StrokeStyle": "write StrokeStyle(lineWidth:lineCap:lineJoin:miterLimit:dash:dashPhase:) directly in stroke(style:) or stroke(_:style:)",
+    "CGLineCap": "write .butt, .round or .square directly in StrokeStyle(lineCap:)",
+    "CGLineJoin": "write .miter, .round or .bevel directly in StrokeStyle(lineJoin:)",
     "UIScreen": "programs cannot read the screen; let SwiftUI size views with frame(maxWidth: .infinity), Spacer and stacks",
     "UIDevice": "programs cannot read the device; design one layout that adapts with stacks and ViewThatFits",
     "UIApplication": "programs cannot reach the host app; open links and change settings through a host capability",

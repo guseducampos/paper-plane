@@ -2286,18 +2286,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "shape-stroke-returning-a-shape.swift",
-    "code": "unsupportedMember",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "shape-trim.swift",
-    "code": "unsupportedMember",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
     "file": "shape-stroke-border-on-a-path.swift",
     "code": "unsupportedMember",
     "line": 5,
@@ -7287,6 +7275,48 @@
     "file": "path-relative-arc.swift",
     "code": "unsupportedMember",
     "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "stroke-style-stored-in-a-property.swift",
+    "code": "unknownName",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "stroke-style-line-cap-from-a-property.swift",
+    "code": "unknownName",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "stroke-style-labels-out-of-order.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "stroke-border-on-a-trimmed-shape.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "stroke-style-dash-literal-beyond-the-limit.swift",
+    "code": "wrongArguments",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "trim-literal-beyond-the-limit.swift",
+    "code": "wrongArguments",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "stroke-style-dash-phase-literal-beyond-the-limit.swift",
+    "code": "wrongArguments",
+    "line": 6,
     "swiftcAccepts": true
   }
 ]

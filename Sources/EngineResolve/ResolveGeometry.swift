@@ -16,6 +16,7 @@ final class GeometryTypes {
     let point: StructDecl
     let size: StructDecl
     let rect: StructDecl
+    var functions: [FunctionDecl] = []
 
     init() {
         point = StructDecl(name: "CGPoint")
@@ -88,7 +89,7 @@ extension Resolver {
         function.parent = main
         function.result = .structure(structure)
         function.body = [.returnValue(zeroValue(of: structure, at: 0), position: 0)]
-        allFunctions.append(function)
+        geometryTypes?.functions.append(function)
         return function
     }
 
@@ -110,7 +111,7 @@ extension Resolver {
         function.result = .bool
         let compared = library(.rectEqual, [Expr(.variable(lhs), type: type, position: 0), Expr(.variable(rhs), type: type, position: 0)], .bool, at: 0)
         function.body = [.returnValue(compared, position: 0)]
-        allFunctions.append(function)
+        geometryTypes?.functions.append(function)
         return function
     }
 

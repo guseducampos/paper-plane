@@ -87,3 +87,41 @@ func replayedPath(_ numbers: [Double]) -> Path {
     }
     return path
 }
+
+let shapeTransformAPI = -61
+let strokeStyleAPI = -62
+let styledStrokeAPI = -63
+
+private let lineCaps: [CGLineCap] = [.butt, .round, .square]
+private let lineJoins: [CGLineJoin] = [.miter, .round, .bevel]
+
+@MainActor
+func engineTransformedShape(_ node: ViewNode, _ tokens: RenderContext) -> AnyShape {
+    let base = shapeArgument(node.view(0), tokens)
+    let first = node.cgFloat(2) ?? 0
+    let second = node.cgFloat(3) ?? 0
+    switch node.int(1) {
+    case 0: return AnyShape(base.trim(from: first, to: second))
+    case 1: return AnyShape(base.stroke(style: strokeStyle(node.view(4))))
+    default: return AnyShape(base.stroke(lineWidth: first))
+    }
+}
+
+func strokeStyle(_ node: ViewNode) -> StrokeStyle {
+    let cap = node.int(1).flatMap { lineCaps.indices.contains($0) ? lineCaps[$0] : nil } ?? .butt
+    let join = node.int(2).flatMap { lineJoins.indices.contains($0) ? lineJoins[$0] : nil } ?? .miter
+    return StrokeStyle(
+        lineWidth: node.cgFloat(0) ?? 1,
+        lineCap: cap,
+        lineJoin: join,
+        miterLimit: node.cgFloat(3) ?? 10,
+        dash: node.numbers(4).map { CGFloat($0) },
+        dashPhase: node.cgFloat(5) ?? 0
+    )
+}
+
+@MainActor
+func styledStroke(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    let content = valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)
+    return AnyView(shapeArgument(node.view(0), tokens).stroke(content, style: strokeStyle(node.view(2)), antialiased: node.bool(3) ?? true))
+}

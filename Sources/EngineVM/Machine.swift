@@ -422,7 +422,7 @@ public final class Machine {
     ) -> Bool {
         let kinds = program.viewLayouts[layoutIndex].arguments
         let api = program.viewLayouts[layoutIndex].api
-        let checksEveryNumber = api >= 0 || api == plottableViewAPI || api == closedRangeViewAPI || api == axisViewAPI
+        let checksEveryNumber = api >= 0 || api == plottableViewAPI || api == closedRangeViewAPI || api == axisViewAPI || api == shapeTransformViewAPI || api == strokeStyleViewAPI
         let checksBadgeOnly = api == tabItemViewAPI
         var isValid = true
         var nextRaw = 0
@@ -532,7 +532,21 @@ public final class Machine {
         if let styleNesting, !finishStyleNesting(styleNesting) {
             return nil
         }
+        if layout.api == strokeStyleViewAPI, !hasDrawableDash(arguments) {
+            return nil
+        }
         return ViewNode(api: layout.api, arguments: arguments)
+    }
+
+    @inline(never)
+    private func hasDrawableDash(_ arguments: [ViewArgument?]) -> Bool {
+        guard viewTreeProblem == nil else { return false }
+        guard arguments.indices.contains(strokeStyleDashArgument), case .numbers(let dash)? = arguments[strokeStyleDashArgument],
+              dash.count <= maximumDashCount else {
+            setViewTreeProblem(.pathTooLarge)
+            return false
+        }
+        return true
     }
 
     @inline(never)
@@ -543,7 +557,9 @@ public final class Machine {
         drawnPathNumbers += count
         guard drawnPathNumbers <= maximumDrawnPathNumbers else { return viewTreeFailure(.pathTooLarge) }
         guard count > 0, let raw = array.pointee.raw, array.pointee.rawStride == 1 else { return .numbers([]) }
-        return .numbers((0..<count).map { doubleValue(raw[$0]) })
+        let numbers = (0..<count).map { doubleValue(raw[$0]) }
+        guard numbers.allSatisfy({ $0.isFinite && abs($0) <= maximumViewNumber }) else { return viewTreeFailure(.invalidPathNumber) }
+        return .numbers(numbers)
     }
 
     @inline(never)

@@ -79,3 +79,23 @@ func pathNumbersThatAreNotFiniteOrBeyondTheLimitTrap(_ body: String) {
     let body = "ForEach(0..<\(count)) { _ in Path { path in for index in 0..<\(perPath) { path.addLine(to: CGPoint(x: index, y: 0)) } }.stroke(.red) }"
     #expect(trapMessage(pathOutcome(body)) == TrapReason.pathTooLarge.message)
 }
+
+@Test(arguments: [
+    ("Circle().trim(from: 0, to: big).fill(.red)", TrapReason.invalidViewArgument),
+    ("Circle().trim(from: notANumber, to: 1).fill(.red)", TrapReason.invalidViewArgument),
+    ("Circle().stroke(lineWidth: -big)", TrapReason.invalidViewArgument),
+    ("Circle().stroke(style: StrokeStyle(lineWidth: infinite))", TrapReason.invalidViewArgument),
+    ("Circle().stroke(style: StrokeStyle(miterLimit: big))", TrapReason.invalidViewArgument),
+    ("Circle().stroke(.red, style: StrokeStyle(dashPhase: notANumber))", TrapReason.invalidViewArgument),
+    ("Circle().stroke(style: StrokeStyle(dash: [2, big]))", TrapReason.invalidPathNumber),
+    ("Circle().stroke(.red, style: StrokeStyle(dash: [notANumber]))", TrapReason.invalidPathNumber),
+    ("Circle().stroke(style: StrokeStyle(dash: Array(repeating: 2, count: \(maximumDashCount + 1))))", TrapReason.pathTooLarge),
+])
+func strokeAndTrimNumbersBeyondTheLimitTrap(_ body: String, _ reason: TrapReason) {
+    #expect(trapMessage(pathOutcome(body, declarations: computed)) == reason.message)
+}
+
+@Test func strokeAndTrimNumbersAtTheLimitDraw() {
+    let body = "VStack { Circle().trim(from: -edge, to: edge).stroke(.red, style: StrokeStyle(lineWidth: edge, miterLimit: -edge, dash: Array(repeating: 0, count: \(maximumDashCount)), dashPhase: edge)); Circle().trim(from: 0.9, to: 0.1).stroke(lineWidth: -edge) }"
+    #expect(isRendered(pathOutcome(body, declarations: computed)))
+}

@@ -395,7 +395,7 @@ private func receiver(_ entry: APIEntry) -> String {
     }
 }
 
-let engineShapeReceivers: [(api: Int, function: String)] = [(api: -60, function: "enginePath")]
+let engineShapeReceivers: [(api: Int, function: String)] = [(api: -60, function: "enginePath"), (api: -61, function: "engineTransformedShape")]
 
 private func constructor(_ entry: APIEntry) -> String {
     if entry.isProperty { return "\(entry.owner).\(entry.name)" }
