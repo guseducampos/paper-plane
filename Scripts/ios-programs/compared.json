@@ -384,7 +384,7 @@
     "file": "Conformance/iOS/Apps/weather.swift",
     "steps": [
       {
-        "element": "°F"
+        "element": "\u00b0F"
       }
     ]
   },
@@ -597,6 +597,82 @@
       2,
       3,
       4
+    ]
+  },
+  {
+    "file": "Conformance/Rendered/generic-card-with-a-view-builder-closure.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/generic-view-storing-built-content.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/generic-view-with-two-content-parameters.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/generic-view-with-an-empty-view-initializer.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/generic-view-functions-and-view-builder-parameters.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/generic-view-content-with-several-views-and-modifiers.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/generic-view-wrapping-modifier-content-and-self.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/adaptive-grid-with-negative-spacing.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Interactive/generic-card-keeps-content-state-across-parent-rebuilds.swift",
+    "steps": [
+      1,
+      1,
+      2,
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/generic-card-content-in-a-branch-and-placed-twice.swift",
+    "steps": [
+      1,
+      1,
+      0,
+      0,
+      2,
+      3,
+      3
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/generic-list-places-content-in-each-row.swift",
+    "steps": [
+      1,
+      2,
+      2,
+      0,
+      3
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/generic-view-content-changes-the-parent-state.swift",
+    "steps": [
+      1,
+      1,
+      2,
+      2,
+      0,
+      1
     ]
   }
 ]
