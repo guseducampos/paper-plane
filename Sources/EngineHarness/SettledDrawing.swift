@@ -1,8 +1,9 @@
 import Engine
+import EngineBytecode
 import EngineSwiftUI
 import EngineVM
 
-public let maximumSettlingDraws = 8
+public let maximumSettlingDraws = maximumCostlyContainerNesting + 4
 
 public struct SettledDrawing<Drawn> {
     public let drawn: Drawn
