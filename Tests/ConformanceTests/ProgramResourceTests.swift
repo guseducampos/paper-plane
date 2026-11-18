@@ -31,4 +31,17 @@ struct ProgramResourceTests {
         #expect(!FileManager.default.fileExists(atPath: planted.path), "the planted file stayed")
         #expect(String(localized: resource) == "Search")
     }
+
+    @Test(
+        "Engine-drawn titles come from the system frameworks' own tables, in the user's language",
+        arguments: [
+            ("en", ["OK", "Cancel", "Search", "Back"]),
+            ("es", ["Aceptar", "Cancelar", "Buscar", "Atrás"]),
+            ("de", ["OK", "Abbrechen", "Suchen", "Zurück"]),
+        ]
+    )
+    func engineDrawnTitlesFollowTheSystemLanguage(_ language: String, _ expected: [String]) {
+        let titles = ["OK", "Cancel", "Search", "Back"].map { systemLocalizedTitle($0, localization: language) }
+        #expect(titles == expected)
+    }
 }

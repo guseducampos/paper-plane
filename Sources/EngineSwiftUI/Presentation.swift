@@ -157,10 +157,10 @@ struct PresentationLayer: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func dismissButton(_ title: LocalizedStringKey, role: ButtonRole?) -> some View {
+    private func dismissButton(_ title: String, role: ButtonRole?) -> some View {
         let perform = tokens.perform
         let close = node.action(3)
-        let button = Button(role: role) { perform(close) } label: { isolatedText(title) }
+        let button = Button(role: role) { perform(close) } label: { systemTitle(title) }
             .frame(maxWidth: .infinity)
         return tokens.decorate(AnyView(button), ControlIdentity(isAction: true, id: close))
     }

@@ -39,3 +39,31 @@ func isolatedResource(_ value: String.LocalizationValue) -> LocalizedStringResou
     }
     return LocalizedStringResource(value, bundle: .atURL(programResourceBundle.bundleURL))
 }
+
+struct SystemStringTable: Sendable {
+    let bundleIdentifier: String
+    let table: String
+}
+
+#if os(iOS)
+let systemTitleTables = [SystemStringTable(bundleIdentifier: "com.apple.UIKitCore", table: "Localizable")]
+#else
+let systemTitleTables = [
+    SystemStringTable(bundleIdentifier: "com.apple.AppKit", table: "Common"),
+    SystemStringTable(bundleIdentifier: "com.apple.SwiftUI", table: "Localizable"),
+]
+#endif
+
+func systemLocalizedTitle(_ key: String, localization: String? = nil) -> String {
+    for source in systemTitleTables {
+        guard let bundle = Bundle(identifier: source.bundleIdentifier) else { continue }
+        let value = localization.map { bundle.localizedString(forKey: key, value: nil, table: source.table, localizations: [Locale.Language(identifier: $0)]) }
+            ?? bundle.localizedString(forKey: key, value: nil, table: source.table)
+        if value != key { return value }
+    }
+    return key
+}
+
+func systemTitle(_ key: String) -> Text {
+    Text(verbatim: systemLocalizedTitle(key))
+}

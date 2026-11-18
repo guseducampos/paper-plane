@@ -198,7 +198,7 @@ struct NavigationBar: View {
     @ViewBuilder
     private func searchRow(_ node: ViewNode) -> some View {
         if let binding = tokens.stringBinding(node, 1), case .stringBinding(let id, _)? = node.argumentValue(1) {
-            let prompt = node.arguments.count > 2 && node.arguments[2] != nil ? renderText(node.view(2), tokens) : isolatedText("Search")
+            let prompt = node.arguments.count > 2 && node.arguments[2] != nil ? renderText(node.view(2), tokens) : systemTitle("Search")
             let field = HStack(spacing: 4) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
@@ -241,7 +241,7 @@ struct NavigationBar: View {
         let perform = tokens.perform
         let back = back
         let button = Button(action: { perform(back) }) {
-            Label { isolatedText("Back") } icon: { Image(systemName: "chevron.backward") }
+            Label { systemTitle("Back") } icon: { Image(systemName: "chevron.backward") }
         }
         .buttonStyle(.borderless)
         return tokens.decorate(AnyView(button), ControlIdentity(isAction: true, id: back))
