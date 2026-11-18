@@ -319,6 +319,9 @@ extension Resolver {
         if let axis = axisModifierNames[name], importsCharts, !isOwnMember, call.trailingClosure != nil {
             return (try axisMarks(receiver: base.expression, call: call, name: name, axis: axis, at: at), nil)
         }
+        if let axis = chartSelectionNames[name], importsCharts, !isOwnMember, isChartValueSelection(call) {
+            return (try chartSelection(receiver: base.expression, call: call, name: name, axis: axis, at: at), nil)
+        }
         if let axis = chartScaleNames[name], importsCharts, !isOwnMember, isChartScaleDomain(call) {
             return (try chartScaleDomain(receiver: base.expression, call: call, name: name, axis: axis, at: at), nil)
         }

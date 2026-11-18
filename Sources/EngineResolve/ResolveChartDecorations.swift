@@ -49,3 +49,34 @@ extension Resolver {
         return Expr(.view(api: chartScaleDomainAPI, arguments: [base, integer(axis), integer(isInteger ? 1 : 0), domain]), type: .view, position: at)
     }
 }
+
+let chartSelectionAPI = -71
+let chartSelectionNames: [String: Int] = ["chartXSelection": 0, "chartYSelection": 1]
+
+extension Resolver {
+    func isChartValueSelection(_ call: FunctionCallExprSyntax) -> Bool {
+        call.trailingClosure == nil && call.arguments.count == 1 && call.arguments.first?.label?.text == "value"
+    }
+
+    func chartSelection(receiver base: Expr, call: FunctionCallExprSyntax, name: String, axis: Int, at: Int32) throws -> Expr {
+        let alternative = "write .\(name)(value: $selection) with an @State var selection: Int? or Double?"
+        guard let argument = call.arguments.first else {
+            throw failure(.unsupportedMember, at: at, item: "arguments of \(name)", alternative: alternative)
+        }
+        let binding = try expression(argument.expression)
+        guard case .stateBox(let value) = solver.shallow(binding.type),
+              [TypeRef.optional(.int), .optional(.double)].contains(solver.shallow(value).resolvedOptional(using: solver)) else {
+            if solver.isPoisoned(binding.type) { throw ResolveAbort() }
+            throw failure(.unsupportedType, at: position(of: argument.expression), item: "\(name) selection of type \(solver.describe(binding.type))", alternative: alternative)
+        }
+        let axisValue = Expr(.integerLiteral(axis, Double(axis)), type: .int, position: at)
+        return Expr(.view(api: chartSelectionAPI, arguments: [base, axisValue, binding]), type: .view, position: at)
+    }
+}
+
+private extension TypeRef {
+    func resolvedOptional(using solver: TypeSolver) -> TypeRef {
+        guard case .optional(let wrapped) = self else { return self }
+        return .optional(solver.shallow(wrapped))
+    }
+}

@@ -125,6 +125,19 @@ func chartScaleDomain(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     return isY ? AnyView(base.chartYScale(domain: domain)) : AnyView(base.chartXScale(domain: domain))
 }
 
+@MainActor
+func chartSelection(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    let base = renderView(node.view(0), tokens)
+    let isY = node.int(1) == 1
+    if let selection = tokens.optionalIntBinding(node, 2) {
+        return isY ? AnyView(base.chartYSelection(value: selection)) : AnyView(base.chartXSelection(value: selection))
+    }
+    if let selection = tokens.optionalDoubleBinding(node, 2) {
+        return isY ? AnyView(base.chartYSelection(value: selection)) : AnyView(base.chartXSelection(value: selection))
+    }
+    return base
+}
+
 let axisMarksAPI = axisMarksViewAPI
 
 private func axisMarkPosition(_ index: Int) -> AxisMarkPosition {

@@ -7660,5 +7660,17 @@
     "code": "unsupportedMember",
     "line": 6,
     "swiftcAccepts": true
+  },
+  {
+    "file": "chart-x-selection-of-a-string.swift",
+    "code": "unsupportedType",
+    "line": 11,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-x-selection-of-a-range.swift",
+    "code": "unsupportedType",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]
