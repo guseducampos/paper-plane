@@ -1,0 +1,12 @@
+== expenses.swift
+== feed-reader.swift
+== food-truck.swift
+== hacker-news.swift
+hacker-news.swift:64:48: warning: networkNotAllowed: https://hn.algolia.com/api/v1/search noNetworkGranted (allow it with --allow-host hn.algolia.com, or change the URL)
+== landmarks.swift
+== reminders.swift
+== repo-browser.swift
+repo-browser.swift:51:48: warning: networkNotAllowed: https://api.github.com/search/repositories noNetworkGranted (allow it with --allow-host api.github.com, or change the URL)
+== scrums.swift
+== timeline.swift
+== weather.swift
