@@ -922,6 +922,8 @@ private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinc
     "Button(action: { }) { Toggle(\"t\", isOn: $on).toggleStyle(.button) }",
     String(repeating: "VStack { Toggle(\"t\", isOn: $on); ", count: 45) + "Text(\"deep\")" + String(repeating: " }.toggleStyle(.button)", count: 45),
     nested("GroupBox", 45),
+    String(repeating: "Color.clear.chartBackground { _ in ", count: 45) + "Text(\"deep\")" + String(repeating: " }", count: 45),
+    String(repeating: "Color.clear.chartOverlay { _ in ", count: 45) + "Text(\"deep\")" + String(repeating: " }", count: 45),
     String(repeating: "ProgressView(value: 0.5) { ", count: 45) + "Text(\"deep\")" + String(repeating: " }", count: 45),
     String(repeating: "Gauge(value: 0.5) { ", count: 45) + "Text(\"deep\")" + String(repeating: " }", count: 45),
     String(repeating: "List { Section(\"s\") { ", count: 45) + "Text(\"deep\")" + String(repeating: " } }", count: 45),

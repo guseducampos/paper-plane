@@ -749,6 +749,7 @@ func specialView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     if node.api == styledStrokeAPI { return styledStroke(node, tokens) }
     if node.api == customShapeAPI { return AnyView(engineCustomShape(node, tokens)) }
     if node.api == geometryReaderAPI { return engineGeometryReader(node, tokens) }
+    if node.api == chartDecorationAPI { return chartDecoration(node, tokens) }
     guard node.api == changeObserverAPI else { return AnyView(SpecialView(node: node, tokens: tokens)) }
     var observers: [ViewNode] = []
     var observed = node

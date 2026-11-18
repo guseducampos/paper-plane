@@ -99,3 +99,15 @@ extension RenderContext {
         return AnyView(view.chartForegroundStyleScale(range: design.chartPalette))
     }
 }
+
+let chartDecorationAPI = -67
+
+@MainActor
+func chartDecoration(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    let children = node.views(2)
+    let base = renderView(node.view(0), tokens)
+    if node.int(1) == 1 {
+        return AnyView(base.chartOverlay { _ in ChildViews(nodes: children, tokens: tokens) })
+    }
+    return AnyView(base.chartBackground { _ in ChildViews(nodes: children, tokens: tokens) })
+}

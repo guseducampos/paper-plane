@@ -285,6 +285,7 @@ Expression depth 128, view expression depth 128, type depth 32, and 1024 element
 - `PatternCoverage.swift`: the exhaustiveness check, by specializing pattern rows.
 - `ResolveDeferredInitialization.swift`: a local declared without a value and assigned once in each branch of the next `if` or `switch`.
 - `ResolveGeometryReaders.swift`: `GeometryReader` content and its proxy.
+- `ResolveChartDecorations.swift`: `chartBackground { _ in }` and `chartOverlay { _ in }`, a chart decoration node, API -67, whose content ignores the `ChartProxy`; a named proxy and the `alignment:` argument are rejected.
 - `ResolveInoutClosures.swift`: `(inout Value) -> Void` closure types, literals and calls.
 - `ResolveInoutParameters.swift`: functions and methods with one `inout` parameter, their calls with `&place`, and the pass that turns the parameter into the call's `self` slots.
 - `ResolveViewStructs.swift`: view struct conformances, `@State` and `@Binding` fields, view helper checks and the root view.

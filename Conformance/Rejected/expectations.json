@@ -7546,5 +7546,17 @@
     "code": "typeMismatch",
     "line": 9,
     "swiftcAccepts": false
+  },
+  {
+    "file": "chart-background-reading-its-proxy.swift",
+    "code": "unsupportedMember",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-overlay-with-an-alignment.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
   }
 ]
