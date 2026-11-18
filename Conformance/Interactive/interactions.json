@@ -1416,5 +1416,12 @@
       1,
       2
     ]
+  },
+  {
+    "file": "example-hacker-news-first-draft.swift",
+    "steps": [
+      0,
+      0
+    ]
   }
 ]

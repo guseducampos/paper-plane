@@ -1,49 +1,63 @@
 import SwiftUI
 
-struct FrontPage: Decodable {
-    let hits: [Story]
-}
-
-struct Story: Decodable, Identifiable, Hashable {
-    let objectID: String
+struct Story: Identifiable, Decodable {
+    let id: Int
     let title: String
-    let author: String
-    let points: Int?
-    let numComments: Int?
+    let by: String
+    let score: Int
+    let time: Int
+    let descendants: Int?
     let url: String?
+    let kids: [Int]?
 
-    var id: String { objectID }
-
-    var domain: String {
-        guard let url, let host = URL(string: url)?.host else { return "news.ycombinator.com" }
-        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    var domain: String? {
+        guard let url, let host = URL(string: url)?.host() else { return nil }
+        return host.replacingOccurrences(of: "www.", with: "")
     }
 }
 
-struct CommentThread: Decodable {
-    let children: [Comment]
-}
-
-struct Comment: Decodable, Identifiable {
+struct Comment: Identifiable, Decodable {
     let id: Int
-    let author: String?
+    let by: String?
     let text: String?
+    let time: Int
 }
 
-let feedBase = "https://hn.algolia.com/api/v1"
-
-@MainActor
-func fetchFrontPage() async throws -> [Story] {
-    let (data, _) = try await URLSession.shared.data(from: URL(string: feedBase + "/search?tags=front_page&hitsPerPage=20")!)
-    let decoder = JSONDecoder()
-    decoder.keyDecodingStrategy = .convertFromSnakeCase
-    return try decoder.decode(FrontPage.self, from: data).hits
+enum LoadState<Value> {
+    case idle
+    case loading
+    case loaded(Value)
+    case failed(Error)
 }
 
 @MainActor
-func fetchComments(for story: Story) async throws -> [Comment] {
-    let (data, _) = try await URLSession.shared.data(from: URL(string: feedBase + "/items/" + story.objectID)!)
-    return try JSONDecoder().decode(CommentThread.self, from: data).children
+@Observable
+final class HackerNewsClient {
+    var stories: LoadState<[Story]> = .idle
+    private let base = URL(string: "https://hacker-news.firebaseio.com/v0")!
+
+    func loadTopStories() async {
+        stories = .loading
+        do {
+            let (data, _) = try await URLSession.shared.data(from: base.appendingPathComponent("topstories.json"))
+            let ids = try JSONDecoder().decode([Int].self, from: data)
+            var loaded: [Story] = []
+            for id in ids.prefix(20) {
+                if let story = try? await item(Story.self, id: id) {
+                    loaded.append(story)
+                }
+            }
+            stories = .loaded(loaded)
+        } catch {
+            stories = .failed(error)
+        }
+    }
+
+    func item<T: Decodable>(_ type: T.Type, id: Int) async throws -> T {
+        let url = base.appendingPathComponent("item/\(id).json")
+        let (data, _) = try await URLSession.shared.data(from: url)
+        return try JSONDecoder().decode(T.self, from: data)
+    }
 }
 
 struct StoryRow: View {
@@ -59,56 +73,54 @@ struct StoryRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(story.title)
                     .font(.headline)
-                Text(story.domain)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                if let domain = story.domain {
+                    Text(domain).font(.caption).foregroundStyle(.secondary)
+                }
                 HStack(spacing: 12) {
-                    Label("\(story.points ?? 0)", systemImage: "arrow.up")
-                    Label("\(story.numComments ?? 0)", systemImage: "bubble.left")
-                    Text("by \(story.author)")
+                    Label("\(story.score)", systemImage: "arrow.up")
+                    Label("\(story.descendants ?? 0)", systemImage: "bubble.left")
+                    Text("by \(story.by)")
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
-            Spacer()
         }
         .padding(.vertical, 4)
-        .contentShape(Rectangle())
     }
 }
 
 struct StoryDetailView: View {
     let story: Story
+    let client: HackerNewsClient
     @State private var comments: [Comment] = []
     @State private var isLoading = true
-    @State private var failed = false
 
     var body: some View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(story.title).font(.title2.bold())
-                    Text("\(story.points ?? 0) points by \(story.author)")
+                    Text("\(story.score) points by \(story.by)")
                         .foregroundStyle(.secondary)
-                    Label(story.domain, systemImage: "globe")
-                        .foregroundStyle(.secondary)
+                    if let url = story.url, let link = URL(string: url) {
+                        Link(destination: link) {
+                            Label(story.domain ?? url, systemImage: "safari")
+                        }
+                    }
                 }
                 .padding(.vertical, 6)
             }
             Section("Comments") {
                 if isLoading {
                     ProgressView()
-                } else if failed {
-                    Text("Couldn't load the comments.").foregroundStyle(.secondary)
                 } else if comments.isEmpty {
                     Text("No comments yet").foregroundStyle(.secondary)
                 } else {
                     ForEach(comments) { comment in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(comment.author ?? "deleted").font(.caption.bold())
+                            Text(comment.by ?? "deleted").font(.caption.bold())
                             Text(comment.text ?? "")
                                 .font(.callout)
-                                .lineLimit(4)
                         }
                         .padding(.vertical, 2)
                     }
@@ -117,10 +129,10 @@ struct StoryDetailView: View {
         }
         .navigationTitle("Story")
         .task {
-            do {
-                comments = Array(try await fetchComments(for: story).prefix(10))
-            } catch {
-                failed = true
+            for id in (story.kids ?? []).prefix(10) {
+                if let comment = try? await client.item(Comment.self, id: id) {
+                    comments.append(comment)
+                }
             }
             isLoading = false
         }
@@ -128,71 +140,50 @@ struct StoryDetailView: View {
 }
 
 struct ContentView: View {
-    @State private var stories: [Story] = []
-    @State private var isLoading = true
-    @State private var errorMessage: String?
+    @State private var client = HackerNewsClient()
 
     var body: some View {
         NavigationStack {
             Group {
-                if isLoading {
+                switch client.stories {
+                case .idle, .loading:
                     ProgressView("Loading top stories…")
-                } else if let errorMessage {
-                    VStack(spacing: 12) {
-                        Image(systemName: "wifi.exclamationmark")
-                            .font(.largeTitle)
-                            .foregroundStyle(.secondary)
-                        Text("Couldn't load stories").font(.headline)
-                        Text(errorMessage)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
+                case .failed(let error):
+                    ContentUnavailableView {
+                        Label("Couldn't load stories", systemImage: "wifi.exclamationmark")
+                    } description: {
+                        Text(error.localizedDescription)
+                    } actions: {
                         Button("Try Again") {
-                            Task { await load() }
+                            Task { await client.loadTopStories() }
                         }
                     }
-                    .padding()
-                } else {
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 0) {
-                            HStack {
-                                Text("\(stories.count) stories").foregroundStyle(.secondary)
-                                Spacer()
-                                Button("Reload", systemImage: "arrow.clockwise") {
-                                    Task { await load() }
-                                }
-                            }
-                            .padding(.vertical, 8)
-                            ForEach(Array(stories.enumerated()), id: \.element.id) { index, story in
-                                NavigationLink {
-                                    StoryDetailView(story: story)
-                                } label: {
-                                    StoryRow(rank: index + 1, story: story)
-                                }
-                                .buttonStyle(.plain)
-                                Divider()
+                case .loaded(let stories):
+                    List {
+                        ForEach(Array(stories.enumerated()), id: \.element.id) { index, story in
+                            NavigationLink {
+                                StoryDetailView(story: story, client: client)
+                            } label: {
+                                StoryRow(rank: index + 1, story: story)
                             }
                         }
-                        .padding(.horizontal)
+                    }
+                    .refreshable {
+                        await client.loadTopStories()
                     }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .navigationTitle("Top Stories")
+            .toolbar {
+                Button {
+                    Task { await client.loadTopStories() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+            }
         }
         .task {
-            await load()
+            await client.loadTopStories()
         }
-        .frame(minWidth: 560, minHeight: 640)
-    }
-
-    func load() async {
-        isLoading = true
-        do {
-            stories = try await fetchFrontPage()
-            errorMessage = nil
-        } catch {
-            errorMessage = "Check your connection, or allow hn.algolia.com for this program."
-        }
-        isLoading = false
     }
 }

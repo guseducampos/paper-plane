@@ -14,7 +14,7 @@ private let exampleFiles: [URL] = ((try? FileManager.default.contentsOfDirectory
     .sorted { $0.path < $1.path }
 
 private let fetchingExamples: [String: String] = [
-    "hacker-news.swift": "allow hn.algolia.com",
+    "hacker-news.swift": "Couldn't load stories",
     "weather.swift": "allow api.open-meteo.com",
     "repo-browser.swift": "Search Failed",
 ]
