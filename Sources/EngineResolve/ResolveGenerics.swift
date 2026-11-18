@@ -273,7 +273,7 @@ extension Resolver {
         archetypeSpecializations += specializationsByKey.count - mark
         if let mixed, let checked {
             mixed.archetype = checked
-            mixed.archetypeArguments = Dictionary(uniqueKeysWithValues: zip(parameters.map(\.name), archetypes))
+            mixed.archetypeArguments = Dictionary(zip(parameters.map(\.name), archetypes), uniquingKeysWith: { first, _ in first })
         }
     }
 

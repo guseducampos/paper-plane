@@ -54,14 +54,14 @@ extension Resolver {
 
     func erasableViewParameters(_ node: StructDeclSyntax) -> [String: StructDecl]? {
         guard let clause = node.genericParameterClause, let names = viewOnlyTypeParameters(clause, node.genericWhereClause) else { return nil }
-        return Dictionary(uniqueKeysWithValues: names.map { ($0, makeErasedThunk(named: $0)) })
+        return Dictionary(names.map { ($0, makeErasedThunk(named: $0)) }, uniquingKeysWith: { first, _ in first })
     }
 
     func erasableViewFunctionParameters(_ node: FunctionDeclSyntax) -> [String: TypeRef]? {
         guard importsSwiftUI, let clause = node.genericParameterClause,
               let names = viewOnlyTypeParameters(clause, node.genericWhereClause),
               !names.contains(where: declaredTypeNames.contains) else { return nil }
-        return Dictionary(uniqueKeysWithValues: names.map { ($0, TypeRef.structure(makeErasedThunk(named: $0))) })
+        return Dictionary(names.map { ($0, TypeRef.structure(makeErasedThunk(named: $0))) }, uniquingKeysWith: { first, _ in first })
     }
 
     private func viewOnlyTypeParameters(_ clause: GenericParameterClauseSyntax, _ whereClause: GenericWhereClauseSyntax?) -> [String]? {
