@@ -27,10 +27,21 @@ extension Resolver {
             }
             let children = try viewBuilderChildren(content.statements)
             let built = Variable(name: "", isMutable: true, type: .view, owner: currentFunction)
-            let reader = Expr(.view(api: geometryReaderViewAPI, arguments: [slot(0), slot(1), childrenList(children, at: at)]), type: .view, position: at)
+            let measuredSlot = {
+                Expr(.stateSlot(index: 2, defaultValue: Expr(.boolLiteral(false), type: .bool, position: at)), type: .stateBox(.bool), position: at)
+            }
+            let measured = Expr(.stateValue(measuredSlot()), type: .bool, position: at)
+            let reader = { (shown: [Expr]) in
+                Expr(.view(api: geometryReaderViewAPI, arguments: [slot(0), slot(1), measuredSlot(), self.childrenList(shown, at: at)]), type: .view, position: at)
+            }
+            let builtTarget = Expr(.variable(built), type: .view, position: at)
             let inScope: [Stmt] = [
                 .declare(proxy, proxyValue),
-                .assign(target: Expr(.variable(built), type: .view, position: at), value: reader, position: at),
+                .ifElse(
+                    [.boolean(measured)],
+                    then: [.assign(target: builtTarget, value: reader(children), position: at)],
+                    otherwise: [.assign(target: builtTarget, value: reader([]), position: at)]
+                ),
             ]
             nextViewSite += 1
             return Expr(.viewScope(site: nextViewSite, Expr(.viewStatements(inScope, result: built), type: .view, position: at)), type: .view, position: at)

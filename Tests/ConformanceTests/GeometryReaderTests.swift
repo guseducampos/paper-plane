@@ -24,6 +24,32 @@ private func outcome(of body: String) -> ViewOutcome? {
     return session.outcome
 }
 
+private func measuredOutcome(of body: String) -> ViewOutcome? {
+    guard case .compiled(let compiled) = compileProgram(source: readerProgram(body)) else { return nil }
+    let session = ProgramSession(compiled)
+    defer { _ = session.close() }
+    while case .rendered(let node) = session.outcome {
+        let unmeasured = geometryReaders(in: node).compactMap { $0.boolBinding(2) }.filter { !$0.value }
+        guard !unmeasured.isEmpty else { break }
+        for flag in unmeasured {
+            _ = session.write(binding: flag.id, .bool(true))
+        }
+    }
+    return session.outcome
+}
+
+private func geometryReaders(in node: ViewNode) -> [ViewNode] {
+    var found = node.api == geometryReaderViewAPI ? [node] : []
+    for argument in node.arguments {
+        switch argument {
+        case .view(let child)?: found += geometryReaders(in: child)
+        case .views(let children)?: found += children.flatMap(geometryReaders(in:))
+        default: break
+        }
+    }
+    return found
+}
+
 private func trapReason(_ outcome: ViewOutcome?) -> TrapReason? {
     if case .trapped(let trap)? = outcome { return trap.cause }
     return nil
@@ -42,10 +68,10 @@ private func trapReason(_ outcome: ViewOutcome?) -> TrapReason? {
     let nested = { (depth: Int) in
         String(repeating: "GeometryReader { _ in ", count: depth) + "Text(\"deep\")" + String(repeating: " }", count: depth)
     }
-    if case .rendered? = outcome(of: nested(maximumCostlyContainerNesting)) {} else {
+    if case .rendered? = measuredOutcome(of: nested(maximumCostlyContainerNesting)) {} else {
         Issue.record("readers nested \(maximumCostlyContainerNesting) deep did not render")
     }
-    #expect(trapReason(outcome(of: nested(maximumCostlyContainerNesting + 1))) == .containersNestedTooDeeply)
+    #expect(trapReason(measuredOutcome(of: nested(maximumCostlyContainerNesting + 1))) == .containersNestedTooDeeply)
 }
 
 @Test(arguments: [
@@ -81,7 +107,7 @@ func sizeReportsThatNeverSettleStopTheProgram() async throws {
     var reports = 0
     while model.failure == nil, reports <= maximumGeometryUpdatesPerSecond * 2 {
         reports += 1
-        model.reportGeometry(width.id, Double(reports % 2 == 0 ? 100 : 200))
+        model.reportGeometry(width.id, .double(reports % 2 == 0 ? 100 : 200))
         while model.hasPendingGeometry {
             try await Task.sleep(for: .milliseconds(1))
         }

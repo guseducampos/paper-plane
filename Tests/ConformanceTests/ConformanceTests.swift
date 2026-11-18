@@ -741,8 +741,8 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
     }
     let (result, drawn) = evaluateRootView(compiled) { _, session -> (image: Data?, shapeFailure: RuntimeTrap?, settled: Bool) in
         let drawShape: @MainActor (Int, Int, CGRect) -> [Double] = { session.shapePath(action: $0, fingerprint: $1, in: $2) }
-        let settled = drawSettled(session) { view, write in
-            snapshotPNG(of: InterpretedView(node: view, write: write, showsNavigationBars: false, drawShape: drawShape))
+        let settled = drawSettled(session) { view, report in
+            snapshotPNG(of: InterpretedView(node: view, showsNavigationBars: false, drawShape: drawShape, reportGeometry: report))
         }
         return (settled?.drawn, session.shapeFailure, settled?.isSettled ?? false)
     }

@@ -1459,5 +1459,11 @@
       0,
       1
     ]
+  },
+  {
+    "file": "geometry-content-first-built-with-the-real-size.swift",
+    "steps": [
+      0
+    ]
   }
 ]

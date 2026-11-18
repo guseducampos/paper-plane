@@ -13,7 +13,7 @@ func sanitizedGeometryDimension(_ value: CGFloat) -> Double {
 
 @MainActor
 func engineGeometryReader(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    let children = node.views(2)
+    let children = node.views(3)
     return AnyView(
         GeometryReader { proxy in
             let _ = reportGeometry(node, proxy.size, tokens)
@@ -24,23 +24,20 @@ func engineGeometryReader(_ node: ViewNode, _ tokens: RenderContext) -> AnyView 
 
 @MainActor
 private func reportGeometry(_ node: ViewNode, _ size: CGSize, _ tokens: RenderContext) {
-    report(sanitizedGeometryDimension(size.width), to: node.doubleBinding(0), tokens)
-    report(sanitizedGeometryDimension(size.height), to: node.doubleBinding(1), tokens)
+    report(.double(sanitizedGeometryDimension(size.width)), to: node.doubleBinding(0).map { ($0.id, .double($0.value)) }, tokens)
+    report(.double(sanitizedGeometryDimension(size.height)), to: node.doubleBinding(1).map { ($0.id, .double($0.value)) }, tokens)
+    report(.bool(true), to: node.boolBinding(2).map { ($0.id, .bool($0.value)) }, tokens)
 }
 
 @MainActor
-private func report(_ value: Double, to binding: (id: Int, value: Double)?, _ tokens: RenderContext) {
+private func report(_ value: ViewArgument, to binding: (id: Int, value: ViewArgument)?, _ tokens: RenderContext) {
     guard let binding else { return }
-    let current: Double
-    if case .double(let pending)? = tokens.pendingValue(binding.id) {
-        current = pending
-    } else {
-        current = binding.value
-    }
+    let current = tokens.pendingValue(binding.id) ?? binding.value
     guard current != value else { return }
     if let reportGeometry = tokens.reportGeometry {
         reportGeometry(binding.id, value)
     } else {
-        tokens.write(binding.id, .double(value))
+        let write = tokens.write
+        DispatchQueue.main.async { write(binding.id, value) }
     }
 }

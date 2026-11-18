@@ -45,7 +45,7 @@ struct RenderContext: Equatable {
     var sandboxOpenURL: OpenURLAction?
     var loadImage: (@MainActor (String) async -> LoadedImage?)?
     var drawShape: ShapeDrawer?
-    var reportGeometry: (@MainActor (Int, Double) -> Void)?
+    var reportGeometry: (@MainActor (Int, ViewArgument) -> Void)?
     var loadedImage: Image?
     var loadedImageID = 0
 
@@ -202,7 +202,8 @@ public struct InterpretedView: View {
         pendingValue: @escaping @MainActor (Int) -> ViewArgument? = { _ in nil },
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil,
         showsNavigationBars: Bool = true,
-        drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil
+        drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil,
+        reportGeometry: (@MainActor (Int, ViewArgument) -> Void)? = nil
     ) {
         self.init(
             node: node,
@@ -213,7 +214,8 @@ public struct InterpretedView: View {
             pendingValue: pendingValue,
             decorateControl: decorateControl,
             showsNavigationBars: showsNavigationBars,
-            drawShape: drawShape
+            drawShape: drawShape,
+            reportGeometry: reportGeometry
         )
     }
 
@@ -236,7 +238,7 @@ public struct InterpretedView: View {
         openURL: OpenURLAction? = nil,
         loadImage: (@MainActor (String) async -> LoadedImage?)? = nil,
         drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil,
-        reportGeometry: (@MainActor (Int, Double) -> Void)? = nil
+        reportGeometry: (@MainActor (Int, ViewArgument) -> Void)? = nil
     ) {
         self.node = node
         self.openURL = openURL
@@ -284,7 +286,7 @@ public final class ProgramModel: ObservableObject {
     let loadImage: @MainActor (String) async -> LoadedImage?
     private let hostDrawShape: (@MainActor (Int, Int, CGRect) -> [Double])?
     private var isShapeFailureNoticeScheduled = false
-    private var geometryReports: [Int: Double] = [:]
+    private var geometryReports: [Int: ViewArgument] = [:]
     private var isGeometryFlushScheduled = false
     private var geometryRebuildTimes: [ContinuousClock.Instant] = []
     var geometryClock: () -> ContinuousClock.Instant = { ContinuousClock.now }
@@ -344,7 +346,7 @@ public final class ProgramModel: ObservableObject {
         isGeometryFlushScheduled
     }
 
-    func reportGeometry(_ binding: Int, _ value: Double) {
+    func reportGeometry(_ binding: Int, _ value: ViewArgument) {
         guard bridgeFailure == nil, failure == nil else { return }
         geometryReports[binding] = value
         guard !isGeometryFlushScheduled else { return }
@@ -360,7 +362,7 @@ public final class ProgramModel: ObservableObject {
         geometryReports = [:]
         guard !reports.isEmpty, bridgeFailure == nil, admitsGeometryRebuild() else { return }
         for (binding, value) in reports.sorted(by: { $0.key < $1.key }) {
-            write(binding, .double(value))
+            write(binding, value)
         }
     }
 
