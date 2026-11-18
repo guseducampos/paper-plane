@@ -13,11 +13,16 @@ struct ShapePathKey: Hashable {
 final class ShapePathCache {
     var paths: [ShapePathKey: [Double]] = [:]
     var failure: RuntimeTrap?
+    var evaluations = 0
 }
 
 extension ProgramSession {
     public var shapeFailure: RuntimeTrap? {
         shapePaths.failure
+    }
+
+    public var shapePathEvaluations: Int {
+        shapePaths.evaluations
     }
 
     public func shapePath(action: Int, fingerprint: Int, in rect: CGRect) -> [Double] {
@@ -28,6 +33,7 @@ extension ProgramSession {
         let key = ShapePathKey(action: action, fingerprint: fingerprint, rect: rect)
         if let cached = shapePaths.paths[key] { return cached }
         guard isDrawingShapes else { return [] }
+        shapePaths.evaluations += 1
         let drawn: [Double]
         switch machineShapePath(action: action, in: rect) {
         case .drawn(let numbers):

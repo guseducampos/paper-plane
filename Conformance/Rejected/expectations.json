@@ -4224,12 +4224,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "custom-shape-struct.swift",
-    "code": "unsupportedSyntax",
-    "line": 3,
-    "swiftcAccepts": true
-  },
-  {
     "file": "range-slice-printed.swift",
     "code": "unsupportedMember",
     "line": 2,
@@ -7318,5 +7312,71 @@
     "code": "wrongArguments",
     "line": 6,
     "swiftcAccepts": true
+  },
+  {
+    "file": "custom-shape-with-state.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "custom-shape-with-animatable-data.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "custom-shape-that-is-insettable.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "custom-shape-that-prints.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "custom-shape-reading-a-global-variable.swift",
+    "code": "actorIsolation",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "custom-shape-calling-a-helper-that-prints.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "custom-shape-with-a-closure-property.swift",
+    "code": "unsupportedType",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "custom-shape-without-path-in-rect.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "custom-shape-with-a-mutating-path.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "custom-shape-with-a-random-path.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "custom-shape-that-is-generic.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": false
   }
 ]

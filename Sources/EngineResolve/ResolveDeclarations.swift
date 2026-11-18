@@ -79,7 +79,9 @@ extension Resolver {
             if conformances.viewModifier {
                 viewModifierStructs[ObjectIdentifier(structure)] = position(of: node)
             }
-            if conformances.shape {
+            if conformances.shape, let generics = node.genericParameterClause {
+                report(.unsupportedSyntax, at: position(of: generics), item: "generic Shape struct \(simpleName)", alternative: "declare the shape without generic parameters, with stored values of concrete types")
+            } else if conformances.shape {
                 shapeStructs[ObjectIdentifier(structure)] = position(of: node)
             }
             if let style = conformances.style {

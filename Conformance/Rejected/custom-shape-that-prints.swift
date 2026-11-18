@@ -1,13 +1,14 @@
 import SwiftUI
 
-struct Line: Shape {
+struct Bar: Shape {
     func path(in rect: CGRect) -> Path {
-        Path()
+        print(rect.width)
+        return Path(rect)
     }
 }
 
 struct ContentView: View {
     var body: some View {
-        Text("a")
+        Bar().fill(.red)
     }
 }

@@ -1423,5 +1423,22 @@
       0,
       0
     ]
+  },
+  {
+    "file": "drawing-ring-follows-state.swift",
+    "steps": [
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "file": "drawing-path-built-from-state.swift",
+    "steps": [
+      0,
+      0,
+      0,
+      0
+    ]
   }
 ]
