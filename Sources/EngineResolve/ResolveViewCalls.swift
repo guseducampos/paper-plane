@@ -144,6 +144,14 @@ extension Resolver {
         if let alternative = navigationViewAlternatives[name] {
             throw failure(.unsupportedType, at: at, item: "view \(name)", alternative: alternative)
         }
+        if name == "ColorPicker", isUnshadowedTypeName(name) {
+            throw failure(
+                .unsupportedType,
+                at: at,
+                item: "view ColorPicker, whose system color panel on macOS and picker sheet on iOS open outside the program's bounds",
+                alternative: "offer a few colors as buttons that set a Color in @State"
+            )
+        }
         if let alternative = pendingViewAlternatives[name], name != "Path" || !call.arguments.isEmpty || call.trailingClosure != nil {
             throw failure(.unsupportedType, at: at, item: "view \(name), which the engine does not support yet", alternative: alternative)
         }
@@ -803,7 +811,6 @@ private let staticShapeNames = Set(swiftUIEntries.filter { $0.isStaticMember && 
 private let childViewTypePrefix = "struct:"
 
 private let pendingViewAlternatives: [String: String] = [
-    "ColorPicker": "offer a few colors as buttons that set a Color in @State",
     "MultiDatePicker": dateAlternative,
     "ShareLink": "sharing reaches other apps, which needs a host capability; show the text to copy instead",
     "PhotosPicker": photoAlternative,
