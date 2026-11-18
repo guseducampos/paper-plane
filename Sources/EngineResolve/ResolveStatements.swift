@@ -148,6 +148,7 @@ extension Resolver {
                 if solver.shallow(value.type) == .void, annotation == nil {
                     throw failure(.unsupportedType, at: at, item: "variable of type Void")
                 }
+                try rejectEscapingNonEscapingParameter(value, at: position(of: initializer), into: "a variable")
                 deferredChecks.append(.inferred(value.type, item: "'\(name)'", position: at))
                 let variable = Variable(name: name, isMutable: isMutable, type: value.type, owner: currentFunction)
                 if isBindable {
@@ -278,6 +279,7 @@ extension Resolver {
         if operatorName == "=" {
             let source = try resolveFolded(value, expected: place.type)
             let converted = try coerceResolved(source, to: place.type, at: value.position(using: self))
+            try rejectEscapingNonEscapingParameter(converted, at: value.position(using: self), into: "a stored value")
             return .assign(target: place, value: converted, position: at)
         }
         let operand = try compoundOperand(operatorName, placeType: place.type, value: value, at: at)

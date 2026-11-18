@@ -7948,5 +7948,23 @@
     "code": "wrongArguments",
     "line": 12,
     "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-stores-a-non-escaping-closure.swift",
+    "code": "typeMismatch",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "stored-non-escaping-closure-parameter.swift",
+    "code": "typeMismatch",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "non-escaping-closure-passed-to-a-memberwise-initializer.swift",
+    "code": "typeMismatch",
+    "line": 6,
+    "swiftcAccepts": false
   }
 ]

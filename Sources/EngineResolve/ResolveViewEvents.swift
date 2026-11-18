@@ -297,3 +297,10 @@ extension Resolver {
         Expr(.variable(variable), type: variable.type, position: at)
     }
 }
+
+extension Resolver {
+    func rejectEscapingNonEscapingParameter(_ value: Expr, at: Int32, into destination: String) throws {
+        guard case .variable(let variable) = value.kind, nonEscapingParameters.contains(ObjectIdentifier(variable)) else { return }
+        throw failure(.typeMismatch, at: at, item: "non-escaping parameter \(variable.name) kept in \(destination)", alternative: "mark the parameter @escaping, as in \(variable.name): @escaping () -> Void")
+    }
+}
