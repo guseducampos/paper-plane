@@ -13,11 +13,6 @@ struct ErasedForm {
     let parameters: [TypeRef]?
 }
 
-struct SpeculativeDeclarations {
-    let functionCount: Int
-    let lateViewSpecializationCount: Int
-}
-
 enum ErasedArgumentMode {
     case infers
     case emptyViewOnly
@@ -363,29 +358,6 @@ extension Resolver {
 
     func isViewThunk(_ function: FunctionDecl) -> Bool {
         viewThunkFunctions.contains(ObjectIdentifier(function))
-    }
-
-    func speculativeDeclarations() -> SpeculativeDeclarations {
-        SpeculativeDeclarations(functionCount: allFunctions.count, lateViewSpecializationCount: lateViewSpecializations.count)
-    }
-
-    func rollBack(_ declarations: SpeculativeDeclarations) {
-        let dropsViewSpecializations = lateViewSpecializations.count > declarations.lateViewSpecializationCount
-        if dropsViewSpecializations {
-            forgetLateViewSpecializations(after: declarations.lateViewSpecializationCount)
-        }
-        for function in allFunctions[declarations.functionCount...] {
-            if dropsViewSpecializations {
-                rolledBackFunctions.insert(ObjectIdentifier(function))
-            }
-            viewThunkFunctions.remove(ObjectIdentifier(function))
-            closureSyntaxes[ObjectIdentifier(function)] = nil
-            if let (template, key) = functionSpecializationKeys.removeValue(forKey: ObjectIdentifier(function)) {
-                template.specializations[key] = nil
-                rolledBackFunctions.insert(ObjectIdentifier(function))
-            }
-        }
-        allFunctions.removeSubrange(declarations.functionCount...)
     }
 
     private func placedErasedView(_ value: Expr, at: Int32) -> Expr {

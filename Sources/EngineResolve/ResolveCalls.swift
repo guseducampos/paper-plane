@@ -89,7 +89,7 @@ extension Resolver {
 
     private func namedCall(_ name: String, _ callArguments: CallArguments, expected: TypeRef?, at: Int32) throws -> Expr {
         if isMixedViewName(name) {
-            return try structInitializer(try mixedViewSpecialization(name, callArguments, at: at), callArguments, at: at)
+            return try mixedViewInitializer(name, callArguments, at: at) { try structInitializer($0, callArguments, at: at) }
         }
         if genericDeclarations[name] != nil, lookup(name) == nil {
             guard let specialized = expectedSpecialization(of: name, expected) else {
@@ -746,26 +746,16 @@ extension Resolver {
     }
 
     private func speculativeScore(of function: FunctionDecl, _ callArguments: CallArguments, at: Int32, isDelegating: Bool) -> Int? {
-        let solverMark = solver.mark()
-        let diagnosticCount = diagnostics.count
-        let checkCount = deferredChecks.count
-        let declarations = speculativeDeclarations()
-        let captures = currentFunction.captures
-        defer {
-            solver.rollback(to: solverMark)
-            diagnostics.removeSubrange(diagnosticCount...)
-            deferredChecks.removeSubrange(min(checkCount, deferredChecks.count)...)
-            rollBack(declarations)
-            currentFunction.captures = captures
-        }
+        let speculation = beginSpeculation()
+        defer { undo(speculation) }
         do {
             _ = try applied(function, callArguments, at: at, isDelegating: isDelegating)
         } catch {
             return nil
         }
-        guard diagnostics.count == diagnosticCount else { return nil }
-        return (solver.nonDefaultLiterals - solverMark.nonDefaultLiterals) * 2
-            + (solver.optionalPromotions - solverMark.optionalPromotions)
+        guard diagnostics.count == speculation.counts.diagnostics else { return nil }
+        return (solver.nonDefaultLiterals - speculation.solverMark.nonDefaultLiterals) * 2
+            + (solver.optionalPromotions - speculation.solverMark.optionalPromotions)
     }
 
     func applied(_ function: FunctionDecl, _ callArguments: CallArguments, at: Int32, isDelegating: Bool = false) throws -> [Expr] {
@@ -781,7 +771,7 @@ extension Resolver {
                     continue
                 }
                 let erased = try erasedArgument(argument.value, type: type, isBuilder: viewBuilderParameters.contains(ObjectIdentifier(parameter.variable)), callee: isDelegating ? nil : function)
-                let value = try erased ?? coerce(try escapes(parameter) ? escapingArgument(argument.value, expected: type) : expression(argument.value, expected: type), to: type, syntax: argument.value)
+                let value = try erased ?? coerce(try preresolvedArgument(argument.value) ?? (escapes(parameter) ? escapingArgument(argument.value, expected: type) : expression(argument.value, expected: type)), to: type, syntax: argument.value)
                 if !nonEscapingParameters.contains(ObjectIdentifier(parameter.variable)) {
                     try rejectEscapingNonEscapingParameter(value, at: argument.position, into: "an escaping parameter of \(function.name)")
                 }
@@ -913,19 +903,12 @@ extension Resolver {
     }
 
     private func branchingClosureValue(_ value: ExprSyntax, in closure: SyntaxIdentifier, function: FunctionDecl) -> [Stmt]? {
-        let solverMark = solver.mark()
-        let diagnosticCount = diagnostics.count
-        let checkCount = deferredChecks.count
-        let declarations = speculativeDeclarations()
-        let captures = currentFunction.captures
+        let speculation = beginSpeculation()
         guard let resolved = try? expression(value, expected: function.result) else { return [] }
-        guard diagnostics.count == diagnosticCount, solver.shallow(resolved.type) == .void else {
+        guard diagnostics.count == speculation.counts.diagnostics, solver.shallow(resolved.type) == .void else {
             return [.returnValue(resolved, position: position(of: value))]
         }
-        solver.rollback(to: solverMark)
-        deferredChecks.removeSubrange(min(checkCount, deferredChecks.count)...)
-        rollBack(declarations)
-        currentFunction.captures = captures
+        undo(speculation)
         voidBranchingClosures.insert(closure)
         return nil
     }

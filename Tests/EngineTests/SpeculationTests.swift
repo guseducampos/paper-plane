@@ -1,0 +1,179 @@
+import Engine
+import EngineDiagnostics
+import EngineIR
+import EngineParse
+@testable import EngineResolve
+import SwiftSyntax
+import Testing
+
+private func nestedSource(declarations: String, body: String) -> String {
+    "import SwiftUI\n\(declarations)\nstruct ContentView: View {\n    var body: some View {\n        \(body)\n    }\n}\n"
+}
+
+private let wrapDeclaration = """
+struct Wrap<Item, Row: View>: View {
+    let item: Item
+    @ViewBuilder let row: (Item) -> Row
+    var body: some View { row(item) }
+}
+"""
+
+private func nestedMixedViewArguments(_ depth: Int) -> String {
+    var argument = "1"
+    for _ in 0..<depth {
+        argument = "Wrap(item: \(argument)) { Text(\"\\($0)\") }.item"
+    }
+    return nestedSource(declarations: wrapDeclaration, body: "Wrap(item: \(argument)) { Text(\"\\($0)\") }")
+}
+
+private func nestedGenericFunctionArguments(_ depth: Int) -> String {
+    let argument = (0..<depth).reduce("1") { inner, _ in "identity(\(inner))" }
+    return nestedSource(declarations: "func identity<T>(_ value: T) -> T { value }\n\(wrapDeclaration)", body: "Wrap(item: \(argument)) { Text(\"\\($0)\") }")
+}
+
+private func nestedErasedViews(_ depth: Int) -> String {
+    let declaration = "struct Card<Content: View>: View {\n    let title: String\n    @ViewBuilder let content: () -> Content\n    var body: some View { content() }\n}\nfunc named(_ text: String) -> String { text }"
+    let title = (0..<depth).reduce("\"x\"") { inner, _ in "named(\(inner))" }
+    let body = (0..<depth).reduce("Text(\"x\")") { inner, _ in "Card(title: \(title)) { \(inner) }" }
+    return nestedSource(declarations: declaration, body: body)
+}
+
+private func nestedMixedViews(_ depth: Int) -> String {
+    let declaration = "struct Leaf: Identifiable { let id: Int }\nstruct CardList<Item: Identifiable, Row: View>: View {\n    let items: [Item]\n    @ViewBuilder let row: (Item) -> Row\n    var body: some View { VStack { ForEach(items) { item in row(item) } } }\n}"
+    let body = (0..<depth).reduce("Text(\"deep\")") { inner, _ in "CardList(items: [Leaf(id: 1)]) { _ in \(inner) }" }
+    return nestedSource(declarations: declaration, body: body)
+}
+
+private func nestedOverloadedClosures(_ depth: Int) -> String {
+    let declaration = "func apply(_ change: (Int) -> Int) -> Int { change(1) }\nfunc apply(_ change: (String) -> String) -> String { change(\"a\") }"
+    let inner = (0..<depth).reduce("1") { inner, _ in "apply { _ in \(inner) }" }
+    return nestedSource(declarations: declaration, body: "Text(\"\\(\(inner))\")")
+}
+
+private func nestedTrailingClosureChains(_ depth: Int) -> String {
+    let chain = (0..<depth).reduce("[1, 2, 3]") { inner, _ in "\(inner).map { $0 + 1 }" }
+    return nestedSource(declarations: "", body: "Text(\"\\(\(chain).count)\")")
+}
+
+private func compileTime(_ source: String) -> (Duration, CompileResult) {
+    let start = ContinuousClock.now
+    let result = compileProgram(source: source)
+    return (ContinuousClock.now - start, result)
+}
+
+@Test(arguments: [
+    ("mixed generic view arguments", nestedMixedViewArguments),
+    ("generic function arguments", nestedGenericFunctionArguments),
+    ("erased generic views", nestedErasedViews),
+    ("mixed generic views", nestedMixedViews),
+    ("closures in overloaded calls", nestedOverloadedClosures),
+    ("trailing closure chains", nestedTrailingClosureChains),
+] as [(String, @Sendable (Int) -> String)])
+func nestingTwentyDeepResolvesInTimeNearLinearInDepth(_ shape: String, _ source: @Sendable (Int) -> String) {
+    let (shallow, _) = compileTime(source(10))
+    let (deep, result) = compileTime(source(20))
+    #expect(deep < .seconds(2), "\(shape) 20 deep took \(deep)")
+    #expect(deep < shallow * 6 + .milliseconds(200), "\(shape): 10 deep took \(shallow), 20 deep took \(deep)")
+    if case .rejected(let diagnostics) = result {
+        #expect(!diagnostics.isEmpty, "\(shape) was rejected without a diagnostic")
+    }
+}
+
+@Test func mixedGenericViewArgumentsNestedTwentyDeepCompile() {
+    guard case .compiled = compileProgram(source: nestedMixedViewArguments(20)) else {
+        Issue.record("mixed generic view arguments nested 20 deep were rejected")
+        return
+    }
+}
+
+private let probedCardList = """
+import SwiftUI
+struct Fruit: Identifiable { let id: Int; let name: String }
+struct CardList<Item: Identifiable, Row: View>: View {
+    let items: [Item]
+    @ViewBuilder let row: (Item) -> Row
+    func tapped(_ item: Item) { print("tap") }
+    init(items: [Item], @ViewBuilder row: @escaping (Item) -> Row) {
+        self.items = items
+        self.row = row
+    }
+    var body: some View { VStack { ForEach(items) { item in Button { tapped(item) } label: { row(item) } } } }
+}
+func identity<T>(_ value: T) -> T { value }
+let probe = CardList(items: identity([Fruit(id: 1, name: "Fig")])) { Text($0.name) }
+"""
+
+private struct ResolverState: Equatable {
+    let functions: [ObjectIdentifier]
+    let deferredBodies: Int
+    let deferredChecks: Int
+    let diagnostics: Int
+    let silentAborts: Int
+    let lateViewSpecializations: Int
+    let specializationKeys: Set<String>
+    let structNames: Set<String>
+    let signatures: Set<String>
+    let identitySpecializations: Set<String>
+    let pendingFieldDefaults: Int
+    let pendingParameterDefaults: Int
+
+    init(_ resolver: Resolver) {
+        functions = resolver.allFunctions.map(ObjectIdentifier.init)
+        deferredBodies = resolver.deferredBodies.count
+        deferredChecks = resolver.deferredChecks.count
+        diagnostics = resolver.diagnostics.count
+        silentAborts = resolver.silentAbortPositions.count
+        lateViewSpecializations = resolver.lateViewSpecializations.count
+        specializationKeys = Set(resolver.specializationsByKey.keys)
+        structNames = Set(resolver.structs.keys)
+        signatures = resolver.signatures
+        identitySpecializations = Set(resolver.genericGlobalFunctions["identity"]?.specializations.keys ?? [:].keys)
+        pendingFieldDefaults = resolver.pendingFieldDefaults.count
+        pendingParameterDefaults = resolver.pendingParameterDefaults.count
+    }
+}
+
+@Test func undoingAProbeThatMadeSpecializationsLeavesNoneOfItsDeclarations() throws {
+    let parsed = parse(source: probedCardList)
+    let resolver = Resolver(map: parsed.map, source: parsed.source, system: .current)
+    resolver.findSwiftUIImport(in: parsed.tree)
+    resolver.collectDeclarations(parsed.tree)
+    let binding = try #require(parsed.tree.statements.compactMap { $0.item.as(VariableDeclSyntax.self) }.first?.bindings.first?.initializer?.value)
+    let before = ResolverState(resolver)
+    let speculation = resolver.beginSpeculation()
+    _ = try resolver.expression(binding)
+    let during = ResolverState(resolver)
+    #expect(during.lateViewSpecializations > before.lateViewSpecializations)
+    #expect(during.specializationKeys.count > before.specializationKeys.count)
+    #expect(during.deferredBodies > before.deferredBodies)
+    #expect(during.functions.count > before.functions.count)
+    #expect(during.identitySpecializations.count > before.identitySpecializations.count)
+    #expect(during.signatures.count > before.signatures.count)
+    resolver.undo(speculation)
+    #expect(ResolverState(resolver) == before)
+    #expect(!resolver.specializationsByKey.keys.contains { $0.hasPrefix("CardList<") && $0.contains("Fruit") })
+}
+
+@Test func aMixedGenericViewInAFieldDefaultResolvesEachLaterDefaultOnce() throws {
+    let source = """
+    import SwiftUI
+    struct Leaf: Identifiable { let id: Int }
+    struct CardList<Item: Identifiable, Row: View>: View {
+        let items: [Item]
+        @ViewBuilder let row: (Item) -> Row
+        var body: some View { VStack { ForEach(items) { item in row(item) } } }
+    }
+    struct ContentView: View {
+        let list = CardList(items: [Leaf(id: 1)]) { Text("\\($0.id)") }
+        let doubled = [1, 2].map { value in value * 2 }
+        var body: some View { Text("\\(doubled.count)") }
+    }
+    """
+    let parsed = parse(source: source)
+    let resolution = resolve(parsed)
+    let program = try #require(resolution.program, "\(resolution.diagnostics)")
+    let line = 10
+    let closures = program.functions.filter { $0.name == "closure" && parsed.map.position(atUTF8Offset: $0.position).line == line }
+    #expect(closures.count == 1, "\(closures.count) closures for the default on line \(line)")
+}
+

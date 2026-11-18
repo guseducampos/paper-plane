@@ -19,6 +19,11 @@ struct LateViewSpecialization {
     let types: [TypeRef]
 }
 
+private enum LiteralPolicy {
+    case kept
+    case defaulted
+}
+
 private struct ArgumentProbe {
     let parameter: Parameter
     let argument: CallArgument
@@ -70,7 +75,19 @@ extension Resolver {
         !mixedViewDeclarations.isEmpty && mixedViewDeclarations[name] != nil && lookup(name) == nil && globalFunctions[name] == nil
     }
 
-    func mixedViewSpecialization(_ name: String, _ callArguments: CallArguments, at: Int32) throws -> StructDecl {
+    func mixedViewInitializer(_ name: String, _ callArguments: CallArguments, at: Int32, build: (StructDecl) throws -> Expr) throws -> Expr {
+        let (structure, resolvedArguments) = try mixedViewSpecialization(name, callArguments, at: at)
+        let outer = preresolvedArguments
+        preresolvedArguments.merge(resolvedArguments) { _, inner in inner }
+        defer { preresolvedArguments = outer }
+        return try build(structure)
+    }
+
+    func preresolvedArgument(_ syntax: ExprSyntax) -> Expr? {
+        preresolvedArguments.isEmpty ? nil : preresolvedArguments[syntax.id]
+    }
+
+    private func mixedViewSpecialization(_ name: String, _ callArguments: CallArguments, at: Int32) throws -> (StructDecl, [SyntaxIdentifier: Expr]) {
         guard let mixed = mixedViewDeclarations[name], let archetype = mixed.archetype,
               case .structure(let checked) = solver.shallow(archetype), let table = members[ObjectIdentifier(checked)] else {
             throw failure(.unsupportedType, at: at, item: "generic view \(name), whose declaration has errors")
@@ -81,27 +98,27 @@ extension Resolver {
             throw failure(candidates.isEmpty ? .wrongArguments : .ambiguous, at: at, item: candidates.isEmpty ? "no initializer of \(name) accepts these arguments" : "\(name) has several initializers that accept these labels", alternative: candidates.isEmpty ? nil : "give each initializer of a generic view its own argument labels")
         }
         let dataParameters = genericParameters(of: mixed.syntax).filter { $0.constraint != "View" }
-        let archetypeNames = Dictionary(uniqueKeysWithValues: dataParameters.compactMap { parameter in
+        let archetypeNames = Dictionary(dataParameters.compactMap { parameter in
             mixed.archetypeArguments[parameter.name].flatMap(nominalIdentity).map { ($0, parameter.name) }
-        })
+        }, uniquingKeysWith: { first, _ in first })
         var bindings: [String: TypeRef] = [:]
+        var resolvedArguments: [SyntaxIdentifier: Expr] = [:]
         let probes = aligned.filter { !$0.argument.value.is(ClosureExprSyntax.self) && mentionsArchetype($0.parameter.variable.type, archetypeNames) }
-        for defaultsLiterals in [false, true] {
-            for probe in probes where !archetypesBound(probe.parameter.variable.type, archetypeNames, bindings) {
-                guard let type = probedArgumentType(probe.argument.value, defaultsLiterals: defaultsLiterals) else { continue }
-                try bindArchetypes(probe.parameter.variable.type, to: type, names: archetypeNames, bindings: &bindings, owner: name, at: probe.argument.position)
-            }
+        for probe in probes {
+            guard let resolved = try resolvedDataArgument(probe.argument.value, at: probe.argument.position) else { continue }
+            resolvedArguments[probe.argument.value.id] = resolved.value
+            try bindArchetypes(probe.parameter.variable.type, to: resolved.type, names: archetypeNames, bindings: &bindings, owner: name, at: probe.argument.position)
         }
         var arguments: [String: TypeRef] = [:]
         for parameter in dataParameters {
-            guard let bound = bindings[parameter.name] else {
+            guard let bound = bindings[parameter.name], let concrete = concreteType(bound, literals: .defaulted) else {
                 throw failure(.unsupportedSyntax, at: at, item: "call to \(name) whose type \(parameter.name) cannot be inferred", alternative: mixedViewAlternative)
             }
-            arguments[parameter.name] = bound
+            arguments[parameter.name] = concrete
         }
         let ordered = genericParameters(of: mixed.syntax).map { arguments[$0.name] ?? mixed.archetypeArguments[$0.name] ?? .void }
         try checkConstraints(of: mixed.syntax, named: name, arguments: ordered, at: at)
-        return try lateViewSpecialization(name, mixed, data: arguments, at: at)
+        return (try lateViewSpecialization(name, mixed, data: arguments, at: at), resolvedArguments)
     }
 
     private func rejectMixedViewInsideItself(_ name: String, _ mixed: MixedViewDeclaration, at: Int32) throws {
@@ -164,46 +181,61 @@ extension Resolver {
         }
     }
 
-    private func probedArgumentType(_ syntax: ExprSyntax, defaultsLiterals: Bool) -> TypeRef? {
-        let solverMark = solver.mark()
-        let diagnosticCount = diagnostics.count
-        let checkCount = deferredChecks.count
-        let declarations = speculativeDeclarations()
-        let captures = currentFunction.captures
-        defer {
-            solver.rollback(to: solverMark)
-            diagnostics.removeSubrange(diagnosticCount...)
-            deferredChecks.removeSubrange(min(checkCount, deferredChecks.count)...)
-            rollBack(declarations)
-            currentFunction.captures = captures
+    private func resolvedDataArgument(_ syntax: ExprSyntax, at: Int32) throws -> (value: Expr, type: TypeRef)? {
+        guard speculationBudget > 0 else {
+            throw failure(.ambiguous, at: at, item: "call with arguments too complex to resolve")
         }
-        guard let value = try? expression(syntax), diagnostics.count == diagnosticCount else { return nil }
-        return concreteType(value.type, defaultsLiterals: defaultsLiterals)
+        speculationBudget -= 1
+        let speculation = beginSpeculation()
+        let wasBuildingView = isBuildingView
+        isBuildingView = false
+        defer { isBuildingView = wasBuildingView }
+        guard let value = try? expression(syntax), diagnostics.count == speculation.counts.diagnostics,
+              let type = concreteType(value.type, literals: .kept) else {
+            undo(speculation)
+            return nil
+        }
+        return (value, type)
     }
 
-    private func concreteType(_ type: TypeRef, defaultsLiterals: Bool, depth: Int = 0) -> TypeRef? {
+    private func concreteType(_ type: TypeRef, literals: LiteralPolicy, depth: Int = 0) -> TypeRef? {
         guard depth < 16 else { return nil }
         if solver.isLiteralVariable(type) {
-            guard defaultsLiterals else { return nil }
-            _ = solver.unify(type, solver.isIntegerLiteralVariable(type) ? .int : .double)
+            switch literals {
+            case .kept: return solver.shallow(type)
+            case .defaulted: _ = solver.unify(type, solver.isIntegerLiteralVariable(type) ? .int : .double)
+            }
         }
         switch solver.shallow(type) {
         case .variable:
             return nil
         case .array(let element):
-            return concreteType(element, defaultsLiterals: defaultsLiterals, depth: depth + 1).map { .array($0) }
+            return concreteType(element, literals: literals, depth: depth + 1).map { .array($0) }
         case .optional(let wrapped):
-            return concreteType(wrapped, defaultsLiterals: defaultsLiterals, depth: depth + 1).map { .optional($0) }
+            return concreteType(wrapped, literals: literals, depth: depth + 1).map { .optional($0) }
         case .stateBox(let value):
-            return concreteType(value, defaultsLiterals: defaultsLiterals, depth: depth + 1).map { .stateBox($0) }
+            return concreteType(value, literals: literals, depth: depth + 1).map { .stateBox($0) }
         case .sequence(let kind, let element):
-            return concreteType(element, defaultsLiterals: defaultsLiterals, depth: depth + 1).map { .sequence(kind, $0) }
+            return concreteType(element, literals: literals, depth: depth + 1).map { .sequence(kind, $0) }
         case .function(let parameters, let result):
-            let resolvedParameters = parameters.compactMap { concreteType($0, defaultsLiterals: defaultsLiterals, depth: depth + 1) }
-            guard resolvedParameters.count == parameters.count, let resolvedResult = concreteType(result, defaultsLiterals: defaultsLiterals, depth: depth + 1) else { return nil }
+            let resolvedParameters = parameters.compactMap { concreteType($0, literals: literals, depth: depth + 1) }
+            guard resolvedParameters.count == parameters.count, let resolvedResult = concreteType(result, literals: literals, depth: depth + 1) else { return nil }
             return .function(parameters: resolvedParameters, result: resolvedResult)
         case let other:
             return solver.isPoisoned(other) ? nil : other
+        }
+    }
+
+    private func containsLiteralVariable(_ type: TypeRef, depth: Int = 0) -> Bool {
+        guard depth < 16 else { return false }
+        if solver.isLiteralVariable(type) { return true }
+        switch solver.shallow(type) {
+        case .array(let element), .optional(let element), .stateBox(let element), .sequence(_, let element):
+            return containsLiteralVariable(element, depth: depth + 1)
+        case .function(let parameters, let result):
+            return parameters.contains { containsLiteralVariable($0, depth: depth + 1) } || containsLiteralVariable(result, depth: depth + 1)
+        default:
+            return false
         }
     }
 
@@ -214,8 +246,15 @@ extension Resolver {
         case (.structure(let structure), _) where names[ObjectIdentifier(structure)] != nil:
             guard let name = names[ObjectIdentifier(structure)] else { return }
             if case .stateBox = actual { throw mismatch() }
-            if let existing = bindings[name], specializationKey(existing) != specializationKey(actual) {
-                throw failure(.typeMismatch, at: at, item: "conflicting types \(solver.describe(existing)) and \(solver.describe(actual)) for \(name) in a call to \(owner)")
+            if let existing = bindings[name] {
+                let agrees = containsLiteralVariable(existing) || containsLiteralVariable(actual)
+                    ? solver.unify(existing, actual)
+                    : specializationKey(existing) == specializationKey(actual)
+                guard agrees else {
+                    throw failure(.typeMismatch, at: at, item: "conflicting types \(solver.describe(existing)) and \(solver.describe(actual)) for \(name) in a call to \(owner)")
+                }
+                if !containsLiteralVariable(actual) { bindings[name] = actual }
+                return
             }
             bindings[name] = actual
         case (.array(let element), .array(let given)):
@@ -259,6 +298,7 @@ extension Resolver {
         let newKeys = specializationsByKey.keys.filter { !keysBefore.contains($0) }.sorted()
         let newTypes = newKeys.compactMap { specializationsByKey[$0] }
         lateViewSpecializations.append(LateViewSpecialization(lookupKeys: newKeys, types: newTypes))
+        let pendingBefore = pendingFieldDefaults.count
         for type in newTypes {
             guard let identity = nominalIdentity(type), let declaration = nominalDeclarations[identity] else { continue }
             shapeNominal(declaration, as: type)
@@ -267,13 +307,15 @@ extension Resolver {
             guard let identity = nominalIdentity(type), let declaration = nominalDeclarations[identity] else { continue }
             declareNominalMembers(declaration, as: type)
         }
-        resolveLateFieldDefaults()
+        resolveLateFieldDefaults(since: pendingBefore)
         guard case .structure(let structure) = made else { throw ResolveAbort() }
         return structure
     }
 
-    private func resolveLateFieldDefaults() {
-        guard !pendingFieldDefaults.isEmpty else { return }
+    private func resolveLateFieldDefaults(since pendingBefore: Int) {
+        guard pendingFieldDefaults.count > pendingBefore else { return }
+        let added = Array(pendingFieldDefaults[pendingBefore...])
+        pendingFieldDefaults.removeSubrange(pendingBefore...)
         let outerChecks = deferredChecks
         let outerFunction = currentFunction
         let outerFieldDefaultOwner = fieldDefaultOwner
@@ -282,7 +324,7 @@ extension Resolver {
         deferredChecks = []
         currentFunction = main
         isBuildingView = false
-        resolveFieldDefaults()
+        resolveFieldDefaults(added)
         deferredChecks = outerChecks
         currentFunction = outerFunction
         fieldDefaultOwner = outerFieldDefaultOwner

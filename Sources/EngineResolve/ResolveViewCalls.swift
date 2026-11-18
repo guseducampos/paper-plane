@@ -73,8 +73,8 @@ extension Resolver {
             return implicit
         }
         if isMixedViewName(name) {
-            let structure = try mixedViewSpecialization(name, try arguments(of: call), at: at)
-            return (try childView(structure, call, at: at), childViewTypePrefix + name)
+            let view = try mixedViewInitializer(name, try arguments(of: call), at: at) { try childView($0, call, at: at) }
+            return (view, childViewTypePrefix + name)
         }
         if lookup(name) == nil, globalFunctions[name] == nil, let structure = structNamed(name), isShapeStruct(structure) {
             let value = try structInitializerCall(structure, call, at: at)
@@ -477,19 +477,11 @@ extension Resolver {
     func probeShape(_ syntax: ExprSyntax, insettable: Bool = false) -> Bool {
         let key = ValueProbeKey(id: syntax.id, type: insettable ? "InsettableShape" : "Shape", root: .any)
         if let known = valueProbeResults[key] { return known }
-        let solverMark = solver.mark()
-        let diagnosticCount = diagnostics.count
-        let checkCount = deferredChecks.count
-        let declarations = speculativeDeclarations()
-        let captures = currentFunction.captures
+        let speculation = beginSpeculation()
         let wasProbing = isProbingValues
         isProbingValues = true
         defer {
-            solver.rollback(to: solverMark)
-            diagnostics.removeSubrange(diagnosticCount...)
-            deferredChecks.removeSubrange(min(checkCount, deferredChecks.count)...)
-            rollBack(declarations)
-            currentFunction.captures = captures
+            undo(speculation)
             isProbingValues = wasProbing
         }
         let result = (try? shapeArgument(syntax, insettable: insettable, at: position(of: syntax))) != nil

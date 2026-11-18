@@ -311,13 +311,18 @@ extension Resolver {
     }
 
     func resolveFieldDefaults() {
+        resolveFieldDefaults(pendingFieldDefaults)
+        pendingFieldDefaults = []
+    }
+
+    func resolveFieldDefaults(_ list: [PendingFieldDefault]) {
         let outerScope = scope
         defer {
             fieldDefaultOwner = nil
             defaultValuePosition = nil
             scope = outerScope
         }
-        for pending in pendingFieldDefaults {
+        for pending in list {
             if postponesFieldDefaultsReadingGlobals, pending.field.storedSettingKey == nil, readsTopLevelVariable(pending.value),
                pending.isAnnotated || (!pending.field.isStateBox && viewStructs[ObjectIdentifier(pending.owner)] == nil && readsGlobalOutsideItsType(pending)) {
                 if pending.isAnnotated || inferTypeOfGlobalDefault(pending) {
@@ -357,7 +362,6 @@ extension Resolver {
                 finishStoredSetting(pending.field, defaultValue: storedSettingDefault, syntax: pending.value)
             }
         }
-        pendingFieldDefaults = []
     }
 
     private func resolveEnumCases(_ declaration: DeclSyntax, in enumeration: EnumDecl) -> [(EnumCaseElementSyntax, EnumCaseDecl)] {
@@ -842,7 +846,6 @@ extension Resolver {
             return function
         }
         deferredBodies.append(DeferredBody { [unowned self] in
-            guard !rolledBackFunctions.contains(ObjectIdentifier(function)) else { return }
             withFunctionSubstitutions(substitutions) {
                 if returnsView {
                     viewHelpers.append(function)

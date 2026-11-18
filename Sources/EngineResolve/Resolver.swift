@@ -284,7 +284,9 @@ final class Resolver {
     var isResolvingDelegatingInitializer = false
     var viewThunkFunctions: Set<ObjectIdentifier> = []
     var functionSpecializationKeys: [ObjectIdentifier: (GenericFunctionTemplate, String)] = [:]
-    var rolledBackFunctions: Set<ObjectIdentifier> = []
+    var discardedFunctions: [FunctionDecl] = []
+    var persistentFunctions: Set<ObjectIdentifier> = []
+    var preresolvedArguments: [SyntaxIdentifier: Expr] = [:]
     var escapingRowPositions: [Int32] = []
     var escapingClosures: [FunctionDecl] = []
     var nextClosureEscapes = false

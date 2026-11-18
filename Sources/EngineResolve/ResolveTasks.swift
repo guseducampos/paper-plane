@@ -126,6 +126,7 @@ extension Resolver {
         let identifier = Expr(.field(Expr(.variable(selfVariable), type: selfVariable.type, position: 0), 0), type: .int, position: 0)
         cancel.body = [.expression(library(.cancelTask, [identifier], .void, at: 0))]
         allFunctions.append(cancel)
+        persistentFunctions.insert(ObjectIdentifier(cancel))
         table.methods["cancel"] = [cancel]
         members[ObjectIdentifier(declaration)] = table
         if structs[taskHandleName] == nil, enums[taskHandleName] == nil {

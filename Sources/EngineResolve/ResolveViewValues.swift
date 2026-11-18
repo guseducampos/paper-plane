@@ -254,19 +254,11 @@ extension Resolver {
     }
 
     func probes(_ body: () throws -> Expr) -> Bool {
-        let solverMark = solver.mark()
-        let diagnosticCount = diagnostics.count
-        let checkCount = deferredChecks.count
-        let declarations = speculativeDeclarations()
-        let captures = currentFunction.captures
+        let speculation = beginSpeculation()
         let wasProbing = isProbingValues
         isProbingValues = true
         defer {
-            solver.rollback(to: solverMark)
-            diagnostics.removeSubrange(diagnosticCount...)
-            deferredChecks.removeSubrange(min(checkCount, deferredChecks.count)...)
-            rollBack(declarations)
-            currentFunction.captures = captures
+            undo(speculation)
             isProbingValues = wasProbing
         }
         return (try? body()) != nil
