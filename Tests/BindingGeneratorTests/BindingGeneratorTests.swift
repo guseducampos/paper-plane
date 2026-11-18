@@ -1047,12 +1047,13 @@ extension ChartContent where Self : VectorizedChartContent {
 @Test func handWrittenBridgeTitlesMissTheHostBundle() throws {
     let directory = repositoryRoot.appending(path: "Sources/EngineSwiftUI")
     let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).filter { $0.pathExtension == "swift" }
-    let titledLiteral = try Regex(#"\b(Text|Button|Label|Toggle|TextField|SecureField|Section|Menu|Link|LabeledContent|GroupBox|DisclosureGroup)\("[^"]"#)
+    let titledLiteral = try Regex(#"\b(Text|Button|Label|Toggle|TextField|SecureField|Section|Menu|Link|LabeledContent|GroupBox|DisclosureGroup|Picker|Stepper|Tab|Slider|DatePicker|ColorPicker|ProgressView|Gauge|ContentUnavailableView|ShareLink|NavigationLink|ControlGroup)\("[^"]"#)
+    let titledModifier = try Regex(#"\.(help|navigationTitle|navigationSubtitle|accessibilityLabel|accessibilityHint|accessibilityValue|badge|searchable|alert|confirmationDialog)\("[^"]"#)
     let resourceLiteral = try Regex(#"LocalizedStringResource\((stringLiteral:\s*)?""#)
     var leaking: [String] = []
     for file in files {
         let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init)
-        for (number, line) in lines.enumerated() where line.contains(titledLiteral) || line.contains(resourceLiteral) {
+        for (number, line) in lines.enumerated() where line.contains(titledLiteral) || line.contains(titledModifier) || line.contains(resourceLiteral) {
             leaking.append("\(file.lastPathComponent):\(number + 1): \(line.trimmingCharacters(in: .whitespaces))")
         }
     }
