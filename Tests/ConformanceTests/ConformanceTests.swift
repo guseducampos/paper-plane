@@ -1318,6 +1318,11 @@ struct LiveWindowTests {
         try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/on-appear-order-around-a-geometry-reader.swift", steps: [.press(0)]))
     }
 
+    @Test("A short repeatForever size animation around a GeometryReader keeps running, as in a swiftc build")
+    func aShortRepeatingSizeAnimationKeepsRunning() async throws {
+        try await checkShortRepeatingSizeAnimationKeepsRunning()
+    }
+
     @Test("A grouped Form draws its largest allowed size within the stall cap and stops beyond it")
     func groupedFormsStayWithinTheStallCap() async throws {
         try await checkGroupedFormsStayWithinTheStallCap()

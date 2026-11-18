@@ -1,5 +1,6 @@
 import Engine
 import EngineHarness
+import EngineBytecode
 import EngineSwiftUI
 import Foundation
 import Testing
@@ -104,4 +105,56 @@ func checkGeometryLoopKeepsTheMainThreadFree(_ source: String) async throws {
     #expect(Double(flips) / seconds <= Double(geometryLoopMostRebuildsPerSecond), "\(flips) geometry-driven rebuilds in \(elapsed)")
     #expect(watch.longest < geometryLoopGapLimit, "the main thread stalled for \(watch.longest)")
     _ = live.finish()
+}
+
+private let shortRepeatingSizeAnimation = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var wide = false
+
+    var body: some View {
+        GeometryReader { proxy in
+            Color.blue.overlay(Text("\\(Int(proxy.size.width))"))
+        }
+        .frame(width: wide ? 120 : 60, height: 30)
+        .animation(.linear(duration: 0.05).repeatForever(), value: wide)
+        .onAppear { wide = true }
+        .frame(width: 200, height: 60)
+    }
+}
+"""
+
+@MainActor
+func checkShortRepeatingSizeAnimationKeepsRunning() async throws {
+    guard case .compiled(let compiled) = compileProgram(source: shortRepeatingSizeAnimation), let live = LiveProgram(compiled, animates: true) else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    var widths: Set<Double> = []
+    let deadline = ContinuousClock.now + .seconds(3)
+    while ContinuousClock.now < deadline, live.model.failure == nil {
+        try await Task.sleep(for: .milliseconds(5))
+        if let width = live.model.node.flatMap(readerWidth) {
+            widths.insert(width)
+        }
+    }
+    #expect(live.model.failure == nil, "a repeating size animation stopped: \(String(describing: live.model.failure))")
+    #expect(widths.contains(120), "the reader never reported the animated frame's size: widths \(widths.sorted())")
+    _ = live.finish()
+}
+
+private func readerWidth(in node: ViewNode) -> Double? {
+    if node.api == geometryReaderViewAPI, case .doubleBinding(_, let width)? = node.arguments.first { return width }
+    for argument in node.arguments {
+        switch argument {
+        case .view(let child)?: if let width = readerWidth(in: child) { return width }
+        case .views(let children)?:
+            for child in children {
+                if let width = readerWidth(in: child) { return width }
+            }
+        default: continue
+        }
+    }
+    return nil
 }
