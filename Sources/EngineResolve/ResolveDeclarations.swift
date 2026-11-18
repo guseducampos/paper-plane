@@ -79,6 +79,9 @@ extension Resolver {
             if conformances.viewModifier {
                 viewModifierStructs[ObjectIdentifier(structure)] = position(of: node)
             }
+            if conformances.shape {
+                shapeStructs[ObjectIdentifier(structure)] = position(of: node)
+            }
             if let style = conformances.style {
                 customStyleStructs[ObjectIdentifier(structure)] = style
                 customStylePositions[ObjectIdentifier(structure)] = position(of: node)

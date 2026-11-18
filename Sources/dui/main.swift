@@ -190,11 +190,15 @@ func render(_ path: String, to imagePath: String, live: Bool, size: CGSize?) -> 
     if live || size != nil || compiled.usesTasks {
         return renderAfterTasksSettle(compiled, path: path, to: imagePath, size: size)
     }
-    let result = evaluateRootView(compiled)
+    let (result, written) = evaluateRootView(compiled) { outcome, session -> Bool in
+        guard case .rendered(let node) = outcome else { return false }
+        let drawShape: @MainActor (Int, Int, CGRect) -> [Double] = { session.shapePath(action: $0, fingerprint: $1, in: $2) }
+        return writeSnapshot(of: InterpretedView(node: node, drawShape: drawShape), toPath: imagePath)
+    }
     print(result.output, terminator: "")
     switch result.outcome {
-    case .rendered(let node):
-        guard writeSnapshot(of: InterpretedView(node: node), toPath: imagePath) else {
+    case .rendered:
+        guard written else {
             printError("no image for \(imagePath): the view is too large or the file cannot be written")
             return 1
         }

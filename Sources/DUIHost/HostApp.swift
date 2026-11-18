@@ -107,7 +107,8 @@ final class HostState: ObservableObject {
                 transaction: { session.takeTransaction() },
                 liveTasks: { session.liveTaskCount },
                 failure: { session.failure },
-                loadImage: { await session.loadImage($0) }
+                loadImage: { await session.loadImage($0) },
+                drawShape: { session.shapePath(action: $0, fingerprint: $1, in: $2) }
             )
             session.taskReady = { [weak model] event in model?.deliver(event) }
             session.taskFinished = { [weak model] token in model?.finishTask(token) }

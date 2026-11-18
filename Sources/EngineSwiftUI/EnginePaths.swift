@@ -125,3 +125,33 @@ func styledStroke(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     let content = valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)
     return AnyView(shapeArgument(node.view(0), tokens).stroke(content, style: strokeStyle(node.view(2)), antialiased: node.bool(3) ?? true))
 }
+
+let customShapeAPI = -64
+
+final class ShapeDrawer: @unchecked Sendable {
+    let draw: @MainActor (Int, Int, CGRect) -> [Double]
+
+    init(_ draw: @escaping @MainActor (Int, Int, CGRect) -> [Double]) {
+        self.draw = draw
+    }
+
+    func path(action: Int, fingerprint: Int, in rect: CGRect) -> Path {
+        guard Thread.isMainThread else { return Path() }
+        return MainActor.assumeIsolated { replayedPath(draw(action, fingerprint, rect)) }
+    }
+}
+
+struct EngineShape: Shape {
+    let action: Int
+    let fingerprint: Int
+    let drawer: ShapeDrawer?
+
+    func path(in rect: CGRect) -> Path {
+        drawer?.path(action: action, fingerprint: fingerprint, in: rect) ?? Path()
+    }
+}
+
+@MainActor
+func engineCustomShape(_ node: ViewNode, _ tokens: RenderContext) -> EngineShape {
+    EngineShape(action: node.action(0), fingerprint: node.int(1) ?? 0, drawer: tokens.drawShape)
+}

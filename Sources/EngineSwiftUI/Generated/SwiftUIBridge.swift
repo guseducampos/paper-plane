@@ -3634,6 +3634,7 @@ func shapeArgument(_ node: ViewNode, _ tokens: RenderContext) -> AnyShape {
     case 618: return AnyShape(shape618(node, tokens))
     case -60: return AnyShape(enginePath(node, tokens))
     case -61: return AnyShape(engineTransformedShape(node, tokens))
+    case -64: return AnyShape(engineCustomShape(node, tokens))
     default: return AnyShape(Rectangle())
     }
 }
@@ -5905,6 +5906,7 @@ private func view456(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 618: return AnyView(shape618(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
     case -60: return AnyView(enginePath(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
     case -61: return AnyView(engineTransformedShape(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case -64: return AnyView(engineCustomShape(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
     default: return AnyView(EmptyView())
     }
 }
@@ -5952,6 +5954,7 @@ private func view457(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 618: return AnyView(shape618(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
     case -60: return AnyView(enginePath(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
     case -61: return AnyView(engineTransformedShape(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case -64: return AnyView(engineCustomShape(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
     default: return AnyView(EmptyView())
     }
 }
@@ -5999,6 +6002,7 @@ private func view458(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 618: return AnyView(shape618(shape, tokens).fill())
     case -60: return AnyView(enginePath(shape, tokens).fill())
     case -61: return AnyView(engineTransformedShape(shape, tokens).fill())
+    case -64: return AnyView(engineCustomShape(shape, tokens).fill())
     default: return AnyView(EmptyView())
     }
 }
@@ -6046,6 +6050,7 @@ private func view459(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 618: return AnyView(shape618(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
     case -60: return AnyView(enginePath(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
     case -61: return AnyView(engineTransformedShape(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case -64: return AnyView(engineCustomShape(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
     default: return AnyView(EmptyView())
     }
 }
@@ -6093,6 +6098,7 @@ private func view460(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 618: return AnyView(shape618(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
     case -60: return AnyView(enginePath(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
     case -61: return AnyView(engineTransformedShape(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case -64: return AnyView(engineCustomShape(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
     default: return AnyView(EmptyView())
     }
 }

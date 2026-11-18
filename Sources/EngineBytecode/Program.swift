@@ -156,6 +156,8 @@ public let pathViewAPI = -60
 public let shapeTransformViewAPI = -61
 public let strokeStyleViewAPI = -62
 public let styledStrokeViewAPI = -63
+public let customShapeViewAPI = -64
+public let maximumShapeSteps = 200_000
 public let strokeStyleDashArgument = 4
 public let maximumDashCount = 256
 public let maximumPathNumbers = 80_000
@@ -189,6 +191,7 @@ public struct Program: Sendable {
     public var actionInvoker: Int?
     public var rootSetup: Int?
     public var taskInvoker: Int?
+    public var shapeInvoker: Int?
     public var viewLayouts: [ViewLayout]
     public var buttonAPIs: Set<Int>
     public var costlyViewAPIs: Set<Int>
@@ -209,6 +212,7 @@ public struct Program: Sendable {
         actionInvoker: Int? = nil,
         rootSetup: Int? = nil,
         taskInvoker: Int? = nil,
+        shapeInvoker: Int? = nil,
         viewLayouts: [ViewLayout] = [],
         buttonAPIs: Set<Int> = [],
         costlyViewAPIs: Set<Int> = [],
@@ -228,6 +232,7 @@ public struct Program: Sendable {
         self.actionInvoker = actionInvoker
         self.rootSetup = rootSetup
         self.taskInvoker = taskInvoker
+        self.shapeInvoker = shapeInvoker
         self.viewLayouts = viewLayouts
         self.buttonAPIs = buttonAPIs
         self.costlyViewAPIs = costlyContainerAPIs.union(costlyViewAPIs)

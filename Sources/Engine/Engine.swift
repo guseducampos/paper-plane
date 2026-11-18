@@ -289,6 +289,7 @@ public final class ProgramSession {
     private var requestsInFlight: [Int: (id: Int, cancellation: any NetworkCancellable)] = [:]
     private var waitingRequests: [(task: Int, request: NetworkRequestRecord)] = []
     private let settingsStore: (any ProgramSettingsStore)?
+    let shapePaths = ShapePathCache()
     private var settingsLedger = SettingsLedger()
     public var settingsFailures: [SettingsFailure] { settingsLedger.failures }
 
@@ -369,6 +370,19 @@ public final class ProgramSession {
 
     private func runtimeTrap(_ trap: MachineTrap) -> RuntimeTrap {
         RuntimeTrap(trap.reason, at: map.position(atUTF8Offset: trap.position), detail: trap.detail)
+    }
+
+    func runtimeShapeTrap(_ trap: MachineTrap) -> RuntimeTrap {
+        runtimeTrap(trap)
+    }
+
+    var isDrawingShapes: Bool {
+        guard !isClosed, case .rendered = outcome else { return false }
+        return true
+    }
+
+    func machineShapePath(action: Int, in rect: ShapeRect) -> ShapePathResult {
+        machine.shapePath(action: action, in: rect)
     }
 
     public var failure: ProgramFailure? {
@@ -893,6 +907,18 @@ public func evaluateRootView(
     let output = session.takeOutput()
     let outcome = session.outcome
     return ViewResult(output: output, outcome: outcome, leftover: session.close())
+}
+
+public func evaluateRootView<Drawn>(
+    _ compiled: CompiledProgram,
+    limits: ResourceLimits = ResourceLimits(),
+    drawing draw: (ViewOutcome, ProgramSession) -> Drawn
+) -> (result: ViewResult, drawn: Drawn) {
+    let session = ProgramSession(compiled, limits: limits)
+    let output = session.takeOutput()
+    let outcome = session.outcome
+    let drawn = draw(outcome, session)
+    return (ViewResult(output: output, outcome: outcome, leftover: session.close()), drawn)
 }
 
 public struct LeakReport: Sendable, Equatable {

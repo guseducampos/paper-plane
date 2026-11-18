@@ -16,6 +16,7 @@ struct DeclaredConformances {
     var codingKey = false
     var style: CustomStyleKind?
     var viewModifier = false
+    var shape = false
     var rawType: TypeRef?
     var unsupported: [String] = []
     var unsupportedPosition: Int32?
@@ -71,6 +72,7 @@ extension Resolver {
             case "LabelStyle" where importsSwiftUI && !isEnum && found.style == nil: found.style = .label
             case "ButtonStyle" where importsSwiftUI && !isEnum && found.style == nil: found.style = .button
             case "ViewModifier" where importsSwiftUI && !isEnum && !found.view: found.viewModifier = true
+            case "Shape" where importsSwiftUI && !isEnum && !found.view && !found.shape: found.shape = true
             case "String" where isEnum && index == 0: found.rawType = .string
             case "Int" where isEnum && index == 0: found.rawType = .int
             case "String" where isEnum, "Int" where isEnum: found.misplacedRawType = name
@@ -94,12 +96,12 @@ extension Resolver {
         let isShape = conformances.unsupported.contains { $0 == "Shape" || $0 == "InsettableShape" }
         let isCoding = conformances.unsupported.contains { ["Codable", "Decodable", "Encodable"].contains($0) }
         let alternative = isShape
-            ? "draw with built-in shapes such as Rectangle(), Capsule() or RoundedRectangle(cornerRadius:), combined in stacks and overlays"
+            ? "conform to Shape and inset the rect yourself in path(in:)"
             : isCoding ? networkingAlternative : "use View, ViewModifier, LabelStyle, ButtonStyle, Identifiable, Equatable, Hashable, CaseIterable, Error, LocalizedError, or a String or Int raw type"
         report(
             .unsupportedSyntax,
             at: conformances.unsupportedPosition ?? position,
-            item: isShape ? "custom Shape struct, which the engine does not support yet" : "conformance to \(conformances.unsupported.joined(separator: ", "))",
+            item: isShape ? "conformance to InsettableShape, which the engine does not support yet" : "conformance to \(conformances.unsupported.joined(separator: ", "))",
             alternative: alternative
         )
     }

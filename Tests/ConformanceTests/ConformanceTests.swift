@@ -739,15 +739,20 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
         Issue.record("engine rejected the program: \(runProgram(source: source).outcome.summary)")
         return
     }
-    let result = evaluateRootView(compiled)
+    let (result, drawn) = evaluateRootView(compiled) { outcome, session -> (image: Data?, shapeFailure: RuntimeTrap?) in
+        guard case .rendered(let view) = outcome else { return (nil, nil) }
+        let drawShape: @MainActor (Int, Int, CGRect) -> [Double] = { session.shapePath(action: $0, fingerprint: $1, in: $2) }
+        return (snapshotPNG(of: InterpretedView(node: view, showsNavigationBars: false, drawShape: drawShape)), session.shapeFailure)
+    }
     let nativeOutput = withoutFrameworkLogs(native.stdout)
     #expect(Data(result.output.utf8) == nativeOutput, "\(OutputComparison.difference(native: nativeOutput, engine: Data(result.output.utf8)))")
-    guard case .rendered(let view) = result.outcome else {
+    guard case .rendered = result.outcome else {
         Issue.record("engine did not produce a view")
         return
     }
     #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
-    let engineImage = try #require(snapshotPNG(of: InterpretedView(node: view, showsNavigationBars: false)))
+    #expect(drawn.shapeFailure == nil, "a shape failed to draw: \(drawn.shapeFailure?.reason ?? "")")
+    let engineImage = try #require(drawn.image)
     #expect(!nativeImage.isEmpty)
     #expect(program.relativePath.hasSuffix("vstack-empty.swift") || showsInk(nativeImage), "the swiftc image is blank")
     #expect(engineImage == nativeImage, "images differ: swiftc \(nativeImage.count) bytes, engine \(engineImage.count) bytes, saved in \(savedMismatch(program, native: nativeImage, engine: engineImage))")

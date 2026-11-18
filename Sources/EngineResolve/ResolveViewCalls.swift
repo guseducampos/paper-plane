@@ -44,6 +44,9 @@ extension Resolver {
         if let path = try pathValueView(syntax) {
             return (path, pathTypeName)
         }
+        if let shape = try customShapeValueView(syntax) {
+            return (shape, transformedShapeTypeName)
+        }
         guard let call = syntax.as(FunctionCallExprSyntax.self) else {
             throw failure(.unsupportedSyntax, at: at, item: "expression \(text(of: syntax)) in a view builder")
         }
@@ -62,6 +65,10 @@ extension Resolver {
         }
         if let implicit = try implicitSelfModifier(name, call, at: at) {
             return implicit
+        }
+        if lookup(name) == nil, globalFunctions[name] == nil, let structure = structNamed(name), isShapeStruct(structure) {
+            let value = try structInitializerCall(structure, call, at: at)
+            return (try customShapeView(value, of: structure, at: at), transformedShapeTypeName)
         }
         if lookup(name) == nil, globalFunctions[name] == nil, let structure = structNamed(name),
            viewStructs[ObjectIdentifier(structure)] != nil {
@@ -400,6 +407,9 @@ extension Resolver {
             return false
         }
         let name = reference.baseName.text
+        if lookup(name) == nil, globalFunctions[name] == nil, let structure = structNamed(name), isShapeStruct(structure) {
+            return true
+        }
         return swiftUIShapeTypes[name] != nil && isUnshadowedTypeName(name)
     }
 

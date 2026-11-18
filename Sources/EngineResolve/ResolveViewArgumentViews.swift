@@ -8,7 +8,7 @@ extension Resolver {
         if isViewHelperReference(syntax) { return true }
         guard syntax.is(FunctionCallExprSyntax.self), case .named(let name)? = valueRoot(of: syntax) else { return false }
         if lookup(name) == nil, globalFunctions[name] == nil, let structure = structNamed(name) {
-            return viewStructs[ObjectIdentifier(structure)] != nil
+            return viewStructs[ObjectIdentifier(structure)] != nil || isShapeStruct(structure)
         }
         return swiftUIViewNames.contains(name) && isUnshadowedTypeName(name)
     }

@@ -88,13 +88,14 @@ public final class Machine {
     private var frameCapacity: Int
     private var depth = 0
     private var savedOffset = 0
-    private var finished = false
+    var finished = false
     var stepsUsed = 0
     private var outputBytes = 0
     private var actions: [RecordedAction] = []
     private var pendingActions: [RecordedAction] = []
     private var removedActions: [RecordedAction] = []
     var requestedTransaction: BatchTransaction?
+    var fingerprintSalt = 0
     private let maximumRemovedActions = 4096
     private var identities: [Int: Int] = [:]
     private var visitedIdentities: [Int: Int] = [:]
@@ -118,8 +119,8 @@ public final class Machine {
     private var elementPaths: [ElementPathKey: Int] = [:]
     private var viewStates: [ViewStateKey: Ref] = [:]
     private var visitedViewPaths: Set<Int> = []
-    private var viewPathStack: [Int] = []
-    private var currentViewPath = 0
+    var viewPathStack: [Int] = []
+    var currentViewPath = 0
     private var nextViewPath = 1
     public private(set) var viewTreeProblem: TrapReason?
     public private(set) var viewTreeProblemPosition: Int32 = 0
@@ -534,6 +535,9 @@ public final class Machine {
         }
         if layout.api == strokeStyleViewAPI, !hasDrawableDash(arguments) {
             return nil
+        }
+        if layout.api == customShapeViewAPI {
+            return customShapeNode(arguments, closure: storage.pointee.refs[0])
         }
         return ViewNode(api: layout.api, arguments: arguments)
     }
@@ -1607,6 +1611,12 @@ public final class Machine {
 
     func recordedClosure(_ index: Int) -> Ref? {
         (actions.first(where: { $0.identity == index }) ?? removedActions.last(where: { $0.identity == index }))?.closure
+    }
+
+    func takeFirstReference() -> Ref {
+        let value = refStack[0]
+        refStack[0] = nil
+        return value
     }
 
     func replaceFirstReference(with value: Ref) {

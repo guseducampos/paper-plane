@@ -250,6 +250,7 @@ public struct ResolvedProgram {
     public let actionInvoker: FunctionDecl?
     public let rootSetup: FunctionDecl?
     public let taskInvoker: FunctionDecl?
+    public let shapeInvoker: FunctionDecl?
     public let buttonAPIs: Set<Int>
     public let costlyViewAPIs: Set<Int>
     public let formRowGroupAPIs: Set<Int>
@@ -263,6 +264,7 @@ public struct ResolvedProgram {
         actionInvoker: FunctionDecl?,
         rootSetup: FunctionDecl?,
         taskInvoker: FunctionDecl? = nil,
+        shapeInvoker: FunctionDecl? = nil,
         buttonAPIs: Set<Int>,
         costlyViewAPIs: Set<Int> = [],
         formRowGroupAPIs: Set<Int> = [],
@@ -275,6 +277,7 @@ public struct ResolvedProgram {
         self.actionInvoker = actionInvoker
         self.rootSetup = rootSetup
         self.taskInvoker = taskInvoker
+        self.shapeInvoker = shapeInvoker
         self.buttonAPIs = buttonAPIs
         self.costlyViewAPIs = costlyViewAPIs
         self.formRowGroupAPIs = formRowGroupAPIs

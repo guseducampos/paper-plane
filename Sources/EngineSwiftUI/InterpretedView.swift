@@ -43,6 +43,7 @@ struct RenderContext: Equatable {
     var presentationGate: PresentationGate?
     var sandboxOpenURL: OpenURLAction?
     var loadImage: (@MainActor (String) async -> LoadedImage?)?
+    var drawShape: ShapeDrawer?
     var loadedImage: Image?
     var loadedImageID = 0
 
@@ -198,7 +199,8 @@ public struct InterpretedView: View {
         write: @escaping @MainActor (Int, ViewArgument) -> Void = { _, _ in },
         pendingValue: @escaping @MainActor (Int) -> ViewArgument? = { _ in nil },
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil,
-        showsNavigationBars: Bool = true
+        showsNavigationBars: Bool = true,
+        drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil
     ) {
         self.init(
             node: node,
@@ -208,7 +210,8 @@ public struct InterpretedView: View {
             write: write,
             pendingValue: pendingValue,
             decorateControl: decorateControl,
-            showsNavigationBars: showsNavigationBars
+            showsNavigationBars: showsNavigationBars,
+            drawShape: drawShape
         )
     }
 
@@ -229,7 +232,8 @@ public struct InterpretedView: View {
         chrome: ProgramChrome = .contained,
         presentationGate: PresentationGate? = nil,
         openURL: OpenURLAction? = nil,
-        loadImage: (@MainActor (String) async -> LoadedImage?)? = nil
+        loadImage: (@MainActor (String) async -> LoadedImage?)? = nil,
+        drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil
     ) {
         self.node = node
         self.openURL = openURL
@@ -253,6 +257,7 @@ public struct InterpretedView: View {
         context.presentationGate = presentationGate
         context.sandboxOpenURL = openURL
         context.loadImage = loadImage
+        context.drawShape = drawShape.map(ShapeDrawer.init)
         self.tokens = context
     }
 
@@ -273,6 +278,7 @@ public final class ProgramModel: ObservableObject {
     private let countLiveTasks: @MainActor () -> Int
     private let readFailure: @MainActor () -> ProgramFailure?
     let loadImage: @MainActor (String) async -> LoadedImage?
+    let drawShape: (@MainActor (Int, Int, CGRect) -> [Double])?
     private var taskContinuations: [Int: CheckedContinuation<Void, Never>] = [:]
     private var nextTaskToken = 0
     private var pendingEvents: [ProgramEvent] = []
@@ -288,10 +294,12 @@ public final class ProgramModel: ObservableObject {
         transaction: @escaping @MainActor () -> BatchTransaction = { .plain },
         liveTasks: @escaping @MainActor () -> Int = { 0 },
         failure: @escaping @MainActor () -> ProgramFailure? = { nil },
-        loadImage: @escaping @MainActor (String) async -> LoadedImage? = { _ in nil }
+        loadImage: @escaping @MainActor (String) async -> LoadedImage? = { _ in nil },
+        drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil
     ) {
         self.node = node
         self.loadImage = loadImage
+        self.drawShape = drawShape
         handleEvents = handle
         takeTransaction = transaction
         countLiveTasks = liveTasks
@@ -545,7 +553,8 @@ public struct ProgramView: View {
                 chrome: chrome,
                 presentationGate: model.presentationGate,
                 openURL: model.sandboxOpenURL,
-                loadImage: model.loadImage
+                loadImage: model.loadImage,
+                drawShape: model.drawShape
             )
         }
     }
@@ -646,6 +655,7 @@ func specialView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     if node.api == pathAPI { return AnyView(enginePath(node, tokens)) }
     if node.api == shapeTransformAPI { return AnyView(engineTransformedShape(node, tokens)) }
     if node.api == styledStrokeAPI { return styledStroke(node, tokens) }
+    if node.api == customShapeAPI { return AnyView(engineCustomShape(node, tokens)) }
     guard node.api == changeObserverAPI else { return AnyView(SpecialView(node: node, tokens: tokens)) }
     var observers: [ViewNode] = []
     var observed = node
@@ -922,7 +932,7 @@ public struct ControlIdentity: Sendable, Hashable {
 
 extension ViewNode {
     public var runsItsActionWithoutAUser: Bool {
-        api == changeObserverAPI || api == focusSiteAPI || apisRunningTheirActionWithoutAUser.contains(api)
+        api == changeObserverAPI || api == focusSiteAPI || api == customShapeAPI || apisRunningTheirActionWithoutAUser.contains(api)
     }
 
     var controlIdentity: ControlIdentity? {
