@@ -10,6 +10,12 @@ extension Resolver {
         try coerceResolved(value, to: expected, at: position(of: syntax))
     }
 
+    private func reversedArray(_ value: Expr, to target: TypeRef) -> Expr? {
+        guard case .builtin(.library(.arrayReversed), _) = value.kind, case .sequence(.reversed, let element) = solver.shallow(value.type),
+              case .array(let wanted) = target, solver.unify(element, wanted) else { return nil }
+        return asArray(value, element: element)
+    }
+
     func coerceResolved(_ value: Expr, to expected: TypeRef, at position: Int32) throws -> Expr {
         let target = solver.shallow(expected)
         let actual = solver.shallow(value.type)
@@ -25,6 +31,7 @@ extension Resolver {
         }
         if solver.unify(actual, target) { return value }
         if solver.isPoisoned(actual) || solver.isPoisoned(target) { throw ResolveAbort() }
+        if let array = reversedArray(value, to: target) { return array }
         if isAnyError(target), let index = errorCaseIndex(of: actual) {
             return Expr(.enumCase(anyError, index, [value]), type: target, position: value.position)
         }

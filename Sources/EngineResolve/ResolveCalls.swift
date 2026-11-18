@@ -26,7 +26,7 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: position(of: extra), item: "multiple trailing closures")
         }
         for extra in node.additionalTrailingClosures {
-            items.append(CallArgument(label: extra.label.tokenKind == .wildcard ? nil : extra.label.text, value: ExprSyntax(extra.closure), position: position(of: extra), isTrailingClosure: true))
+            items.append(CallArgument(label: extra.label.tokenKind == .wildcard ? nil : extra.label.text, value: ExprSyntax(extra.closure), position: position(of: extra), isTrailingClosure: extra.label.tokenKind != .wildcard))
         }
         return CallArguments(items: items)
     }
@@ -345,7 +345,7 @@ extension Resolver {
         let isDelegating = isResolvingDelegatingInitializer
         isResolvingDelegatingInitializer = false
         let candidates = visibleOverloads(table.initializers, in: .structure(structure))
-        let function = try selectOverload(candidates, callArguments, name: "\(structure.name).init", at: at)
+        let function = try selectOverload(candidates, callArguments, name: "\(structure.name).init", at: at, isDelegating: isDelegating)
         let values = try applied(function, callArguments, at: at, isDelegating: isDelegating)
         let labels = Set(callArguments.items.compactMap(\.label))
         let isMemberwise = !table.hasExplicitInitializer && function === table.memberwiseInitializer
@@ -716,7 +716,7 @@ extension Resolver {
         }
     }
 
-    func selectOverload(_ overloads: [FunctionDecl], _ callArguments: CallArguments, name: String, at: Int32) throws -> FunctionDecl {
+    func selectOverload(_ overloads: [FunctionDecl], _ callArguments: CallArguments, name: String, at: Int32, isDelegating: Bool = false) throws -> FunctionDecl {
         let matching = overloads.filter { labelsMatch($0, callArguments) }
         if matching.count == 1 { return matching[0] }
         if matching.isEmpty {
@@ -728,7 +728,7 @@ extension Resolver {
                 throw failure(.ambiguous, at: at, item: "call to \(name) is too complex to resolve")
             }
             speculationBudget -= 1
-            if let score = speculativeScore(of: function, callArguments, at: at) {
+            if let score = speculativeScore(of: function, callArguments, at: at, isDelegating: isDelegating) {
                 viable.append((function, score))
             }
         }
@@ -742,7 +742,7 @@ extension Resolver {
         return winners[0].function
     }
 
-    private func speculativeScore(of function: FunctionDecl, _ callArguments: CallArguments, at: Int32) -> Int? {
+    private func speculativeScore(of function: FunctionDecl, _ callArguments: CallArguments, at: Int32, isDelegating: Bool) -> Int? {
         let solverMark = solver.mark()
         let diagnosticCount = diagnostics.count
         let checkCount = deferredChecks.count
@@ -756,7 +756,7 @@ extension Resolver {
             currentFunction.captures = captures
         }
         do {
-            _ = try applied(function, callArguments, at: at)
+            _ = try applied(function, callArguments, at: at, isDelegating: isDelegating)
         } catch {
             return nil
         }

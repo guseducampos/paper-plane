@@ -3900,12 +3900,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "reversed-collection-stored-as-array.swift",
-    "code": "typeMismatch",
-    "line": 1,
-    "swiftcAccepts": true
-  },
-  {
     "file": "range-of-doubles.swift",
     "code": "unsupportedType",
     "line": 1,
@@ -8043,6 +8037,30 @@
     "file": "generic-view-recreating-itself-with-modified-content.swift",
     "code": "typeMismatch",
     "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "additional-unlabeled-trailing-closure-for-a-labeled-parameter.swift",
+    "code": "wrongArguments",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "additional-unlabeled-trailing-closure-for-a-labeled-generic-parameter.swift",
+    "code": "wrongArguments",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "reversed-collection-stored-then-assigned-to-an-array.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "array-prefix-assigned-back-to-an-array.swift",
+    "code": "typeMismatch",
+    "line": 2,
     "swiftcAccepts": false
   }
 ]
