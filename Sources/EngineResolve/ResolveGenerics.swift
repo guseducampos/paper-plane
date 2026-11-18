@@ -18,8 +18,17 @@ extension Resolver {
             return false
         }
         guard let clause = parts.clause, parts.whereClause == nil, isSupportedGenericClause(clause), genericDeclarations[parts.name] == nil else { return false }
+        if let repeated = repeatedGenericParameter(in: clause) {
+            report(.ambiguous, at: position(of: repeated), item: "invalid redeclaration of '\(repeated.name.text)'")
+            return true
+        }
         genericDeclarations[parts.name] = declaration
         return true
+    }
+
+    private func repeatedGenericParameter(in clause: GenericParameterClauseSyntax) -> GenericParameterSyntax? {
+        var seen: Set<String> = []
+        return clause.parameters.first { !seen.insert($0.name.text).inserted }
     }
 
     private func isSupportedGenericClause(_ clause: GenericParameterClauseSyntax) -> Bool {

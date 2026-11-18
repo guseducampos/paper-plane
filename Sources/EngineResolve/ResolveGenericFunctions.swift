@@ -51,6 +51,10 @@ extension Resolver {
                 report(.unsupportedSyntax, at: position(of: parameter), item: "generic parameter \(text(of: parameter))", alternative: genericFunctionAlternative)
                 return
             }
+            if parameters.contains(where: { $0.name == parameter.name.text }) {
+                report(.ambiguous, at: position(of: parameter), item: "invalid redeclaration of '\(parameter.name.text)'")
+                return
+            }
             if declaredTypeNames.contains(parameter.name.text) {
                 report(.unsupportedSyntax, at: position(of: parameter), item: "generic parameter \(parameter.name.text) of \(node.name.text), named like a type the program declares", alternative: "rename the generic parameter or the type")
                 return
@@ -77,7 +81,7 @@ extension Resolver {
             }
             genericGlobalFunctions[template.name] = template
         }
-        let archetypes = Dictionary(uniqueKeysWithValues: parameters.map { ($0.name, archetype(named: $0.name, constraint: $0.constraint, at: at)) })
+        let archetypes = Dictionary(parameters.map { ($0.name, archetype(named: $0.name, constraint: $0.constraint, at: at)) }, uniquingKeysWith: { first, _ in first })
         declareFunction(node, owner: owner, substitutions: archetypes)
     }
 

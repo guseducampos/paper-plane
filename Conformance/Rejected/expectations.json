@@ -7144,5 +7144,23 @@
     "code": "unsupportedSyntax",
     "line": 15,
     "swiftcAccepts": true
+  },
+  {
+    "file": "generic-function-with-duplicate-parameter-names.swift",
+    "code": "ambiguous",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-struct-with-duplicate-parameter-names.swift",
+    "code": "ambiguous",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-method-with-duplicate-parameter-names.swift",
+    "code": "ambiguous",
+    "line": 2,
+    "swiftcAccepts": false
   }
 ]

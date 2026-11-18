@@ -341,7 +341,9 @@ final class Resolver {
         resolveFieldDefaultsReadingGlobals()
         main.body = staticFlagDeclarations + topLevel
         var index = 0
-        while index < deferredBodies.count {
+        while index < deferredBodies.count || !pendingParameterDefaults.isEmpty {
+            resolveParameterDefaults()
+            guard index < deferredBodies.count else { continue }
             deferredBodies[index].run()
             index += 1
         }

@@ -937,13 +937,14 @@ extension Resolver {
         return try body()
     }
 
-    private func resolveParameterDefaults() {
+    func resolveParameterDefaults() {
         defer {
             fieldDefaultOwner = nil
             defaultValuePosition = nil
             defaultValueFunction = nil
         }
-        for pending in pendingParameterDefaults {
+        while !pendingParameterDefaults.isEmpty {
+            let pending = pendingParameterDefaults.removeFirst()
             fieldDefaultOwner = pending.fieldOwner
             defaultValuePosition = position(of: pending.value)
             defaultValueFunction = pending.function
@@ -959,7 +960,6 @@ extension Resolver {
             resolvedDefaultValues.append(pending.placeholder)
             defaultValueRoots.append(resolved)
         }
-        pendingParameterDefaults = []
     }
 
     func resolveFieldDefaultsReadingGlobals() {
