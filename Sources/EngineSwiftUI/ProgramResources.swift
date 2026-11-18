@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import SwiftUI
 
 let emptyResourceBundlePrefix = "DynamicUI-NoResources-"
@@ -56,9 +57,33 @@ func isolatedResource(_ value: String.LocalizationValue) -> LocalizedStringResou
 
 func isolatedResource(_ value: String.LocalizationValue, in resources: ResourcelessBundle) -> LocalizedStringResource {
     if resources.directory.lastPathComponent.hasPrefix(emptyResourceBundlePrefix) {
-        recreateEmptyResourceBundleIfMissing(at: resources.directory)
+        keepEmpty(resources.directory)
     }
     return LocalizedStringResource(value, bundle: .atURL(resources.directory))
+}
+
+private struct DirectoryStamp: Equatable {
+    let inode: UInt64
+    let seconds: Int
+    let nanoseconds: Int
+}
+
+private let verifiedEmptyDirectories = Mutex<[String: DirectoryStamp]>([:])
+
+private func stamp(of path: String) -> DirectoryStamp? {
+    var status = stat()
+    guard stat(path, &status) == 0 else { return nil }
+    return DirectoryStamp(inode: UInt64(status.st_ino), seconds: status.st_mtimespec.tv_sec, nanoseconds: status.st_mtimespec.tv_nsec)
+}
+
+private func keepEmpty(_ directory: URL) {
+    let path = directory.path
+    let current = stamp(of: path)
+    if let current, verifiedEmptyDirectories.withLock({ $0[path] }) == current { return }
+    let isEmpty = recreateEmptyResourceBundleIfMissing(at: directory)
+    let verified = stamp(of: path)
+    let isUnchanged = isEmpty && verified != nil && verified == current
+    verifiedEmptyDirectories.withLock { $0[path] = isUnchanged ? verified : nil }
 }
 
 struct SystemStringTable: Sendable {

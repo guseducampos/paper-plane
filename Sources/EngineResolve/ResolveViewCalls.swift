@@ -3,7 +3,7 @@ import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
 
-private let smallestAdaptiveGridMinimum = 1.0
+let smallestAdaptiveGridMinimum = 1.0
 
 extension Resolver {
     func viewExpression(_ syntax: ExprSyntax) throws -> (expression: Expr, concreteType: String?) {

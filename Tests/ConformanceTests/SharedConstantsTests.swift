@@ -1,0 +1,24 @@
+import EngineBytecode
+@testable import EngineResolve
+@testable import EngineSwiftUI
+import SwiftUI
+import Testing
+
+@Test func viewAPINumbersTheResolverWritesMatchTheOnesTheBridgeReads() {
+    #expect(EngineResolve.scrollReaderViewAPI == EngineBytecode.scrollReaderViewAPI)
+    #expect(chartScaleDomainAPI == chartScaleDomainViewAPI)
+    #expect(chartSelectionAPI == chartSelectionViewAPI)
+}
+
+@Test func theAdaptiveGridMinimumIsTheSameInTheResolverAndTheBridge() {
+    #expect(EngineResolve.smallestAdaptiveGridMinimum == EngineBytecode.smallestAdaptiveGridMinimum)
+}
+
+@Test func scrollAnchorNamesAreInTheOrderTheBridgeReadsThem() {
+    let named: [String: UnitPoint] = [
+        "top": .top, "bottom": .bottom, "center": .center, "leading": .leading, "trailing": .trailing,
+        "topLeading": .topLeading, "topTrailing": .topTrailing, "bottomLeading": .bottomLeading, "bottomTrailing": .bottomTrailing,
+    ]
+    #expect(scrollAnchorNames.count == scrollAnchors.count)
+    #expect(scrollAnchorNames.map { named[$0] } == scrollAnchors.map { Optional($0) })
+}

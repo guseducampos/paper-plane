@@ -2,7 +2,7 @@ import EngineBytecode
 import EngineVM
 import SwiftUI
 
-private let scrollAnchors: [UnitPoint] = [.top, .bottom, .center, .leading, .trailing, .topLeading, .topTrailing, .bottomLeading, .bottomTrailing]
+let scrollAnchors: [UnitPoint] = [.top, .bottom, .center, .leading, .trailing, .topLeading, .topTrailing, .bottomLeading, .bottomTrailing]
 
 struct ProgramScrollReader: View {
     let node: ViewNode

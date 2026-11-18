@@ -37,6 +37,19 @@ struct ProgramResourceTests {
         #expect(String(localized: resource) == "Search")
     }
 
+    @Test("A file left in the empty bundle's folder after earlier lookups is still cleared before the next one")
+    func aFileLeftAfterEarlierLookupsIsCleared() throws {
+        let resources = try privateEmptyBundle()
+        let directory = resources.directory
+        defer { try? FileManager.default.removeItem(at: directory) }
+        for _ in 0..<3 { _ = isolatedResource("Search", in: resources) }
+        let planted = directory.appending(path: "Localizable.strings")
+        try Data("\"Search\" = \"PLANTED\";".utf8).write(to: planted)
+        let resource = isolatedResource("Search", in: resources)
+        #expect(!FileManager.default.fileExists(atPath: planted.path), "the planted file stayed")
+        #expect(String(localized: resource) == "Search")
+    }
+
     private func privateEmptyBundle() throws -> ResourcelessBundle {
         let directory = FileManager.default.temporaryDirectory.appending(path: "\(emptyResourceBundlePrefix)test-\(UUID().uuidString).bundle", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
