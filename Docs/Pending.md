@@ -208,6 +208,8 @@ The engine builds for the iOS simulator and runs programs in `DUIHost` (round 14
 
 - `dui bench` ignores how the run ended, and counts one line too many.
 - `dui bench` opens windows for every program with `ContentView`, so it needs a window server session, and has no way to measure only the engine.
+- `Scripts/test-ios.sh compare` with `DUI_IOS_ONLY` still walks the whole compared list with one `plutil` call per entry, starts the simulator and runs the links check after the summary, so a slice of about 20 cached programs takes 7 to 10 minutes; two round 33 slices reached their 9.5 minute deadline in the links check after every program had compared, and left the simulator they booted running until it was shut down by hand.
+- A chain of 20,000 view helpers checks in 0.32 s in release since round 32, against 0.29 s at round 31's `0f2b1ac`; the cause is not found.
 
 ## Invalid Swift still accepted
 
