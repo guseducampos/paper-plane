@@ -1,4 +1,5 @@
 import Charts
+import EngineBytecode
 import EngineVM
 import SwiftUI
 
@@ -100,7 +101,7 @@ extension RenderContext {
     }
 }
 
-let chartDecorationAPI = -67
+let chartDecorationAPI = chartDecorationViewAPI
 
 @MainActor
 func chartDecoration(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
@@ -112,7 +113,7 @@ func chartDecoration(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     return AnyView(base.chartBackground { _ in ChildViews(nodes: children, tokens: tokens) })
 }
 
-let axisMarksAPI = -68
+let axisMarksAPI = axisMarksViewAPI
 
 private func axisMarkPosition(_ index: Int) -> AxisMarkPosition {
     switch index {

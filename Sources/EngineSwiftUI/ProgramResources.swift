@@ -1,17 +1,28 @@
 import Foundation
 import SwiftUI
 
+let emptyResourceBundleName = "DynamicUI-NoResources.bundle"
+
+let emptyResourceBundleDirectory = FileManager.default.temporaryDirectory.appending(path: emptyResourceBundleName, directoryHint: .isDirectory)
+
 public let programResourceBundle: Bundle = bundleWithoutResources()
 
 private func bundleWithoutResources() -> Bundle {
-    if let bundle = freshEmptyBundle(in: FileManager.default.temporaryDirectory) { return bundle }
-    return Bundle(url: URL(fileURLWithPath: "/", isDirectory: true)) ?? Bundle(for: ImageRenderer<EmptyView>.self)
+    if recreateEmptyResourceBundleIfMissing(), let bundle = Bundle(url: emptyResourceBundleDirectory) { return bundle }
+    if let bundle = Bundle(url: URL(fileURLWithPath: "/var/empty", isDirectory: true)) { return bundle }
+    return Bundle(url: URL(fileURLWithPath: "/", isDirectory: true)) ?? Bundle(url: FileManager.default.temporaryDirectory) ?? Bundle()
 }
 
-private func freshEmptyBundle(in parent: URL) -> Bundle? {
-    let directory = parent.appending(path: "DynamicUI-NoResources-\(UUID().uuidString).bundle", directoryHint: .isDirectory)
-    guard (try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)) != nil else { return nil }
-    return Bundle(url: directory)
+@discardableResult
+func recreateEmptyResourceBundleIfMissing() -> Bool {
+    if isEmptyDirectory(emptyResourceBundleDirectory) { return true }
+    try? FileManager.default.removeItem(at: emptyResourceBundleDirectory)
+    try? FileManager.default.createDirectory(at: emptyResourceBundleDirectory, withIntermediateDirectories: true)
+    return isEmptyDirectory(emptyResourceBundleDirectory)
+}
+
+private func isEmptyDirectory(_ directory: URL) -> Bool {
+    (try? FileManager.default.contentsOfDirectory(atPath: directory.path))?.isEmpty == true
 }
 
 func programImageResource(_ name: String) -> ImageResource {
@@ -23,5 +34,8 @@ func isolatedText(_ key: LocalizedStringKey) -> Text {
 }
 
 func isolatedResource(_ value: String.LocalizationValue) -> LocalizedStringResource {
-    LocalizedStringResource(value, bundle: .atURL(programResourceBundle.bundleURL))
+    if programResourceBundle.bundleURL.standardizedFileURL.path == emptyResourceBundleDirectory.standardizedFileURL.path {
+        recreateEmptyResourceBundleIfMissing()
+    }
+    return LocalizedStringResource(value, bundle: .atURL(programResourceBundle.bundleURL))
 }
