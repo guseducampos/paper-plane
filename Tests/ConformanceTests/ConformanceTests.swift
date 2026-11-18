@@ -1310,6 +1310,14 @@ struct LiveWindowTests {
         try await checkGeometryLoopKeepsTheMainThreadFree(growingGeometryLoop)
     }
 
+    @Test(
+        "onAppear inside a GeometryReader runs in the same order as in a swiftc build",
+        .disabled("a reader's content is first built one turn after its siblings appear; see Docs/Pending.md")
+    )
+    func onAppearOrderAroundAGeometryReader() async throws {
+        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/on-appear-order-around-a-geometry-reader.swift", steps: [.press(0)]))
+    }
+
     @Test("A grouped Form draws its largest allowed size within the stall cap and stops beyond it")
     func groupedFormsStayWithinTheStallCap() async throws {
         try await checkGroupedFormsStayWithinTheStallCap()

@@ -39,6 +39,7 @@ flowchart TD
 | `Accepted/classes/` | As `Accepted/`: classes as references, sharing, `===`, objects in arrays, optionals and structs, statics, initializers and async methods of a `@MainActor` class. Views that hold `@Observable` objects, with `@Bindable` and `@Environment(Type.self)`, are compared by the interactive `observable-` programs |
 | `Accepted/errors/`, `Accepted/async/` | As `Accepted/`. Async programs await in top-level code, which the engine runs on a virtual clock; their sleeps are tens of milliseconds apart and they print only results that do not depend on timing, so a `swiftc` build's real clock gives the same order |
 | `Interactive/` | After each step in `interactions.json`, images are byte-identical, a toggle or typing step reached its value in the engine, and at the end output matches, nothing leaks, and the view has changed. When an image differs, both are saved in `.build/rendered-failures/` |
+| `KnownDivergences/` | Not scanned. Each program shows a divergence from `swiftc` listed in `Docs/Pending.md`, and a disabled live test runs it the way its folder would, so removing `.disabled` proves a fix |
 | `Rejected/` | The engine refuses it with the expected code and line, and prints nothing |
 
 `Rejected/expectations.json` lists one entry per program with `file`, `code`, `line` and `swiftcAccepts`. It must match the files on disk exactly. `swiftcAccepts` is checked too, so the suite separates valid Swift outside the engine's scope from invalid Swift, and neither can go stale.

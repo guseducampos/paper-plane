@@ -86,8 +86,9 @@ extension Resolver {
         let locals = LoopLocals(resolver: self, at: at)
         var statements: [Stmt] = []
         var receiver: [Expr] = []
+        let argumentsRunBeforeTheCall = index > 0 || dictionaryReads[ObjectIdentifier(place)] != nil
         if let base {
-            if case .variable = base.kind {
+            if case .variable = base.kind, !argumentsRunBeforeTheCall {
                 receiver = [base]
             } else {
                 let held = locals.variable("$receiver", base.type, mutable: false)
