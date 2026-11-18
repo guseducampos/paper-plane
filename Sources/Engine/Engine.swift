@@ -294,7 +294,6 @@ public final class ProgramSession {
     private var waitingRequests: [(task: Int, request: NetworkRequestRecord)] = []
     private let settingsStore: (any ProgramSettingsStore)?
     let shapePaths = ShapePathCache()
-    private let observesLayout: Bool
     private var settingsLedger = SettingsLedger()
     public var settingsFailures: [SettingsFailure] { settingsLedger.failures }
 
@@ -307,7 +306,6 @@ public final class ProgramSession {
         settings: (any ProgramSettingsStore)? = nil
     ) {
         networkAccess = network
-        observesLayout = compiled.usesGeometryReaders
         settingsStore = settings
         machine = Machine(program: compiled.program, limits: limits)
         map = compiled.map
@@ -655,10 +653,7 @@ public final class ProgramSession {
     }
 
     private func admit(_ record: NetworkRequestRecord) -> NetworkRefusal? {
-        guard !observesLayout else {
-            return ledger.refuse(record.url, .programObservesLayout, policy: networkAccess.policy)
-        }
-        return ledger.admit(record, policy: networkAccess.policy)
+        ledger.admit(record, policy: networkAccess.policy)
     }
 
     @MainActor
