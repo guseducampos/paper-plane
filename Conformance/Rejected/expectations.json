@@ -8140,5 +8140,11 @@
     "code": "unsupportedType",
     "line": 3,
     "swiftcAccepts": true
+  },
+  {
+    "file": "non-escaping-parameter-passed-to-an-optional-closure-parameter.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
   }
 ]

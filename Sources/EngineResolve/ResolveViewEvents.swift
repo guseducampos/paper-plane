@@ -346,6 +346,9 @@ extension Resolver {
     }
 
     func rejectEscapingNonEscapingParameter(_ value: Expr, at: Int32, into destination: String) throws {
+        if case .optionalWrap(let wrapped) = value.kind {
+            return try rejectEscapingNonEscapingParameter(wrapped, at: at, into: destination)
+        }
         guard case .variable(let variable) = value.kind, nonEscapingParameters.contains(ObjectIdentifier(variable)) else { return }
         throw failure(.typeMismatch, at: at, item: "non-escaping parameter \(variable.name) kept in \(destination)", alternative: "mark the parameter @escaping, as in \(variable.name): @escaping () -> Void")
     }
