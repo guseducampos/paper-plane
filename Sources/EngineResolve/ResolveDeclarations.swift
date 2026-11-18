@@ -59,7 +59,8 @@ extension Resolver {
     }
 
     @discardableResult
-    func declareNominal(_ declaration: DeclSyntax, named simpleName: String, outer: TypeRef?, declaredTypes: Set<String>, generics checksGenerics: Bool) -> TypeRef? {
+    func declareNominal(_ declaration: DeclSyntax, named simpleName: String, registeredAs registeredName: String? = nil, outer: TypeRef?, declaredTypes: Set<String>, generics checksGenerics: Bool) -> TypeRef? {
+        let registeredName = registeredName ?? simpleName
         var declared: TypeRef?
         if let node = declaration.as(StructDeclSyntax.self) {
             let conformances = declaredConformances(node.inheritanceClause, declaredTypes: declaredTypes, isEnum: false)
@@ -68,7 +69,7 @@ extension Resolver {
             rejectUnsupportedModifiers(node.modifiers, allowing: [])
             rejectNominalFeatures(checksGenerics ? node.genericParameterClause : nil, node.genericWhereClause, node.attributes, position(of: node))
             reportUnsupportedConformances(conformances, at: position(of: node))
-            rejectDuplicateType(simpleName, in: outer, at: position(of: node))
+            rejectDuplicateType(registeredName, in: outer, at: position(of: node))
             let structure = StructDecl(name: qualifiedTypeName(simpleName, in: outer))
             declared = .structure(structure)
             allStructs.append(structure)
@@ -99,7 +100,7 @@ extension Resolver {
             rejectUnsupportedModifiers(node.modifiers, allowing: [])
             rejectNominalFeatures(checksGenerics ? node.genericParameterClause : nil, node.genericWhereClause, node.attributes, position(of: node))
             reportUnsupportedConformances(conformances, at: position(of: node))
-            rejectDuplicateType(simpleName, in: outer, at: position(of: node))
+            rejectDuplicateType(registeredName, in: outer, at: position(of: node))
             let enumeration = EnumDecl(name: qualifiedTypeName(simpleName, in: outer))
             declared = .enumeration(enumeration)
             allEnums.append(enumeration)
@@ -107,7 +108,7 @@ extension Resolver {
             registerEnumConformances(conformances, of: enumeration, modifiers: node.modifiers, at: position(of: node))
         }
         guard let declared, let identity = nominalIdentity(declared), let block = memberBlock(of: declaration) else { return nil }
-        register(declared, named: simpleName, in: outer, private: declaration.asProtocol(WithModifiersSyntax.self).map { hasModifier("private", $0.modifiers) } == true)
+        register(declared, named: registeredName, in: outer, private: declaration.asProtocol(WithModifiersSyntax.self).map { hasModifier("private", $0.modifiers) } == true)
         nominalDeclarations[identity] = declaration
         nominalTypesBySyntax[declaration.id] = declared
         nominals.append(NominalSyntax(node: declaration, type: declared, name: simpleName))
@@ -824,9 +825,9 @@ extension Resolver {
 
     private func rejectDuplicateSignature(of function: FunctionDecl, owner: TypeRef?, isStatic: Bool = false) {
         let labels = function.parameters.map { $0.label ?? "_" }.joined(separator: ":")
-        let types = function.parameters.map { solver.describe($0.variable.type) }.joined(separator: ",")
-        let ownerName = owner.map(solver.describe) ?? ""
-        let signature = "\(isStatic ? "static " : "")\(ownerName).\(function.name)(\(labels))(\(types))\(solver.describe(function.result))"
+        let types = function.parameters.map { specializationKey($0.variable.type) }.joined(separator: ",")
+        let ownerName = owner.map(specializationKey) ?? ""
+        let signature = "\(isStatic ? "static " : "")\(ownerName).\(function.name)(\(labels))(\(types))\(specializationKey(function.result))"
         if !signatures.insert(signature).inserted {
             report(.ambiguous, at: function.position, item: "invalid redeclaration of '\(function.name)'")
         }

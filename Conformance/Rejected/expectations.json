@@ -7150,5 +7150,11 @@
     "code": "ambiguous",
     "line": 2,
     "swiftcAccepts": false
+  },
+  {
+    "file": "generic-archetype-reused-across-declarations.swift",
+    "code": "typeMismatch",
+    "line": 13,
+    "swiftcAccepts": false
   }
 ]

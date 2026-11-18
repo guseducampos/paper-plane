@@ -151,6 +151,8 @@ final class Resolver {
     var methodCallExpectation: TypeRef?
     var genericFunctionSpecializationCount = 0
     var archetypes: Set<ObjectIdentifier> = []
+    var archetypeKeys: [ObjectIdentifier: String] = [:]
+    var specializationKeys: [ObjectIdentifier: String] = [:]
     var genericSendableArguments: [(TypeRef, String, Int32)] = []
     var acceptsNewSpecializations = false
     var specializationDepth = 0

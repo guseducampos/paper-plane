@@ -304,7 +304,7 @@ extension Resolver {
     }
 
     private func specialization(of template: GenericFunctionTemplate, bindings: [String: TypeRef], at: Int32) throws -> FunctionDecl {
-        let key = template.parameters.map { solver.runtimeName(bindings[$0.name] ?? .void) }.joined(separator: ", ")
+        let key = template.parameters.map { specializationKey(bindings[$0.name] ?? .void) }.joined(separator: ", ")
         if let existing = template.specializations[key] { return existing }
         guard genericFunctionSpecializationCount < maximumGenericFunctionSpecializations else {
             throw failure(.unsupportedSyntax, at: at, item: "more than \(maximumGenericFunctionSpecializations) uses of generic functions with different types", alternative: "use fewer combinations of types")

@@ -87,7 +87,8 @@ extension Resolver {
 
     private func specialization(of name: String, arguments: [TypeRef], at: Int32) throws -> TypeRef {
         let key = "\(name)<\(arguments.map { solver.describe($0) }.joined(separator: ", "))>"
-        if let existing = specializationsByKey[key] { return existing }
+        let lookupKey = "\(name)<\(arguments.map(specializationKey).joined(separator: ", "))>"
+        if let existing = specializationsByKey[lookupKey] { return existing }
         guard let declaration = genericDeclarations[name] else {
             throw failure(.unsupportedType, at: at, item: "type \(key)")
         }
@@ -110,9 +111,10 @@ extension Resolver {
             specializationLimitReached = true
             throw failure(.unsupportedSyntax, at: at, item: "more than \(maximumGenericSpecializations) uses of generic types with different type arguments", alternative: "use fewer combinations of type arguments")
         }
-        guard let type = declareNominal(declaration, named: key, outer: nil, declaredTypes: declaredTypeNames, generics: false),
+        guard let type = declareNominal(declaration, named: key, registeredAs: lookupKey, outer: nil, declaredTypes: declaredTypeNames, generics: false),
               let identity = nominalIdentity(type) else { throw ResolveAbort() }
-        specializationsByKey[key] = type
+        specializationsByKey[lookupKey] = type
+        specializationKeys[identity] = lookupKey
         setPrintedName("\(name)<\(arguments.map { solver.runtimeName($0) }.joined(separator: ", "))>", of: type)
         specializationsBySyntax[declaration.id, default: []].append(type)
         specializationParameters[identity] = Dictionary(zip(parameters, arguments), uniquingKeysWith: { first, _ in first })
@@ -249,9 +251,7 @@ extension Resolver {
         let mark = specializationsByKey.count
         specializationLimitReached = false
         _ = try? specialization(of: name, arguments: archetypes, at: at)
-        if specializationsByKey.count > mark {
-            archetypeSpecializations += 1
-        }
+        archetypeSpecializations += specializationsByKey.count - mark
     }
 
     private func rejectStaticStoredProperties(in declaration: DeclSyntax, of name: String) {
@@ -275,6 +275,7 @@ extension Resolver {
         let identity = ObjectIdentifier(structure)
         allStructs.append(structure)
         archetypes.insert(identity)
+        archetypeKeys[identity] = "\(name)#\(archetypeKeys.count)"
         members[identity] = NominalMembers()
         switch constraint {
         case "Equatable":
@@ -291,6 +292,28 @@ extension Resolver {
             break
         }
         return .structure(structure)
+    }
+
+    func specializationKey(_ type: TypeRef) -> String {
+        switch solver.shallow(type) {
+        case .array(let element): "[\(specializationKey(element))]"
+        case .optional(let wrapped): "\(specializationKey(wrapped))?"
+        case .stateBox(let value): "Binding<\(specializationKey(value))>"
+        case .sequence(let kind, let element): "\(kind)<\(specializationKey(element))>"
+        case .function(let parameters, let result): "(\(parameters.map(specializationKey).joined(separator: ", "))) -> \(specializationKey(result))"
+        case .structure(let declaration): nominalSpecializationKey(declaration, type)
+        case .enumeration(let declaration): specializationKeys[ObjectIdentifier(declaration)] ?? solver.runtimeName(type)
+        default: solver.runtimeName(type)
+        }
+    }
+
+    private func nominalSpecializationKey(_ declaration: StructDecl, _ type: TypeRef) -> String {
+        let identity = ObjectIdentifier(declaration)
+        if let key = archetypeKeys[identity] ?? specializationKeys[identity] { return key }
+        if solver.keyValuePairs.contains(identity) || solver.structuralPairs.contains(identity) {
+            return "(\(declaration.fields.map { specializationKey($0.type) }.joined(separator: ", ")))"
+        }
+        return solver.runtimeName(type)
     }
 
     func checkConstraints(of declaration: DeclSyntax, named name: String, arguments: [TypeRef], at: Int32) throws {
