@@ -4,10 +4,7 @@ import SwiftUI
 public let programResourceBundle: Bundle = bundleWithoutResources()
 
 private func bundleWithoutResources() -> Bundle {
-    let parents = [FileManager.default.temporaryDirectory, URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)]
-    for parent in parents {
-        if let bundle = freshEmptyBundle(in: parent) { return bundle }
-    }
+    if let bundle = freshEmptyBundle(in: FileManager.default.temporaryDirectory) { return bundle }
     return Bundle(url: URL(fileURLWithPath: "/", isDirectory: true)) ?? Bundle(for: ImageRenderer<EmptyView>.self)
 }
 

@@ -462,14 +462,14 @@ struct NetworkSessionTests {
             var body: some View {
                 GeometryReader { proxy in
                     Text("\\(status) \\(proxy.size.width)")
-                        .task {
-                            do {
-                                let (data, _) = try await URLSession.shared.data(from: URL(string: "https://api.example.com/posts")!)
-                                status = "loaded \\(data.count)"
-                            } catch {
-                                status = "refused"
-                            }
-                        }
+                }
+                .task {
+                    do {
+                        let (data, _) = try await URLSession.shared.data(from: URL(string: "https://api.example.com/posts")!)
+                        status = "loaded \\(data.count)"
+                    } catch {
+                        status = "refused"
+                    }
                 }
             }
         }
