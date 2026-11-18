@@ -1024,8 +1024,9 @@ private let extremeDateViews: [String] = ["compact", "field", "stepperField", "g
 @MainActor
 @Test("Extreme view arguments do not crash the host", arguments: extremeViewExpressions)
 func extremeViewArgumentsDoNotCrash(expression: String) throws {
+    let chartsImport = expression.contains(".chart") ? "import Charts\n" : ""
     let source = """
-    import SwiftUI
+    \(chartsImport)import SwiftUI
 
     struct ContentView: View {
         @State private var n = 0
