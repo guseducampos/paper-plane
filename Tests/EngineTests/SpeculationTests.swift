@@ -104,7 +104,9 @@ func nestingTwentyDeepCompilesInTimeNearLinearInDepth(_ shape: String, _ source:
 
 private let probedCardList = """
 import SwiftUI
-struct Fruit: Identifiable { let id: Int; let name: String }
+struct Fruit: Identifiable, Hashable, Decodable { let id: Int; let name: String }
+struct Tag<Value: Hashable>: Hashable { let value: Value }
+struct Page<Value: Decodable>: Decodable { let value: Value }
 struct CardList<Item: Identifiable, Row: View>: View {
     let items: [Item]
     @ViewBuilder let row: (Item) -> Row
@@ -116,7 +118,27 @@ struct CardList<Item: Identifiable, Row: View>: View {
     var body: some View { VStack { ForEach(items) { item in Button { tapped(item) } label: { row(item) } } } }
 }
 func identity<T>(_ value: T) -> T { value }
+struct Keyed<Item: Hashable, Row: View>: View {
+    let tag: Tag<Item>
+    let row: (Item) -> Row
+    init(item: Item, @ViewBuilder row: @escaping (Item) -> Row) {
+        self.tag = Tag(value: item)
+        self.row = row
+    }
+    var body: some View { row(tag.value) }
+}
+struct Loaded<Item: Decodable, Row: View>: View {
+    let page: Page<Item>?
+    let row: (Item) -> Row
+    init(item: Item, @ViewBuilder row: @escaping (Item) -> Row) {
+        self.page = nil
+        self.row = row
+    }
+    var body: some View { Text("\\(page == nil)") }
+}
 let probe = CardList(items: identity([Fruit(id: 1, name: "Fig")])) { Text($0.name) }
+let keyed = Keyed(item: Fruit(id: 2, name: "Kiwi")) { Text($0.name) }
+let loaded = Loaded(item: Fruit(id: 3, name: "Lime")) { Text($0.name) }
 """
 
 private struct ResolverState: Equatable {
@@ -132,6 +154,17 @@ private struct ResolverState: Equatable {
     let identitySpecializations: Set<String>
     let pendingFieldDefaults: Int
     let pendingParameterDefaults: Int
+    let lateFieldDefaults: Int
+    let structs: [ObjectIdentifier]
+    let enums: [ObjectIdentifier]
+    let memberTables: Set<ObjectIdentifier>
+    let equatableDeclarations: Set<ObjectIdentifier>
+    let decodableStructs: Int
+    let decodableEnums: Int
+    let genericFunctionSpecializations: Int
+    let placeholderFunctionSpecializations: Int
+    let specializationLimitReached: Bool
+    let mainCaptures: [ObjectIdentifier]
 
     init(_ resolver: Resolver) {
         functions = resolver.allFunctions.map(ObjectIdentifier.init)
@@ -146,6 +179,18 @@ private struct ResolverState: Equatable {
         identitySpecializations = Set(resolver.genericGlobalFunctions["identity"]?.specializations.keys ?? [:].keys)
         pendingFieldDefaults = resolver.pendingFieldDefaults.count
         pendingParameterDefaults = resolver.pendingParameterDefaults.count
+        lateFieldDefaults = resolver.lateFieldDefaults.count
+        let madeByChecks = resolver.erasedThunks.union(resolver.archetypes)
+        structs = resolver.allStructs.map(ObjectIdentifier.init).filter { !madeByChecks.contains($0) }
+        enums = resolver.allEnums.map(ObjectIdentifier.init)
+        memberTables = Set(resolver.members.keys).subtracting(madeByChecks)
+        equatableDeclarations = Set(resolver.equatableDeclarations.keys)
+        decodableStructs = resolver.decodableStructDeclarations.count
+        decodableEnums = resolver.decodableEnumDeclarations.count
+        genericFunctionSpecializations = resolver.genericFunctionSpecializationCount
+        placeholderFunctionSpecializations = resolver.placeholderFunctionSpecializationCount
+        specializationLimitReached = resolver.specializationLimitReached
+        mainCaptures = resolver.main.captures.map(ObjectIdentifier.init)
     }
 }
 
@@ -154,10 +199,13 @@ private struct ResolverState: Equatable {
     let resolver = Resolver(map: parsed.map, source: parsed.source, system: .current)
     resolver.findSwiftUIImport(in: parsed.tree)
     resolver.collectDeclarations(parsed.tree)
-    let binding = try #require(parsed.tree.statements.compactMap { $0.item.as(VariableDeclSyntax.self) }.first?.bindings.first?.initializer?.value)
+    let bindings = parsed.tree.statements.compactMap { $0.item.as(VariableDeclSyntax.self)?.bindings.first?.initializer?.value }
+    #expect(bindings.count == 3)
     let before = ResolverState(resolver)
     let speculation = resolver.beginSpeculation()
-    _ = try resolver.expression(binding)
+    for binding in bindings {
+        _ = try resolver.expression(binding)
+    }
     let during = ResolverState(resolver)
     #expect(during.lateViewSpecializations > before.lateViewSpecializations)
     #expect(during.specializationKeys.count > before.specializationKeys.count)
@@ -165,8 +213,17 @@ private struct ResolverState: Equatable {
     #expect(during.functions.count > before.functions.count)
     #expect(during.identitySpecializations.count > before.identitySpecializations.count)
     #expect(during.signatures.count > before.signatures.count)
+    #expect(during.memberTables.count > before.memberTables.count)
+    #expect(during.structs.count > before.structs.count)
+    #expect(during.equatableDeclarations.count > before.equatableDeclarations.count)
+    #expect(during.decodableStructs > before.decodableStructs)
+    #expect(during.genericFunctionSpecializations > before.genericFunctionSpecializations)
     resolver.undo(speculation)
-    #expect(ResolverState(resolver) == before)
+    let after = ResolverState(resolver)
+    #expect(after == before)
+    #expect(after.structs == before.structs)
+    #expect(after.memberTables == before.memberTables)
+    #expect(after.equatableDeclarations == before.equatableDeclarations)
     #expect(!resolver.specializationsByKey.keys.contains { $0.hasPrefix("CardList<") && $0.contains("Fruit") })
 }
 

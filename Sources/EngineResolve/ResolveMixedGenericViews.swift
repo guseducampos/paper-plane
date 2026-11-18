@@ -361,7 +361,15 @@ extension Resolver {
     }
 
     func forgetLateViewSpecializations(after count: Int) {
+        let forgotten = Set(lateViewSpecializations[count...].flatMap(\.types).compactMap(nominalIdentity))
+        allStructs.removeAll { forgotten.contains(ObjectIdentifier($0)) }
+        allEnums.removeAll { forgotten.contains(ObjectIdentifier($0)) }
+        for identity in forgotten {
+            members[identity] = nil
+            equatableDeclarations[identity] = nil
+        }
         for late in lateViewSpecializations[count...] {
+            discardedNominalTypes += late.types
             for key in late.lookupKeys {
                 specializationsByKey[key] = nil
                 structs[key] = nil

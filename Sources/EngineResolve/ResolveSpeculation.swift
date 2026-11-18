@@ -5,7 +5,8 @@ let maximumSpeculationsPerUnit = 4096
 
 struct Speculation {
     let solverMark: SolverMark
-    let captures: [Variable]
+    let captures: [(function: FunctionDecl, captures: [Variable])]
+    let specializationLimitReached: Bool
     let counts: SpeculationCounts
     let tables: SpeculationTables
 }
@@ -34,6 +35,9 @@ struct SpeculationCounts {
     let focusStateFields: Int
     let pendingParameterDefaults: Int
     let pendingFieldDefaults: Int
+    let lateFieldDefaults: Int
+    let decodableStructDeclarations: Int
+    let decodableEnumDeclarations: Int
     let genericFunctionSpecializations: Int
     let placeholderFunctionSpecializations: Int
 }
@@ -62,15 +66,28 @@ struct SpeculationTables {
 
 extension Resolver {
     func beginSpeculation() -> Speculation {
-        Speculation(solverMark: solver.mark(), captures: currentFunction.captures, counts: speculationCounts(), tables: speculationTables())
+        Speculation(solverMark: solver.mark(), captures: capturesOfEnclosingFunctions(), specializationLimitReached: specializationLimitReached, counts: speculationCounts(), tables: speculationTables())
     }
 
     func undo(_ speculation: Speculation) {
         solver.rollback(to: speculation.solverMark)
-        currentFunction.captures = speculation.captures
+        for enclosing in speculation.captures {
+            enclosing.function.captures = enclosing.captures
+        }
+        specializationLimitReached = speculation.specializationLimitReached
         forgetDeclarations(since: speculation.counts)
         trimAppendedRecords(to: speculation.counts)
         restore(speculation.tables)
+    }
+
+    private func capturesOfEnclosingFunctions() -> [(function: FunctionDecl, captures: [Variable])] {
+        var enclosing: [(function: FunctionDecl, captures: [Variable])] = []
+        var function: FunctionDecl? = currentFunction
+        while let current = function {
+            enclosing.append((current, current.captures))
+            function = current.parent
+        }
+        return enclosing
     }
 
     private func speculationCounts() -> SpeculationCounts {
@@ -98,6 +115,9 @@ extension Resolver {
             focusStateFields: focusStateFields.count,
             pendingParameterDefaults: pendingParameterDefaults.count,
             pendingFieldDefaults: pendingFieldDefaults.count,
+            lateFieldDefaults: lateFieldDefaults.count,
+            decodableStructDeclarations: decodableStructDeclarations.count,
+            decodableEnumDeclarations: decodableEnumDeclarations.count,
             genericFunctionSpecializations: genericFunctionSpecializationCount,
             placeholderFunctionSpecializations: placeholderFunctionSpecializationCount
         )
@@ -168,6 +188,9 @@ extension Resolver {
         focusStateFields.trim(to: counts.focusStateFields)
         pendingParameterDefaults.trim(to: counts.pendingParameterDefaults)
         pendingFieldDefaults.trim(to: counts.pendingFieldDefaults)
+        lateFieldDefaults.trim(to: counts.lateFieldDefaults)
+        decodableStructDeclarations.trim(to: counts.decodableStructDeclarations)
+        decodableEnumDeclarations.trim(to: counts.decodableEnumDeclarations)
         genericFunctionSpecializationCount = counts.genericFunctionSpecializations
         placeholderFunctionSpecializationCount = counts.placeholderFunctionSpecializations
     }

@@ -285,6 +285,7 @@ final class Resolver {
     var viewThunkFunctions: JournaledSet<ObjectIdentifier> = []
     var functionSpecializationKeys: JournaledDictionary<ObjectIdentifier, (GenericFunctionTemplate, String)> = [:]
     var discardedFunctions: [FunctionDecl] = []
+    var discardedNominalTypes: [TypeRef] = []
     var persistentFunctions: Set<ObjectIdentifier> = []
     var preresolvedArguments: [SyntaxIdentifier: Expr] = [:]
     var escapingRowPositions: [Int32] = []
