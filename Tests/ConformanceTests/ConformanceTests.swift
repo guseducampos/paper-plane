@@ -1227,6 +1227,16 @@ struct LiveWindowTests {
         try await checkSelectableTextOffersNoLinkItems()
     }
 
+    @Test("A GeometryReader feedback loop through onChange rebuilds at most once a display frame, never stalls and still handles a press")
+    func aGeometryLoopKeepsTheMainThreadFree() async throws {
+        try await checkGeometryLoopKeepsTheMainThreadFree(togglingGeometryLoop)
+    }
+
+    @Test("A GeometryReader feedback loop whose size grows every rebuild is held to the same pace")
+    func aGrowingGeometryLoopKeepsTheMainThreadFree() async throws {
+        try await checkGeometryLoopKeepsTheMainThreadFree(growingGeometryLoop)
+    }
+
     @Test("A grouped Form draws its largest allowed size within the stall cap and stops beyond it")
     func groupedFormsStayWithinTheStallCap() async throws {
         try await checkGroupedFormsStayWithinTheStallCap()

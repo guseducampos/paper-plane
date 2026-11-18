@@ -272,6 +272,14 @@ public struct InterpretedView: View {
     }
 }
 
+public let geometryFlushInterval = Duration.seconds(1) / 120
+
+private extension Duration {
+    var timeInterval: TimeInterval {
+        Double(components.seconds) + Double(components.attoseconds) / 1e18
+    }
+}
+
 @MainActor
 public final class ProgramModel: ObservableObject {
     @Published public private(set) var node: ViewNode?
@@ -291,6 +299,7 @@ public final class ProgramModel: ObservableObject {
     private var recentGeometryReports: [[Int: ViewArgument]] = []
     private var repeatedGeometryReports = 0
     private var isFlushingGeometry = false
+    private var lastGeometryFlush: ContinuousClock.Instant?
     var drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? {
         guard hostDrawShape != nil else { return nil }
         return { [weak self] action, fingerprint, rect in
@@ -352,13 +361,26 @@ public final class ProgramModel: ObservableObject {
         geometryReports[binding] = value
         guard !isGeometryFlushScheduled else { return }
         isGeometryFlushScheduled = true
-        DispatchQueue.main.async { [weak self] in
+        let wait = timeUntilNextGeometryFlush()
+        guard wait > .zero else {
+            DispatchQueue.main.async { [weak self] in
+                self?.flushGeometry()
+            }
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait.timeInterval) { [weak self] in
             self?.flushGeometry()
         }
     }
 
+    private func timeUntilNextGeometryFlush() -> Duration {
+        guard let lastGeometryFlush else { return .zero }
+        return geometryFlushInterval - lastGeometryFlush.duration(to: .now)
+    }
+
     private func flushGeometry() {
         isGeometryFlushScheduled = false
+        lastGeometryFlush = .now
         let reports = geometryReports
         geometryReports = [:]
         guard !reports.isEmpty, bridgeFailure == nil, admitsGeometryRebuild(reports) else { return }
