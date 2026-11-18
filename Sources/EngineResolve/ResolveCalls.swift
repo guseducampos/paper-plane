@@ -133,6 +133,9 @@ extension Resolver {
         if globalFunctions[name] == nil, let call = try foundationDateCall(name, callArguments, expected: expected, at: at) {
             return call
         }
+        if globalFunctions[name] == nil, let call = try geometryCall(name, callArguments, at: at) {
+            return call
+        }
         if globalFunctions[name] == nil, let call = try foundationJSONCall(name, callArguments, at: at) {
             return call
         }
@@ -306,7 +309,7 @@ extension Resolver {
             if let label = argument.label {
                 throw failure(.unsupportedMember, at: argument.position, item: "print argument \(label):")
             }
-            let value = try expression(argument.value)
+            let value = describedGeometry(try expression(argument.value))
             deferredChecks.append(.describable(value.type, position: argument.position))
             values.append(value)
         }
@@ -453,6 +456,9 @@ extension Resolver {
     private func methodCall(_ name: String, base: Expr, node: MemberAccessExprSyntax, _ callArguments: CallArguments, at: Int32) throws -> Expr {
         if solver.shallow(base.type) == .date {
             return try dateMethod(name, base: base, callArguments, at: at)
+        }
+        if let call = try geometryMethod(name, base: base, callArguments, at: at) {
+            return call
         }
         if isCalendar(base.type) {
             return try calendarMethod(name, calendar: base, callArguments, at: at)

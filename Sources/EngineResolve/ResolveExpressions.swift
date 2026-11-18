@@ -201,7 +201,7 @@ extension Resolver {
                 guard interpolation.expressions.count == 1, let element = interpolation.expressions.first, element.label == nil else {
                     throw failure(.unsupportedSyntax, at: position(of: interpolation), item: "interpolation arguments")
                 }
-                let value = try expression(element.expression)
+                let value = describedGeometry(try expression(element.expression))
                 let isTextInKey = node.id == formattedKeyLiteral && solver.shallow(value.type) == .swiftUIValue(textValueType)
                 if node.id == formattedKeyLiteral, !isTextInKey {
                     deferredChecks.append(.describableInText(value.type, position: position(of: element)))
@@ -478,6 +478,9 @@ extension Resolver {
         }
         if isJSONDecoder(base.type) {
             return try decoderMember(name, base: base, at: at)
+        }
+        if let member = try geometryMember(name, base: base, at: at) {
+            return member
         }
         switch solver.shallow(base.type) {
         case .structure(let structure):

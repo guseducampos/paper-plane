@@ -112,6 +112,7 @@ extension Resolver {
             return .double
         }
         if let type = foundationDateType(named: name) { return type }
+        if let type = geometryType(named: name) { return type }
         if let type = foundationJSONType(named: name) { return type }
         if let type = foundationNetworkType(named: name) { return type }
         if name == "Self" {

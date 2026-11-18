@@ -41,7 +41,8 @@ extension Machine {
             ?? performDateOperation(operation, registers) ?? performJSONOperation(operation, registers) ?? performNetworkOperation(operation, registers) {
             return reason
         }
-        if let reason = performObjectOperation(operation, registers) ?? performSettingOperation(operation, registers) ?? performColorOperation(operation, registers) {
+        if let reason = performObjectOperation(operation, registers) ?? performSettingOperation(operation, registers) ?? performColorOperation(operation, registers)
+            ?? performGeometryOperation(operation, registers) {
             return reason
         }
         if stepsUsed >= limits.maximumSteps { return .stepLimitExceeded }

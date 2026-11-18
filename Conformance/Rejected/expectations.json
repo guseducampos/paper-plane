@@ -7204,5 +7204,47 @@
     "code": "unsupportedType",
     "line": 2,
     "swiftcAccepts": false
+  },
+  {
+    "file": "geometry-points-printed-in-an-array.swift",
+    "code": "unsupportedType",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "geometry-point-from-an-int-and-a-double.swift",
+    "code": "typeMismatch",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "geometry-rect-intersection.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "geometry-point-in-a-set.swift",
+    "code": "unsupportedType",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "geometry-point-with-one-coordinate.swift",
+    "code": "unsupportedMember",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "geometry-point-member-it-does-not-have.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "geometry-point-without-importing-swiftui.swift",
+    "code": "unknownName",
+    "line": 1,
+    "swiftcAccepts": false
   }
 ]

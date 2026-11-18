@@ -100,6 +100,7 @@ extension Resolver {
             if name == "Self" { return enclosingNominalType() }
             if let found = nominalType(named: name) { return found }
             if name == "Calendar", let calendar = foundationDateType(named: name) { return calendar }
+            if let geometry = geometryType(named: name) { return geometry }
             return nil
         }
         guard let member = syntax.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil, let base = member.base,

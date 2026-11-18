@@ -125,6 +125,12 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case colorsEqual
     case checkSliderStep
     case durationTime
+    case rectNumber
+    case rectIsEmpty
+    case rectTransform
+    case rectContainsPoint
+    case rectEqual
+    case geometryDescription
 }
 
 extension LibraryFunction {
