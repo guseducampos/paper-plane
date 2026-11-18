@@ -104,7 +104,7 @@ extension Resolver {
         var bindings: [String: TypeRef] = [:]
         var resolvedArguments: [SyntaxIdentifier: Expr] = [:]
         let probes = aligned.filter { !$0.argument.value.is(ClosureExprSyntax.self) && mentionsArchetype($0.parameter.variable.type, archetypeNames) }
-        for probe in probes {
+        for probe in probes where !archetypesBound(probe.parameter.variable.type, archetypeNames, bindings) {
             guard let resolved = try resolvedDataArgument(probe.argument.value, at: probe.argument.position) else { continue }
             resolvedArguments[probe.argument.value.id] = resolved.value
             try bindArchetypes(probe.parameter.variable.type, to: resolved.type, names: archetypeNames, bindings: &bindings, owner: name, at: probe.argument.position)
@@ -190,7 +190,7 @@ extension Resolver {
         guard depth < 16 else { return true }
         switch solver.shallow(type) {
         case .structure(let structure):
-            return names[ObjectIdentifier(structure)].map { bindings[$0] != nil } ?? true
+            return names[ObjectIdentifier(structure)].map { name in bindings[name].map { !containsLiteralVariable($0) } ?? false } ?? true
         case .array(let element), .optional(let element), .stateBox(let element), .sequence(_, let element):
             return archetypesBound(element, names, bindings, depth: depth + 1)
         case .function(let parameters, let result):
@@ -266,6 +266,10 @@ extension Resolver {
             guard let name = names[ObjectIdentifier(structure)] else { return }
             if case .stateBox = actual { throw mismatch() }
             if let existing = bindings[name] {
+                if literalWidensToOptional(existing, actual) {
+                    bindings[name] = actual
+                    return
+                }
                 let agrees = containsLiteralVariable(existing) || containsLiteralVariable(actual)
                     ? solver.unify(existing, actual)
                     : specializationKey(existing) == specializationKey(actual)
@@ -294,6 +298,11 @@ extension Resolver {
         default:
             if mentionsArchetype(pattern, names) { throw mismatch() }
         }
+    }
+
+    private func literalWidensToOptional(_ literal: TypeRef, _ actual: TypeRef) -> Bool {
+        guard solver.isLiteralVariable(literal), case .optional(let wrapped) = solver.shallow(actual), !containsLiteralVariable(wrapped) else { return false }
+        return solver.unify(literal, wrapped)
     }
 
     private func lateViewSpecialization(_ name: String, _ mixed: MixedViewDeclaration, data: [String: TypeRef], at: Int32) throws -> StructDecl {
