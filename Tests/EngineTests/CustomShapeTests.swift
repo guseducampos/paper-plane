@@ -193,3 +193,41 @@ func aShapeConformanceOutsideAPlainStructNamesShape(_ opening: String) {
     #expect(diagnostics.contains { $0.item.hasPrefix("conformance to Shape here") })
     #expect(!diagnostics.contains { $0.item.contains("InsettableShape") })
 }
+
+@Test func aShapeClosureIsNeverRunAsAnActionOrATaskAndAnActionNeverAsAShape() throws {
+    guard case .compiled(let compiled) = compileProgram(source: shapes) else {
+        Issue.record("the program did not compile")
+        return
+    }
+    let session = ProgramSession(compiled)
+    defer { _ = session.close() }
+    guard case .rendered(let node) = session.outcome else {
+        Issue.record("no view")
+        return
+    }
+    let bar = try #require(shapeActions(in: node).first)
+    let button = try #require(firstButtonAction(in: node))
+    guard case .rendered(let after) = session.perform(action: bar) else {
+        Issue.record("performing a shape's id stopped the program")
+        return
+    }
+    #expect(after == node)
+    #expect(session.takeOutput().isEmpty)
+    #expect(session.shapePath(action: button, fingerprint: 0, in: unit).isEmpty)
+    #expect(session.failure == nil)
+    let machine = Machine(program: compiled.program)
+    defer { machine.releaseAllValues() }
+    guard case .completed = machine.run(), let root = machine.rootViewFunction else {
+        Issue.record("the program did not start")
+        return
+    }
+    if let setup = machine.rootSetupFunction {
+        machine.beginCall(function: setup)
+        _ = machine.run()
+    }
+    machine.beginCall(function: root)
+    _ = machine.run()
+    let tree = try #require(machine.takeViewResult())
+    #expect(machine.makeTask(fromAction: try #require(shapeActions(in: tree).first)) == nil)
+    #expect(!machine.beginAction(try #require(shapeActions(in: tree).first), allowingSteps: 1000))
+}

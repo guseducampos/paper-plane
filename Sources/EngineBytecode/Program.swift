@@ -165,7 +165,6 @@ public let maximumDashCount = 256
 public let maximumPathNumbers = 80_000
 public let maximumDrawnPathNumbers = 320_000
 public let customButtonStyleViewAPI = -55
-public let customStyleViewAPIs: Set<Int> = [customLabelStyleViewAPI, customButtonStyleViewAPI]
 
 public struct ViewLayout: Sendable, Hashable {
     public let api: Int

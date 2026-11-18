@@ -396,7 +396,7 @@ public final class Machine {
 
     public func beginAction(_ index: Int, allowingSteps steps: Int, afterRemoval: Bool = false) -> Bool {
         let recorded = actions.first(where: { $0.identity == index }) ?? (afterRemoval ? removedActions.last(where: { $0.identity == index }) : nil)
-        guard let invoker = program.actionInvoker, let action = recorded?.closure else {
+        guard let invoker = program.actionInvoker, recorded?.isShape == false, let action = recorded?.closure else {
             return false
         }
         allowSteps(steps)
@@ -512,7 +512,7 @@ public final class Machine {
         }
         let keyedRows = layout.api == forEachViewAPI
         defer { leaveIdentity(entered) }
-        var styleNesting = customStyleViewAPIs.contains(layout.api) ? beginStyleNesting() : nil
+        var styleNesting = layout.api == customLabelStyleViewAPI || layout.api == customButtonStyleViewAPI ? beginStyleNesting() : nil
         var nextRaw = 0
         var nextRef = 0
         let arguments = layout.arguments.enumerated().map { position, kind -> ViewArgument? in
@@ -1606,8 +1606,15 @@ public final class Machine {
         viewPathStack = []
     }
 
-    func recordedClosure(_ index: Int) -> Ref? {
-        (actions.first(where: { $0.identity == index }) ?? removedActions.last(where: { $0.identity == index }))?.closure
+    func recordedClosure(_ index: Int, isShape: Bool) -> Ref? {
+        let recorded = actions.first(where: { $0.identity == index }) ?? removedActions.last(where: { $0.identity == index })
+        guard recorded?.isShape == isShape else { return nil }
+        return recorded?.closure
+    }
+
+    func markShapeClosure(_ identity: Int) {
+        guard let index = pendingActions.lastIndex(where: { $0.identity == identity }) else { return }
+        pendingActions[index].isShape = true
     }
 
     func releaseStackReferences() {
@@ -1783,6 +1790,7 @@ private func mixedIdentity(_ parent: UInt64, _ step: Int) -> UInt64 {
 struct RecordedAction {
     let identity: Int
     let closure: Ref
+    var isShape = false
 }
 
 private let maximumIdentityLevels = maximumViewDepth * 4 + 4

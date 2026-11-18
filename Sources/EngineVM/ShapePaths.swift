@@ -27,6 +27,9 @@ extension Machine {
     @inline(never)
     func customShapeNode(_ arguments: [ViewArgument?], closure: Ref) -> ViewNode? {
         var fingerprinted = arguments
+        if case .action(let identity)? = arguments.first {
+            markShapeClosure(identity)
+        }
         guard let fingerprint = fingerprint(of: closure) else {
             setViewTreeProblem(.shapeInputTooLarge)
             return nil
@@ -93,7 +96,7 @@ extension Machine {
     }
 
     public func shapePath(action index: Int, in rect: ShapeRect, allowingSteps allowance: Int) -> (result: ShapePathResult, steps: Int) {
-        guard rect.isDrawable, let invoker = program.shapeInvoker, let closure = recordedClosure(index) else { return (.failed(nil), 0) }
+        guard rect.isDrawable, let invoker = program.shapeInvoker, let closure = recordedClosure(index, isShape: true) else { return (.failed(nil), 0) }
         let wasRunning = !finished
         let parked = wasRunning ? saveStack() : nil
         let outerSteps = stepsUsed
