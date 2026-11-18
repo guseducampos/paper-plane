@@ -8146,5 +8146,11 @@
     "code": "typeMismatch",
     "line": 2,
     "swiftcAccepts": false
+  },
+  {
+    "file": "mixed-generic-view-value-before-an-optional-of-its-type.swift",
+    "code": "typeMismatch",
+    "line": 12,
+    "swiftcAccepts": true
   }
 ]

@@ -66,16 +66,32 @@ private func compileTime(_ source: String) -> (Duration, CompileResult) {
     ("generic function arguments", nestedGenericFunctionArguments),
     ("erased generic views", nestedErasedViews),
     ("mixed generic views", nestedMixedViews),
-    ("closures in overloaded calls", nestedOverloadedClosures),
     ("trailing closure chains", nestedTrailingClosureChains),
 ] as [(String, @Sendable (Int) -> String)])
-func nestingTwentyDeepResolvesInTimeNearLinearInDepth(_ shape: String, _ source: @Sendable (Int) -> String) {
+func nestingTwentyDeepCompilesInTimeNearLinearInDepth(_ shape: String, _ source: @Sendable (Int) -> String) {
     let (shallow, _) = compileTime(source(10))
     let (deep, result) = compileTime(source(20))
     #expect(deep < .seconds(2), "\(shape) 20 deep took \(deep)")
     #expect(deep < shallow * 6 + .milliseconds(200), "\(shape): 10 deep took \(shallow), 20 deep took \(deep)")
-    if case .rejected(let diagnostics) = result {
-        #expect(!diagnostics.isEmpty, "\(shape) was rejected without a diagnostic")
+    guard case .compiled = result else {
+        Issue.record("\(shape) 20 deep was rejected")
+        return
+    }
+}
+
+@Test func closuresInOverloadedCallsStopWithADiagnosticPastSevenDeep() {
+    guard case .compiled = compileProgram(source: nestedOverloadedClosures(7)) else {
+        Issue.record("closures in overloaded calls 7 deep were rejected")
+        return
+    }
+    for depth in [8, 20] {
+        let (time, result) = compileTime(nestedOverloadedClosures(depth))
+        #expect(time < .seconds(2), "closures in overloaded calls \(depth) deep took \(time)")
+        guard case .rejected(let diagnostics) = result else {
+            Issue.record("closures in overloaded calls \(depth) deep compiled")
+            continue
+        }
+        #expect(diagnostics.map(\.code) == [.ambiguous], "\(diagnostics)")
     }
 }
 
