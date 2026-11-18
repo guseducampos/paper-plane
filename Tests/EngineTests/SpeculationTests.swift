@@ -190,13 +190,13 @@ private func probesAfterClosures(closures: Int, probes: Int) -> String {
 }
 
 @Test func overloadProbesCostTheSameAfterManyEarlierClosures() {
-    let probes = 1_000
+    let probes = 2_000
     let (few, fewResult) = compileTime(probesAfterClosures(closures: 500, probes: probes))
-    let (closuresAlone, _) = compileTime(probesAfterClosures(closures: 10_000, probes: 1))
-    let (many, manyResult) = compileTime(probesAfterClosures(closures: 10_000, probes: probes))
+    let (closuresAlone, _) = compileTime(probesAfterClosures(closures: 20_000, probes: 1))
+    let (many, manyResult) = compileTime(probesAfterClosures(closures: 20_000, probes: probes))
     guard case .compiled = fewResult, case .compiled = manyResult else {
         Issue.record("the probes were rejected")
         return
     }
-    #expect(many < closuresAlone + few * 2 + .milliseconds(300), "\(probes) probes took \(few) after 500 closures and \(many - closuresAlone) after 10,000")
+    #expect(many - closuresAlone < few + .milliseconds(250), "\(probes) probes took \(few) after 500 closures and \(many - closuresAlone) after 20,000")
 }
