@@ -948,6 +948,8 @@ private let extremeContentUnavailableViews: [String] = [
     "ContentUnavailableView { Label(String(repeating: \"t \", count: 400), systemImage: \"tray\") } description: { Text(String(repeating: \"long \", count: 2000)) } actions: { ForEach(0..<500) { index in Button(\"b \\(index)\") { } } }",
     "ContentUnavailableView { Text(\"t\") } actions: { VStack { ForEach(0..<200) { index in Text(\"\\(index)\") } } }.frame(width: 1e9, height: 1e9)",
     "VStack { ForEach(0..<40) { index in ContentUnavailableView { Text(\"t \\(index)\") } description: { Text(\"d\") } } }",
+    String(repeating: "ContentUnavailableView { Text(\"t\") } actions: { ", count: maximumUnavailableViewNesting) + "Text(\"deep\")" + String(repeating: " }", count: maximumUnavailableViewNesting),
+    String(repeating: "ContentUnavailableView { ", count: maximumUnavailableViewNesting) + "Text(\"deep\")" + String(repeating: " } description: { Text(String(repeating: \"long \", count: 200)) }", count: maximumUnavailableViewNesting),
 ]
 
 private let nestedForms: [String] = [

@@ -7134,18 +7134,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "content-unavailable-nested-on-macos.swift",
-    "code": "unsupportedSyntax",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "content-unavailable-nested-through-a-child-view-on-macos.swift",
-    "code": "unsupportedSyntax",
-    "line": 15,
-    "swiftcAccepts": true
-  },
-  {
     "file": "generic-function-with-duplicate-parameter-names.swift",
     "code": "ambiguous",
     "line": 1,

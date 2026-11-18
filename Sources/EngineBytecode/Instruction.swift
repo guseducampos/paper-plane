@@ -208,6 +208,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case patternOfAnotherType
     case formTooLarge
     case invalidSliderStep
+    case unavailableViewsNestedTooDeeply
 
     public var message: String {
         switch self {
@@ -246,6 +247,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .formTooLarge: "a Form holds more than \(maximumFormRows) rows, which SwiftUI lays out in time that grows with the square of the rows; show long collections in a List"
         case .patternOfAnotherType: "the engine compiled a pattern against a value of another type"
         case .tooManyPresentations: "the program presented more than \(maximumPresentationsPerWindow) sheets, alerts or dialogs within \(presentationRateWindowSeconds) seconds"
+        case .unavailableViewsNestedTooDeeply: "ContentUnavailableView is nested more than \(maximumUnavailableViewNesting) deep on macOS, where nested ones take exponential time to lay out"
         case .containersNestedTooDeeply: "navigation stacks, split views, tab views, pickers or presentations are nested more than \(maximumCostlyContainerNesting) deep"
         }
     }

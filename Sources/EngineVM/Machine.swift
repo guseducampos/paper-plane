@@ -108,6 +108,7 @@ public final class Machine {
     private var nextBindingID = 0
     private var viewNodeCount = 0
     private var costlyContainerNesting = 0
+    private var unavailableViewNesting = 0
     private var formRows = -1
     private var isFormRowPosition = false
     private var viewPaths: [ViewPathKey: Int] = [:]
@@ -266,6 +267,7 @@ public final class Machine {
         identityCount = 0
         viewNodeCount = 0
         costlyContainerNesting = 0
+        unavailableViewNesting = 0
         formRows = -1
         isFormRowPosition = false
         let node = viewNode(result, depth: 0, nesting: .none)
@@ -476,6 +478,11 @@ public final class Machine {
             return nil
         }
         defer { if isCostly { costlyContainerNesting -= 1 } }
+        let isUnavailableView = program.unavailableViewAPIs.contains(layout.api)
+        if isUnavailableView, !enterUnavailableView() {
+            return nil
+        }
+        defer { if isUnavailableView { unavailableViewNesting -= 1 } }
         let outerFormRows = formRows
         let outerFormRowPosition = isFormRowPosition
         let isForm = isCostly && layout.api >= 0
@@ -538,6 +545,15 @@ public final class Machine {
     }
 
     @inline(never)
+    private func enterUnavailableView() -> Bool {
+        guard unavailableViewNesting < maximumUnavailableViewNesting else {
+            setViewTreeProblem(.unavailableViewsNestedTooDeeply)
+            return false
+        }
+        unavailableViewNesting += 1
+        return true
+    }
+
     private func enterCostlyContainer() -> Bool {
         guard costlyContainerNesting < maximumCostlyContainerNesting else {
             setViewTreeProblem(.containersNestedTooDeeply)

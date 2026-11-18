@@ -135,6 +135,7 @@ public let navigationContainerViewAPI = -19
 public let navigationScreenViewAPI = -20
 public let navigationLinkViewAPI = -22
 public let maximumCostlyContainerNesting = 12
+public let maximumUnavailableViewNesting = 4
 public let maximumFormRows = 200
 public let maximumSliderSteps = 500.0
 
@@ -180,6 +181,7 @@ public struct Program: Sendable {
     public var buttonAPIs: Set<Int>
     public var costlyViewAPIs: Set<Int>
     public var formRowGroupAPIs: Set<Int>
+    public var unavailableViewAPIs: Set<Int>
 
     public init(
         functions: [FunctionCode],
@@ -198,7 +200,8 @@ public struct Program: Sendable {
         viewLayouts: [ViewLayout] = [],
         buttonAPIs: Set<Int> = [],
         costlyViewAPIs: Set<Int> = [],
-        formRowGroupAPIs: Set<Int> = []
+        formRowGroupAPIs: Set<Int> = [],
+        unavailableViewAPIs: Set<Int> = []
     ) {
         self.functions = functions
         self.rawConstants = rawConstants
@@ -217,5 +220,6 @@ public struct Program: Sendable {
         self.buttonAPIs = buttonAPIs
         self.costlyViewAPIs = costlyContainerAPIs.union(costlyViewAPIs)
         self.formRowGroupAPIs = formRowGroupAPIs.union([conditionalViewAPI, forEachViewAPI, forEachElementAPI])
+        self.unavailableViewAPIs = unavailableViewAPIs
     }
 }

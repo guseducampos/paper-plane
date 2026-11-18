@@ -280,7 +280,6 @@ Expression depth 128, view expression depth 128, type depth 32, and 1024 element
 - `ResolveSplitView.swift`: `NavigationSplitView` lowered to a split view node, the links in its columns that select rows, and sidebar links whose destination fills the detail column.
 - `ResolveGenerics.swift`: generic structs and enums specialized once per set of type arguments.
 - `ResolveGenericFunctions.swift`: generic functions and methods specialized once per set of type arguments a call needs.
-- `ResolveContentUnavailableNesting.swift`: the syntax search that keeps a `ContentUnavailableView` with closures on macOS from reaching another one.
 - `ResolveComputedBindings.swift`: `Binding(get:set:)` passed to a control or a presentation, lowered to a box the getter fills and a commit that runs the setter.
 - `ResolveFormattedFields.swift`: `TextField(_:value:format:)` over `Int` and `Double` with number styles.
 - `ResolveHashedCollections.swift`: the shared parts of `Set` and `Dictionary`: types, pair and result structs, the key check, the lookup and stable places.

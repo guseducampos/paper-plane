@@ -70,7 +70,8 @@ final class ModuleCompiler {
             viewLayouts: viewLayouts,
             buttonAPIs: resolved.buttonAPIs,
             costlyViewAPIs: resolved.costlyViewAPIs,
-            formRowGroupAPIs: resolved.formRowGroupAPIs
+            formRowGroupAPIs: resolved.formRowGroupAPIs,
+            unavailableViewAPIs: resolved.unavailableViewAPIs
         )
     }
 

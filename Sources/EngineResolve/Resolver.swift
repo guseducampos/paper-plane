@@ -149,7 +149,6 @@ final class Resolver {
     var genericGlobalFunctions: [String: GenericFunctionTemplate] = [:]
     var functionSubstitutions: [String: TypeRef] = [:]
     var methodCallExpectation: TypeRef?
-    var namedDeclarations: [String: [Syntax]] = [:]
     var genericFunctionSpecializationCount = 0
     var archetypes: Set<ObjectIdentifier> = []
     var genericSendableArguments: [(TypeRef, String, Int32)] = []
@@ -328,7 +327,6 @@ final class Resolver {
 
     func run(_ tree: SourceFileSyntax) -> ResolvedProgram? {
         findSwiftUIImport(in: tree)
-        indexNamedDeclarations(tree)
         usesSelection = programUsesSelection
         collectDeclarations(tree)
         _ = anyError
@@ -361,7 +359,7 @@ final class Resolver {
         allFunctions += synthesizedEqualities
         rejectBindingsUsedAsValues(in: allFunctions)
         rejectUnobservedGlobalsReachableFromViews(rootViewExists: rootView != nil)
-        return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, taskInvoker: taskInvoker, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]), costlyViewAPIs: Set(swiftUIAPIsByName["Form.init"]?.map(\.id) ?? []), formRowGroupAPIs: formRowGroupAPIs)
+        return ResolvedProgram(main: main, functions: allFunctions, typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, taskInvoker: taskInvoker, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]), costlyViewAPIs: Set(swiftUIAPIsByName["Form.init"]?.map(\.id) ?? []), formRowGroupAPIs: formRowGroupAPIs, unavailableViewAPIs: platform == .macOS ? Set(swiftUIAPIsByName["ContentUnavailableView.init"]?.map(\.id) ?? []) : [])
     }
 
     func report(_ code: DiagnosticCode, at position: Int32, item: String, alternative: String? = nil) {
