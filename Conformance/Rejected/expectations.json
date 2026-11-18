@@ -7408,5 +7408,17 @@
     "code": "unsupportedSyntax",
     "line": 3,
     "swiftcAccepts": true
+  },
+  {
+    "file": "generic-function-named-like-a-darwin-function.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-method-parameter-shadowing-its-type-parameter.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": false
   }
 ]

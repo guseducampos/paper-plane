@@ -80,3 +80,20 @@ private func functionSpecializations(_ count: Int) -> String {
         return
     }
 }
+
+@Test func manyGenericDeclarationsFormingBranchingChainsStayBoundedAtResolve() {
+    var declarations = "struct G0<T> {\n    var a: T\n}\n"
+    for level in 1..<400 {
+        declarations += "struct G\(level)<T> {\n    var a: G\(level - 1)<T>\n    var b: G\(level - 1)<[T]>\n}\n"
+    }
+    let source = "import SwiftUI\n\n\(declarations)\nprint(1)\n"
+    let start = ContinuousClock.now
+    let result = compileProgram(source: source)
+    let elapsed = ContinuousClock.now - start
+    #expect(elapsed < .seconds(3), "resolving took \(elapsed)")
+    guard case .rejected(let diagnostics) = result else {
+        Issue.record("the program compiled")
+        return
+    }
+    #expect(diagnostics.contains { $0.item.contains("generic types") })
+}

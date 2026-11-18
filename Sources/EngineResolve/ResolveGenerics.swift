@@ -3,6 +3,7 @@ import EngineIR
 import SwiftSyntax
 
 let maximumGenericSpecializations = 64
+let maximumTotalGenericSpecializations = 512
 private let maximumSpecializationNesting = 8
 private let allowedGenericConstraints: Set<String> = ["Decodable", "Hashable", "Equatable", "Identifiable", "Sendable"]
 private let genericAlternative = "give each generic parameter no constraint or one of Decodable, Hashable, Equatable, Identifiable and Sendable, with no where clause"
@@ -106,6 +107,10 @@ extension Resolver {
         guard specializationDepth < maximumSpecializationNesting else {
             specializationLimitReached = true
             throw failure(.unsupportedType, at: position(of: declaration), item: "generic type \(name), which uses itself with other type arguments", alternative: "use \(name) only with the type arguments the program writes")
+        }
+        guard specializationsByKey.count < maximumTotalGenericSpecializations else {
+            specializationLimitReached = true
+            throw failure(.unsupportedSyntax, at: at, item: "more than \(maximumTotalGenericSpecializations) generic types formed, counting those formed to check each generic declaration", alternative: "use fewer generic types that use each other")
         }
         guard specializationsByKey.count - archetypeSpecializations < maximumGenericSpecializations else {
             specializationLimitReached = true

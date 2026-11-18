@@ -7,6 +7,19 @@ let maximumPlaceholderFunctionSpecializations = 512
 private let standardLibraryFunctionNames: Set<String> = [
     "print", "debugPrint", "dump", "abs", "min", "max", "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "pow", "exp", "log",
     "zip", "stride", "swap", "repeatElement", "sequence", "type", "withAnimation", "withTransaction", "precondition", "assert",
+    "assertionFailure", "preconditionFailure", "fatalError", "numericCast", "unsafeBitCast", "unsafeDowncast", "readLine",
+    "withExtendedLifetime", "withUnsafePointer", "withUnsafeMutablePointer", "withUnsafeBytes", "withUnsafeMutableBytes",
+    "withUnsafeTemporaryAllocation", "withoutActuallyEscaping", "isKnownUniquelyReferenced", "transcode", "getVaList",
+    "withVaList", "withObservationTracking", "withTaskGroup", "withThrowingTaskGroup", "withCheckedContinuation",
+    "withCheckedThrowingContinuation", "withUnsafeContinuation", "withUnsafeThrowingContinuation", "withTaskCancellationHandler",
+    "withDependencies", "exp2", "exp10", "expm1", "log2", "log10", "log1p", "logb", "ilogb", "cbrt", "hypot", "asin", "acos",
+    "atan", "atan2", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "sinpi", "cospi", "tanpi", "fabs", "fmod", "remainder",
+    "remquo", "trunc", "nearbyint", "rint", "lrint", "llrint", "lround", "llround", "fmin", "fmax", "fdim", "fma", "copysign",
+    "nextafter", "nexttoward", "erf", "erfc", "tgamma", "lgamma", "ldexp", "frexp", "modf", "scalbn", "scalbln", "nan",
+    "signbit", "isnan", "isinf", "isfinite", "isnormal", "fpclassify", "drand48", "arc4random", "arc4random_uniform",
+    "random", "srandom", "rand", "srand", "time", "sleep", "usleep", "exit", "abort", "getenv", "strlen", "memcpy", "memset",
+    "NSLog", "NSStringFromClass", "NSClassFromString", "NSMakeRange", "NSLocalizedString", "NSTemporaryDirectory",
+    "NSHomeDirectory", "NSUserName", "NSFullUserName", "CGPointMake", "CGSizeMake", "CGRectMake",
 ]
 private let allowedFunctionConstraints: Set<String> = ["Decodable", "Hashable", "Equatable", "Identifiable", "Sendable"]
 private let genericFunctionAlternative = "give each generic parameter no constraint or one of Decodable, Hashable, Equatable, Identifiable and Sendable, with no where clause"
@@ -34,6 +47,11 @@ private struct AlignedArgument {
 }
 
 extension Resolver {
+    private func ownerGenericParameterNames(_ owner: TypeRef?) -> Set<String> {
+        guard let owner, let identity = nominalIdentity(solver.shallow(owner)), let parameters = specializationParameters[identity] else { return [] }
+        return Set(parameters.keys)
+    }
+
     func recordGenericFunction(_ node: FunctionDeclSyntax, owner: TypeRef?, isStatic: Bool) {
         let at = position(of: node)
         guard let clause = node.genericParameterClause else { return }
@@ -62,6 +80,10 @@ extension Resolver {
             }
             if declaredTypeNames.contains(parameter.name.text) {
                 report(.unsupportedSyntax, at: position(of: parameter), item: "generic parameter \(parameter.name.text) of \(node.name.text), named like a type the program declares", alternative: "rename the generic parameter or the type")
+                return
+            }
+            if ownerGenericParameterNames(owner).contains(parameter.name.text) {
+                report(.unsupportedSyntax, at: position(of: parameter), item: "generic parameter '\(parameter.name.text)' shadows generic parameter from outer scope with the same name", alternative: "rename the method's generic parameter")
                 return
             }
             parameters.append((parameter.name.text, constraint))

@@ -2,11 +2,15 @@
 
 Known gaps that are deliberately left for later. Remove an entry when it is done.
 
+## Review findings left from round 25
+
+- `ProgramModel(drawShape:)` defaults to `nil`, so a host that forgets it draws custom shapes blank without any notice.
+- The shape cache keeps the numbers of each path, and the bridge replays them into a `Path` on every draw; caching the replayed `Path` would save that work.
+- The library dispatch in `LibraryCalls.swift` tries each family's function in turn, and a family returns `nil` both for an operation it does not own and for one it ran, so a call keeps trying the later families after it has run.
+
 ## Review findings left from round 24
 
-- Top-level functions named like a standard-library or SDK free function other than the built-ins already checked, such as `log2`, still run the program's function where `swiftc` may pick the library's; the name list should come from bindgen.
-- Generic type specializations are capped at about 64 per generic declaration, so 400 declarations each forming a branching chain can still create about 25,000 specializations; a total cap is missing.
-- A method's generic parameter that shadows its type's parameter, as in `struct Box<T> { func pair<T>(_ other: T) }`, is not compared with `swiftc`.
+- A generic top-level function named like a free function of the standard library, Darwin's math library, Foundation or SwiftUI is rejected from a hand-written list in `ResolveGenericFunctions.swift`, which covers the common names; it should come from bindgen reading those modules' interfaces, so a rarer free function name can still slip through.
 - Defaults resolved inside the `run` loop do not pass through `rejectDefaultValuesThatContainThemselves`.
 - Missing tests: literal inference with a `CGFloat` result, several literal arguments, a literal beside a typed argument, `show(-5)` into a `Double` result, the built-in-name rejection for names other than `max`, and nesting counts through `ForEach`, presentations and destinations.
 
@@ -263,7 +267,7 @@ The engine builds for the iOS simulator and runs programs in `DUIHost` (round 14
 - Shape views chained after `fill` or `stroke`, such as `Circle().fill(.red).stroke(.blue)`, shape-returning methods other than `trim`, `stroke(lineWidth:)` and `stroke(style:)`, such as `inset(by:)`, `offset`, `rotation` and `scale`, generic shapes such as `RotatedShape`, and static shape members whose arguments the engine cannot bridge, such as `.rect(cornerSize:)`.
 - Drawing: `GeometryReader` and `Canvas` stay rejected. `GeometryReader` needs its content closure run in the VM with the size SwiftUI proposes, during layout like `path(in:)`, plus a guard for content that changes its own size until it settles. A `Path`'s members, such as `boundingRect`, `currentPoint` and `contains`, `addPath`, `addRelativeArc`, `addArc(tangent1End:tangent2End:radius:)`, transforms, `style:` arguments, `Angle` values stored in variables and passed to `addArc`, a `StrokeStyle` or `FillStyle` stored in a variable, `fill(style:)`, `InsettableShape` and `animatableData` are rejected. A custom shape's path is not interpolated during an animation, as SwiftUI would with `animatableData`, which is rejected. `CGPoint`, `CGSize` and `CGRect` have no arithmetic helpers such as `CGRect.intersection`, `union`, `integral`, `standardized` and `divided`, cannot be printed inside an array or optional, and are not `Hashable`. `Path` and the geometry types printed or compared get the generic struct diagnostics, whose alternatives suggest declaring `Equatable`, which does not apply to SDK types.
 - Functions with `inout` parameters, such as `func addTick(_ path: inout Path)`, are rejected with `type attribute inout`, so a path is built in a loop, a closure, a mutating method of the program's own struct, or a helper that returns a `Path`.
-- A custom shape's `path(in:)` runs when SwiftUI asks for it, on the main thread, under its own 200,000-step budget; a slow but finite `path(in:)` near that budget runs once per new size and value and can take a few milliseconds of the frame in a release build. The bridge draws nothing when SwiftUI asks off the main thread, which it was not seen to do. The fingerprint that keys the cache is a 64-bit hash of everything the shape value reaches.
+- A custom shape's `path(in:)` runs when SwiftUI asks for it, on the main thread, under its own 200,000-step budget, and all calls of one layout pass share 2,000,000 steps; a pass near that budget can take several milliseconds of the frame in a release build. The bridge draws nothing when SwiftUI asks off the main thread, which it was not seen to do. The fingerprint that keys the cache is a 64-bit hash of everything the shape value reaches, and it is recomputed on every render, within the per-tree budget of `maximumShapeInputWords`. The cache's 1,280,000 numbers, about 10 MB, are not charged to the program's memory limit.
 - A ternary of views and a parenthesized view in a view builder other than a `Color`, such as `flag ? Text("a") : Text("b")`.
 - `@unknown default`, which behaves like `default` for the program's own enums.
 - Charts: `Date` and other plottable types besides `Int`, `Double` and `String`, rejected with `unsupportedType`, content closures with a parameter other than `Chart(data) { item in }`, interpolated `.value` labels, `chartXScale(domain:)` and other generic chart modifiers, axis content builders, `SectorMark`, and custom `ChartContent` structs.
