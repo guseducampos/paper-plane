@@ -678,5 +678,99 @@
   {
     "file": "Conformance/iOS/Rendered/page-index-background-modes.swift",
     "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/generic-view-struct.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/generic-view-struct-with-a-view-builder-closure.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/generic-view-struct-with-a-view-builder-init.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/generic-view-with-a-default-content-closure.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/generic-view-shapes-models-write.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/generic-view-grouped-content-in-list-and-form.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/generic-view-content-closures-taking-values.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/generic-view-content-closure-with-a-parameter.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/generic-view-functions-over-data.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Interactive/generic-view-row-content-keeps-state-per-row.swift",
+    "steps": [
+      3,
+      3,
+      4,
+      0,
+      1
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/generic-view-method-over-data-keeps-row-state.swift",
+    "steps": [
+      1,
+      3,
+      0
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/scroll-to-a-row-of-a-constant-range.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/scroll-to-an-enum-id-beside-int-row-ids.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/scroll-to-an-enum-id-beside-range-rows.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/scroll-to-an-id-type-no-view-uses.swift",
+    "steps": [
+      0,
+      1,
+      0
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/scroll-to-int-ids-beside-a-constant-range-elsewhere.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/scroll-to-enum-ids-of-two-types-with-the-same-case-index.swift",
+    "steps": [
+      0,
+      1,
+      0
+    ]
   }
 ]
