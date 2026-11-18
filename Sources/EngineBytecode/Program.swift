@@ -120,6 +120,7 @@ public enum ViewArgumentKind: Sendable, Hashable {
     case dateBinding
     case optionalIntBinding
     case optionalDoubleBinding
+    case numbers
 }
 
 public let conditionalViewAPI = -3
@@ -151,6 +152,9 @@ public let pickerViewAPI = -30
 public let splitViewViewAPI = -35
 public let costlyContainerAPIs: Set<Int> = [navigationContainerViewAPI, tabViewViewAPI, pickerViewAPI, splitViewViewAPI]
 public let customLabelStyleViewAPI = -52
+public let pathViewAPI = -60
+public let maximumPathNumbers = 80_000
+public let maximumDrawnPathNumbers = 400_000
 public let customButtonStyleViewAPI = -55
 public let customStyleViewAPIs: Set<Int> = [customLabelStyleViewAPI, customButtonStyleViewAPI]
 
@@ -224,5 +228,25 @@ public struct Program: Sendable {
         self.costlyViewAPIs = costlyContainerAPIs.union(costlyViewAPIs)
         self.formRowGroupAPIs = formRowGroupAPIs.union([conditionalViewAPI, forEachViewAPI, forEachElementAPI])
         self.unavailableViewAPIs = unavailableViewAPIs
+    }
+}
+
+public enum PathSegmentLayout {
+    public static func operandCount(_ command: Int) -> Int? {
+        switch command {
+        case 0, 1: 2
+        case 2: 4
+        case 3: 6
+        case 4: 8
+        case 5, 7, 9, 12: 4
+        case 6, 11: 6
+        case 8: 0
+        case 10: 5
+        default: nil
+        }
+    }
+
+    public static func isFlag(_ command: Int, operand: Int) -> Bool {
+        command == 4 && (operand == 3 || operand == 5 || operand == 7)
     }
 }

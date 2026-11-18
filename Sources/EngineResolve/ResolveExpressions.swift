@@ -482,6 +482,9 @@ extension Resolver {
         if let member = try geometryMember(name, base: base, at: at) {
             return member
         }
+        if let member = try pathMember(name, base: base, at: at) {
+            return member
+        }
         switch solver.shallow(base.type) {
         case .structure(let structure):
             if structure.isClass {

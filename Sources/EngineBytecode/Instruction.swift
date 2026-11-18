@@ -209,6 +209,8 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case formTooLarge
     case invalidSliderStep
     case unavailableViewsNestedTooDeeply
+    case pathTooLarge
+    case invalidPathNumber
 
     public var message: String {
         switch self {
@@ -248,6 +250,8 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .patternOfAnotherType: "the engine compiled a pattern against a value of another type"
         case .tooManyPresentations: "the program presented more than \(maximumPresentationsPerWindow) sheets, alerts or dialogs within \(presentationRateWindowSeconds) seconds"
         case .unavailableViewsNestedTooDeeply: "ContentUnavailableView is nested more than \(maximumUnavailableViewNesting) deep on macOS, where nested ones take exponential time to lay out"
+        case .pathTooLarge: "a Path holds more than \(maximumPathNumbers) numbers, or the paths drawn at once hold more than \(maximumDrawnPathNumbers)"
+        case .invalidPathNumber: "a Path coordinate, radius or angle is not a finite number within ±1e9"
         case .containersNestedTooDeeply: "navigation stacks, split views, tab views, pickers or presentations are nested more than \(maximumCostlyContainerNesting) deep"
         }
     }

@@ -14,6 +14,7 @@ public enum ViewArgument: Sendable, Equatable {
     case doubleBinding(Int, Double)
     case optionalIntBinding(Int, Int?)
     case optionalDoubleBinding(Int, Double?)
+    case numbers([Double])
 
     public static func == (lhs: ViewArgument, rhs: ViewArgument) -> Bool {
         switch lhs {
@@ -56,6 +57,9 @@ public enum ViewArgument: Sendable, Equatable {
         case .optionalDoubleBinding(let leftID, let left):
             guard case .optionalDoubleBinding(let rightID, let right) = rhs else { return false }
             return leftID == rightID && left?.bitPattern == right?.bitPattern
+        case .numbers(let left):
+            guard case .numbers(let right) = rhs else { return false }
+            return left.count == right.count && zip(left, right).allSatisfy { $0.bitPattern == $1.bitPattern }
         }
     }
 
@@ -159,6 +163,11 @@ public struct ViewNode: Sendable, Equatable {
     public func view(_ index: Int) -> ViewNode {
         if case .view(let value)? = argument(index) { return value }
         return ViewNode(api: -1, arguments: [])
+    }
+
+    public func numbers(_ index: Int) -> [Double] {
+        if case .numbers(let value)? = argument(index) { return value }
+        return []
     }
 
     public func views(_ index: Int) -> [ViewNode] {

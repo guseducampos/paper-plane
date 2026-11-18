@@ -3622,7 +3622,6 @@ func aRejectedViewCallNamesTheArgumentNoOverloadTakes(call: String, item: String
 @Test(arguments: [
     ("GeometryReader { proxy in Text(\"a\") }", "view GeometryReader, which the engine does not support yet", "frame(maxWidth: .infinity)"),
     ("ScrollViewReader { proxy in Text(\"a\") }", "view ScrollViewReader, which the engine does not support yet", "ScrollView"),
-    ("Path { path in path.addEllipse(in: .zero) }", "view Path, which the engine does not support yet", "Rectangle()"),
 ])
 func viewsLeftForLaterAreNamedWithAnAlternative(call: String, item: String, alternative: String) {
     let source = """

@@ -395,6 +395,8 @@ private func receiver(_ entry: APIEntry) -> String {
     }
 }
 
+let engineShapeReceivers: [(api: Int, function: String)] = [(api: -60, function: "enginePath")]
+
 private func constructor(_ entry: APIEntry) -> String {
     if entry.isProperty { return "\(entry.owner).\(entry.name)" }
     if entry.isStaticMember { return "\(entry.owner).\(entry.name)\(call(entry, firstIndex: 0))" }
@@ -592,6 +594,9 @@ public func writeBridge(
     for (index, entry) in shapeInits {
         output += caseLine("\(index)", "AnyShape(shape\(index)(node, tokens))", since: entry.availability, otherwise: "AnyShape(Rectangle())")
     }
+    for engineShape in engineShapeReceivers {
+        output += "    case \(engineShape.api): return AnyShape(\(engineShape.function)(node, tokens))\n"
+    }
     output += "    default: return AnyShape(Rectangle())\n    }\n}\n"
     for (index, entry) in shapeInits {
         output += "\n" + platformGuard("\(availabilityAttribute(entry.availability))@MainActor @inline(never)\nprivate func shape\(index)(_ node: ViewNode, _ tokens: RenderContext) -> \(entry.owner) {\n    \(constructor(entry))\n}\n", entry.availability)
@@ -609,6 +614,11 @@ public func writeBridge(
             for (shapeIndex, shape) in receivers {
                 let drawn = "AnyView(shape\(shapeIndex)(shape, tokens).\(entry.name)\(call(entry, firstIndex: 1)))"
                 cases += caseLine("\(shapeIndex)", drawn, since: shape.availability, within: entry.availability, otherwise: "AnyView(EmptyView())")
+            }
+            if entry.owner == "Shape" {
+                for engineShape in engineShapeReceivers {
+                    cases += "    case \(engineShape.api): return AnyView(\(engineShape.function)(shape, tokens).\(entry.name)\(call(entry, firstIndex: 1)))\n"
+                }
             }
             cases += "    default: return AnyView(EmptyView())\n    }"
             (name, type, body) = ("view\(index)", "AnyView", cases)

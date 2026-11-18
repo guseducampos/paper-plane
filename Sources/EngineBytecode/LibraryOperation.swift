@@ -131,6 +131,8 @@ public enum LibraryOperation: UInt16, Sendable, CaseIterable {
     case rectContainsPoint
     case rectEqual
     case geometryDescription
+    case pathAppend
+    case pathAppendLines
 }
 
 public enum TrimmedCharacters: Int, Sendable, CaseIterable {

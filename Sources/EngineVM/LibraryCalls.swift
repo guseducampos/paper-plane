@@ -42,7 +42,7 @@ extension Machine {
             return reason
         }
         if let reason = performObjectOperation(operation, registers) ?? performSettingOperation(operation, registers) ?? performColorOperation(operation, registers)
-            ?? performGeometryOperation(operation, registers) {
+            ?? performGeometryOperation(operation, registers) ?? performPathOperation(operation, registers) {
             return reason
         }
         if stepsUsed >= limits.maximumSteps { return .stepLimitExceeded }

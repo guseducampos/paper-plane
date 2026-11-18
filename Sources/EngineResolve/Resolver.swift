@@ -267,6 +267,7 @@ final class Resolver {
     var dictionaryReads: [ObjectIdentifier: DictionaryRead] = [:]
     var foundationDates: FoundationDateTypes?
     var geometryTypes: GeometryTypes?
+    var pathStructure: StructDecl?
     var foundationJSON: FoundationJSONTypes?
     var foundationNetwork: FoundationNetworkTypes?
     var usesNetwork = false

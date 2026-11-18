@@ -110,6 +110,7 @@ public final class Machine {
     private var costlyContainerNesting = 0
     private var unavailableViewNesting = 0
     private var costlyContainerPeak = 0
+    private var drawnPathNumbers = 0
     private var unavailableViewPeak = 0
     private var formRows = -1
     private var isFormRowPosition = false
@@ -272,6 +273,7 @@ public final class Machine {
         unavailableViewNesting = 0
         costlyContainerPeak = 0
         unavailableViewPeak = 0
+        drawnPathNumbers = 0
         formRows = -1
         isFormRowPosition = false
         let node = viewNode(result, depth: 0, nesting: .none)
@@ -534,6 +536,17 @@ public final class Machine {
     }
 
     @inline(never)
+    private func pathNumbers(_ reference: Ref) -> ViewArgument? {
+        guard reference != nil else { return viewTreeFailure(.invalidViewArgument) }
+        let array = arrayPointer(reference)
+        let count = array.pointee.count
+        drawnPathNumbers += count
+        guard drawnPathNumbers <= maximumDrawnPathNumbers else { return viewTreeFailure(.pathTooLarge) }
+        guard count > 0, let raw = array.pointee.raw, array.pointee.rawStride == 1 else { return .numbers([]) }
+        return .numbers((0..<count).map { doubleValue(raw[$0]) })
+    }
+
+    @inline(never)
     private func beginStyleNesting() -> StyleNesting {
         let nesting = StyleNesting(
             outerCostlyPeak: costlyContainerPeak,
@@ -625,8 +638,7 @@ public final class Machine {
     }
 
     private func isRefViewArgument(_ kind: ViewArgumentKind?) -> Bool {
-        kind == .string || kind == .view || kind == .views || kind == .action || kind == .boolBinding || kind == .stringBinding
-            || kind == .intBinding || kind == .doubleBinding || kind == .dateBinding || kind == .optionalIntBinding || kind == .optionalDoubleBinding
+        kind != nil && !isRawViewArgument(kind)
     }
 
     private func viewArgument(_ kind: ViewArgumentKind, raw value: Int) -> ViewArgument {
@@ -731,6 +743,8 @@ public final class Machine {
             return viewNode(reference, depth: depth, nesting: nesting).map { .view($0) }
         case .action:
             return .action(actionID(reference))
+        case .numbers:
+            return pathNumbers(reference)
         default:
             let array = arrayPointer(reference)
             return .views((0..<array.pointee.count).compactMap { element in

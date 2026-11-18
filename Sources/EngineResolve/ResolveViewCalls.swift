@@ -41,6 +41,9 @@ extension Resolver {
         if let received = receivedView(syntax) {
             return (received, nil)
         }
+        if let path = try pathValueView(syntax) {
+            return (path, pathTypeName)
+        }
         guard let call = syntax.as(FunctionCallExprSyntax.self) else {
             throw failure(.unsupportedSyntax, at: at, item: "expression \(text(of: syntax)) in a view builder")
         }
@@ -54,6 +57,9 @@ extension Resolver {
             return (Expr(.view(api: colorViewAPI, arguments: [color]), type: .view, position: at), "Color")
         }
         let name = callee.baseName.text
+        if isPathName(name), let path = try pathCall(name, try arguments(of: call), at: at) {
+            return (pathView(path, at: at), pathTypeName)
+        }
         if let implicit = try implicitSelfModifier(name, call, at: at) {
             return implicit
         }

@@ -3632,6 +3632,7 @@ func shapeArgument(_ node: ViewNode, _ tokens: RenderContext) -> AnyShape {
     case 593: if #available(macOS 27.0, iOS 27.0, *) { return AnyShape(shape593(node, tokens)) } else { return AnyShape(Rectangle()) }
     case 616: return AnyShape(shape616(node, tokens))
     case 618: return AnyShape(shape618(node, tokens))
+    case -60: return AnyShape(enginePath(node, tokens))
     default: return AnyShape(Rectangle())
     }
 }
@@ -5901,6 +5902,7 @@ private func view456(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 593: if #available(macOS 27.0, iOS 27.0, *) { return AnyView(shape593(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)))) } else { return AnyView(EmptyView()) }
     case 616: return AnyView(shape616(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
     case 618: return AnyView(shape618(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case -60: return AnyView(enginePath(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
     default: return AnyView(EmptyView())
     }
 }
@@ -5946,6 +5948,7 @@ private func view457(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 593: if #available(macOS 27.0, iOS 27.0, *) { return AnyView(shape593(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)))) } else { return AnyView(EmptyView()) }
     case 616: return AnyView(shape616(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
     case 618: return AnyView(shape618(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case -60: return AnyView(enginePath(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
     default: return AnyView(EmptyView())
     }
 }
@@ -5991,6 +5994,7 @@ private func view458(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 593: if #available(macOS 27.0, iOS 27.0, *) { return AnyView(shape593(shape, tokens).fill()) } else { return AnyView(EmptyView()) }
     case 616: return AnyView(shape616(shape, tokens).fill())
     case 618: return AnyView(shape618(shape, tokens).fill())
+    case -60: return AnyView(enginePath(shape, tokens).fill())
     default: return AnyView(EmptyView())
     }
 }
@@ -6036,6 +6040,7 @@ private func view459(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 593: if #available(macOS 27.0, iOS 27.0, *) { return AnyView(shape593(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1))) } else { return AnyView(EmptyView()) }
     case 616: return AnyView(shape616(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
     case 618: return AnyView(shape618(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case -60: return AnyView(enginePath(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
     default: return AnyView(EmptyView())
     }
 }
@@ -6081,6 +6086,7 @@ private func view460(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     case 593: if #available(macOS 27.0, iOS 27.0, *) { return AnyView(shape593(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true))) } else { return AnyView(EmptyView()) }
     case 616: return AnyView(shape616(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
     case 618: return AnyView(shape618(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case -60: return AnyView(enginePath(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
     default: return AnyView(EmptyView())
     }
 }

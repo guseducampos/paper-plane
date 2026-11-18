@@ -136,6 +136,9 @@ extension Resolver {
         if globalFunctions[name] == nil, let call = try geometryCall(name, callArguments, at: at) {
             return call
         }
+        if globalFunctions[name] == nil, let call = try pathCall(name, callArguments, at: at) {
+            return call
+        }
         if globalFunctions[name] == nil, let call = try foundationJSONCall(name, callArguments, at: at) {
             return call
         }
@@ -458,6 +461,9 @@ extension Resolver {
             return try dateMethod(name, base: base, callArguments, at: at)
         }
         if let call = try geometryMethod(name, base: base, callArguments, at: at) {
+            return call
+        }
+        if let call = try pathMethod(name, base: base, callArguments, at: at) {
             return call
         }
         if isCalendar(base.type) {

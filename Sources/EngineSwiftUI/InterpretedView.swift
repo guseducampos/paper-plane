@@ -643,6 +643,7 @@ private let forEachAPI = -4
 
 @MainActor @inline(never)
 func specialView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    if node.api == pathAPI { return AnyView(enginePath(node, tokens)) }
     guard node.api == changeObserverAPI else { return AnyView(SpecialView(node: node, tokens: tokens)) }
     var observers: [ViewNode] = []
     var observed = node
