@@ -739,12 +739,12 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
         Issue.record("engine rejected the program: \(runProgram(source: source).outcome.summary)")
         return
     }
-    let (result, drawn) = evaluateRootView(compiled) { _, session -> (image: Data?, shapeFailure: RuntimeTrap?, settled: Bool) in
+    let (result, drawn) = evaluateRootView(compiled) { _, session -> (image: Data?, shapeFailure: RuntimeTrap?, settled: Bool, layoutStop: TrapReason?) in
         let drawShape: @MainActor (Int, Int, CGRect) -> [Double] = { session.shapePath(action: $0, fingerprint: $1, in: $2) }
-        let settled = drawSettled(session) { view, report in
-            snapshotPNG(of: InterpretedView(node: view, showsNavigationBars: false, drawShape: drawShape, reportGeometry: report))
+        let settled = drawSettled(session) { view, report, stop in
+            snapshotPNG(of: InterpretedView(node: view, showsNavigationBars: false, drawShape: drawShape, reportGeometry: report, recordLayoutStop: stop))
         }
-        return (settled?.drawn, session.shapeFailure, settled?.isSettled ?? false)
+        return (settled?.drawn, session.shapeFailure, settled?.isSettled ?? false, settled?.layoutStop)
     }
     let nativeOutput = withoutFrameworkLogs(native.stdout)
     #expect(Data(result.output.utf8) == nativeOutput, "\(OutputComparison.difference(native: nativeOutput, engine: Data(result.output.utf8)))")
@@ -755,6 +755,7 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
     #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
     #expect(drawn.shapeFailure == nil, "a shape failed to draw: \(drawn.shapeFailure?.reason ?? "")")
     #expect(drawn.settled, "GeometryReader sizes did not settle within \(maximumSettlingDraws) draws")
+    #expect(drawn.layoutStop == nil, "the program stopped while laying out: \(drawn.layoutStop?.message ?? "")")
     let engineImage = try #require(drawn.image)
     #expect(!nativeImage.isEmpty)
     #expect(program.relativePath.hasSuffix("vstack-empty.swift") || showsInk(nativeImage), "the swiftc image is blank")
@@ -1094,7 +1095,7 @@ private func drawExtremeReaders(_ expression: String, in fixedSize: CGSize? = ni
     let session = ProgramSession(compiled)
     defer { _ = session.close() }
     let start = ContinuousClock.now
-    let settled = drawSettled(session) { view, report in
+    let settled = drawSettled(session) { view, report, _ in
         let drawn = InterpretedView(node: view, reportGeometry: report)
         return fixedSize.map { snapshotPNG(of: drawn, inFixedSize: $0) } ?? snapshotPNG(of: drawn)
     }

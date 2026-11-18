@@ -4,6 +4,7 @@ import EngineHarness
 import EngineSwiftUI
 import Foundation
 import Testing
+import ViewSnapshot
 
 private func adaptiveGridProgram(_ grid: String) -> String {
     """
@@ -52,4 +53,19 @@ func checkAdaptiveGridWithinTheLimitKeepsRunning() async throws {
     try await Task.sleep(for: .milliseconds(200))
     #expect(live.model.failure == nil, "\(String(describing: live.model.failure))")
     _ = live.finish()
+}
+
+@MainActor
+@Test("A snapshot of an adaptive grid given room for more tracks than the limit reports the stop, as the live program does", arguments: oversizedAdaptiveGrids)
+func anOversizedAdaptiveGridSnapshotStops(grid: String) throws {
+    guard case .compiled(let compiled) = compileProgram(source: adaptiveGridProgram(grid)) else {
+        Issue.record("engine rejected the program")
+        return
+    }
+    let session = ProgramSession(compiled)
+    defer { _ = session.close() }
+    let settled = drawSettled(session) { node, report, stop in
+        snapshotPNG(of: InterpretedView(node: node, reportGeometry: report, recordLayoutStop: stop))
+    }
+    #expect(settled?.layoutStop == .adaptiveGridTooLarge)
 }

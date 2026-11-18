@@ -47,6 +47,7 @@ struct RenderContext: Equatable {
     var drawShape: ShapeDrawer?
     var reportGeometry: (@MainActor (Int, ViewArgument) -> Void)?
     var stopForLayout: (@MainActor (TrapReason) -> Void)?
+    var recordsLayoutStops = false
     var loadedImage: Image?
     var loadedImageID = 0
 
@@ -204,7 +205,8 @@ public struct InterpretedView: View {
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil,
         showsNavigationBars: Bool = true,
         drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil,
-        reportGeometry: (@MainActor (Int, ViewArgument) -> Void)? = nil
+        reportGeometry: (@MainActor (Int, ViewArgument) -> Void)? = nil,
+        recordLayoutStop: (@MainActor (TrapReason) -> Void)? = nil
     ) {
         self.init(
             node: node,
@@ -216,7 +218,9 @@ public struct InterpretedView: View {
             decorateControl: decorateControl,
             showsNavigationBars: showsNavigationBars,
             drawShape: drawShape,
-            reportGeometry: reportGeometry
+            reportGeometry: reportGeometry,
+            stopForLayout: recordLayoutStop,
+            recordsLayoutStops: recordLayoutStop != nil
         )
     }
 
@@ -240,7 +244,8 @@ public struct InterpretedView: View {
         loadImage: (@MainActor (String) async -> LoadedImage?)? = nil,
         drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil,
         reportGeometry: (@MainActor (Int, ViewArgument) -> Void)? = nil,
-        stopForLayout: (@MainActor (TrapReason) -> Void)? = nil
+        stopForLayout: (@MainActor (TrapReason) -> Void)? = nil,
+        recordsLayoutStops: Bool = false
     ) {
         self.node = node
         self.openURL = openURL
@@ -267,6 +272,7 @@ public struct InterpretedView: View {
         context.drawShape = drawShape.map(ShapeDrawer.init)
         context.reportGeometry = reportGeometry
         context.stopForLayout = stopForLayout
+        context.recordsLayoutStops = recordsLayoutStops
         self.tokens = context
     }
 

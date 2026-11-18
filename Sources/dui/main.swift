@@ -190,20 +190,25 @@ func render(_ path: String, to imagePath: String, live: Bool, size: CGSize?) -> 
     if live || size != nil || compiled.usesTasks {
         return renderAfterTasksSettle(compiled, path: path, to: imagePath, size: size)
     }
-    let (result, written) = evaluateRootView(compiled) { _, session -> Bool in
+    let (result, drawing) = evaluateRootView(compiled) { _, session -> (written: Bool, layoutStop: TrapReason?) in
         let drawShape: @MainActor (Int, Int, CGRect) -> [Double] = { session.shapePath(action: $0, fingerprint: $1, in: $2) }
-        let settled = drawSettled(session) { node, report in
-            writeSnapshot(of: InterpretedView(node: node, drawShape: drawShape, reportGeometry: report), toPath: imagePath)
+        let settled = drawSettled(session) { node, report, stop in
+            writeSnapshot(of: InterpretedView(node: node, drawShape: drawShape, reportGeometry: report, recordLayoutStop: stop), toPath: imagePath)
         }
         if settled?.isSettled == false {
             printError("GeometryReader sizes did not settle within \(maximumSettlingDraws) draws")
         }
-        return settled?.drawn ?? false
+        return (settled?.drawn ?? false, settled?.layoutStop)
     }
     print(result.output, terminator: "")
     switch result.outcome {
     case .rendered:
-        guard written else {
+        if let stop = drawing.layoutStop {
+            try? FileManager.default.removeItem(atPath: imagePath)
+            printError("\(path): trap: \(stop.message)")
+            return 1
+        }
+        guard drawing.written else {
             printError("no image for \(imagePath): the view is too large or the file cannot be written")
             return 1
         }

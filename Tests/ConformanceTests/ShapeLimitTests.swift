@@ -198,7 +198,7 @@ func settlingDrawsEachGetTheirOwnShapeBudget() throws {
     defer { _ = session.close() }
     var draws = 0
     var shapeDraws = 0
-    _ = drawSettled(session) { node, report in
+    _ = drawSettled(session) { node, report, _ in
         draws += 1
         if let shape = firstNode(api: customShapeNodeAPI, in: node) {
             shapeDraws += 1

@@ -24,7 +24,7 @@ func boundedAdaptiveGrid(_ node: ViewNode, _ tokens: RenderContext, along axis: 
     let items = safeGridItems(node.values(0, tokens, valueArgument_GridItem) ?? [])
     guard let narrowest = narrowestAdaptiveTrack(items) else { return grid }
     let stop = tokens.stopForLayout
-    let bound = AdaptiveGridBound(axis: axis, limit: narrowest * CGFloat(maximumAdaptiveGridTracks)) {
+    let bound = AdaptiveGridBound(axis: axis, limit: narrowest * CGFloat(maximumAdaptiveGridTracks), reportsAtOnce: tokens.recordsLayoutStops) {
         stop?(.adaptiveGridTooLarge)
     }
     return AnyView(bound { grid })
@@ -33,6 +33,7 @@ func boundedAdaptiveGrid(_ node: ViewNode, _ tokens: RenderContext, along axis: 
 struct AdaptiveGridBound: Layout {
     let axis: Axis
     let limit: CGFloat
+    let reportsAtOnce: Bool
     let exceeded: @MainActor @Sendable () -> Void
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -58,6 +59,10 @@ struct AdaptiveGridBound: Layout {
 
     private func reportExceeded() {
         let exceeded = exceeded
+        if reportsAtOnce, Thread.isMainThread {
+            MainActor.assumeIsolated { exceeded() }
+            return
+        }
         DispatchQueue.main.async { exceeded() }
     }
 }
