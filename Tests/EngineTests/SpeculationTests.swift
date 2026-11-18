@@ -315,3 +315,80 @@ private func probesAfterClosures(closures: Int, probes: Int) -> String {
         return
     }
 }
+
+@Test func aTableWrittenOutsideAProbeKeepsNoJournal() {
+    var created: JournaledDictionary<Int, [Int]> = [:]
+    var seen: JournaledSet<Int> = []
+    for value in 0..<1000 {
+        created[0, default: []].append(value)
+        created[value] = [value]
+        seen.insert(value)
+    }
+    #expect(created.journalLength == 0)
+    #expect(seen.journalLength == 0)
+}
+
+@Test func aTableWrittenInsideAProbeRecordsEachKeyOncePerMarkAndRollsBack() {
+    var created: JournaledDictionary<Int, [Int]> = [:]
+    created[0, default: []].append(-1)
+    created.startRecording()
+    let outer = created.mark()
+    for value in 0..<1000 {
+        created[0, default: []].append(value)
+    }
+    #expect(created.journalLength == 1)
+    let inner = created.mark()
+    created[0, default: []].append(1000)
+    created[1] = [1]
+    #expect(created.journalLength == 3)
+    created.rollBack(to: inner)
+    #expect(created[0]?.count == 1001)
+    #expect(created[1] == nil)
+    created[0, default: []].append(1001)
+    created.rollBack(to: outer)
+    #expect(created[0] == [-1])
+    created.stopRecording()
+    #expect(created.journalLength == 0)
+}
+
+private func manyChildViews(stacks: Int) -> String {
+    let leaves = String(repeating: "                Leaf()\n", count: 1000)
+    let body = String(repeating: "            VStack {\n\(leaves)            }\n", count: stacks)
+    return "import SwiftUI\nstruct Leaf: View { var body: some View { EmptyView() } }\nstruct ContentView: View {\n    var body: some View {\n        ScrollView {\n\(body)        }\n    }\n}\n"
+}
+
+@Test func fortyThousandChildViewsInOneBodyCompileWithoutCopyingTheirTable() {
+    let (time, result) = compileTime(manyChildViews(stacks: 40))
+    #expect(time < .seconds(4), "40,000 child views took \(time)")
+    guard case .compiled = result else {
+        Issue.record("40,000 child views were rejected")
+        return
+    }
+}
+
+private func helpersWithExponentialProbing(_ count: Int) -> String {
+    let declaration = "func apply(_ change: (Int) -> Int) -> Int { change(1) }\nfunc apply(_ change: (String) -> String) -> String { change(\"a\") }"
+    let inner = (0..<8).reduce("1") { inner, _ in "apply { _ in \(inner) }" }
+    let helpers = (0..<count).map { "    func helper\($0)() -> some View { Text(\"\\(\(inner))\") }\n" }.joined()
+    return "import SwiftUI\n\(declaration)\nstruct ContentView: View {\n\(helpers)    var body: some View { helper0() }\n}\n"
+}
+
+@Test func manyBodiesThatExhaustTheirBudgetStopAtTheProgramCap() {
+    let (time, result) = compileTime(helpersWithExponentialProbing(1000))
+    #expect(time < .seconds(20), "1,000 bodies with exponential probing took \(time)")
+    guard case .rejected(let diagnostics) = result else {
+        Issue.record("1,000 bodies with exponential probing compiled")
+        return
+    }
+    #expect(diagnostics.allSatisfy { $0.code == .ambiguous }, "\(diagnostics.prefix(3))")
+}
+
+@Test func overloadProbesInManyStaticInitializersCompile() {
+    let declaration = "func apply(_ change: (Int) -> Int) -> Int { change(1) }\nfunc apply(_ change: (String) -> String) -> String { change(\"a\") }"
+    let statics = (0..<2100).map { "    static let v\($0) = apply { $0 + \($0) }\n" }.joined()
+    let source = "import SwiftUI\n\(declaration)\nenum K {\n\(statics)}\nstruct ContentView: View { var body: some View { Text(\"\\(K.v2099)\") } }\n"
+    guard case .compiled = compileProgram(source: source) else {
+        Issue.record("2,100 static initializers with overloaded calls were rejected")
+        return
+    }
+}

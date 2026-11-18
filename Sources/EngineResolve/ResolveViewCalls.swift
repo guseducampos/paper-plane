@@ -478,6 +478,7 @@ extension Resolver {
         let key = ValueProbeKey(id: syntax.id, type: insettable ? "InsettableShape" : "Shape", root: .any)
         if let known = valueProbeResults[key] { return known }
         let speculation = beginSpeculation()
+        defer { endSpeculation() }
         let wasProbing = isProbingValues
         isProbingValues = true
         defer {

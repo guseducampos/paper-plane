@@ -212,6 +212,8 @@ final class Resolver {
     var lazyContentDepth = 0
     var loadedImageStructure: StructDecl?
     var speculationBudget = maximumSpeculationsPerUnit
+    var speculationsLeftInTheProgram = maximumSpeculationsPerProgram
+    var activeSpeculations = 0
     var expressionDepth = 0
     var syntheticPosition: Int32?
     var typeDepth = 0

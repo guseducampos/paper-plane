@@ -727,10 +727,9 @@ extension Resolver {
         }
         var viable: [(function: FunctionDecl, score: Int)] = []
         for function in matching {
-            guard speculationBudget > 0 else {
+            guard spendSpeculation() else {
                 throw failure(.ambiguous, at: at, item: "call to \(name) is too complex to resolve")
             }
-            speculationBudget -= 1
             if let score = speculativeScore(of: function, callArguments, at: at, isDelegating: isDelegating) {
                 viable.append((function, score))
             }
@@ -747,6 +746,7 @@ extension Resolver {
 
     private func speculativeScore(of function: FunctionDecl, _ callArguments: CallArguments, at: Int32, isDelegating: Bool) -> Int? {
         let speculation = beginSpeculation()
+        defer { endSpeculation() }
         defer { undo(speculation) }
         do {
             _ = try applied(function, callArguments, at: at, isDelegating: isDelegating)
@@ -904,6 +904,7 @@ extension Resolver {
 
     private func branchingClosureValue(_ value: ExprSyntax, in closure: SyntaxIdentifier, function: FunctionDecl) -> [Stmt]? {
         let speculation = beginSpeculation()
+        defer { endSpeculation() }
         guard let resolved = try? expression(value, expected: function.result) else { return [] }
         guard diagnostics.count == speculation.counts.diagnostics, solver.shallow(resolved.type) == .void else {
             return [.returnValue(resolved, position: position(of: value))]

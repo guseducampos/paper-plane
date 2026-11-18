@@ -255,6 +255,7 @@ extension Resolver {
 
     func probes(_ body: () throws -> Expr) -> Bool {
         let speculation = beginSpeculation()
+        defer { endSpeculation() }
         let wasProbing = isProbingValues
         isProbingValues = true
         defer {

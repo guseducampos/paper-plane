@@ -1016,6 +1016,7 @@ extension Resolver {
         }
         while !pendingParameterDefaults.isEmpty {
             let pending = pendingParameterDefaults.removeFirst()
+            refillSpeculationBudgetOutsideProbes()
             fieldDefaultOwner = pending.fieldOwner
             defaultValuePosition = position(of: pending.value)
             defaultValueFunction = pending.function

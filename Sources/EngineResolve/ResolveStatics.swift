@@ -111,6 +111,7 @@ extension Resolver {
                 lateStaticInitializers.append(pending)
                 continue
             }
+            refillSpeculationBudgetOutsideProbes()
             withFunctionContext(pending.getter, scope: pending.scope) {
                 let start = solver.variableCount
                 defer { finishStatement(typeVariablesFrom: start) }

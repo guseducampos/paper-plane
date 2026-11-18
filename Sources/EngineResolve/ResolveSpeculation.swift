@@ -2,6 +2,7 @@ import EngineIR
 import SwiftSyntax
 
 let maximumSpeculationsPerUnit = 4096
+let maximumSpeculationsPerProgram = 65536
 
 struct Speculation {
     let solverMark: SolverMark
@@ -66,7 +67,75 @@ struct SpeculationTables {
 
 extension Resolver {
     func beginSpeculation() -> Speculation {
-        Speculation(solverMark: solver.mark(), captures: capturesOfEnclosingFunctions(), specializationLimitReached: specializationLimitReached, counts: speculationCounts(), tables: speculationTables())
+        if activeSpeculations == 0 {
+            startRecordingTables()
+        }
+        activeSpeculations += 1
+        return Speculation(solverMark: solver.mark(), captures: capturesOfEnclosingFunctions(), specializationLimitReached: specializationLimitReached, counts: speculationCounts(), tables: speculationTables())
+    }
+
+    func spendSpeculation() -> Bool {
+        guard speculationBudget > 0, speculationsLeftInTheProgram > 0 else { return false }
+        speculationBudget -= 1
+        speculationsLeftInTheProgram -= 1
+        return true
+    }
+
+    func refillSpeculationBudgetOutsideProbes() {
+        if activeSpeculations == 0 {
+            speculationBudget = maximumSpeculationsPerUnit
+        }
+    }
+
+    func endSpeculation() {
+        activeSpeculations -= 1
+        if activeSpeculations == 0 {
+            stopRecordingTables()
+        }
+    }
+
+    private func startRecordingTables() {
+        signatures.startRecording()
+        viewThunkFunctions.startRecording()
+        nonEscapingParameters.startRecording()
+        internalBindingLocals.startRecording()
+        bindableLocals.startRecording()
+        loadedImageVariables.startRecording()
+        mainActorFunctions.startRecording()
+        viewBuilderParameters.startRecording()
+        closureSyntaxes.startRecording()
+        functionSpecializationKeys.startRecording()
+        unobservedGlobalReads.startRecording()
+        receivedViewReads.startRecording()
+        viewsCreatedInBuilders.startRecording()
+        dictionaryReads.startRecording()
+        chainBases.startRecording()
+        erasedCalleeThunks.startRecording()
+        erasedViewParameters.startRecording()
+        staticFunctionOwners.startRecording()
+        inoutAppliers.startRecording()
+    }
+
+    private func stopRecordingTables() {
+        signatures.stopRecording()
+        viewThunkFunctions.stopRecording()
+        nonEscapingParameters.stopRecording()
+        internalBindingLocals.stopRecording()
+        bindableLocals.stopRecording()
+        loadedImageVariables.stopRecording()
+        mainActorFunctions.stopRecording()
+        viewBuilderParameters.stopRecording()
+        closureSyntaxes.stopRecording()
+        functionSpecializationKeys.stopRecording()
+        unobservedGlobalReads.stopRecording()
+        receivedViewReads.stopRecording()
+        viewsCreatedInBuilders.stopRecording()
+        dictionaryReads.stopRecording()
+        chainBases.stopRecording()
+        erasedCalleeThunks.stopRecording()
+        erasedViewParameters.stopRecording()
+        staticFunctionOwners.stopRecording()
+        inoutAppliers.stopRecording()
     }
 
     func undo(_ speculation: Speculation) {
@@ -133,17 +202,17 @@ extension Resolver {
             loadedImageVariables: loadedImageVariables.mark,
             mainActorFunctions: mainActorFunctions.mark,
             viewBuilderParameters: viewBuilderParameters.mark,
-            closureSyntaxes: closureSyntaxes.mark,
-            functionSpecializationKeys: functionSpecializationKeys.mark,
-            unobservedGlobalReads: unobservedGlobalReads.mark,
-            receivedViewReads: receivedViewReads.mark,
-            viewsCreatedInBuilders: viewsCreatedInBuilders.mark,
-            dictionaryReads: dictionaryReads.mark,
-            chainBases: chainBases.mark,
-            erasedCalleeThunks: erasedCalleeThunks.mark,
-            erasedViewParameters: erasedViewParameters.mark,
-            staticFunctionOwners: staticFunctionOwners.mark,
-            inoutAppliers: inoutAppliers.mark
+            closureSyntaxes: closureSyntaxes.mark(),
+            functionSpecializationKeys: functionSpecializationKeys.mark(),
+            unobservedGlobalReads: unobservedGlobalReads.mark(),
+            receivedViewReads: receivedViewReads.mark(),
+            viewsCreatedInBuilders: viewsCreatedInBuilders.mark(),
+            dictionaryReads: dictionaryReads.mark(),
+            chainBases: chainBases.mark(),
+            erasedCalleeThunks: erasedCalleeThunks.mark(),
+            erasedViewParameters: erasedViewParameters.mark(),
+            staticFunctionOwners: staticFunctionOwners.mark(),
+            inoutAppliers: inoutAppliers.mark()
         )
     }
 

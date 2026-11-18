@@ -201,11 +201,11 @@ extension Resolver {
     }
 
     private func resolvedDataArgument(_ syntax: ExprSyntax, at: Int32) throws -> (value: Expr, type: TypeRef)? {
-        guard speculationBudget > 0 else {
+        guard spendSpeculation() else {
             throw failure(.ambiguous, at: at, item: "call with arguments too complex to resolve")
         }
-        speculationBudget -= 1
         let speculation = beginSpeculation()
+        defer { endSpeculation() }
         let wasBuildingView = isBuildingView
         isBuildingView = false
         defer { isBuildingView = wasBuildingView }
