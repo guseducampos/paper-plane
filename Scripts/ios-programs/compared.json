@@ -475,5 +475,20 @@
   {
     "file": "Conformance/Rendered/text-selection-enabled-and-disabled.swift",
     "steps": []
+  },
+  {
+    "file": "Conformance/iOS/Interactive/split-view-selection-cleared-in-on-change.swift",
+    "steps": [
+      {
+        "element": "Pear"
+      },
+      {
+        "element": "Apple"
+      },
+      0,
+      {
+        "element": "Pear"
+      }
+    ]
   }
 ]
