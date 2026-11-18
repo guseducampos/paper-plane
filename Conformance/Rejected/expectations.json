@@ -7534,5 +7534,17 @@
     "code": "unsupportedMember",
     "line": 6,
     "swiftcAccepts": true
+  },
+  {
+    "file": "custom-shape-path-writes-a-global-object.swift",
+    "code": "actorIsolation",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "custom-shape-path-writes-a-static-object.swift",
+    "code": "typeMismatch",
+    "line": 9,
+    "swiftcAccepts": false
   }
 ]
