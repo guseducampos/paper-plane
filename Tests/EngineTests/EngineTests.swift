@@ -2423,6 +2423,57 @@ func childStateSurvivesPausing(stepQuantum: Int) throws {
     #expect(diagnostics.contains { $0.item == "view expression is nested too deeply" })
 }
 
+private func nestedErasedViews(_ depth: Int, placedTwice: Bool) -> String {
+    let opening = String(repeating: "Card { ", count: depth)
+    let closing = String(repeating: " }", count: depth)
+    return """
+    import SwiftUI
+
+    struct Card<Content: View>: View {
+        @ViewBuilder let content: () -> Content
+
+        var body: some View {
+            VStack {
+                content()
+                \(placedTwice ? "content()" : "")
+            }
+        }
+    }
+
+    struct ContentView: View {
+        var body: some View {
+            \(opening)Text("leaf")\(closing)
+        }
+    }
+    """
+}
+
+@Test func erasedContentPlacedTwiceAtEveryLevelStopsQuickly() throws {
+    let started = ContinuousClock.now
+    let program = try #require(session(nestedErasedViews(40, placedTwice: true)))
+    guard case .trapped(let trap) = program.outcome else {
+        Issue.record("expected a trap, got \(program.outcome)")
+        return
+    }
+    #expect(trap.cause == .viewTreeTooLarge || trap.cause == .stepLimitExceeded, "\(trap.cause)")
+    #expect(ContinuousClock.now - started < .seconds(10))
+    #expect(program.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@Test func erasedViewsNestedToTheViewDepthLimitCompileOnTheCompilerThread() {
+    var deepestCompiled = 0
+    for depth in [60, 70, 80, 90, 100, 110, 120, 127, 128, 200] {
+        switch compileProgram(source: nestedErasedViews(depth, placedTwice: false)) {
+        case .rejected(let diagnostics):
+            let isDepthLimit = diagnostics.contains { $0.item.contains("nested too deeply") || $0.item.contains("maximum nesting level") }
+            #expect(isDepthLimit, "depth \(depth): \(diagnostics.map(\.item))")
+        case .compiled:
+            deepestCompiled = depth
+        }
+    }
+    #expect(deepestCompiled >= 60 && deepestCompiled <= 128, "deepest compiled \(deepestCompiled)")
+}
+
 @Test func infiniteLoopStopsAtTheStepLimit() {
     let limits = ResourceLimits(maximumSteps: 10_000)
     let result = runProgram(source: "var x = 0\nwhile true { x += 1 }", limits: limits)

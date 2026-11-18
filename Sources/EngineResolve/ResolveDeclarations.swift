@@ -77,7 +77,7 @@ extension Resolver {
             rejectDuplicateType(registeredName, in: outer, at: position(of: node))
             let structure = StructDecl(name: qualifiedTypeName(simpleName, in: outer))
             if let erasedParameters {
-                erasedViewParameterNames[ObjectIdentifier(structure)] = erasedParameters
+                erasedViewParameters[ObjectIdentifier(structure)] = erasedParameters
             }
             declared = .structure(structure)
             allStructs.append(structure)
@@ -159,7 +159,11 @@ extension Resolver {
         guard isViewBuilderAttribute(node.attributes), isErasedViewStruct(structure), node.bindings.count == 1,
               let binding = node.bindings.first, binding.accessorBlock == nil, binding.initializer == nil,
               let annotation = binding.typeAnnotation?.type, annotation.is(FunctionTypeSyntax.self) else { return false }
-        return withDeclarationContext(.structure(structure)) { (try? resolveType(annotation)).map(isErasedView) ?? false }
+        let isContent = withDeclarationContext(.structure(structure)) { (try? resolveType(annotation)).flatMap(erasedForm)?.parameters != nil }
+        if isContent, let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text {
+            viewBuilderFields[ObjectIdentifier(structure), default: []].insert(name)
+        }
+        return isContent
     }
 
     private func isViewBuilderHelper(_ node: VariableDeclSyntax, in structure: StructDecl) -> Bool {
@@ -551,6 +555,7 @@ extension Resolver {
             try withFunctionSubstitutions(erased) {
                 try fillSignature(of: function, node.signature.parameterClause, nil, scope: functionScope, defersDefaults: true, inoutPolicy: .rejected("inout parameter of a view builder function"))
             }
+            recordErasedCallee(function, infers: erasedThunks(of: erased))
             function.result = .view
         } catch {
             function.result = solver.freshPoison()
@@ -593,6 +598,11 @@ extension Resolver {
         if !node.attributes.isEmpty {
             report(.unsupportedSyntax, at: at, item: "attribute \(text(of: node.attributes))")
         }
+        let outerSpecialization = declaringEmptyViewSpecialization
+        if case .structure(let structure) = owner, let whereClause = node.genericWhereClause {
+            declaringEmptyViewSpecialization = emptyViewSpecializedThunk(whereClause, of: structure, members: node.memberBlock)
+        }
+        defer { declaringEmptyViewSpecialization = outerSpecialization }
         withDeclarationContext(owner) {
             declareMembers(node.memberBlock, owner: owner, isExtension: true)
         }
@@ -796,6 +806,7 @@ extension Resolver {
                     inoutPolicy: inoutParameterPolicy(node, owner: owner, isStatic: isStatic, returnsView: returnsView, isSpecialized: specialized != nil, isAsync: function.isAsync)
                 )
             }
+            recordErasedCallee(function, infers: erasedThunks(of: erased))
             if returnsView { function.result = .view }
         } catch {
             function.result = solver.freshPoison()
@@ -902,6 +913,8 @@ extension Resolver {
         substitutions: [String: TypeRef]? = nil,
         inoutPolicy: InoutParameterPolicy = .rejected("inout parameter of a local function")
     ) throws {
+        let openedStart = openedSomeViewThunks.count
+        defer { recordErasedCallee(function, infers: Array(openedSomeViewThunks[min(openedStart, openedSomeViewThunks.count)...])) }
         for parameter in clause.parameters where !isSkippedMetatypeParameter(parameter, substitutions: substitutions) {
             if parameter.ellipsis != nil {
                 throw failure(.unsupportedSyntax, at: position(of: parameter), item: "variadic parameter")
@@ -914,7 +927,7 @@ extension Resolver {
             let resolvedType = Result { try parameterType(inoutBase ?? parameter.type) }
             isResolvingParameterType = false
             let type = try resolvedType.get()
-            checkErasedParameterAttributes(parameter, type: type)
+            let isViewBuilder = checkErasedParameterAttributes(parameter, type: type)
             let isBindingParameter = if case .stateBox = type { true } else { false }
             if isBindingParameter, let value = parameter.defaultValue?.value {
                 report(.unsupportedSyntax, at: position(of: value), item: "default value of a Binding parameter", alternative: "pass the binding at every call")
@@ -926,6 +939,9 @@ extension Resolver {
                 report(.ambiguous, at: position(of: parameter), item: "invalid redeclaration of '\(internalName)'")
             }
             let variable = Variable(name: internalName, isMutable: function.inoutParameter == function.parameters.count, type: type, owner: function)
+            if isViewBuilder {
+                viewBuilderParameters.insert(ObjectIdentifier(variable))
+            }
             if parameter.type.is(FunctionTypeSyntax.self) {
                 nonEscapingParameters.insert(ObjectIdentifier(variable))
             }
@@ -937,12 +953,12 @@ extension Resolver {
             } else if let value = parameter.defaultValue?.value, defersDefaults {
                 let placeholder = Expr(.nilLiteral, type: type, position: position(of: value))
                 pendingParameterDefaults.append(
-                    PendingParameterDefault(placeholder: placeholder, value: value, type: type, owner: defaultValueOwner, fieldOwner: fieldDefaultOwner, function: function)
+                    PendingParameterDefault(placeholder: placeholder, value: value, type: type, owner: defaultValueOwner, fieldOwner: fieldDefaultOwner, function: function, isViewBuilder: isViewBuilder)
                 )
                 defaultValue = placeholder
             } else if let value = parameter.defaultValue?.value {
                 defaultValue = try attributingReads(to: function, at: position(of: value)) {
-                    try parameterDefault(value, type: type, owner: defaultValueOwner, isLocalFunction: function.parent != nil)
+                    try parameterDefault(value, type: type, owner: defaultValueOwner, isLocalFunction: function.parent != nil, function: function, isViewBuilder: isViewBuilder)
                 }
             }
             function.parameters.append(Parameter(label: label, variable: variable, defaultValue: defaultValue))
@@ -953,11 +969,14 @@ extension Resolver {
         }
     }
 
-    private func parameterDefault(_ value: ExprSyntax, type: TypeRef, owner: TypeRef?, isLocalFunction: Bool) throws -> Expr {
+    private func parameterDefault(_ value: ExprSyntax, type: TypeRef, owner: TypeRef?, isLocalFunction: Bool, function: FunctionDecl, isViewBuilder: Bool) throws -> Expr {
         let start = solver.variableCount
         defer { finishStatement(typeVariablesFrom: start) }
         let resolved = try inTypeScope(of: owner) {
-            try coerce(try expression(value, expected: type), to: type, syntax: value)
+            if let erased = try erasedDefault(value, type: type, function: function, isViewBuilder: isViewBuilder) {
+                return erased
+            }
+            return try coerce(try expression(value, expected: type), to: type, syntax: value)
         }
         if let local = DefaultValueSearch(isLocalFunction: isLocalFunction).variable(in: resolved) {
             throw failure(
@@ -994,7 +1013,7 @@ extension Resolver {
             defaultValuePosition = position(of: pending.value)
             defaultValueFunction = pending.function
             let reportedBefore = diagnostics.count
-            guard let resolved = try? parameterDefault(pending.value, type: pending.type, owner: pending.owner, isLocalFunction: false) else {
+            guard let resolved = try? parameterDefault(pending.value, type: pending.type, owner: pending.owner, isLocalFunction: false, function: pending.function, isViewBuilder: pending.isViewBuilder) else {
                 if diagnostics.count == reportedBefore {
                     report(.unsupportedSyntax, at: pending.placeholder.position, item: "default value \(text(of: pending.value))")
                 }
@@ -1104,6 +1123,7 @@ extension Resolver {
             try fillSignature(of: function, node.signature.parameterClause, nil, scope: functionScope, defersDefaults: true, inoutPolicy: .rejected("inout parameter of an initializer"))
         } catch {}
         defaultValueOwner = nil
+        recordInitializerInference(function, of: structure)
         function.result = owner
         prepareSelf(of: function, owner: structure.classStorage.map { .structure($0) } ?? owner, isMutable: true, scope: functionScope)
         function.isMutating = false
@@ -1132,7 +1152,11 @@ extension Resolver {
             let variable = Variable(name: field.name, isMutable: false, type: field.type, owner: function)
             let defaultValue = field.hasDefault ? Expr(.fieldDefault(field), type: field.type, position: 0) : nil
             function.parameters.append(Parameter(label: field.name, variable: variable, defaultValue: defaultValue))
+            if viewBuilderFields[ObjectIdentifier(structure)]?.contains(field.name) == true {
+                viewBuilderParameters.insert(ObjectIdentifier(variable))
+            }
         }
+        recordInitializerInference(function, of: structure)
         function.result = .structure(structure)
         table.initializers.append(function)
         table.memberwiseInitializer = function

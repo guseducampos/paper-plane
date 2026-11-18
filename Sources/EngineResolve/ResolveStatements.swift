@@ -266,6 +266,8 @@ extension Resolver {
         guard currentFunction.selfVariable === selfVariable else {
             throw failure(.unsupportedSyntax, at: at, item: "self.init inside a closure")
         }
+        isResolvingDelegatingInitializer = true
+        defer { isResolvingDelegatingInitializer = false }
         let value = try structInitializerCall(structure, node, at: at)
         currentFunction.delegatesInitialization = true
         let target = Expr(.variable(selfVariable), type: selfVariable.type, position: at)

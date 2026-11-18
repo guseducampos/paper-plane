@@ -342,9 +342,11 @@ extension Resolver {
         if isCreatedByABuilder {
             recordViewCreatedInBuilder(structure)
         }
+        let isDelegating = isResolvingDelegatingInitializer
+        isResolvingDelegatingInitializer = false
         let candidates = visibleOverloads(table.initializers, in: .structure(structure))
         let function = try selectOverload(candidates, callArguments, name: "\(structure.name).init", at: at)
-        let values = try applied(function, callArguments, at: at)
+        let values = try applied(function, callArguments, at: at, isDelegating: isDelegating)
         let labels = Set(callArguments.items.compactMap(\.label))
         let isMemberwise = !table.hasExplicitInitializer && function === table.memberwiseInitializer
         let usesPrivateMemberwise = isMemberwise && !callArguments.items.isEmpty
@@ -664,9 +666,6 @@ extension Resolver {
     }
 
     private func closureCall(_ callee: Expr, _ callArguments: CallArguments, at: Int32) throws -> Expr {
-        if let content = try erasedViewCall(callee, callArguments, at: at) {
-            return content
-        }
         if let action = try environmentActionCall(callee, callArguments, at: at) {
             return action
         }
@@ -704,7 +703,7 @@ extension Resolver {
 
     private func matches(_ argument: CallArgument, _ parameter: Parameter) -> Bool {
         if argument.isTrailingClosure, argument.label == nil {
-            return acceptsFunction(parameter.variable.type) || isErasedView(parameter.variable.type) || parameter.defaultValue == nil
+            return acceptsFunction(parameter.variable.type) || parameter.defaultValue == nil
         }
         return argument.label == parameter.label
     }
@@ -747,13 +746,13 @@ extension Resolver {
         let solverMark = solver.mark()
         let diagnosticCount = diagnostics.count
         let checkCount = deferredChecks.count
-        let functionCount = allFunctions.count
+        let declarations = speculativeDeclarations()
         let captures = currentFunction.captures
         defer {
             solver.rollback(to: solverMark)
             diagnostics.removeSubrange(diagnosticCount...)
             deferredChecks.removeSubrange(min(checkCount, deferredChecks.count)...)
-            allFunctions.removeSubrange(functionCount...)
+            rollBack(declarations)
             currentFunction.captures = captures
         }
         do {
@@ -766,7 +765,7 @@ extension Resolver {
             + (solver.optionalPromotions - solverMark.optionalPromotions)
     }
 
-    func applied(_ function: FunctionDecl, _ callArguments: CallArguments, at: Int32) throws -> [Expr] {
+    func applied(_ function: FunctionDecl, _ callArguments: CallArguments, at: Int32, isDelegating: Bool = false) throws -> [Expr] {
         var remaining = callArguments.items[...]
         var values: [Expr] = []
         values.reserveCapacity(function.parameters.count)
@@ -778,8 +777,9 @@ extension Resolver {
                     values.append(try inoutArgumentPlace(argument, of: function, type: type))
                     continue
                 }
-                let value = try expression(argument.value, expected: type)
-                values.append(try coerce(value, to: type, syntax: argument.value))
+                let erased = try erasedArgument(argument.value, type: type, isBuilder: viewBuilderParameters.contains(ObjectIdentifier(parameter.variable)), callee: isDelegating ? nil : function)
+                let value = try erased ?? coerce(try expression(argument.value, expected: type), to: type, syntax: argument.value)
+                values.append(value)
             } else if let defaultValue = parameter.defaultValue {
                 values.append(Expr(.defaultArgument(defaultValue), type: type, position: at))
             } else {
@@ -792,6 +792,9 @@ extension Resolver {
         }
         if let extra = remaining.first {
             throw failure(.wrongArguments, at: extra.position, item: "extra argument in call to \(function.name)")
+        }
+        if !isDelegating {
+            try checkErasedInference(function, at: at)
         }
         return values
     }
@@ -903,7 +906,7 @@ extension Resolver {
         let solverMark = solver.mark()
         let diagnosticCount = diagnostics.count
         let checkCount = deferredChecks.count
-        let functionCount = allFunctions.count
+        let declarations = speculativeDeclarations()
         let captures = currentFunction.captures
         guard let resolved = try? expression(value, expected: function.result) else { return [] }
         guard diagnostics.count == diagnosticCount, solver.shallow(resolved.type) == .void else {
@@ -911,7 +914,7 @@ extension Resolver {
         }
         solver.rollback(to: solverMark)
         deferredChecks.removeSubrange(min(checkCount, deferredChecks.count)...)
-        allFunctions.removeSubrange(functionCount...)
+        rollBack(declarations)
         currentFunction.captures = captures
         voidBranchingClosures.insert(closure)
         return nil
@@ -955,7 +958,7 @@ extension Resolver {
         }
     }
 
-    private func fillClosureSignature(
+    func fillClosureSignature(
         _ node: ClosureExprSyntax,
         of function: FunctionDecl,
         _ expected: [TypeRef]?,

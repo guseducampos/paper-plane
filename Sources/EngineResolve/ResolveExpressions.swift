@@ -65,8 +65,8 @@ extension Resolver {
         if chain == nil, spineHasOptionalChain(syntax) {
             return try withOptionalChain(syntax, expected: expected)
         }
-        if let thunk = try erasedViewArgument(syntax, expected: expected) {
-            return thunk
+        if let fixed = try fixedErasedValue(syntax, expected: expected) {
+            return fixed
         }
         if let value = try firstClassValue(syntax, expected: expected) {
             return value

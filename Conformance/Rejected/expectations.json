@@ -7732,5 +7732,221 @@
     "code": "unsupportedSyntax",
     "line": 11,
     "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-function-content-placed-without-calling.swift",
+    "code": "typeMismatch",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-value-content-called.swift",
+    "code": "typeMismatch",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-value-content-given-a-closure.swift",
+    "code": "typeMismatch",
+    "line": 13,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-closure-without-view-builder-with-several-views.swift",
+    "code": "typeMismatch",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-closure-without-view-builder-with-an-if.swift",
+    "code": "unsupportedSyntax",
+    "line": 14,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-closure-without-view-builder-with-an-if-expression.swift",
+    "code": "unsupportedSyntax",
+    "line": 14,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-type-parameter-not-inferred.swift",
+    "code": "wrongArguments",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-assigns-a-concrete-view-to-its-content.swift",
+    "code": "typeMismatch",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-empty-view-extension-passes-text.swift",
+    "code": "typeMismatch",
+    "line": 14,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-builder-attribute-on-a-value-parameter.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-bare-name-as-a-type.swift",
+    "code": "unsupportedType",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-assigns-one-type-parameter-to-another.swift",
+    "code": "typeMismatch",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-one-type-parameter-given-two-views.swift",
+    "code": "wrongArguments",
+    "line": 12,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-function-content-given-to-a-value-parameter.swift",
+    "code": "typeMismatch",
+    "line": 13,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-value-content-given-a-labelled-closure.swift",
+    "code": "typeMismatch",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-function-content-given-a-view.swift",
+    "code": "typeMismatch",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-body-typed-as-its-content.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-method-returning-its-content.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-type-annotation-with-type-arguments.swift",
+    "code": "unsupportedType",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-closure-with-a-return-type.swift",
+    "code": "unsupportedSyntax",
+    "line": 11,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-stored-content-with-a-default.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-function-with-an-uninferred-parameter.swift",
+    "code": "wrongArguments",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-assigns-a-closure-to-a-view-field.swift",
+    "code": "typeMismatch",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-opaque-stored-closure.swift",
+    "code": "unsupportedType",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-builder-closure-with-a-return.swift",
+    "code": "unsupportedSyntax",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-content-passed-to-a-method-of-its-own-type.swift",
+    "code": "typeMismatch",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-content-type-of.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-optional-content.swift",
+    "code": "unsupportedType",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-array-content-spelled-generically.swift",
+    "code": "unsupportedType",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-dictionary-content.swift",
+    "code": "unsupportedType",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-tuple-content.swift",
+    "code": "unsupportedType",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-enum-payload-content.swift",
+    "code": "unsupportedType",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-nested-struct-holding-content.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-attribute-other-than-view-builder.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-builder-on-a-plain-closure-parameter.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-unmatched-labelled-trailing-closure.swift",
+    "code": "wrongArguments",
+    "line": 12,
+    "swiftcAccepts": false
   }
 ]

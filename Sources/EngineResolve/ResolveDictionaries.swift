@@ -30,7 +30,7 @@ struct DictionaryRead {
 extension Resolver {
     func dictionaryTypeSyntax(_ node: DictionaryTypeSyntax) throws -> TypeRef {
         let key = try resolveType(node.key)
-        let value = try plainContentType(node.value)
+        let value = try resolveType(node.value)
         requireHashableKey(key, owner: "Dictionary key", at: position(of: node.key))
         return dictionaryType(key: key, value: value)
     }

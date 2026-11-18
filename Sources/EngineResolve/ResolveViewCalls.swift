@@ -470,7 +470,7 @@ extension Resolver {
         let solverMark = solver.mark()
         let diagnosticCount = diagnostics.count
         let checkCount = deferredChecks.count
-        let functionCount = allFunctions.count
+        let declarations = speculativeDeclarations()
         let captures = currentFunction.captures
         let wasProbing = isProbingValues
         isProbingValues = true
@@ -478,7 +478,7 @@ extension Resolver {
             solver.rollback(to: solverMark)
             diagnostics.removeSubrange(diagnosticCount...)
             deferredChecks.removeSubrange(min(checkCount, deferredChecks.count)...)
-            allFunctions.removeSubrange(functionCount...)
+            rollBack(declarations)
             currentFunction.captures = captures
             isProbingValues = wasProbing
         }

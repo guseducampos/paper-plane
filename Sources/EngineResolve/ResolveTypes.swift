@@ -21,11 +21,11 @@ extension Resolver {
         case .memberType(let node):
             return try resolveMemberType(node)
         case .arrayType(let node):
-            return .array(try plainContentType(node.element))
+            return .array(try resolveType(node.element))
         case .dictionaryType(let node):
             return try dictionaryTypeSyntax(node)
         case .optionalType(let node):
-            return .optional(try plainContentType(node.wrappedType))
+            return .optional(try resolveType(node.wrappedType))
         case .functionType(let node):
             if let effects = node.effectSpecifiers, effects.asyncSpecifier != nil || effects.throwsClause != nil {
                 throw failure(.unsupportedSyntax, at: position(of: node), item: "effect specifier \(text(of: effects))")
@@ -35,9 +35,7 @@ extension Resolver {
             }
             let parameters = try node.parameters.map { try resolveType($0.type) }
             let result = try resolveType(node.returnClause.type)
-            if let erased = try erasedFunctionType(parameters: parameters, result: result, at: position(of: node)) {
-                return erased
-            }
+            try erasedFunctionType(parameters: parameters, result: result, at: position(of: node))
             return .function(parameters: parameters, result: result)
         case .attributedType(let node):
             let isEscaping = node.attributes.count == 1 && text(of: node.attributes) == "@escaping" && node.specifiers.isEmpty
@@ -45,8 +43,8 @@ extension Resolver {
                 throw failure(.unsupportedSyntax, at: position(of: node), item: "type attribute \(text(of: node))")
             }
             return try resolveType(node.baseType)
-        case .someOrAnyType(let node) where node.someOrAnySpecifier.tokenKind == .keyword(.some) && text(of: node.constraint) == "View" && importsSwiftUI && isResolvingParameterType:
-            return erasedViewType
+        case .someOrAnyType(let node) where node.someOrAnySpecifier.tokenKind == .keyword(.some) && text(of: node.constraint) == "View" && importsSwiftUI && isOpenedViewPosition(syntax):
+            return openSomeView()
         case .someOrAnyType(let node) where node.someOrAnySpecifier.tokenKind == .keyword(.any) && text(of: node.constraint) == "Error":
             return anyErrorType
         case .tupleType(let node):
@@ -69,6 +67,7 @@ extension Resolver {
             return handle
         }
         if node.genericArgumentClause == nil, let substituted = substitutedGenericParameter(name) {
+            try requireErasablePosition(TypeSyntax(node), type: substituted)
             return substituted
         }
         if let clause = node.genericArgumentClause, genericDeclarations[name] != nil {
@@ -108,7 +107,10 @@ extension Resolver {
         case "Error": return anyErrorType
         default: break
         }
-        if let type = nominalType(named: name) { return type }
+        if let type = nominalType(named: name) {
+            if case .structure(let structure) = type { try rejectBareErasedStruct(name, structure, at: at) }
+            return type
+        }
         if let configuration = styleConfigurationTypeNamed(name) { return configuration }
         if name == "Content", isInsideViewModifier { return .view }
         if name == "CGFloat", importsSwiftUI {

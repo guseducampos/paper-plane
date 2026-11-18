@@ -107,6 +107,7 @@ struct PendingParameterDefault {
     let owner: TypeRef?
     let fieldOwner: StructDecl?
     let function: FunctionDecl
+    let isViewBuilder: Bool
 }
 
 struct LabeledJump {
@@ -269,8 +270,15 @@ final class Resolver {
     var foundationDates: FoundationDateTypes?
     var geometryTypes: GeometryTypes?
     var scrollReaderTypes: ScrollReaderTypes?
-    var erasedViewTypes: ErasedViewTypes?
-    var erasedViewParameterNames: [ObjectIdentifier: Set<String>] = [:]
+    var erasedThunks: Set<ObjectIdentifier> = []
+    var erasedViewParameters: [ObjectIdentifier: [String: StructDecl]] = [:]
+    var erasedCalleeThunks: [ObjectIdentifier: [StructDecl]] = [:]
+    var emptyViewFixedThunks: [ObjectIdentifier: StructDecl] = [:]
+    var declaringEmptyViewSpecialization: StructDecl?
+    var openedSomeViewThunks: [StructDecl] = []
+    var viewBuilderParameters: Set<ObjectIdentifier> = []
+    var viewBuilderFields: [ObjectIdentifier: Set<String>] = [:]
+    var isResolvingDelegatingInitializer = false
     var viewThunkFunctions: Set<ObjectIdentifier> = []
     var isResolvingParameterType = false
     var viewIdentityTypes: [(type: TypeRef, isText: Bool)] = []

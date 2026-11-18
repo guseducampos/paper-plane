@@ -88,7 +88,7 @@ enum ConformanceLayout {
     static let acceptedPrograms = programs(under: acceptedDirectory)
     static let trappingPrograms = programs(under: trappingDirectory)
     static let renderedPrograms = programs(under: renderedDirectory)
-    static let rejectedExpectations: [RejectedExpectation] = (try? loadRejectedExpectations()) ?? []
+    static let rejectedExpectations: [RejectedExpectation] = ((try? loadRejectedExpectations()) ?? []).filter { isSelected("Rejected/\($0.file)") }
 
     static func loadRejectedExpectations() throws -> [RejectedExpectation] {
         let data = try Data(contentsOf: expectationsFile)
