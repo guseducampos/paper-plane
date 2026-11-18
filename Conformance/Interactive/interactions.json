@@ -1466,5 +1466,58 @@
       0
     ]
   },
-  {"file": "scroll-view-reader-scrolls-to-ids.swift", "steps": [0, 1, 2, 3, 4]}
+  {
+    "file": "scroll-view-reader-scrolls-to-ids.swift",
+    "steps": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  {
+    "file": "generic-card-keeps-content-state-across-parent-rebuilds.swift",
+    "steps": [
+      1,
+      1,
+      2,
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "file": "generic-card-content-in-a-branch-and-placed-twice.swift",
+    "steps": [
+      1,
+      1,
+      0,
+      0,
+      2,
+      3,
+      3
+    ]
+  },
+  {
+    "file": "generic-list-places-content-in-each-row.swift",
+    "steps": [
+      1,
+      2,
+      2,
+      0,
+      3
+    ]
+  },
+  {
+    "file": "generic-view-content-changes-the-parent-state.swift",
+    "steps": [
+      1,
+      1,
+      2,
+      2,
+      0,
+      1
+    ]
+  }
 ]

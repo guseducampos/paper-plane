@@ -51,6 +51,7 @@ extension Resolver {
 
     func substitutedGenericParameter(_ name: String) -> TypeRef? {
         if let substituted = substitutedFunctionParameter(name) { return substituted }
+        if let erased = erasedViewParameter(name) { return erased }
         guard !specializationParameters.isEmpty else { return nil }
         for type in outerTypeChain(from: currentTypeContext()) {
             guard let identity = nominalIdentity(type), let parameters = specializationParameters[identity] else { continue }

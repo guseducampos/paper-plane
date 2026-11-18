@@ -180,6 +180,10 @@ extension Resolver {
         }
     }
 
+    func groupedChildren(_ children: [Expr], at: Int32) -> Expr {
+        conditionalBranch(0, children, at: at)
+    }
+
     func childrenList(_ children: [Expr], at: Int32) -> Expr {
         if children.count == 1, case .array = solver.shallow(children[0].type) { return children[0] }
         return Expr(.arrayLiteral(children), type: .array(.view), position: at)

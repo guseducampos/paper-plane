@@ -1331,6 +1331,14 @@ struct LiveWindowTests {
         try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/on-appear-order-around-a-geometry-reader.swift", steps: [.press(0)]))
     }
 
+    @Test(
+        "A ViewModifier's content hidden and shown again by a generic view starts with fresh state, as in a swiftc build",
+        .disabled("a modifier's content is built once where the modifier is applied; see the accepted differences of erased generic views in AGENTS.md")
+    )
+    func modifierContentHiddenByAGenericView() async throws {
+        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/modifier-content-hidden-by-a-generic-view.swift", steps: [.press(1), .press(0), .press(0)]))
+    }
+
     @Test("A short repeatForever size animation around a GeometryReader keeps running, as in a swiftc build")
     func aShortRepeatingSizeAnimationKeepsRunning() async throws {
         try await checkShortRepeatingSizeAnimationKeepsRunning()

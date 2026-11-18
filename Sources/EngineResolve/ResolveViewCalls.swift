@@ -43,6 +43,10 @@ extension Resolver {
         if let received = receivedView(syntax) {
             return (received, nil)
         }
+        try rejectErasedViewTypeArguments(syntax)
+        if let placed = try erasedViewPlacement(syntax) {
+            return (placed, nil)
+        }
         if let path = try pathValueView(syntax) {
             return (path, pathTypeName)
         }

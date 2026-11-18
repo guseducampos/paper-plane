@@ -21,11 +21,11 @@ extension Resolver {
         case .memberType(let node):
             return try resolveMemberType(node)
         case .arrayType(let node):
-            return .array(try resolveType(node.element))
+            return .array(try plainContentType(node.element))
         case .dictionaryType(let node):
             return try dictionaryTypeSyntax(node)
         case .optionalType(let node):
-            return .optional(try resolveType(node.wrappedType))
+            return .optional(try plainContentType(node.wrappedType))
         case .functionType(let node):
             if let effects = node.effectSpecifiers, effects.asyncSpecifier != nil || effects.throwsClause != nil {
                 throw failure(.unsupportedSyntax, at: position(of: node), item: "effect specifier \(text(of: effects))")
@@ -34,13 +34,19 @@ extension Resolver {
                 return inoutType
             }
             let parameters = try node.parameters.map { try resolveType($0.type) }
-            return .function(parameters: parameters, result: try resolveType(node.returnClause.type))
+            let result = try resolveType(node.returnClause.type)
+            if let erased = try erasedFunctionType(parameters: parameters, result: result, at: position(of: node)) {
+                return erased
+            }
+            return .function(parameters: parameters, result: result)
         case .attributedType(let node):
             let isEscaping = node.attributes.count == 1 && text(of: node.attributes) == "@escaping" && node.specifiers.isEmpty
             guard isEscaping else {
                 throw failure(.unsupportedSyntax, at: position(of: node), item: "type attribute \(text(of: node))")
             }
             return try resolveType(node.baseType)
+        case .someOrAnyType(let node) where node.someOrAnySpecifier.tokenKind == .keyword(.some) && text(of: node.constraint) == "View" && importsSwiftUI && isResolvingParameterType:
+            return erasedViewType
         case .someOrAnyType(let node) where node.someOrAnySpecifier.tokenKind == .keyword(.any) && text(of: node.constraint) == "Error":
             return anyErrorType
         case .tupleType(let node):

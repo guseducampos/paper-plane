@@ -67,10 +67,18 @@ extension Resolver {
             let conformsToView = conformances.view
             let conformsToIdentifiable = conformances.identifiable
             rejectUnsupportedModifiers(node.modifiers, allowing: [])
-            rejectNominalFeatures(checksGenerics ? node.genericParameterClause : nil, node.genericWhereClause, node.attributes, position(of: node))
+            let erasedParameters = conformsToView && checksGenerics ? erasableViewParameters(node) : nil
+            if erasedParameters == nil {
+                rejectNominalFeatures(checksGenerics ? node.genericParameterClause : nil, node.genericWhereClause, node.attributes, position(of: node), isView: conformsToView)
+            } else {
+                rejectNominalFeatures(nil, nil, node.attributes, position(of: node), isView: true)
+            }
             reportUnsupportedConformances(conformances, at: position(of: node))
             rejectDuplicateType(registeredName, in: outer, at: position(of: node))
             let structure = StructDecl(name: qualifiedTypeName(simpleName, in: outer))
+            if let erasedParameters {
+                erasedViewParameterNames[ObjectIdentifier(structure)] = erasedParameters
+            }
             declared = .structure(structure)
             allStructs.append(structure)
             if conformsToView {
@@ -103,7 +111,7 @@ extension Resolver {
         } else if let node = declaration.as(EnumDeclSyntax.self) {
             let conformances = declaredConformances(node.inheritanceClause, declaredTypes: declaredTypes, isEnum: true)
             rejectUnsupportedModifiers(node.modifiers, allowing: [])
-            rejectNominalFeatures(checksGenerics ? node.genericParameterClause : nil, node.genericWhereClause, node.attributes, position(of: node))
+            rejectNominalFeatures(checksGenerics ? node.genericParameterClause : nil, node.genericWhereClause, node.attributes, position(of: node), isView: false)
             reportUnsupportedConformances(conformances, at: position(of: node))
             rejectDuplicateType(registeredName, in: outer, at: position(of: node))
             let enumeration = EnumDecl(name: qualifiedTypeName(simpleName, in: outer))
@@ -147,6 +155,13 @@ extension Resolver {
         attributes.count == 1 && text(of: attributes) == "@ViewBuilder"
     }
 
+    private func isErasedContentProperty(_ node: VariableDeclSyntax, in structure: StructDecl) -> Bool {
+        guard isViewBuilderAttribute(node.attributes), isErasedViewStruct(structure), node.bindings.count == 1,
+              let binding = node.bindings.first, binding.accessorBlock == nil, binding.initializer == nil,
+              let annotation = binding.typeAnnotation?.type, annotation.is(FunctionTypeSyntax.self) else { return false }
+        return withDeclarationContext(.structure(structure)) { (try? resolveType(annotation)).map(isErasedView) ?? false }
+    }
+
     private func isViewBuilderHelper(_ node: VariableDeclSyntax, in structure: StructDecl) -> Bool {
         guard isViewBuilderAttribute(node.attributes), viewStructs[ObjectIdentifier(structure)] != nil,
               node.bindings.count == 1, let binding = node.bindings.first, binding.accessorBlock != nil,
@@ -167,14 +182,15 @@ extension Resolver {
         _ generics: GenericParameterClauseSyntax?,
         _ whereClause: GenericWhereClauseSyntax?,
         _ attributes: AttributeListSyntax,
-        _ position: Int32
+        _ position: Int32,
+        isView: Bool
     ) {
         if let generics, let viewParameter = generics.parameters.first(where: { $0.inheritedType.map { text(of: $0) } == "View" }) {
             report(
                 .unsupportedSyntax,
                 at: position,
-                item: "generic view struct over \(viewParameter.name.text): View",
-                alternative: "wrap the content with a ViewModifier, as in content.modifier(CardStyle()), or an extension View method such as func cardStyle() -> some View, or build the content inside the struct from plain values"
+                item: isView ? "generic view struct with type parameters other than View content beside \(viewParameter.name.text): View" : "generic type over \(viewParameter.name.text): View that is not itself a View",
+                alternative: isView ? erasedViewAlternative : "declare it as a View, as in struct Card<Content: View>: View, or wrap the content with a ViewModifier"
             )
         } else if generics != nil {
             report(.unsupportedSyntax, at: position, item: "generic type declaration", alternative: "declare a type for each use with concrete types, as in enum StoriesState { case loading, loaded([Story]), failed(String) }")
@@ -230,7 +246,7 @@ extension Resolver {
             return
         }
         let isBindable = isBindableAttribute(node.attributes) && viewStructs[ObjectIdentifier(structure)] != nil
-        if !node.attributes.isEmpty, !isBindable, !isViewBuilderHelper(node, in: structure) {
+        if !node.attributes.isEmpty, !isBindable, !isViewBuilderHelper(node, in: structure), !isErasedContentProperty(node, in: structure) {
             let attribute = text(of: node.attributes)
             let alternative = structure.isClass ? observableAlternative : pendingPropertyWrapperAlternatives[propertyWrapperName(attribute)]
             report(.unsupportedSyntax, at: position(of: node), item: "attribute \(attribute)", alternative: alternative)
@@ -526,12 +542,15 @@ extension Resolver {
         let function = FunctionDecl(name: node.name.text, position: at)
         rejectUnsupportedModifiers(node.modifiers, allowing: [])
         let isBuilder = isViewBuilderAttribute(node.attributes)
-        rejectFunctionFeatures(node, at: at, allowsViewBuilder: isBuilder)
+        let erased = erasableViewFunctionParameters(node)
+        rejectFunctionFeatures(node, at: at, allowsViewBuilder: isBuilder, isSpecialized: erased != nil)
         declareAsyncEffects(node, of: function, owner: nil, at: at)
         allFunctions.append(function)
         let functionScope = Scope(parent: mainScope)
         do {
-            try fillSignature(of: function, node.signature.parameterClause, nil, scope: functionScope, defersDefaults: true, inoutPolicy: .rejected("inout parameter of a view builder function"))
+            try withFunctionSubstitutions(erased) {
+                try fillSignature(of: function, node.signature.parameterClause, nil, scope: functionScope, defersDefaults: true, inoutPolicy: .rejected("inout parameter of a view builder function"))
+            }
             function.result = .view
         } catch {
             function.result = solver.freshPoison()
@@ -550,7 +569,9 @@ extension Resolver {
             viewExtensionSelf = selfVariable
             defer { viewExtensionSelf = outerSelf }
             viewHelpers.append(function)
-            resolveViewBody(of: function, statementsOf: body.statements, scope: functionScope, isBuilder: isBuilder)
+            withFunctionSubstitutions(erased) {
+                resolveViewBody(of: function, statementsOf: body.statements, scope: functionScope, isBuilder: isBuilder)
+            }
         })
     }
 
@@ -563,7 +584,11 @@ extension Resolver {
             report(.unsupportedSyntax, at: at, item: "conformance \(text(of: inheritance)) in an extension", alternative: "declare the conformance on the type itself")
         }
         if let whereClause = node.genericWhereClause {
-            report(.unsupportedSyntax, at: at, item: "where clause \(text(of: whereClause))")
+            let extended: StructDecl? = if case .structure(let structure) = owner { structure } else { nil }
+            if !(extended.map { isEmptyViewSpecialization(whereClause, of: $0, members: node.memberBlock) } ?? false) {
+                let alternative = extended.map(isErasedViewStruct) == true ? "write only where Content == EmptyView, with initializers only" : nil
+                report(.unsupportedSyntax, at: at, item: "where clause \(text(of: whereClause))", alternative: alternative)
+            }
         }
         if !node.attributes.isEmpty {
             report(.unsupportedSyntax, at: at, item: "attribute \(text(of: node.attributes))")
@@ -713,13 +738,15 @@ extension Resolver {
     }
 
     @discardableResult
-    func declareFunction(_ node: FunctionDeclSyntax, owner: TypeRef?, isStatic: Bool = false, substitutions: [String: TypeRef]? = nil) -> FunctionDecl? {
+    func declareFunction(_ node: FunctionDeclSyntax, owner: TypeRef?, isStatic: Bool = false, substitutions specialized: [String: TypeRef]? = nil) -> FunctionDecl? {
         let at = position(of: node)
-        if node.genericParameterClause != nil, substitutions == nil {
+        let erased = specialized == nil && !isStatic ? erasableViewFunctionParameters(node) : nil
+        if node.genericParameterClause != nil, specialized == nil, erased == nil {
             recordGenericFunction(node, owner: owner, isStatic: isStatic)
             return nil
         }
-        let registers = substitutions == nil
+        let registers = specialized == nil
+        let substitutions = specialized ?? erased
         if registers {
             rejectMethodBesideGenericMethod(node.name.text, owner: owner, at: at)
         }
@@ -732,7 +759,7 @@ extension Resolver {
             report(.unsupportedSyntax, at: at, item: "static function that returns a view", alternative: "use a view struct")
         }
         let isBuilder = returnsView && isViewBuilderAttribute(node.attributes)
-        rejectFunctionFeatures(node, at: at, allowsViewBuilder: isBuilder, isSpecialized: !registers)
+        rejectFunctionFeatures(node, at: at, allowsViewBuilder: isBuilder, isSpecialized: !registers || erased != nil)
         declareAsyncEffects(node, of: function, owner: owner, at: at)
         if returnsView, isMutating(node.modifiers) {
             report(.unsupportedSyntax, at: at, item: "mutating method that returns a view")
@@ -766,7 +793,7 @@ extension Resolver {
                     scope: functionScope,
                     defersDefaults: true,
                     substitutions: substitutions,
-                    inoutPolicy: inoutParameterPolicy(node, owner: owner, isStatic: isStatic, returnsView: returnsView, isSpecialized: substitutions != nil, isAsync: function.isAsync)
+                    inoutPolicy: inoutParameterPolicy(node, owner: owner, isStatic: isStatic, returnsView: returnsView, isSpecialized: specialized != nil, isAsync: function.isAsync)
                 )
             }
             if returnsView { function.result = .view }
@@ -883,7 +910,11 @@ extension Resolver {
             if inoutBase != nil {
                 declareInoutParameter(of: function, parameter, policy: inoutPolicy)
             }
-            let type = try parameterType(inoutBase ?? parameter.type)
+            isResolvingParameterType = true
+            let resolvedType = Result { try parameterType(inoutBase ?? parameter.type) }
+            isResolvingParameterType = false
+            let type = try resolvedType.get()
+            checkErasedParameterAttributes(parameter, type: type)
             let isBindingParameter = if case .stateBox = type { true } else { false }
             if isBindingParameter, let value = parameter.defaultValue?.value {
                 report(.unsupportedSyntax, at: position(of: value), item: "default value of a Binding parameter", alternative: "pass the binding at every call")

@@ -3356,6 +3356,65 @@ func listOverDataNamesListInEveryDiagnostic(view: String, item: String) {
     #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
+@Test func genericViewsNestedDeepRenderAndOneThatContainsItselfStops() throws {
+    let card = """
+    struct Card<Content: View>: View {
+        let depth: Int
+        @ViewBuilder let content: () -> Content
+
+        var body: some View {
+            VStack {
+                Text("\\(depth)")
+                content()
+            }
+        }
+    }
+    """
+    let nested = (0..<40).map { "Card(depth: \($0)) {" }.joined(separator: " ") + " Text(\"deep\") " + String(repeating: "}", count: 40)
+    let deep = "import SwiftUI\n\n\(card)\n\nstruct ContentView: View {\n    var body: some View {\n        \(nested)\n    }\n}\n"
+    guard case .compiled(let compiled) = compileProgram(source: deep) else {
+        Issue.record("nested generic views were rejected")
+        return
+    }
+    let rendered = evaluateRootView(compiled)
+    guard case .rendered = rendered.outcome else {
+        Issue.record("nested generic views did not render: \(rendered.outcome)")
+        return
+    }
+    let recursive = """
+    import SwiftUI
+
+    struct Card<Content: View>: View {
+        let depth: Int
+        @ViewBuilder let content: () -> Content
+
+        var body: some View {
+            VStack {
+                content()
+                Card(depth: depth + 1) { content() }
+            }
+        }
+    }
+
+    struct ContentView: View {
+        var body: some View {
+            Card(depth: 0) { Text("again") }
+        }
+    }
+    """
+    guard case .compiled(let selfContaining) = compileProgram(source: recursive) else {
+        Issue.record("a generic view containing itself was rejected")
+        return
+    }
+    let result = evaluateRootView(selfContaining)
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected the view tree limit to stop a generic view that contains itself")
+        return
+    }
+    #expect(trap.reason.contains("view tree is too large"))
+    #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
 @Test func aColorChainFromAVariableCountsTowardTheViewDepthLimit() {
     let chain = String(repeating: ".opacity(1)", count: 120)
     let padding = String(repeating: ".padding()", count: 12)

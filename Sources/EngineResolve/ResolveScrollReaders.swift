@@ -163,6 +163,10 @@ extension Resolver {
         var function: FunctionDecl? = currentFunction
         while let current = function {
             if current === readerOwner { return true }
+            if isViewThunk(current) {
+                function = current.parent
+                continue
+            }
             guard let syntax = closureSyntaxes[ObjectIdentifier(current)], runsWhereItIsWritten(syntax) else { return false }
             function = current.parent
         }

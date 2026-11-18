@@ -269,6 +269,10 @@ final class Resolver {
     var foundationDates: FoundationDateTypes?
     var geometryTypes: GeometryTypes?
     var scrollReaderTypes: ScrollReaderTypes?
+    var erasedViewTypes: ErasedViewTypes?
+    var erasedViewParameterNames: [ObjectIdentifier: Set<String>] = [:]
+    var viewThunkFunctions: Set<ObjectIdentifier> = []
+    var isResolvingParameterType = false
     var viewIdentityTypes: [(type: TypeRef, isText: Bool)] = []
     var scrollTargetTypes: [(type: TypeRef, isText: Bool, position: Int32)] = []
     var hasConstantRangeRows = false

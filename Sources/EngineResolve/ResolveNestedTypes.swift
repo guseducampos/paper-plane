@@ -97,6 +97,7 @@ extension Resolver {
         if let reference = syntax.as(DeclReferenceExprSyntax.self), reference.argumentNames == nil {
             let name = reference.baseName.text
             guard lookup(name) == nil else { return nil }
+            try rejectErasedTypeReference(name, at: position(of: reference))
             if name == "Self" { return enclosingNominalType() }
             if let found = nominalType(named: name) { return found }
             if name == "Calendar", let calendar = foundationDateType(named: name) { return calendar }

@@ -65,6 +65,9 @@ extension Resolver {
         if chain == nil, spineHasOptionalChain(syntax) {
             return try withOptionalChain(syntax, expected: expected)
         }
+        if let thunk = try erasedViewArgument(syntax, expected: expected) {
+            return thunk
+        }
         if let value = try firstClassValue(syntax, expected: expected) {
             return value
         }
@@ -464,6 +467,9 @@ extension Resolver {
         }
         if case .structure(let structure) = solver.shallow(base.type), structure === taskHandleDeclaration {
             throw failure(.unsupportedMember, at: at, item: "Task.\(name)", alternative: "keep the task's result in @State, and call cancel() to stop it")
+        }
+        if isErasedView(base.type) {
+            throw failure(.unsupportedMember, at: at, item: "\(name) of generic view content", alternative: "use the content only as a view in body, as in content() or content.padding()")
         }
         if isScrollProxy(base.type) {
             throw failure(.unsupportedMember, at: at, item: "ScrollViewProxy.\(name)", alternative: scrollToAlternative)

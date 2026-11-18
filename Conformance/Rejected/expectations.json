@@ -4327,7 +4327,7 @@
   },
   {
     "file": "with-animation-with-a-completion.swift",
-    "code": "unsupportedSyntax",
+    "code": "unsupportedMember",
     "line": 10,
     "swiftcAccepts": true
   },
@@ -6852,12 +6852,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "generic-view-struct.swift",
-    "code": "unsupportedSyntax",
-    "line": 3,
-    "swiftcAccepts": true
-  },
-  {
     "file": "generic-type-with-a-where-clause.swift",
     "code": "unsupportedSyntax",
     "line": 1,
@@ -7046,18 +7040,6 @@
   {
     "file": "generic-function-returning-a-view.swift",
     "code": "unsupportedType",
-    "line": 3,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "generic-view-struct-with-a-view-builder-closure.swift",
-    "code": "unsupportedSyntax",
-    "line": 3,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "generic-view-struct-with-a-view-builder-init.swift",
-    "code": "unsupportedSyntax",
     "line": 3,
     "swiftcAccepts": true
   },
@@ -7695,6 +7677,60 @@
     "file": "scroll-to-a-row-of-a-constant-range.swift",
     "code": "unsupportedType",
     "line": 16,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-reading-its-content-type.swift",
+    "code": "unsupportedType",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-mixing-view-and-value-parameters.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-extension-where-content-is-text.swift",
+    "code": "unsupportedSyntax",
+    "line": 11,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-with-explicit-type-arguments.swift",
+    "code": "unsupportedType",
+    "line": 13,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-struct-over-a-view-that-is-not-a-view.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-content-with-a-parameter.swift",
+    "code": "unsupportedType",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-content-in-an-array.swift",
+    "code": "unsupportedType",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-content-member.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-empty-view-extension-with-a-method.swift",
+    "code": "unsupportedSyntax",
+    "line": 11,
     "swiftcAccepts": true
   }
 ]

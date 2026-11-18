@@ -31,6 +31,7 @@ extension Resolver {
         }
         let previous = receivedViewReads[ObjectIdentifier(variable)]
         receivedViewReads[ObjectIdentifier(variable)] = ((previous?.positions ?? []).union([at]), min(previous?.position ?? at, at), (previous?.isInBranch ?? false) || viewBranchDepth > 0)
+        recordUse(of: variable)
         return Expr(.variable(variable), type: .view, position: at)
     }
 

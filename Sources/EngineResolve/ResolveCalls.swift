@@ -17,14 +17,16 @@ struct CallArguments {
 
 extension Resolver {
     func arguments(of node: FunctionCallExprSyntax) throws -> CallArguments {
-        if let extra = node.additionalTrailingClosures.first {
-            throw failure(.unsupportedSyntax, at: position(of: extra), item: "multiple trailing closures")
-        }
         var items = node.arguments.map {
             CallArgument(label: $0.label?.text, value: $0.expression, position: position(of: $0))
         }
         if let trailing = node.trailingClosure {
             items.append(CallArgument(label: nil, value: ExprSyntax(trailing), position: position(of: trailing), isTrailingClosure: true))
+        } else if let extra = node.additionalTrailingClosures.first {
+            throw failure(.unsupportedSyntax, at: position(of: extra), item: "multiple trailing closures")
+        }
+        for extra in node.additionalTrailingClosures {
+            items.append(CallArgument(label: extra.label.text, value: ExprSyntax(extra.closure), position: position(of: extra), isTrailingClosure: true))
         }
         return CallArguments(items: items)
     }
@@ -662,6 +664,9 @@ extension Resolver {
     }
 
     private func closureCall(_ callee: Expr, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        if let content = try erasedViewCall(callee, callArguments, at: at) {
+            return content
+        }
         if let action = try environmentActionCall(callee, callArguments, at: at) {
             return action
         }
@@ -698,8 +703,8 @@ extension Resolver {
     }
 
     private func matches(_ argument: CallArgument, _ parameter: Parameter) -> Bool {
-        if argument.isTrailingClosure {
-            return acceptsFunction(parameter.variable.type) || parameter.defaultValue == nil
+        if argument.isTrailingClosure, argument.label == nil {
+            return acceptsFunction(parameter.variable.type) || isErasedView(parameter.variable.type) || parameter.defaultValue == nil
         }
         return argument.label == parameter.label
     }
@@ -833,6 +838,19 @@ extension Resolver {
             function.result = expectedResult ?? solver.fresh()
         }
 
+        withClosureContext(function, scope: closureScope) {
+            function.body = closureBody(node, function: function)
+        }
+        if let inoutValue {
+            finishInoutClosure(function, value: inoutValue, at: at)
+        }
+        for parameter in function.parameters {
+            deferredChecks.append(.inferred(parameter.variable.type, item: "closure parameter", position: at))
+        }
+        return Expr(.closure(function), type: function.functionType, position: at)
+    }
+
+    func withClosureContext<Result>(_ function: FunctionDecl, scope closureScope: Scope, _ body: () throws -> Result) rethrows -> Result {
         let outerScope = scope
         let outerFunction = currentFunction
         let outerJumps = jumps
@@ -857,14 +875,7 @@ extension Resolver {
             outerChecks.append(contentsOf: deferredChecks)
             deferredChecks = outerChecks
         }
-        function.body = closureBody(node, function: function)
-        if let inoutValue {
-            finishInoutClosure(function, value: inoutValue, at: at)
-        }
-        for parameter in function.parameters {
-            deferredChecks.append(.inferred(parameter.variable.type, item: "closure parameter", position: at))
-        }
-        return Expr(.closure(function), type: function.functionType, position: at)
+        return try body()
     }
 
     private func closureBody(_ node: ClosureExprSyntax, function: FunctionDecl) -> [Stmt] {
