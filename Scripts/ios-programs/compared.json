@@ -811,5 +811,85 @@
       6,
       3
     ]
+  },
+  {
+    "file": "Conformance/Rendered/generic-methods-in-a-view.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-generic-view-inferring-one-type-from-several-literals.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-generic-view-taking-generic-function-results.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-generic-view-whose-losing-overload-has-an-invalid-body.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-generic-view-with-a-method-created-inside-an-overload-probe.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-variant-card-with-a-view-builder-closure.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-variant-content-closure-with-a-parameter.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-variant-content-closures-taking-values.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-variant-content-with-several-views-and-modifiers.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-variant-grouped-content-in-list-and-form.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-variant-grouped-content-in-menus.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-variant-passing-built-content-as-its-own-type.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-variant-shapes-models-write.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-variant-storing-built-content.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-variant-struct-with-a-view-builder-closure.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-variant-struct-with-a-view-builder-init.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-variant-struct.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-variant-with-a-default-content-closure.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-variant-with-two-content-parameters.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-variant-wrapping-modifier-content-and-self.swift",
+    "steps": []
   }
 ]
