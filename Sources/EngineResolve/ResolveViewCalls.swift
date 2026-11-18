@@ -3,6 +3,8 @@ import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
 
+private let smallestAdaptiveGridMinimum = 1.0
+
 extension Resolver {
     func viewExpression(_ syntax: ExprSyntax) throws -> (expression: Expr, concreteType: String?) {
         viewDepth += 1
@@ -533,6 +535,12 @@ extension Resolver {
         if !isProbingValues, let ordered = swiftUIOrderedNumberParameters["\(api.owner).\(api.name)"] {
             try requireOrderedLiterals(api, arguments: arguments, receiverCount: receiver == nil ? 0 : 1, ordered: ordered, at: at)
         }
+        if !isProbingValues, api.owner == "GridItem.Size", api.name == "adaptive" {
+            try requireAdaptiveMinimum(api, arguments: arguments, at: at)
+        }
+        if !isProbingValues, api.owner == "GridItem", api.name == "init" {
+            try rejectSpacingThatCancelsAnAdaptiveMinimum(api, arguments: arguments, at: at)
+        }
         if !isProbingValues, api.owner == "View", api.name == "lineLimit" {
             try requireLiteralLineLimits(api, arguments: arguments, receiverCount: receiver == nil ? 0 : 1, at: at)
         }
@@ -564,6 +572,36 @@ extension Resolver {
                 _ = try literalLimit(value)
             }
         }
+    }
+
+    private func requireAdaptiveMinimum(_ api: ViewAPI, arguments: [Expr?], at: Int32) throws {
+        guard let index = api.parameters.firstIndex(where: { $0.label == "minimum" }), index < arguments.count, let value = arguments[index],
+              let minimum = literalNumber(value) else { return }
+        guard minimum >= smallestAdaptiveGridMinimum else {
+            throw failure(
+                .wrongArguments,
+                at: value.position,
+                item: "GridItem.Size.adaptive with minimum \(minimum)",
+                alternative: "write a minimum of at least \(Int(smallestAdaptiveGridMinimum)), as in .adaptive(minimum: 80)"
+            )
+        }
+    }
+
+    private func rejectSpacingThatCancelsAnAdaptiveMinimum(_ api: ViewAPI, arguments: [Expr?], at: Int32) throws {
+        guard let sizeIndex = api.parameters.firstIndex(where: { $0.label == nil && $0.valueType == "GridItem.Size" }),
+              let spacingIndex = api.parameters.firstIndex(where: { $0.label == "spacing" }),
+              sizeIndex < arguments.count, spacingIndex < arguments.count,
+              let size = arguments[sizeIndex], let spacingValue = arguments[spacingIndex], let spacing = literalNumber(spacingValue),
+              case .view(let sizeAPI, let sizeArguments) = size.kind,
+              importedAPIs("GridItem.Size.adaptive").contains(where: { $0.id == sizeAPI }),
+              let minimumValue = sizeArguments.first ?? nil, let minimum = literalNumber(minimumValue),
+              minimum + spacing <= 0 else { return }
+        throw failure(
+            .wrongArguments,
+            at: spacingValue.position,
+            item: "GridItem spacing \(spacing) that cancels its adaptive minimum \(minimum)",
+            alternative: "keep the spacing above minus the minimum, as in GridItem(.adaptive(minimum: 80), spacing: 8)"
+        )
     }
 
     private func requireOrderedLiterals(_ api: ViewAPI, arguments: [Expr?], receiverCount: Int, ordered: OrderedNumberParameters, at: Int32) throws {

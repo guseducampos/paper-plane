@@ -952,6 +952,9 @@ private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinc
     "Circle().fill(.background.secondary.opacity(1_000_000_000))",
     "Text(\"a\").labelStyle(.iconOnly).buttonStyle(.bordered)",
     "Stepper(\"s\", value: $n, in: 1_000_000_000...1_000_000_000, step: 1_000_000_000)",
+    "LazyVGrid(columns: [GridItem(.adaptive(minimum: 1), spacing: 0)]) { ForEach(0..<12) { index in Text(\"\\(index)\") } }.frame(width: 1e9, height: 1e9)",
+    "LazyHGrid(rows: [GridItem(.adaptive(minimum: 1, maximum: 1e9), spacing: 0)]) { Text(\"a\") }.frame(width: 1e9, height: 1e9)",
+    "ScrollView(.horizontal) { LazyVGrid(columns: [GridItem(.adaptive(minimum: 1))]) { ForEach(0..<100) { index in Text(\"\\(index)\") } } }",
 ] + nestedPickers + extremePresentations + extremeSplitViews + nestedForms + extremeContentUnavailableViews
 
 private let extremeGeometryReaders: [String] = [
@@ -1322,6 +1325,16 @@ struct LiveWindowTests {
     @Test("A short repeatForever size animation around a GeometryReader keeps running, as in a swiftc build")
     func aShortRepeatingSizeAnimationKeepsRunning() async throws {
         try await checkShortRepeatingSizeAnimationKeepsRunning()
+    }
+
+    @Test("An adaptive grid given room for more tracks than the limit stops with a typed failure instead of hanging", arguments: oversizedAdaptiveGrids)
+    func anOversizedAdaptiveGridStops(grid: String) async throws {
+        try await checkOversizedAdaptiveGridStops(grid)
+    }
+
+    @Test("An adaptive grid given room for exactly the limit of tracks keeps running")
+    func anAdaptiveGridWithinTheLimitKeepsRunning() async throws {
+        try await checkAdaptiveGridWithinTheLimitKeepsRunning()
     }
 
     @Test("A grouped Form draws its largest allowed size within the stall cap and stops beyond it")

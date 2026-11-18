@@ -46,6 +46,7 @@ struct RenderContext: Equatable {
     var loadImage: (@MainActor (String) async -> LoadedImage?)?
     var drawShape: ShapeDrawer?
     var reportGeometry: (@MainActor (Int, ViewArgument) -> Void)?
+    var stopForLayout: (@MainActor (TrapReason) -> Void)?
     var loadedImage: Image?
     var loadedImageID = 0
 
@@ -238,7 +239,8 @@ public struct InterpretedView: View {
         openURL: OpenURLAction? = nil,
         loadImage: (@MainActor (String) async -> LoadedImage?)? = nil,
         drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil,
-        reportGeometry: (@MainActor (Int, ViewArgument) -> Void)? = nil
+        reportGeometry: (@MainActor (Int, ViewArgument) -> Void)? = nil,
+        stopForLayout: (@MainActor (TrapReason) -> Void)? = nil
     ) {
         self.node = node
         self.openURL = openURL
@@ -264,6 +266,7 @@ public struct InterpretedView: View {
         context.loadImage = loadImage
         context.drawShape = drawShape.map(ShapeDrawer.init)
         context.reportGeometry = reportGeometry
+        context.stopForLayout = stopForLayout
         self.tokens = context
     }
 
@@ -346,6 +349,11 @@ public final class ProgramModel: ObservableObject {
         pendingEvents = []
         self.failure = readFailure() ?? failure
         finishAllTasks()
+    }
+
+    func stopForLayout(_ reason: TrapReason) {
+        guard bridgeFailure == nil, failure == nil else { return }
+        stop(with: ProgramFailure(reason: reason, line: 0, column: 0, message: reason.message))
     }
 
     public var hasStoppedForTheBridge: Bool {
@@ -668,7 +676,8 @@ public struct ProgramView: View {
                 openURL: model.sandboxOpenURL,
                 loadImage: model.loadImage,
                 drawShape: model.drawShape,
-                reportGeometry: { model.reportGeometry($0, $1) }
+                reportGeometry: { model.reportGeometry($0, $1) },
+                stopForLayout: { model.stopForLayout($0) }
             )
         }
     }

@@ -218,6 +218,7 @@ private func argumentExpression(
     case .valueArray:
         guard let type = parameter.valueType else { return nil }
         accessor = "node.values(\(index), tokens, \(valueArgumentFunction(type)))" + (parameter.isSet ? ".map { Set($0) }" : "")
+            + (type == gridItemType ? ".map(safeGridItems)" : "")
     case .value:
         guard let type = parameter.valueType else { return nil }
         accessor = "\(valueArgumentFunction(type))(node.argumentValue(\(index)), tokens)"
@@ -711,7 +712,13 @@ public func writeBridge(
     return output
 }
 
+private let gridItemType = "GridItem"
+private let adaptiveGridAxes = ["LazyVGrid": "horizontal", "LazyHGrid": "vertical"]
+
 private func ownedChromeCall(_ entry: APIEntry, _ call: String) -> String {
+    if entry.isInitializer, let axis = adaptiveGridAxes[entry.owner], entry.parameters.first?.valueType == gridItemType {
+        return "boundedAdaptiveGrid(node, tokens, along: .\(axis), \(call))"
+    }
     guard entry.owner == "View" else { return call }
     if modifiersActingOnTheNearestStack.contains(entry.name) {
         return "tokens.ownsNavigationStack ? \(call) : renderView(node.view(0), tokens)"

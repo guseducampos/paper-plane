@@ -150,11 +150,11 @@ private func crashesTheHost(_ entry: APIEntry) -> Bool {
 public let maximumLineLimit = 50
 
 public let excludedValueMembers: [String: String] = [
-    "GridItem.Size.adaptive": "use .flexible() or .fixed(_:) columns",
     "Font.custom": "use a text style such as .title2, or .system(size:weight:design:)",
 ]
 
 public let orderedNumberParameters: [String: [String]] = [
+    "GridItem.Size.adaptive": ["minimum", "maximum"],
     "GridItem.Size.flexible": ["minimum", "maximum"],
 ]
 
