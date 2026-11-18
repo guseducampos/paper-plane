@@ -260,7 +260,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .shapesTooSlow: "the custom shapes drawn in one layout pass ran more than \(maximumShapeStepsPerPass) steps"
         case .tooManyGeometryReaders: "a screen holds more than \(maximumGeometryReaders) GeometryReaders"
         case .geometryDidNotSettle: "GeometryReader sizes kept changing, rebuilding the screen more than \(maximumGeometryUpdatesPerSecond) times in a second, because a reader's content changes the reader's own size"
-        case .containersNestedTooDeeply: "navigation stacks, split views, tab views, pickers or presentations are nested more than \(maximumCostlyContainerNesting) deep"
+        case .containersNestedTooDeeply: "navigation stacks, split views, tab views, pickers, geometry readers or presentations are nested more than \(maximumCostlyContainerNesting) deep"
         }
     }
 }

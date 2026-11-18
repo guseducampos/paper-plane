@@ -501,5 +501,44 @@
       0,
       0
     ]
+  },
+  {
+    "file": "Conformance/Rendered/Geometry/geometry-bar-and-ring-from-the-size.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/Geometry/geometry-grid-of-cells-from-the-width.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/Geometry/geometry-nested-readers-and-local-frames.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/Geometry/geometry-readers-in-rows-and-child-views.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Interactive/geometry-state-keeps-its-identity-across-sizes.swift",
+    "steps": [
+      1,
+      0,
+      1,
+      0,
+      1
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/inout-state-and-binding-places.swift",
+    "steps": [
+      0,
+      0,
+      2,
+      1
+    ]
+  },
+  {
+    "file": "Conformance/Rendered/Drawing/path-built-by-inout-helpers.swift",
+    "steps": []
   }
 ]

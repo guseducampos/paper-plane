@@ -13,3 +13,5 @@ Scripts/ios-programs/extreme/sheet-items-switching-too-fast.swift	sheets, alerts
 Scripts/ios-programs/extreme/line-limits-at-the-cap.swift	drawn
 Scripts/ios-programs/extreme/sheet-with-no-detents.swift	drawn
 Scripts/ios-programs/extreme/sheet-with-duplicate-detents.swift	drawn
+Scripts/ios-programs/extreme/nested-geometry-readers-12.swift	drawn
+Scripts/ios-programs/extreme/nested-geometry-readers-13.swift	nested more than 12 deep
