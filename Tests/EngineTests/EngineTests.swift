@@ -397,6 +397,62 @@ func scrollToWhileTheBodyRunsStopsWithATypedFailure(source: String) throws {
     #expect(program.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
+private let scrollsWhileTheRootBodyRuns = [
+    """
+    import SwiftUI
+    @Observable final class Jumper {
+        var jump: () -> Void = {}
+        var armed = false
+    }
+    struct ContentView: View {
+        @State private var jumper = Jumper()
+        var body: some View {
+            VStack {
+                Text(jumper.armed ? fire() : "idle")
+                ScrollViewReader { proxy in
+                    ScrollView { ForEach(0..<50, id: \\.self) { row in Text("Row \\(row)") } }
+                    Button("Arm") { jumper.jump = { proxy.scrollTo(40) }; jumper.armed = true }
+                }
+            }
+        }
+        func fire() -> String { jumper.jump(); return "fired" }
+    }
+    """,
+    """
+    import SwiftUI
+    @Observable final class Jumper {
+        var jump: () -> Void = {}
+        var armed = false
+    }
+    struct Label: View {
+        let title: String
+        var body: some View { Text(title) }
+    }
+    struct ContentView: View {
+        @State private var jumper = Jumper()
+        var body: some View {
+            VStack {
+                Label(title: jumper.armed ? fire() : "idle")
+                ScrollViewReader { proxy in
+                    ScrollView { ForEach(0..<50, id: \\.self) { row in Text("Row \\(row)") } }
+                    Button("Arm") { jumper.jump = { proxy.scrollTo(40) }; jumper.armed = true }
+                }
+            }
+        }
+        func fire() -> String { jumper.jump(); return "fired" }
+    }
+    """,
+]
+
+@Test(arguments: scrollsWhileTheRootBodyRuns)
+func scrollToWhileTheRootBodyRunsStopsWithATypedFailure(source: String) throws {
+    let program = try #require(session(source))
+    #expect(program.failure == nil)
+    program.perform(action: try #require(actionIDs(program.outcome).first))
+    #expect(program.failure?.reason == .scrollWhileTheBodyRuns)
+    #expect(program.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
 @Test func viewTreeTrapsReportTheLineAndColumnOfTheView() throws {
     let nested = try #require(session("""
     import SwiftUI

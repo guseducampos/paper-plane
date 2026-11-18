@@ -49,7 +49,7 @@ extension Machine {
         case .geometryDescription:
             storeString(geometryDescription(registers.raw[0], registers), into: registers.resultRefs)
         case .checkScrollOutsideBody:
-            return viewPathStack.isEmpty ? nil : .scrollWhileTheBodyRuns
+            return viewPathStack.isEmpty && !isBuildingRootView ? nil : .scrollWhileTheBodyRuns
         default:
             return nil
         }

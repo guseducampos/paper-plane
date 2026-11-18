@@ -121,6 +121,7 @@ public final class Machine {
     private var viewStates: [ViewStateKey: Ref] = [:]
     private var visitedViewPaths: Set<Int> = []
     var viewPathStack: [Int] = []
+    var isBuildingRootView = false
     var currentViewPath = 0
     private var nextViewPath = 1
     public private(set) var viewTreeProblem: TrapReason?
@@ -254,6 +255,7 @@ public final class Machine {
     public func beginCall(function: Int) {
         currentViewPath = 0
         viewPathStack = []
+        isBuildingRootView = function == program.rootView
         frames[0] = CallFrame(function: Int32(function), returnOffset: 0, rawBase: 0, refBase: 0)
         depth = 0
         savedOffset = 0
@@ -1618,6 +1620,7 @@ public final class Machine {
         finished = false
         currentViewPath = 0
         viewPathStack = []
+        isBuildingRootView = false
     }
 
     func recordedClosure(_ index: Int, isShape: Bool) -> Ref? {

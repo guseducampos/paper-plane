@@ -102,6 +102,7 @@ extension Machine {
         let outerSteps = stepsUsed
         let outerViewPath = currentViewPath
         let outerViewPathStack = viewPathStack
+        let outerIsBuildingRootView = isBuildingRootView
         let outerTransaction = requestedTransaction
         let outerSuspension = suspension
         allowSteps(allowance)
@@ -132,6 +133,7 @@ extension Machine {
         stepsUsed = outerSteps
         currentViewPath = outerViewPath
         viewPathStack = outerViewPathStack
+        isBuildingRootView = outerIsBuildingRootView
         requestedTransaction = outerTransaction
         suspension = outerSuspension
         return (result, spent)
