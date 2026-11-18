@@ -232,6 +232,7 @@ final class Resolver {
     var linkSelectionListSyntax: SyntaxIdentifier?
     var fieldDefaultOwner: StructDecl?
     var isBuildingView = false
+    var closureSyntaxes: [ObjectIdentifier: ClosureExprSyntax] = [:]
     var nextViewSite = 0
     var rootSetup: FunctionDecl?
     var viewStructs: [ObjectIdentifier: Int32] = [:]
@@ -270,6 +271,7 @@ final class Resolver {
     var scrollReaderTypes: ScrollReaderTypes?
     var viewIdentityTypes: [(type: TypeRef, isText: Bool)] = []
     var scrollTargetTypes: [(type: TypeRef, isText: Bool, position: Int32)] = []
+    var hasConstantRangeRows = false
     var pathStructure: StructDecl?
     var shapeStructs: [ObjectIdentifier: Int32] = [:]
     var foundationJSON: FoundationJSONTypes?

@@ -6,7 +6,13 @@ let scrollReaderViewAPI = -69
 let scrollTargetOwner = "scrollTo"
 let scrollAnchorNames = ["top", "bottom", "center", "leading", "trailing", "topLeading", "topTrailing", "bottomLeading", "bottomTrailing"]
 private let scrollReaderAlternative = "write ScrollViewReader { proxy in ScrollView { ... } } and call proxy.scrollTo(id) or proxy.scrollTo(id, anchor: .bottom) in an action, onChange or task"
-private let scrollToAlternative = "call proxy.scrollTo(id) or proxy.scrollTo(id, anchor: .bottom) with an anchor such as .top, .center or .bottom"
+let scrollToAlternative = "call proxy.scrollTo(id) or proxy.scrollTo(id, anchor: .bottom) with an anchor such as .top, .center or .bottom"
+
+private let synchronousClosureMethods: Set<String> = [
+    "map", "compactMap", "flatMap", "filter", "forEach", "reduce", "sorted", "sort", "first", "last", "firstIndex", "lastIndex",
+    "contains", "allSatisfy", "min", "max", "drop", "prefix", "removeAll", "partition", "split", "count", "starts", "elementsEqual",
+    "lexicographicallyPrecedes", "mapValues", "compactMapValues", "merge", "merging", "updateValue", "withAnimation", "callAsFunction",
+]
 
 private enum ScrollRequestSlot: Int, CaseIterable {
     case sequence
@@ -126,7 +132,7 @@ extension Resolver {
         guard name == "scrollTo", labels == [nil] || labels == [nil, "anchor"] else {
             throw failure(.unsupportedMember, at: at, item: "ScrollViewProxy.\(name)(\(labelList(callArguments)))", alternative: scrollToAlternative)
         }
-        if case .variable(let proxy) = base.kind, proxy.owner === currentFunction {
+        if case .variable(let proxy) = base.kind, runsWhileTheBodyRuns(readerOwner: proxy.owner) {
             throw failure(.unsupportedSyntax, at: at, item: "proxy.scrollTo while the view's body runs", alternative: scrollReaderAlternative)
         }
         let firstVariable = solver.variableCount
@@ -153,6 +159,37 @@ extension Resolver {
         return locals.value(statements, result: done)
     }
 
+    private func runsWhileTheBodyRuns(readerOwner: FunctionDecl) -> Bool {
+        var function: FunctionDecl? = currentFunction
+        while let current = function {
+            if current === readerOwner { return true }
+            guard let syntax = closureSyntaxes[ObjectIdentifier(current)], runsWhereItIsWritten(syntax) else { return false }
+            function = current.parent
+        }
+        return false
+    }
+
+    private func runsWhereItIsWritten(_ closure: ClosureExprSyntax) -> Bool {
+        if closure.parent?.is(PatternBindingSyntax.self) == true || closure.parent?.is(InitializerClauseSyntax.self) == true {
+            return true
+        }
+        let call: FunctionCallExprSyntax?
+        if let direct = closure.parent?.as(FunctionCallExprSyntax.self) {
+            if direct.calledExpression.id == ExprSyntax(closure).id { return true }
+            call = direct
+        } else {
+            call = closure.parent?.parent?.as(FunctionCallExprSyntax.self) ?? closure.parent?.parent?.parent?.as(FunctionCallExprSyntax.self)
+        }
+        guard let call else { return false }
+        if let member = call.calledExpression.as(MemberAccessExprSyntax.self) {
+            return synchronousClosureMethods.contains(member.declName.baseName.text)
+        }
+        if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self) {
+            return reference.baseName.text.first?.isLowercase == true
+        }
+        return true
+    }
+
     private func scrollAnchorIndex(_ syntax: ExprSyntax) throws -> Int {
         guard let member = syntax.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
               member.base == nil || member.base.map({ text(of: $0) == "UnitPoint" }) == true,
@@ -165,6 +202,15 @@ extension Resolver {
     func finishScrollTargets() {
         for target in scrollTargetTypes {
             let type = solver.shallow(target.type)
+            if hasConstantRangeRows, !target.isText {
+                report(
+                    .unsupportedType,
+                    at: target.position,
+                    item: "scrollTo id of type \(solver.describe(type)) in a program with a ForEach over a constant range, whose rows have no id to scroll to",
+                    alternative: "write ForEach(0..<count, id: \\.self) for rows the program scrolls to, or scroll to String ids"
+                )
+                continue
+            }
             let sameKind = viewIdentityTypes.filter { $0.isText == target.isText }.map { solver.shallow($0.type) }
             guard sameKind.contains(type) else {
                 report(

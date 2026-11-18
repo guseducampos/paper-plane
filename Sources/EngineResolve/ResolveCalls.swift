@@ -795,6 +795,7 @@ extension Resolver {
         let at = position(of: node)
         let function = FunctionDecl(name: "closure", position: at)
         function.parent = currentFunction
+        closureSyntaxes[ObjectIdentifier(function)] = node
         if let effects = pendingClosureEffects {
             function.isAsync = effects.isAsync
             function.isThrowing = effects.isThrowing

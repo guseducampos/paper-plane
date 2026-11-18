@@ -7666,5 +7666,35 @@
     "code": "unsupportedType",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "scroll-proxy-hidden-sequence-field.swift",
+    "code": "unsupportedMember",
+    "line": 12,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "scroll-to-in-a-closure-called-during-the-body.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "scroll-to-in-a-for-each-closure-during-the-body.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "scroll-to-an-enum-id-beside-range-rows.swift",
+    "code": "unsupportedType",
+    "line": 14,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "scroll-to-a-row-of-a-constant-range.swift",
+    "code": "unsupportedType",
+    "line": 16,
+    "swiftcAccepts": true
   }
 ]

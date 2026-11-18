@@ -465,6 +465,9 @@ extension Resolver {
         if case .structure(let structure) = solver.shallow(base.type), structure === taskHandleDeclaration {
             throw failure(.unsupportedMember, at: at, item: "Task.\(name)", alternative: "keep the task's result in @State, and call cancel() to stop it")
         }
+        if isScrollProxy(base.type) {
+            throw failure(.unsupportedMember, at: at, item: "ScrollViewProxy.\(name)", alternative: scrollToAlternative)
+        }
         if isTimeZone(base.type) {
             return try timeZoneMember(name, base: base, at: at)
         }

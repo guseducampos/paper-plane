@@ -394,6 +394,7 @@ extension Resolver {
                 taggedID = usesSelection ? try forEachIDValue(idArgument.expression, element: elementValue(), name: name, at: at) : nil
             } else if isConstantRange {
                 id = Expr(.variable(element), type: .int, position: at)
+                hasConstantRangeRows = true
                 taggedID = offsetInRange(elementValue(), source: source, at: at)
             } else if let identifiable = try identifiableID(of: elementValue(), at: at) {
                 id = identifiable
