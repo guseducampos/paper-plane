@@ -891,5 +891,63 @@
   {
     "file": "Conformance/Rendered/mixed-variant-wrapping-modifier-content-and-self.swift",
     "steps": []
+  },
+  {
+    "file": "Conformance/Interactive/mixed-variant-card-content-in-a-branch-and-placed-twice.swift",
+    "steps": [
+      1,
+      1,
+      0,
+      0,
+      2,
+      3,
+      3
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/mixed-variant-card-keeps-content-state-across-parent-rebuilds.swift",
+    "steps": [
+      1,
+      1,
+      2,
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/mixed-variant-list-places-content-in-each-row.swift",
+    "steps": [
+      1,
+      2,
+      2,
+      0,
+      3
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/mixed-variant-content-changes-the-parent-state.swift",
+    "steps": [
+      1,
+      1,
+      2,
+      2,
+      0,
+      1
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/mixed-variant-row-content-keeps-state-per-row.swift",
+    "steps": [
+      3,
+      3,
+      4,
+      0,
+      1
+    ]
+  },
+  {
+    "file": "Conformance/Rendered/mixed-generic-view-arguments-converted-to-a-bound-type.swift",
+    "steps": []
   }
 ]

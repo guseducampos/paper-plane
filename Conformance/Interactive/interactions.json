@@ -1588,5 +1588,59 @@
       6,
       3
     ]
+  },
+  {
+    "file": "mixed-variant-card-content-in-a-branch-and-placed-twice.swift",
+    "steps": [
+      1,
+      1,
+      0,
+      0,
+      2,
+      3,
+      3
+    ]
+  },
+  {
+    "file": "mixed-variant-card-keeps-content-state-across-parent-rebuilds.swift",
+    "steps": [
+      1,
+      1,
+      2,
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "file": "mixed-variant-list-places-content-in-each-row.swift",
+    "steps": [
+      1,
+      2,
+      2,
+      0,
+      3
+    ]
+  },
+  {
+    "file": "mixed-variant-content-changes-the-parent-state.swift",
+    "steps": [
+      1,
+      1,
+      2,
+      2,
+      0,
+      1
+    ]
+  },
+  {
+    "file": "mixed-variant-row-content-keeps-state-per-row.swift",
+    "steps": [
+      3,
+      3,
+      4,
+      0,
+      1
+    ]
   }
 ]
