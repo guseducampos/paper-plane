@@ -26,7 +26,7 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: position(of: extra), item: "multiple trailing closures")
         }
         for extra in node.additionalTrailingClosures {
-            items.append(CallArgument(label: extra.label.text, value: ExprSyntax(extra.closure), position: position(of: extra), isTrailingClosure: true))
+            items.append(CallArgument(label: extra.label.tokenKind == .wildcard ? nil : extra.label.text, value: ExprSyntax(extra.closure), position: position(of: extra), isTrailingClosure: true))
         }
         return CallArguments(items: items)
     }
