@@ -2,7 +2,7 @@ import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
 
-let erasedViewAlternative = "give the generic view only View type parameters and give its values concrete types, as in struct Rows<Row: View>: View with let items: [Fruit] and @ViewBuilder let row: (Fruit) -> Row, or write a generic method of the view struct, as in func rows<Item: Identifiable, Row: View>(_ items: [Item], @ViewBuilder row: @escaping (Item) -> Row) -> some View"
+let erasedViewAlternative = "constrain each type parameter in its list, with no where clause, to View or to one of Decodable, Hashable, Equatable, Identifiable and Sendable, as in struct CardList<Item: Identifiable, Row: View>: View"
 private let erasedContentAlternative = "build the content with a closure that takes no parameters, as in @ViewBuilder let content: () -> Content, and pass values to the view as stored properties"
 private let erasedTypeAlternative = "use the content only as a view in body, as in content() or content.padding()"
 private let ownContentAlternative = "pass a view only where the generic view is created, as in Card { Text(\"a\") }; for a view with no content, write an initializer in an extension such as extension Card where Content == EmptyView"
@@ -15,6 +15,7 @@ struct ErasedForm {
 
 struct SpeculativeDeclarations {
     let functionCount: Int
+    let lateViewSpecializationCount: Int
 }
 
 enum ErasedArgumentMode {
@@ -197,7 +198,7 @@ extension Resolver {
         guard !erasedViewParameters.isEmpty, let call = syntax.as(FunctionCallExprSyntax.self),
               let specialization = call.calledExpression.as(GenericSpecializationExprSyntax.self),
               let name = specialization.expression.as(DeclReferenceExprSyntax.self)?.baseName.text,
-              let structure = structs[name], isErasedViewStruct(structure) else { return }
+              mixedViewDeclarations[name] != nil || structs[name].map(isErasedViewStruct) == true else { return }
         throw failure(.unsupportedType, at: position(of: specialization), item: "\(text(of: specialization)) written with type arguments", alternative: "write \(name)(...) and let the content it is given decide its type")
     }
 
@@ -365,11 +366,18 @@ extension Resolver {
     }
 
     func speculativeDeclarations() -> SpeculativeDeclarations {
-        SpeculativeDeclarations(functionCount: allFunctions.count)
+        SpeculativeDeclarations(functionCount: allFunctions.count, lateViewSpecializationCount: lateViewSpecializations.count)
     }
 
     func rollBack(_ declarations: SpeculativeDeclarations) {
+        let dropsViewSpecializations = lateViewSpecializations.count > declarations.lateViewSpecializationCount
+        if dropsViewSpecializations {
+            forgetLateViewSpecializations(after: declarations.lateViewSpecializationCount)
+        }
         for function in allFunctions[declarations.functionCount...] {
+            if dropsViewSpecializations {
+                rolledBackFunctions.insert(ObjectIdentifier(function))
+            }
             viewThunkFunctions.remove(ObjectIdentifier(function))
             closureSyntaxes[ObjectIdentifier(function)] = nil
             if let (template, key) = functionSpecializationKeys.removeValue(forKey: ObjectIdentifier(function)) {

@@ -7656,12 +7656,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "generic-view-mixing-view-and-value-parameters.swift",
-    "code": "unsupportedSyntax",
-    "line": 3,
-    "swiftcAccepts": true
-  },
-  {
     "file": "generic-view-extension-where-content-is-text.swift",
     "code": "unsupportedSyntax",
     "line": 11,
@@ -8062,5 +8056,53 @@
     "code": "typeMismatch",
     "line": 2,
     "swiftcAccepts": false
+  },
+  {
+    "file": "mixed-generic-view-body-using-a-member-its-constraint-lacks.swift",
+    "code": "unknownName",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "mixed-generic-view-created-inside-itself.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "mixed-generic-view-in-a-type-annotation.swift",
+    "code": "unsupportedType",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "mixed-generic-view-type-given-only-by-a-closure.swift",
+    "code": "unsupportedSyntax",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "mixed-generic-view-with-a-type-that-breaks-its-constraint.swift",
+    "code": "typeMismatch",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "mixed-generic-view-with-a-where-clause.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "mixed-generic-view-with-conflicting-types.swift",
+    "code": "typeMismatch",
+    "line": 10,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "mixed-generic-view-with-explicit-type-arguments.swift",
+    "code": "unsupportedType",
+    "line": 9,
+    "swiftcAccepts": true
   }
 ]

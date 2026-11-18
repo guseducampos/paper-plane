@@ -158,6 +158,9 @@ final class Resolver {
     var specializationKeys: [ObjectIdentifier: String] = [:]
     var genericSendableArguments: [(TypeRef, String, Int32)] = []
     var acceptsNewSpecializations = false
+    var mixedViewDeclarations: [String: MixedViewDeclaration] = [:]
+    var silentAbortPositions: [Int32] = []
+    var lateViewSpecializations: [LateViewSpecialization] = []
     var specializationDepth = 0
     var specializationLimitReached = false
     var shapedNominals: Set<ObjectIdentifier> = []
@@ -375,6 +378,7 @@ final class Resolver {
             index += 1
         }
         checkGenericSendableArguments()
+        reportSilentAborts()
         rejectRecursiveViewHelpers()
         rejectStatefulViewsInButtonStyles()
         checkShapeStructs()

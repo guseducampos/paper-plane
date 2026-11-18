@@ -88,6 +88,9 @@ extension Resolver {
     }
 
     private func namedCall(_ name: String, _ callArguments: CallArguments, expected: TypeRef?, at: Int32) throws -> Expr {
+        if isMixedViewName(name) {
+            return try structInitializer(try mixedViewSpecialization(name, callArguments, at: at), callArguments, at: at)
+        }
         if genericDeclarations[name] != nil, lookup(name) == nil {
             guard let specialized = expectedSpecialization(of: name, expected) else {
                 throw missingTypeArguments(name, at: at)

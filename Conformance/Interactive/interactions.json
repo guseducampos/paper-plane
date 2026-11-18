@@ -1577,5 +1577,16 @@
       3,
       0
     ]
+  },
+  {
+    "file": "mixed-generic-view-selector-with-binding-and-state.swift",
+    "steps": [
+      3,
+      5,
+      2,
+      0,
+      6,
+      3
+    ]
   }
 ]

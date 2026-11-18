@@ -18,12 +18,17 @@ extension Resolver {
         } else {
             return false
         }
-        guard let clause = parts.clause, parts.whereClause == nil, isSupportedGenericClause(clause), genericDeclarations[parts.name] == nil else { return false }
+        guard let clause = parts.clause, parts.whereClause == nil, genericDeclarations[parts.name] == nil else { return false }
+        let isMixedView = isMixedViewClause(clause, of: declaration)
+        guard isMixedView || isSupportedGenericClause(clause) else { return false }
         if let repeated = repeatedGenericParameter(in: clause) {
             report(.ambiguous, at: position(of: repeated), item: "invalid redeclaration of '\(repeated.name.text)'")
             return true
         }
         genericDeclarations[parts.name] = declaration
+        if isMixedView {
+            mixedViewDeclarations[parts.name] = MixedViewDeclaration(syntax: declaration)
+        }
         return true
     }
 
@@ -40,7 +45,7 @@ extension Resolver {
         }
     }
 
-    private func genericParameters(of declaration: DeclSyntax) -> [(name: String, constraint: String?)] {
+    func genericParameters(of declaration: DeclSyntax) -> [(name: String, constraint: String?)] {
         let clause = declaration.as(StructDeclSyntax.self)?.genericParameterClause ?? declaration.as(EnumDeclSyntax.self)?.genericParameterClause
         return clause?.parameters.map { ($0.name.text, $0.inheritedType.map { text(of: $0) }) } ?? []
     }
@@ -78,6 +83,9 @@ extension Resolver {
     }
 
     func specializedType(_ name: String, _ clause: GenericArgumentClauseSyntax, at: Int32) throws -> TypeRef {
+        if mixedViewDeclarations[name] != nil {
+            throw failure(.unsupportedType, at: at, item: "\(name)\(text(of: clause)) written with type arguments", alternative: "write \(name)(...) and let its arguments decide its types")
+        }
         let arguments = try clause.arguments.map { argument -> TypeRef in
             guard case .type(let type) = argument.argument else {
                 throw failure(.unsupportedType, at: at, item: "generic argument \(text(of: argument))")
@@ -87,7 +95,7 @@ extension Resolver {
         return try specialization(of: name, arguments: arguments, at: at)
     }
 
-    private func specialization(of name: String, arguments: [TypeRef], at: Int32) throws -> TypeRef {
+    func specialization(of name: String, arguments: [TypeRef], at: Int32) throws -> TypeRef {
         let key = "\(name)<\(arguments.map { solver.describe($0) }.joined(separator: ", "))>"
         let lookupKey = "\(name)<\(arguments.map(specializationKey).joined(separator: ", "))>"
         if let existing = specializationsByKey[lookupKey] { return existing }
@@ -124,6 +132,7 @@ extension Resolver {
         setPrintedName("\(name)<\(arguments.map { solver.runtimeName($0) }.joined(separator: ", "))>", of: type)
         specializationsBySyntax[declaration.id, default: []].append(type)
         specializationParameters[identity] = Dictionary(zip(parameters, arguments), uniquingKeysWith: { first, _ in first })
+        recordMixedViewThunks(of: name, identity: identity, arguments: Dictionary(zip(parameters, arguments), uniquingKeysWith: { first, _ in first }))
         specializationDepth += 1
         defer { specializationDepth -= 1 }
         withDeclarationContext(type) {
@@ -132,7 +141,7 @@ extension Resolver {
         return type
     }
 
-    private func setPrintedName(_ name: String, of type: TypeRef) {
+    func setPrintedName(_ name: String, of type: TypeRef) {
         switch type {
         case .structure(let declaration): declaration.printedName = name
         case .enumeration(let declaration): declaration.printedName = name
@@ -157,7 +166,7 @@ extension Resolver {
         genericDeclarations.values.contains { $0.id == declaration.id }
     }
 
-    private func specializeUses(in root: Syntax) {
+    func specializeUses(in root: Syntax) {
         let finder = GenericUseFinder(names: Set(genericDeclarations.keys))
         finder.walk(root)
         for use in finder.uses {
@@ -253,11 +262,19 @@ extension Resolver {
             )
             return
         }
-        let archetypes = parameters.map { archetype(named: $0.name, constraint: $0.constraint, at: at) }
+        let mixed = mixedViewDeclarations[name]
+        let archetypes = parameters.map { parameter -> TypeRef in
+            if mixed != nil, parameter.constraint == "View" { return .structure(makeErasedThunk(named: parameter.name)) }
+            return archetype(named: parameter.name, constraint: parameter.constraint, at: at)
+        }
         let mark = specializationsByKey.count
         specializationLimitReached = false
-        _ = try? specialization(of: name, arguments: archetypes, at: at)
+        let checked = try? specialization(of: name, arguments: archetypes, at: at)
         archetypeSpecializations += specializationsByKey.count - mark
+        if let mixed, let checked {
+            mixed.archetype = checked
+            mixed.archetypeArguments = Dictionary(uniqueKeysWithValues: zip(parameters.map(\.name), archetypes))
+        }
     }
 
     private func rejectStaticStoredProperties(in declaration: DeclSyntax, of name: String) {
@@ -327,7 +344,7 @@ extension Resolver {
 
     func checkConstraints(of declaration: DeclSyntax, named name: String, arguments: [TypeRef], at: Int32) throws {
         for (parameter, argument) in zip(genericParameters(of: declaration), arguments) {
-            guard let constraint = parameter.constraint else { continue }
+            guard let constraint = parameter.constraint, constraint != "View" || !isErasedView(argument) else { continue }
             if constraint == "Sendable" {
                 genericSendableArguments.append((argument, "\(name)'s parameter \(parameter.name)", at))
                 continue

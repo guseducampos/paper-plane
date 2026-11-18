@@ -93,7 +93,7 @@ extension Resolver {
         } else {
             return nil
         }
-        guard identityKind(of: id.type) != nil else { throw ResolveAbort() }
+        guard identityKind(of: id.type) != nil || isHashableArchetype(id.type) else { throw ResolveAbort() }
         return id
     }
 
@@ -144,11 +144,17 @@ extension Resolver {
             return index
         case nil:
             if solver.isPoisoned(id.type) { throw ResolveAbort() }
+            if isHashableArchetype(id.type) { return integerConstant(0, at: id.position) }
             if case .array(let element) = solver.shallow(id.type), [.int, .string].contains(solver.shallow(element)) {
                 return Expr(.interpolation([id]), type: .string, position: id.position)
             }
             throw failure(.unsupportedType, at: at, item: "\(owner) id of type \(solver.describe(id.type))", alternative: "use an id of type \(supportedIdentityTypes)")
         }
+    }
+
+    private func isHashableArchetype(_ type: TypeRef) -> Bool {
+        guard case .structure(let structure) = solver.shallow(type), archetypes.contains(ObjectIdentifier(structure)) else { return false }
+        return archetypeConstraints[ObjectIdentifier(structure)] == "Hashable"
     }
 
     var supportedIdentityTypes: String {

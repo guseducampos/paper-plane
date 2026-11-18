@@ -7,6 +7,7 @@ extension Resolver {
     func resolveViewBody(of function: FunctionDecl, statementsOf syntax: CodeBlockItemListSyntax, scope functionScope: Scope, isBuilder: Bool) {
         withFunctionContext(function, scope: functionScope) {
             let start = solver.variableCount
+            let diagnosticCount = diagnostics.count
             defer { finishStatement(typeVariablesFrom: start) }
             do {
                 if isBuilder, hasBuilderDeclarations(syntax) {
@@ -20,6 +21,7 @@ extension Resolver {
                 }
                 function.body = [.returnValue(root, position: function.position)]
             } catch {
+                noteAbort(since: diagnosticCount, at: function.position)
                 function.body = []
             }
         }

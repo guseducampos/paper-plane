@@ -193,7 +193,7 @@ extension Resolver {
             report(
                 .unsupportedSyntax,
                 at: position,
-                item: isView ? "generic view struct with type parameters other than View content beside \(viewParameter.name.text): View" : "generic type over \(viewParameter.name.text): View that is not itself a View",
+                item: isView ? "generic view struct with a where clause or a type parameter constraint the engine does not support beside \(viewParameter.name.text): View" : "generic type over \(viewParameter.name.text): View that is not itself a View",
                 alternative: isView ? erasedViewAlternative : "declare it as a View, as in struct Card<Content: View>: View, or wrap the content with a ViewModifier"
             )
         } else if generics != nil {
@@ -310,7 +310,7 @@ extension Resolver {
         return false
     }
 
-    private func resolveFieldDefaults() {
+    func resolveFieldDefaults() {
         let outerScope = scope
         defer {
             fieldDefaultOwner = nil
@@ -463,7 +463,7 @@ extension Resolver {
         declareNominalMembers(declaration, as: type)
     }
 
-    private func declareNominalMembers(_ declaration: DeclSyntax, as type: TypeRef) {
+    func declareNominalMembers(_ declaration: DeclSyntax, as type: TypeRef) {
         guard let block = memberBlock(of: declaration) else { return }
         withDeclarationContext(type) {
             declareMembers(block, owner: type)
@@ -1314,6 +1314,7 @@ extension Resolver {
     ) -> [Stmt] {
         if implicitReturn, syntax.count == 1, let value = singleBranchValue(syntax), isImplicitReturnValue(value, result: result) {
             let start = solver.variableCount
+            let diagnosticCount = diagnostics.count
             defer { finishStatement(typeVariablesFrom: start) }
             do {
                 if solver.shallow(result) == .void {
@@ -1322,6 +1323,7 @@ extension Resolver {
                 let converted = try coerce(try expression(value, expected: result), to: result, syntax: value)
                 return [.returnValue(converted, position: position(of: value))]
             } catch {
+                noteAbort(since: diagnosticCount, at: position(of: value))
                 return []
             }
         }

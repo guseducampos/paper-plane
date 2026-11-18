@@ -72,6 +72,10 @@ extension Resolver {
         if let implicit = try implicitSelfModifier(name, call, at: at) {
             return implicit
         }
+        if isMixedViewName(name) {
+            let structure = try mixedViewSpecialization(name, try arguments(of: call), at: at)
+            return (try childView(structure, call, at: at), childViewTypePrefix + name)
+        }
         if lookup(name) == nil, globalFunctions[name] == nil, let structure = structNamed(name), isShapeStruct(structure) {
             let value = try structInitializerCall(structure, call, at: at)
             return (try customShapeView(value, of: structure, at: at), transformedShapeTypeName)

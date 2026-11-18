@@ -97,3 +97,59 @@ private func functionSpecializations(_ count: Int) -> String {
     }
     #expect(diagnostics.contains { $0.item.contains("generic types") })
 }
+
+private let mixedCardList = """
+struct CardList<Item: Identifiable, Row: View>: View {
+    let items: [Item]
+    @ViewBuilder let row: (Item) -> Row
+    var body: some View { VStack { ForEach(items) { item in row(item) } } }
+}
+"""
+
+private func mixedViewSpecializations(_ count: Int) -> String {
+    let types = (0..<count).map { "struct S\($0): Identifiable { let id: Int }" }.joined(separator: "\n")
+    let uses = (0..<count).map { "let list\($0) = CardList(items: [S\($0)(id: \($0))]) { Text(\"\\($0.id)\") }" }.joined(separator: "\n")
+    return """
+    import SwiftUI
+    \(mixedCardList)
+    \(types)
+    \(uses)
+    print("done")
+    """
+}
+
+@Test func mixedGenericViewsTakeAtMostSixtyFourSpecializations() {
+    guard case .compiled = compileProgram(source: mixedViewSpecializations(64)) else {
+        Issue.record("64 mixed generic view specializations were rejected")
+        return
+    }
+    guard case .rejected(let diagnostics) = compileProgram(source: mixedViewSpecializations(65)) else {
+        Issue.record("65 mixed generic view specializations were accepted")
+        return
+    }
+    #expect(diagnostics.contains { $0.code == .unsupportedSyntax && $0.item.contains("more than 64") }, "\(diagnostics)")
+}
+
+@Test func mixedGenericViewsWithOneDataTypeShareOneSpecialization() {
+    let uses = (0..<100).map { "let list\($0) = CardList(items: [Leaf(id: \($0))]) { Text(\"\\($0.id)\") }" }.joined(separator: "\n")
+    let source = "import SwiftUI\n\(mixedCardList)\nstruct Leaf: Identifiable { let id: Int }\n\(uses)\nprint(\"done\")\n"
+    guard case .compiled = compileProgram(source: source) else {
+        Issue.record("one data type used 100 times was rejected")
+        return
+    }
+}
+
+@Test func mixedGenericViewsNestedDeepRender() {
+    let nested = (0..<40).map { _ in "CardList(items: [Leaf(id: 1)]) { _ in" }.joined(separator: " ") + " Text(\"deep\") " + String(repeating: "}", count: 40)
+    let source = "import SwiftUI\n\(mixedCardList)\nstruct Leaf: Identifiable { let id: Int }\nstruct ContentView: View {\n    var body: some View {\n        \(nested)\n    }\n}\n"
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("nested mixed generic views were rejected")
+        return
+    }
+    let rendered = evaluateRootView(compiled)
+    guard case .rendered = rendered.outcome else {
+        Issue.record("nested mixed generic views did not render: \(rendered.outcome)")
+        return
+    }
+    #expect(rendered.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
+}
