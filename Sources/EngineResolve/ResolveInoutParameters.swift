@@ -96,20 +96,26 @@ extension Resolver {
             }
         }
         let result = locals.variable("$result", function.result)
+        let earlier = values[..<index].map { value -> Expr in
+            let held = locals.variable("$argument", value.type, mutable: false)
+            statements.append(.declare(held, value))
+            return locals.read(held)
+        }
+        let later = Array(values[(index + 1)...])
         if let rewritten = try dictionaryElementPlace(place, at: at) {
             statements += rewritten.keyStatements
-            var heldOthers: [Expr] = []
-            for value in others {
+            var heldLater: [Expr] = []
+            for value in later {
                 let held = locals.variable("$argument", value.type, mutable: false)
                 statements.append(.declare(held, value))
-                heldOthers.append(locals.read(held))
+                heldLater.append(locals.read(held))
             }
             statements += rewritten.insertion
-            let call = Expr(.mutatingCall(function, target: rewritten.place, receiver + heldOthers), type: function.result, position: at)
+            let call = Expr(.mutatingCall(function, target: rewritten.place, receiver + earlier + heldLater), type: function.result, position: at)
             statements.append(locals.assign(result, call))
             return locals.value(statements, result: result)
         }
-        let call = Expr(.mutatingCall(function, target: place, receiver + others), type: function.result, position: at)
+        let call = Expr(.mutatingCall(function, target: place, receiver + earlier + later), type: function.result, position: at)
         guard !statements.isEmpty else { return call }
         statements.append(locals.assign(result, call))
         return locals.value(statements, result: result)
