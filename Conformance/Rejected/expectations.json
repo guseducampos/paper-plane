@@ -7978,5 +7978,17 @@
     "code": "unavailableOnPlatform",
     "line": 5,
     "swiftcAccepts": false
+  },
+  {
+    "file": "content-closure-taking-an-int-passed-for-a-string.swift",
+    "code": "typeMismatch",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "content-closure-taking-a-string-passed-for-an-int.swift",
+    "code": "typeMismatch",
+    "line": 6,
+    "swiftcAccepts": false
   }
 ]

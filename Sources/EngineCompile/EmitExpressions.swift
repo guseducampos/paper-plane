@@ -117,6 +117,9 @@ extension FunctionEmitter {
         case .localCall(let variable, let function, let arguments):
             emitLocalCall(variable, function, arguments, into: target, layout: layout(of: expression))
         case .closureCall(let callee, let arguments):
+            if case .function(let parameters, _) = resolved(callee.type) {
+                requireSharedRepresentations(arguments, parameters)
+            }
             let closure = stableOperand(callee, before: arguments)
             let result = emitClosureCall(closure.ref, arguments, resultLayout: layout(of: expression))
             moveSlots(from: result, to: target, layout: layout(of: expression), consuming: true)
@@ -357,12 +360,27 @@ extension FunctionEmitter {
 
     func emitCall(_ function: FunctionDecl, _ arguments: [Expr]) -> Slots {
         let position = currentPosition
+        requireSharedRepresentations(arguments, callParameterTypes(function))
         let window = emitArguments(arguments)
         currentPosition = position
         emitOp(.call, module.index(of: function), window.raw, window.ref)
         rawTop = window.raw
         refTop = window.ref
         return allocate(module.layouts.layout(of: function.result))
+    }
+
+    private func callParameterTypes(_ function: FunctionDecl) -> [TypeRef] {
+        let parameters = function.parameters.map(\.variable.type)
+        guard let selfVariable = function.selfVariable, !(function.name == "init") else { return parameters }
+        return [selfVariable.type] + parameters
+    }
+
+    private func requireSharedRepresentations(_ arguments: [Expr], _ parameters: [TypeRef]) {
+        guard arguments.count == parameters.count else { return }
+        for (argument, parameter) in zip(arguments, parameters) where !module.layouts.sharesRepresentation(argument.type, parameter) {
+            module.report(.typeMismatch, at: argument.position, item: "a value whose type does not match the parameter it is passed to")
+            return
+        }
     }
 
     private func emitClosureCall(_ closure: Int, _ arguments: [Expr], resultLayout: Layout) -> Slots {

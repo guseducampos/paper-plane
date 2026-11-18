@@ -95,6 +95,19 @@ final class LayoutTable {
         }
     }
 
+    func sharesRepresentation(_ given: TypeRef, _ expected: TypeRef) -> Bool {
+        switch (program.resolved(given), program.resolved(expected)) {
+        case (.function(let givenParameters, let givenResult), .function(let expectedParameters, let expectedResult)):
+            return givenParameters.count == expectedParameters.count
+                && zip(givenParameters, expectedParameters).allSatisfy { sharesRepresentation($0, $1) }
+                && sharesRepresentation(givenResult, expectedResult)
+        case (.function, _), (_, .function):
+            return false
+        default:
+            return layout(of: given) == layout(of: expected)
+        }
+    }
+
     func storageSize(_ declaration: StructDecl) -> Layout {
         structLayout(declaration).size
     }

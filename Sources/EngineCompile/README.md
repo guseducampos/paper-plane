@@ -50,6 +50,8 @@ flowchart LR
     selfClosure --> locals["locals and temporaries"]
 ```
 
+Before a call, each argument's type must share its parameter's registers: the same raw and reference slot counts, and for a closure the same counts for each of its parameters and its result. A mismatch is a resolver bug, such as passing a `(Int) -> Row` closure where `(String) -> Row` is expected, and would make the callee read a slot nobody wrote, so the compiler refuses the program with `typeMismatch` instead of letting it reach the VM.
+
 A mutating call moves `self` into the window and moves it back afterwards, which is Swift's copy-in copy-out. Moving instead of copying keeps an array's reference count at one, so appending inside a mutating method does not copy the array.
 
 ### Places

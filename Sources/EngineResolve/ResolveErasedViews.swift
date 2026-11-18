@@ -283,14 +283,11 @@ extension Resolver {
             throw failure(.typeMismatch, at: at, item: item, alternative: form.parameters == nil ? "call it, as in \(text(of: syntax))()" : "wrap it in a closure, as in { \(text(of: syntax)) }")
         }
         let value = try expression(syntax)
-        if referencedForm.thunk === form.thunk { return value }
-        guard mode == .infers else {
+        guard referencedForm.thunk === form.thunk || mode == .infers else {
             throw failure(.typeMismatch, at: at, item: "content of type \(referencedForm.thunk.name) where \(form.thunk.name) is expected", alternative: ownContentAlternative)
         }
-        if form.parameters != nil, let parameters = form.parameters, !parameters.isEmpty {
-            for (given, expected) in zip(referencedForm.parameters ?? [], parameters) where !solver.unify(given, expected) {
-                throw failure(.typeMismatch, at: at, item: "a content closure whose parameters do not match", alternative: erasedContentAlternative)
-            }
+        for (given, expected) in zip(referencedForm.parameters ?? [], form.parameters ?? []) where !solver.unify(given, expected) {
+            throw failure(.typeMismatch, at: at, item: "\(text(of: syntax)) of type \(solver.describe(referenced)) where \(solver.describe(type)) is expected", alternative: "pass a closure whose parameters have the types \(solver.describe(type)) takes")
         }
         return Expr(value.kind, type: type, position: value.position)
     }
