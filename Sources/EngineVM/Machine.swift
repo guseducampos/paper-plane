@@ -109,6 +109,8 @@ public final class Machine {
     private var viewNodeCount = 0
     private var costlyContainerNesting = 0
     private var unavailableViewNesting = 0
+    private var costlyContainerPeak = 0
+    private var unavailableViewPeak = 0
     private var formRows = -1
     private var isFormRowPosition = false
     private var viewPaths: [ViewPathKey: Int] = [:]
@@ -268,6 +270,8 @@ public final class Machine {
         viewNodeCount = 0
         costlyContainerNesting = 0
         unavailableViewNesting = 0
+        costlyContainerPeak = 0
+        unavailableViewPeak = 0
         formRows = -1
         isFormRowPosition = false
         let node = viewNode(result, depth: 0, nesting: .none)
@@ -504,9 +508,11 @@ public final class Machine {
         }
         let keyedRows = layout.api == forEachViewAPI
         defer { leaveIdentity(entered) }
+        var styleNesting = customStyleViewAPIs.contains(layout.api) ? beginStyleNesting() : nil
         var nextRaw = 0
         var nextRef = 0
         let arguments = layout.arguments.enumerated().map { position, kind -> ViewArgument? in
+            if position == 1, styleNesting != nil { finishStyleReceiver(&styleNesting) }
             guard let kind else { return nil }
             isFormRowPosition = rowRole.placesRows(atArgument: position)
             if isRawViewArgument(kind) {
@@ -521,7 +527,50 @@ public final class Machine {
             defer { if entered { leaveIdentity(1) } }
             return viewArgument(kind, reference: storage.pointee.refs[nextRef], depth: depth + 1, nesting: childNesting, keyedRows: keyedRows)
         }
+        if let styleNesting, !finishStyleNesting(styleNesting) {
+            return nil
+        }
         return ViewNode(api: layout.api, arguments: arguments)
+    }
+
+    @inline(never)
+    private func beginStyleNesting() -> StyleNesting {
+        let nesting = StyleNesting(
+            outerCostlyPeak: costlyContainerPeak,
+            outerUnavailablePeak: unavailableViewPeak,
+            costlyBase: costlyContainerNesting,
+            unavailableBase: unavailableViewNesting
+        )
+        costlyContainerPeak = costlyContainerNesting
+        unavailableViewPeak = unavailableViewNesting
+        return nesting
+    }
+
+    @inline(never)
+    private func finishStyleReceiver(_ nesting: inout StyleNesting?) {
+        guard var current = nesting else { return }
+        current.receiverCostlyDepth = costlyContainerPeak - current.costlyBase
+        current.receiverUnavailableDepth = unavailableViewPeak - current.unavailableBase
+        costlyContainerPeak = costlyContainerNesting
+        unavailableViewPeak = unavailableViewNesting
+        nesting = current
+    }
+
+    @inline(never)
+    private func finishStyleNesting(_ nesting: StyleNesting) -> Bool {
+        let costlyPeak = costlyContainerPeak + nesting.receiverCostlyDepth
+        let unavailablePeak = unavailableViewPeak + nesting.receiverUnavailableDepth
+        costlyContainerPeak = max(nesting.outerCostlyPeak, costlyPeak)
+        unavailableViewPeak = max(nesting.outerUnavailablePeak, unavailablePeak)
+        guard costlyPeak <= maximumCostlyContainerNesting else {
+            setViewTreeProblem(.containersNestedTooDeeply)
+            return false
+        }
+        guard unavailablePeak <= maximumUnavailableViewNesting else {
+            setViewTreeProblem(.unavailableViewsNestedTooDeeply)
+            return false
+        }
+        return true
     }
 
     @inline(never)
@@ -551,15 +600,18 @@ public final class Machine {
             return false
         }
         unavailableViewNesting += 1
+        unavailableViewPeak = max(unavailableViewPeak, unavailableViewNesting)
         return true
     }
 
+    @inline(never)
     private func enterCostlyContainer() -> Bool {
         guard costlyContainerNesting < maximumCostlyContainerNesting else {
             setViewTreeProblem(.containersNestedTooDeeply)
             return false
         }
         costlyContainerNesting += 1
+        costlyContainerPeak = max(costlyContainerPeak, costlyContainerNesting)
         return true
     }
 

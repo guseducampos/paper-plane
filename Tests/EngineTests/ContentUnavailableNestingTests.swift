@@ -73,3 +73,66 @@ func contentUnavailableViewsNestedThroughSelfOrContentStopAtTheLimitOnMacOS(_ sh
     defer { _ = session.close() }
     #expect(isRendered(session.outcome))
 }
+
+private func chainedLabelStyleProgram(_ count: Int, wrapper: String) -> String {
+    """
+    struct Wrapped: LabelStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            \(wrapper) { configuration.title }
+        }
+    }
+
+    extension View {
+        func wrapped() -> some View {
+            Label { self } icon: { Image(systemName: "star") }.labelStyle(Wrapped())
+        }
+    }
+
+    struct ContentView: View {
+        var body: some View {
+            Text("deep")\(String(repeating: ".wrapped()", count: count))
+        }
+    }
+    """
+}
+
+private func buttonStyleAroundStacksProgram(_ count: Int) -> String {
+    """
+    struct Wrapped: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            NavigationStack { configuration.label }
+        }
+    }
+
+    extension View {
+        func stacked() -> some View {
+            NavigationStack { self }
+        }
+    }
+
+    struct ContentView: View {
+        var body: some View {
+            Button { } label: { Text("deep")\(String(repeating: ".stacked()", count: count - 1)) }.buttonStyle(Wrapped())
+        }
+    }
+    """
+}
+
+private func isContainerNestingTrap(_ outcome: ViewOutcome?) -> Bool {
+    guard case .trapped(let trap) = outcome else { return false }
+    return trap.reason == TrapReason.containersNestedTooDeeply.message
+}
+
+@Test func contentUnavailableViewsNestedThroughACustomLabelStyleStopAtTheLimitOnMacOS() {
+    let program = { chainedLabelStyleProgram($0, wrapper: "ContentUnavailableView") }
+    #expect(isRendered(unavailableNestingOutcome(program(maximumUnavailableViewNesting))))
+    #expect(isUnavailableNestingTrap(unavailableNestingOutcome(program(maximumUnavailableViewNesting + 1))))
+}
+
+@Test func containersNestedThroughCustomStylesStopAtTheLimit() {
+    let labelProgram = { chainedLabelStyleProgram($0, wrapper: "NavigationStack") }
+    #expect(isRendered(unavailableNestingOutcome(labelProgram(maximumCostlyContainerNesting))))
+    #expect(isContainerNestingTrap(unavailableNestingOutcome(labelProgram(maximumCostlyContainerNesting + 1))))
+    #expect(isRendered(unavailableNestingOutcome(buttonStyleAroundStacksProgram(maximumCostlyContainerNesting))))
+    #expect(isContainerNestingTrap(unavailableNestingOutcome(buttonStyleAroundStacksProgram(maximumCostlyContainerNesting + 1))))
+}

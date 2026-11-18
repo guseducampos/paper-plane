@@ -150,6 +150,9 @@ public let tabBadgeArgument = 5
 public let pickerViewAPI = -30
 public let splitViewViewAPI = -35
 public let costlyContainerAPIs: Set<Int> = [navigationContainerViewAPI, tabViewViewAPI, pickerViewAPI, splitViewViewAPI]
+public let customLabelStyleViewAPI = -52
+public let customButtonStyleViewAPI = -55
+public let customStyleViewAPIs: Set<Int> = [customLabelStyleViewAPI, customButtonStyleViewAPI]
 
 public struct ViewLayout: Sendable, Hashable {
     public let api: Int
