@@ -384,7 +384,7 @@
     "file": "Conformance/iOS/Apps/weather.swift",
     "steps": [
       {
-        "element": "\u00b0F"
+        "element": "°F"
       }
     ]
   },
@@ -540,5 +540,29 @@
   {
     "file": "Conformance/Rendered/Drawing/path-built-by-inout-helpers.swift",
     "steps": []
+  },
+  {
+    "file": "Conformance/Interactive/geometry-content-first-built-with-the-real-size.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "Conformance/Rendered/Geometry/geometry-readers-in-a-modifier-and-a-style.swift"
+  },
+  {
+    "file": "Conformance/Rendered/Charts/chart-background-and-overlay.swift"
+  },
+  {
+    "file": "Conformance/Rendered/Charts/chart-axis-marks-in-closures.swift"
+  },
+  {
+    "file": "Conformance/Rendered/titled-controls-through-labels.swift"
+  },
+  {
+    "file": "Conformance/Rendered/titled-form-rows-through-labels.swift"
+  },
+  {
+    "file": "Conformance/Rendered/host-resource-names.swift"
   }
 ]
