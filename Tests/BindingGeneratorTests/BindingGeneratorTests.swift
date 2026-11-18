@@ -1044,6 +1044,22 @@ extension ChartContent where Self : VectorizedChartContent {
     #expect(!bridge.contains("Font.custom("))
 }
 
+@Test func handWrittenBridgeTitlesMissTheHostBundle() throws {
+    let directory = repositoryRoot.appending(path: "Sources/EngineSwiftUI")
+    let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).filter { $0.pathExtension == "swift" }
+    let titledLiteral = try Regex(#"\b(Text|Button|Label|Toggle|TextField|SecureField|Section|Menu|Link|LabeledContent|GroupBox|DisclosureGroup)\("[^"]"#)
+    let resourceLiteral = try Regex(#"LocalizedStringResource\((stringLiteral:\s*)?""#)
+    var leaking: [String] = []
+    for file in files {
+        let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init)
+        for (number, line) in lines.enumerated() where line.contains(titledLiteral) || line.contains(resourceLiteral) {
+            leaking.append("\(file.lastPathComponent):\(number + 1): \(line.trimmingCharacters(in: .whitespaces))")
+        }
+    }
+    #expect(!files.isEmpty)
+    #expect(leaking.isEmpty, "literal titles looked up in the host bundle: \(leaking)")
+}
+
 @Test func aBundleParameterIsFilledWithTheProgramBundle() {
     var reader = InterfaceReader()
     reader.read(["""

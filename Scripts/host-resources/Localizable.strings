@@ -6,3 +6,4 @@
 "count %lld" = "HOST COUNT %lld IS LONGER";
 "greeting" = "A much longer translation that the host app ships for this key and wraps";
 "label %@" = "HOST LABEL %@ HOST";
+"Search" = "HOST SEARCH FIELD PROMPT";

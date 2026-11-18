@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 let hostResourceFixtures = ConformanceLayout.repositoryRoot.appending(path: "Scripts/host-resources")
-let hostResourcePrograms = ["names.swift", "controls.swift"]
+let hostResourcePrograms = ["names.swift", "controls.swift", "search.swift"]
 
 struct HostResourceBundle {
     let root: URL
