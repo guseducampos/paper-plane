@@ -141,6 +141,10 @@ A `dui check` of the unchanged drafts (`first-drafts/check-output-r24.txt`, `ios
 
 Round 25 added drawing: `CGPoint`, `CGSize` and `CGRect`, `Path` values, strokes with `StrokeStyle`, trims and custom `Shape` structs. A `dui check` of the unchanged drafts (`first-drafts/check-output-r25.txt`, `ios/first-drafts/check-output-r25.txt`) still accepts all 10 Mac drafts and all 10 iPhone drafts, with the same output as round 24. `Scripts/census.sh` passes 26 of 40 on macOS, up from 24, and 30 of 40 on iOS, up from 28: the flight pass now draws its dashed `Line: Shape`, and the sleep tracker's goal rule takes `lineStyle(StrokeStyle(lineWidth: 1, dash: [4]))`. The poll still stops at `GeometryReader`, which stays rejected.
 
+## Round 26
+
+Round 26 added functions and methods with one `inout` parameter and `GeometryReader` with `proxy.size` and `proxy.frame(in: .local)`. A `dui check` of the unchanged drafts (`first-drafts/check-output-r26.txt`, `ios/first-drafts/check-output-r26.txt`) still accepts all 10 Mac drafts and all 10 iPhone drafts, with the same output as round 25. `Scripts/census.sh` passes 27 of 40 on macOS, up from 26, and 31 of 40 on iOS, up from 30: the poll now sizes its result bars with `GeometryReader`. Five of the 13 macOS failures are iPhone programs whose iOS-only APIs are correct rejections on macOS (`navigationBarTitleDisplayMode`, `tabViewStyle(.page)`, `keyboardType`, `Color(.secondarySystemBackground)`, `presentationDetents`), so the engine accepts 27 of the 35 programs that compile for macOS with `swiftc`. The rest stop at `ScrollViewReader` (chat), `Timer` and `onReceive` (timer), an interpolated caught error that may be a `URLError` or `DecodingError`, whose Foundation text the engine cannot match and which no narrower form covers (quiz), adaptive grid columns (photo grid), `ColorPicker`, and the chart closures and modifiers `chartYAxis { }`, `chartXSelection(value:)` and `chartBackground`.
+
 ## Timings
 
 Release build on the test Mac, middle of `dui bench`'s runs. `check` is a cold `dui check` process, launch included; compile is parse, resolve and emit.

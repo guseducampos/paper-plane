@@ -634,7 +634,6 @@ public final class ProgramSession {
             wakeAtOnce(task)
             return
         }
-        let policy = networkAccess.policy
         if let refusal = admit(request) {
             networkRefused?(refusal)
             machine.completeRequest(request.id, with: .failure(refusedRequestCode))
