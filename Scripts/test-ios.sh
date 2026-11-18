@@ -187,6 +187,50 @@ show_sample_and_examples() {
     done
 }
 
+readonly HOST_RESOURCES="$REPO_ROOT/Scripts/host-resources"
+
+add_host_resources() {
+    mkdir -p "$APP/en.lproj"
+    cp "$HOST_RESOURCES/Localizable.strings" "$APP/en.lproj/Localizable.strings"
+    cp "$HOST_RESOURCES/Localizable.strings" "$APP/Localizable.strings"
+    cp "$HOST_RESOURCES/logo.png" "$APP/logo.png"
+    deadline 120 xcrun actool "$HOST_RESOURCES/Assets.xcassets" --compile "$APP" --platform iphonesimulator \
+        --minimum-deployment-target "$(minimum_ios)" --output-partial-info-plist "$RESULTS/assets.plist" >/dev/null
+    plutil -replace CFBundleDevelopmentRegion -string en "$APP/Info.plist"
+    codesign --force --sign - "$APP" >/dev/null 2>&1
+}
+
+host_resource_frames() {
+    local side=$1 file
+    for file in "$HOST_RESOURCES"/*.swift; do
+        engine_frames "${file#"$REPO_ROOT"/}" "[]" "$RESULTS/resources/$side/$(basename "$file" .swift)"
+    done
+}
+
+compare_host_resources() {
+    mkdir -p "$COMPARE_RESULTS"
+    override_status_bar
+    host_resource_frames bare
+    add_host_resources
+    install_host
+    host_resource_frames hosted
+    local file name bare hosted verdict
+    for file in "$HOST_RESOURCES"/*.swift; do
+        name=$(basename "$file" .swift)
+        bare="$RESULTS/resources/bare/$name"
+        hosted="$RESULTS/resources/hosted/$name"
+        if [ ! -s "$bare/0.png" ] || [ ! -s "$hosted/0.png" ]; then
+            note_failure "host resources, $name: no first frame; see $RESULTS/resources"
+        elif ! verdict=$("$DUI" compare-images "$bare/0.png" "$hosted/0.png" 0 2>&1); then
+            note_failure "host resources, $name: the host's resources changed the drawing: $verdict"
+        elif [ "$(sort "$bare/output.txt")" != "$(sort "$hosted/output.txt")" ]; then
+            note_failure "host resources, $name: the host's resources changed the output; see $RESULTS/resources"
+        else
+            echo "same with and without host resources: $name" | tee -a "$RESULTS/summary.txt"
+        fi
+    done
+}
+
 finish_slice() {
     cat "$RESULTS/summary.txt" 2>/dev/null || true
     echo "$failures failures"
@@ -221,6 +265,13 @@ case "${1:-all}" in
         run_benchmarks "$(container)"
         finish_slice
         ;;
+    resources)
+        prepare_results
+        deadline 900 swift build --package-path "$REPO_ROOT" -c release --product dui >&2
+        start_device
+        compare_host_resources
+        finish_slice
+        ;;
     compare)
         deadline 900 swift build --package-path "$REPO_ROOT" -c release --product dui >&2
         start_device
@@ -240,13 +291,14 @@ case "${1:-all}" in
         run_benchmarks "$data"
         compare_with_swiftc
         check_links_stay_in_the_program
+        compare_host_resources
         failures=$((failures + compare_failures))
         echo "$(grep -c '^ok ' "$RESULTS/summary.txt") programs drew a first frame on iOS with no failure"
         echo "$failures failures; details in $RESULTS/summary.txt"
         [ "$failures" = 0 ]
         ;;
     *)
-        echo "usage: $0 [all|accepted|sample|extreme|bench|compare]" >&2
+        echo "usage: $0 [all|accepted|sample|extreme|bench|resources|compare]" >&2
         exit 2
         ;;
 esac

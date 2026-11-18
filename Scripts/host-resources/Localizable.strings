@@ -1,0 +1,8 @@
+"%@" = "HOST %@ HOST";
+"**bold** greeting" = "HOST BOLD TRANSLATION";
+"Back" = "HOST BACK BUTTON";
+"Cancel" = "HOST CANCEL BUTTON";
+"OK" = "HOST OK BUTTON";
+"count %lld" = "HOST COUNT %lld IS LONGER";
+"greeting" = "A much longer translation that the host app ships for this key and wraps";
+"label %@" = "HOST LABEL %@ HOST";
