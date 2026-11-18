@@ -772,5 +772,44 @@
       1,
       0
     ]
+  },
+  {
+    "file": "Conformance/Rendered/generic-view-passing-built-content-as-its-own-type.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/generic-view-recreating-itself-with-its-own-content.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/generic-view-grouped-content-in-menus.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/generic-view-mixing-view-and-value-parameters.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-generic-view-list-of-identifiable-items.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-generic-views-with-initializers-optionals-and-nesting.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/mixed-generic-view-created-inside-an-overload-probe.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Interactive/mixed-generic-view-selector-with-binding-and-state.swift",
+    "steps": [
+      3,
+      5,
+      2,
+      0,
+      6,
+      3
+    ]
   }
 ]

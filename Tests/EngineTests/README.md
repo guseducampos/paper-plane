@@ -55,5 +55,7 @@ A new crash or hang found in the engine gets a test here. A wrong result gets a 
 - `CustomShapeTests.swift`: a custom shape draws once per value and rect and again when its value changes, one that runs too long draws nothing and records one failure without stopping the program, and one drawn while an action is paused leaves the action to finish as before.
 - `ContentUnavailableNestingTests.swift`: nesting counted through child views, view modifiers and custom styles.
 - `ListEditingTests.swift`: list edits, including stale edits that name removed or moved rows.
+- `RepresentationGuardTests.swift`: the compiler refuses a call whose argument lives in other registers than its parameter, including a closure whose parameters do, so a resolver mismatch cannot reach the VM.
+- `GenericTests.swift`: specialization limits for generic types, functions and mixed generic views, one specialization shared by every use of one data type, and mixed generic views nested 40 deep.
 
 `ImageLoadingTests.swift` loads images through `ProgramSession.loadImage` from the loopback server: a PNG decodes at its pixel size, images beyond the pixel caps, bytes that are not an image and error statuses load nothing, refused hosts and redirects are recorded without a request, and image loads count toward the requests per minute.
