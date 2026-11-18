@@ -3,6 +3,10 @@ import EngineIR
 import SwiftSyntax
 
 let maximumGenericFunctionSpecializations = 64
+private let standardLibraryFunctionNames: Set<String> = [
+    "print", "debugPrint", "dump", "abs", "min", "max", "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "pow", "exp", "log",
+    "zip", "stride", "swap", "repeatElement", "sequence", "type", "withAnimation", "withTransaction", "precondition", "assert",
+]
 private let allowedFunctionConstraints: Set<String> = ["Decodable", "Hashable", "Equatable", "Identifiable", "Sendable"]
 private let genericFunctionAlternative = "give each generic parameter no constraint or one of Decodable, Hashable, Equatable, Identifiable and Sendable, with no where clause"
 
@@ -75,6 +79,10 @@ extension Resolver {
             }
             table.genericMethods[template.name] = template
         } else if owner == nil {
+            if standardLibraryFunctionNames.contains(template.name) {
+                report(.unsupportedSyntax, at: at, item: "generic function \(template.name), named like a standard library function that Swift may choose instead", alternative: "give the generic function its own name")
+                return
+            }
             if globalFunctions[template.name] != nil || genericGlobalFunctions[template.name] != nil {
                 report(.unsupportedSyntax, at: at, item: "generic function \(template.name) beside another function of that name", alternative: "give the generic function its own name")
                 return
