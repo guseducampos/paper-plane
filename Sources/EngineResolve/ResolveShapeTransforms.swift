@@ -24,6 +24,15 @@ extension Resolver {
         return swiftUIShapeTypes[concreteType] != nil || concreteType == transformedShapeTypeName
     }
 
+    func isShapeReturningMethod(_ name: String, _ call: FunctionCallExprSyntax) -> Bool {
+        let labels = call.arguments.map { $0.label?.text }
+        switch name {
+        case "trim": return isOrderedSubset(labels, of: ["from", "to"])
+        case "stroke": return labels.isEmpty || labels == ["lineWidth"] || labels == ["style"]
+        default: return false
+        }
+    }
+
     func shapeTransform(_ name: String, receiver: Expr, call: FunctionCallExprSyntax, at: Int32) throws -> (expression: Expr, concreteType: String?)? {
         guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
         let arguments = Array(call.arguments)

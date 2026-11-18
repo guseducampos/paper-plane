@@ -402,6 +402,10 @@ extension Resolver {
 
     func isShapeExpression(_ syntax: ExprSyntax) -> Bool {
         if staticShapeName(syntax)?.call != nil { return true }
+        if let call = syntax.as(FunctionCallExprSyntax.self), let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+           let base = member.base, isShapeReturningMethod(member.declName.baseName.text, call) {
+            return isShapeExpression(base)
+        }
         guard let call = syntax.as(FunctionCallExprSyntax.self), let reference = call.calledExpression.as(DeclReferenceExprSyntax.self),
               reference.argumentNames == nil else {
             return false

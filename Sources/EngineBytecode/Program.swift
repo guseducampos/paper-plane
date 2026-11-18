@@ -161,7 +161,7 @@ public let maximumShapeSteps = 200_000
 public let strokeStyleDashArgument = 4
 public let maximumDashCount = 256
 public let maximumPathNumbers = 80_000
-public let maximumDrawnPathNumbers = 400_000
+public let maximumDrawnPathNumbers = 320_000
 public let customButtonStyleViewAPI = -55
 public let customStyleViewAPIs: Set<Int> = [customLabelStyleViewAPI, customButtonStyleViewAPI]
 
