@@ -943,7 +943,7 @@ extension Resolver {
             if isViewBuilder {
                 viewBuilderParameters.insert(ObjectIdentifier(variable))
             }
-            if parameter.type.is(FunctionTypeSyntax.self) {
+            if isNonEscapingFunctionType(parameter.type, resolved: type) {
                 nonEscapingParameters.insert(ObjectIdentifier(variable))
             }
             var defaultValue: Expr?

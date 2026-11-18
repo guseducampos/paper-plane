@@ -283,6 +283,8 @@ final class Resolver {
     var functionSpecializationKeys: [ObjectIdentifier: (GenericFunctionTemplate, String)] = [:]
     var rolledBackFunctions: Set<ObjectIdentifier> = []
     var escapingRowPositions: [Int32] = []
+    var escapingClosures: [FunctionDecl] = []
+    var nextClosureEscapes = false
     var isResolvingParameterType = false
     var lastRowIdentityKind = 0
     var enumIdentityKinds: [ObjectIdentifier: Int] = [:]
@@ -533,6 +535,10 @@ final class Resolver {
     }
 
     func recordUse(of variable: Variable) {
+        if !escapingClosures.isEmpty, nonEscapingParameters.contains(ObjectIdentifier(variable)),
+           let closure = escapingClosures.first(where: { !isDeclared(variable, inside: $0) }) {
+            report(.typeMismatch, at: closure.position, item: "escaping closure captures non-escaping parameter \(variable.name)", alternative: "mark the parameter @escaping, as in \(variable.name): @escaping () -> Void")
+        }
         if let rowPosition = escapingRowPositions.last, nonEscapingParameters.contains(ObjectIdentifier(variable)) {
             report(.typeMismatch, at: rowPosition, item: "non-escaping parameter \(variable.name) captured by ForEach's content, which escapes", alternative: "mark the parameter @escaping, as in \(variable.name): @escaping (Item) -> Row")
         }

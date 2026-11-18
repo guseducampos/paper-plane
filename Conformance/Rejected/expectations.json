@@ -8002,5 +8002,47 @@
     "code": "typeMismatch",
     "line": 9,
     "swiftcAccepts": false
+  },
+  {
+    "file": "generic-function-keeping-a-non-escaping-parameter.swift",
+    "code": "typeMismatch",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "non-escaping-parenthesized-parameter-stored.swift",
+    "code": "typeMismatch",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "non-escaping-parameter-captured-by-a-button-action.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "non-escaping-parameter-captured-by-a-task.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "non-escaping-parameter-captured-by-on-appear.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "non-escaping-parameter-captured-by-an-escaping-argument.swift",
+    "code": "typeMismatch",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-recreating-itself-with-modified-content.swift",
+    "code": "typeMismatch",
+    "line": 9,
+    "swiftcAccepts": false
   }
 ]

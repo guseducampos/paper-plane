@@ -778,7 +778,7 @@ extension Resolver {
                     continue
                 }
                 let erased = try erasedArgument(argument.value, type: type, isBuilder: viewBuilderParameters.contains(ObjectIdentifier(parameter.variable)), callee: isDelegating ? nil : function)
-                let value = try erased ?? coerce(try expression(argument.value, expected: type), to: type, syntax: argument.value)
+                let value = try erased ?? coerce(try escapes(parameter) ? escapingArgument(argument.value, expected: type) : expression(argument.value, expected: type), to: type, syntax: argument.value)
                 if !nonEscapingParameters.contains(ObjectIdentifier(parameter.variable)) {
                     try rejectEscapingNonEscapingParameter(value, at: argument.position, into: "an escaping parameter of \(function.name)")
                 }
@@ -803,6 +803,8 @@ extension Resolver {
     }
 
     func closure(_ node: ClosureExprSyntax, expected: TypeRef?) throws -> Expr {
+        let isEscaping = nextClosureEscapes
+        nextClosureEscapes = false
         let at = position(of: node)
         let function = FunctionDecl(name: "closure", position: at)
         function.parent = currentFunction
@@ -844,9 +846,11 @@ extension Resolver {
             function.result = expectedResult ?? solver.fresh()
         }
 
+        if isEscaping { escapingClosures.append(function) }
         withClosureContext(function, scope: closureScope) {
             function.body = closureBody(node, function: function)
         }
+        if isEscaping { escapingClosures.removeLast() }
         if let inoutValue {
             finishInoutClosure(function, value: inoutValue, at: at)
         }

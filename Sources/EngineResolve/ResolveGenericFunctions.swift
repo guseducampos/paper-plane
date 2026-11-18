@@ -260,7 +260,10 @@ extension Resolver {
                 values.append(erased)
                 continue
             }
-            let value = try resolved[index] ?? expression(argument.value, expected: type)
+            let value = try resolved[index] ?? (escapes(parameter) ? escapingArgument(argument.value, expected: type) : expression(argument.value, expected: type))
+            if !nonEscapingParameters.contains(ObjectIdentifier(parameter.variable)) {
+                try rejectEscapingNonEscapingParameter(value, at: argument.position, into: "an escaping parameter of \(template.name)")
+            }
             values.append(try coerce(value, to: type, syntax: argument.value))
         }
         try checkErasedInference(function, at: at)

@@ -39,7 +39,7 @@ extension Resolver {
         let value = try expression(observed.syntax)
         let takesValues = try changeActionTakesValues(actionArgument.syntax)
         let actionType = TypeRef.function(parameters: takesValues ? [value.type, value.type] : [], result: .void)
-        let action = try coerce(try expression(actionArgument.syntax, expected: actionType), to: actionType, syntax: actionArgument.syntax)
+        let action = try coerce(try escapingArgument(actionArgument.syntax, expected: actionType), to: actionType, syntax: actionArgument.syntax)
         if case .variable(let variable) = action.kind, nonEscapingParameters.contains(ObjectIdentifier(variable)) {
             throw failure(.typeMismatch, at: position(of: actionArgument.syntax), item: "non-escaping parameter \(variable.name) passed to onChange, which keeps it", alternative: "mark the parameter @escaping")
         }
@@ -299,6 +299,48 @@ extension Resolver {
 }
 
 extension Resolver {
+    func isDeclared(_ variable: Variable, inside closure: FunctionDecl) -> Bool {
+        var function: FunctionDecl? = variable.owner
+        while let current = function {
+            if current === closure { return true }
+            function = current.parent
+        }
+        return false
+    }
+
+    func escapingArgument(_ syntax: ExprSyntax, expected: TypeRef?) throws -> Expr {
+        nextClosureEscapes = syntax.is(ClosureExprSyntax.self)
+        defer { nextClosureEscapes = false }
+        return try expression(syntax, expected: expected)
+    }
+
+    func escapingClosure(_ node: ClosureExprSyntax, expected: TypeRef?) throws -> Expr {
+        nextClosureEscapes = true
+        defer { nextClosureEscapes = false }
+        return try closure(node, expected: expected)
+    }
+
+    func escapes(_ parameter: Parameter) -> Bool {
+        guard case .function = solver.shallow(parameter.variable.type) else { return false }
+        return !nonEscapingParameters.contains(ObjectIdentifier(parameter.variable))
+    }
+
+    func isNonEscapingFunctionType(_ syntax: TypeSyntax, resolved type: TypeRef) -> Bool {
+        guard case .function = solver.shallow(type) else { return false }
+        return !hasEscapingAttribute(syntax)
+    }
+
+    private func hasEscapingAttribute(_ syntax: TypeSyntax) -> Bool {
+        if let attributed = syntax.as(AttributedTypeSyntax.self) {
+            let written = attributed.attributes.contains { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "escaping" }
+            return written || hasEscapingAttribute(attributed.baseType)
+        }
+        if let tuple = syntax.as(TupleTypeSyntax.self), tuple.elements.count == 1, let element = tuple.elements.first, element.firstName == nil {
+            return hasEscapingAttribute(element.type)
+        }
+        return false
+    }
+
     func rejectEscapingNonEscapingParameter(_ value: Expr, at: Int32, into destination: String) throws {
         guard case .variable(let variable) = value.kind, nonEscapingParameters.contains(ObjectIdentifier(variable)) else { return }
         throw failure(.typeMismatch, at: at, item: "non-escaping parameter \(variable.name) kept in \(destination)", alternative: "mark the parameter @escaping, as in \(variable.name): @escaping () -> Void")

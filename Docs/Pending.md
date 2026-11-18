@@ -210,6 +210,7 @@ The engine builds for the iOS simulator and runs programs in `DUIHost` (round 14
 
 ## Invalid Swift still accepted
 
+- A non-escaping closure parameter captured by a closure that a SwiftUI API keeps, other than view actions, `onChange`, `.task`, `.refreshable` and `Task { }`, is accepted, because the engine treats a closure as escaping only where it knows the parameter escapes. A `typealias` of a function type is rejected as a declaration, so its escaping rules are not reached.
 - An initializer reference `swiftc` finds ambiguous, such as `["a"].map(String.init)`, is accepted, because the engine resolves it as a closure over its argument.
 
 - A `static func` of a `View` struct called from nonisolated code, which Swift rejects because the struct is main-actor isolated.

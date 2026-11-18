@@ -204,7 +204,7 @@ extension Resolver {
         }
         usesTasks = true
         pendingClosureEffects = ClosureEffects(isAsync: true, isThrowing: true)
-        let body = try closure(closureSyntax, expected: .function(parameters: [], result: .void))
+        let body = try escapingClosure(closureSyntax, expected: .function(parameters: [], result: .void))
         let identifier = library(.startTask, [body], .int, at: at)
         return Expr(.structInit(taskHandle, [identifier]), type: .structure(taskHandle), position: at)
     }
@@ -303,7 +303,7 @@ extension Resolver {
         usesTasks = true
         let key = try identity.map { try taskKey($0, at: at) }
         pendingClosureEffects = ClosureEffects(isAsync: true, isThrowing: false)
-        let action = try closure(closureSyntax, expected: .function(parameters: [], result: .void))
+        let action = try escapingClosure(closureSyntax, expected: .function(parameters: [], result: .void))
         return Expr(.view(api: taskModifierAPI, arguments: [receiver, action, key]), type: .view, position: at)
     }
 
@@ -320,7 +320,7 @@ extension Resolver {
         }
         usesTasks = true
         pendingClosureEffects = ClosureEffects(isAsync: true, isThrowing: false)
-        let action = try closure(closureSyntax, expected: .function(parameters: [], result: .void))
+        let action = try escapingClosure(closureSyntax, expected: .function(parameters: [], result: .void))
         return Expr(.view(api: refreshableAPI, arguments: [receiver, action]), type: .view, position: at)
     }
 

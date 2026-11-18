@@ -260,8 +260,14 @@ extension Resolver {
             if let content, isEmptyViewSyntax(content) { return }
             throw failure(.typeMismatch, at: at, item: "a view other than EmptyView() where \(thunk.name) is EmptyView", alternative: "pass EmptyView(), as in { EmptyView() }")
         case .fixed:
+            if let content, isOwnContent(content, of: thunk) { return }
             throw failure(.typeMismatch, at: at, item: "a concrete view where the generic view's own \(thunk.name) is expected", alternative: ownContentAlternative)
         }
+    }
+
+    private func isOwnContent(_ syntax: ExprSyntax, of thunk: StructDecl) -> Bool {
+        guard let type = erasedReferenceType(syntax) ?? builtContentType(syntax), let form = erasedForm(type) else { return false }
+        return form.thunk === thunk && form.parameters == nil
     }
 
     private func isEmptyViewSyntax(_ syntax: ExprSyntax) -> Bool {
