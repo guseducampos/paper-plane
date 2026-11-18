@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct ContentView: View {
+    @State private var taps = 0
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -12,7 +14,8 @@ struct ContentView: View {
                 }
             }
             .frame(height: 100)
-            Button("Row 5") {
+            Button("Row 5, tapped \(taps)") {
+                taps += 1
                 proxy.scrollTo(5, anchor: .top)
             }
         }

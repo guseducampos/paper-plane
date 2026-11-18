@@ -1519,5 +1519,45 @@
       0,
       1
     ]
+  },
+  {
+    "file": "scroll-to-a-row-of-a-constant-range.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "scroll-to-an-enum-id-beside-range-rows.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "scroll-to-an-enum-id-beside-int-row-ids.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "scroll-to-an-id-type-no-view-uses.swift",
+    "steps": [
+      0,
+      1,
+      0
+    ]
+  },
+  {
+    "file": "scroll-to-int-ids-beside-a-constant-range-elsewhere.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "scroll-to-enum-ids-of-two-types-with-the-same-case-index.swift",
+    "steps": [
+      0,
+      1,
+      0
+    ]
   }
 ]

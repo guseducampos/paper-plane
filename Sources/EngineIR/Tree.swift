@@ -152,7 +152,7 @@ public indirect enum ExprKind {
     case stateSlot(index: Int, defaultValue: Expr)
     case viewScope(site: Int, Expr)
     case keyedViewScope(key: Expr, Expr)
-    case forEachViews(element: Variable, source: ForEachSource, id: Expr, body: [Expr])
+    case forEachViews(element: Variable, source: ForEachSource, id: Expr, idKind: Int, body: [Expr])
     case viewStatements([Stmt], result: Variable)
     case checkedCall(Expr, failed: Expr)
     case optionalTry(Expr, recover: Stmt)

@@ -263,6 +263,7 @@ extension Resolver {
                 element: row,
                 source: .range(lower: integer(0, at), upper: Expr(.builtin(.arrayCount, [read(collected, at)]), type: .int, position: at), inclusive: false),
                 id: Expr(.subscriptGet(read(collectedSerials, at), read(row, at)), type: .int, position: at),
+                idKind: engineRowIdentity,
                 body: [Expr(.subscriptGet(read(collected, at), read(row, at)), type: .view, position: at)]
             ),
             type: .view,

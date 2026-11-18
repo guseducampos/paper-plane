@@ -41,7 +41,7 @@ extension Resolver {
             )
         }
         let rows = try viewExpression(receiverSyntax).expression
-        guard case .forEachViews(let element, let source, let id, let body) = rows.kind else {
+        guard case .forEachViews(let element, let source, let id, let idKind, let body) = rows.kind else {
             throw failure(.unsupportedMember, at: at, item: "\(member.declName.baseName.text) on this ForEach", alternative: onDeleteAlternative)
         }
         var closures = EditingClosures()
@@ -59,7 +59,7 @@ extension Resolver {
                 closures.move = try editingAction(request.call, label: "perform", parameters: [indexSetType, .int], alternative: onMoveAlternative, at: requestAt)
             }
         }
-        return editableRows(element: element, source: source, id: id, body: body, closures: closures, at: at)
+        return editableRows(element: element, source: source, id: id, idKind: idKind, body: body, closures: closures, at: at)
     }
 
     private func isForEachCall(_ syntax: ExprSyntax) -> Bool {
@@ -99,7 +99,7 @@ extension Resolver {
         main.body = [.declare(listEditingPendingOffsets, Expr(.arrayLiteral([]), type: .array(.int), position: 0))] + main.body
     }
 
-    private func editableRows(element: Variable, source: ForEachSource, id: Expr, body: [Expr], closures: EditingClosures, at: Int32) -> Expr {
+    private func editableRows(element: Variable, source: ForEachSource, id: Expr, idKind: Int, body: [Expr], closures: EditingClosures, at: Int32) -> Expr {
         let pending = listEditingPending
         var statements: [Stmt] = []
         let local = { (type: TypeRef, mutable: Bool) in Variable(name: "", isMutable: mutable, type: type, owner: self.currentFunction) }
@@ -122,7 +122,7 @@ extension Resolver {
             let span = Expr(.arithmetic(.subtract, read(high), read(low)), type: .int, position: at)
             count = inclusive ? Expr(.arithmetic(.add, span, integer(1)), type: .int, position: at) : span
         }
-        let rows = Expr(.forEachViews(element: element, source: heldSource, id: id, body: body), type: .view, position: at)
+        let rows = Expr(.forEachViews(element: element, source: heldSource, id: id, idKind: idKind, body: body), type: .view, position: at)
         let nextOffset = local(.int, true)
         statements.append(.declare(nextOffset, integer(0)))
         let rowMark = markNode(pending: pending, at: at) { offset in
@@ -131,7 +131,7 @@ extension Resolver {
                 .compoundAssign(.add, target: read(nextOffset), value: integer(1), position: at),
             ]
         }
-        let rowMarks = Expr(.forEachViews(element: element, source: heldSource, id: id, body: [rowMark]), type: .view, position: at)
+        let rowMarks = Expr(.forEachViews(element: element, source: heldSource, id: id, idKind: engineRowIdentity, body: [rowMark]), type: .view, position: at)
         let endMark = markNode(pending: pending, at: at) { offset in [.declare(offset, count)] }
         let marks = Expr(.arrayLiteral([rowMarks, endMark]), type: .array(.view), position: at)
         let pendingCount = { Expr(.builtin(.arrayCount, [read(pending)]), type: .int, position: at) }

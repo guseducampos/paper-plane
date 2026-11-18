@@ -62,6 +62,6 @@ extension Resolver {
         let element = Variable(name: "", isMutable: false, type: value.type, owner: currentFunction)
         let source = ForEachSource.array(Expr(.arrayLiteral([value]), type: .array(value.type), position: at))
         let key = try rowKey(Expr(.variable(element), type: value.type, position: at), owner: "id", at: at)
-        return Expr(.forEachViews(element: element, source: source, id: key, body: [receiver]), type: .view, position: at)
+        return Expr(.forEachViews(element: element, source: source, id: key, idKind: identityKindCode(of: value.type), body: [receiver]), type: .view, position: at)
     }
 }

@@ -313,7 +313,7 @@ struct NativePresentationRoot: View {
         var layers: [Int: ViewNode] = [:]
         for rows in node.views(1) {
             for row in rows.views(0) {
-                guard case .number(let key) = row.elementID, let layer = row.views(1).first else { continue }
+                guard case .number(let key, _) = row.elementID, let layer = row.views(1).first else { continue }
                 layers[key] = layer
             }
         }

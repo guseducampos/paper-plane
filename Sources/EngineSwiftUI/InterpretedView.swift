@@ -1083,15 +1083,16 @@ extension ViewNode {
 }
 
 enum ElementID: Hashable {
-    case number(Int)
-    case text(String)
+    case number(Int, kind: Int)
+    case text(String, kind: Int)
     case missing
 }
 
 extension ViewNode {
     var elementID: ElementID {
-        if let number = int(0) { return .number(number) }
-        if let text = string(0) { return .text(text) }
+        let kind = int(2) ?? 0
+        if let number = int(0) { return .number(number, kind: kind) }
+        if let text = string(0) { return .text(text, kind: kind) }
         return .missing
     }
 }

@@ -101,6 +101,7 @@ extension Resolver {
                 element: row,
                 source: .range(lower: selectionInteger(0, at), upper: count, inclusive: false),
                 id: Expr(.subscriptGet(keys, Expr(.variable(row), type: .int, position: at)), type: .int, position: at),
+                idKind: engineRowIdentity,
                 body: [Expr(.subscriptGet(layers, Expr(.variable(row), type: .int, position: at)), type: .view, position: at)]
             ),
             type: .view,
@@ -661,7 +662,7 @@ extension Resolver {
                 let row = selectionLocal(.int)
                 let views = try viewBuilderChildren(closure.statements)
                 let keyed = Expr(
-                    .forEachViews(element: row, source: .range(lower: selectionInteger(0, at), upper: selectionInteger(1, at), inclusive: false), id: id, body: views),
+                    .forEachViews(element: row, source: .range(lower: selectionInteger(0, at), upper: selectionInteger(1, at), inclusive: false), id: id, idKind: engineRowIdentity, body: views),
                     type: .view,
                     position: at
                 )

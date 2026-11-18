@@ -7596,18 +7596,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "scroll-to-an-enum-id-beside-int-row-ids.swift",
-    "code": "unsupportedType",
-    "line": 14,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "scroll-to-an-id-type-no-view-uses.swift",
-    "code": "unsupportedType",
-    "line": 9,
-    "swiftcAccepts": true
-  },
-  {
     "file": "scroll-to-while-the-body-runs.swift",
     "code": "unsupportedSyntax",
     "line": 6,
@@ -7665,18 +7653,6 @@
     "file": "scroll-to-in-a-for-each-closure-during-the-body.swift",
     "code": "unsupportedSyntax",
     "line": 7,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "scroll-to-an-enum-id-beside-range-rows.swift",
-    "code": "unsupportedType",
-    "line": 14,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "scroll-to-a-row-of-a-constant-range.swift",
-    "code": "unsupportedType",
-    "line": 16,
     "swiftcAccepts": true
   },
   {
@@ -7842,6 +7818,12 @@
     "swiftcAccepts": true
   },
   {
+    "file": "generic-view-stores-a-non-escaping-closure.swift",
+    "code": "typeMismatch",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
     "file": "generic-view-type-annotation-with-type-arguments.swift",
     "code": "unsupportedType",
     "line": 10,
@@ -7947,12 +7929,6 @@
     "file": "generic-view-unmatched-labelled-trailing-closure.swift",
     "code": "wrongArguments",
     "line": 12,
-    "swiftcAccepts": false
-  },
-  {
-    "file": "generic-view-stores-a-non-escaping-closure.swift",
-    "code": "typeMismatch",
-    "line": 7,
     "swiftcAccepts": false
   },
   {

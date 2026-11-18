@@ -3,6 +3,10 @@ import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
 
+let unscrollableRowIdentity = 0
+let engineRowIdentity = 7
+private let firstEnumIdentityKind = 8
+
 private let rootViewName = "ContentView"
 let focusStateWrapper = "FocusState"
 
@@ -106,10 +110,25 @@ extension Resolver {
 
     func rowKey(_ id: Expr, owner: String, at: Int32) throws -> Expr {
         let key = try untrackedRowKey(id, owner: owner, at: at)
-        if owner != scrollTargetOwner {
-            viewIdentityTypes.append((id.type, solver.shallow(key.type) == .string))
-        }
+        lastRowIdentityKind = identityKindCode(of: id.type)
         return key
+    }
+
+    func identityKindCode(of type: TypeRef) -> Int {
+        switch solver.shallow(type) {
+        case .int: return 1
+        case .string: return 2
+        case .uuid: return 3
+        case .date: return 4
+        case .array(let element): return solver.shallow(element) == .string ? 6 : 5
+        case .enumeration(let enumeration):
+            let identity = ObjectIdentifier(enumeration)
+            if let known = enumIdentityKinds[identity] { return known }
+            let code = firstEnumIdentityKind + enumIdentityKinds.count
+            enumIdentityKinds[identity] = code
+            return code
+        default: return engineRowIdentity
+        }
     }
 
     private func untrackedRowKey(_ id: Expr, owner: String, at: Int32) throws -> Expr {

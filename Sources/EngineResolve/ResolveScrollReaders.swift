@@ -20,6 +20,7 @@ private enum ScrollRequestSlot: Int, CaseIterable {
     case textKey
     case isText
     case anchor
+    case identityKind
 }
 
 final class ScrollReaderTypes {
@@ -33,6 +34,7 @@ final class ScrollReaderTypes {
             StructField(name: "$textKey", isMutable: false, type: .stateBox(.string), hasDefault: false),
             StructField(name: "$isText", isMutable: false, type: .stateBox(.bool), hasDefault: false),
             StructField(name: "$anchor", isMutable: false, type: .stateBox(.int), hasDefault: false),
+            StructField(name: "$identityKind", isMutable: false, type: .stateBox(.int), hasDefault: false),
         ]
         for field in proxy.fields {
             field.isStateBox = true
@@ -90,7 +92,7 @@ extension Resolver {
 
     private func scrollSlotDefault(_ slot: ScrollRequestSlot, at: Int32) -> (defaultValue: Expr, type: TypeRef) {
         switch slot {
-        case .sequence, .numberKey: (Expr(.integerLiteral(0, 0), type: .int, position: at), .int)
+        case .sequence, .numberKey, .identityKind: (Expr(.integerLiteral(0, 0), type: .int, position: at), .int)
         case .anchor: (Expr(.integerLiteral(-1, -1), type: .int, position: at), .int)
         case .textKey: (Expr(.stringLiteral(""), type: .string, position: at), .string)
         case .isText: (Expr(.boolLiteral(false), type: .bool, position: at), .bool)
@@ -143,7 +145,7 @@ extension Resolver {
         let key = try rowKey(id, owner: scrollTargetOwner, at: position(of: callArguments.items[0].value))
         let anchor = try callArguments.items.count == 2 ? scrollAnchorIndex(callArguments.items[1].value) : -1
         let isText = solver.shallow(key.type) == .string
-        scrollTargetTypes.append((id.type, isText, position(of: callArguments.items[0].value)))
+        let identityKind = identityKindCode(of: id.type)
         let field = { (slot: ScrollRequestSlot, type: TypeRef) in
             Expr(.bindingValue(Expr(.field(base, slot.rawValue), type: .stateBox(type), position: at)), type: type, position: at)
         }
@@ -154,6 +156,7 @@ extension Resolver {
             .assign(target: field(isText ? .textKey : .numberKey, isText ? .string : .int), value: key, position: at),
             .assign(target: field(.isText, .bool), value: Expr(.boolLiteral(isText), type: .bool, position: at), position: at),
             .assign(target: field(.anchor, .int), value: locals.integer(anchor), position: at),
+            .assign(target: field(.identityKind, .int), value: locals.integer(identityKind), position: at),
         ]
         statements.append(.assign(target: sequence, value: Expr(.arithmetic(.add, sequence, locals.integer(1)), type: .int, position: at), position: at))
         return locals.value(statements, result: done)
@@ -201,38 +204,5 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: position(of: syntax), item: "scrollTo anchor \(text(of: syntax))", alternative: scrollToAlternative)
         }
         return index
-    }
-
-    func finishScrollTargets() {
-        for target in scrollTargetTypes {
-            let type = solver.shallow(target.type)
-            if hasConstantRangeRows, !target.isText {
-                report(
-                    .unsupportedType,
-                    at: target.position,
-                    item: "scrollTo id of type \(solver.describe(type)) in a program with a ForEach over a constant range, whose rows have no id to scroll to",
-                    alternative: "write ForEach(0..<count, id: \\.self) for rows the program scrolls to, or scroll to String ids"
-                )
-                continue
-            }
-            let sameKind = viewIdentityTypes.filter { $0.isText == target.isText }.map { solver.shallow($0.type) }
-            guard sameKind.contains(type) else {
-                report(
-                    .unsupportedType,
-                    at: target.position,
-                    item: "scrollTo id of type \(solver.describe(type)), which no view in the program uses as its id",
-                    alternative: "scroll to an id of the type a ForEach or .id(_:) gives its views"
-                )
-                continue
-            }
-            if let other = sameKind.first(where: { $0 != type }) {
-                report(
-                    .unsupportedType,
-                    at: target.position,
-                    item: "scrollTo id of type \(solver.describe(type)) in a program whose views also use ids of type \(solver.describe(other))",
-                    alternative: "give every view the program scrolls to an id of one type"
-                )
-            }
-        }
     }
 }

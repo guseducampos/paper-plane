@@ -281,9 +281,8 @@ final class Resolver {
     var isResolvingDelegatingInitializer = false
     var viewThunkFunctions: Set<ObjectIdentifier> = []
     var isResolvingParameterType = false
-    var viewIdentityTypes: [(type: TypeRef, isText: Bool)] = []
-    var scrollTargetTypes: [(type: TypeRef, isText: Bool, position: Int32)] = []
-    var hasConstantRangeRows = false
+    var lastRowIdentityKind = 0
+    var enumIdentityKinds: [ObjectIdentifier: Int] = [:]
     var pathStructure: StructDecl?
     var shapeStructs: [ObjectIdentifier: Int32] = [:]
     var foundationJSON: FoundationJSONTypes?
@@ -388,7 +387,6 @@ final class Resolver {
         rejectBindingsUsedAsValues(in: allFunctions)
         rejectUnobservedGlobalsReachableFromViews(rootViewExists: rootView != nil)
         finishInoutFunctions()
-        finishScrollTargets()
         return ResolvedProgram(main: main, functions: allFunctions + (geometryTypes?.functions ?? []), typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, taskInvoker: taskInvoker, shapeInvoker: shapeInvoker, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]), costlyViewAPIs: Set(swiftUIAPIsByName["Form.init"]?.map(\.id) ?? []), formRowGroupAPIs: formRowGroupAPIs, unavailableViewAPIs: platform == .macOS ? Set(swiftUIAPIsByName["ContentUnavailableView.init"]?.map(\.id) ?? []) : [])
     }
 

@@ -392,23 +392,25 @@ extension Resolver {
             }
             let id: Expr
             var taggedID: Expr?
+            var idKind = unscrollableRowIdentity
             let elementValue = { Expr(.variable(element), type: element.type, position: at) }
             if let idArgument {
                 id = try forEachID(idArgument.expression, element: elementValue(), name: name, at: at)
+                idKind = lastRowIdentityKind
                 taggedID = usesSelection ? try forEachIDValue(idArgument.expression, element: elementValue(), name: name, at: at) : nil
             } else if isConstantRange {
                 id = Expr(.variable(element), type: .int, position: at)
-                hasConstantRangeRows = true
                 taggedID = offsetInRange(elementValue(), source: source, at: at)
             } else if let identifiable = try identifiableID(of: elementValue(), at: at) {
                 id = identifiable
+                idKind = lastRowIdentityKind
                 taggedID = usesSelection ? try identifiableValue(of: elementValue(), at: at) : nil
             } else {
                 throw failure(.unsupportedSyntax, at: at, item: "\(name) without id:", alternative: missingIDAlternative(elementType, name: name))
             }
             let body = try viewBuilderChildren(content.statements)
             let rows = taggedID.map { implicitlyTagged(body, id: $0, at: at) } ?? body
-            return Expr(.forEachViews(element: element, source: source, id: id, body: rows), type: .view, position: at)
+            return Expr(.forEachViews(element: element, source: source, id: id, idKind: idKind, body: rows), type: .view, position: at)
         }
     }
 
@@ -559,10 +561,11 @@ extension Resolver {
             } else {
                 throw failure(.unsupportedSyntax, at: at, item: "\(name) without id:", alternative: missingIDAlternative(elementType, name: name))
             }
+            let idKind = lastRowIdentityKind
             let body = try viewBuilderChildren(content.statements)
             let rows = taggedID.map { implicitlyTagged(body, id: $0, at: at) } ?? body
             let source = ForEachSource.range(lower: zero, upper: count, inclusive: false)
-            return Expr(.forEachViews(element: index, source: source, id: id, body: rows), type: .view, position: at)
+            return Expr(.forEachViews(element: index, source: source, id: id, idKind: idKind, body: rows), type: .view, position: at)
         }
     }
 

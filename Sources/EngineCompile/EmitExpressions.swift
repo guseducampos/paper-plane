@@ -208,8 +208,8 @@ extension FunctionEmitter {
             emitOp(.viewExit)
         case .keyedViewScope(let key, let inner):
             emitKeyedViewScope(key, inner, into: target)
-        case .forEachViews(let element, let source, let id, let body):
-            emitForEachViews(element, source, id: id, body: body, into: target.ref)
+        case .forEachViews(let element, let source, let id, let idKind, let body):
+            emitForEachViews(element, source, id: id, idKind: idKind, body: body, into: target.ref)
         case .viewStatements(let body, let result):
             bind(result, to: target)
             emitBlock(body)
@@ -492,19 +492,20 @@ extension FunctionEmitter {
         emitOp(.extended, module.descriptor(for: value.type))
     }
 
-    private func emitForEachViews(_ element: Variable, _ source: ForEachSource, id: Expr, body: [Expr], into target: Int) {
+    private func emitForEachViews(_ element: Variable, _ source: ForEachSource, id: Expr, idKind: Int, body: [Expr], into target: Int) {
         let rawMark = rawTop
         let refMark = refTop
         let rows = allocate(.refSlot).ref
         emitOp(.newArray, rows, 0, 1)
         let isText = resolved(id.type) == .string
-        let rowKinds: [ViewArgumentKind?] = [isText ? .string : .int, .views]
+        let rowKinds: [ViewArgumentKind?] = [isText ? .string : .int, .views, .int]
         let rowLayout = module.viewLayout(api: forEachElementAPI, arguments: rowKinds)
         emitForEachLoop(element, source) {
             let rowRawMark = rawTop
             let rowRefMark = refTop
-            let base = allocate(isText ? Layout(raw: 0, ref: 2) : Layout(raw: 1, ref: 1))
+            let base = allocate(isText ? Layout(raw: 1, ref: 2) : Layout(raw: 2, ref: 1))
             emit(id, into: base)
+            emitWide(.loadInt, isText ? base.raw : base.raw + 1, idKind)
             emitOp(.viewEnterKey, isText ? base.ref : base.raw, isText ? 1 : 0)
             emitRowViews(body, into: isText ? base.ref + 1 : base.ref)
             emitOp(.viewExit)
