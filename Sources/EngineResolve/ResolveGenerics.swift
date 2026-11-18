@@ -276,6 +276,7 @@ extension Resolver {
         allStructs.append(structure)
         archetypes.insert(identity)
         archetypeKeys[identity] = "\(name)#\(archetypeKeys.count)"
+        archetypeConstraints[identity] = constraint
         members[identity] = NominalMembers()
         switch constraint {
         case "Equatable":

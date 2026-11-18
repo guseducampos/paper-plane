@@ -152,6 +152,7 @@ final class Resolver {
     var genericFunctionSpecializationCount = 0
     var archetypes: Set<ObjectIdentifier> = []
     var archetypeKeys: [ObjectIdentifier: String] = [:]
+    var archetypeConstraints: [ObjectIdentifier: String] = [:]
     var specializationKeys: [ObjectIdentifier: String] = [:]
     var genericSendableArguments: [(TypeRef, String, Int32)] = []
     var acceptsNewSpecializations = false
@@ -575,6 +576,8 @@ final class Resolver {
             return isSendable(wrapped, visited: &visited)
         case .function:
             return false
+        case .structure(let structure) where archetypes.contains(ObjectIdentifier(structure)):
+            return archetypeConstraints[ObjectIdentifier(structure)] == "Sendable"
         case .structure(let structure) where structure.isClass:
             return structure.isMainActor
         case .structure(let structure):

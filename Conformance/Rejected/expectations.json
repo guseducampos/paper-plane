@@ -7186,5 +7186,11 @@
     "code": "unsupportedMember",
     "line": 4,
     "swiftcAccepts": true
+  },
+  {
+    "file": "generic-placeholder-passed-to-a-sendable-parameter.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
   }
 ]
