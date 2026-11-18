@@ -288,8 +288,9 @@ public final class ProgramModel: ObservableObject {
     private var isShapeFailureNoticeScheduled = false
     private var geometryReports: [Int: ViewArgument] = [:]
     private var isGeometryFlushScheduled = false
-    private var geometryRebuildTimes: [ContinuousClock.Instant] = []
-    var geometryClock: () -> ContinuousClock.Instant = { ContinuousClock.now }
+    private var recentGeometryReports: [[Int: ViewArgument]] = []
+    private var repeatedGeometryReports = 0
+    private var isFlushingGeometry = false
     var drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? {
         guard hostDrawShape != nil else { return nil }
         return { [weak self] action, fingerprint, rect in
@@ -360,21 +361,31 @@ public final class ProgramModel: ObservableObject {
         isGeometryFlushScheduled = false
         let reports = geometryReports
         geometryReports = [:]
-        guard !reports.isEmpty, bridgeFailure == nil, admitsGeometryRebuild() else { return }
+        guard !reports.isEmpty, bridgeFailure == nil, admitsGeometryRebuild(reports) else { return }
+        isFlushingGeometry = true
+        defer { isFlushingGeometry = false }
         for (binding, value) in reports.sorted(by: { $0.key < $1.key }) {
             write(binding, value)
         }
     }
 
-    private func admitsGeometryRebuild() -> Bool {
-        let now = geometryClock()
-        geometryRebuildTimes.removeAll { now - $0 >= .seconds(1) }
-        geometryRebuildTimes.append(now)
-        guard geometryRebuildTimes.count <= maximumGeometryUpdatesPerSecond else {
+    private func admitsGeometryRebuild(_ reports: [Int: ViewArgument]) -> Bool {
+        repeatedGeometryReports = recentGeometryReports.contains(reports) ? repeatedGeometryReports + 1 : 0
+        recentGeometryReports.append(reports)
+        if recentGeometryReports.count > geometryReportHistory {
+            recentGeometryReports.removeFirst()
+        }
+        guard repeatedGeometryReports < maximumRepeatedGeometryReports else {
             stop(with: ProgramFailure(reason: .geometryDidNotSettle, line: 0, column: 0, message: TrapReason.geometryDidNotSettle.message))
             return false
         }
         return true
+    }
+
+    private func forgetGeometryHistory() {
+        guard !isFlushingGeometry, !recentGeometryReports.isEmpty else { return }
+        recentGeometryReports = []
+        repeatedGeometryReports = 0
     }
 
     private func noticeFailureAfterDrawing() {
@@ -448,6 +459,7 @@ public final class ProgramModel: ObservableObject {
     }
 
     public func deliver(_ event: ProgramEvent) {
+        forgetGeometryHistory()
         enqueue(event)
     }
 
@@ -461,6 +473,7 @@ public final class ProgramModel: ObservableObject {
 
     public func perform(_ action: Int) {
         guard bridgeFailure == nil else { return }
+        forgetGeometryHistory()
         pendingEvents.append(.action(action))
         isIdle = false
         guard !isDraining else { return }
@@ -469,6 +482,7 @@ public final class ProgramModel: ObservableObject {
 
     public func perform(contentsOf actions: [Int]) {
         guard !actions.isEmpty, bridgeFailure == nil else { return }
+        forgetGeometryHistory()
         pendingEvents.append(.actionGroup(actions))
         isIdle = false
         guard !isDraining else { return }
@@ -477,6 +491,7 @@ public final class ProgramModel: ObservableObject {
 
     public func performUnattended(_ action: Int) {
         guard bridgeFailure == nil else { return }
+        forgetGeometryHistory()
         pendingEvents.append(.unattendedAction(action))
         isIdle = false
         guard !isDraining else { return }
@@ -484,6 +499,7 @@ public final class ProgramModel: ObservableObject {
     }
 
     public func write(_ binding: Int, _ value: ViewArgument) {
+        forgetGeometryHistory()
         writeSequence += 1
         pendingWrites[binding] = (value, writeSequence)
         enqueue(.write(binding, value))
