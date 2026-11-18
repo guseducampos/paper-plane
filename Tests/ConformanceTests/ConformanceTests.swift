@@ -956,7 +956,15 @@ private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinc
     "LazyHGrid(rows: [GridItem(.adaptive(minimum: 1, maximum: 1e9), spacing: 0)]) { Text(\"a\") }.frame(width: 1e9, height: 1e9)",
     "ScrollView(.horizontal) { LazyVGrid(columns: [GridItem(.adaptive(minimum: 1))]) { ForEach(0..<100) { index in Text(\"\\(index)\") } } }",
     String(repeating: "ScrollViewReader { _ in ScrollView { ", count: 40) + "Text(\"deep\")" + String(repeating: " } }", count: 40),
-] + nestedPickers + extremePresentations + extremeSplitViews + nestedForms + extremeContentUnavailableViews
+] + extremeChartScaleDomains
+
+private let extremeChartScaleDomains: [String] = [
+    "-1_000_000_000...1_000_000_000", "0...0", "1_000_000_000...1_000_000_000", "0.0...1e-300", "-1e9...(-1e9)", "1e9...1e9",
+].flatMap { domain in
+    ["chartXScale", "chartYScale"].map { modifier in
+        "Chart { PointMark(x: .value(\"x\", 1), y: .value(\"y\", 2.5)); BarMark(x: .value(\"x\", 3), y: .value(\"y\", -4.0)) }.\(modifier)(domain: \(domain)).frame(width: 200, height: 100)"
+    }
+} + nestedPickers + extremePresentations + extremeSplitViews + nestedForms + extremeContentUnavailableViews
 
 private let extremeGeometryReaders: [String] = [
     String(repeating: "GeometryReader { proxy in VStack { Text(\"\\(proxy.size.width)\"); ", count: maximumCostlyContainerNesting) + "Text(\"deep\")" + String(repeating: " } }", count: maximumCostlyContainerNesting),

@@ -107,7 +107,7 @@ extension Resolver {
         return name == "..." ? sequence : nil
     }
 
-    private func closedRangeNode(_ syntax: SequenceExprSyntax, of type: TypeRef) throws -> Expr {
+    func closedRangeNode(_ syntax: SequenceExprSyntax, of type: TypeRef) throws -> Expr {
         let at = position(of: syntax)
         guard case .binary("...", let left, let right, _) = try fold(syntax) else {
             throw failure(.unsupportedSyntax, at: at, item: "range \(text(of: syntax))")

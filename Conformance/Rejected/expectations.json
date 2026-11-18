@@ -1650,12 +1650,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "chart-scale-domain.swift",
-    "code": "unsupportedMember",
-    "line": 6,
-    "swiftcAccepts": true
-  },
-  {
     "file": "chart-custom-content-struct.swift",
     "code": "unsupportedSyntax",
     "line": 4,
@@ -7648,5 +7642,23 @@
     "code": "unsupportedSyntax",
     "line": 5,
     "swiftcAccepts": false
+  },
+  {
+    "file": "chart-scale-domain-from-a-stored-range.swift",
+    "code": "unsupportedMember",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-scale-domain-of-categories.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-scale-type.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
   }
 ]

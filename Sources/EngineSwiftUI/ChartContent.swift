@@ -113,6 +113,18 @@ func chartDecoration(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     return AnyView(base.chartBackground { _ in ChildViews(nodes: children, tokens: tokens) })
 }
 
+@MainActor
+func chartScaleDomain(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    let base = renderView(node.view(0), tokens)
+    let isY = node.int(1) == 1
+    if node.int(2) == 1 {
+        let domain = node.intRange(3) ?? 0...1
+        return isY ? AnyView(base.chartYScale(domain: domain)) : AnyView(base.chartXScale(domain: domain))
+    }
+    let domain = node.doubleRange(3) ?? 0...1
+    return isY ? AnyView(base.chartYScale(domain: domain)) : AnyView(base.chartXScale(domain: domain))
+}
+
 let axisMarksAPI = axisMarksViewAPI
 
 private func axisMarkPosition(_ index: Int) -> AxisMarkPosition {
