@@ -7156,5 +7156,11 @@
     "code": "typeMismatch",
     "line": 13,
     "swiftcAccepts": false
+  },
+  {
+    "file": "generic-function-sendable-argument-that-is-a-class.swift",
+    "code": "typeMismatch",
+    "line": 9,
+    "swiftcAccepts": false
   }
 ]

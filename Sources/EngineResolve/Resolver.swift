@@ -347,6 +347,7 @@ final class Resolver {
             deferredBodies[index].run()
             index += 1
         }
+        checkGenericSendableArguments()
         rejectRecursiveViewHelpers()
         rejectStatefulViewsInButtonStyles()
         checkReceivedViewReads()

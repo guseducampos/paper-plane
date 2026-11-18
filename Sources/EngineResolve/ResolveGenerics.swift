@@ -371,7 +371,9 @@ extension Resolver {
     }
 
     func checkGenericSendableArguments() {
-        for (argument, requirement, at) in genericSendableArguments where !isSendableArgument(argument) {
+        let pending = genericSendableArguments
+        genericSendableArguments = []
+        for (argument, requirement, at) in pending where !isSendableArgument(argument) {
             report(
                 .typeMismatch,
                 at: at,
