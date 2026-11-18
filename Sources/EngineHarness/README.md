@@ -30,4 +30,5 @@ flowchart LR
 
 ## Files
 
-- `LiveProgram.swift`: all of the above.
+- `LiveProgram.swift`: all of the above. A program with a `GeometryReader` must be settled in three checks 5 ms apart, as one with tasks, so the size its first frame reports is drawn before an image is taken.
+- `SettledDrawing.swift`: `drawSettled(_:_:)`, which draws a session's tree, writes the sizes its `GeometryReader`s reported, rebuilds and draws again, up to `maximumSettlingDraws`, 8 draws, for snapshots in the rendered conformance test and `dui render`.

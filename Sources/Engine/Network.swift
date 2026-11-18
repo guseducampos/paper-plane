@@ -28,6 +28,7 @@ public enum NetworkRefusalReason: Sendable, Equatable {
     case bodyTooLarge(Int)
     case tooManyRequests
     case redirectNotAllowed(String)
+    case programObservesLayout
 }
 
 public struct NetworkRefusal: Sendable, Equatable {

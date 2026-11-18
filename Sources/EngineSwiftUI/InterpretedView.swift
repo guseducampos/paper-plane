@@ -1,3 +1,4 @@
+import EngineBytecode
 import EngineVM
 import Foundation
 import SwiftUI
@@ -44,6 +45,7 @@ struct RenderContext: Equatable {
     var sandboxOpenURL: OpenURLAction?
     var loadImage: (@MainActor (String) async -> LoadedImage?)?
     var drawShape: ShapeDrawer?
+    var reportGeometry: (@MainActor (Int, Double) -> Void)?
     var loadedImage: Image?
     var loadedImageID = 0
 
@@ -233,7 +235,8 @@ public struct InterpretedView: View {
         presentationGate: PresentationGate? = nil,
         openURL: OpenURLAction? = nil,
         loadImage: (@MainActor (String) async -> LoadedImage?)? = nil,
-        drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil
+        drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil,
+        reportGeometry: (@MainActor (Int, Double) -> Void)? = nil
     ) {
         self.node = node
         self.openURL = openURL
@@ -258,6 +261,7 @@ public struct InterpretedView: View {
         context.sandboxOpenURL = openURL
         context.loadImage = loadImage
         context.drawShape = drawShape.map(ShapeDrawer.init)
+        context.reportGeometry = reportGeometry
         self.tokens = context
     }
 
@@ -280,6 +284,10 @@ public final class ProgramModel: ObservableObject {
     let loadImage: @MainActor (String) async -> LoadedImage?
     private let hostDrawShape: (@MainActor (Int, Int, CGRect) -> [Double])?
     private var isShapeFailureNoticeScheduled = false
+    private var geometryReports: [Int: Double] = [:]
+    private var isGeometryFlushScheduled = false
+    private var geometryRebuildTimes: [ContinuousClock.Instant] = []
+    var geometryClock: () -> ContinuousClock.Instant = { ContinuousClock.now }
     var drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? {
         guard hostDrawShape != nil else { return nil }
         return { [weak self] action, fingerprint, rect in
@@ -332,6 +340,41 @@ public final class ProgramModel: ObservableObject {
         bridgeFailure != nil
     }
 
+    public var hasPendingGeometry: Bool {
+        isGeometryFlushScheduled
+    }
+
+    func reportGeometry(_ binding: Int, _ value: Double) {
+        guard bridgeFailure == nil, failure == nil else { return }
+        geometryReports[binding] = value
+        guard !isGeometryFlushScheduled else { return }
+        isGeometryFlushScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            self?.flushGeometry()
+        }
+    }
+
+    private func flushGeometry() {
+        isGeometryFlushScheduled = false
+        let reports = geometryReports
+        geometryReports = [:]
+        guard !reports.isEmpty, bridgeFailure == nil, admitsGeometryRebuild() else { return }
+        for (binding, value) in reports.sorted(by: { $0.key < $1.key }) {
+            write(binding, .double(value))
+        }
+    }
+
+    private func admitsGeometryRebuild() -> Bool {
+        let now = geometryClock()
+        geometryRebuildTimes.removeAll { now - $0 >= .seconds(1) }
+        geometryRebuildTimes.append(now)
+        guard geometryRebuildTimes.count <= maximumGeometryUpdatesPerSecond else {
+            stop(with: ProgramFailure(reason: .geometryDidNotSettle, line: 0, column: 0, message: TrapReason.geometryDidNotSettle.message))
+            return false
+        }
+        return true
+    }
+
     private func noticeFailureAfterDrawing() {
         guard failure == nil, !isShapeFailureNoticeScheduled, readFailure() != nil else { return }
         isShapeFailureNoticeScheduled = true
@@ -360,7 +403,7 @@ public final class ProgramModel: ObservableObject {
     }
 
     public var isSettled: Bool {
-        isIdle && countLiveTasks() == 0
+        isIdle && countLiveTasks() == 0 && !isGeometryFlushScheduled
     }
 
     public func runTask(_ action: Int) async {
@@ -584,7 +627,8 @@ public struct ProgramView: View {
                 presentationGate: model.presentationGate,
                 openURL: model.sandboxOpenURL,
                 loadImage: model.loadImage,
-                drawShape: model.drawShape
+                drawShape: model.drawShape,
+                reportGeometry: { model.reportGeometry($0, $1) }
             )
         }
     }
@@ -686,6 +730,7 @@ func specialView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     if node.api == shapeTransformAPI { return AnyView(engineTransformedShape(node, tokens)) }
     if node.api == styledStrokeAPI { return styledStroke(node, tokens) }
     if node.api == customShapeAPI { return AnyView(engineCustomShape(node, tokens)) }
+    if node.api == geometryReaderAPI { return engineGeometryReader(node, tokens) }
     guard node.api == changeObserverAPI else { return AnyView(SpecialView(node: node, tokens: tokens)) }
     var observers: [ViewNode] = []
     var observed = node

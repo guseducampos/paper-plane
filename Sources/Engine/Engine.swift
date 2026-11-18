@@ -73,6 +73,10 @@ public struct CompiledProgram: Sendable {
     public var usesTasks: Bool {
         program.taskInvoker != nil
     }
+
+    public var usesGeometryReaders: Bool {
+        program.viewLayouts.contains { $0.api == geometryReaderViewAPI }
+    }
 }
 
 public enum CompileResult: Sendable {
@@ -290,6 +294,7 @@ public final class ProgramSession {
     private var waitingRequests: [(task: Int, request: NetworkRequestRecord)] = []
     private let settingsStore: (any ProgramSettingsStore)?
     let shapePaths = ShapePathCache()
+    private let observesLayout: Bool
     private var settingsLedger = SettingsLedger()
     public var settingsFailures: [SettingsFailure] { settingsLedger.failures }
 
@@ -302,6 +307,7 @@ public final class ProgramSession {
         settings: (any ProgramSettingsStore)? = nil
     ) {
         networkAccess = network
+        observesLayout = compiled.usesGeometryReaders
         settingsStore = settings
         machine = Machine(program: compiled.program, limits: limits)
         map = compiled.map
@@ -629,7 +635,7 @@ public final class ProgramSession {
             return
         }
         let policy = networkAccess.policy
-        if let refusal = ledger.admit(request, policy: policy) {
+        if let refusal = admit(request) {
             networkRefused?(refusal)
             machine.completeRequest(request.id, with: .failure(refusedRequestCode))
             wakeAtOnce(task)
@@ -646,7 +652,14 @@ public final class ProgramSession {
 
     @MainActor
     func admitImageRequest(_ record: NetworkRequestRecord) -> NetworkRefusal? {
-        ledger.admit(record, policy: networkAccess.policy)
+        admit(record)
+    }
+
+    private func admit(_ record: NetworkRequestRecord) -> NetworkRefusal? {
+        guard !observesLayout else {
+            return ledger.refuse(record.url, .programObservesLayout, policy: networkAccess.policy)
+        }
+        return ledger.admit(record, policy: networkAccess.policy)
     }
 
     @MainActor

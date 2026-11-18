@@ -659,3 +659,37 @@ func headerValuesWithLineBreaksOrNulAreRefused(_ value: String) {
     """, transport: transport)
     #expect(result.output == "29 200\nmissing\ntrue\n", "\(result.outcome)")
 }
+
+@MainActor
+@Test func aProgramWithAGeometryReaderReachesNoNetwork() async {
+    let transport = StubTransport { request, _ in
+        json("[{\"id\": 1, \"title\": \"Hello\"}]", url: request.url.absoluteString)
+    }
+    guard let harness = NetworkHarness("""
+    struct ContentView: View {
+        @State private var status = "waiting"
+
+        var body: some View {
+            GeometryReader { proxy in
+                Text("\\(status) \\(proxy.size.width)")
+                    .task {
+                        do {
+                            let (data, _) = try await URLSession.shared.data(from: URL(string: "https://api.example.com/posts")!)
+                            status = "loaded \\(data.count)"
+                        } catch {
+                            status = "refused"
+                        }
+                    }
+            }
+        }
+    }
+    """, transport: transport) else {
+        Issue.record("the program did not compile")
+        return
+    }
+    _ = await harness.startViewTasks()
+    await harness.settle { harness.session.networkRefusals.count == 1 }
+    #expect(transport.seen.isEmpty)
+    #expect(harness.session.networkRefusals.map(\.reason) == [.programObservesLayout])
+    _ = harness.session.close()
+}

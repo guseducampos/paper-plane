@@ -25,7 +25,7 @@ public final class LiveProgram {
             return nil
         }
         build = buildStart.duration(to: .now)
-        settledChecksNeeded = compiled.usesTasks ? settledChecksForTasks : 1
+        settledChecksNeeded = compiled.usesTasks || compiled.usesGeometryReaders ? settledChecksForTasks : 1
         let model = ProgramModel(
             node: first,
             handle: { events in

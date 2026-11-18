@@ -96,6 +96,7 @@ public final class Machine {
     private var removedActions: [RecordedAction] = []
     var requestedTransaction: BatchTransaction?
     var shapeInputWords = 0
+    private var geometryReaderCount = 0
     private let maximumRemovedActions = 4096
     private var identities: [Int: Int] = [:]
     private var visitedIdentities: [Int: Int] = [:]
@@ -276,6 +277,7 @@ public final class Machine {
         unavailableViewPeak = 0
         drawnPathNumbers = 0
         shapeInputWords = 0
+        geometryReaderCount = 0
         formRows = -1
         isFormRowPosition = false
         let node = viewNode(result, depth: 0, nesting: .none)
@@ -482,7 +484,7 @@ public final class Machine {
             return nil
         }
         let isCostly = program.costlyViewAPIs.contains(layout.api)
-        if isCostly, !enterCostlyContainer() {
+        if isCostly, !enterCostlyContainer() || !countGeometryReader(layout.api) {
             return nil
         }
         defer { if isCostly { costlyContainerNesting -= 1 } }
@@ -635,6 +637,18 @@ public final class Machine {
         }
         unavailableViewNesting += 1
         unavailableViewPeak = max(unavailableViewPeak, unavailableViewNesting)
+        return true
+    }
+
+    @inline(never)
+    private func countGeometryReader(_ api: Int) -> Bool {
+        guard api == geometryReaderViewAPI else { return true }
+        geometryReaderCount += 1
+        guard geometryReaderCount <= maximumGeometryReaders else {
+            costlyContainerNesting -= 1
+            setViewTreeProblem(.tooManyGeometryReaders)
+            return false
+        }
         return true
     }
 

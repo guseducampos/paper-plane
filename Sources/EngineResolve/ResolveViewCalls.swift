@@ -81,6 +81,9 @@ extension Resolver {
         if name == "ForEach" {
             return (try forEachView(call, at: at), name)
         }
+        if name == "GeometryReader", isUnshadowedTypeName(name) {
+            return (try geometryReader(call, at: at), name)
+        }
         if name == "TextField", isFormattedTextField(call) {
             return (try formattedTextField(call, at: at), name)
         }
@@ -753,7 +756,6 @@ private let staticShapeNames = Set(swiftUIEntries.filter { $0.isStaticMember && 
 private let childViewTypePrefix = "struct:"
 
 private let pendingViewAlternatives: [String: String] = [
-    "GeometryReader": "size views with frame(maxWidth: .infinity) or frame(width:height:), or lay them out with Spacer in stacks",
     "ScrollViewReader": "use a ScrollView without scrolling to a position from code",
     "ColorPicker": "offer a few colors as buttons that set a Color in @State",
     "MultiDatePicker": dateAlternative,

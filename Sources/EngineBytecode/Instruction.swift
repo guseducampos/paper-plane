@@ -213,6 +213,8 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case invalidPathNumber
     case shapeInputTooLarge
     case shapesTooSlow
+    case tooManyGeometryReaders
+    case geometryDidNotSettle
 
     public var message: String {
         switch self {
@@ -256,6 +258,8 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .invalidPathNumber: "a Path coordinate, radius or angle is not a finite number within ±1e9"
         case .shapeInputTooLarge: "the custom shapes in one view tree hold more than \(maximumShapeInputWords) values"
         case .shapesTooSlow: "the custom shapes drawn in one layout pass ran more than \(maximumShapeStepsPerPass) steps"
+        case .tooManyGeometryReaders: "a screen holds more than \(maximumGeometryReaders) GeometryReaders"
+        case .geometryDidNotSettle: "GeometryReader sizes kept changing, rebuilding the screen more than \(maximumGeometryUpdatesPerSecond) times in a second, because a reader's content changes the reader's own size"
         case .containersNestedTooDeeply: "navigation stacks, split views, tab views, pickers or presentations are nested more than \(maximumCostlyContainerNesting) deep"
         }
     }

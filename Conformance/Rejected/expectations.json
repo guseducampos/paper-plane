@@ -4206,12 +4206,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "geometry-reader.swift",
-    "code": "unsupportedType",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
     "file": "scroll-view-reader.swift",
     "code": "unsupportedType",
     "line": 7,
@@ -7492,5 +7486,41 @@
     "code": "unsupportedSyntax",
     "line": 2,
     "swiftcAccepts": false
+  },
+  {
+    "file": "geometry-proxy-safe-area-insets.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "geometry-proxy-global-frame.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "geometry-proxy-built-by-the-program.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "geometry-proxy-printed.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "geometry-reader-with-shorthand-proxy.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "geometry-proxy-bounds-of-a-named-space.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
   }
 ]

@@ -739,10 +739,12 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
         Issue.record("engine rejected the program: \(runProgram(source: source).outcome.summary)")
         return
     }
-    let (result, drawn) = evaluateRootView(compiled) { outcome, session -> (image: Data?, shapeFailure: RuntimeTrap?) in
-        guard case .rendered(let view) = outcome else { return (nil, nil) }
+    let (result, drawn) = evaluateRootView(compiled) { _, session -> (image: Data?, shapeFailure: RuntimeTrap?, settled: Bool) in
         let drawShape: @MainActor (Int, Int, CGRect) -> [Double] = { session.shapePath(action: $0, fingerprint: $1, in: $2) }
-        return (snapshotPNG(of: InterpretedView(node: view, showsNavigationBars: false, drawShape: drawShape)), session.shapeFailure)
+        let settled = drawSettled(session) { view, write in
+            snapshotPNG(of: InterpretedView(node: view, write: write, showsNavigationBars: false, drawShape: drawShape))
+        }
+        return (settled?.drawn, session.shapeFailure, settled?.isSettled ?? false)
     }
     let nativeOutput = withoutFrameworkLogs(native.stdout)
     #expect(Data(result.output.utf8) == nativeOutput, "\(OutputComparison.difference(native: nativeOutput, engine: Data(result.output.utf8)))")
@@ -752,6 +754,7 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
     }
     #expect(result.leftover == LeakReport(liveObjects: 0, liveBytes: 0))
     #expect(drawn.shapeFailure == nil, "a shape failed to draw: \(drawn.shapeFailure?.reason ?? "")")
+    #expect(drawn.settled, "GeometryReader sizes did not settle within \(maximumSettlingDraws) draws")
     let engineImage = try #require(drawn.image)
     #expect(!nativeImage.isEmpty)
     #expect(program.relativePath.hasSuffix("vstack-empty.swift") || showsInk(nativeImage), "the swiftc image is blank")
@@ -947,7 +950,14 @@ private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinc
     "Circle().fill(.background.secondary.opacity(1_000_000_000))",
     "Text(\"a\").labelStyle(.iconOnly).buttonStyle(.bordered)",
     "Stepper(\"s\", value: $n, in: 1_000_000_000...1_000_000_000, step: 1_000_000_000)",
-] + nestedPickers + extremePresentations + extremeSplitViews + nestedForms + extremeContentUnavailableViews
+] + nestedPickers + extremePresentations + extremeSplitViews + nestedForms + extremeContentUnavailableViews + extremeGeometryReaders
+
+private let extremeGeometryReaders: [String] = [
+    String(repeating: "GeometryReader { proxy in VStack { Text(\"\\(proxy.size.width)\"); ", count: maximumCostlyContainerNesting) + "Text(\"deep\")" + String(repeating: " } }", count: maximumCostlyContainerNesting),
+    "GeometryReader { proxy in Color.red.frame(width: proxy.size.width * 1000, height: proxy.size.height * 1000) }.frame(width: 1e9, height: 1e9)",
+    "ScrollView { VStack { ForEach(0..<60) { index in GeometryReader { proxy in Text(\"\\(index) \\(proxy.size.width)\") } } } }",
+    "HStack { GeometryReader { proxy in Text(String(repeating: \"wide \", count: 2000)).frame(width: proxy.size.width) }.fixedSize() }",
+]
 
 private let extremeContentUnavailableViews: [String] = [
     "ContentUnavailableView { Label(String(repeating: \"t \", count: 400), systemImage: \"tray\") } description: { Text(String(repeating: \"long \", count: 2000)) } actions: { ForEach(0..<500) { index in Button(\"b \\(index)\") { } } }",

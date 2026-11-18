@@ -113,6 +113,6 @@ SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds
 ## Not built yet
 
 - Swift Charts beyond marks over `Int`, `Double` and `String` values, such as a `Date` axis
-- `GeometryReader` and `Canvas`. Paths, strokes, trims and custom `Shape` structs are drawn: a custom shape's `path(in:)` runs synchronously in the VM when SwiftUI lays it out, under its own step budget, and its result is cached per shape value and rect
+- `Canvas`. Paths, strokes, trims and custom `Shape` structs are drawn: a custom shape's `path(in:)` runs synchronously in the VM when SwiftUI lays it out, under its own step budget, and its result is cached per shape value and rect. `GeometryReader` keeps the last size SwiftUI reported as hidden state at its site, and the bridge's real reader writes a new size as a binding write on the next run-loop turn, so the tree is rebuilt once the size is known; snapshots draw until the sizes settle
 - Protocols and result builders in general, generic classes and generic view structs, class inheritance. Generic structs, enums and functions are specialized per use at resolve time, after each generic declaration is checked once against archetypes of its parameters. `View` and view builders are the only protocols handled so far; classes are single final classes, observed through `@Observable`
 - Incremental parsing for streaming

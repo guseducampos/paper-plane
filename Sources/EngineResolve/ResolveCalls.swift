@@ -133,6 +133,7 @@ extension Resolver {
         if globalFunctions[name] == nil, let call = try foundationDateCall(name, callArguments, expected: expected, at: at) {
             return call
         }
+        try rejectGeometryProxyConstruction(name, at: at)
         if globalFunctions[name] == nil, let call = try geometryCall(name, callArguments, at: at) {
             return call
         }
@@ -315,7 +316,7 @@ extension Resolver {
             if let label = argument.label {
                 throw failure(.unsupportedMember, at: argument.position, item: "print argument \(label):")
             }
-            let value = describedGeometry(try expression(argument.value))
+            let value = try describedGeometry(try expression(argument.value))
             deferredChecks.append(.describable(value.type, position: argument.position))
             values.append(value)
         }

@@ -4,18 +4,22 @@ import SwiftSyntax
 
 let geometryTypeNames: Set<String> = ["CGPoint", "CGSize", "CGRect"]
 private let rectNumberMembers = ["minX", "midX", "maxX", "minY", "midY", "maxY", "width", "height"]
+let geometryProxyTypeName = "GeometryProxy"
+private let geometryProxyAlternative = "read proxy.size, proxy.size.width, proxy.size.height or proxy.frame(in: .local)"
 private let geometryMemberAlternative = "use x and y, width and height, origin and size, minX, midX, maxX, minY, midY, maxY, isEmpty, insetBy(dx:dy:), offsetBy(dx:dy:) or contains(_:)"
 
 enum GeometryKind: Int {
     case point
     case size
     case rect
+    case proxy
 }
 
 final class GeometryTypes {
     let point: StructDecl
     let size: StructDecl
     let rect: StructDecl
+    let proxy: StructDecl
     var functions: [FunctionDecl] = []
 
     init() {
@@ -34,12 +38,15 @@ final class GeometryTypes {
             StructField(name: "origin", isMutable: true, type: .structure(point), hasDefault: false),
             StructField(name: "size", isMutable: true, type: .structure(size), hasDefault: false),
         ]
+        proxy = StructDecl(name: "GeometryProxy")
+        proxy.fields = [StructField(name: "size", isMutable: false, type: .structure(size), hasDefault: false)]
     }
 
     func kind(of structure: StructDecl) -> GeometryKind? {
         if structure === point { return .point }
         if structure === size { return .size }
         if structure === rect { return .rect }
+        if structure === proxy { return .proxy }
         return nil
     }
 }
@@ -59,6 +66,7 @@ extension Resolver {
             members[ObjectIdentifier(structure)]?.staticProperties["zero"] = zeroGetter(for: structure)
         }
         members[ObjectIdentifier(made.rect)]?.staticMethods["=="] = [rectEquality(made.rect)]
+        members[ObjectIdentifier(made.proxy)] = NominalMembers()
         return made
     }
 
@@ -67,6 +75,7 @@ extension Resolver {
     }
 
     func geometryType(named name: String) -> TypeRef? {
+        if name == geometryProxyTypeName, isUnshadowedGeometryName(name) { return proxyType }
         guard isGeometryName(name) else { return nil }
         switch name {
         case "CGPoint": return .structure(geometry.point)
@@ -83,6 +92,11 @@ extension Resolver {
     var pointType: TypeRef { .structure(geometry.point) }
     var sizeType: TypeRef { .structure(geometry.size) }
     var rectType: TypeRef { .structure(geometry.rect) }
+    var proxyType: TypeRef { .structure(geometry.proxy) }
+
+    func isUnshadowedGeometryName(_ name: String) -> Bool {
+        importsSwiftUI && structs[name] == nil && enums[name] == nil && lookup(name) == nil
+    }
 
     private func zeroGetter(for structure: StructDecl) -> FunctionDecl {
         let function = FunctionDecl(name: "zero", position: 0)
@@ -190,6 +204,9 @@ extension Resolver {
         if case .structure(let structure) = solver.shallow(base.type), structure.fields.contains(where: { $0.name == name }) {
             return nil
         }
+        if kind == .proxy {
+            throw failure(.unsupportedMember, at: at, item: "GeometryProxy.\(name)", alternative: geometryProxyAlternative)
+        }
         guard kind == .rect else {
             throw failure(.unsupportedMember, at: at, item: "\(typeName(of: base.type)).\(name)", alternative: geometryMemberAlternative)
         }
@@ -212,13 +229,26 @@ extension Resolver {
         case (.rect, "contains", [nil]):
             let point = try geometryArgument(callArguments.items[0].value, type: pointType)
             return library(.rectContainsPoint, [base, point], .bool, at: at)
+        case (.proxy, "frame", ["in"]) where isLocalCoordinateSpace(callArguments.items[0].value):
+            let size = Expr(.field(base, 0), type: sizeType, position: at)
+            return rectValue(origin: zeroValue(of: geometry.point, at: at), size: size, at: at)
+        case (.proxy, _, _):
+            throw failure(.unsupportedMember, at: at, item: "GeometryProxy.\(name)(\(labelList(callArguments)))", alternative: geometryProxyAlternative)
         default:
             throw failure(.unsupportedMember, at: at, item: "\(typeName(of: base.type)).\(name)(\(labelList(callArguments)))", alternative: geometryMemberAlternative)
         }
     }
 
-    func describedGeometry(_ value: Expr) -> Expr {
+    private func isLocalCoordinateSpace(_ syntax: ExprSyntax) -> Bool {
+        guard let member = syntax.as(MemberAccessExprSyntax.self) else { return false }
+        return member.base == nil && member.declName.baseName.text == "local" && member.declName.argumentNames == nil
+    }
+
+    func describedGeometry(_ value: Expr) throws -> Expr {
         guard let kind = geometryKind(of: value.type) else { return value }
+        if kind == .proxy {
+            throw failure(.unsupportedSyntax, at: value.position, item: "a GeometryProxy printed or interpolated", alternative: "print proxy.size or one of its numbers")
+        }
         return library(.geometryDescription, [integerConstant(kind.rawValue, at: value.position), value], .string, at: value.position)
     }
 }

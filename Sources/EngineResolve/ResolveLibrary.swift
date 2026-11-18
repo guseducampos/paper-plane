@@ -83,7 +83,7 @@ extension Resolver {
             let count = try coerce(try expression(items[1].value, expected: .int), to: .int, syntax: items[1].value)
             return library(.repeating, [textValue, count], .string, at: at)
         case "describing" where items.count == 1:
-            let value = describedGeometry(try expression(items[0].value))
+            let value = try describedGeometry(try expression(items[0].value))
             deferredChecks.append(.describable(value.type, position: items[0].position))
             return Expr(.interpolation([value]), type: .string, position: at)
         case nil where items.count == 1:

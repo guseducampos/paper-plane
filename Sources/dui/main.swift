@@ -190,10 +190,15 @@ func render(_ path: String, to imagePath: String, live: Bool, size: CGSize?) -> 
     if live || size != nil || compiled.usesTasks {
         return renderAfterTasksSettle(compiled, path: path, to: imagePath, size: size)
     }
-    let (result, written) = evaluateRootView(compiled) { outcome, session -> Bool in
-        guard case .rendered(let node) = outcome else { return false }
+    let (result, written) = evaluateRootView(compiled) { _, session -> Bool in
         let drawShape: @MainActor (Int, Int, CGRect) -> [Double] = { session.shapePath(action: $0, fingerprint: $1, in: $2) }
-        return writeSnapshot(of: InterpretedView(node: node, drawShape: drawShape), toPath: imagePath)
+        let settled = drawSettled(session) { node, write in
+            writeSnapshot(of: InterpretedView(node: node, write: write, drawShape: drawShape), toPath: imagePath)
+        }
+        if settled?.isSettled == false {
+            printError("GeometryReader sizes did not settle within \(maximumSettlingDraws) draws")
+        }
+        return settled?.drawn ?? false
     }
     print(result.output, terminator: "")
     switch result.outcome {

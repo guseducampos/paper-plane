@@ -1449,5 +1449,15 @@
       2,
       1
     ]
+  },
+  {
+    "file": "geometry-state-keeps-its-identity-across-sizes.swift",
+    "steps": [
+      1,
+      0,
+      1,
+      0,
+      1
+    ]
   }
 ]
