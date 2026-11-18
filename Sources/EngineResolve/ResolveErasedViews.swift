@@ -108,7 +108,7 @@ extension Resolver {
         if uses > 1 {
             throw failure(.typeMismatch, at: position(of: value), item: "a default value for \(form.thunk.name), which another parameter also uses", alternative: ownContentAlternative)
         }
-        return try erasedArgument(value, type: type, isBuilder: isViewBuilder, callee: function)
+        return try erasedArgument(value, type: type, isBuilder: isViewBuilder, callee: function, isDefault: true)
     }
 
     func erasedThunks(of substitutions: [String: TypeRef]?) -> [StructDecl] {
@@ -201,11 +201,18 @@ extension Resolver {
         throw failure(.unsupportedType, at: position(of: specialization), item: "\(text(of: specialization)) written with type arguments", alternative: "write \(name)(...) and let the content it is given decide its type")
     }
 
-    func erasedArgumentMode(_ thunk: StructDecl, callee: FunctionDecl?) -> ErasedArgumentMode {
-        if let callee, erasedCalleeThunks[ObjectIdentifier(callee)]?.contains(where: { $0 === thunk }) == true {
+    func erasedArgumentMode(_ thunk: StructDecl, callee: FunctionDecl?, isDefault: Bool = false) -> ErasedArgumentMode {
+        if let callee, erasedCalleeThunks[ObjectIdentifier(callee)]?.contains(where: { $0 === thunk }) == true, isDefault || !isOwnViewParameterInScope(thunk) {
             return .infers
         }
         return emptyViewFixedThunk() === thunk ? .emptyViewOnly : .fixed
+    }
+
+    private func isOwnViewParameterInScope(_ thunk: StructDecl) -> Bool {
+        outerTypeChain(from: currentTypeContext()).contains { type in
+            guard let identity = nominalIdentity(type) else { return false }
+            return erasedViewParameters[identity]?.values.contains { $0 === thunk } == true
+        }
     }
 
     private func emptyViewFixedThunk() -> StructDecl? {
@@ -218,9 +225,9 @@ extension Resolver {
         return nil
     }
 
-    func erasedArgument(_ syntax: ExprSyntax, type: TypeRef, isBuilder: Bool, callee: FunctionDecl?) throws -> Expr? {
+    func erasedArgument(_ syntax: ExprSyntax, type: TypeRef, isBuilder: Bool, callee: FunctionDecl?, isDefault: Bool = false) throws -> Expr? {
         guard let form = erasedForm(type) else { return nil }
-        let mode = erasedArgumentMode(form.thunk, callee: callee)
+        let mode = erasedArgumentMode(form.thunk, callee: callee, isDefault: isDefault)
         let at = position(of: syntax)
         if let reference = try erasedReference(syntax, as: type, form: form, mode: mode) {
             return reference
@@ -276,7 +283,7 @@ extension Resolver {
     }
 
     private func erasedReference(_ syntax: ExprSyntax, as type: TypeRef, form: ErasedForm, mode: ErasedArgumentMode) throws -> Expr? {
-        guard let referenced = erasedReferenceType(syntax), let referencedForm = erasedForm(referenced) else { return nil }
+        guard let referenced = erasedReferenceType(syntax) ?? builtContentType(syntax), let referencedForm = erasedForm(referenced) else { return nil }
         let at = position(of: syntax)
         guard (referencedForm.parameters == nil) == (form.parameters == nil), referencedForm.parameters?.count == form.parameters?.count else {
             let item = form.parameters == nil ? "a closure that builds content where a view of type \(form.thunk.name) is expected" : "a view where a closure that builds \(form.thunk.name) is expected"
@@ -306,6 +313,12 @@ extension Resolver {
             return erasedFieldType(member.declName.baseName.text)
         }
         return nil
+    }
+
+    private func builtContentType(_ syntax: ExprSyntax) -> TypeRef? {
+        guard let call = syntax.as(FunctionCallExprSyntax.self), call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+              let builder = erasedReferenceType(call.calledExpression), let form = erasedForm(builder), form.parameters != nil else { return nil }
+        return .structure(form.thunk)
     }
 
     private func erasedFieldType(_ name: String) -> TypeRef? {

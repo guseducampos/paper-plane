@@ -7990,5 +7990,17 @@
     "code": "typeMismatch",
     "line": 6,
     "swiftcAccepts": false
+  },
+  {
+    "file": "built-content-passed-for-another-content-type.swift",
+    "code": "typeMismatch",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-created-inside-its-own-body.swift",
+    "code": "typeMismatch",
+    "line": 9,
+    "swiftcAccepts": false
   }
 ]
