@@ -35,3 +35,5 @@ Conformance/Rendered/Tabs/tab-view-selection-with-tags.swift
 Conformance/Rendered/steppers-with-ranges-and-titles.swift
 Conformance/Rendered/label-and-labeled-content-variants.swift
 Conformance/Interactive/focus-state-follows-fields.swift
+Conformance/Rendered/Drawing/strokes-styles-and-trims.swift
+Conformance/Rendered/Drawing/drawn-shapes-through-every-api.swift

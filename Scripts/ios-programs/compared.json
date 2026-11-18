@@ -490,5 +490,16 @@
         "element": "Pear"
       }
     ]
+  },
+  {
+    "file": "Conformance/Rendered/Drawing/custom-shapes.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Interactive/drawing-ring-follows-state.swift",
+    "steps": [
+      0,
+      0
+    ]
   }
 ]
