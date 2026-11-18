@@ -1,9 +1,12 @@
 import Foundation
 import SwiftUI
 
-let emptyResourceBundleName = "DynamicUI-NoResources.bundle"
+let emptyResourceBundlePrefix = "DynamicUI-NoResources-"
 
-let emptyResourceBundleDirectory = FileManager.default.temporaryDirectory.appending(path: emptyResourceBundleName, directoryHint: .isDirectory)
+let emptyResourceBundleDirectory = FileManager.default.temporaryDirectory.appending(
+    path: "\(emptyResourceBundlePrefix)\(UUID().uuidString).bundle",
+    directoryHint: .isDirectory
+)
 
 public let programResourceBundle: Bundle = bundleWithoutResources()
 

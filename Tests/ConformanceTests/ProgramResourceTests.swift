@@ -4,11 +4,11 @@ import Testing
 
 @Suite(.serialized)
 struct ProgramResourceTests {
-    @Test("The program bundle is one empty folder reused across processes, not the host's bundle")
+    @Test("The program bundle is one empty folder for the process, not the host's bundle")
     func theProgramBundleIsOneEmptyFolder() {
         #expect(programResourceBundle.bundleURL.standardizedFileURL.path == emptyResourceBundleDirectory.standardizedFileURL.path)
         #expect(programResourceBundle.bundleURL != Bundle.main.bundleURL)
-        #expect(emptyResourceBundleDirectory.lastPathComponent == emptyResourceBundleName)
+        #expect(emptyResourceBundleDirectory.lastPathComponent.hasPrefix(emptyResourceBundlePrefix))
     }
 
     @Test("Deleting the empty bundle's folder while a program runs leaves lookups missing every host resource")
@@ -17,7 +17,7 @@ struct ProgramResourceTests {
         try FileManager.default.removeItem(at: emptyResourceBundleDirectory)
         let resource = isolatedResource("Search")
         #expect(FileManager.default.fileExists(atPath: emptyResourceBundleDirectory.path), "the folder was not recreated")
-        #expect(String(describing: resource.bundle).contains(emptyResourceBundleName))
+        #expect(String(describing: resource.bundle).contains(emptyResourceBundleDirectory.lastPathComponent))
         #expect(String(localized: resource) == "Search")
         #expect(programResourceBundle.localizedString(forKey: "Search", value: nil, table: nil) == "Search")
     }

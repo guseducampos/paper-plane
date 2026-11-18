@@ -564,5 +564,39 @@
   },
   {
     "file": "Conformance/Rendered/host-resource-names.swift"
+  },
+  {
+    "file": "Conformance/Rendered/Geometry/geometry-readers-nested-eight-deep.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/Geometry/geometry-readers-nested-twelve-deep.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/lazy-grids-with-adaptive-columns-and-rows.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/Charts/chart-scale-domains-of-numbers.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/Charts/chart-x-selection-with-a-starting-value.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/Charts/chart-overlay-with-several-views-and-an-empty-background.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Interactive/scroll-view-reader-scrolls-to-ids.swift",
+    "steps": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ]
   }
 ]
