@@ -8122,5 +8122,23 @@
     "code": "typeMismatch",
     "line": 10,
     "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-content-in-an-array-given-as-data-to-a-mixed-generic-view.swift",
+    "code": "unsupportedType",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-content-given-as-data-to-a-mixed-generic-view.swift",
+    "code": "unsupportedType",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-view-content-in-an-array-given-to-a-generic-function.swift",
+    "code": "unsupportedType",
+    "line": 3,
+    "swiftcAccepts": true
   }
 ]

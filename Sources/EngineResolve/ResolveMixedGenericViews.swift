@@ -114,11 +114,30 @@ extension Resolver {
             guard let bound = bindings[parameter.name], let concrete = concreteType(bound, literals: .defaulted) else {
                 throw failure(.unsupportedSyntax, at: at, item: "call to \(name) whose type \(parameter.name) cannot be inferred", alternative: mixedViewAlternative)
             }
+            try rejectErasedContentAsData(concrete, of: parameter.name, in: name, at: at)
             arguments[parameter.name] = concrete
         }
         let ordered = genericParameters(of: mixed.syntax).map { arguments[$0.name] ?? mixed.archetypeArguments[$0.name] ?? .void }
         try checkConstraints(of: mixed.syntax, named: name, arguments: ordered, at: at)
         return (try lateViewSpecialization(name, mixed, data: arguments, at: at), resolvedArguments)
+    }
+
+    private func rejectErasedContentAsData(_ type: TypeRef, of parameter: String, in name: String, at: Int32) throws {
+        guard let thunk = erasedThunk(inside: type) else { return }
+        throw failure(.unsupportedType, at: at, item: "generic view content \(thunk.name) given as type \(parameter) of \(name)", alternative: "use the content only as a view in body, as in content() or content.padding()")
+    }
+
+    private func erasedThunk(inside type: TypeRef, depth: Int = 0) -> StructDecl? {
+        guard depth < 16, !erasedThunks.isEmpty else { return nil }
+        if let thunk = erasedThunk(type) { return thunk }
+        switch solver.shallow(type) {
+        case .array(let element), .optional(let element), .stateBox(let element), .sequence(_, let element):
+            return erasedThunk(inside: element, depth: depth + 1)
+        case .function(let parameters, let result):
+            return (parameters + [result]).lazy.compactMap { self.erasedThunk(inside: $0, depth: depth + 1) }.first
+        default:
+            return nil
+        }
     }
 
     private func rejectMixedViewInsideItself(_ name: String, _ mixed: MixedViewDeclaration, at: Int32) throws {
