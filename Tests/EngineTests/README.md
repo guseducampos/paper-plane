@@ -51,6 +51,9 @@ A new crash or hang found in the engine gets a test here. A wrong result gets a 
 - `SelectionTests.swift`: the selection and presentation group.
 - `TaskTests.swift`: the task group.
 - `ExamplesTests.swift`: every app in `Examples/` validates, renders and leaves nothing allocated, and each app that fetches shows its own error state when its host is not granted.
+- `PathTests.swift`: path, stroke and trim numbers beyond ±1e9 or not finite trap, numbers at the limit and odd rects draw, and the per-path, per-tree and dash caps trap.
+- `CustomShapeTests.swift`: a custom shape draws once per value and rect and again when its value changes, one that runs too long draws nothing and records one failure without stopping the program, and one drawn while an action is paused leaves the action to finish as before.
+- `ContentUnavailableNestingTests.swift`: nesting counted through child views, view modifiers and custom styles.
 - `ListEditingTests.swift`: list edits, including stale edits that name removed or moved rows.
 
 `ImageLoadingTests.swift` loads images through `ProgramSession.loadImage` from the loopback server: a PNG decodes at its pixel size, images beyond the pixel caps, bytes that are not an image and error statuses load nothing, refused hosts and redirects are recorded without a request, and image loads count toward the requests per minute.

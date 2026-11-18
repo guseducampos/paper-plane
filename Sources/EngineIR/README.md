@@ -8,7 +8,7 @@ The typed tree that `EngineResolve` produces and `EngineCompile` consumes. It ha
 - `StructDecl`, `EnumDecl`, `StructField`, `EnumCaseDecl`: user types. A class is a `StructDecl` whose `classStorage` holds its fields' storage struct, with `isObservable`, `isMainActor` and an `environmentKey`; a field marked `isBindable` is a view's `@Bindable` property. A struct or an enum with payloads that is compared with `==` carries its `equality` function, the program's own `static func ==` or one the resolver synthesizes, which the compiler calls wherever it compares two such values.
 - `FunctionDecl`, `Variable`, `Parameter`: functions, closures and their storage.
 - `Expr`, `Stmt`, `Pattern`, `Condition`: code with every decision already made. A `.view` expression holds its API number and one optional value per parameter.
-- `ResolvedProgram`: the finished result.
+- `ResolvedProgram`: the finished result, with the action, task and shape invokers.
 
 ## How it works
 

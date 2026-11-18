@@ -46,5 +46,5 @@ Operands index one of two register banks, chosen by the opcode:
 ## Files
 
 - `Instruction.swift`: `Opcode`, `Instruction`, `TrapReason`, `BindingOperation`, `UUIDOperation`.
-- `Program.swift`: `FunctionCode`, `CaptureLayout`, `ValueDescriptor`, `Program`.
+- `Program.swift`: `FunctionCode`, `CaptureLayout`, `ValueDescriptor`, `Program`, including `shapeInvoker`, the drawing node numbers and limits, and `PathSegmentLayout`, the operand count of each path command, which the VM and the bridge share.
 - `LibraryOperation.swift`: `LibraryOperation` and the code tables of its arguments.

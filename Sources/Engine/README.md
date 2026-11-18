@@ -81,6 +81,7 @@ A request is a suspension like `Task.sleep`: the VM records the request and the 
 - `Clocks.swift`: the clocks and the virtual scheduler of `execute`.
 - `Network.swift`: the policy, limits, refusals, the transport protocol and `URLSessionTransport`.
 - `ImageLoading.swift`: `ProgramSession.loadImage`, the image loads behind `AsyncImage`.
+- `ShapeDrawing.swift`: `ProgramSession.shapePath(action:fingerprint:in:)`, which runs a custom shape's `path(in:)` in the VM only for a (shape, fingerprint, rect) it has not drawn, keeps up to 1,024 results, records the first failure in `shapeFailure`, and draws nothing once the program has stopped. `evaluateRootView(_:drawing:)` keeps the session open while a snapshot draws.
 
 `Settings.swift` declares `ProgramSettingsStore`, which a host passes to `ProgramSession(settings:)` to keep `@AppStorage` values for one program, and `InMemorySettingsStore`. The session loads the store's values before the program runs and, after setting up and after each batch, stores only the values that changed from what the store held or from the program's default; a `String` over `maximumStoredSettingBytes` is left out and recorded in `settingsFailures`, once per key with its latest size, so a program that keeps an oversized value cannot grow the list. Without a store, values live as long as the session.
 
