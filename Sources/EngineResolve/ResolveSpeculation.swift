@@ -35,25 +35,25 @@ struct SpeculationCounts {
 }
 
 struct SpeculationTables {
-    let signatures: Set<String>
-    let viewThunkFunctions: Set<ObjectIdentifier>
-    let closureSyntaxes: [ObjectIdentifier: ClosureExprSyntax]
-    let functionSpecializationKeys: [ObjectIdentifier: (GenericFunctionTemplate, String)]
-    let nonEscapingParameters: Set<ObjectIdentifier>
-    let unobservedGlobalReads: [ObjectIdentifier: UnobservedRead]
-    let receivedViewReads: [ObjectIdentifier: (positions: Set<Int32>, position: Int32, isInBranch: Bool)]
-    let viewsCreatedInBuilders: [ObjectIdentifier: [ReachedView]]
-    let dictionaryReads: [ObjectIdentifier: DictionaryRead]
-    let internalBindingLocals: Set<ObjectIdentifier>
-    let bindableLocals: Set<ObjectIdentifier>
-    let loadedImageVariables: Set<ObjectIdentifier>
-    let chainBases: [ObjectIdentifier: Expr]
-    let mainActorFunctions: Set<ObjectIdentifier>
-    let erasedCalleeThunks: [ObjectIdentifier: [StructDecl]]
-    let erasedViewParameters: [ObjectIdentifier: [String: StructDecl]]
-    let viewBuilderParameters: Set<ObjectIdentifier>
-    let staticFunctionOwners: [ObjectIdentifier: TypeRef]
-    let inoutAppliers: [TypeRef: FunctionDecl]
+    let signatures: Int
+    let viewThunkFunctions: Int
+    let nonEscapingParameters: Int
+    let internalBindingLocals: Int
+    let bindableLocals: Int
+    let loadedImageVariables: Int
+    let mainActorFunctions: Int
+    let viewBuilderParameters: Int
+    let closureSyntaxes: Int
+    let functionSpecializationKeys: Int
+    let unobservedGlobalReads: Int
+    let receivedViewReads: Int
+    let viewsCreatedInBuilders: Int
+    let dictionaryReads: Int
+    let chainBases: Int
+    let erasedCalleeThunks: Int
+    let erasedViewParameters: Int
+    let staticFunctionOwners: Int
+    let inoutAppliers: Int
 }
 
 extension Resolver {
@@ -99,25 +99,25 @@ extension Resolver {
 
     private func speculationTables() -> SpeculationTables {
         SpeculationTables(
-            signatures: signatures,
-            viewThunkFunctions: viewThunkFunctions,
-            closureSyntaxes: closureSyntaxes,
-            functionSpecializationKeys: functionSpecializationKeys,
-            nonEscapingParameters: nonEscapingParameters,
-            unobservedGlobalReads: unobservedGlobalReads,
-            receivedViewReads: receivedViewReads,
-            viewsCreatedInBuilders: viewsCreatedInBuilders,
-            dictionaryReads: dictionaryReads,
-            internalBindingLocals: internalBindingLocals,
-            bindableLocals: bindableLocals,
-            loadedImageVariables: loadedImageVariables,
-            chainBases: chainBases,
-            mainActorFunctions: mainActorFunctions,
-            erasedCalleeThunks: erasedCalleeThunks,
-            erasedViewParameters: erasedViewParameters,
-            viewBuilderParameters: viewBuilderParameters,
-            staticFunctionOwners: staticFunctionOwners,
-            inoutAppliers: inoutAppliers
+            signatures: signatures.mark,
+            viewThunkFunctions: viewThunkFunctions.mark,
+            nonEscapingParameters: nonEscapingParameters.mark,
+            internalBindingLocals: internalBindingLocals.mark,
+            bindableLocals: bindableLocals.mark,
+            loadedImageVariables: loadedImageVariables.mark,
+            mainActorFunctions: mainActorFunctions.mark,
+            viewBuilderParameters: viewBuilderParameters.mark,
+            closureSyntaxes: closureSyntaxes.mark,
+            functionSpecializationKeys: functionSpecializationKeys.mark,
+            unobservedGlobalReads: unobservedGlobalReads.mark,
+            receivedViewReads: receivedViewReads.mark,
+            viewsCreatedInBuilders: viewsCreatedInBuilders.mark,
+            dictionaryReads: dictionaryReads.mark,
+            chainBases: chainBases.mark,
+            erasedCalleeThunks: erasedCalleeThunks.mark,
+            erasedViewParameters: erasedViewParameters.mark,
+            staticFunctionOwners: staticFunctionOwners.mark,
+            inoutAppliers: inoutAppliers.mark
         )
     }
 
@@ -165,25 +165,25 @@ extension Resolver {
     }
 
     private func restore(_ tables: SpeculationTables) {
-        signatures = tables.signatures
-        viewThunkFunctions = tables.viewThunkFunctions
-        closureSyntaxes = tables.closureSyntaxes
-        functionSpecializationKeys = tables.functionSpecializationKeys
-        nonEscapingParameters = tables.nonEscapingParameters
-        unobservedGlobalReads = tables.unobservedGlobalReads
-        receivedViewReads = tables.receivedViewReads
-        viewsCreatedInBuilders = tables.viewsCreatedInBuilders
-        dictionaryReads = tables.dictionaryReads
-        internalBindingLocals = tables.internalBindingLocals
-        bindableLocals = tables.bindableLocals
-        loadedImageVariables = tables.loadedImageVariables
-        chainBases = tables.chainBases
-        mainActorFunctions = tables.mainActorFunctions
-        erasedCalleeThunks = tables.erasedCalleeThunks
-        erasedViewParameters = tables.erasedViewParameters
-        viewBuilderParameters = tables.viewBuilderParameters
-        staticFunctionOwners = tables.staticFunctionOwners
-        inoutAppliers = tables.inoutAppliers
+        signatures.rollBack(to: tables.signatures)
+        viewThunkFunctions.rollBack(to: tables.viewThunkFunctions)
+        nonEscapingParameters.rollBack(to: tables.nonEscapingParameters)
+        internalBindingLocals.rollBack(to: tables.internalBindingLocals)
+        bindableLocals.rollBack(to: tables.bindableLocals)
+        loadedImageVariables.rollBack(to: tables.loadedImageVariables)
+        mainActorFunctions.rollBack(to: tables.mainActorFunctions)
+        viewBuilderParameters.rollBack(to: tables.viewBuilderParameters)
+        closureSyntaxes.rollBack(to: tables.closureSyntaxes)
+        functionSpecializationKeys.rollBack(to: tables.functionSpecializationKeys)
+        unobservedGlobalReads.rollBack(to: tables.unobservedGlobalReads)
+        receivedViewReads.rollBack(to: tables.receivedViewReads)
+        viewsCreatedInBuilders.rollBack(to: tables.viewsCreatedInBuilders)
+        dictionaryReads.rollBack(to: tables.dictionaryReads)
+        chainBases.rollBack(to: tables.chainBases)
+        erasedCalleeThunks.rollBack(to: tables.erasedCalleeThunks)
+        erasedViewParameters.rollBack(to: tables.erasedViewParameters)
+        staticFunctionOwners.rollBack(to: tables.staticFunctionOwners)
+        inoutAppliers.rollBack(to: tables.inoutAppliers)
     }
 }
 

@@ -180,14 +180,14 @@ final class Resolver {
     var deferredChecks: [DeferredCheck] = []
     var deferredBodies: [DeferredBody] = []
     var initializerSelf: Variable?
-    var signatures: Set<String> = []
+    var signatures: JournaledSet<String> = []
     var pendingFieldDefaults: [PendingFieldDefault] = []
     var focusStateFields: [(field: StructField, position: Int32)] = []
     var storedSettings: [String: StoredSettingDeclaration] = [:]
-    var internalBindingLocals: Set<ObjectIdentifier> = []
-    var chainBases: [ObjectIdentifier: Expr] = [:]
+    var internalBindingLocals: JournaledSet<ObjectIdentifier> = []
+    var chainBases: JournaledDictionary<ObjectIdentifier, Expr> = [:]
     var deferredInitializations: [String: Variable] = [:]
-    var inoutAppliers: [TypeRef: FunctionDecl] = [:]
+    var inoutAppliers: JournaledDictionary<TypeRef, FunctionDecl> = [:]
     var mapResultHint: TypeRef?
     var topLevelVariableNames: Set<String> = []
     var topLevelBindings: [String: PatternBindingSyntax] = [:]
@@ -201,12 +201,12 @@ final class Resolver {
     var viewBranchDepth = 0
     var viewExtensionMethods: [String: [FunctionDecl]] = [:]
     var viewExtensionSelf: Variable?
-    var receivedViewReads: [ObjectIdentifier: (positions: Set<Int32>, position: Int32, isInBranch: Bool)] = [:]
+    var receivedViewReads: JournaledDictionary<ObjectIdentifier, (positions: Set<Int32>, position: Int32, isInBranch: Bool)> = [:]
     var receivedViewVariables: [(variable: Variable, owner: String)] = []
-    var viewsCreatedInBuilders: [ObjectIdentifier: [ReachedView]] = [:]
+    var viewsCreatedInBuilders: JournaledDictionary<ObjectIdentifier, [ReachedView]> = [:]
     var styleConfigurations: [CustomStyleKind: StructDecl] = [:]
     var styleShortcuts: [CustomStyleKind: [String: StructDecl]] = [:]
-    var loadedImageVariables: Set<ObjectIdentifier> = []
+    var loadedImageVariables: JournaledSet<ObjectIdentifier> = []
     var loadedImageScopeDepth = 0
     var loadedImagePartReads = 0
     var lazyContentDepth = 0
@@ -226,7 +226,7 @@ final class Resolver {
     var isReadingViewHelper = false
     var viewArgumentContext: (owner: String, label: String?)? = nil
     var viewHelpers: [FunctionDecl] = []
-    var nonEscapingParameters: Set<ObjectIdentifier> = []
+    var nonEscapingParameters: JournaledSet<ObjectIdentifier> = []
     var helpersInsideButtons: [(helper: FunctionDecl, position: Int32)] = []
     var valueProbeResults: [ValueProbeKey: Bool] = [:]
     var viewDepth = 0
@@ -236,14 +236,14 @@ final class Resolver {
     var linkSelectionListSyntax: SyntaxIdentifier?
     var fieldDefaultOwner: StructDecl?
     var isBuildingView = false
-    var closureSyntaxes: [ObjectIdentifier: ClosureExprSyntax] = [:]
+    var closureSyntaxes: JournaledDictionary<ObjectIdentifier, ClosureExprSyntax> = [:]
     var nextViewSite = 0
     var rootSetup: FunctionDecl?
     var viewStructs: [ObjectIdentifier: Int32] = [:]
     var identifiableStructs: [ObjectIdentifier: Int32] = [:]
     var identifiableAccess: [ObjectIdentifier: AccessRank] = [:]
     var classOwners: [ObjectIdentifier: StructDecl] = [:]
-    var bindableLocals: Set<ObjectIdentifier> = []
+    var bindableLocals: JournaledSet<ObjectIdentifier> = []
     var fieldPositions: [ObjectIdentifier: Int32] = [:]
     var identifiableEnums: [ObjectIdentifier: Int32] = [:]
     var enumRawTypes: [ObjectIdentifier: TypeRef] = [:]
@@ -256,34 +256,34 @@ final class Resolver {
     var synthesizedRawInitializers: [ObjectIdentifier: FunctionDecl] = [:]
     var allCasesFunctions: [ObjectIdentifier: FunctionDecl] = [:]
     var statementNesting = 0
-    var unobservedGlobalReads: [ObjectIdentifier: UnobservedRead] = [:]
+    var unobservedGlobalReads: JournaledDictionary<ObjectIdentifier, UnobservedRead> = [:]
     var unobservedDefaultReads: [(item: String, found: StructDecl, position: Int32)] = []
     var defaultValueRoots: [Expr] = []
     var fieldDefaultRoots: [Expr] = []
     var defaultValuePosition: Int32?
     var defaultValueFunction: FunctionDecl?
     var staticFlagDeclarations: [Stmt] = []
-    var staticFunctionOwners: [ObjectIdentifier: TypeRef] = [:]
+    var staticFunctionOwners: JournaledDictionary<ObjectIdentifier, TypeRef> = [:]
     var pairStructures: [TypeRef: StructDecl] = [:]
     var keyValuePairStructures: [TypeRef: StructDecl] = [:]
     var tupleResultStructures: [String: StructDecl] = [:]
     var tupleStructureIDs: Set<ObjectIdentifier> = []
     var structuresKeptAliveForTheirIdentifiers: [StructDecl] = []
-    var dictionaryReads: [ObjectIdentifier: DictionaryRead] = [:]
+    var dictionaryReads: JournaledDictionary<ObjectIdentifier, DictionaryRead> = [:]
     var foundationDates: FoundationDateTypes?
     var geometryTypes: GeometryTypes?
     var scrollReaderTypes: ScrollReaderTypes?
     var erasedThunks: Set<ObjectIdentifier> = []
-    var erasedViewParameters: [ObjectIdentifier: [String: StructDecl]] = [:]
-    var erasedCalleeThunks: [ObjectIdentifier: [StructDecl]] = [:]
+    var erasedViewParameters: JournaledDictionary<ObjectIdentifier, [String: StructDecl]> = [:]
+    var erasedCalleeThunks: JournaledDictionary<ObjectIdentifier, [StructDecl]> = [:]
     var emptyViewFixedThunks: [ObjectIdentifier: StructDecl] = [:]
     var declaringEmptyViewSpecialization: StructDecl?
     var openedSomeViewThunks: [StructDecl] = []
-    var viewBuilderParameters: Set<ObjectIdentifier> = []
+    var viewBuilderParameters: JournaledSet<ObjectIdentifier> = []
     var viewBuilderFields: [ObjectIdentifier: Set<String>] = [:]
     var isResolvingDelegatingInitializer = false
-    var viewThunkFunctions: Set<ObjectIdentifier> = []
-    var functionSpecializationKeys: [ObjectIdentifier: (GenericFunctionTemplate, String)] = [:]
+    var viewThunkFunctions: JournaledSet<ObjectIdentifier> = []
+    var functionSpecializationKeys: JournaledDictionary<ObjectIdentifier, (GenericFunctionTemplate, String)> = [:]
     var discardedFunctions: [FunctionDecl] = []
     var persistentFunctions: Set<ObjectIdentifier> = []
     var preresolvedArguments: [SyntaxIdentifier: Expr] = [:]
@@ -317,7 +317,7 @@ final class Resolver {
     var voidBranchingClosures: Set<SyntaxIdentifier> = []
     var pendingParameterDefaults: [PendingParameterDefault] = []
     var anyErrorDeclaration: EnumDecl?
-    var mainActorFunctions: Set<ObjectIdentifier> = []
+    var mainActorFunctions: JournaledSet<ObjectIdentifier> = []
     var awaitContexts: [FunctionDecl] = []
     var usesTasks = false
     var usesTopLevelAwait = false

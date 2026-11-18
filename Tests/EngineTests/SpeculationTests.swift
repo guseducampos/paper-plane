@@ -126,7 +126,7 @@ private struct ResolverState: Equatable {
         lateViewSpecializations = resolver.lateViewSpecializations.count
         specializationKeys = Set(resolver.specializationsByKey.keys)
         structNames = Set(resolver.structs.keys)
-        signatures = resolver.signatures
+        signatures = resolver.signatures.elements
         identitySpecializations = Set(resolver.genericGlobalFunctions["identity"]?.specializations.keys ?? [:].keys)
         pendingFieldDefaults = resolver.pendingFieldDefaults.count
         pendingParameterDefaults = resolver.pendingParameterDefaults.count
@@ -177,3 +177,26 @@ private struct ResolverState: Equatable {
     #expect(closures.count == 1, "\(closures.count) closures for the default on line \(line)")
 }
 
+
+private func probesAfterClosures(closures: Int, probes: Int) -> String {
+    var lines = [
+        "func apply(_ change: (Int) -> Int) -> Int { change(1) }",
+        "func apply(_ change: (String) -> String) -> String { change(\"a\") }",
+    ]
+    lines += (0..<closures).map { "let a\($0) = [1].map { $0 + 1 }" }
+    lines += (0..<probes).map { "let b\($0) = apply { $0 + 1 }" }
+    lines.append("print(a0, b0)")
+    return lines.joined(separator: "\n")
+}
+
+@Test func overloadProbesCostTheSameAfterManyEarlierClosures() {
+    let probes = 1_000
+    let (few, fewResult) = compileTime(probesAfterClosures(closures: 500, probes: probes))
+    let (closuresAlone, _) = compileTime(probesAfterClosures(closures: 10_000, probes: 1))
+    let (many, manyResult) = compileTime(probesAfterClosures(closures: 10_000, probes: probes))
+    guard case .compiled = fewResult, case .compiled = manyResult else {
+        Issue.record("the probes were rejected")
+        return
+    }
+    #expect(many < closuresAlone + few * 2 + .milliseconds(300), "\(probes) probes took \(few) after 500 closures and \(many - closuresAlone) after 10,000")
+}
