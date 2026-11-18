@@ -7576,5 +7576,29 @@
     "code": "unsupportedMember",
     "line": 12,
     "swiftcAccepts": true
+  },
+  {
+    "file": "chart-legend-without-importing-charts.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-overlay-without-importing-charts.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-background-without-importing-charts.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-x-axis-marks-without-importing-charts.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": false
   }
 ]

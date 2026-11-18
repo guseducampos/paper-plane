@@ -303,10 +303,10 @@ extension Resolver {
         if name == "toolbarBackground", platform == .iOS, !isOwnMember {
             return (try toolbarBackgroundModifier(receiver: base.expression, call: call, at: at), nil)
         }
-        if let axis = axisModifierNames[name], !isOwnMember, call.trailingClosure != nil {
+        if let axis = axisModifierNames[name], importsCharts, !isOwnMember, call.trailingClosure != nil {
             return (try axisMarks(receiver: base.expression, call: call, name: name, axis: axis, at: at), nil)
         }
-        if let side = chartDecorationNames[name], !isOwnMember {
+        if let side = chartDecorationNames[name], importsCharts, !isOwnMember {
             return (try chartDecoration(receiver: base.expression, call: call, name: name, side: side, at: at), nil)
         }
         if name == "refreshable", !isOwnMember {
