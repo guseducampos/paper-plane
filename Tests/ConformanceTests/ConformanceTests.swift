@@ -955,6 +955,7 @@ private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinc
     "LazyVGrid(columns: [GridItem(.adaptive(minimum: 1), spacing: 0)]) { ForEach(0..<12) { index in Text(\"\\(index)\") } }.frame(width: 1e9, height: 1e9)",
     "LazyHGrid(rows: [GridItem(.adaptive(minimum: 1, maximum: 1e9), spacing: 0)]) { Text(\"a\") }.frame(width: 1e9, height: 1e9)",
     "ScrollView(.horizontal) { LazyVGrid(columns: [GridItem(.adaptive(minimum: 1))]) { ForEach(0..<100) { index in Text(\"\\(index)\") } } }",
+    String(repeating: "ScrollViewReader { _ in ScrollView { ", count: 40) + "Text(\"deep\")" + String(repeating: " } }", count: 40),
 ] + nestedPickers + extremePresentations + extremeSplitViews + nestedForms + extremeContentUnavailableViews
 
 private let extremeGeometryReaders: [String] = [

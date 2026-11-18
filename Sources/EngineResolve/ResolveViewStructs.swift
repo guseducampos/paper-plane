@@ -105,6 +105,14 @@ extension Resolver {
     }
 
     func rowKey(_ id: Expr, owner: String, at: Int32) throws -> Expr {
+        let key = try untrackedRowKey(id, owner: owner, at: at)
+        if owner != scrollTargetOwner {
+            viewIdentityTypes.append((id.type, solver.shallow(key.type) == .string))
+        }
+        return key
+    }
+
+    private func untrackedRowKey(_ id: Expr, owner: String, at: Int32) throws -> Expr {
         switch identityKind(of: id.type) {
         case .number?, .text?:
             return id

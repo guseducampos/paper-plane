@@ -467,6 +467,9 @@ extension Resolver {
         if let call = try geometryMethod(name, base: base, callArguments, at: at) {
             return call
         }
+        if let call = try scrollProxyMethod(name, base: base, callArguments, at: at) {
+            return call
+        }
         if let call = try pathMethod(name, base: base, callArguments, at: at) {
             return call
         }

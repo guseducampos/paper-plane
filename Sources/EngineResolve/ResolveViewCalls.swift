@@ -86,6 +86,9 @@ extension Resolver {
         if name == "GeometryReader", isUnshadowedTypeName(name) {
             return (try geometryReader(call, at: at), name)
         }
+        if name == "ScrollViewReader", isUnshadowedTypeName(name) {
+            return (try scrollViewReader(call, at: at), name)
+        }
         if name == "TextField", isFormattedTextField(call) {
             return (try formattedTextField(call, at: at), name)
         }
@@ -800,7 +803,6 @@ private let staticShapeNames = Set(swiftUIEntries.filter { $0.isStaticMember && 
 private let childViewTypePrefix = "struct:"
 
 private let pendingViewAlternatives: [String: String] = [
-    "ScrollViewReader": "use a ScrollView without scrolling to a position from code",
     "ColorPicker": "offer a few colors as buttons that set a Color in @State",
     "MultiDatePicker": dateAlternative,
     "ShareLink": "sharing reaches other apps, which needs a host capability; show the text to copy instead",

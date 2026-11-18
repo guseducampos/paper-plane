@@ -4194,12 +4194,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "scroll-view-reader.swift",
-    "code": "unsupportedType",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
     "file": "color-picker.swift",
     "code": "unsupportedType",
     "line": 7,
@@ -7624,5 +7618,35 @@
     "code": "unsupportedSyntax",
     "line": 7,
     "swiftcAccepts": true
+  },
+  {
+    "file": "scroll-to-an-enum-id-beside-int-row-ids.swift",
+    "code": "unsupportedType",
+    "line": 14,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "scroll-to-an-id-type-no-view-uses.swift",
+    "code": "unsupportedType",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "scroll-to-while-the-body-runs.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "scroll-to-with-a-computed-anchor.swift",
+    "code": "unsupportedSyntax",
+    "line": 11,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "scroll-view-reader-without-a-proxy-parameter.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": false
   }
 ]
