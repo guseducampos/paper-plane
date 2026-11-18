@@ -2,7 +2,7 @@ import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
 
-let erasedViewAlternative = "give the generic view only View type parameters, as in struct Card<Content: View>: View with @ViewBuilder let content: () -> Content, and give its values concrete types"
+let erasedViewAlternative = "give the generic view only View type parameters and give its values concrete types, as in struct Rows<Row: View>: View with let items: [Fruit] and @ViewBuilder let row: (Fruit) -> Row, or write a generic method of the view struct, as in func rows<Item: Identifiable, Row: View>(_ items: [Item], @ViewBuilder row: @escaping (Item) -> Row) -> some View"
 private let erasedContentAlternative = "build the content with a closure that takes no parameters, as in @ViewBuilder let content: () -> Content, and pass values to the view as stored properties"
 private let erasedTypeAlternative = "use the content only as a view in body, as in content() or content.padding()"
 private let ownContentAlternative = "pass a view only where the generic view is created, as in Card { Text(\"a\") }; for a view with no content, write an initializer in an extension such as extension Card where Content == EmptyView"
