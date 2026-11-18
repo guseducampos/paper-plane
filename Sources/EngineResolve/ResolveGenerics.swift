@@ -270,12 +270,14 @@ extension Resolver {
         }
     }
 
+    var archetypeKeyMarker: String { "#" }
+
     func archetype(named name: String, constraint: String?, at: Int32) -> TypeRef {
         let structure = StructDecl(name: name)
         let identity = ObjectIdentifier(structure)
         allStructs.append(structure)
         archetypes.insert(identity)
-        archetypeKeys[identity] = "\(name)#\(archetypeKeys.count)"
+        archetypeKeys[identity] = "\(name)\(archetypeKeyMarker)\(archetypeKeys.count)"
         archetypeConstraints[identity] = constraint
         members[identity] = NominalMembers()
         switch constraint {

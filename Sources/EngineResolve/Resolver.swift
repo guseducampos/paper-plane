@@ -150,6 +150,7 @@ final class Resolver {
     var functionSubstitutions: [String: TypeRef] = [:]
     var methodCallExpectation: TypeRef?
     var genericFunctionSpecializationCount = 0
+    var placeholderFunctionSpecializationCount = 0
     var archetypes: Set<ObjectIdentifier> = []
     var archetypeKeys: [ObjectIdentifier: String] = [:]
     var archetypeConstraints: [ObjectIdentifier: String] = [:]

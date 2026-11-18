@@ -3,6 +3,7 @@ import EngineIR
 import SwiftSyntax
 
 let maximumGenericFunctionSpecializations = 64
+let maximumPlaceholderFunctionSpecializations = 512
 private let standardLibraryFunctionNames: Set<String> = [
     "print", "debugPrint", "dump", "abs", "min", "max", "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "pow", "exp", "log",
     "zip", "stride", "swap", "repeatElement", "sequence", "type", "withAnimation", "withTransaction", "precondition", "assert",
@@ -342,13 +343,21 @@ extension Resolver {
     private func specialization(of template: GenericFunctionTemplate, bindings: [String: TypeRef], at: Int32) throws -> FunctionDecl {
         let key = template.parameters.map { specializationKey(bindings[$0.name] ?? .void) }.joined(separator: ", ")
         if let existing = template.specializations[key] { return existing }
-        guard genericFunctionSpecializationCount < maximumGenericFunctionSpecializations else {
+        let isPlaceholderCheck = key.contains(archetypeKeyMarker)
+        guard isPlaceholderCheck || genericFunctionSpecializationCount < maximumGenericFunctionSpecializations else {
             throw failure(.unsupportedSyntax, at: at, item: "more than \(maximumGenericFunctionSpecializations) uses of generic functions with different types", alternative: "use fewer combinations of types")
+        }
+        guard placeholderFunctionSpecializationCount < maximumPlaceholderFunctionSpecializations else {
+            throw failure(.unsupportedSyntax, at: at, item: "more than \(maximumPlaceholderFunctionSpecializations) generic function bodies checked for their placeholders", alternative: "call fewer generic functions from inside generic functions")
         }
         guard let function = withDeclarationContext(template.owner, { declareFunction(template.node, owner: template.owner, substitutions: bindings) }) else {
             throw ResolveAbort()
         }
-        genericFunctionSpecializationCount += 1
+        if isPlaceholderCheck {
+            placeholderFunctionSpecializationCount += 1
+        } else {
+            genericFunctionSpecializationCount += 1
+        }
         template.specializations[key] = function
         return function
     }
