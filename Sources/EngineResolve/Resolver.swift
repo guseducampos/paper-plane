@@ -374,9 +374,9 @@ final class Resolver {
         main.body = staticFlagDeclarations + topLevel
         var index = 0
         while index < deferredBodies.count || !pendingParameterDefaults.isEmpty {
+            speculationBudget = maximumSpeculationsPerUnit
             resolveParameterDefaults()
             guard index < deferredBodies.count else { continue }
-            speculationBudget = maximumSpeculationsPerUnit
             deferredBodies[index].run()
             index += 1
         }

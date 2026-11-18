@@ -311,11 +311,11 @@ extension Resolver {
     }
 
     func resolveFieldDefaults() {
-        resolveFieldDefaults(pendingFieldDefaults)
+        resolveFieldDefaults(pendingFieldDefaults, refillsSpeculationBudget: true)
         pendingFieldDefaults = []
     }
 
-    func resolveFieldDefaults(_ list: [PendingFieldDefault]) {
+    func resolveFieldDefaults(_ list: [PendingFieldDefault], refillsSpeculationBudget: Bool = false) {
         let outerScope = scope
         defer {
             fieldDefaultOwner = nil
@@ -329,6 +329,9 @@ extension Resolver {
                     lateFieldDefaults.append(pending)
                 }
                 continue
+            }
+            if refillsSpeculationBudget {
+                speculationBudget = maximumSpeculationsPerUnit
             }
             fieldDefaultOwner = pending.owner
             defaultValuePosition = position(of: pending.value)

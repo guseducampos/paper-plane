@@ -198,6 +198,8 @@ The engine builds for the iOS simulator and runs programs in `DUIHost` (round 14
 - Finding 5: objects with more than 16 raw or 16 reference slots share one access bit for the slots past 16, so a different-property read during a mutating call on such an object traps where Swift runs.
 - Finding 10: no engine test walks `swiftUIEntries` and `swiftUIValueAvailability` to check that every entry unavailable on a platform is rejected when validating for it; boxes that are not objects could keep the single-flag access test; `$obj.computed` and `$obj.method` fall to `unknownName`; nobody spot-checked that the iOS reader marks no shared value, such as `EventModifiers`, as macOS-only.
 
+- Looking a name up inside a struct scans its stored fields in order, so field defaults of a struct with thousands of fields take time quadratic in the field count: 2,000 fields of mixed generic views check in 0.40 s and 5,000 in 2.0 s in a release `dui check` (round 33; `0f2b1ac` took 0.89 s for 2,000).
+
 ## Tests
 
 - `AsyncImage loads through the program's policy and transport` fails in the `Live windows` suite after the suite's earlier tests, at round 31's `0f2b1ac` as at round 32's head: the allowed image never replaces its placeholder within 10 seconds, while the test passes alone in 0.2 seconds. The cause is not found.

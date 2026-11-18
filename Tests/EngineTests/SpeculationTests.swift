@@ -240,3 +240,21 @@ private func probesAfterClosures(closures: Int, probes: Int) -> String {
     }
     #expect(time < .seconds(10), "5,000 plain mixed generic view calls took \(time)")
 }
+
+@Test func overloadProbesInManyFieldDefaultsCompile() {
+    let fields = (0..<2_100).map { "    let value\($0) = apply { $0 + \($0) }" }.joined(separator: "\n")
+    let source = """
+    import SwiftUI
+    func apply(_ change: (Int) -> Int) -> Int { change(1) }
+    func apply(_ change: (String) -> String) -> String { change("a") }
+    struct ContentView: View {
+    \(fields)
+        var body: some View { Text("\\(value0)") }
+    }
+    """
+    let result = compileProgram(source: source)
+    guard case .compiled = result else {
+        Issue.record("2,100 field defaults with overloaded calls were rejected: \(result)")
+        return
+    }
+}
