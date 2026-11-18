@@ -53,7 +53,7 @@ extension Resolver {
     }
 
     func tupleResult(named name: String, fields: [(String, TypeRef)]) -> StructDecl {
-        let key = name + fields.map { solver.describe($0.1) }.joined(separator: ",")
+        let key = name + fields.map { solver.describe($0.1) + "#" + specializationKey($0.1) }.joined(separator: ",")
         if fields.allSatisfy({ !solver.isUnresolved($0.1) }), let existing = tupleResultStructures[key] {
             return existing
         }

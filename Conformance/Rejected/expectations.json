@@ -7192,5 +7192,17 @@
     "code": "typeMismatch",
     "line": 2,
     "swiftcAccepts": false
+  },
+  {
+    "file": "labeled-tuple-of-a-placeholder-shared-between-generics.swift",
+    "code": "unsupportedType",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "set-insert-result-of-a-placeholder-shared-between-generics.swift",
+    "code": "unsupportedType",
+    "line": 2,
+    "swiftcAccepts": false
   }
 ]
