@@ -7378,5 +7378,23 @@
     "code": "unsupportedSyntax",
     "line": 3,
     "swiftcAccepts": false
+  },
+  {
+    "file": "custom-shape-with-a-random-field-default.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "custom-shape-with-a-random-default-argument.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "custom-shape-reading-today.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

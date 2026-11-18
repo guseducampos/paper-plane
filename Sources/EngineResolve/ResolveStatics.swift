@@ -68,6 +68,8 @@ extension Resolver {
             flag.isFileScope = true
             flag.isGlobal = true
             staticFlagDeclarations.append(.declare(flag, Expr(.boolLiteral(false), type: .bool, position: at)))
+            lazyStaticCells.insert(ObjectIdentifier(storage))
+            lazyStaticCells.insert(ObjectIdentifier(flag))
             pendingStaticInitializers.append(PendingStaticInitializer(getter: getter, storage: storage, flag: flag, value: initializer, scope: functionScope, isAnnotated: annotated != nil))
         }
     }

@@ -4,10 +4,6 @@ import SwiftSyntax
 
 let customShapeViewAPI = -64
 private let shapeAlternative = "declare struct Name: Shape with stored values and one func path(in rect: CGRect) -> Path that only computes the path"
-private let impureLibraryNameParts = [
-    "task", "Task", "transaction", "Transaction", "network", "Network", "setting", "Setting", "random", "Random",
-    "shuffle", "Shuffle", "Now", "object", "Object", "image", "Image", "json", "JSON", "url", "URL", "request", "Request",
-]
 
 extension Resolver {
     func isShapeStruct(_ structure: StructDecl) -> Bool {
@@ -142,18 +138,22 @@ extension Resolver {
 
     private func impurity(of expression: Expr, visited: inout Set<ObjectIdentifier>) -> (item: String, position: Int32)? {
         switch expression.kind {
-        case .variable(let variable) where (variable.isGlobal || variable.isFileScope) && variable.isMutable:
+        case .variable(let variable) where (variable.isGlobal || variable.isFileScope) && variable.isMutable && !lazyStaticCells.contains(ObjectIdentifier(variable)):
             return ("the global variable \(variable.name)", expression.position)
         case .builtin(.print, _):
             return ("print", expression.position)
         case .builtin(.uuidRandom, _), .builtin(.taskSleep, _):
             return ("a call with side effects", expression.position)
-        case .builtin(.library(let function), _) where impureLibraryNameParts.contains(where: { String(describing: function).contains($0) }):
+        case .builtin(.library(let function), _) where function.hasSideEffect:
             return ("a call with side effects", expression.position)
         case .stateValue, .bindingValue, .stateSlot, .projection, .view, .viewScope, .keyedViewScope, .forEachViews:
             return ("view state", expression.position)
         case .call(let function, _), .mutatingCall(let function, _, _), .localCall(_, let function, _), .closure(let function), .functionReference(let function):
             if let problem = impurity(of: function, visited: &visited) { return problem }
+        case .defaultArgument(let value):
+            if let problem = impurity(of: value, visited: &visited) { return problem }
+        case .fieldDefault(let field):
+            if let value = field.defaultValue, let problem = impurity(of: value, visited: &visited) { return problem }
         default:
             break
         }

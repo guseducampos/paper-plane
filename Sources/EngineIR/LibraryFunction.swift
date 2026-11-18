@@ -136,6 +136,34 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
 }
 
 extension LibraryFunction {
+    public var hasSideEffect: Bool {
+        switch self {
+        case .randomInt, .randomDouble, .randomBool, .arrayShuffle, .requestAnimation, .requestPlainTransaction, .dateNow,
+             .dateSinceNow, .dateIntervalSinceNow, .startTask, .cancelTask, .taskIsCancelled, .jsonDecode, .urlParse, .urlHost,
+             .urlAppendingPath, .urlAppendingQueryItems, .networkStart, .networkFinish, .urlErrorDescription, .jsonDecodeStart,
+             .jsonDecodeFinish, .makeObject, .objectsIdentical, .urlHostEncoded, .urlAppendingPathComponent, .urlComponentsURL,
+             .urlComponentsString, .urlComponentsHost, .settingBox, .calendarIsDateIn, .dateFormattedRelative:
+            true
+        case .parseInt, .parseDouble, .format, .containsText, .containsCharacters, .localizedCaseInsensitiveContains,
+             .localizedStandardContains, .capitalized, .trimming, .replacingOccurrences, .components, .split, .prefix, .suffix,
+             .dropFirst, .dropLast, .firstCharacter, .lastCharacter, .repeating, .characters, .joinedCharacters, .rounded,
+             .truncatingRemainder, .power, .squareRoot, .floor, .ceil, .sine, .cosine, .isMultiple, .isNaN, .isFinite,
+             .isInfinite, .arrayPrefix, .arraySuffix, .arrayDropFirst, .arrayDropLast, .arrayReversed, .arrayConcat,
+             .arrayAppendContents, .arrayRepeating, .makeRange, .rangeCount, .rangeLowerBound, .rangeUpperBound, .checkStride,
+             .strideOverflows, .arraySwapAt, .arrayRemoveFirst, .arrayRemoveLast, .rangeArray, .formatInteger, .formatDouble,
+             .indexSetFromIntegers, .arrayRemoveAtOffsets, .arrayMoveFromOffsets, .trapDuplicateKeys, .findElement,
+             .dateSince1970, .dateDistantPast, .dateDistantFuture, .dateIntervalSince1970, .dateIntervalSince, .dateAdding,
+             .dateDescription, .timeZoneNamed, .timeZoneFromOffset, .calendarByAdding, .calendarStartOfDay,
+             .calendarIsSameDay, .calendarIsEqualTo, .calendarComponent, .calendarComponentsOf, .calendarComponentsBetween,
+             .calendarDateFromComponents, .calendarByAddingComponents, .dateFormatted, .dateFormattedStyles, .dateFormattedFields,
+             .dateFormattedISO8601, .checkDateRange, .dateRowKey, .durationNanoseconds, .dataFromString,
+             .stringFromData, .stringDecodingData, .headerSet, .environmentPush, .environmentPop, .environmentRead,
+             .checkCurrencyCode, .colorsEqual, .checkSliderStep, .durationTime, .rectNumber, .rectIsEmpty, .rectTransform,
+             .rectContainsPoint, .rectEqual, .geometryDescription, .pathAppend, .pathAppendLines:
+            false
+        }
+    }
+
     public var mutatesFirstArgument: Bool {
         switch self {
         case .arrayShuffle, .arraySwapAt, .pathAppend, .pathAppendLines, .arrayAppendContents, .arrayRemoveFirst, .arrayRemoveLast, .arrayRemoveAtOffsets, .arrayMoveFromOffsets: true

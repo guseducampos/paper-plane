@@ -284,6 +284,7 @@ final class Resolver {
     var enumeratedSequences: [ObjectIdentifier: StructDecl] = [:]
     var enumeratedSequenceIDs: Set<ObjectIdentifier> = []
     var pendingStaticInitializers: [PendingStaticInitializer] = []
+    var lazyStaticCells: Set<ObjectIdentifier> = []
     var enumDeclarations: [ObjectIdentifier: EnumDeclaration] = [:]
     var pendingLabel: String?
     var defaultValueOwner: TypeRef?
