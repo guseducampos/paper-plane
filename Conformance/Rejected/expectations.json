@@ -7396,5 +7396,17 @@
     "code": "unsupportedSyntax",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "custom-shape-that-is-also-a-view.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "custom-shape-that-is-an-enum.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
   }
 ]

@@ -182,3 +182,14 @@ private let unit = ShapeRect(x: 0, y: 0, width: 10, height: 20)
     let after = try #require(shapeActions(in: grown).first)
     #expect(machine.shapePath(action: after, in: unit) == .drawn([9, 0, -980, 10, 1000]))
 }
+
+@Test(arguments: ["struct Tick: View, Shape {\n    var body: some View { Text(\"a\") }\n", "enum Tick: Shape {\n    case small\n"])
+func aShapeConformanceOutsideAPlainStructNamesShape(_ opening: String) {
+    let source = "import SwiftUI\n\n\(opening)    func path(in rect: CGRect) -> Path { Path(rect) }\n}\n\nstruct ContentView: View {\n    var body: some View { Text(\"a\") }\n}\n"
+    guard case .rejected(let diagnostics) = compileProgram(source: source) else {
+        Issue.record("the program compiled")
+        return
+    }
+    #expect(diagnostics.contains { $0.item.hasPrefix("conformance to Shape here") })
+    #expect(!diagnostics.contains { $0.item.contains("InsettableShape") })
+}

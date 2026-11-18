@@ -93,17 +93,35 @@ extension Resolver {
             report(.typeMismatch, at: position, item: "raw type '\(name)' must appear first in the enum inheritance clause")
         }
         guard !conformances.unsupported.isEmpty else { return }
-        let isShape = conformances.unsupported.contains { $0 == "Shape" || $0 == "InsettableShape" }
-        let isCoding = conformances.unsupported.contains { ["Codable", "Decodable", "Encodable"].contains($0) }
-        let alternative = isShape
-            ? "conform to Shape and inset the rect yourself in path(in:)"
-            : isCoding ? networkingAlternative : "use View, ViewModifier, LabelStyle, ButtonStyle, Identifiable, Equatable, Hashable, CaseIterable, Error, LocalizedError, or a String or Int raw type"
         report(
             .unsupportedSyntax,
             at: conformances.unsupportedPosition ?? position,
-            item: isShape ? "conformance to InsettableShape, which the engine does not support yet" : "conformance to \(conformances.unsupported.joined(separator: ", "))",
-            alternative: alternative
+            item: unsupportedConformanceItem(conformances.unsupported),
+            alternative: unsupportedConformanceAlternative(conformances.unsupported)
         )
+    }
+
+    private func unsupportedConformanceItem(_ names: [String]) -> String {
+        if names.contains("InsettableShape") {
+            return "conformance to InsettableShape, which the engine does not support yet"
+        }
+        if names.contains("Shape") {
+            return "conformance to Shape here: a custom shape must be a struct whose only conformance is Shape"
+        }
+        return "conformance to \(names.joined(separator: ", "))"
+    }
+
+    private func unsupportedConformanceAlternative(_ names: [String]) -> String {
+        if names.contains("InsettableShape") {
+            return "conform to Shape and inset the rect yourself in path(in:)"
+        }
+        if names.contains("Shape") {
+            return "declare struct Name: Shape with stored values and one func path(in rect: CGRect) -> Path, apart from any View"
+        }
+        if names.contains(where: { ["Codable", "Decodable", "Encodable"].contains($0) }) {
+            return networkingAlternative
+        }
+        return "use View, ViewModifier, LabelStyle, ButtonStyle, Identifiable, Equatable, Hashable, CaseIterable, Error, LocalizedError, or a String or Int raw type"
     }
 
     func registerEnumConformances(_ conformances: DeclaredConformances, of enumeration: EnumDecl, modifiers: DeclModifierListSyntax, at position: Int32) {
