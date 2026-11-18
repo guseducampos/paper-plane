@@ -91,6 +91,7 @@ func replayedPath(_ numbers: [Double]) -> Path {
 let shapeTransformAPI = -61
 let strokeStyleAPI = -62
 let styledStrokeAPI = -63
+let chartLineStyleAPI = -65
 
 private let lineCaps: [CGLineCap] = [.butt, .round, .square]
 private let lineJoins: [CGLineJoin] = [.miter, .round, .bevel]

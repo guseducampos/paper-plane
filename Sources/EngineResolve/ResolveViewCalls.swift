@@ -705,6 +705,11 @@ extension Resolver {
                 throw failure(.unsupportedSyntax, at: at, item: "chart modifier \(text(of: member))")
             }
             let base = try chartContentExpression(baseSyntax)
+            if name == "lineStyle", call.arguments.count == 1, call.arguments.first?.label == nil, call.trailingClosure == nil,
+               let argument = call.arguments.first {
+                let style = try strokeStyleNode(argument.expression)
+                return Expr(.view(api: chartLineStyleViewAPI, arguments: [base, style]), type: .view, position: at)
+            }
             let candidates = importedAPIs("ChartContent.\(name)")
             guard !candidates.isEmpty else {
                 throw failure(.unsupportedMember, at: at, item: "chart modifier \(name)")

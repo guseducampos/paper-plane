@@ -5,6 +5,7 @@ import SwiftSyntax
 let shapeTransformViewAPI = -61
 let strokeStyleViewAPI = -62
 let styledStrokeViewAPI = -63
+let chartLineStyleViewAPI = -65
 let transformedShapeTypeName = "_EngineShape"
 private let strokeStyleLabels = ["lineWidth", "lineCap", "lineJoin", "miterLimit", "dash", "dashPhase"]
 private let lineCapNames = ["butt", "round", "square"]

@@ -86,7 +86,10 @@ struct SpecialChartContent: ChartContent {
 
 @MainActor
 func specialChartContent(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
-    AnyChartContent(SpecialChartContent(node: node, tokens: tokens))
+    if node.api == chartLineStyleAPI {
+        return AnyChartContent(renderChartContent(node.view(0), tokens).lineStyle(strokeStyle(node.view(1))))
+    }
+    return AnyChartContent(SpecialChartContent(node: node, tokens: tokens))
 }
 
 extension RenderContext {
