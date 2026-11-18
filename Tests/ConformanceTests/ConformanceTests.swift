@@ -2098,6 +2098,8 @@ private let deepChartBodies = [
     "Chart { PointMark(x: .value(\"a\", 1), y: .value(\"b\", 2))" + String(repeating: ".opacity(1)", count: 125) + " }",
     nestedAnnotations(40),
     "Chart { \(nestedChartBranches(60)) }",
+    "Chart { PointMark(x: .value(\"a\", 1), y: .value(\"b\", 2)) }.chartYAxis { AxisMarks(values: .automatic(desiredCount: 100)) { _ in AxisGridLine(); AxisTick(); AxisValueLabel() } }",
+    "Chart { PointMark(x: .value(\"a\", 1e9), y: .value(\"b\", -1e9)) }.chartXAxis { AxisMarks(position: .top, values: .automatic(desiredCount: 0)) { _ in AxisValueLabel() } }",
     "Chart { \(nestedMasks(60)) }",
 ]
 

@@ -1650,12 +1650,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "chart-axis-content.swift",
-    "code": "unsupportedMember",
-    "line": 9,
-    "swiftcAccepts": true
-  },
-  {
     "file": "chart-scale-domain.swift",
     "code": "unsupportedMember",
     "line": 6,
@@ -7557,6 +7551,30 @@
     "file": "chart-overlay-with-an-alignment.swift",
     "code": "unsupportedMember",
     "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-axis-marks-reading-the-axis-value.swift",
+    "code": "unsupportedMember",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-axis-with-two-axis-marks.swift",
+    "code": "unsupportedMember",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-axis-marks-with-a-stride.swift",
+    "code": "unsupportedMember",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-axis-mark-parts-out-of-order.swift",
+    "code": "unsupportedMember",
+    "line": 12,
     "swiftcAccepts": true
   }
 ]

@@ -111,3 +111,38 @@ func chartDecoration(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     }
     return AnyView(base.chartBackground { _ in ChildViews(nodes: children, tokens: tokens) })
 }
+
+let axisMarksAPI = -68
+
+private func axisMarkPosition(_ index: Int) -> AxisMarkPosition {
+    switch index {
+    case 1: .leading
+    case 2: .trailing
+    case 3: .top
+    case 4: .bottom
+    default: .automatic
+    }
+}
+
+@MainActor
+func axisMarks(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    let base = renderView(node.view(0), tokens)
+    let vertical = node.int(1) == 1
+    let position = axisMarkPosition(node.int(2) ?? 0)
+    let count = node.int(3) ?? -1
+    let values: AxisMarkValues = count < 0 ? .automatic : .automatic(desiredCount: count)
+    func apply<Marks: AxisContent>(_ marks: Marks) -> AnyView {
+        vertical ? AnyView(base.chartYAxis { marks }) : AnyView(base.chartXAxis { marks })
+    }
+    switch node.int(4) ?? 0 {
+    case 0b1001: return apply(AxisMarks(position: position, values: values) { _ in AxisGridLine() })
+    case 0b1010: return apply(AxisMarks(position: position, values: values) { _ in AxisTick() })
+    case 0b1100: return apply(AxisMarks(position: position, values: values) { _ in AxisValueLabel() })
+    case 0b1011: return apply(AxisMarks(position: position, values: values) { _ in AxisGridLine(); AxisTick() })
+    case 0b1101: return apply(AxisMarks(position: position, values: values) { _ in AxisGridLine(); AxisValueLabel() })
+    case 0b1110: return apply(AxisMarks(position: position, values: values) { _ in AxisTick(); AxisValueLabel() })
+    case 0b1111: return apply(AxisMarks(position: position, values: values) { _ in AxisGridLine(); AxisTick(); AxisValueLabel() })
+    case 0b1000: return apply(AxisMarks(position: position, values: values) { _ in })
+    default: return apply(AxisMarks(position: position, values: values))
+    }
+}
