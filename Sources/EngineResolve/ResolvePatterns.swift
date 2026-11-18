@@ -105,7 +105,7 @@ extension Resolver {
             if let range = try rangeBounds(syntax) {
                 let lower = try coerce(range.lower, to: type, syntax: syntax)
                 let upper = try coerce(range.upper, to: type, syntax: syntax)
-                if solver.shallow(type) != .int {
+                if ![.int, .double, .string].contains(solver.shallow(type)) {
                     throw failure(.unsupportedType, at: position(of: syntax), item: "range pattern on \(solver.describe(type))")
                 }
                 return .range(lower: lower, upper: upper, inclusive: range.inclusive)

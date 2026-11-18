@@ -699,7 +699,7 @@ extension FunctionEmitter {
         }
     }
 
-    private func emitStringComparison(_ name: ComparisonOperator, _ left: Int, _ right: Int, into target: Int) {
+    func emitStringComparison(_ name: ComparisonOperator, _ left: Int, _ right: Int, into target: Int) {
         switch name {
         case .equal:
             emitOp(.stringEqual, target, left, right)

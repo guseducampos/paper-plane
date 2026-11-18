@@ -54,6 +54,21 @@ extension FunctionEmitter {
         }
     }
 
+    private func rangeComparison(for type: TypeRef) -> (ComparisonOperator, Slots, Slots, Int) -> Void {
+        switch module.resolved.resolved(type) {
+        case .string:
+            return { name, left, right, target in self.emitStringComparison(name, left.ref, right.ref, into: target) }
+        case .double:
+            return { name, left, right, target in
+                self.emitOp(name == .less ? .ltDouble : .leDouble, target, left.raw, right.raw)
+            }
+        default:
+            return { name, left, right, target in
+                self.emitOp(name == .less ? .ltInt : .leInt, target, left.raw, right.raw)
+            }
+        }
+    }
+
     private func emitOptionalChained(_ base: Expr, _ binding: Variable, _ body: [Stmt]) {
         withTemporaries {
             let place = preparePlace(base, stableIndices: true)
@@ -518,13 +533,14 @@ extension FunctionEmitter {
                 let result = allocate(.rawSlot).raw
                 let low = stableOperand(lower, before: [upper])
                 let high = operand(upper)
-                emitOp(.leInt, result, low.raw, high.raw)
+                let compare = rangeComparison(for: type)
+                compare(.lessOrEqual, low, high, result)
                 let isValid = emitJump(.jumpIfTrue, result)
                 emitOp(.trap, Int(TrapReason.invalidRange.rawValue))
                 patch(isValid)
-                emitOp(.leInt, result, low.raw, value.raw)
+                compare(.lessOrEqual, low, value, result)
                 let belowRange = emitJump(.jumpIfFalse, result)
-                emitOp(inclusive ? .leInt : .ltInt, result, value.raw, high.raw)
+                compare(inclusive ? .lessOrEqual : .less, value, high, result)
                 patch(belowRange)
                 return result
             }
