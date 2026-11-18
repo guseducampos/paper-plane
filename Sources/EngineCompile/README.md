@@ -87,6 +87,10 @@ Order follows Swift, and the conformance suite checks it:
 
 Errors need no new instructions. Each function keeps a stack of error exits while it is emitted: a `doCatch` or an `optionalTry` pushes a jump target, a `forcedTry` pushes a trap with `errorNotHandled`, and below them a throwing function returns at once, leaving its result slots as they are for the caller to discard, `main` traps with `errorAtTopLevel`, and any other function traps with `errorNotHandled`, which the resolver makes unreachable. A `checkedCall` emits its call, then reads the hidden flag and jumps to the innermost exit when it is set; a `throwError` stores the error and jumps the same way. A jump to a `doCatch` or `optionalTry` clears the reference registers above its scope, as `break` does, so a throw from the middle of an expression or a loop releases every temporary. A throwing call inside an optional chain that changes a value would leave the value taken out of its box, so the compiler rejects it, and an `await` there for the same reason. A `taskSleep` builtin becomes one `suspend` instruction.
 
+## Representation guard
+
+The compiler refuses, with `typeMismatch`, a program where a value would land in registers laid out for another type, which only a resolver bug can produce: an argument of a direct, mutating, local or closure call whose layout differs from its parameter's, including `self` of a mutating call, an argument count that differs from the parameter count, and a closure or function reference whose own parameters and result differ in layout from the type it is used as, which covers closures the VM calls itself, such as `map`, `ForEach` content and `onChange` actions. `RepresentationGuardTests` builds each case by hand.
+
 ## Limits
 
 A function may use at most 65,535 registers in each bank. A single value may use at most 16,384 slots. Emission stops after about one million expressions, because field defaults expand inline and can grow exponentially.

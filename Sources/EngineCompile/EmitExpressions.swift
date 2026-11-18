@@ -125,6 +125,7 @@ extension FunctionEmitter {
             moveSlots(from: result, to: target, layout: layout(of: expression), consuming: true)
             rewind(to: result)
         case .closure(let function), .functionReference(let function):
+            requireSharedRepresentation(of: function, as: expression)
             emitClosure(function, into: target.ref)
         case .builtin(let builtin, let arguments):
             emitBuiltin(builtin, arguments, type: expression.type, into: target)
@@ -375,11 +376,20 @@ extension FunctionEmitter {
         return [selfVariable.type] + parameters
     }
 
-    private func requireSharedRepresentations(_ arguments: [Expr], _ parameters: [TypeRef]) {
-        guard arguments.count == parameters.count else { return }
+    func requireSharedRepresentations(_ arguments: [Expr], _ parameters: [TypeRef]) {
+        guard arguments.count == parameters.count else {
+            module.report(.typeMismatch, at: arguments.first?.position ?? currentPosition, item: "\(arguments.count) arguments passed to \(parameters.count) parameters")
+            return
+        }
         for (argument, parameter) in zip(arguments, parameters) where !module.layouts.sharesRepresentation(argument.type, parameter) {
             module.report(.typeMismatch, at: argument.position, item: "a value whose type does not match the parameter it is passed to")
             return
+        }
+    }
+
+    private func requireSharedRepresentation(of function: FunctionDecl, as closure: Expr) {
+        if !module.layouts.sharesRepresentation(function.functionType, closure.type) {
+            module.report(.typeMismatch, at: closure.position, item: "a closure whose parameters or result do not match the type it is used as")
         }
     }
 
@@ -398,6 +408,11 @@ extension FunctionEmitter {
         if function.isStaticallyCallable {
             result = emitCall(function, arguments)
         } else {
+            if case .function(let parameters, _) = resolved(variable.type) {
+                requireSharedRepresentations(arguments, parameters)
+            } else {
+                module.report(.typeMismatch, at: currentPosition, item: "a call of \(variable.name), which does not hold a function")
+            }
             let closure = allocate(.refSlot)
             emitVariableRead(variable, into: closure, layout: .refSlot)
             result = emitClosureCall(closure.ref, arguments, resultLayout: layout)

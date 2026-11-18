@@ -13,6 +13,10 @@ private func programPassing(_ argumentType: TypeRef, literal: ExprKind, to param
 
 private func closureProgram(passing given: TypeRef, to expected: TypeRef) -> ResolvedProgram {
     let closure = FunctionDecl(name: "closure", position: 0)
+    if case .function(let parameters, let result) = given {
+        closure.parameters = parameters.map { Parameter(label: nil, variable: Variable(name: "value", isMutable: false, type: $0, owner: closure), defaultValue: nil) }
+        closure.result = result
+    }
     let callee = FunctionDecl(name: "callee", position: 0)
     callee.parameters = [Parameter(label: nil, variable: Variable(name: "make", isMutable: false, type: expected, owner: callee), defaultValue: nil)]
     let main = FunctionDecl(name: "main", position: 0)
@@ -41,4 +45,63 @@ private func closureProgram(passing given: TypeRef, to expected: TypeRef) -> Res
     let compilation = compile(closureProgram(passing: closure, to: .function(parameters: [.bool], result: .date)), map: SourceMap(source: ""))
     #expect(compilation.diagnostics.isEmpty)
     #expect(compilation.program != nil)
+}
+
+private func mainCalling(_ expression: Expr, functions: [FunctionDecl]) -> ResolvedProgram {
+    let main = FunctionDecl(name: "main", position: 0)
+    main.body = [.expression(expression)]
+    return ResolvedProgram(main: main, functions: [main] + functions, typeBindings: [], rootView: nil, actionInvoker: nil, rootSetup: nil, buttonAPIs: [])
+}
+
+private func refusedOnce(_ program: ResolvedProgram) {
+    let compilation = compile(program, map: SourceMap(source: ""))
+    #expect(compilation.program == nil)
+    #expect(compilation.diagnostics.map(\.code) == [.typeMismatch])
+}
+
+@Test func theCompilerRefusesAMutatingCallWithAnArgumentInOtherRegisters() {
+    let box = StructDecl(name: "Box")
+    box.fields = [StructField(name: "value", isMutable: true, type: .int, hasDefault: false)]
+    let change = FunctionDecl(name: "change", position: 0)
+    change.isMutating = true
+    change.selfVariable = Variable(name: "self", isMutable: true, type: .structure(box), owner: change)
+    change.parameters = [Parameter(label: nil, variable: Variable(name: "text", isMutable: false, type: .string, owner: change), defaultValue: nil)]
+    let main = FunctionDecl(name: "main", position: 0)
+    let local = Variable(name: "box", isMutable: true, type: .structure(box), owner: main)
+    let place = Expr(.variable(local), type: .structure(box), position: 0)
+    let created = Expr(.structInit(box, [Expr(.integerLiteral(1, 1), type: .int, position: 0)]), type: .structure(box), position: 0)
+    main.body = [
+        .declare(local, created),
+        .expression(Expr(.mutatingCall(change, target: place, [Expr(.integerLiteral(2, 2), type: .int, position: 0)]), type: .void, position: 0)),
+    ]
+    refusedOnce(ResolvedProgram(main: main, functions: [main, change], typeBindings: [], rootView: nil, actionInvoker: nil, rootSetup: nil, buttonAPIs: []))
+}
+
+@Test func theCompilerRefusesALocalClosureCallWithAnArgumentInOtherRegisters() {
+    let local = FunctionDecl(name: "local", position: 0)
+    local.parameters = [Parameter(label: nil, variable: Variable(name: "text", isMutable: false, type: .string, owner: local), defaultValue: nil)]
+    let main = FunctionDecl(name: "main", position: 0)
+    let holder = Variable(name: "local", isMutable: false, type: local.functionType, owner: main)
+    main.body = [
+        .declare(holder, Expr(.closure(local), type: local.functionType, position: 0)),
+        .expression(Expr(.localCall(holder, local, [Expr(.integerLiteral(2, 2), type: .int, position: 0)]), type: .void, position: 0)),
+    ]
+    refusedOnce(ResolvedProgram(main: main, functions: [main, local], typeBindings: [], rootView: nil, actionInvoker: nil, rootSetup: nil, buttonAPIs: []))
+}
+
+@Test func theCompilerRefusesACallWithMoreArgumentsThanParameters() {
+    let callee = FunctionDecl(name: "callee", position: 0)
+    callee.parameters = [Parameter(label: nil, variable: Variable(name: "value", isMutable: false, type: .int, owner: callee), defaultValue: nil)]
+    let one = Expr(.integerLiteral(1, 1), type: .int, position: 0)
+    refusedOnce(mainCalling(Expr(.call(callee, [one, one]), type: .void, position: 0), functions: [callee]))
+}
+
+@Test func theCompilerRefusesAClosureUsedAsATypeWithOtherRegisters() {
+    let closure = FunctionDecl(name: "closure", position: 0)
+    closure.parameters = [Parameter(label: nil, variable: Variable(name: "text", isMutable: false, type: .string, owner: closure), defaultValue: nil)]
+    let retyped = Expr(.closure(closure), type: .function(parameters: [.int], result: .void), position: 0)
+    let main = FunctionDecl(name: "main", position: 0)
+    let holder = Variable(name: "make", isMutable: false, type: retyped.type, owner: main)
+    main.body = [.declare(holder, retyped)]
+    refusedOnce(ResolvedProgram(main: main, functions: [main, closure], typeBindings: [], rootView: nil, actionInvoker: nil, rootSetup: nil, buttonAPIs: []))
 }
