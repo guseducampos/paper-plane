@@ -280,6 +280,9 @@ final class Resolver {
     var viewBuilderFields: [ObjectIdentifier: Set<String>] = [:]
     var isResolvingDelegatingInitializer = false
     var viewThunkFunctions: Set<ObjectIdentifier> = []
+    var functionSpecializationKeys: [ObjectIdentifier: (GenericFunctionTemplate, String)] = [:]
+    var rolledBackFunctions: Set<ObjectIdentifier> = []
+    var escapingRowPositions: [Int32] = []
     var isResolvingParameterType = false
     var lastRowIdentityKind = 0
     var enumIdentityKinds: [ObjectIdentifier: Int] = [:]
@@ -530,6 +533,9 @@ final class Resolver {
     }
 
     func recordUse(of variable: Variable) {
+        if let rowPosition = escapingRowPositions.last, nonEscapingParameters.contains(ObjectIdentifier(variable)) {
+            report(.typeMismatch, at: rowPosition, item: "non-escaping parameter \(variable.name) captured by ForEach's content, which escapes", alternative: "mark the parameter @escaping, as in \(variable.name): @escaping (Item) -> Row")
+        }
         guard variable.owner !== currentFunction else {
             if variable.isFileScope, nonisolatedFieldDefaultOwner != nil {
                 requireMainActorAccess(to: variable)

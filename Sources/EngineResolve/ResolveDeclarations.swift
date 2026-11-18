@@ -842,6 +842,7 @@ extension Resolver {
             return function
         }
         deferredBodies.append(DeferredBody { [unowned self] in
+            guard !rolledBackFunctions.contains(ObjectIdentifier(function)) else { return }
             withFunctionSubstitutions(substitutions) {
                 if returnsView {
                     viewHelpers.append(function)

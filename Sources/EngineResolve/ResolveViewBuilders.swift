@@ -80,7 +80,7 @@ extension Resolver {
               let table = members[ObjectIdentifier(structure)] else {
             return false
         }
-        if method { return table.methods[name]?.contains { $0.result == .view } == true }
+        if method { return table.methods[name]?.contains { $0.result == .view } == true || table.genericMethods[name]?.returnsView == true }
         return table.computed[name]?.result == .view
     }
 
@@ -408,7 +408,7 @@ extension Resolver {
             } else {
                 throw failure(.unsupportedSyntax, at: at, item: "\(name) without id:", alternative: missingIDAlternative(elementType, name: name))
             }
-            let body = try viewBuilderChildren(content.statements)
+            let body = try escapingRowContent(at: position(of: content)) { try viewBuilderChildren(content.statements) }
             let rows = taggedID.map { implicitlyTagged(body, id: $0, at: at) } ?? body
             return Expr(.forEachViews(element: element, source: source, id: id, idKind: idKind, body: rows), type: .view, position: at)
         }
@@ -562,7 +562,7 @@ extension Resolver {
                 throw failure(.unsupportedSyntax, at: at, item: "\(name) without id:", alternative: missingIDAlternative(elementType, name: name))
             }
             let idKind = lastRowIdentityKind
-            let body = try viewBuilderChildren(content.statements)
+            let body = try escapingRowContent(at: position(of: content)) { try viewBuilderChildren(content.statements) }
             let rows = taggedID.map { implicitlyTagged(body, id: $0, at: at) } ?? body
             let source = ForEachSource.range(lower: zero, upper: count, inclusive: false)
             return Expr(.forEachViews(element: index, source: source, id: id, idKind: idKind, body: rows), type: .view, position: at)
@@ -618,3 +618,11 @@ extension Resolver {
 private let conditionalAPI = -3
 
 private let maximumConditions = 64
+
+extension Resolver {
+    func escapingRowContent<Result>(at: Int32, _ body: () throws -> Result) rethrows -> Result {
+        escapingRowPositions.append(at)
+        defer { escapingRowPositions.removeLast() }
+        return try body()
+    }
+}

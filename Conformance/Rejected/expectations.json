@@ -7686,12 +7686,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "generic-view-content-with-a-parameter.swift",
-    "code": "unsupportedType",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
     "file": "generic-view-content-in-an-array.swift",
     "code": "unsupportedType",
     "line": 4,
@@ -7941,6 +7935,30 @@
     "file": "non-escaping-closure-passed-to-a-memberwise-initializer.swift",
     "code": "typeMismatch",
     "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-content-closure-with-too-many-parameters.swift",
+    "code": "typeMismatch",
+    "line": 14,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-content-closure-called-without-its-value.swift",
+    "code": "wrongArguments",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "non-escaping-closure-captured-by-for-each-content.swift",
+    "code": "typeMismatch",
+    "line": 10,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-method-with-an-uninferred-data-parameter.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
     "swiftcAccepts": false
   }
 ]

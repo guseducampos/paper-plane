@@ -171,8 +171,6 @@ extension Resolver {
         if parameters.contains(where: isErasedView) {
             throw failure(.unsupportedType, at: at, item: "generic view content as a closure parameter", alternative: erasedTypeAlternative)
         }
-        guard isErasedView(result), !parameters.isEmpty else { return }
-        throw failure(.unsupportedType, at: at, item: "generic view content built from parameters", alternative: erasedContentAlternative)
     }
 
     func isEmptyViewSpecialization(_ whereClause: GenericWhereClauseSyntax, of structure: StructDecl, members: MemberBlockSyntax) -> Bool {
@@ -358,6 +356,10 @@ extension Resolver {
         for function in allFunctions[declarations.functionCount...] {
             viewThunkFunctions.remove(ObjectIdentifier(function))
             closureSyntaxes[ObjectIdentifier(function)] = nil
+            if let (template, key) = functionSpecializationKeys.removeValue(forKey: ObjectIdentifier(function)) {
+                template.specializations[key] = nil
+                rolledBackFunctions.insert(ObjectIdentifier(function))
+            }
         }
         allFunctions.removeSubrange(declarations.functionCount...)
     }

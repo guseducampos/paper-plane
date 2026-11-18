@@ -28,17 +28,25 @@ final class GenericFunctionTemplate {
     let node: FunctionDeclSyntax
     let owner: TypeRef?
     let parameters: [(name: String, constraint: String?)]
+    let viewParameterNames: Set<String>
+    let returnsView: Bool
     var specializations: [String: FunctionDecl] = [:]
 
-    init(node: FunctionDeclSyntax, owner: TypeRef?, parameters: [(name: String, constraint: String?)]) {
+    init(node: FunctionDeclSyntax, owner: TypeRef?, parameters: [(name: String, constraint: String?)], returnsView: Bool) {
         self.node = node
         self.owner = owner
         self.parameters = parameters
+        self.returnsView = returnsView
+        viewParameterNames = Set(parameters.filter { $0.constraint == "View" }.map(\.name))
     }
 
     var name: String { node.name.text }
 
     var parameterNames: Set<String> { Set(parameters.map(\.name)) }
+
+    var inferredParameters: [(name: String, constraint: String?)] { parameters.filter { !viewParameterNames.contains($0.name) } }
+
+    var inferredParameterNames: Set<String> { parameterNames.subtracting(viewParameterNames) }
 }
 
 private struct AlignedArgument {
@@ -63,14 +71,16 @@ extension Resolver {
             report(.unsupportedSyntax, at: at, item: "static generic function", alternative: "make it an instance method or a top-level function")
             return
         }
-        if node.signature.returnClause.map({ isViewHelper($0.type, owner: owner) }) == true {
-            report(.unsupportedSyntax, at: at, item: "generic function that returns a view", alternative: "use a view struct with concrete types")
+        let returnsView = node.signature.returnClause.map({ isViewHelper($0.type, owner: owner) }) == true
+        if returnsView, !isViewStruct(owner) {
+            report(.unsupportedSyntax, at: at, item: "generic function that returns a view outside a view struct", alternative: "make it a method of a view struct, or use a view struct")
             return
         }
         var parameters: [(name: String, constraint: String?)] = []
         for parameter in clause.parameters {
             let constraint = parameter.inheritedType.map { text(of: $0) }
-            guard parameter.attributes.isEmpty, parameter.specifier == nil, constraint.map(allowedFunctionConstraints.contains) ?? true else {
+            let isAllowed = constraint.map { allowedFunctionConstraints.contains($0) || (returnsView && $0 == "View") } ?? true
+            guard parameter.attributes.isEmpty, parameter.specifier == nil, isAllowed else {
                 report(.unsupportedSyntax, at: position(of: parameter), item: "generic parameter \(text(of: parameter))", alternative: genericFunctionAlternative)
                 return
             }
@@ -89,12 +99,12 @@ extension Resolver {
             parameters.append((parameter.name.text, constraint))
         }
         for parameter in node.signature.parameterClause.parameters where mentionsGenericName(parameter.type, Set(parameters.map(\.name))) {
-            if parameter.type.is(AttributedTypeSyntax.self) || parameter.defaultValue != nil {
+            if (parameter.type.is(AttributedTypeSyntax.self) && !isEscapingClosureType(parameter.type)) || parameter.defaultValue != nil {
                 report(.unsupportedSyntax, at: position(of: parameter), item: "parameter \(parameter.firstName.text): \(text(of: parameter.type)) of a generic function", alternative: "pass a value of the generic type without inout or a default")
                 return
             }
         }
-        let template = GenericFunctionTemplate(node: node, owner: owner, parameters: parameters)
+        let template = GenericFunctionTemplate(node: node, owner: owner, parameters: parameters, returnsView: returnsView)
         if let owner, let table = membersTable(of: owner) {
             if table.methods[template.name] != nil || table.genericMethods[template.name] != nil {
                 report(.unsupportedSyntax, at: at, item: "generic method \(template.name) beside another method of that name", alternative: "give the generic method its own name")
@@ -112,7 +122,10 @@ extension Resolver {
             }
             genericGlobalFunctions[template.name] = template
         }
-        let archetypes = Dictionary(parameters.map { ($0.name, archetype(named: $0.name, constraint: $0.constraint, at: at)) }, uniquingKeysWith: { first, _ in first })
+        let archetypes = Dictionary(parameters.map { parameter -> (String, TypeRef) in
+            if template.viewParameterNames.contains(parameter.name) { return (parameter.name, .structure(makeErasedThunk(named: parameter.name))) }
+            return (parameter.name, archetype(named: parameter.name, constraint: parameter.constraint, at: at))
+        }, uniquingKeysWith: { first, _ in first })
         declareFunction(node, owner: owner, substitutions: archetypes)
     }
 
@@ -181,7 +194,7 @@ extension Resolver {
 
     private func specializedCall(_ template: GenericFunctionTemplate, _ callArguments: CallArguments, expected: TypeRef?, at: Int32) throws -> (FunctionDecl, [Expr]) {
         let aligned = try align(template, callArguments, at: at)
-        let names = template.parameterNames
+        let names = template.inferredParameterNames
         var bindings: [String: TypeRef] = [:]
         for item in aligned {
             guard let name = metatypeParameterName(item.parameter.type), names.contains(name) else { continue }
@@ -209,7 +222,7 @@ extension Resolver {
         if let returnType = template.node.signature.returnClause?.type, let expected, bindings.count < names.count, mentionsGenericName(returnType, names) {
             try match(returnType, expected, names: names, bindings: &bindings, template, at: at)
         }
-        for parameter in template.parameters where bindings[parameter.name] == nil {
+        for parameter in template.inferredParameters where bindings[parameter.name] == nil {
             throw failure(
                 .unsupportedSyntax,
                 at: at,
@@ -217,7 +230,7 @@ extension Resolver {
                 alternative: "annotate the result, as in let value: Story = \(template.name)(...), or pass a value of that type"
             )
         }
-        for parameter in template.parameters {
+        for parameter in template.inferredParameters {
             guard let constraint = parameter.constraint, let argument = bindings[parameter.name] else { continue }
             if constraint == "Sendable" {
                 genericSendableArguments.append((argument, "\(template.name)'s parameter \(parameter.name)", at))
@@ -242,9 +255,15 @@ extension Resolver {
                 values.append(Expr(.defaultArgument(defaultValue), type: type, position: at))
                 continue
             }
+            let isBuilder = viewBuilderParameters.contains(ObjectIdentifier(parameter.variable))
+            if resolved[index] == nil, let erased = try erasedArgument(argument.value, type: type, isBuilder: isBuilder, callee: function) {
+                values.append(erased)
+                continue
+            }
             let value = try resolved[index] ?? expression(argument.value, expected: type)
             values.append(try coerce(value, to: type, syntax: argument.value))
         }
+        try checkErasedInference(function, at: at)
         return (function, values)
     }
 
@@ -253,7 +272,7 @@ extension Resolver {
         var aligned: [AlignedArgument] = []
         for parameter in template.node.signature.parameterClause.parameters {
             let label: String? = parameter.firstName.tokenKind == .wildcard ? nil : parameter.firstName.text
-            if let argument = remaining.first, argument.label == label {
+            if let argument = remaining.first, argument.label == label || (argument.isTrailingClosure && argument.label == nil && isClosureTypeSyntax(parameter.type)) {
                 remaining.removeFirst()
                 aligned.append(AlignedArgument(parameter: parameter, argument: argument))
             } else if parameter.defaultValue != nil {
@@ -372,15 +391,36 @@ extension Resolver {
         guard placeholderFunctionSpecializationCount < maximumPlaceholderFunctionSpecializations else {
             throw failure(.unsupportedSyntax, at: at, item: "more than \(maximumPlaceholderFunctionSpecializations) generic function bodies checked for their placeholders", alternative: "call fewer generic functions from inside generic functions")
         }
-        guard let function = withDeclarationContext(template.owner, { declareFunction(template.node, owner: template.owner, substitutions: bindings) }) else {
+        let viewThunks = template.viewParameterNames.sorted().map { ($0, makeErasedThunk(named: $0)) }
+        let substitutions = bindings.merging(viewThunks.map { ($0.0, TypeRef.structure($0.1)) }) { _, view in view }
+        guard let function = withDeclarationContext(template.owner, { declareFunction(template.node, owner: template.owner, substitutions: substitutions) }) else {
             throw ResolveAbort()
         }
+        recordErasedCallee(function, infers: viewThunks.map(\.1))
         if isPlaceholderCheck {
             placeholderFunctionSpecializationCount += 1
         } else {
             genericFunctionSpecializationCount += 1
         }
         template.specializations[key] = function
+        functionSpecializationKeys[ObjectIdentifier(function)] = (template, key)
         return function
+    }
+}
+
+extension Resolver {
+    private func isEscapingClosureType(_ type: TypeSyntax) -> Bool {
+        guard let attributed = type.as(AttributedTypeSyntax.self) else { return false }
+        return attributed.specifiers.isEmpty && text(of: attributed.attributes) == "@escaping" && attributed.baseType.is(FunctionTypeSyntax.self)
+    }
+
+    private func isClosureTypeSyntax(_ type: TypeSyntax) -> Bool {
+        if let attributed = type.as(AttributedTypeSyntax.self) { return isClosureTypeSyntax(attributed.baseType) }
+        return type.is(FunctionTypeSyntax.self)
+    }
+
+    func isViewStruct(_ owner: TypeRef?) -> Bool {
+        guard let owner, case .structure(let structure) = solver.shallow(owner) else { return false }
+        return viewStructs[ObjectIdentifier(structure)] != nil
     }
 }
