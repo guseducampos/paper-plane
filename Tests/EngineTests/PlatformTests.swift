@@ -286,13 +286,16 @@ func unsupportedDetentFormsAreRejectedOnIOS(_ body: String) {
     #expect(compiles("Text(\"[docs][1]\\n\\n[1]: tel:5551234\")", platform: .iOS))
 }
 
-@Test func contentUnavailableViewTakesItsTitleFormOnMacOSAndItsClosureFormOnlyOnIOS() {
+@Test func contentUnavailableViewTakesItsClosureFormOnMacOSOnlyWhenItHoldsNoOther() {
     let titleForm = "VStack { ContentUnavailableView(\"No Mail\", systemImage: \"tray\", description: Text(\"New messages appear here.\")); ContentUnavailableView.search(text: \"plums\") }"
     #expect(compiles(titleForm, platform: .macOS))
     #expect(compiles(titleForm, platform: .iOS))
     let closureForm = "ContentUnavailableView { Label(\"No Trips\", systemImage: \"airplane\") }"
     #expect(compiles(closureForm, platform: .iOS))
-    #expect(diagnostics(closureForm, platform: .macOS).first?.code == .unsupportedSyntax)
+    #expect(compiles(closureForm, platform: .macOS))
+    let nested = "ContentUnavailableView { Text(\"Outer\") } actions: { ContentUnavailableView { Text(\"Inner\") } }"
+    #expect(compiles(nested, platform: .iOS))
+    #expect(diagnostics(nested, platform: .macOS).first?.code == .unsupportedSyntax)
 }
 
 private func checkingTime(_ literal: String, platform: TargetPlatform) -> Duration {

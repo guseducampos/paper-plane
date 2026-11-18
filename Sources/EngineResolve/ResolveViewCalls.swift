@@ -134,12 +134,12 @@ extension Resolver {
         if name == "ContentUnavailableView", call.trailingClosure == nil {
             return (try contentUnavailableView(call, candidates: candidates, at: at), name)
         }
-        if name == "ContentUnavailableView", platform == .macOS {
+        if name == "ContentUnavailableView", platform == .macOS, reachesAnotherContentUnavailableView(from: call) {
             throw failure(
                 .unsupportedSyntax,
                 at: at,
-                item: "ContentUnavailableView with closures on macOS, where nested ones hang the main thread",
-                alternative: "write ContentUnavailableView(\"No Items\", systemImage: \"tray\", description: Text(\"Add one to start\"))"
+                item: "ContentUnavailableView with closures that holds another ContentUnavailableView on macOS, where nested ones take exponential time to lay out",
+                alternative: "keep one ContentUnavailableView per screen, and write the inner one as ContentUnavailableView(\"No Items\", systemImage: \"tray\", description: Text(\"Add one to start\")) beside it"
             )
         }
         if candidates.contains(where: \.isChartContent) {

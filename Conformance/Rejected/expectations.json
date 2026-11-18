@@ -6258,12 +6258,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "content-unavailable-view-on-macos.swift",
-    "code": "unsupportedSyntax",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
     "file": "picker-style-wheel-on-macos.swift",
     "code": "unavailableOnPlatform",
     "line": 7,
@@ -7137,6 +7131,18 @@
     "file": "generic-view-struct-with-a-view-builder-init.swift",
     "code": "unsupportedSyntax",
     "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "content-unavailable-nested-on-macos.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "content-unavailable-nested-through-a-child-view-on-macos.swift",
+    "code": "unsupportedSyntax",
+    "line": 15,
     "swiftcAccepts": true
   }
 ]

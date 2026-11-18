@@ -942,7 +942,13 @@ private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinc
     "Circle().fill(.background.secondary.opacity(1_000_000_000))",
     "Text(\"a\").labelStyle(.iconOnly).buttonStyle(.bordered)",
     "Stepper(\"s\", value: $n, in: 1_000_000_000...1_000_000_000, step: 1_000_000_000)",
-] + nestedPickers + extremePresentations + extremeSplitViews + nestedForms
+] + nestedPickers + extremePresentations + extremeSplitViews + nestedForms + extremeContentUnavailableViews
+
+private let extremeContentUnavailableViews: [String] = [
+    "ContentUnavailableView { Label(String(repeating: \"t \", count: 400), systemImage: \"tray\") } description: { Text(String(repeating: \"long \", count: 2000)) } actions: { ForEach(0..<500) { index in Button(\"b \\(index)\") { } } }",
+    "ContentUnavailableView { Text(\"t\") } actions: { VStack { ForEach(0..<200) { index in Text(\"\\(index)\") } } }.frame(width: 1e9, height: 1e9)",
+    "VStack { ForEach(0..<40) { index in ContentUnavailableView { Text(\"t \\(index)\") } description: { Text(\"d\") } } }",
+]
 
 private let nestedForms: [String] = [
     String(repeating: "Form { Text(\"a\"); ", count: maximumNavigationNesting) + "Text(\"deep\")" + String(repeating: " }.formStyle(.grouped)", count: maximumNavigationNesting),

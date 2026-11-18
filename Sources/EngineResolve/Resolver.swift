@@ -149,6 +149,7 @@ final class Resolver {
     var genericGlobalFunctions: [String: GenericFunctionTemplate] = [:]
     var functionSubstitutions: [String: TypeRef] = [:]
     var methodCallExpectation: TypeRef?
+    var namedDeclarations: [String: [Syntax]] = [:]
     var genericFunctionSpecializationCount = 0
     var archetypes: Set<ObjectIdentifier> = []
     var genericSendableArguments: [(TypeRef, String, Int32)] = []
@@ -327,6 +328,7 @@ final class Resolver {
 
     func run(_ tree: SourceFileSyntax) -> ResolvedProgram? {
         findSwiftUIImport(in: tree)
+        indexNamedDeclarations(tree)
         usesSelection = programUsesSelection
         collectDeclarations(tree)
         _ = anyError
