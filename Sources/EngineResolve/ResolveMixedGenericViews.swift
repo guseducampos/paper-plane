@@ -167,7 +167,7 @@ extension Resolver {
     private func argumentMatches(_ argument: CallArgument, _ parameter: Parameter) -> Bool {
         if argument.isTrailingClosure, argument.label == nil {
             if case .function = solver.shallow(parameter.variable.type) { return true }
-            return parameter.defaultValue == nil
+            return parameter.defaultValue == nil && !isErasedView(parameter.variable.type)
         }
         return argument.label == parameter.label
     }
