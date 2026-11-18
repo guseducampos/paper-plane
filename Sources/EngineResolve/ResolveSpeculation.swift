@@ -32,6 +32,8 @@ struct SpeculationCounts {
     let focusStateFields: Int
     let pendingParameterDefaults: Int
     let pendingFieldDefaults: Int
+    let genericFunctionSpecializations: Int
+    let placeholderFunctionSpecializations: Int
 }
 
 struct SpeculationTables {
@@ -93,7 +95,9 @@ extension Resolver {
             openedSomeViewThunks: openedSomeViewThunks.count,
             focusStateFields: focusStateFields.count,
             pendingParameterDefaults: pendingParameterDefaults.count,
-            pendingFieldDefaults: pendingFieldDefaults.count
+            pendingFieldDefaults: pendingFieldDefaults.count,
+            genericFunctionSpecializations: genericFunctionSpecializationCount,
+            placeholderFunctionSpecializations: placeholderFunctionSpecializationCount
         )
     }
 
@@ -162,6 +166,8 @@ extension Resolver {
         focusStateFields.trim(to: counts.focusStateFields)
         pendingParameterDefaults.trim(to: counts.pendingParameterDefaults)
         pendingFieldDefaults.trim(to: counts.pendingFieldDefaults)
+        genericFunctionSpecializationCount = counts.genericFunctionSpecializations
+        placeholderFunctionSpecializationCount = counts.placeholderFunctionSpecializations
     }
 
     private func restore(_ tables: SpeculationTables) {
