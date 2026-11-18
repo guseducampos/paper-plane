@@ -321,7 +321,11 @@ extension Resolver {
     }
 
     func escapes(_ parameter: Parameter) -> Bool {
-        guard case .function = solver.shallow(parameter.variable.type) else { return false }
+        var type = solver.shallow(parameter.variable.type)
+        while case .optional(let wrapped) = type {
+            type = solver.shallow(wrapped)
+        }
+        guard case .function = type else { return false }
         return !nonEscapingParameters.contains(ObjectIdentifier(parameter.variable))
     }
 

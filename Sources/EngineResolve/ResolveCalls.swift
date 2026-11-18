@@ -770,7 +770,7 @@ extension Resolver {
                     values.append(try inoutArgumentPlace(argument, of: function, type: type))
                     continue
                 }
-                let erased = try erasedArgument(argument.value, type: type, isBuilder: viewBuilderParameters.contains(ObjectIdentifier(parameter.variable)), callee: isDelegating ? nil : function)
+                let erased = try erasedArgument(argument.value, type: type, isBuilder: viewBuilderParameters.contains(ObjectIdentifier(parameter.variable)), callee: isDelegating ? nil : function, escapes: escapes(parameter))
                 let value = try erased ?? coerce(try preresolvedArgument(argument.value) ?? (escapes(parameter) ? escapingArgument(argument.value, expected: type) : expression(argument.value, expected: type)), to: type, syntax: argument.value)
                 if !nonEscapingParameters.contains(ObjectIdentifier(parameter.variable)) {
                     try rejectEscapingNonEscapingParameter(value, at: argument.position, into: "an escaping parameter of \(function.name)")

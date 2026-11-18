@@ -256,7 +256,7 @@ extension Resolver {
                 continue
             }
             let isBuilder = viewBuilderParameters.contains(ObjectIdentifier(parameter.variable))
-            if resolved[index] == nil, let erased = try erasedArgument(argument.value, type: type, isBuilder: isBuilder, callee: function) {
+            if resolved[index] == nil, let erased = try erasedArgument(argument.value, type: type, isBuilder: isBuilder, callee: function, escapes: escapes(parameter)) {
                 values.append(erased)
                 continue
             }

@@ -8104,5 +8104,23 @@
     "code": "unsupportedType",
     "line": 9,
     "swiftcAccepts": true
+  },
+  {
+    "file": "non-escaping-parameter-captured-by-generic-view-content.swift",
+    "code": "typeMismatch",
+    "line": 10,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "non-escaping-parameter-captured-by-an-optional-closure-argument.swift",
+    "code": "typeMismatch",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "non-escaping-parameter-captured-by-view-builder-content.swift",
+    "code": "typeMismatch",
+    "line": 10,
+    "swiftcAccepts": false
   }
 ]

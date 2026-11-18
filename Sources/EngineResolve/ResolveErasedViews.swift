@@ -221,7 +221,7 @@ extension Resolver {
         return nil
     }
 
-    func erasedArgument(_ syntax: ExprSyntax, type: TypeRef, isBuilder: Bool, callee: FunctionDecl?, isDefault: Bool = false) throws -> Expr? {
+    func erasedArgument(_ syntax: ExprSyntax, type: TypeRef, isBuilder: Bool, callee: FunctionDecl?, isDefault: Bool = false, escapes: Bool = false) throws -> Expr? {
         guard let form = erasedForm(type) else { return nil }
         let mode = erasedArgumentMode(form.thunk, callee: callee, isDefault: isDefault)
         let at = position(of: syntax)
@@ -233,7 +233,7 @@ extension Resolver {
                 throw failure(.typeMismatch, at: at, item: "a closure where a view of type \(form.thunk.name) is expected", alternative: "pass the view itself, or declare the property as () -> \(form.thunk.name)")
             }
             try requireConvertible(closure.statements.count == 1 ? closure.statements.first.flatMap(singleExpression) : nil, mode: mode, thunk: form.thunk, at: at)
-            return try erasedContentClosure(closure, parameters: parameters, thunk: form.thunk, isBuilder: isBuilder)
+            return try erasedContentClosure(closure, parameters: parameters, thunk: form.thunk, isBuilder: isBuilder, escapes: escapes)
         }
         guard form.parameters == nil else {
             throw failure(.typeMismatch, at: at, item: "a view where a closure that builds \(form.thunk.name) is expected", alternative: "wrap it in a closure, as in { \(text(of: syntax)) }")
@@ -382,7 +382,7 @@ extension Resolver {
         return Expr(.structInit(thunk, [closure]), type: .structure(thunk), position: at)
     }
 
-    private func erasedContentClosure(_ node: ClosureExprSyntax, parameters: [TypeRef], thunk: StructDecl, isBuilder: Bool) throws -> Expr {
+    private func erasedContentClosure(_ node: ClosureExprSyntax, parameters: [TypeRef], thunk: StructDecl, isBuilder: Bool, escapes: Bool) throws -> Expr {
         let at = position(of: node)
         if let signature = node.signature, signature.returnClause != nil || signature.effectSpecifiers != nil || signature.attributes.count > 0 {
             throw failure(.unsupportedSyntax, at: position(of: signature), item: "generic view content closure with a signature \(text(of: signature))", alternative: erasedContentAlternative)
@@ -394,6 +394,8 @@ extension Resolver {
         let closureScope = Scope(parent: scope)
         try fillClosureSignature(node, of: function, parameters, scope: closureScope)
         function.result = .structure(thunk)
+        if escapes { escapingClosures.append(function) }
+        defer { if escapes { escapingClosures.removeLast() } }
         try withClosureContext(function, scope: closureScope) {
             let content = try viewThunk(thunk, at: at) {
                 isBuilder ? try builtContent(node.statements, at: at) : try singleContent(node, at: at)
