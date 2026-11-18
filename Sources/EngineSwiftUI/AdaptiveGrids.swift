@@ -7,7 +7,7 @@ func safeGridItems(_ items: [GridItem]) -> [GridItem] {
         guard case .adaptive(let minimum, let maximum) = item.size else { return item }
         let safeMinimum = minimum.isFinite ? max(minimum, smallestAdaptiveGridMinimum) : smallestAdaptiveGridMinimum
         let safeMaximum = maximum >= safeMinimum ? maximum : safeMinimum
-        let safeSpacing = item.spacing.map { $0.isFinite ? max($0, 0) : 0 }
+        let safeSpacing = item.spacing.map { $0.isFinite && safeMinimum + $0 > 0 ? $0 : 0 }
         return GridItem(.adaptive(minimum: safeMinimum, maximum: safeMaximum), spacing: safeSpacing, alignment: item.alignment)
     }
 }
