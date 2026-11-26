@@ -217,6 +217,7 @@ The engine builds for the iOS simulator and runs programs in `DUIHost` (round 14
 - A non-escaping closure parameter captured by a closure that a SwiftUI API keeps, other than view actions, `onChange`, `.task`, `.refreshable` and `Task { }`, is accepted, because the engine treats a closure as escaping only where it knows the parameter escapes. A `typealias` of a function type is rejected as a declaration, so its escaping rules are not reached.
 - An initializer reference `swiftc` finds ambiguous, such as `["a"].map(String.init)`, is accepted, because the engine resolves it as a closure over its argument.
 
+- A closure that captures a mutable local and leaves its function other than by being returned, such as one stored in a property, a global or an array that a view later reads, is accepted (round 35). The engine builds the view again after every batch, so such a closure starts over where a `swiftc` build keeps it until `body` runs again; a function that returns such a closure is rejected in a program with a view.
 - A `static func` of a `View` struct called from nonisolated code, which Swift rejects because the struct is main-actor isolated.
 - An enum used as a member base skips the check that a `View` member or `@State` storage shadows a global.
 - `guard let` and `guard case` accept a binding that redeclares a name already declared in the same scope, where Swift reports an invalid redeclaration.

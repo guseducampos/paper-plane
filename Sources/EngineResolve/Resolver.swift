@@ -242,7 +242,7 @@ final class Resolver {
     var nextViewSite = 0
     var plainViewFunction: FunctionDecl?
     var viewBodyFunctions: Set<ObjectIdentifier> = []
-    var viewBuilderVariables: [ObjectIdentifier: Variable] = [:]
+    var viewLocalCaptureKeys: Set<ViewLocalCapture> = []
     var viewLocalCaptures: [(variable: Variable, position: Int32)] = []
     var rootSetup: FunctionDecl?
     var viewStructs: [ObjectIdentifier: Int32] = [:]

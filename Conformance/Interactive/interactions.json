@@ -1679,5 +1679,20 @@
       1,
       0
     ]
+  },
+  {
+    "file": "on-appear-on-a-view-with-two-roots.swift",
+    "steps": [
+      0,
+      0
+    ]
+  },
+  {
+    "file": "choice-of-images-keeps-one-identity.swift",
+    "steps": [
+      0,
+      0,
+      0
+    ]
   }
 ]

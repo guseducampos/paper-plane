@@ -153,7 +153,6 @@ extension Resolver {
         }
         do {
             try variableDeclaration(node, into: &statements)
-            markViewBuilderVariables(node)
         } catch {
             deferredChecks.removeAll()
             throw error

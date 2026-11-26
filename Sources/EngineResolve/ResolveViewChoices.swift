@@ -14,6 +14,11 @@ enum ExactViewType: Equatable {
     }
 }
 
+struct ViewLocalCapture: Hashable {
+    let variable: ObjectIdentifier
+    let position: Int32
+}
+
 struct ViewChoiceBranch {
     let expression: Expr
     let type: ExactViewType
@@ -299,13 +304,26 @@ extension Resolver {
     private func rejectViewsBeforeReturn(_ syntax: CodeBlockItemListSyntax, of function: FunctionDecl) throws {
         let finder = ExpressionStatementFinder(viewMode: .sourceAccurate)
         finder.walk(syntax)
-        for value in finder.expressions where isViewConstruction(value) {
+        for value in finder.expressions where !finder.localNames.contains(chainRootName(value) ?? "") && isViewConstruction(value) {
             throw failure(
                 .unsupportedSyntax,
                 at: position(of: value),
                 item: "view \(text(of: value)) as a statement in \(function.name), which ends in return, so Swift builds the view and discards it",
                 alternative: "remove the return so the view builder places every view, or remove the unused view"
             )
+        }
+    }
+
+    private func chainRootName(_ syntax: ExprSyntax) -> String? {
+        var current = syntax
+        while true {
+            if let call = current.as(FunctionCallExprSyntax.self) {
+                current = call.calledExpression
+            } else if let member = current.as(MemberAccessExprSyntax.self), let base = member.base {
+                current = base
+            } else {
+                return current.as(DeclReferenceExprSyntax.self)?.baseName.text
+            }
         }
     }
 
@@ -336,35 +354,46 @@ extension Resolver {
         return try singleViewValue(syntax)
     }
 
-    func markViewBuilderVariables(_ node: VariableDeclSyntax) {
-        guard node.bindingSpecifier.tokenKind == .keyword(.var) else { return }
-        for binding in node.bindings {
-            guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
-                  let variable = scope.variables[name] else { continue }
-            viewBuilderVariables[ObjectIdentifier(variable)] = variable
-        }
-    }
-
     func recordMutableViewLocalCapture(_ variable: Variable) {
-        guard variable.isMutable, !variable.name.isEmpty, !variable.name.hasPrefix("$"), isViewLocal(variable),
-              !viewLocalCaptures.contains(where: { $0.variable === variable && $0.position == currentFunction.position }) else {
+        guard variable.isMutable, !variable.name.isEmpty, !variable.name.hasPrefix("$"),
+              isViewLocal(variable) || returnsFunction(variable.owner) else {
             return
         }
+        let key = ViewLocalCapture(variable: ObjectIdentifier(variable), position: currentFunction.position)
+        guard viewLocalCaptureKeys.insert(key).inserted else { return }
         viewLocalCaptures.append((variable, currentFunction.position))
     }
 
     private func isViewLocal(_ variable: Variable) -> Bool {
-        viewBodyFunctions.contains(ObjectIdentifier(variable.owner)) || viewBuilderVariables[ObjectIdentifier(variable)] === variable
+        viewBodyFunctions.contains(ObjectIdentifier(variable.owner)) || isViewThunk(variable.owner)
+    }
+
+    private func returnsFunction(_ function: FunctionDecl) -> Bool {
+        var result = solver.shallow(function.result)
+        while case .optional(let wrapped) = result {
+            result = solver.shallow(wrapped)
+        }
+        if case .function = result { return true }
+        return false
     }
 
     func checkViewLocalCaptures() {
+        let hasViews = !viewBodyFunctions.isEmpty
         var reported: Set<Diagnostic> = []
         for (variable, at) in viewLocalCaptures {
             let owner = variable.owner
+            let item: String
+            if isViewLocal(variable) {
+                item = "var \(variable.name) of \(owner.name) captured by a closure, which SwiftUI keeps across updates while the engine builds the view again"
+            } else if hasViews {
+                item = "var \(variable.name) of \(owner.name) captured by a closure that \(owner.name) returns, which a view can keep across updates while the engine builds the view again"
+            } else {
+                continue
+            }
             let diagnostic = Diagnostic(
                 code: .unsupportedSyntax,
                 position: map.position(atUTF8Offset: at),
-                item: "var \(variable.name) of \(owner.name) captured by a closure, which SwiftUI keeps across updates while the engine builds the view again",
+                item: item,
                 alternative: "declare it with let, or keep the value in @State"
             )
             if reported.insert(diagnostic).inserted {
@@ -377,6 +406,16 @@ extension Resolver {
 
 private final class ExpressionStatementFinder: SyntaxVisitor {
     var expressions: [ExprSyntax] = []
+    var localNames: Set<String> = []
+
+    override func visit(_ node: IdentifierPatternSyntax) -> SyntaxVisitorContinueKind {
+        localNames.insert(node.identifier.text)
+        return .skipChildren
+    }
+
+    override func visit(_ node: ReturnStmtSyntax) -> SyntaxVisitorContinueKind {
+        .skipChildren
+    }
 
     override func visit(_ node: CodeBlockItemSyntax) -> SyntaxVisitorContinueKind {
         switch node.item {
