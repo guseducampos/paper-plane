@@ -11,18 +11,21 @@ extension Resolver {
         var declaredTypes: Set<String> = []
         collectTypeNames(declarations, into: &declaredTypes)
         declaredTypeNames = declaredTypes
+        collectProgramProtocols(declarations, declaredTypes: declaredTypes)
         collectExtensionConformances(declarations)
         declareNominalNames(declarations, outer: nil, declaredTypes: declaredTypes)
         specializeGenericTypeUses(tree)
         resolveNominalShapes()
         shareClassStorage()
         rejectInfiniteLayouts()
+        declareProgramProtocols(declarations)
         declareFunctionSignatures(declarations)
         prepareOrderings()
         topLevelVariableNames = variableNames(in: tree)
         resolveStaticInitializers()
         resolveParameterDefaults()
         resolveFieldDefaults()
+        finishProgramProtocols()
         rejectDefaultValuesThatContainThemselves()
         checkBindableFields()
         rejectUnobservedClassesInViews()
@@ -108,6 +111,7 @@ extension Resolver {
             }
             members[ObjectIdentifier(structure)] = NominalMembers()
             registerStructConformances(conformances, of: structure, at: position(of: node))
+            registerProgramConformances(conformances, of: .structure(structure), checksGenerics: checksGenerics, at: position(of: node))
         } else if let node = declaration.as(ClassDeclSyntax.self), outer == nil {
             let structure = declareClass(node, extensions: extensions, declaredTypes: declaredTypes)
             rejectDuplicateType(node.name.text, in: outer, at: position(of: node))
@@ -125,6 +129,7 @@ extension Resolver {
             allEnums.append(enumeration)
             members[ObjectIdentifier(enumeration)] = NominalMembers()
             registerEnumConformances(conformances, of: enumeration, modifiers: node.modifiers, at: position(of: node))
+            registerProgramConformances(conformances, of: .enumeration(enumeration), checksGenerics: checksGenerics, at: position(of: node))
         }
         guard let declared, let identity = nominalIdentity(declared), let block = memberBlock(of: declaration) else { return nil }
         register(declared, named: registeredName, in: outer, private: declaration.asProtocol(WithModifiersSyntax.self).map { hasModifier("private", $0.modifiers) } == true)
@@ -515,6 +520,9 @@ extension Resolver {
             return
         }
         let name = extended.name.text
+        if programProtocols[name] != nil {
+            return
+        }
         if genericDeclarations[name] != nil {
             report(.unsupportedSyntax, at: at, item: "extension of the generic type \(name)", alternative: "declare the members inside \(name) itself")
             return
@@ -531,7 +539,7 @@ extension Resolver {
         } else if let library = extendableLibraryType(named: name) {
             declareLibraryExtension(node, owner: library, name: name)
             return
-        } else if libraryProtocolNames.contains(name) {
+        } else if libraryProtocolNames.contains(name) || (importsSwiftUI && swiftUIProtocolNames.contains(name)) {
             report(.unsupportedSyntax, at: at, item: "extension of the protocol \(name)", alternative: "write a free function, or the method in each type that needs it")
             return
         } else if name == "Array" || name == "Optional" || name == "Dictionary" || name == "Set" {

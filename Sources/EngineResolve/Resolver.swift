@@ -145,6 +145,9 @@ final class Resolver {
     var extensionConformances: [String: [ExtensionConformance]] = [:]
     var libraryExtensionMembers: [TypeRef: NominalMembers] = [:]
     var comparableDeclarations: [ObjectIdentifier: Int32] = [:]
+    var programProtocols: [String: ProgramProtocol] = [:]
+    var programProtocolsByExistential: [ObjectIdentifier: ProgramProtocol] = [:]
+    var protocolConformances: [ObjectIdentifier: [String]] = [:]
     var orderingExtremes: [ObjectIdentifier: (minimum: FunctionDecl, maximum: FunctionDecl)] = [:]
     var mergedExtensionConformances: Set<SyntaxIdentifier> = []
     var genericDeclarations: [String: DeclSyntax] = [:]
@@ -535,6 +538,10 @@ final class Resolver {
     }
 
     func hasMember(_ name: String, on type: TypeRef) -> Bool {
+        hasOwnMember(name, on: type) || hasProtocolMember(name, on: type)
+    }
+
+    private func hasOwnMember(_ name: String, on type: TypeRef) -> Bool {
         switch solver.shallow(type) {
         case .structure(let declaration):
             if declaration.fields.contains(where: { $0.name == name }) { return true }

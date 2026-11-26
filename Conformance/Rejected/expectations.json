@@ -1,11 +1,5 @@
 [
   {
-    "file": "protocol-declaration.swift",
-    "code": "unsupportedSyntax",
-    "line": 1,
-    "swiftcAccepts": true
-  },
-  {
     "file": "generic-struct.swift",
     "code": "unsupportedType",
     "line": 4,
@@ -6776,7 +6770,7 @@
   {
     "file": "generic-type-associated-type-protocol.swift",
     "code": "unsupportedSyntax",
-    "line": 1,
+    "line": 2,
     "swiftcAccepts": true
   },
   {
@@ -8955,6 +8949,162 @@
     "file": "comparable-enum-with-payloads-synthesized.swift",
     "code": "unsupportedSyntax",
     "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "protocol-with-an-associated-type.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "protocol-with-a-self-requirement.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "protocol-inheriting-another-protocol.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "protocol-composition-as-a-type.swift",
+    "code": "unsupportedType",
+    "line": 14,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "protocol-with-an-initializer-requirement.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "protocol-with-a-static-requirement.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "conforming-type-missing-a-requirement.swift",
+    "code": "typeMismatch",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "conforming-type-with-a-mistyped-requirement.swift",
+    "code": "typeMismatch",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "settable-requirement-satisfied-by-a-let.swift",
+    "code": "typeMismatch",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "mutating-witness-for-a-nonmutating-requirement.swift",
+    "code": "typeMismatch",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "program-protocol-named-like-a-library-protocol.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "protocol-as-an-opaque-result-type.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "existential-printed.swift",
+    "code": "unsupportedType",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "existentials-compared-with-equality.swift",
+    "code": "typeMismatch",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-call-where-the-type-shadows-an-extension-method.swift",
+    "code": "unsupportedSyntax",
+    "line": 17,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "protocol-with-a-primary-associated-type.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "existential-metatype.swift",
+    "code": "unsupportedType",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "protocol-requirement-returning-a-view.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "unobserved-class-reached-through-an-existential-in-a-view.swift",
+    "code": "unsupportedType",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "protocol-declared-inside-a-function.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "mutating-method-in-a-protocol-extension.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "settable-requirement-assigned-through-an-existential.swift",
+    "code": "immutableAssignment",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "protocol-extension-with-a-where-clause.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "static-member-in-a-protocol-extension.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "some-protocol-parameter.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "conformer-holding-an-optional-existential-of-its-protocol.swift",
+    "code": "unsupportedType",
+    "line": 5,
     "swiftcAccepts": true
   }
 ]

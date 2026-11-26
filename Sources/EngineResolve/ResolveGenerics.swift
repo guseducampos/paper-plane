@@ -314,6 +314,8 @@ extension Resolver {
             let identifier = archetype(named: "\(name).ID", constraint: "Hashable", at: at)
             structure.fields = [StructField(name: "id", isMutable: false, type: identifier, hasDefault: false)]
             identifiableStructs[identity] = at
+        case let constraint?:
+            registerArchetypeConformance(.structure(structure), to: constraint)
         default:
             break
         }
@@ -349,6 +351,10 @@ extension Resolver {
                 genericSendableArguments.append((argument, "\(name)'s parameter \(parameter.name)", at))
                 continue
             }
+            if programProtocols[constraint] != nil, satisfiesConstraint(argument, constraint) {
+                try rejectShadowedExtensionMembers(argument, constraint: constraint, function: name, at: at)
+                continue
+            }
             guard satisfiesConstraint(argument, constraint) else {
                 throw failure(
                     .typeMismatch,
@@ -366,7 +372,7 @@ extension Resolver {
         case "Hashable": isEquatableStorage(type, hashable: true)
         case "Decodable": isDecodableArgument(type)
         case "Identifiable": isIdentifiableArgument(type)
-        default: false
+        default: conforms(type, to: constraint)
         }
     }
 

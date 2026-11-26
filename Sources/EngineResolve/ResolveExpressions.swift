@@ -38,6 +38,9 @@ extension Resolver {
         if isAnyError(target), let index = errorCaseIndex(of: actual) {
             return Expr(.enumCase(anyError, index, [value]), type: target, position: value.position)
         }
+        if let program = programProtocol(of: target), programProtocol(of: actual) == nil, let wrapped = wrapInExistential(value, program) {
+            return wrapped
+        }
         throw failure(
             .typeMismatch,
             at: position,
@@ -544,6 +547,9 @@ extension Resolver {
                 if let value = try methodValue(methods, base: base, name: name, at: at) { return value }
                 throw failure(.unsupportedSyntax, at: at, item: "method \(name) used as a value")
             }
+            if let provided = try protocolMemberBase(name, of: base, at: at) {
+                return try valueMember(name, base: provided.base, at: at)
+            }
             if hasStaticMember(name, on: base.type) {
                 throw failure(.unknownName, at: at, item: "static member '\(name)' used on an instance", alternative: "write \(structure.name).\(name)")
             }
@@ -555,6 +561,12 @@ extension Resolver {
             if let getter = members[ObjectIdentifier(enumeration)]?.computed[name] {
                 try requireAccess(isPrivate: getter.isPrivate, in: .enumeration(enumeration), name, at: at)
                 return Expr(.call(getter, [base]), type: getter.result, position: at)
+            }
+            if members[ObjectIdentifier(enumeration)]?.methods[name] != nil {
+                throw failure(.unsupportedSyntax, at: at, item: "method \(name) used as a value")
+            }
+            if let provided = try protocolMemberBase(name, of: base, at: at) {
+                return try valueMember(name, base: provided.base, at: at)
             }
             if hasStaticMember(name, on: base.type) {
                 throw failure(.unknownName, at: at, item: "static member '\(name)' used on an instance", alternative: "write \(enumeration.name).\(name)")

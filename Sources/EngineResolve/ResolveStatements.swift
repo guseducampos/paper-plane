@@ -76,7 +76,9 @@ extension Resolver {
                 throw failure(.unsupportedSyntax, at: position(of: node), item: "class declared inside a function or closure", alternative: "declare it at the top level")
             }
         case .protocolDecl(let node):
-            throw failure(.unsupportedSyntax, at: position(of: node), item: "protocol declaration")
+            if !isTopLevel {
+                throw failure(.unsupportedSyntax, at: position(of: node), item: "protocol declared inside a function or closure", alternative: "declare it at the top level")
+            }
         case .actorDecl(let node):
             throw failure(.unsupportedSyntax, at: position(of: node), item: "actor declaration", alternative: concurrencyAlternative)
         case .extensionDecl(let node):

@@ -120,6 +120,9 @@ extension Resolver {
             if let template = membersTable(of: type)?.genericMethods[name] {
                 return try genericMethodCall(template, base: base, callArguments, expected: expected, at: at)
             }
+            if let provided = try protocolMemberBase(name, of: base, at: at), let methods = provided.table.methods[name] {
+                return try method(methods, name: name, base: provided.base, callArguments, at: at)
+            }
             return try closureCall(try valueMember(name, base: base, at: at), callArguments, at: at)
         case .alias(let pair, let field):
             return try closureCall(pairField(pair, field, at: at), callArguments, at: at)
@@ -544,6 +547,9 @@ extension Resolver {
             }
             if let template = membersTable(of: base.type)?.genericMethods[name] {
                 return try genericMethodCall(template, base: base, callArguments, expected: methodCallExpectation, at: at)
+            }
+            if let provided = try protocolMemberBase(name, of: base, at: at), let methods = provided.table.methods[name] {
+                return try method(methods, name: name, base: provided.base, callArguments, at: at)
             }
             return try closureCall(try valueMember(name, base: base, at: at), callArguments, at: at)
         case .swiftUIValue(let type):

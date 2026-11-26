@@ -79,7 +79,7 @@ extension Resolver {
         var parameters: [(name: String, constraint: String?)] = []
         for parameter in clause.parameters {
             let constraint = parameter.inheritedType.map { text(of: $0) }
-            let isAllowed = constraint.map { allowedFunctionConstraints.contains($0) || (returnsView && $0 == "View") } ?? true
+            let isAllowed = constraint.map { allowedFunctionConstraints.contains($0) || (returnsView && $0 == "View") || programProtocols[$0] != nil } ?? true
             guard parameter.attributes.isEmpty, parameter.specifier == nil, isAllowed else {
                 report(.unsupportedSyntax, at: position(of: parameter), item: "generic parameter \(text(of: parameter))", alternative: genericFunctionAlternative)
                 return
@@ -241,6 +241,8 @@ extension Resolver {
                     item: "type \(solver.describe(argument)) does not conform to \(constraint), which \(template.name)'s parameter \(parameter.name) requires",
                     alternative: "declare the type as \(constraint), or pass a value of a type that is"
                 )
+            } else if programProtocols[constraint] != nil {
+                try rejectShadowedExtensionMembers(argument, constraint: constraint, function: template.name, at: at)
             }
         }
         let function = try specialization(of: template, bindings: bindings, at: at)

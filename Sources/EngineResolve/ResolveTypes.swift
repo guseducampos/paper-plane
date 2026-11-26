@@ -47,6 +47,9 @@ extension Resolver {
             return openSomeView()
         case .someOrAnyType(let node) where node.someOrAnySpecifier.tokenKind == .keyword(.any) && text(of: node.constraint) == "Error":
             return anyErrorType
+        case .someOrAnyType(let node) where programProtocols[text(of: node.constraint)] != nil && nominalType(named: text(of: node.constraint)) == nil:
+            let keyword: Keyword? = if case .keyword(let value) = node.someOrAnySpecifier.tokenKind { value } else { nil }
+            return try protocolTypeReference(text(of: node.constraint), specifier: keyword, at: position(of: node)) ?? anyErrorType
         case .tupleType(let node):
             if node.elements.count == 1, let element = node.elements.first, element.firstName == nil {
                 return try resolveType(element.type)
@@ -112,6 +115,9 @@ extension Resolver {
         if let type = nominalType(named: name) {
             if case .structure(let structure) = type { try rejectBareErasedStruct(name, structure, at: at) }
             return type
+        }
+        if let existential = try protocolTypeReference(name, specifier: nil, at: at) {
+            return existential
         }
         if let configuration = styleConfigurationTypeNamed(name) { return configuration }
         if name == "Content", isInsideViewModifier { return .view }

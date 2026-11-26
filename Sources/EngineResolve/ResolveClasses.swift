@@ -61,6 +61,8 @@ extension Resolver {
                 continue
             }
             switch name {
+            case _ where programProtocols[name] != nil:
+                registerProgramConformance(.structure(structure), to: name, at: position)
             case _ where isExtension && declaredTypes.contains(name):
                 report(.unsupportedSyntax, at: position, item: "class inheritance from \(name) in an extension", alternative: classInheritanceAlternative)
             case "Identifiable":

@@ -326,8 +326,14 @@ extension Resolver {
         guard case .leaf(let rightSyntax) = right, let typeSyntax = rightSyntax.as(TypeExprSyntax.self)?.type else {
             throw failure(.unsupportedSyntax, at: at, item: "\(name) without a type")
         }
+        if name == "as", let target = try? resolveType(typeSyntax), mentionsProgramExistential(target) {
+            return try coerceResolved(try resolveFolded(left, expected: target), to: target, at: at)
+        }
         let value = try resolveFolded(left, expected: nil)
         let target = try resolveType(typeSyntax)
+        if let cast = existentialCast(name, value: value, target: target, at: at) {
+            return cast
+        }
         if isAnyError(value.type), name == "is" || name == "as?", let index = errorCaseIndex(of: target), !isAnyError(target) {
             let resultType: TypeRef = name == "is" ? .bool : .optional(target)
             let result = Variable(name: "", isMutable: true, type: resultType, owner: currentFunction)

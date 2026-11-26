@@ -46,8 +46,7 @@ let libraryProtocolNames: Set<String> = [
     "BidirectionalCollection", "RandomAccessCollection", "MutableCollection", "RangeReplaceableCollection", "Numeric",
     "AdditiveArithmetic", "BinaryInteger", "FixedWidthInteger", "SignedInteger", "UnsignedInteger", "SignedNumeric",
     "FloatingPoint", "BinaryFloatingPoint", "StringProtocol", "RawRepresentable", "Sendable", "Strideable",
-    "ExpressibleByIntegerLiteral", "ExpressibleByStringLiteral", "ShapeStyle", "Shape", "ViewModifier", "ButtonStyle",
-    "LabelStyle", "App", "Scene", "CodingKey", "IteratorProtocol", "OptionSet", "SetAlgebra",
+    "ExpressibleByIntegerLiteral", "ExpressibleByStringLiteral", "CodingKey", "IteratorProtocol", "OptionSet", "SetAlgebra",
 ]
 
 private let boolMemberNames: Set<String> = ["toggle"]

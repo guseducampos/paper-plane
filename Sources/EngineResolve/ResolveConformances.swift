@@ -25,6 +25,7 @@ struct DeclaredConformances {
     var firstIsUnsupported = false
     var repeated: [String] = []
     var redundant: [(name: String, position: Int32)] = []
+    var programProtocols: [(name: String, position: Int32)] = []
     var rawTypesInExtensions: [(name: String, position: Int32)] = []
     var extensionPositions: [String: Int32] = [:]
 
@@ -110,6 +111,10 @@ extension Resolver {
                 }
             }
             let isFirstOfOwn = !isExtension && index == 0
+            if programProtocols[name] != nil {
+                found.programProtocols.append((name, position(of: inherited.type)))
+                continue
+            }
             guard !declaredTypes.contains(name) else {
                 found.unsupported.append(name)
                 found.unsupportedPosition = found.unsupportedPosition ?? position(of: inherited.type)
@@ -144,6 +149,16 @@ extension Resolver {
             }
         }
         return found
+    }
+
+    func registerProgramConformances(_ conformances: DeclaredConformances, of type: TypeRef, checksGenerics: Bool, at: Int32) {
+        for (name, position) in conformances.programProtocols {
+            guard checksGenerics else {
+                report(.unsupportedSyntax, at: position, item: "generic type conforming to the protocol \(name)", alternative: "conform a type without generic parameters")
+                continue
+            }
+            registerProgramConformance(type, to: name, at: position)
+        }
     }
 
     func reportUnsupportedConformances(_ conformances: DeclaredConformances, at position: Int32) {
