@@ -145,3 +145,31 @@ func readingAViewTreeWhoseViewArgumentHoldsAStringStopsInsteadOfReadingIt(expect
     machine.releaseAllValues()
     #expect(machine.heapStatistics.liveObjects == 0)
 }
+
+@Test(arguments: [false, true])
+func readingAViewTreeWhoseStringOrActionArgumentHoldsAnotherObjectStops(asAction: Bool) throws {
+    let main = FunctionDecl(name: "main", position: 0)
+    let root = FunctionDecl(name: "rootView", position: 0)
+    root.result = .view
+    let heldType: TypeRef = asAction ? .string : .array(.int)
+    let held = Variable(name: "held", isMutable: false, type: heldType, owner: root)
+    let value = asAction
+        ? Expr(.stringLiteral("not an action, and long enough to live on the heap"), type: .string, position: 0)
+        : Expr(.arrayLiteral([Expr(.integerLiteral(1, 1), type: .int, position: 0)]), type: .array(.int), position: 0)
+    let expected: TypeRef = asAction ? .function(parameters: [], result: .void) : .string
+    let impostor = Expr(.variable(held), type: expected, position: 0)
+    root.body = [
+        .declare(held, value),
+        .returnValue(Expr(.view(api: 0, arguments: [impostor]), type: .view, position: 0), position: 0),
+    ]
+    let resolved = ResolvedProgram(main: main, functions: [main, root], typeBindings: [], rootView: root, actionInvoker: nil, rootSetup: nil, buttonAPIs: [])
+    let program = try #require(compile(resolved, map: SourceMap(source: "")).program)
+    let machine = Machine(program: program)
+    #expect(machine.run() == .completed)
+    machine.beginCall(function: try #require(machine.rootViewFunction))
+    #expect(machine.run() == .completed)
+    _ = machine.takeViewResult()
+    #expect(machine.viewTreeProblem == .invalidViewArgument)
+    machine.releaseAllValues()
+    #expect(machine.heapStatistics.liveObjects == 0)
+}

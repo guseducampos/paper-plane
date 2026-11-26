@@ -366,6 +366,11 @@ extension Resolver {
         case .mutatingCall(let function, let target, let arguments) where target === place:
             guard let hoisted = hoist(arguments) else { return nil }
             return (hoisted.declarations, Expr(.mutatingCall(function, target: target, hoisted.arguments), type: call.type, position: call.position))
+        case .viewStatements(let statements, let result):
+            guard statements.count == 1, case .compoundAssign(let operation, let target, let operand, let position) = statements[0], target === place,
+                  let hoisted = hoist([operand]) else { return nil }
+            let statement = Stmt.compoundAssign(operation, target: target, value: hoisted.arguments[0], position: position)
+            return (hoisted.declarations, Expr(.viewStatements([statement], result: result), type: call.type, position: call.position))
         default:
             return nil
         }

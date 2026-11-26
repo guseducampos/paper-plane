@@ -253,10 +253,16 @@ extension Resolver {
             throw failure(.unsupportedMember, at: at, item: "split(\(labelList(callArguments)))", alternative: "write split(separator:maxSplits:omittingEmptySubsequences:) or split(maxSplits:omittingEmptySubsequences:whereSeparator:)")
         }
         if let separator {
-            return library(.split, [base, separator, maxSplits, omitsEmpty], .array(.substring), at: at)
+            let usesCharacterOverload = boolConstant(splitsOnOneCharacter(separator), at: at)
+            return library(.split, [base, separator, maxSplits, omitsEmpty, usesCharacterOverload], .array(.substring), at: at)
         }
         guard let isSeparator else { throw ResolveAbort() }
         return splitLoop(base, maxSplits: maxSplits, omitsEmpty: omitsEmpty, isSeparator: isSeparator, at: at)
+    }
+
+    private func splitsOnOneCharacter(_ separator: Expr) -> Bool {
+        guard case .stringLiteral(let value) = separator.kind, solver.shallow(separator.type) == .string else { return true }
+        return isCharacterLiteralForSwiftc(value)
     }
 
     private func splitSeparator(_ argument: CallArgument, at: Int32) throws -> Expr {
