@@ -470,6 +470,10 @@ public final class Machine {
             setViewTreeProblem(.viewTreeTooLarge)
             return nil
         }
+        guard reference.unsafelyUnwrapped.pointee.kind == .storage else {
+            setViewTreeProblem(.invalidViewArgument)
+            return nil
+        }
         let storage = storagePointer(reference)
         let layoutIndex = Int(storage.pointee.function)
         guard program.viewLayouts.indices.contains(layoutIndex) else {
@@ -773,6 +777,7 @@ public final class Machine {
     }
 
     private func viewArgument(_ kind: ViewArgumentKind, reference: Ref, depth: Int, nesting: ControlNesting, keyedRows: Bool) -> ViewArgument? {
+        guard holdsObject(reference, expectedBy: kind) else { return viewTreeFailure(.invalidViewArgument) }
         switch kind {
         case .string:
             return .string(stringValue(reference))
@@ -789,6 +794,15 @@ public final class Machine {
                 defer { if entered { leaveIdentity(1) } }
                 return viewNode(array.pointee.refs?[element], depth: depth, nesting: nesting)
             })
+        }
+    }
+
+    private func holdsObject(_ reference: Ref, expectedBy kind: ViewArgumentKind) -> Bool {
+        switch kind {
+        case .string: reference?.pointee.kind == .string
+        case .view: reference == nil || reference?.pointee.kind == .storage
+        case .action: reference == nil || reference?.pointee.kind == .storage
+        default: reference?.pointee.kind == .array
         }
     }
 

@@ -4148,3 +4148,62 @@ func nestedMinAndMaxCallsCompleteOrHitTheParserNestingLimit(levels: Int, argumen
         }
     }
 }
+
+private let scrollsToTextIDs = [
+    """
+    import SwiftUI
+
+    struct ContentView: View {
+        let letters = Array("abcdefghijklmnopqrstuvwxyz")
+
+        var body: some View {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack {
+                        ForEach(letters, id: \\.self) { letter in
+                            Text(String(letter)).frame(height: 60)
+                        }
+                    }
+                }
+                Button("Go") { proxy.scrollTo(letters[20], anchor: .top) }
+            }
+            .frame(width: 200, height: 240)
+        }
+    }
+    """,
+    """
+    import SwiftUI
+
+    struct ContentView: View {
+        let words = "one two three four five six".split(separator: " ")
+
+        var body: some View {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack {
+                        ForEach(words, id: \\.self) { word in
+                            Text(word).frame(height: 60)
+                        }
+                    }
+                }
+                Button("Go") { proxy.scrollTo(words[4]) }
+            }
+        }
+    }
+    """,
+]
+
+@Test(arguments: scrollsToTextIDs)
+func scrollingToACharacterOrSubstringIDLeaksNothing(source: String) throws {
+    let program = try #require(session(source))
+    guard case .rendered = program.outcome else {
+        Issue.record("expected the view to render, got \(program.outcome)")
+        return
+    }
+    program.perform(action: firstAction(program))
+    #expect(program.failure == nil)
+    if case .trapped(let trap) = program.outcome {
+        Issue.record("trapped: \(trap.reason)")
+    }
+    #expect(program.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}

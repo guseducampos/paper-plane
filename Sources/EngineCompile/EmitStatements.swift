@@ -62,10 +62,13 @@ extension FunctionEmitter {
             return { name, left, right, target in
                 self.emitOp(name == .less ? .ltDouble : .leDouble, target, left.raw, right.raw)
             }
-        default:
+        case .int:
             return { name, left, right, target in
                 self.emitOp(name == .less ? .ltInt : .leInt, target, left.raw, right.raw)
             }
+        default:
+            reportUnexpectedType("range pattern", module.resolved.resolved(type))
+            return { _, _, _, _ in }
         }
     }
 

@@ -34,3 +34,5 @@ let shifted = "abc".map { character -> String in
     return String(value + 1)
 }
 print(shifted)
+let missing: Character = "é"
+print(Int(base.asciiValue ?? 0x41), Int(missing.asciiValue ?? 0x41), Int(missing.asciiValue ?? 0b1), Int(missing.asciiValue ?? 2_5), Int(missing.asciiValue ?? 0o17))

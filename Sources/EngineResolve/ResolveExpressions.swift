@@ -157,19 +157,18 @@ extension Resolver {
         }
     }
 
+    func integerLiteralMagnitude(_ text: String) -> UInt? {
+        let digits = String(text.filter { $0 != "_" })
+        if digits.hasPrefix("0x") { return UInt(digits.dropFirst(2), radix: 16) }
+        if digits.hasPrefix("0b") { return UInt(digits.dropFirst(2), radix: 2) }
+        if digits.hasPrefix("0o") { return UInt(digits.dropFirst(2), radix: 8) }
+        return UInt(digits)
+    }
+
     private func integerLiteral(_ node: IntegerLiteralExprSyntax, negated: Bool) throws -> Expr {
         let at = position(of: node)
         let digits = String(node.literal.text.filter { $0 != "_" })
-        var magnitude: UInt?
-        if digits.hasPrefix("0x") {
-            magnitude = UInt(digits.dropFirst(2), radix: 16)
-        } else if digits.hasPrefix("0b") {
-            magnitude = UInt(digits.dropFirst(2), radix: 2)
-        } else if digits.hasPrefix("0o") {
-            magnitude = UInt(digits.dropFirst(2), radix: 8)
-        } else {
-            magnitude = UInt(digits)
-        }
+        let magnitude = integerLiteralMagnitude(node.literal.text)
         guard let unsignedValue = magnitude.map(Double.init) ?? Double(digits) else {
             throw failure(.unsupportedSyntax, at: at, item: "number \(digits) is too large", alternative: "write it in decimal or hexadecimal")
         }

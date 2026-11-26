@@ -82,3 +82,4 @@ others.append(contentsOf: "ab")
 print(others)
 let palindrome = "Never odd or even".lowercased().filter { $0 != " " }
 print(palindrome == String(palindrome.reversed()))
+print("123a".prefix { $0.isNumber }, "123a".drop { $0.isNumber }, "abc".prefix { $0 == "z" }.isEmpty)

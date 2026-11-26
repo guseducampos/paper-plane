@@ -376,6 +376,33 @@ struct PresentationSessionTests {
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
+    @Test(arguments: [("Character", "Letter(id: \"a\")", "String(item.id)", "a"), ("Substring", "Letter(id: \"one two\".prefix(3))", "item.id", "one")])
+    func aSheetWhoseItemHasATextIDShowsItsContent(idType: String, item: String, title: String, expected: String) async throws {
+        let session = try #require(selectionSession("""
+        struct Letter: Identifiable {
+            let id: \(idType)
+        }
+
+        struct ContentView: View {
+            @State private var shown: Letter? = nil
+
+            var body: some View {
+                Button("Show") { shown = \(item) }
+                    .sheet(item: $shown) { item in
+                        Text(\(title))
+                    }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        node = try await press("Show", in: session, after: node)
+        #expect(texts(in: try #require(layers(in: node).first)).contains(expected))
+        let close = try #require(layers(in: node).first).action(3)
+        node = try #require(rendered(await session.handle([.action(close)])))
+        #expect(layers(in: node).isEmpty)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
     @Test func anAlertActionRunsBeforeTheAlertCloses() async throws {
         let session = try #require(selectionSession("""
         struct ContentView: View {

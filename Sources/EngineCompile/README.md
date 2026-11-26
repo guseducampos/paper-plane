@@ -70,7 +70,7 @@ A `trapIfContainersNestTooDeeply` builtin, which the resolver emits before a pre
 
 ### View rows
 
-Range patterns compare with the string instructions for `String`, `Substring` and `Character` subjects, and with the number instructions otherwise.
+Range patterns compare with the string instructions for `String`, `Substring` and `Character` subjects, and with the number instructions for `Int` and `Double`. Arithmetic, compound assignment, range patterns and view arguments concatenate for every textual type and refuse any type they have no instruction for with an internal `typeMismatch` diagnostic (`reportUnexpectedType`), which only a resolver bug can produce, instead of emitting an integer or view instruction on registers that hold something else.
 
 A keyed view scope evaluates its key into a temporary, enters it with `viewEnterKey`, emits its body and exits, the same instructions a `ForEach` row uses.
 

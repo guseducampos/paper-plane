@@ -307,15 +307,17 @@ extension FunctionEmitter {
         emit(value, into: source)
         currentPosition = target.position
         withAccess(place, layout: size) { slots in
-            if type == .string {
+            if isTextual(type) {
                 let joined = allocate(Layout(raw: 0, ref: 2))
                 emitOp(.takeRef, joined.ref, slots.ref)
                 emitOp(.takeRef, joined.ref + 1, source.ref)
                 emitOp(.concat, slots.ref, joined.ref, 2)
             } else if case .array = type {
                 emitLibraryInstruction(.arrayAppendContents, slots, source, place: slots.ref)
-            } else {
+            } else if type == .int || type == .double {
                 emitOp(arithmeticOpcode(name, isDouble: type == .double), slots.raw, slots.raw, source.raw)
+            } else {
+                reportUnexpectedType("compound assignment", type)
             }
         }
     }

@@ -680,7 +680,7 @@ final class Resolver {
         switch check {
         case .arithmetic(let type, let name, let position):
             let resolved = solver.shallow(type)
-            let isValid = resolved == .int || resolved == .double || (name == "+" && resolved == .string) || (name == "+" && isArray(resolved))
+            let isValid = resolved == .int || resolved == .double || (name == "+" && (resolved == .string || resolved == .substring)) || (name == "+" && isArray(resolved))
             if name == "+", resolved == .swiftUIValue(textValueType) {
                 report(.unsupportedMember, at: position, item: "'+' on Text", alternative: "interpolate one Text into another, as in Text(\"\\(Text(\"a\").bold()) b\")")
             } else if !isValid && !solver.isPoisoned(type) {

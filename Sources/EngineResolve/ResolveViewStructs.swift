@@ -133,8 +133,10 @@ extension Resolver {
 
     private func untrackedRowKey(_ id: Expr, owner: String, at: Int32) throws -> Expr {
         switch identityKind(of: id.type) {
-        case .number?, .text?:
+        case .number?:
             return id
+        case .text?:
+            return solver.shallow(id.type) == .string ? id : Expr(id.kind, type: .string, position: id.position)
         case .uuid?:
             return Expr(.builtin(.uuidString, [id]), type: .string, position: id.position)
         case .date?:

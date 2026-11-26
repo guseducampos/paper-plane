@@ -145,7 +145,7 @@ extension Resolver {
         }
         guard target == .character || target == .substring else { return nil }
         let at = position(of: leaf)
-        if target == .character, value.count != 1 {
+        if target == .character, !isCharacterLiteralForSwiftc(value) {
             throw failure(.typeMismatch, at: at, item: "\"\(value)\" is not a single Character")
         }
         let typed = Expr(.stringLiteral(value), type: target, position: at)

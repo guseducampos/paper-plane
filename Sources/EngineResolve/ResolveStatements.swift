@@ -299,6 +299,11 @@ extension Resolver {
         if solver.shallow(placeType) == .date {
             return try resolveFolded(value, expected: .double)
         }
+        if operatorName == "+=", solver.shallow(placeType) == .substring {
+            let source = try resolveFolded(value, expected: placeType)
+            if solver.shallow(source.type) == .string { return source }
+            return try coerceResolved(source, to: placeType, at: value.position(using: self))
+        }
         let source = try resolveFolded(value, expected: placeType)
         return try coerceResolved(source, to: placeType, at: value.position(using: self))
     }

@@ -476,7 +476,7 @@ extension FunctionEmitter {
         case .date: .date
         case .int: .int
         case .bool: .bool
-        case .string: .string
+        case .string, .character, .substring: .string
         case .array(let element) where resolved(element) == .double: .numbers
         case .array: .views
         case .function: .action
@@ -487,7 +487,8 @@ extension FunctionEmitter {
         case .stateBox(let value) where resolved(value) == .date: .dateBinding
         case .stateBox(let value) where resolved(value) == .optional(.int): .optionalIntBinding
         case .stateBox(let value) where resolved(value) == .optional(.double): .optionalDoubleBinding
-        default: .view
+        case .view, .swiftUIValue: .view
+        default: unexpectedViewArgumentKind(type)
         }
     }
 
@@ -506,6 +507,15 @@ extension FunctionEmitter {
             emitStringForm(of: part, into: base + index)
         }
         emitOp(.concat, target, base, parts.count)
+    }
+
+    private func unexpectedViewArgumentKind(_ type: TypeRef) -> ViewArgumentKind {
+        reportUnexpectedType("view argument", resolved(type))
+        return .view
+    }
+
+    func reportUnexpectedType(_ operation: String, _ type: TypeRef) {
+        module.report(.typeMismatch, at: currentPosition, item: "the compiler has no \(operation) for a value of type \(type), which only a resolver bug can produce")
     }
 
     func isTextual(_ type: TypeRef) -> Bool {
@@ -640,12 +650,16 @@ extension FunctionEmitter {
 
     private func emitArithmetic(_ name: ArithmeticOperator, _ left: Expr, _ right: Expr, type: TypeRef, into target: Slots) {
         let operandType = resolved(type)
-        if operandType == .string {
+        if isTextual(operandType) {
             emitInterpolationLikeConcat(left, right, into: target.ref)
             return
         }
         if case .array = operandType {
             emitBuiltin(.library(.arrayConcat), [left, right], type: type, into: target)
+            return
+        }
+        guard operandType == .int || operandType == .double else {
+            reportUnexpectedType("arithmetic", operandType)
             return
         }
         if operandType == .int, let immediate = smallImmediate(name, right) {

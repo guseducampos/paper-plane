@@ -21,7 +21,25 @@ private let scalarViewNames: Set<String> = ["unicodeScalars", "utf8", "utf16", "
 let stringIndexAlternative = "use Array(text) with Int indexes, or prefix, suffix, dropFirst and dropLast"
 private let scalarViewAlternative = "iterate the Characters, as in for character in text, and use Character members such as isLetter or isASCII"
 private let asciiValueAlternative = "write Int(character.asciiValue!) or Int(character.asciiValue ?? 0), or compare character.asciiValue with nil; asciiValue is a UInt8, which the engine does not have"
-private let largestUInt8 = 255
+private let largestUInt8: UInt = 255
+private let indicConjunctLinkers: Set<UInt32> = [0x094D, 0x09CD, 0x0ACD, 0x0B4D, 0x0C4D, 0x0D4D]
+
+func isCharacterLiteralForSwiftc(_ value: String) -> Bool {
+    value.count == 1 && !joinsAnIndicConjunct(value)
+}
+
+private func joinsAnIndicConjunct(_ value: String) -> Bool {
+    var sawLinker = false
+    for scalar in value.unicodeScalars {
+        if sawLinker, scalar.properties.generalCategory == .otherLetter {
+            return true
+        }
+        if indicConjunctLinkers.contains(scalar.value) {
+            sawLinker = true
+        }
+    }
+    return false
+}
 
 extension Resolver {
     func characterArray(_ text: Expr, at: Int32) -> Expr {
@@ -72,7 +90,7 @@ extension Resolver {
         let parts = Array(sequence.elements)
         guard let member = asciiValueMember(in: parts[0]), parts[1].as(BinaryOperatorExprSyntax.self)?.operator.text == "??",
               let literal = parts[2].as(IntegerLiteralExprSyntax.self) else { return nil }
-        guard let value = Int(literal.literal.text.filter { $0 != "_" }), value <= largestUInt8 else {
+        guard let value = integerLiteralMagnitude(literal.literal.text), value <= largestUInt8 else {
             throw failure(.typeMismatch, at: position(of: literal), item: "integer literal \(literal.literal.text) overflows UInt8, the type of asciiValue")
         }
         return member
@@ -116,7 +134,7 @@ extension Resolver {
         var target = solver.shallow(expected)
         if case .optional(let wrapped) = target { target = solver.shallow(wrapped) }
         guard target == .character || target == .substring else { return nil }
-        if target == .character, value.count != 1 {
+        if target == .character, !isCharacterLiteralForSwiftc(value) {
             throw failure(.typeMismatch, at: at, item: "\"\(value)\" is not a single Character")
         }
         solver.recordNonDefaultLiteral()
@@ -141,7 +159,7 @@ extension Resolver {
         switch name {
         case "filter":
             return try filteredText(base, callArguments, at: at)
-        case "prefix" where callArguments.items.first?.label == "while", "drop" where callArguments.items.first?.label == "while":
+        case "prefix" where takesLeadingPredicate(callArguments), "drop" where takesLeadingPredicate(callArguments):
             return try leadingCharacters(name == "prefix", base: base, callArguments, at: at)
         case "split":
             return try splitText(base, callArguments, at: at)
@@ -150,6 +168,11 @@ extension Resolver {
         default:
             return nil
         }
+    }
+
+    private func takesLeadingPredicate(_ callArguments: CallArguments) -> Bool {
+        guard callArguments.items.count == 1, let argument = callArguments.items.first else { return false }
+        return argument.label == "while" || (argument.label == nil && argument.isTrailingClosure)
     }
 
     private func filteredText(_ base: Expr, _ callArguments: CallArguments, at: Int32) throws -> Expr {
@@ -195,9 +218,11 @@ extension Resolver {
             throw failure(.wrongArguments, at: at, item: "append takes one String or Character, or contentsOf: a String")
         }
         try requireMutable(base, at: at, item: "append on an immutable string")
-        let value = try expression(argument.value, expected: .string)
-        let accepted: [TypeRef] = argument.label == nil ? [.string, .character] : [.string, .substring]
-        let operand = accepted.contains(solver.shallow(value.type)) ? value : try coerce(value, to: .string, syntax: argument.value)
+        let isSubstring = solver.shallow(base.type) == .substring
+        let element: TypeRef = argument.label == nil && isSubstring ? .character : .string
+        let value = try expression(argument.value, expected: element)
+        let accepted: [TypeRef] = argument.label != nil ? [.string, .substring] : isSubstring ? [.character] : [.string, .character]
+        let operand = accepted.contains(solver.shallow(value.type)) ? value : try coerce(value, to: element, syntax: argument.value)
         let locals = LoopLocals(resolver: self, at: at)
         let done = locals.variable("", .void)
         return locals.value([.compoundAssign(.add, target: base, value: operand, position: at)], result: done)

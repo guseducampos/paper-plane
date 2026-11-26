@@ -8764,5 +8764,47 @@
     "code": "unsupportedMember",
     "line": 7,
     "swiftcAccepts": false
+  },
+  {
+    "file": "substring-append-string.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "picker-selection-of-characters.swift",
+    "code": "unsupportedType",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "task-id-of-a-character.swift",
+    "code": "unsupportedType",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "tab-selection-of-characters.swift",
+    "code": "unsupportedType",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "list-selection-of-substrings.swift",
+    "code": "unsupportedType",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "character-literal-of-an-indic-conjunct.swift",
+    "code": "typeMismatch",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "character-compared-with-an-indic-conjunct.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
   }
 ]
