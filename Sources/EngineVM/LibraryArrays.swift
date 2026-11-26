@@ -133,6 +133,7 @@ extension Machine {
 
     private func makeUnique(_ slot: UnsafeMutablePointer<Ref>) {
         guard slot.pointee.unsafelyUnwrapped.pointee.referenceCount > 1 else { return }
+        chargeCopy(of: arrayPointer(slot.pointee))
         let copy = heap.copyArray(arrayPointer(slot.pointee))
         replace(slot, with: copy)
     }
@@ -203,6 +204,7 @@ extension Machine {
         guard !size.overflow, size.partialValue <= remainingBytes() else { return .memoryLimitExceeded }
         let existing = arrayPointer(registers.place.pointee).pointee.count
         if registers.place.pointee.unsafelyUnwrapped.pointee.referenceCount > 1 {
+            chargeCopy(of: arrayPointer(registers.place.pointee))
             replace(registers.place, with: heap.copyArray(arrayPointer(registers.place.pointee), extraCapacity: added))
         }
         let target = arrayPointer(registers.place.pointee)

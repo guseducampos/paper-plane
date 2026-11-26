@@ -604,6 +604,14 @@ extension Resolver {
         defer { isReadingViewHelper = outerReading }
         let function = try selectOverload(visibleOverloads(overloads, in: base.type), callArguments, name: name, at: at)
         try requireAccess(isPrivate: function.isPrivate, in: base.type, name, at: at)
+        if function.isMutating, let program = programProtocol(of: base.type), !isExistentialWrap(base) {
+            throw failure(
+                .unsupportedSyntax,
+                at: at,
+                item: "mutating requirement \(name) called through any \(program.name)",
+                alternative: "keep the value's concrete type, or make the conforming type a final class whose method changes its properties"
+            )
+        }
         if function.result == .view, !outerReading {
             throw failure(.unsupportedMember, at: at, item: "view helper \(name) used as a value", alternative: "use it directly in a view builder")
         }

@@ -360,6 +360,7 @@ extension FunctionEmitter {
     }
 
     func emitCall(_ function: FunctionDecl, _ arguments: [Expr]) -> Slots {
+        refuseUncheckedThrowingCall(function)
         let position = currentPosition
         requireSharedRepresentations(arguments, callParameterTypes(function))
         let window = emitArguments(arguments)

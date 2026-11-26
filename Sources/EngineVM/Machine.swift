@@ -1329,7 +1329,9 @@ public final class Machine {
             case .arrayCount:
                 raw[a] = arrayPointer(refs[b]).pointee.count
             case .arrayAppend:
-                ensureUnique(refs + a, additional: 1)
+                if ensureUnique(refs + a, additional: 1) {
+                    budget = takeSliceCharge(from: budget)
+                }
                 let array = arrayPointer(refs[a])
                 let count = array.pointee.count
                 if count == array.pointee.capacity {
@@ -1370,14 +1372,18 @@ public final class Machine {
                 guard index >= 0, index < arrayPointer(refs[a]).pointee.count else {
                     return trapped(.indexOutOfRange, function: function, offset: pc - codeBase - 1)
                 }
-                ensureUnique(refs + a, additional: 0)
+                if ensureUnique(refs + a, additional: 0) {
+                    budget = takeSliceCharge(from: budget)
+                }
                 arrayPointer(refs[a]).pointee.raw.unsafelyUnwrapped[index] = raw[c]
             case .arraySetRef:
                 let index = raw[b]
                 guard index >= 0, index < arrayPointer(refs[a]).pointee.count else {
                     return trapped(.indexOutOfRange, function: function, offset: pc - codeBase - 1)
                 }
-                ensureUnique(refs + a, additional: 0)
+                if ensureUnique(refs + a, additional: 0) {
+                    budget = takeSliceCharge(from: budget)
+                }
                 let elements = arrayPointer(refs[a]).pointee.refs.unsafelyUnwrapped
                 let value = refs[c]
                 refs[c] = nil
@@ -1392,7 +1398,9 @@ public final class Machine {
                     return trapped(.indexOutOfRange, function: function, offset: pc - codeBase - 2)
                 }
                 if isTake {
-                    ensureUnique(refs + b, additional: 0)
+                    if ensureUnique(refs + b, additional: 0) {
+                        budget = takeSliceCharge(from: budget)
+                    }
                 }
                 let array = arrayPointer(refs[b])
                 let rawStride = Int(array.pointee.rawStride)
@@ -1421,7 +1429,9 @@ public final class Machine {
                 guard index >= 0, index < arrayPointer(refs[a]).pointee.count else {
                     return trapped(.indexOutOfRange, function: function, offset: pc - codeBase - 2)
                 }
-                ensureUnique(refs + a, additional: 0)
+                if ensureUnique(refs + a, additional: 0) {
+                    budget = takeSliceCharge(from: budget)
+                }
                 let array = arrayPointer(refs[a])
                 let rawStride = Int(array.pointee.rawStride)
                 let refStride = Int(array.pointee.refStride)
@@ -1442,15 +1452,23 @@ public final class Machine {
                 if let trap = insertIntoArray(refs + a, raw: raw + b, refs: refs + c) {
                     return trapped(trap, function: function, offset: pc - codeBase - 1)
                 }
+                if network.sliceCharge != 0 {
+                    budget = takeSliceCharge(from: budget)
+                }
             case .arrayRemoveAt:
                 if let trap = removeFromArray(refs + a, raw: raw + b, refs: refs + c) {
                     return trapped(trap, function: function, offset: pc - codeBase - 1)
+                }
+                if network.sliceCharge != 0 {
+                    budget = takeSliceCharge(from: budget)
                 }
             case .arrayRemoveLast:
                 if arrayPointer(refs[a]).pointee.count == 0 {
                     return trapped(.emptyCollection, function: function, offset: pc - codeBase - 1)
                 }
-                ensureUnique(refs + a, additional: 0)
+                if ensureUnique(refs + a, additional: 0) {
+                    budget = takeSliceCharge(from: budget)
+                }
                 let array = arrayPointer(refs[a])
                 let last = array.pointee.count - 1
                 let rawStride = Int(array.pointee.rawStride)
@@ -1684,7 +1702,7 @@ public final class Machine {
         let index = raw.pointee
         let count = arrayPointer(slot.pointee).pointee.count
         guard index >= 0, index <= count else { return .indexOutOfRange }
-        ensureUnique(slot, additional: 1)
+        _ = ensureUnique(slot, additional: 1)
         let array = arrayPointer(slot.pointee)
         if count == array.pointee.capacity {
             heap.reserve(array, capacity: max(count * 2, 4))
@@ -1714,7 +1732,7 @@ public final class Machine {
         let index = raw.pointee
         let count = arrayPointer(slot.pointee).pointee.count
         guard index >= 0, index < count else { return .indexOutOfRange }
-        ensureUnique(slot, additional: 0)
+        _ = ensureUnique(slot, additional: 0)
         let array = arrayPointer(slot.pointee)
         let rawStride = Int(array.pointee.rawStride)
         let refStride = Int(array.pointee.refStride)
@@ -1737,9 +1755,16 @@ public final class Machine {
     }
 
     @inline(__always)
-    private func ensureUnique(_ slot: UnsafeMutablePointer<Ref>, additional: Int) {
-        guard slot.pointee.unsafelyUnwrapped.pointee.referenceCount > 1 else { return }
+    private func ensureUnique(_ slot: UnsafeMutablePointer<Ref>, additional: Int) -> Bool {
+        guard slot.pointee.unsafelyUnwrapped.pointee.referenceCount > 1 else { return false }
+        copyForWriting(slot, additional: additional)
+        return true
+    }
+
+    @inline(never)
+    private func copyForWriting(_ slot: UnsafeMutablePointer<Ref>, additional: Int) {
         let source = arrayPointer(slot.pointee)
+        chargeCopy(of: source)
         let copy = heap.copyArray(source, extraCapacity: additional)
         heap.release(slot.pointee)
         slot.pointee = copy

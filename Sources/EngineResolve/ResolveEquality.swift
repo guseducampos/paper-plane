@@ -243,7 +243,7 @@ extension Resolver {
     func customOperator(_ name: String, on type: TypeRef) -> FunctionDecl? {
         guard let candidates = membersTable(of: type)?.staticMethods[name] else { return nil }
         return candidates.first { function in
-            function.parameters.count == 2 && function.parameters.allSatisfy { solver.shallow($0.variable.type) == type }
+            !function.isThrowing && !function.isAsync && function.parameters.count == 2 && function.parameters.allSatisfy { solver.shallow($0.variable.type) == type }
                 && solver.shallow(function.result) == .bool
         }
     }

@@ -63,6 +63,7 @@ extension Machine {
             heap.release(place.pointee)
             place.pointee = made
         } else if place.pointee.unsafelyUnwrapped.pointee.referenceCount > 1 {
+            chargeCopy(of: arrayPointer(place.pointee))
             let copy = heap.copyArray(arrayPointer(place.pointee), extraCapacity: numbers.count)
             heap.release(place.pointee)
             place.pointee = copy

@@ -37,7 +37,12 @@ extension FunctionEmitter {
     }
 
     func emitCheckedCall(_ call: Expr, failed: Expr, into target: Slots) {
+        switch call.kind {
+        case .call(let function, _), .mutatingCall(let function, _, _): checkedCallee = ObjectIdentifier(function)
+        default: checkedCallee = nil
+        }
         emit(call, into: target)
+        checkedCallee = nil
         let flag: Int = withTemporaries {
             let slot = allocate(.rawSlot)
             emit(failed, into: slot)
@@ -46,6 +51,13 @@ extension FunctionEmitter {
         let passed = emitJump(.jumpIfFalse, flag)
         emitErrorExit()
         patch(passed)
+    }
+
+    func refuseUncheckedThrowingCall(_ function: FunctionDecl) {
+        let isChecked = checkedCallee == ObjectIdentifier(function)
+        checkedCallee = nil
+        guard function.isThrowing, !isChecked else { return }
+        module.report(.typeMismatch, at: currentPosition, item: "call to the throwing function \(function.name) without an error check, which the resolver did not prepare")
     }
 
     func emitOptionalTry(_ value: Expr, recover: Stmt, into target: Slots) {

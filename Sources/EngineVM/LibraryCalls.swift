@@ -53,6 +53,10 @@ extension Machine {
         stepsUsed += bytes / bytesPerChargedStep
     }
 
+    func chargeCopy(of array: UnsafeMutablePointer<ArrayObject>) {
+        network.sliceCharge += array.pointee.count * (Int(array.pointee.rawStride) + Int(array.pointee.refStride)) * 8 / bytesPerChargedStep
+    }
+
     func storeString(_ value: String, into slot: UnsafeMutablePointer<Ref>) {
         let made = heap.makeString(value)
         heap.release(slot.pointee)

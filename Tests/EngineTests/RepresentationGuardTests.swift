@@ -173,3 +173,14 @@ func readingAViewTreeWhoseStringOrActionArgumentHoldsAnotherObjectStops(asAction
     machine.releaseAllValues()
     #expect(machine.heapStatistics.liveObjects == 0)
 }
+
+@Test func theCompilerRefusesACallToAThrowingFunctionWithoutAnErrorCheck() {
+    let callee = FunctionDecl(name: "callee", position: 0)
+    callee.isThrowing = true
+    callee.result = .int
+    callee.body = [.returnValue(Expr(.integerLiteral(1, 1), type: .int, position: 0), position: 0)]
+    let call = Expr(.call(callee, []), type: .int, position: 0)
+    let compilation = compile(mainCalling(call, functions: [callee]), map: SourceMap(source: ""))
+    #expect(compilation.program == nil)
+    #expect(compilation.diagnostics.map(\.code) == [.typeMismatch])
+}

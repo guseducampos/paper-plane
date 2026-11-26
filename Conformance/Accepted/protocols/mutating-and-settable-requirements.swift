@@ -39,7 +39,5 @@ var steps = Steps()
 steps.increment()
 steps.count = 3
 print(steps.report())
-var counter: any Counter = Clicks()
-counter.increment()
-counter.increment()
+let counter: any Counter = clicks
 print(counter.count, counter.report())

@@ -323,6 +323,7 @@ extension FunctionEmitter {
     }
 
     func emitMutatingCall(_ function: FunctionDecl, _ target: Expr, _ arguments: [Expr], into result: Slots) {
+        refuseUncheckedThrowingCall(function)
         requireSharedRepresentations([target] + arguments, (function.selfVariable.map { [$0.type] } ?? []) + function.parameters.map(\.variable.type))
         let selfLayout = layout(of: target)
         let place = preparePlace(target, stableIndices: true)

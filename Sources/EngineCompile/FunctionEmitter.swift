@@ -37,6 +37,7 @@ final class FunctionEmitter {
     var hasOverflowed = false
     var selfClosureSlot: Int?
     var errorExits: [ErrorExit] = []
+    var checkedCallee: ObjectIdentifier?
     var userCodeAccessDepth = 0
 
     init(module: ModuleCompiler, function: FunctionDecl) {

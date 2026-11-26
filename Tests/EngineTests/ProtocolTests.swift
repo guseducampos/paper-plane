@@ -102,18 +102,18 @@ private func compileTime(_ source: String) -> (outcome: CompileResult, seconds: 
         return
     }
     #expect(diagnostics.contains { $0.item.contains("more than 256 requirements") }, "\(diagnostics.prefix(3))")
-    #expect(result.seconds < 30, "took \(result.seconds) s")
+    #expect(result.seconds < 5, "took \(result.seconds) s")
 }
 
-@Test func twelveThousandDefaultedRequirementsAndManyConformersStopWithADiagnostic() {
+@Test func sixThousandDefaultedRequirementsAndManyConformersStopWithADiagnostic() {
     let conformers = (0..<256).map { "struct S\($0): P {}" }.joined(separator: "\n")
-    let result = compileTime(requirements(12_000, defaults: true) + conformers)
+    let result = compileTime(requirements(6_000, defaults: true) + conformers)
     guard case .rejected(let diagnostics) = result.outcome else {
         Issue.record("the program was accepted")
         return
     }
     #expect(diagnostics.contains { $0.item.contains("more than 256 requirements") }, "\(diagnostics.prefix(3))")
-    #expect(result.seconds < 30, "took \(result.seconds) s")
+    #expect(result.seconds < 5, "took \(result.seconds) s")
 }
 
 @Test func defaultsAndArchetypesAddNoDispatchCases() {
@@ -125,5 +125,62 @@ private func compileTime(_ source: String) -> (outcome: CompileResult, seconds: 
         Issue.record("the program was rejected: \(result.outcome)")
         return
     }
-    #expect(result.seconds < 30, "took \(result.seconds) s")
+    #expect(result.seconds < 5, "took \(result.seconds) s")
+}
+
+@Test func manyCallsOfAGenericFunctionOverATypeWithManyMembersCompileQuickly() {
+    let members = (0..<30_000).map { "    func m\($0)() {}" }.joined(separator: "\n")
+    let calls = Array(repeating: "g(s)", count: 50_000).joined(separator: "\n")
+    let source = "protocol P {}\nstruct S: P {\n\(members)\n}\nfunc g<T: P>(_ t: T) {}\nlet s = S()\n\(calls)"
+    let result = compileTime(source)
+    guard case .compiled = result.outcome else {
+        Issue.record("the program was rejected: \(result.outcome)")
+        return
+    }
+    #expect(result.seconds < 5, "took \(result.seconds) s")
+}
+
+@Test func manyConstrainedGenericFunctionsShareOneArchetypeCaseBesideManyExistentialFields() {
+    let generics = (0..<12_000).map { "func g\($0)<T: P>(_ t: T) {}" }.joined(separator: "\n")
+    let fields = (0..<5_000).map { "    let f\($0): any P" }.joined(separator: "\n")
+    let source = "import SwiftUI\nprotocol P {}\nstruct S: P {}\n\(generics)\nstruct Holder: View {\n\(fields)\n    var body: some View { Text(\"a\") }\n}\nstruct ContentView: View {\n    var body: some View { Text(\"b\") }\n}"
+    let result = compileTime(source)
+    guard case .compiled = result.outcome else {
+        Issue.record("the program was rejected: \(result.outcome)")
+        return
+    }
+    #expect(result.seconds < 5, "took \(result.seconds) s")
+}
+
+@Test func ownWitnessesPastTheProgramLimitStopWithADiagnostic() {
+    let requirements = (0..<256).map { "    var f\($0): Int { get }" }.joined(separator: "\n")
+    let fields = (0..<256).map { "let f\($0): Int" }.joined(separator: "; ")
+    let types = (0..<256).map { "struct S\($0): P\($0 == 0 ? ", Q" : "") { \(fields) }" }.joined(separator: "\n")
+    let source = "protocol P {\n\(requirements)\n}\nprotocol Q {\n    var f0: Int { get }\n}\n\(types)"
+    let result = compileTime(source)
+    guard case .rejected(let diagnostics) = result.outcome else {
+        Issue.record("the program was accepted")
+        return
+    }
+    #expect(diagnostics.contains { $0.item.contains("more than 65536 witnesses") }, "\(diagnostics.prefix(3))")
+    #expect(result.seconds < 10, "took \(result.seconds) s")
+}
+
+@Test func copiesOfALargeArrayCountTowardTheStepLimit() {
+    let source = """
+    var values: [Int] = []
+    var total = 0
+    for index in 0..<20_000 {
+        let snapshot = values
+        values.append(index)
+        total += snapshot.count
+    }
+    print(values.count, total)
+    """
+    let result = runProgram(source: source, limits: ResourceLimits(maximumSteps: 1_000_000))
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("outcome was \(result.outcome)")
+        return
+    }
+    #expect(trap.reason == TrapReason.stepLimitExceeded.message)
 }

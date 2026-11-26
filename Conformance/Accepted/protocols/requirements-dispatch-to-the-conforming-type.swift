@@ -34,10 +34,6 @@ struct Square {
         "a square of side \(side)"
     }
 
-    func summary() -> String {
-        "own summary"
-    }
-
     func scaled(by factor: Double) -> Double {
         side * factor
     }

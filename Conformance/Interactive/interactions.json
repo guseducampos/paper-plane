@@ -1740,10 +1740,8 @@
     "file": "existential-state-swapped-by-a-button.swift",
     "steps": [
       0,
-      1,
       0,
-      0,
-      1
+      0
     ]
   }
 ]

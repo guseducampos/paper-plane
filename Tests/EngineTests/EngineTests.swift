@@ -1370,6 +1370,73 @@ struct MainThreadTests {
         #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
+    @Test func pushingManyElementsThroughAProtocolRequirementLeavesTheMainThreadFree() async throws {
+        let source = """
+        import SwiftUI
+        protocol Stack {
+            var count: Int { get }
+            mutating func push(_ value: Int)
+        }
+        struct ArrayStack: Stack {
+            var items: [Int] = []
+            var count: Int { items.count }
+            mutating func push(_ value: Int) { items.append(value) }
+        }
+        func describe(_ stack: any Stack) -> String { "Count \\(stack.count)" }
+        struct ContentView: View {
+            @State private var stack = ArrayStack()
+            var body: some View {
+                Button(describe(stack)) {
+                    var filled = stack
+                    for index in 0..<200_000 { filled.push(index) }
+                    stack = filled
+                }
+            }
+        }
+        """
+        let running = try #require(session(source))
+        let id = try #require(actionIDs(running.outcome).first)
+        var outcome = running.outcome
+        let gap = await longestMainThreadGap {
+            outcome = await running.handle([.action(id)])
+        }
+        #expect(gap < longGapLimit)
+        guard case .rendered(let view) = outcome else {
+            Issue.record("expected a view, got \(outcome)")
+            return
+        }
+        #expect(texts(in: view).first == "Count 200000")
+        #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func copiesOfAStateArrayOnEveryWriteStopAtTheEventBudgetWithoutStalling() async throws {
+        let source = """
+        import SwiftUI
+        struct ContentView: View {
+            @State private var items: [Int] = []
+            @State private var copies: [[Int]] = []
+            var body: some View {
+                Button("Count \\(items.count)") {
+                    for index in 0..<200_000 {
+                        let before = items
+                        items.append(index)
+                        if before.count < 0 { copies.append(before) }
+                    }
+                }
+            }
+        }
+        """
+        let running = try #require(session(source, eventSteps: 2_000_000))
+        let id = try #require(actionIDs(running.outcome).first)
+        var outcome = running.outcome
+        let gap = await longestMainThreadGap {
+            outcome = await running.handle([.action(id)])
+        }
+        #expect(gap < longGapLimit)
+        #expect(trapReason(outcome) == TrapReason.stepLimitExceeded.message, "\(outcome)")
+        _ = running.close()
+    }
+
     @Test func manyShortActionsShareTheSliceBudget() async throws {
         let running = try #require(session(spinningProgram))
         let id = try #require(actionIDs(running.outcome).dropFirst().first)

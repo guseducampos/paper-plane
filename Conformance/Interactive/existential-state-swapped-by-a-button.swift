@@ -28,10 +28,6 @@ struct ContentView: View {
     var body: some View {
         VStack {
             Text(current.name)
-            Button("Grow") {
-                current.grow()
-                print(current.name)
-            }
             Button("Swap") {
                 current = current is Person ? Robot(serial: 1) : Person(name: "bo")
                 print(current.name)

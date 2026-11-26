@@ -351,10 +351,6 @@ extension Resolver {
                 genericSendableArguments.append((argument, "\(name)'s parameter \(parameter.name)", at))
                 continue
             }
-            if programProtocols[constraint] != nil, satisfiesConstraint(argument, constraint) {
-                try rejectShadowedExtensionMembers(argument, constraint: constraint, function: name, at: at)
-                continue
-            }
             guard satisfiesConstraint(argument, constraint) else {
                 throw failure(
                     .typeMismatch,

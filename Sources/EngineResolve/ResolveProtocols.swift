@@ -114,7 +114,7 @@ extension Resolver {
             return true
         }
         guard importsSwiftUI else { return false }
-        return swiftUIProtocolNames.contains(name) || swiftUIViewNames.contains(name) || firstClassValueTypes.contains(name) || ["UUID", "Date", "URL", "Data", "Color", "Font"].contains(name)
+        return swiftUIProtocolNames.contains(name) || swiftUIViewNames.contains(name) || firstClassValueTypes.contains(name) || ["UUID", "Date", "URL", "Data", "Color", "Font", "Content", "Configuration"].contains(name)
     }
 
     func programProtocol(of type: TypeRef) -> ProgramProtocol? {
@@ -145,9 +145,14 @@ extension Resolver {
 
     func registerArchetypeConformance(_ archetype: TypeRef, to name: String) {
         guard let program = programProtocols[name], let identity = nominalIdentity(archetype) else { return }
-        program.archetypeCases.insert(program.existential.cases.count)
-        program.caseIndexes[archetype] = program.existential.cases.count
-        program.existential.cases.append(EnumCaseDecl(name: "$archetype", index: program.existential.cases.count, payload: [EnumPayloadField(label: nil, type: archetype)]))
+        if let shared = program.archetypeCases.first {
+            program.caseIndexes[archetype] = shared
+        } else {
+            let index = program.existential.cases.count
+            program.archetypeCases.insert(index)
+            program.caseIndexes[archetype] = index
+            program.existential.cases.append(EnumCaseDecl(name: "$archetype", index: index, payload: [EnumPayloadField(label: nil, type: archetype)]))
+        }
         protocolConformances[identity, default: []].append(name)
     }
 
@@ -251,8 +256,16 @@ extension Resolver {
             report(.unsupportedSyntax, at: at, item: "mutating method in an extension of the protocol \(program.name)", alternative: "write it in each conforming type, or return a new value")
             return
         }
+        if let modifiers, modifiers.contains(where: { ["private", "fileprivate"].contains($0.name.text) }) {
+            report(.unsupportedSyntax, at: at, item: "private member in an extension of the protocol \(program.name)", alternative: "leave out private and fileprivate, or write the helper in each conforming type")
+            return
+        }
         switch declaration.as(DeclSyntaxEnum.self) {
         case .functionDecl(let node):
+            if node.signature.effectSpecifiers != nil || node.signature.parameterClause.parameters.contains(where: { inoutParameterBase($0.type) != nil }) {
+                report(.unsupportedSyntax, at: at, item: "throwing, async or inout method in an extension of the protocol \(program.name)", alternative: "write the method in each conforming type")
+                return
+            }
             if node.genericParameterClause != nil {
                 report(.unsupportedSyntax, at: at, item: "generic method in an extension of the protocol \(program.name)", alternative: "write a generic top-level function constrained to \(program.name)")
                 return
@@ -489,8 +502,13 @@ extension Resolver {
                     return
                 }
                 rejectNonSendableConformer(type, of: program, at: at)
-                propertyWitnesses[index] = program.properties.map { propertyWitness(for: $0, of: type, in: program, at: at) }
-                methodWitnesses[index] = program.methods.map { methodWitness(for: $0, of: type, in: program, at: at) }
+                let fields = fieldIndexes(of: type)
+                let properties = program.properties.map { propertyWitness(for: $0, of: type, fields: fields, in: program, at: at) }
+                let methods = program.methods.map { methodWitness(for: $0, of: type, in: program, at: at) }
+                propertyWitnesses[index] = properties
+                methodWitnesses[index] = methods
+                rejectNearMissMembers(of: type, fields: fields, in: program, defaulted: zip(program.properties, properties).filter { !$1.isOwnWitness && $1 != nil }.map(\.0.name)
+                    + zip(program.methods, methods).filter { !$1.isOwnWitness && $1 != nil }.map(\.0.name), at: at)
             }
             dispatchCases += propertyWitnesses.values.reduce(0) { $0 + $1.filter(\.isOwnWitness).count }
             dispatchCases += methodWitnesses.values.reduce(0) { $0 + $1.filter(\.isOwnWitness).count }
@@ -512,6 +530,33 @@ extension Resolver {
         }
     }
 
+    private func fieldIndexes(of type: TypeRef) -> [String: Int] {
+        guard case .structure(let structure) = solver.shallow(type) else { return [:] }
+        var indexes: [String: Int] = [:]
+        for (index, field) in structure.fields.enumerated() where indexes[field.name] == nil {
+            indexes[field.name] = index
+        }
+        return indexes
+    }
+
+    private func hasOwnMember(named name: String, of type: TypeRef, fields: [String: Int]) -> Bool {
+        if fields[name] != nil { return true }
+        guard let table = membersTable(of: type) else { return false }
+        return table.methods[name] != nil || table.computed[name] != nil || table.genericMethods[name] != nil
+            || table.staticMethods[name] != nil || table.staticProperties[name] != nil
+    }
+
+    private func rejectNearMissMembers(of type: TypeRef, fields: [String: Int], in program: ProgramProtocol, defaulted: [String], at: Int32) {
+        for name in defaulted + program.extensionOnlyNames.sorted() where hasOwnMember(named: name, of: type, fields: fields) {
+            report(
+                .unsupportedSyntax,
+                at: at,
+                item: "\(typeName(of: type)).\(name) beside the extension of \(program.name) that provides \(name)",
+                alternative: "rename \(typeName(of: type)).\(name), or give it exactly the requirement's signature so it is the witness"
+            )
+        }
+    }
+
     private func rejectNonSendableConformer(_ type: TypeRef, of program: ProgramProtocol, at: Int32) {
         guard program.isSendable, !isSendableArgument(type) else { return }
         report(
@@ -522,9 +567,9 @@ extension Resolver {
         )
     }
 
-    private func propertyWitness(for requirement: PropertyRequirement, of type: TypeRef, in program: ProgramProtocol, at: Int32) -> PropertyWitness? {
+    private func propertyWitness(for requirement: PropertyRequirement, of type: TypeRef, fields: [String: Int], in program: ProgramProtocol, at: Int32) -> PropertyWitness? {
         let table = membersTable(of: type)
-        if case .structure(let structure) = solver.shallow(type), let index = structure.fields.firstIndex(where: { $0.name == requirement.name }) {
+        if case .structure(let structure) = solver.shallow(type), let index = fields[requirement.name] {
             let field = structure.fields[index]
             guard !field.isStateBox, sameType(field.type, requirement.type) else {
                 reportMissingWitness(type, program, requirement: "var \(requirement.name): \(solver.describe(requirement.type))", at: at)
@@ -631,8 +676,12 @@ extension Resolver {
             }
             cases.append(SwitchCase(patterns: [.enumCase(index, [.binding(payload)])], guardCondition: nil, body: [.returnValue(value, position: at)]))
         }
-        let otherwise = Expr(.call(fallback ?? function, [selfValue]), type: requirement.type, position: at)
+        let otherwise = fallback.map { Expr(.call($0, [selfValue]), type: requirement.type, position: at) } ?? unreachableValue(requirement.type, at: at)
         return switchWithFallback(selfValue, cases, otherwise: [.returnValue(otherwise, position: at)], exhaustive: cases.count == program.existential.cases.count)
+    }
+
+    private func unreachableValue(_ type: TypeRef, at: Int32) -> Expr {
+        Expr(.forceUnwrap(Expr(.nilLiteral, type: .optional(type), position: at)), type: type, position: at)
     }
 
     private func switchWithFallback(_ subject: Expr, _ cases: [SwitchCase], otherwise: [Stmt], exhaustive: Bool) -> [Stmt] {
@@ -648,13 +697,7 @@ extension Resolver {
         let arguments = function.parameters.map { Expr(.variable($0.variable), type: $0.variable.type, position: at) }
         let selfValue = Expr(.variable(selfVariable), type: program.type, position: at)
         let fallback = program.extensionMembers.methods[requirement.name]?.first { matches($0, requirement) }
-        let otherwise: Expr = if let fallback {
-            Expr(.call(fallback, [selfValue] + arguments), type: function.result, position: at)
-        } else if requirement.isMutating {
-            Expr(.mutatingCall(function, target: selfValue, arguments), type: function.result, position: at)
-        } else {
-            Expr(.call(function, [selfValue] + arguments), type: function.result, position: at)
-        }
+        let otherwise = fallback.map { Expr(.call($0, [selfValue] + arguments), type: function.result, position: at) } ?? unreachableValue(function.result, at: at)
         var cases: [SwitchCase] = []
         for (index, enumCase) in program.existential.cases.enumerated() {
             guard let type = enumCase.payload.first?.type, case .method(let method)? = witness(index) else { continue }
@@ -700,21 +743,9 @@ extension Resolver {
         return names.contains { programProtocols[$0].flatMap { membersTable(of: $0.type) }.map { $0.computed[name] != nil || $0.methods[name] != nil } == true }
     }
 
-    func rejectShadowedExtensionMembers(_ argument: TypeRef, constraint: String, function name: String, at: Int32) throws {
-        guard let program = programProtocols[constraint], let table = membersTable(of: argument) else { return }
-        let ownNames = Set(table.methods.keys).union(table.computed.keys)
-            .union((nominalIdentity(solver.shallow(argument)).flatMap { _ -> [String]? in
-                if case .structure(let structure) = solver.shallow(argument) { return structure.fields.map(\.name) }
-                return nil
-            }) ?? [])
-        if let shadowed = program.extensionOnlyNames.intersection(ownNames).sorted().first {
-            throw failure(
-                .unsupportedSyntax,
-                at: at,
-                item: "\(typeName(of: argument)).\(shadowed) beside \(program.name)'s extension member \(shadowed), which \(name) calls for its generic parameter",
-                alternative: "give one of them another name, or make \(shadowed) a requirement of \(program.name)"
-            )
-        }
+    func isExistentialWrap(_ value: Expr) -> Bool {
+        if case .enumCase = value.kind { return true }
+        return false
     }
 
     func mentionsProgramExistential(_ type: TypeRef) -> Bool {

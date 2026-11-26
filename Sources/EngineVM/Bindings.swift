@@ -96,6 +96,7 @@ extension Machine {
 
     private func makeUniqueArray(_ slot: UnsafeMutablePointer<Ref>) {
         guard slot.pointee.unsafelyUnwrapped.pointee.referenceCount > 1 else { return }
+        chargeCopy(of: arrayPointer(slot.pointee))
         let copy = heap.copyArray(arrayPointer(slot.pointee))
         heap.release(slot.pointee)
         slot.pointee = copy

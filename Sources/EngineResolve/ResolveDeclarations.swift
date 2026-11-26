@@ -890,6 +890,8 @@ extension Resolver {
             report(.unsupportedSyntax, at: position(of: node.name), item: "operator \(name) declared at the top level", alternative: "declare it as a static func inside the type it compares")
         } else if !isStatic || (name != "==" && name != "!=" && !(name == "<" && owner.map(isDeclaredComparable) == true)) {
             report(.unsupportedSyntax, at: position(of: node.name), item: "operator \(name) declared in a type", alternative: "declare static func == or !=, static func < in a Comparable type, or a method with a name")
+        } else if node.signature.effectSpecifiers != nil {
+            report(.unsupportedSyntax, at: position(of: node.name), item: "throwing or async operator \(name)", alternative: "declare static func \(name) without throws or async, as Equatable and Comparable require")
         } else if node.modifiers.contains(where: { $0.name.tokenKind == .keyword(.private) || $0.name.tokenKind == .keyword(.fileprivate) }) {
             report(.unsupportedSyntax, at: position(of: node.name), item: "private operator \(name)", alternative: "remove private, so the operator is used wherever the type is compared")
         } else if name != "<", case .enumeration(let enumeration)? = owner, enumeration.cases.allSatisfy(\.payload.isEmpty) {

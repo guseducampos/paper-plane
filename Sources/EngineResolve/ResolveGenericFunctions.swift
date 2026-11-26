@@ -241,8 +241,6 @@ extension Resolver {
                     item: "type \(solver.describe(argument)) does not conform to \(constraint), which \(template.name)'s parameter \(parameter.name) requires",
                     alternative: "declare the type as \(constraint), or pass a value of a type that is"
                 )
-            } else if programProtocols[constraint] != nil {
-                try rejectShadowedExtensionMembers(argument, constraint: constraint, function: template.name, at: at)
             }
         }
         let function = try specialization(of: template, bindings: bindings, at: at)
