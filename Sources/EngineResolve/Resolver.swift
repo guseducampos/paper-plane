@@ -142,6 +142,9 @@ final class Resolver {
     var nominalDeclarations: [ObjectIdentifier: DeclSyntax] = [:]
     var nominalTypesBySyntax: [SyntaxIdentifier: TypeRef] = [:]
     var declaredTypeNames: Set<String> = []
+    var extensionConformances: [String: [ExtensionConformance]] = [:]
+    var libraryExtensionMembers: [TypeRef: NominalMembers] = [:]
+    var mergedExtensionConformances: Set<SyntaxIdentifier> = []
     var genericDeclarations: [String: DeclSyntax] = [:]
     var specializationsByKey: [String: TypeRef] = [:]
     var specializationsBySyntax: [SyntaxIdentifier: [TypeRef]] = [:]
@@ -539,7 +542,8 @@ final class Resolver {
             guard let table = members[ObjectIdentifier(declaration)] else { return false }
             return table.methods[name] != nil || table.computed[name] != nil || table.genericMethods[name] != nil
         default:
-            return false
+            guard let table = membersTable(of: type) else { return false }
+            return table.methods[name] != nil || table.computed[name] != nil
         }
     }
 
@@ -547,7 +551,7 @@ final class Resolver {
         switch solver.shallow(type) {
         case .structure(let declaration): members[ObjectIdentifier(declaration)]
         case .enumeration(let declaration): members[ObjectIdentifier(declaration)]
-        default: nil
+        case let other: libraryExtensionMembers.isEmpty ? nil : libraryExtensionMembers[other]
         }
     }
 

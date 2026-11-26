@@ -2940,12 +2940,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "extension-adding-a-conformance.swift",
-    "code": "unsupportedSyntax",
-    "line": 5,
-    "swiftcAccepts": true
-  },
-  {
     "file": "static-let-holding-a-closure.swift",
     "code": "typeMismatch",
     "line": 2,
@@ -3088,12 +3082,6 @@
     "code": "ambiguous",
     "line": 3,
     "swiftcAccepts": false
-  },
-  {
-    "file": "extension-of-string.swift",
-    "code": "unsupportedSyntax",
-    "line": 1,
-    "swiftcAccepts": true
   },
   {
     "file": "static-let-without-a-value.swift",
@@ -8580,12 +8568,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "view-conformance-on-an-extension-with-two-views.swift",
-    "code": "unsupportedSyntax",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
     "file": "string-integer-subscript.swift",
     "code": "unsupportedMember",
     "line": 2,
@@ -8818,5 +8800,95 @@
     "code": "unsupportedMember",
     "line": 2,
     "swiftcAccepts": false
+  },
+  {
+    "file": "redundant-conformance-in-an-extension.swift",
+    "code": "typeMismatch",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "conformance-in-two-extensions.swift",
+    "code": "typeMismatch",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "raw-type-in-an-extension.swift",
+    "code": "typeMismatch",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "body-in-the-type-with-view-conformance-in-an-extension.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "identifiable-extension-without-an-id.swift",
+    "code": "typeMismatch",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "equatable-extension-over-a-closure-field.swift",
+    "code": "typeMismatch",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "extension-conformance-on-an-unknown-protocol.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "extension-of-string-adding-a-conformance.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "extension-of-array-with-a-where-clause.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "extension-of-int-shadowing-a-library-member.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "extension-of-int-calling-max-unqualified.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "extension-of-int-with-a-mutating-method.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "extension-of-int-member-declared-twice.swift",
+    "code": "ambiguous",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "extension-of-color-with-an-instance-member.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "extension-of-protocol-other-than-view.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
   }
 ]

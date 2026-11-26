@@ -9,7 +9,7 @@ private let observableObjectAlternative = "write @Observable final class with pl
 private let classAttributes: Set<String> = ["@Observable", "@MainActor"]
 
 extension Resolver {
-    func declareClass(_ node: ClassDeclSyntax, declaredTypes: Set<String>) -> StructDecl {
+    func declareClass(_ node: ClassDeclSyntax, extensions: [InheritedTypeSyntax], declaredTypes: Set<String>) -> StructDecl {
         let name = node.name.text
         let at = position(of: node)
         let structure = StructDecl(name: name)
@@ -24,7 +24,7 @@ extension Resolver {
         if node.genericParameterClause != nil || node.genericWhereClause != nil {
             report(.unsupportedSyntax, at: at, item: "generic class", alternative: "declare a class for each element type, or keep the generic part in a struct")
         }
-        readClassInheritance(node.inheritanceClause, of: structure, declaredTypes: declaredTypes, at: at)
+        readClassInheritance(Array(node.inheritanceClause?.inheritedTypes ?? []), extensions: extensions, of: structure, declaredTypes: declaredTypes, at: at)
         return structure
     }
 
@@ -50,13 +50,21 @@ extension Resolver {
         }
     }
 
-    private func readClassInheritance(_ clause: InheritanceClauseSyntax?, of structure: StructDecl, declaredTypes: Set<String>, at: Int32) {
-        for inherited in clause?.inheritedTypes ?? [] {
+    private func readClassInheritance(_ own: [InheritedTypeSyntax], extensions: [InheritedTypeSyntax], of structure: StructDecl, declaredTypes: Set<String>, at: Int32) {
+        var seen: Set<String> = []
+        for (index, inherited) in (own + extensions).enumerated() {
             let name = text(of: inherited.type)
             let position = position(of: inherited.type)
+            let isExtension = index >= own.count
+            guard seen.insert(name).inserted else {
+                report(.typeMismatch, at: position, item: isExtension ? "redundant conformance of '\(structure.name)' to protocol '\(name)'" : "duplicate inheritance from '\(name)'")
+                continue
+            }
             switch name {
+            case _ where isExtension && declaredTypes.contains(name):
+                report(.unsupportedSyntax, at: position, item: "class inheritance from \(name) in an extension", alternative: classInheritanceAlternative)
             case "Identifiable":
-                identifiableStructs[ObjectIdentifier(structure)] = at
+                identifiableStructs[ObjectIdentifier(structure)] = isExtension ? position : at
                 identifiableAccess[ObjectIdentifier(structure)] = .internal
             case "ObservableObject" where importsSwiftUI:
                 report(.unsupportedSyntax, at: position, item: "ObservableObject", alternative: observableObjectAlternative)

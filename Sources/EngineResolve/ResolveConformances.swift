@@ -23,6 +23,26 @@ struct DeclaredConformances {
     var misplacedRawType: String?
     var firstIsUnsupported = false
     var repeated: [String] = []
+    var redundant: [(name: String, position: Int32)] = []
+    var rawTypesInExtensions: [(name: String, position: Int32)] = []
+    var extensionPositions: [String: Int32] = [:]
+
+    func position(of name: String) -> Int32? {
+        extensionPositions[name]
+    }
+
+    var decodablePosition: Int32? {
+        position(of: "Decodable") ?? position(of: "Codable") ?? position(of: "CodingKey")
+    }
+
+    var equatablePosition: Int32? {
+        hashable ? position(of: "Hashable") : position(of: "Equatable")
+    }
+}
+
+struct ExtensionConformance {
+    let extensionID: SyntaxIdentifier
+    let inherited: [InheritedTypeSyntax]
 }
 
 enum RawValue: Hashable {
@@ -41,19 +61,58 @@ struct EquatableDeclaration {
 }
 
 extension Resolver {
-    func declaredConformances(_ inheritance: InheritanceClauseSyntax?, declaredTypes: Set<String>, isEnum: Bool) -> DeclaredConformances {
+    func collectExtensionConformances(_ declarations: [DeclSyntax]) {
+        for declaration in declarations {
+            guard let node = declaration.as(ExtensionDeclSyntax.self), let clause = node.inheritanceClause,
+                  node.genericWhereClause == nil, let key = extendedTypeKey(node.extendedType) else { continue }
+            extensionConformances[key, default: []].append(ExtensionConformance(extensionID: node.id, inherited: Array(clause.inheritedTypes)))
+        }
+    }
+
+    private func extendedTypeKey(_ type: TypeSyntax) -> String? {
+        if let identifier = type.as(IdentifierTypeSyntax.self) {
+            return identifier.genericArgumentClause == nil ? identifier.name.text : nil
+        }
+        guard let member = type.as(MemberTypeSyntax.self), member.genericArgumentClause == nil,
+              let base = extendedTypeKey(member.baseType) else { return nil }
+        return "\(base).\(member.name.text)"
+    }
+
+    func takeExtensionConformances(of qualifiedName: String) -> [InheritedTypeSyntax] {
+        guard let found = extensionConformances.removeValue(forKey: qualifiedName) else { return [] }
+        for conformance in found {
+            mergedExtensionConformances.insert(conformance.extensionID)
+        }
+        return found.flatMap(\.inherited)
+    }
+
+    func declaredConformances(_ inheritance: InheritanceClauseSyntax?, extensions: [InheritedTypeSyntax] = [], declaredTypes: Set<String>, isEnum: Bool) -> DeclaredConformances {
         var found = DeclaredConformances()
         var seen: Set<String> = []
-        for (index, inherited) in (inheritance?.inheritedTypes ?? []).enumerated() {
+        let own = Array(inheritance?.inheritedTypes ?? [])
+        for (index, inherited) in (own + extensions).enumerated() {
             let name = text(of: inherited.type)
+            let isExtension = index >= own.count
             guard seen.insert(name).inserted else {
-                found.repeated.append(name)
+                if isExtension {
+                    found.redundant.append((name, position(of: inherited.type)))
+                } else {
+                    found.repeated.append(name)
+                }
                 continue
             }
+            if isExtension {
+                found.extensionPositions[name] = position(of: inherited.type)
+                if isEnum, name == "String" || name == "Int", !declaredTypes.contains(name) {
+                    found.rawTypesInExtensions.append((name, position(of: inherited.type)))
+                    continue
+                }
+            }
+            let isFirstOfOwn = !isExtension && index == 0
             guard !declaredTypes.contains(name) else {
                 found.unsupported.append(name)
                 found.unsupportedPosition = found.unsupportedPosition ?? position(of: inherited.type)
-                found.firstIsUnsupported = found.firstIsUnsupported || index == 0
+                found.firstIsUnsupported = found.firstIsUnsupported || isFirstOfOwn
                 continue
             }
             switch name {
@@ -73,13 +132,13 @@ extension Resolver {
             case "ButtonStyle" where importsSwiftUI && !isEnum && found.style == nil: found.style = .button
             case "ViewModifier" where importsSwiftUI && !isEnum && !found.view: found.viewModifier = true
             case "Shape" where importsSwiftUI && !isEnum && !found.view && !found.shape: found.shape = true
-            case "String" where isEnum && index == 0: found.rawType = .string
-            case "Int" where isEnum && index == 0: found.rawType = .int
+            case "String" where isEnum && isFirstOfOwn: found.rawType = .string
+            case "Int" where isEnum && isFirstOfOwn: found.rawType = .int
             case "String" where isEnum, "Int" where isEnum: found.misplacedRawType = name
             default:
                 found.unsupported.append(name)
                 found.unsupportedPosition = found.unsupportedPosition ?? position(of: inherited.type)
-                found.firstIsUnsupported = found.firstIsUnsupported || index == 0
+                found.firstIsUnsupported = found.firstIsUnsupported || isFirstOfOwn
             }
         }
         return found
@@ -88,6 +147,12 @@ extension Resolver {
     func reportUnsupportedConformances(_ conformances: DeclaredConformances, at position: Int32) {
         for name in conformances.repeated {
             report(.typeMismatch, at: position, item: "duplicate inheritance from '\(name)'")
+        }
+        for (name, at) in conformances.redundant {
+            report(.typeMismatch, at: at, item: "redundant conformance to protocol '\(name)'", alternative: "declare each conformance once, on the type or in one extension")
+        }
+        for (name, at) in conformances.rawTypesInExtensions {
+            report(.typeMismatch, at: at, item: "raw type '\(name)' in an extension", alternative: "write the raw type first in the enum's own declaration, as in enum Level: \(name)")
         }
         if let name = conformances.misplacedRawType {
             report(.typeMismatch, at: position, item: "raw type '\(name)' must appear first in the enum inheritance clause")
@@ -135,20 +200,20 @@ extension Resolver {
         enumDeclarations[identifier] = EnumDeclaration(position: position, access: topLevelAccessRank(modifiers))
         registerErrorConformance(conformances, of: .enumeration(enumeration))
         if conformances.decodable || conformances.codingKey {
-            registerDecodableEnum(enumeration, at: position)
+            registerDecodableEnum(enumeration, at: conformances.decodablePosition ?? position)
         }
         if conformances.codingKey {
             codingKeyEnums.insert(identifier)
         }
         if conformances.caseIterable {
-            caseIterableEnums[identifier] = position
+            caseIterableEnums[identifier] = conformances.position(of: "CaseIterable") ?? position
         }
         if conformances.identifiable {
-            identifiableEnums[identifier] = position
+            identifiableEnums[identifier] = conformances.position(of: "Identifiable") ?? position
             identifiableAccess[identifier] = topLevelAccessRank(modifiers)
         }
         if conformances.equatable || conformances.hashable {
-            equatableDeclarations[identifier] = EquatableDeclaration(position: position, requiresHashable: conformances.hashable)
+            equatableDeclarations[identifier] = EquatableDeclaration(position: conformances.equatablePosition ?? position, requiresHashable: conformances.hashable)
         }
     }
 
@@ -163,10 +228,10 @@ extension Resolver {
     func registerStructConformances(_ conformances: DeclaredConformances, of structure: StructDecl, at position: Int32) {
         registerErrorConformance(conformances, of: .structure(structure))
         if conformances.decodable {
-            registerDecodableStruct(structure, at: position)
+            registerDecodableStruct(structure, at: conformances.decodablePosition ?? position)
         }
         if conformances.equatable || conformances.hashable {
-            equatableDeclarations[ObjectIdentifier(structure)] = EquatableDeclaration(position: position, requiresHashable: conformances.hashable)
+            equatableDeclarations[ObjectIdentifier(structure)] = EquatableDeclaration(position: conformances.equatablePosition ?? position, requiresHashable: conformances.hashable)
         }
     }
 

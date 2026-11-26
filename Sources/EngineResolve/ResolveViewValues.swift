@@ -274,6 +274,10 @@ extension Resolver {
         }
         if let member = syntax.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil {
             let name = member.declName.baseName.text
+            if let base = member.base, let owner = libraryExtensionStaticOwner(base), owner == .swiftUIValue(type),
+               let read = try staticPropertyRead(name, of: owner, at: at) {
+                return try coerceResolved(read, to: owner, at: at)
+            }
             if let base = member.base {
                 guard text(of: base) == type, isUnshadowedValueType(type) else {
                     throw failure(.unsupportedMember, at: at, item: "value \(text(of: member))")

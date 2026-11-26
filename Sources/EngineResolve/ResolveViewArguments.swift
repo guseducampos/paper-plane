@@ -40,6 +40,10 @@ extension Resolver {
         if let tuple = syntax.as(TupleExprSyntax.self), tuple.elements.count == axisLabels.count { return .axisTuple(tuple) }
         if takesColors, syntax.is(ArrayExprSyntax.self) { return .arrayLiteral(syntax) }
         if isColorGradient(syntax) || isHierarchicalStyle(syntax) { return .valueExpression(syntax) }
+        if let member = syntax.as(MemberAccessExprSyntax.self), let base = member.base, let owner = libraryExtensionStaticOwner(base),
+           let read = try staticPropertyRead(member.declName.baseName.text, of: owner, at: position(of: member.declName)) {
+            return .resolved(read)
+        }
         if let member = syntax.as(MemberAccessExprSyntax.self), isInfinity(member) { return .unboundedNumber }
         if let member = syntax.as(MemberAccessExprSyntax.self), let value = valueMember(member) { return value }
         if let choice = try valueChoice(syntax) { return choice }

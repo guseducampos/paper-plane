@@ -362,7 +362,9 @@ extension Resolver {
             }
             throw failure(.unsupportedSyntax, at: at, item: "static method \(name) used as a value")
         case nil:
-            break
+            if let base = try implicitLibraryMemberBase(name, at: at) {
+                return try valueMember(name, base: base, at: at)
+            }
         }
         if let overloads = globalFunctions[name] {
             guard overloads.count == 1 else {
@@ -397,6 +399,9 @@ extension Resolver {
         }
         guard let baseSyntax = node.base else {
             return try implicitMember(name, arguments: nil, expected: expected, at: at)
+        }
+        if let owner = libraryExtensionStaticOwner(baseSyntax), let read = try staticPropertyRead(name, of: owner, at: at) {
+            return read
         }
         if let typeName = baseSyntax.as(DeclReferenceExprSyntax.self)?.baseName.text, let value = try foundationStaticMember(typeName, name, at: at) {
             return value
@@ -509,6 +514,9 @@ extension Resolver {
             return member
         }
         if let member = try pathMember(name, base: base, at: at) {
+            return member
+        }
+        if let member = try libraryExtensionValueMember(name, base: base, at: at) {
             return member
         }
         switch solver.shallow(base.type) {

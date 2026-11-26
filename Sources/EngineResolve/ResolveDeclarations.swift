@@ -11,6 +11,7 @@ extension Resolver {
         var declaredTypes: Set<String> = []
         collectTypeNames(declarations, into: &declaredTypes)
         declaredTypeNames = declaredTypes
+        collectExtensionConformances(declarations)
         declareNominalNames(declarations, outer: nil, declaredTypes: declaredTypes)
         specializeGenericTypeUses(tree)
         resolveNominalShapes()
@@ -62,8 +63,9 @@ extension Resolver {
     func declareNominal(_ declaration: DeclSyntax, named simpleName: String, registeredAs registeredName: String? = nil, outer: TypeRef?, declaredTypes: Set<String>, generics checksGenerics: Bool) -> TypeRef? {
         let registeredName = registeredName ?? simpleName
         var declared: TypeRef?
+        let extensions = checksGenerics && registeredName == simpleName ? takeExtensionConformances(of: qualifiedTypeName(simpleName, in: outer)) : []
         if let node = declaration.as(StructDeclSyntax.self) {
-            let conformances = declaredConformances(node.inheritanceClause, declaredTypes: declaredTypes, isEnum: false)
+            let conformances = declaredConformances(node.inheritanceClause, extensions: extensions, declaredTypes: declaredTypes, isEnum: false)
             let conformsToView = conformances.view
             let conformsToIdentifiable = conformances.identifiable
             rejectUnsupportedModifiers(node.modifiers, allowing: [])
@@ -82,34 +84,34 @@ extension Resolver {
             declared = .structure(structure)
             allStructs.append(structure)
             if conformsToView {
-                viewStructs[ObjectIdentifier(structure)] = position(of: node)
+                viewStructs[ObjectIdentifier(structure)] = conformances.position(of: "View") ?? position(of: node)
             }
             if conformances.viewModifier {
-                viewModifierStructs[ObjectIdentifier(structure)] = position(of: node)
+                viewModifierStructs[ObjectIdentifier(structure)] = conformances.position(of: "ViewModifier") ?? position(of: node)
             }
             if conformances.shape, let generics = node.genericParameterClause {
                 report(.unsupportedSyntax, at: position(of: generics), item: "generic Shape struct \(simpleName)", alternative: "declare the shape without generic parameters, with stored values of concrete types")
             } else if conformances.shape {
-                shapeStructs[ObjectIdentifier(structure)] = position(of: node)
+                shapeStructs[ObjectIdentifier(structure)] = conformances.position(of: "Shape") ?? position(of: node)
             }
             if let style = conformances.style {
                 customStyleStructs[ObjectIdentifier(structure)] = style
-                customStylePositions[ObjectIdentifier(structure)] = position(of: node)
+                customStylePositions[ObjectIdentifier(structure)] = conformances.position(of: style.rawValue) ?? position(of: node)
             }
             if conformsToIdentifiable {
-                identifiableStructs[ObjectIdentifier(structure)] = position(of: node)
+                identifiableStructs[ObjectIdentifier(structure)] = conformances.position(of: "Identifiable") ?? position(of: node)
                 identifiableAccess[ObjectIdentifier(structure)] = topLevelAccessRank(node.modifiers)
             }
             members[ObjectIdentifier(structure)] = NominalMembers()
             registerStructConformances(conformances, of: structure, at: position(of: node))
         } else if let node = declaration.as(ClassDeclSyntax.self), outer == nil {
-            let structure = declareClass(node, declaredTypes: declaredTypes)
+            let structure = declareClass(node, extensions: extensions, declaredTypes: declaredTypes)
             rejectDuplicateType(node.name.text, in: outer, at: position(of: node))
             declared = .structure(structure)
             allStructs.append(structure)
             members[ObjectIdentifier(structure)] = NominalMembers()
         } else if let node = declaration.as(EnumDeclSyntax.self) {
-            let conformances = declaredConformances(node.inheritanceClause, declaredTypes: declaredTypes, isEnum: true)
+            let conformances = declaredConformances(node.inheritanceClause, extensions: extensions, declaredTypes: declaredTypes, isEnum: true)
             rejectUnsupportedModifiers(node.modifiers, allowing: [])
             rejectNominalFeatures(checksGenerics ? node.genericParameterClause : nil, node.genericWhereClause, node.attributes, position(of: node), isView: false)
             reportUnsupportedConformances(conformances, at: position(of: node))
@@ -522,6 +524,15 @@ extension Resolver {
             owner = .structure(structure)
         } else if let enumeration = enums[name] {
             owner = .enumeration(enumeration)
+        } else if let library = extendableLibraryType(named: name) {
+            declareLibraryExtension(node, owner: library, name: name)
+            return
+        } else if libraryProtocolNames.contains(name) {
+            report(.unsupportedSyntax, at: at, item: "extension of the protocol \(name)", alternative: "write a free function, or the method in each type that needs it")
+            return
+        } else if name == "Array" || name == "Optional" || name == "Dictionary" || name == "Set" {
+            report(.unsupportedSyntax, at: at, item: "extension of the generic type \(name)", alternative: "write a free function that takes the value, as in func total(of values: [Int]) -> Int")
+            return
         } else if knownUnsupportedTypes.contains(name) || ["Int", "Double", "Bool", "String", "Array", "Optional"].contains(name)
                     || (importsSwiftUI && (swiftUIViewNames.contains(name) || firstClassValueTypes.contains(name) || name == "View")) {
             report(.unsupportedSyntax, at: at, item: "extension of \(name)", alternative: "extend a type the program declares, or write a function")
@@ -592,7 +603,7 @@ extension Resolver {
         if let modifier = node.modifiers.first {
             report(.unsupportedSyntax, at: position(of: modifier), item: "modifier '\(text(of: modifier))' on an extension", alternative: "put the access level on each member")
         }
-        if let inheritance = node.inheritanceClause {
+        if let inheritance = node.inheritanceClause, !mergedExtensionConformances.contains(node.id) {
             report(.unsupportedSyntax, at: at, item: "conformance \(text(of: inheritance)) in an extension", alternative: "declare the conformance on the type itself")
         }
         if let whereClause = node.genericWhereClause {
@@ -677,7 +688,7 @@ extension Resolver {
         }
     }
 
-    private func rejectUnsupportedModifiers(_ modifiers: DeclModifierListSyntax, allowing allowed: Set<String>) {
+    func rejectUnsupportedModifiers(_ modifiers: DeclModifierListSyntax, allowing allowed: Set<String>) {
         let accessLevels: Set<String> = ["private", "fileprivate", "internal", "public"]
         for modifier in modifiers {
             let name = modifier.name.text
@@ -712,7 +723,7 @@ extension Resolver {
         function.isBelowInternalAccess = function.isPrivate || hasModifier("fileprivate", modifiers)
     }
 
-    private func declareProperties(_ node: VariableDeclSyntax, owner: TypeRef) {
+    func declareProperties(_ node: VariableDeclSyntax, owner: TypeRef) {
         var isEnum = false
         if case .enumeration = owner { isEnum = true }
         if isEnum {
@@ -1223,7 +1234,7 @@ extension Resolver {
         deferredBodies.append(DeferredBody { [unowned self] in
             if isViewBody {
                 if function.name != "body" { viewHelpers.append(function) }
-                let isBuilderBody = isBuilder || (function.name == "body" && !isModifierOrStyle(owner) && !isDeclaredInExtension(binding))
+                let isBuilderBody = isBuilder || (function.name == "body" && !isModifierOrStyle(owner) && declaresConformanceWhereWritten(binding, to: "View"))
                 resolveViewBody(of: function, statementsOf: statements, scope: functionScope, isBuilder: isBuilderBody)
             } else {
                 resolveBody(of: function, statementsOf: statements, scope: functionScope)

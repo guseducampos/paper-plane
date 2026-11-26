@@ -134,7 +134,9 @@ extension Resolver {
             }
             throw failure(.unknownName, at: at, item: name)
         case nil:
-            break
+            if let base = try implicitLibraryMemberBase(name, at: at) {
+                return try methodCall(name, base: base, node: nil, callArguments, at: at)
+            }
         }
         if globalFunctions[name] == nil, let call = try foundationDateCall(name, callArguments, expected: expected, at: at) {
             return call
@@ -416,6 +418,9 @@ extension Resolver {
         guard let baseSyntax = node.base else {
             return try implicitMember(name, arguments: callArguments, expected: expected, at: at)
         }
+        if let owner = libraryExtensionStaticOwner(baseSyntax), let call = try staticMethodCall(name, of: owner, callArguments, at: at) {
+            return call
+        }
         if let owner = try typeReference(baseSyntax) {
             if let nested = try qualifiedNestedType(name, in: owner, at: at) {
                 return try nominalInitializer(nested, callArguments, at: at)
@@ -486,7 +491,10 @@ extension Resolver {
         return solver.isUnresolved(type) ? nil : type
     }
 
-    private func methodCall(_ name: String, base: Expr, node: MemberAccessExprSyntax, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+    private func methodCall(_ name: String, base: Expr, node: MemberAccessExprSyntax?, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        if !libraryExtensionMembers.isEmpty, let methods = libraryExtensionMembers[solver.shallow(base.type)]?.methods[name] {
+            return try method(methods, name: name, base: base, callArguments, at: at)
+        }
         if solver.shallow(base.type) == .date {
             return try dateMethod(name, base: base, callArguments, at: at)
         }
@@ -533,6 +541,9 @@ extension Resolver {
             }
             return try closureCall(try valueMember(name, base: base, at: at), callArguments, at: at)
         case .swiftUIValue(let type):
+            guard let node else {
+                throw failure(.unsupportedMember, at: at, item: "\(type).\(name) without a base", alternative: "write self.\(name)")
+            }
             return try firstClassValueMethod(node, receiver: base, type: type)
         case .array(let element):
             return try arrayMethod(name, base: base, element: element, callArguments, at: at)

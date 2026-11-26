@@ -243,26 +243,30 @@ extension Resolver {
 }
 
 extension Resolver {
-    func isDeclaredInExtension(_ node: some SyntaxProtocol) -> Bool {
+    func declaresConformanceWhereWritten(_ node: some SyntaxProtocol, to protocolName: String) -> Bool {
         var current = node.parent
         while let ancestor = current {
-            if ancestor.is(ExtensionDeclSyntax.self) { return true }
-            if ancestor.is(StructDeclSyntax.self) || ancestor.is(ClassDeclSyntax.self) || ancestor.is(EnumDeclSyntax.self) { return false }
+            if let clause = ancestor.asProtocol(DeclGroupSyntax.self)?.inheritanceClause {
+                return clause.inheritedTypes.contains { text(of: $0.type) == protocolName }
+            }
+            if ancestor.is(ExtensionDeclSyntax.self) || ancestor.is(StructDeclSyntax.self) || ancestor.is(ClassDeclSyntax.self) || ancestor.is(EnumDeclSyntax.self) {
+                return false
+            }
             current = ancestor.parent
         }
         return false
     }
 
     func isBuilderRequirement(_ node: FunctionDeclSyntax, owner: TypeRef?) -> Bool {
-        guard !isDeclaredInExtension(node), case .structure(let structure)? = owner, node.signature.parameterClause.parameters.count == 1,
+        guard case .structure(let structure)? = owner, node.signature.parameterClause.parameters.count == 1,
               let label = node.signature.parameterClause.parameters.first?.firstName.text else {
             return false
         }
         if viewModifierStructs[ObjectIdentifier(structure)] != nil {
-            return node.name.text == "body" && label == "content"
+            return node.name.text == "body" && label == "content" && declaresConformanceWhereWritten(node, to: "ViewModifier")
         }
-        if customStyleStructs[ObjectIdentifier(structure)] != nil {
-            return node.name.text == "makeBody" && label == "configuration"
+        if let style = customStyleStructs[ObjectIdentifier(structure)] {
+            return node.name.text == "makeBody" && label == "configuration" && declaresConformanceWhereWritten(node, to: style.rawValue)
         }
         return false
     }
