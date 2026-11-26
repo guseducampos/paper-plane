@@ -8266,5 +8266,77 @@
     "code": "unknownName",
     "line": 3,
     "swiftcAccepts": true
+  },
+  {
+    "file": "cos-of-an-integer-literal.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "asin-of-an-integer-literal.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "acos-of-an-integer-literal.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "atan-of-an-integer-literal.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "sinh-of-an-integer-literal.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "cosh-of-an-integer-literal.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "tanh-of-an-integer-literal.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "log2-of-an-integer-literal.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "log10-of-an-integer-literal.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "exp-of-an-integer-literal.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "exp2-of-an-integer-literal.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "cbrt-of-an-integer-literal.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
   }
 ]

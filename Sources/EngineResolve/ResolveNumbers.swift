@@ -1,12 +1,9 @@
+import EngineBytecode
 import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
 
-enum RoundingRule: Int, CaseIterable {
-    case toNearestOrAwayFromZero, toNearestOrEven, up, down, towardZero, awayFromZero
-}
-
-private let roundingRules: [String: Int] = Dictionary(uniqueKeysWithValues: RoundingRule.allCases.map { ("\($0)", $0.rawValue) })
+private let roundingRules: [String: Int] = Dictionary(uniqueKeysWithValues: RoundingRuleCode.allCases.map { ("\($0)", $0.rawValue) })
 private let maximumFractionLength = 15
 private let supportedStyles = "use .number, .number.notation(.compactName), .percent or .currency(code:), optionally with .precision(.fractionLength(...))"
 
@@ -70,7 +67,7 @@ extension Resolver {
 
     private func roundingRule(_ callArguments: CallArguments, at: Int32) throws -> Expr {
         guard let argument = callArguments.items.first else {
-            return integerConstant(0, at: at)
+            return integerConstant(RoundingRuleCode.toNearestOrAwayFromZero.rawValue, at: at)
         }
         guard callArguments.items.count == 1, argument.label == nil, let member = argument.value.as(MemberAccessExprSyntax.self),
               member.base == nil || member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "FloatingPointRoundingRule",

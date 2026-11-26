@@ -1,3 +1,4 @@
+import EngineBytecode
 import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
@@ -334,7 +335,7 @@ extension Resolver {
 
 private enum MathOperation {
     case library(LibraryFunction)
-    case rounding(RoundingRule)
+    case rounding(RoundingRuleCode)
     case absolute
 }
 

@@ -4119,3 +4119,28 @@ func minOrMaxAtTheArgumentLimitStillRuns(name: String) {
     }
     #expect(result.output == "1\n")
 }
+
+private func nestedExtremeSource(name: String, levels: Int, arguments: Int, innerFirst: Bool) -> String {
+    let filler = String(repeating: ", 1", count: arguments - 1)
+    var call = "1"
+    for _ in 0..<levels {
+        call = innerFirst ? "\(name)(\(call)\(filler))" : "\(name)(1, \(call)\(filler.dropFirst(3)))"
+    }
+    return "print(\(call))"
+}
+
+@Test(arguments: [(127, 128), (94, 128), (90, 128), (30, 128), (127, 2), (60, 20)])
+func nestedMinAndMaxCallsFinishOrAreRejected(levels: Int, arguments: Int) {
+    for (name, innerFirst) in [("min", true), ("max", true), ("min", false), ("max", false)] {
+        let source = nestedExtremeSource(name: name, levels: levels, arguments: arguments, innerFirst: innerFirst)
+        if case .rejected(let found) = compileProgram(source: source, platform: .macOS) {
+            #expect(found.allSatisfy { $0.line == 1 })
+        }
+        let result = runProgram(source: source)
+        switch result.outcome {
+        case .completed: #expect(result.output == "1\n")
+        case .rejected(let found): #expect(found.allSatisfy { $0.line == 1 })
+        case .trapped(let trap): Issue.record("\(name) \(levels)x\(arguments) trapped: \(trap.reason)")
+        }
+    }
+}

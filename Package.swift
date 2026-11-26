@@ -48,7 +48,7 @@ let package = Package(
         .target(name: "EngineBytecode", exclude: documentation),
         .target(name: "EngineIR", dependencies: ["EngineDiagnostics"], exclude: documentation),
         .target(name: "EngineParse", dependencies: ["EngineDiagnostics"] + syntaxDependencies, exclude: documentation),
-        .target(name: "EngineResolve", dependencies: ["EngineDiagnostics", "EngineIR", "EngineParse"] + syntaxDependencies, exclude: documentation),
+        .target(name: "EngineResolve", dependencies: ["EngineDiagnostics", "EngineIR", "EngineParse", "EngineBytecode"] + syntaxDependencies, exclude: documentation),
         .target(name: "EngineCompile", dependencies: ["EngineDiagnostics", "EngineIR", "EngineBytecode"], exclude: documentation),
         .target(name: "EngineVM", dependencies: ["EngineBytecode"], exclude: documentation),
         .target(
