@@ -8734,5 +8734,35 @@
     "code": "typeMismatch",
     "line": 2,
     "swiftcAccepts": false
+  },
+  {
+    "file": "string-flat-map-to-strings.swift",
+    "code": "ambiguous",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "string-last-where.swift",
+    "code": "unsupportedMember",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "substring-array-joined.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "unicode-scalar-type-alias.swift",
+    "code": "unsupportedType",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-of-a-character.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": false
   }
 ]
