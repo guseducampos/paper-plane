@@ -105,7 +105,7 @@ extension Resolver {
             if let range = try rangeBounds(syntax) {
                 let lower = try coerce(range.lower, to: type, syntax: syntax)
                 let upper = try coerce(range.upper, to: type, syntax: syntax)
-                if ![.int, .double, .string].contains(solver.shallow(type)) {
+                if ![.int, .double, .string, .character].contains(solver.shallow(type)) {
                     throw failure(.unsupportedType, at: position(of: syntax), item: "range pattern on \(solver.describe(type))")
                 }
                 return .range(lower: lower, upper: upper, inclusive: range.inclusive)
@@ -118,9 +118,9 @@ extension Resolver {
         }
         let value = try coerce(try expression(syntax, expected: type), to: type, syntax: syntax)
         switch solver.shallow(type) {
-        case .int, .double, .bool, .string:
+        case .int, .double, .bool, .string, .character, .substring:
             return .value(value)
-        case .optional(let wrapped) where [.int, .double, .bool, .string].contains(solver.shallow(wrapped)):
+        case .optional(let wrapped) where [.int, .double, .bool, .string, .character, .substring].contains(solver.shallow(wrapped)):
             return .value(value)
         default:
             throw failure(.unsupportedType, at: position(of: syntax), item: "expression pattern on \(solver.describe(type))")
@@ -128,7 +128,7 @@ extension Resolver {
     }
 
     private func literalPromotedToOptional(_ syntax: ExprSyntax, type: TypeRef) -> TypeRef? {
-        guard case .optional(let wrapped) = solver.shallow(type), [.int, .double, .bool, .string].contains(solver.shallow(wrapped)) else { return nil }
+        guard case .optional(let wrapped) = solver.shallow(type), [.int, .double, .bool, .string, .character, .substring].contains(solver.shallow(wrapped)) else { return nil }
         let isLiteral = syntax.is(BooleanLiteralExprSyntax.self) || syntax.is(IntegerLiteralExprSyntax.self)
             || syntax.is(FloatLiteralExprSyntax.self) || syntax.is(StringLiteralExprSyntax.self)
         return isLiteral ? wrapped : nil

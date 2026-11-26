@@ -9,11 +9,14 @@ extension Resolver {
     func textMember(_ name: String, base: Expr, at: Int32) throws -> Expr {
         let type = solver.shallow(base.type)
         if type == .character {
-            throw failure(.unsupportedMember, at: at, item: "Character.\(name)", alternative: "convert it with String(...) first")
+            return try characterMember(name, base: base, at: at)
         }
         let typeName = solver.describe(type)
+        if let rejection = stringIndexRejection(typeName, name, at: at) {
+            throw rejection
+        }
         switch name {
-        case "count": return Expr(.builtin(.stringCount, [base]), type: .int, position: at)
+        case "count": return library(.characterCount, [base], .int, at: at)
         case "isEmpty": return Expr(.builtin(.stringIsEmpty, [base]), type: .bool, position: at)
         case "first": return library(.firstCharacter, [base], .optional(.character), at: at)
         case "last": return library(.lastCharacter, [base], .optional(.character), at: at)
@@ -29,7 +32,13 @@ extension Resolver {
         let type = solver.shallow(base.type)
         let typeName = solver.describe(type)
         if type == .character {
-            throw failure(.unsupportedMember, at: at, item: "Character.\(name)", alternative: "convert it with String(...) first")
+            return try characterMethod(name, base: base, callArguments, at: at)
+        }
+        if let rejection = stringIndexRejection(typeName, name, at: at) {
+            throw rejection
+        }
+        if let call = try characterCollectionMethod(name, base: base, callArguments, at: at) {
+            return call
         }
         switch name {
         case "uppercased", "lowercased":
@@ -64,8 +73,6 @@ extension Resolver {
             try requireFoundation("\(typeName).components", at: at)
             let separator = try textArgument(callArguments, label: "separatedBy", name: name, at: at)
             return library(.components, [base, separator], .array(.string), at: at)
-        case "split":
-            return library(.split, [base, try splitSeparator(callArguments, at: at)], .array(.substring), at: at)
         case "prefix", "suffix", "dropFirst", "dropLast":
             let count = try sliceCount(callArguments, name: name, at: at)
             let functions: [String: LibraryFunction] = ["prefix": .prefix, "suffix": .suffix, "dropFirst": .dropFirst, "dropLast": .dropLast]
@@ -115,21 +122,6 @@ extension Resolver {
             )
         }
         return integerConstant(code, at: at)
-    }
-
-    private func splitSeparator(_ callArguments: CallArguments, at: Int32) throws -> Expr {
-        guard callArguments.items.count == 1, let argument = callArguments.items.first, argument.label == "separator" else {
-            throw failure(.unsupportedMember, at: at, item: "split(\(labelList(callArguments)))", alternative: "write split(separator: \",\")")
-        }
-        if let literal = argument.value.as(StringLiteralExprSyntax.self), literal.openingPounds == nil,
-           let value = literal.representedLiteralValue, !value.isEmpty {
-            return Expr(.stringLiteral(value), type: .string, position: at)
-        }
-        let value = try expression(argument.value)
-        guard solver.shallow(value.type) == .character else {
-            throw failure(.unsupportedSyntax, at: at, item: "split separator \(text(of: argument.value))", alternative: "write the separator as a non-empty string literal, such as \",\"")
-        }
-        return value
     }
 
     func sliceCount(_ callArguments: CallArguments, name: String, at: Int32) throws -> Expr {

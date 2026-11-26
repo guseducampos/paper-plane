@@ -32,6 +32,9 @@ extension Resolver {
         if solver.unify(actual, target) { return value }
         if solver.isPoisoned(actual) || solver.isPoisoned(target) { throw ResolveAbort() }
         if let array = reversedArray(value, to: target) { return array }
+        if case .stringLiteral(let text) = value.kind, actual == .string, let typed = try typedTextLiteral(text, as: target, at: value.position) {
+            return typed
+        }
         if isAnyError(target), let index = errorCaseIndex(of: actual) {
             return Expr(.enumCase(anyError, index, [value]), type: target, position: value.position)
         }
@@ -93,6 +96,9 @@ extension Resolver {
         case .booleanLiteralExpr(let node):
             return Expr(.boolLiteral(node.literal.tokenKind == .keyword(.true)), type: .bool, position: at)
         case .stringLiteralExpr(let node):
+            if node.openingPounds == nil, let value = node.representedLiteralValue, let typed = try typedTextLiteral(value, as: expected, at: at) {
+                return typed
+            }
             return try stringLiteral(node)
         case .nilLiteralExpr:
             return try nilLiteral(expected: expected, at: at)
@@ -431,8 +437,12 @@ extension Resolver {
                 throw unsupportedBindingConstruction(name, at: at)
             }
         }
+        let permitsAsciiValue = consumePermittedAsciiValue(node)
         let base = try expression(baseSyntax)
         settleLiteralBase(base)
+        if permitsAsciiValue, solver.shallow(base.type) == .character {
+            return asciiValue(of: base, at: at)
+        }
         return try valueMember(name, base: base, at: at)
     }
 
@@ -658,6 +668,9 @@ extension Resolver {
         }
         guard case .array(let element) = solver.shallow(base.type) else {
             if solver.isPoisoned(base.type) { throw ResolveAbort() }
+            if [.string, .substring].contains(solver.shallow(base.type)) {
+                throw failure(.unsupportedMember, at: at, item: "subscript on \(solver.describe(base.type)), which takes a String.Index", alternative: stringIndexAlternative)
+            }
             if case .sequence = solver.shallow(base.type) {
                 throw failure(.unsupportedMember, at: at, item: "subscript on \(solver.describe(base.type))", alternative: "wrap it in Array(...) first, because a slice keeps its base's indexes")
             }
@@ -718,6 +731,9 @@ extension Resolver {
             return try dateArithmetic(name, left: lhs, right: try resolveFolded(right, expected: .double), at: at)
         }
         let rhs = try resolveFolded(right, expected: lhs.type)
+        if name == "+", let joined = mixedTextConcatenation(lhs, rhs, at: at) {
+            return joined
+        }
         if !solver.unify(lhs.type, rhs.type) {
             if solver.isPoisoned(lhs.type) || solver.isPoisoned(rhs.type) { throw ResolveAbort() }
             throw failure(
@@ -733,6 +749,14 @@ extension Resolver {
         let arithmeticOperator = operators[name] ?? .add
         deferredChecks.append(.constantArithmetic(arithmeticOperator, lhs, rhs, position: at))
         return Expr(.arithmetic(arithmeticOperator, lhs, rhs), type: lhs.type, position: at)
+    }
+
+    private func mixedTextConcatenation(_ lhs: Expr, _ rhs: Expr, at: Int32) -> Expr? {
+        let left = solver.shallow(lhs.type)
+        let right = solver.shallow(rhs.type)
+        let isMixed = (left == .string && right == .substring) || (left == .substring && right == .string) || (left == .substring && right == .substring)
+        guard isMixed else { return nil }
+        return Expr(.interpolation([lhs, rhs]), type: left, position: at)
     }
 
     private func comparison(_ name: String, _ left: FoldedExpr, _ right: FoldedExpr, at: Int32) throws -> Expr {
@@ -801,7 +825,8 @@ extension Resolver {
     }
 
     private func nilComparison(_ operand: FoldedExpr, negated: Bool, at: Int32) throws -> Expr {
-        let value = try resolveFolded(operand, expected: nil)
+        let member: MemberAccessExprSyntax? = if case .leaf(let syntax) = operand { asciiValueMember(in: syntax) } else { nil }
+        let value = try withPermittedAsciiValue(member) { try resolveFolded(operand, expected: nil) }
         guard isOptional(value.type) else {
             if solver.isPoisoned(value.type) { throw ResolveAbort() }
             throw failure(.unsupportedSyntax, at: at, item: "comparing a non-optional value with nil")

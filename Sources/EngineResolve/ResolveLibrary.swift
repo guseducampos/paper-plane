@@ -50,7 +50,8 @@ extension Resolver {
         guard callArguments.items.count == 1, let argument = callArguments.items.first, argument.label == nil else {
             throw failure(.unsupportedMember, at: at, item: "\(name)(\(labelList(callArguments)))", alternative: "write \(name)(value) or \(name)(text)")
         }
-        let value = try expression(argument.value)
+        let member = try asciiValueConversionMember(in: argument.value)
+        let value = try withPermittedAsciiValue(member) { try expression(argument.value) }
         if isDirectNumberLiteral(value), solver.unify(value.type, target) {
             return value
         }
@@ -80,7 +81,7 @@ extension Resolver {
             return try formattedString(callArguments, at: at)
         case "repeating" where items.count == 2 && items[1].label == "count":
             let text = try expression(items[0].value, expected: .string)
-            let textValue = try coerce(text, to: .string, syntax: items[0].value)
+            let textValue = solver.shallow(text.type) == .character ? text : try coerce(text, to: .string, syntax: items[0].value)
             let count = try coerce(try expression(items[1].value, expected: .int), to: .int, syntax: items[1].value)
             return library(.repeating, [textValue, count], .string, at: at)
         case "describing" where items.count == 1:
@@ -90,6 +91,9 @@ extension Resolver {
         case nil where items.count == 1:
             let value = try expression(items[0].value)
             if case .sequence(.reversed, let element) = solver.shallow(value.type), solver.shallow(element) == .character {
+                return library(.joinedCharacters, [value], .string, at: at)
+            }
+            if case .array(let element) = solver.shallow(value.type), solver.shallow(element) == .character {
                 return library(.joinedCharacters, [value], .string, at: at)
             }
             deferredChecks.append(.stringConvertible(value.type, position: at))

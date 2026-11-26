@@ -103,6 +103,8 @@ extension Resolver {
         case "Double": return .double
         case "Bool": return .bool
         case "String": return .string
+        case "Character": return .character
+        case "Substring": return .substring
         case "Void": return .void
         case "Error": return anyErrorType
         default: break
@@ -158,7 +160,7 @@ let uuidTypeName = "UUID"
 let uuidImportAlternative = "import SwiftUI, which brings Foundation's UUID"
 
 let knownUnsupportedTypes: Set<String> = [
-    "Float", "Float16", "Float32", "Float64", "CGFloat", "Character", "Substring",
+    "Float", "Float16", "Float32", "Float64", "CGFloat", "UnicodeScalar",
     "Int8", "Int16", "Int32", "Int64", "UInt", "UInt8", "UInt16", "UInt32", "UInt64",
     "Range", "ClosedRange", "Any", "AnyObject", "Never", "AsyncStream", "AsyncThrowingStream",
     "NumberFormatter", "DateFormatter", "ISO8601DateFormatter", "DateComponentsFormatter", "DateIntervalFormatter", "Formatter",
@@ -171,7 +173,7 @@ let foundationCollectionTypes: Set<String> = ["NSDictionary", "NSMutableDictiona
 
 func unsupportedTypeAlternative(_ name: String) -> String? {
     switch name {
-    case "Character", "Substring": "use String, converting with String(...)"
+    case "UnicodeScalar": "use Character, and its members such as isLetter or isASCII"
     case "AsyncStream", "AsyncThrowingStream": concurrencyAlternative
     case "Range", "ClosedRange": "let the range's type be inferred, as in let hours = 0..<24"
     case "DateFormatter", "ISO8601DateFormatter", "DateComponentsFormatter", "DateIntervalFormatter":

@@ -56,7 +56,7 @@ extension FunctionEmitter {
 
     private func rangeComparison(for type: TypeRef) -> (ComparisonOperator, Slots, Slots, Int) -> Void {
         switch module.resolved.resolved(type) {
-        case .string:
+        case .string, .character, .substring:
             return { name, left, right, target in self.emitStringComparison(name, left.ref, right.ref, into: target) }
         case .double:
             return { name, left, right, target in

@@ -100,7 +100,7 @@ extension Resolver {
     func identityKind(of type: TypeRef) -> IdentityKind? {
         switch solver.shallow(type) {
         case .int: .number
-        case .string: .text
+        case .string, .character: .text
         case .uuid: .uuid
         case .date: .date
         case .enumeration(let enumeration) where !enumeration.hasPayloads && caseIndexFunctions[ObjectIdentifier(enumeration)] != nil: .caseIndex(enumeration)
@@ -117,7 +117,7 @@ extension Resolver {
     func identityKindCode(of type: TypeRef) -> Int {
         switch solver.shallow(type) {
         case .int: return 1
-        case .string: return 2
+        case .string, .character: return 2
         case .uuid: return 3
         case .date: return 4
         case .array(let element): return solver.shallow(element) == .string ? 6 : 5
@@ -158,7 +158,7 @@ extension Resolver {
     }
 
     var supportedIdentityTypes: String {
-        "Int, String, UUID, Date or an enum without payloads"
+        "Int, String, Character, UUID, Date or an enum without payloads"
     }
 
     func isStateDeclaration(_ node: VariableDeclSyntax) -> Bool {

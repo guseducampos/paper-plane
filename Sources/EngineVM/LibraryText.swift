@@ -55,12 +55,23 @@ extension Machine {
             guard (text.utf8.count + 1) * 64 <= remainingBytes() else { return .memoryLimitExceeded }
             storeStringArray(text.components(separatedBy: separator), into: registers.resultRefs)
         case .split:
+            return splitString(registers)
+        case .characterCount:
             let text = registers.string(0)
-            let separator = registers.string(1)
-            guard !separator.isEmpty else { return .invalidRange }
-            chargeWork(bytes: text.utf8.count * separator.utf8.count)
-            guard (text.utf8.count + 1) * 64 <= remainingBytes() else { return .memoryLimitExceeded }
-            storeStringArray(text.split(separator: separator).map(String.init), into: registers.resultRefs)
+            chargeWork(bytes: text.utf8.count)
+            registers.resultRaw[0] = text.count
+        case .characterProperty:
+            guard let character = registers.string(0).first, let property = CharacterProperty(rawValue: registers.raw[0]) else { return .invalidRange }
+            registers.resultRaw[0] = characterHasProperty(character, property) ? 1 : 0
+        case .characterNumber:
+            guard let character = registers.string(0).first, let number = CharacterNumber(rawValue: registers.raw[0]) else { return .invalidRange }
+            let value = characterNumber(character, number)
+            registers.resultRaw[0] = value == nil ? 0 : 1
+            registers.resultRaw[1] = value ?? 0
+        case .splitCharacterRanges:
+            return joinCharacterRanges(registers)
+        case .checkSplitCount:
+            return registers.raw[0] < 0 ? .negativeSplits : nil
         case .prefix, .suffix, .dropFirst, .dropLast:
             return sliceString(operation, registers)
         case .firstCharacter:
@@ -87,6 +98,59 @@ extension Machine {
         default:
             return nil
         }
+        return nil
+    }
+
+    private func splitString(_ registers: LibraryRegisters) -> TrapReason? {
+        let text = registers.string(0)
+        let separator = registers.string(1)
+        let maxSplits = registers.raw[0]
+        let omitsEmpty = registers.raw[1] != 0
+        guard maxSplits >= 0 else { return .negativeSplits }
+        guard let first = separator.first else { return .invalidRange }
+        chargeWork(bytes: text.utf8.count * separator.utf8.count)
+        guard (text.utf8.count + 1) * 64 <= remainingBytes() else { return .memoryLimitExceeded }
+        let parts = separator.count == 1
+            ? text.split(separator: first, maxSplits: maxSplits, omittingEmptySubsequences: omitsEmpty)
+            : text.split(separator: separator, maxSplits: maxSplits, omittingEmptySubsequences: omitsEmpty)
+        storeStringArray(parts.map(String.init), into: registers.resultRefs)
+        return nil
+    }
+
+    private func joinCharacterRanges(_ registers: LibraryRegisters) -> TrapReason? {
+        let characters = arrayPointer(registers.refs[0])
+        let bounds = arrayPointer(registers.refs[1])
+        let count = characters.pointee.count
+        let boundCount = bounds.pointee.count
+        guard boundCount % 2 == 0 else { return .invalidRange }
+        guard boundCount == 0 || bounds.pointee.raw != nil else { return .invalidRange }
+        var ranges: [Range<Int>] = []
+        ranges.reserveCapacity(boundCount / 2)
+        var bytes = 0
+        for pair in stride(from: 0, to: boundCount, by: 2) {
+            guard let raw = bounds.pointee.raw else { return .invalidRange }
+            let start = raw[pair]
+            let end = raw[pair + 1]
+            guard start >= 0, start <= end, end <= count else { return .indexOutOfRange }
+            ranges.append(start..<end)
+            if let elements = characters.pointee.refs {
+                for index in start..<end {
+                    bytes += stringValue(elements[index]).utf8.count
+                }
+            }
+        }
+        chargeWork(bytes: bytes + boundCount)
+        guard bytes + (ranges.count + 1) * 64 <= remainingBytes() else { return .memoryLimitExceeded }
+        let parts = ranges.map { range -> String in
+            var joined = ""
+            if let elements = characters.pointee.refs {
+                for index in range {
+                    joined += stringValue(elements[index])
+                }
+            }
+            return joined
+        }
+        storeStringArray(parts, into: registers.resultRefs)
         return nil
     }
 
@@ -151,6 +215,33 @@ extension Machine {
         chargeWork(bytes: formatted.utf8.count)
         storeString(formatted, into: registers.resultRefs)
         return nil
+    }
+}
+
+private func characterHasProperty(_ character: Character, _ property: CharacterProperty) -> Bool {
+    switch property {
+    case .isLetter: character.isLetter
+    case .isNumber: character.isNumber
+    case .isWholeNumber: character.isWholeNumber
+    case .isWhitespace: character.isWhitespace
+    case .isNewline: character.isNewline
+    case .isPunctuation: character.isPunctuation
+    case .isSymbol: character.isSymbol
+    case .isMathSymbol: character.isMathSymbol
+    case .isCurrencySymbol: character.isCurrencySymbol
+    case .isUppercase: character.isUppercase
+    case .isLowercase: character.isLowercase
+    case .isCased: character.isCased
+    case .isHexDigit: character.isHexDigit
+    case .isASCII: character.isASCII
+    }
+}
+
+private func characterNumber(_ character: Character, _ number: CharacterNumber) -> Int? {
+    switch number {
+    case .wholeNumberValue: character.wholeNumberValue
+    case .hexDigitValue: character.hexDigitValue
+    case .asciiValue: character.asciiValue.map(Int.init)
     }
 }
 

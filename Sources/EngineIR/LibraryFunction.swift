@@ -150,6 +150,11 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case pathAppend
     case pathAppendLines
     case checkScrollOutsideBody
+    case characterCount
+    case characterProperty
+    case characterNumber
+    case splitCharacterRanges
+    case checkSplitCount
 }
 
 extension LibraryFunction {
@@ -179,7 +184,8 @@ extension LibraryFunction {
              .dateFormattedISO8601, .checkDateRange, .dateRowKey, .durationNanoseconds, .dataFromString,
              .stringFromData, .stringDecodingData, .headerSet, .environmentPush, .environmentPop, .environmentRead,
              .checkCurrencyCode, .colorsEqual, .checkSliderStep, .durationTime, .rectNumber, .rectIsEmpty, .rectTransform,
-             .rectContainsPoint, .rectEqual, .geometryDescription, .pathAppend, .pathAppendLines:
+             .rectContainsPoint, .rectEqual, .geometryDescription, .pathAppend, .pathAppendLines, .characterCount, .characterProperty,
+             .characterNumber, .splitCharacterRanges, .checkSplitCount:
             false
         }
     }

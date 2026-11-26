@@ -155,6 +155,10 @@ final class TypeSolver {
         return true
     }
 
+    func recordNonDefaultLiteral() {
+        nonDefaultLiterals += 1
+    }
+
     private func bindVariable(_ index: Int, to concrete: TypeRef) -> Bool {
         switch kinds[index] {
         case .general:

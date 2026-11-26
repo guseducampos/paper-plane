@@ -150,6 +150,34 @@ public enum LibraryOperation: UInt16, Sendable, CaseIterable {
     case pathAppend
     case pathAppendLines
     case checkScrollOutsideBody
+    case characterCount
+    case characterProperty
+    case characterNumber
+    case splitCharacterRanges
+    case checkSplitCount
+}
+
+public enum CharacterProperty: Int, Sendable, CaseIterable {
+    case isLetter
+    case isNumber
+    case isWholeNumber
+    case isWhitespace
+    case isNewline
+    case isPunctuation
+    case isSymbol
+    case isMathSymbol
+    case isCurrencySymbol
+    case isUppercase
+    case isLowercase
+    case isCased
+    case isHexDigit
+    case isASCII
+}
+
+public enum CharacterNumber: Int, Sendable, CaseIterable {
+    case wholeNumberValue
+    case hexDigitValue
+    case asciiValue
 }
 
 public enum TrimmedCharacters: Int, Sendable, CaseIterable {

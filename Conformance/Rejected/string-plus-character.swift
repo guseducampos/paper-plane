@@ -1,2 +1,2 @@
 let letter: Character = "a"
-print(letter)
+print("b" + letter)

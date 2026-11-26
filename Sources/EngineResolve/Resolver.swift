@@ -150,6 +150,7 @@ final class Resolver {
     var genericGlobalFunctions: [String: GenericFunctionTemplate] = [:]
     var functionSubstitutions: [String: TypeRef] = [:]
     var methodCallExpectation: TypeRef?
+    var permittedAsciiValueNode: SyntaxIdentifier?
     var genericFunctionSpecializationCount = 0
     var placeholderFunctionSpecializationCount = 0
     var archetypes: Set<ObjectIdentifier> = []
@@ -884,7 +885,7 @@ final class Resolver {
 
     private func isDescribedInsideAComposite(_ type: TypeRef) -> Bool {
         switch solver.shallow(type) {
-        case .int, .double, .bool, .string: true
+        case .int, .double, .bool, .string, .character, .substring: true
         case .array(let element): isDescribedInsideAComposite(element)
         case .optional(let wrapped): isDescribedInsideAComposite(wrapped)
         default: false

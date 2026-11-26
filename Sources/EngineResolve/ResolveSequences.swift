@@ -28,6 +28,8 @@ extension Resolver {
             return (asArray(value, element: element), element)
         case .range(let closed):
             return (library(.rangeArray, [value, boolConstant(closed, at: value.position)], .array(.int), at: value.position), .int)
+        case .string, .substring:
+            return (characterArray(value, at: value.position), .character)
         default:
             return nil
         }

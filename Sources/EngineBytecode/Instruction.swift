@@ -217,6 +217,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case geometryDidNotSettle
     case adaptiveGridTooLarge
     case scrollWhileTheBodyRuns
+    case negativeSplits
 
     public var message: String {
         switch self {
@@ -263,6 +264,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .tooManyGeometryReaders: "a screen holds more than \(maximumGeometryReaders) GeometryReaders"
         case .geometryDidNotSettle: "GeometryReader sizes kept returning to sizes they had just had, rebuilding the screen \(maximumRepeatedGeometryReports) times in a row with nothing else happening, because a reader's content changes the reader's own size"
         case .scrollWhileTheBodyRuns: "ScrollViewProxy.scrollTo was called while a view's body was being built; call it from an action, onAppear, onChange or a task"
+        case .negativeSplits: "Must take zero or more splits"
         case .adaptiveGridTooLarge: "a LazyVGrid or LazyHGrid with adaptive columns or rows was given room for more than \(maximumAdaptiveGridTracks) of them"
         case .containersNestedTooDeeply: "navigation stacks, split views, tab views, pickers, geometry readers or presentations are nested more than \(maximumCostlyContainerNesting) deep"
         }

@@ -530,7 +530,7 @@ extension FunctionEmitter {
         let refMark = refTop
         let rows = allocate(.refSlot).ref
         emitOp(.newArray, rows, 0, 1)
-        let isText = resolved(id.type) == .string
+        let isText = isTextual(resolved(id.type))
         let rowKinds: [ViewArgumentKind?] = [isText ? .string : .int, .views, .int]
         let rowLayout = module.viewLayout(api: forEachElementAPI, arguments: rowKinds)
         emitForEachLoop(element, source) {

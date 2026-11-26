@@ -301,6 +301,8 @@ extension Resolver {
             return try numericConversion(name == "Int" ? .int : .double, callArguments, at: at)
         case "CGFloat" where importsSwiftUI:
             return try floatConversion(callArguments, at: at)
+        case "Character":
+            return try characterInitializer(callArguments, at: at)
         case "String":
             if let conversion = try stringDataConversion(callArguments, at: at) {
                 return conversion
