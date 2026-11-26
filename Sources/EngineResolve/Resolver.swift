@@ -243,6 +243,7 @@ final class Resolver {
     var plainViewFunction: FunctionDecl?
     var viewBodyFunctions: Set<ObjectIdentifier> = []
     var viewLocalCaptureKeys: Set<ViewLocalCapture> = []
+    var viewBuilderVariables: [ObjectIdentifier: Variable] = [:]
     var viewLocalCaptures: [(variable: Variable, position: Int32)] = []
     var rootSetup: FunctionDecl?
     var viewStructs: [ObjectIdentifier: Int32] = [:]
@@ -576,7 +577,6 @@ final class Resolver {
         variable.isCaptured = true
         if variable.isMutable {
             variable.isBoxed = true
-            recordMutableViewLocalCapture(variable)
         }
         var function: FunctionDecl? = currentFunction
         while let current = function, current !== variable.owner {

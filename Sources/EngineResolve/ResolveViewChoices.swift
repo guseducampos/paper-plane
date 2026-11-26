@@ -243,8 +243,18 @@ extension Resolver {
 }
 
 extension Resolver {
+    func isDeclaredInExtension(_ node: some SyntaxProtocol) -> Bool {
+        var current = node.parent
+        while let ancestor = current {
+            if ancestor.is(ExtensionDeclSyntax.self) { return true }
+            if ancestor.is(StructDeclSyntax.self) || ancestor.is(ClassDeclSyntax.self) || ancestor.is(EnumDeclSyntax.self) { return false }
+            current = ancestor.parent
+        }
+        return false
+    }
+
     func isBuilderRequirement(_ node: FunctionDeclSyntax, owner: TypeRef?) -> Bool {
-        guard case .structure(let structure)? = owner, node.signature.parameterClause.parameters.count == 1,
+        guard !isDeclaredInExtension(node), case .structure(let structure)? = owner, node.signature.parameterClause.parameters.count == 1,
               let label = node.signature.parameterClause.parameters.first?.firstName.text else {
             return false
         }
@@ -354,47 +364,68 @@ extension Resolver {
         return try singleViewValue(syntax)
     }
 
-    func recordMutableViewLocalCapture(_ variable: Variable) {
-        guard variable.isMutable, !variable.name.isEmpty, !variable.name.hasPrefix("$"),
-              isViewLocal(variable) || returnsFunction(variable.owner) else {
+    func markViewBuilderVariables(_ names: [String]) {
+        for name in names {
+            guard let variable = scope.variables[name], variable.isMutable else { continue }
+            viewBuilderVariables[ObjectIdentifier(variable)] = variable
+        }
+    }
+
+    func rejectViewBuilderVariableChange(_ variable: Variable, at: Int32) throws {
+        guard viewBuilderVariables[ObjectIdentifier(variable)] === variable else { return }
+        throw failure(
+            .unsupportedSyntax,
+            at: at,
+            item: "change to var \(variable.name), declared in a view builder, which content SwiftUI builds later can still read",
+            alternative: "declare it with let and compute the value first, or keep the value in @State"
+        )
+    }
+
+    func recordCapturedMutation(of variable: Variable) {
+        guard !variable.isFileScope, variable.owner !== currentFunction, !variable.name.isEmpty, !variable.name.hasPrefix("$"),
+              variable.name != "self", let escaping = firstFunctionThatMayEscape(from: currentFunction, upTo: variable.owner) else {
             return
         }
-        let key = ViewLocalCapture(variable: ObjectIdentifier(variable), position: currentFunction.position)
+        let key = ViewLocalCapture(variable: ObjectIdentifier(variable), position: escaping.position)
         guard viewLocalCaptureKeys.insert(key).inserted else { return }
-        viewLocalCaptures.append((variable, currentFunction.position))
+        viewLocalCaptures.append((variable, escaping.position))
     }
 
-    private func isViewLocal(_ variable: Variable) -> Bool {
-        viewBodyFunctions.contains(ObjectIdentifier(variable.owner)) || isViewThunk(variable.owner)
-    }
-
-    private func returnsFunction(_ function: FunctionDecl) -> Bool {
-        var result = solver.shallow(function.result)
-        while case .optional(let wrapped) = result {
-            result = solver.shallow(wrapped)
+    private func firstFunctionThatMayEscape(from function: FunctionDecl, upTo owner: FunctionDecl) -> FunctionDecl? {
+        var current: FunctionDecl? = function
+        while let candidate = current, candidate !== owner {
+            if !isKnownNonEscapingClosure(candidate) { return candidate }
+            current = candidate.parent
         }
-        if case .function = result { return true }
-        return false
+        return nil
+    }
+
+    private func isKnownNonEscapingClosure(_ function: FunctionDecl) -> Bool {
+        guard let closure = closureSyntaxes[ObjectIdentifier(function)] else { return false }
+        let call: FunctionCallExprSyntax?
+        if let trailing = closure.parent?.as(FunctionCallExprSyntax.self), trailing.trailingClosure?.id == closure.id {
+            call = trailing
+        } else if let argument = closure.parent?.as(LabeledExprSyntax.self) {
+            call = argument.parent?.parent?.as(FunctionCallExprSyntax.self)
+        } else {
+            call = nil
+        }
+        guard let call else { return false }
+        if let member = call.calledExpression.as(MemberAccessExprSyntax.self) {
+            return member.base != nil && nonEscapingClosureMethods.contains(member.declName.baseName.text)
+        }
+        return call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "withAnimation"
     }
 
     func checkViewLocalCaptures() {
-        let hasViews = !viewBodyFunctions.isEmpty
+        guard !viewBodyFunctions.isEmpty else { return }
         var reported: Set<Diagnostic> = []
         for (variable, at) in viewLocalCaptures {
-            let owner = variable.owner
-            let item: String
-            if isViewLocal(variable) {
-                item = "var \(variable.name) of \(owner.name) captured by a closure, which SwiftUI keeps across updates while the engine builds the view again"
-            } else if hasViews {
-                item = "var \(variable.name) of \(owner.name) captured by a closure that \(owner.name) returns, which a view can keep across updates while the engine builds the view again"
-            } else {
-                continue
-            }
             let diagnostic = Diagnostic(
                 code: .unsupportedSyntax,
                 position: map.position(atUTF8Offset: at),
-                item: item,
-                alternative: "declare it with let, or keep the value in @State"
+                item: "var \(variable.name) of \(variable.owner.name) changed by a closure that may outlive it, which a view can keep across updates while the engine builds the view again",
+                alternative: "keep the value in @State, or change it only inside the function that declares it"
             )
             if reported.insert(diagnostic).inserted {
                 diagnostics.append(diagnostic)
@@ -436,7 +467,8 @@ private final class ExpressionStatementFinder: SyntaxVisitor {
     }
 
     override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        .skipChildren
+        localNames.insert(node.name.text)
+        return .skipChildren
     }
 
     override func visit(_ node: AccessorBlockSyntax) -> SyntaxVisitorContinueKind {
@@ -470,6 +502,11 @@ private final class ReturnFinder: SyntaxVisitor {
 }
 
 private let maximumChoiceConditions = 64
+
+private let nonEscapingClosureMethods: Set<String> = [
+    "map", "compactMap", "flatMap", "filter", "forEach", "reduce", "sorted", "sort", "contains", "first", "firstIndex",
+    "last", "lastIndex", "allSatisfy", "min", "max", "removeAll",
+]
 
 private let nonGenericSwiftUIViews: Set<String> = [
     "Text", "Image", "Color", "Divider", "Spacer", "EmptyView",

@@ -153,6 +153,9 @@ extension Resolver {
         }
         do {
             try variableDeclaration(node, into: &statements)
+            if node.bindingSpecifier.tokenKind == .keyword(.var), !isBindableAttribute(node.attributes) {
+                markViewBuilderVariables(node.bindings.compactMap { $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text })
+            }
         } catch {
             deferredChecks.removeAll()
             throw error
@@ -301,6 +304,7 @@ extension Resolver {
         let result = Variable(name: "", isMutable: true, type: .view, owner: currentFunction)
         let statement: Stmt = try withScope {
             let resolved = try conditions(syntax.conditions)
+            markViewBuilderVariables(Array(scope.variables.keys))
             let first = conditionalBranch(0, try viewBuilderChildren(syntax.body.statements), at: at)
             let otherwise: [Expr] = try outerScoped {
                 switch syntax.elseBody {

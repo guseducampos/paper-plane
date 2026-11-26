@@ -1223,7 +1223,7 @@ extension Resolver {
         deferredBodies.append(DeferredBody { [unowned self] in
             if isViewBody {
                 if function.name != "body" { viewHelpers.append(function) }
-                let isBuilderBody = isBuilder || (function.name == "body" && !isModifierOrStyle(owner))
+                let isBuilderBody = isBuilder || (function.name == "body" && !isModifierOrStyle(owner) && !isDeclaredInExtension(binding))
                 resolveViewBody(of: function, statementsOf: statements, scope: functionScope, isBuilder: isBuilderBody)
             } else {
                 resolveBody(of: function, statementsOf: statements, scope: functionScope)

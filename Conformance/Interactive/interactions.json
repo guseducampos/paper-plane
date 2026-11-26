@@ -1694,5 +1694,14 @@
       0,
       0
     ]
+  },
+  {
+    "file": "view-body-in-an-extension-with-an-if.swift",
+    "steps": [
+      1,
+      1,
+      0,
+      1
+    ]
   }
 ]

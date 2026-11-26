@@ -329,6 +329,8 @@ extension Resolver {
             guard variable.isMutable else {
                 throw failure(.immutableAssignment, at: position, item: "'\(variable.name)' is immutable")
             }
+            try rejectViewBuilderVariableChange(variable, at: position)
+            recordCapturedMutation(of: variable)
         case .field(let base, let index):
             if case .structure(let structure) = solver.shallow(base.type) {
                 try rejectComponentsSchemeMutation(structure, field: index, isPlainAssignment: allowsInitializerWrite, at: position)
