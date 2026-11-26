@@ -9106,5 +9106,161 @@
     "code": "unsupportedType",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "library-extension-reading-a-global-it-cannot-rule-out.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "library-extension-calling-a-top-level-function.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "library-extension-calling-max-beside-a-top-level-max.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "operator-in-a-library-extension.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "computed-setter-in-a-library-extension.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "subscript-in-a-library-extension.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "nested-type-in-a-library-extension.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "existential-in-a-static-let.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "struct-holding-an-existential-in-a-static-let.swift",
+    "code": "typeMismatch",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "existential-passed-to-a-sendable-generic-parameter.swift",
+    "code": "typeMismatch",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "non-sendable-conformer-of-a-sendable-protocol.swift",
+    "code": "typeMismatch",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "main-actor-class-conforming-to-a-program-protocol.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "observable-main-actor-class-conforming-to-a-program-protocol.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "main-actor-protocol.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "async-protocol-requirement.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "fileprivate-stored-witness.swift",
+    "code": "typeMismatch",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "existentials-of-a-protocol-without-conformers-compared.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "existential-as-a-set-element.swift",
+    "code": "unsupportedType",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "existential-as-a-dictionary-key.swift",
+    "code": "unsupportedType",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "existential-in-a-for-each-by-self.swift",
+    "code": "unsupportedType",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "existential-observed-by-on-change.swift",
+    "code": "typeMismatch",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "existential-as-a-task-id.swift",
+    "code": "unsupportedType",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "existential-as-a-picker-selection.swift",
+    "code": "unsupportedType",
+    "line": 10,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "existential-animated-by-value.swift",
+    "code": "typeMismatch",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "existential-interpolated-into-text.swift",
+    "code": "unsupportedType",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "existential-in-app-storage.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": false
   }
 ]

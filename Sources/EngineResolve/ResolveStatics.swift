@@ -151,6 +151,8 @@ extension Resolver {
             if structure.isClass { return !structure.isMainActor }
             guard visited.insert(ObjectIdentifier(structure)).inserted else { return false }
             return structure.fields.contains { isNotSendable($0.type, visited: &visited) }
+        case .enumeration(let enumeration) where enumeration.isProtocolExistential:
+            return programProtocolsByExistential[ObjectIdentifier(enumeration)]?.isSendable != true
         case .enumeration(let enumeration):
             guard visited.insert(ObjectIdentifier(enumeration)).inserted else { return false }
             return enumeration.cases.contains { $0.payload.contains { isNotSendable($0.type, visited: &visited) } }

@@ -338,6 +338,9 @@ extension Resolver {
 
     func reference(to name: String, at: Int32) throws -> Expr {
         let found = lookup(name)
+        if let base = try libraryExtensionFileScopeBase(name, found: found, at: at) {
+            return try valueMember(name, base: base, at: at)
+        }
         if isFileScopeOrMissing(found) {
             try rejectGlobalShadowedByViewMember(name, at: at)
         }
@@ -365,9 +368,7 @@ extension Resolver {
             }
             throw failure(.unsupportedSyntax, at: at, item: "static method \(name) used as a value")
         case nil:
-            if let base = try implicitLibraryMemberBase(name, at: at) {
-                return try valueMember(name, base: base, at: at)
-            }
+            break
         }
         if let overloads = globalFunctions[name] {
             guard overloads.count == 1 else {

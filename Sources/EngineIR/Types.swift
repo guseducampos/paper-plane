@@ -154,13 +154,14 @@ public final class EnumDecl: Hashable {
     public var equality: FunctionDecl?
     public var ordering: OrderingFunctions?
     public var isExistentialError = false
+    public var isProtocolExistential = false
 
     public init(name: String) {
         self.name = name
     }
 
     public var hasPayloads: Bool {
-        cases.contains { !$0.payload.isEmpty }
+        isProtocolExistential || cases.contains { !$0.payload.isEmpty }
     }
 
     public static func == (lhs: EnumDecl, rhs: EnumDecl) -> Bool {

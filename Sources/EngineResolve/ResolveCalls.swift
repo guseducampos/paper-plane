@@ -99,6 +99,9 @@ extension Resolver {
             return try namedCall(typeName(of: specialized), callArguments, expected: expected, at: at)
         }
         let found = lookup(name)
+        if let base = try libraryExtensionFileScopeBase(name, found: found, at: at) {
+            return try methodCall(name, base: base, node: nil, callArguments, at: at)
+        }
         if isFileScopeOrMissing(found) {
             try rejectGlobalShadowedByViewMember(name, at: at)
         }
@@ -137,9 +140,7 @@ extension Resolver {
             }
             throw failure(.unknownName, at: at, item: name)
         case nil:
-            if let base = try implicitLibraryMemberBase(name, at: at) {
-                return try methodCall(name, base: base, node: nil, callArguments, at: at)
-            }
+            break
         }
         if globalFunctions[name] == nil, let call = try foundationDateCall(name, callArguments, expected: expected, at: at) {
             return call

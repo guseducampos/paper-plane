@@ -616,7 +616,7 @@ final class Resolver {
                 item: "'\(variable.name)' is main actor-isolated and cannot be used from \(reader)",
                 alternative: "pass it as a parameter"
             )
-        } else {
+        } else if nonisolatedOwner != nil || !isMainActorContext(currentFunction) {
             deferredChecks.append(.sendableGlobal(variable, position: currentFunction.position))
         }
     }
@@ -643,11 +643,14 @@ final class Resolver {
         case .function:
             return false
         case .structure(let structure) where archetypes.contains(ObjectIdentifier(structure)):
-            return archetypeConstraints[ObjectIdentifier(structure)] == "Sendable"
+            let constraint = archetypeConstraints[ObjectIdentifier(structure)]
+            return constraint == "Sendable" || constraint.flatMap { programProtocols[$0]?.isSendable } == true
         case .structure(let structure) where structure.isClass:
             return structure.isMainActor
         case .structure(let structure):
             return structure.fields.allSatisfy { isSendable($0.type, visited: &visited) }
+        case .enumeration(let enumeration) where enumeration.isProtocolExistential:
+            return programProtocolsByExistential[ObjectIdentifier(enumeration)]?.isSendable == true
         case .enumeration(let enumeration):
             return enumeration.cases.allSatisfy { enumCase in
                 enumCase.payload.allSatisfy { isSendable($0.type, visited: &visited) }

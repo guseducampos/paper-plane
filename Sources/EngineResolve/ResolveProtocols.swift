@@ -3,6 +3,9 @@ import EngineIR
 import SwiftSyntax
 
 let maximumProgramProtocolConformers = 256
+let maximumProtocolRequirements = 256
+let maximumProtocolWitnessChecks = 262_144
+let maximumProtocolDispatchCases = 65_536
 let swiftUIProtocolNames: Set<String> = ["View", "Shape", "ShapeStyle", "ViewModifier", "ButtonStyle", "LabelStyle", "App", "Scene", "InsettableShape"]
 
 struct PropertyRequirement {
@@ -27,11 +30,29 @@ enum PropertyWitness {
     case field(Int)
     case getter(FunctionDecl)
     case extensionDefault(FunctionDecl)
+
+    var isOwnWitness: Bool {
+        if case .extensionDefault = self { return false }
+        return true
+    }
 }
 
 enum MethodWitness {
     case method(FunctionDecl)
     case extensionDefault(FunctionDecl)
+
+    var isOwnWitness: Bool {
+        if case .method = self { return true }
+        return false
+    }
+}
+
+extension Optional where Wrapped == PropertyWitness {
+    var isOwnWitness: Bool { self?.isOwnWitness == true }
+}
+
+extension Optional where Wrapped == MethodWitness {
+    var isOwnWitness: Bool { self?.isOwnWitness == true }
 }
 
 final class ProgramProtocol {
@@ -45,11 +66,14 @@ final class ProgramProtocol {
     var conformers: [TypeRef] = []
     var conformancePositions: [ObjectIdentifier: Int32] = [:]
     var archetypeCases: Set<Int> = []
+    var caseIndexes: [TypeRef: Int] = [:]
+    var isSendable = false
 
     init(name: String, node: ProtocolDeclSyntax) {
         self.name = name
         self.node = node
         existential = EnumDecl(name: "any \(name)")
+        existential.isProtocolExistential = true
     }
 
     var type: TypeRef { .enumeration(existential) }
@@ -100,6 +124,10 @@ extension Resolver {
 
     func registerProgramConformance(_ type: TypeRef, to name: String, at: Int32) {
         guard let program = programProtocols[name], let identity = nominalIdentity(type) else { return }
+        if case .structure(let structure) = type, structure.isMainActor {
+            report(.unsupportedSyntax, at: at, item: "main-actor class \(structure.name) conforming to the nonisolated protocol \(name)", alternative: "leave out @MainActor, as an @Observable class needs no actor to drive views, or conform a struct the class holds")
+            return
+        }
         if viewStructs[identity] != nil || viewModifierStructs[identity] != nil || customStyleStructs[identity] != nil || shapeStructs[identity] != nil {
             report(.unsupportedSyntax, at: at, item: "conformance of a view, modifier, style or shape to the protocol \(name)", alternative: "conform a plain struct, enum or final class that the view holds")
             return
@@ -110,6 +138,7 @@ extension Resolver {
         }
         program.conformancePositions[identity] = at
         program.conformers.append(type)
+        program.caseIndexes[type] = program.existential.cases.count
         program.existential.cases.append(EnumCaseDecl(name: "$\(typeName(of: type))", index: program.existential.cases.count, payload: [EnumPayloadField(label: nil, type: type)]))
         protocolConformances[identity, default: []].append(name)
     }
@@ -117,6 +146,7 @@ extension Resolver {
     func registerArchetypeConformance(_ archetype: TypeRef, to name: String) {
         guard let program = programProtocols[name], let identity = nominalIdentity(archetype) else { return }
         program.archetypeCases.insert(program.existential.cases.count)
+        program.caseIndexes[archetype] = program.existential.cases.count
         program.existential.cases.append(EnumCaseDecl(name: "$archetype", index: program.existential.cases.count, payload: [EnumPayloadField(label: nil, type: archetype)]))
         protocolConformances[identity, default: []].append(name)
     }
@@ -127,8 +157,7 @@ extension Resolver {
     }
 
     func existentialCaseIndex(of type: TypeRef, in program: ProgramProtocol) -> Int? {
-        let resolved = solver.shallow(type)
-        return program.existential.cases.firstIndex { $0.payload.first?.type == resolved }
+        program.caseIndexes[solver.shallow(type)]
     }
 
     func wrapInExistential(_ value: Expr, _ program: ProgramProtocol) -> Expr? {
@@ -162,7 +191,12 @@ extension Resolver {
         let node = program.node
         let at = position(of: node)
         if let inheritance = node.inheritanceClause {
-            report(.unsupportedSyntax, at: at, item: "protocol \(program.name) inheriting \(text(of: inheritance.inheritedTypes))", alternative: "declare the requirements in one protocol, and list each protocol on the conforming type")
+            let names = inheritance.inheritedTypes.map { text(of: $0.type) }
+            if names == ["Sendable"] {
+                program.isSendable = true
+            } else {
+                report(.unsupportedSyntax, at: at, item: "protocol \(program.name) inheriting \(text(of: inheritance.inheritedTypes))", alternative: "declare the requirements in one protocol, and list each protocol on the conforming type; Sendable alone may be inherited")
+            }
         }
         if node.primaryAssociatedTypeClause != nil {
             report(.unsupportedSyntax, at: at, item: "primary associated type of \(program.name)", alternative: "declare the requirements with concrete types")
@@ -257,6 +291,10 @@ extension Resolver {
         for member in program.node.memberBlock.members {
             let declaration = member.decl
             let at = position(of: declaration)
+            guard program.properties.count + program.methods.count < maximumProtocolRequirements else {
+                report(.unsupportedSyntax, at: at, item: "more than \(maximumProtocolRequirements) requirements in the protocol \(program.name)", alternative: "split the requirements into several protocols")
+                return
+            }
             switch declaration.as(DeclSyntaxEnum.self) {
             case .variableDecl(let node):
                 declarePropertyRequirement(node, of: program, at: at)
@@ -293,7 +331,7 @@ extension Resolver {
         let specifiers = accessors.map(\.accessorSpecifier.tokenKind)
         let isSettable = specifiers == [.keyword(.get), .keyword(.set)]
         guard specifiers == [.keyword(.get)] || isSettable, accessors.allSatisfy({ $0.body == nil && $0.effectSpecifiers == nil && $0.modifier == nil }) else {
-            report(.unsupportedSyntax, at: at, item: "property requirement \(identifier.identifier.text) with accessors \(text(of: binding.accessorBlock!))", alternative: "write { get } or { get set }")
+            report(.unsupportedSyntax, at: at, item: "property requirement \(identifier.identifier.text) with accessors other than { get } or { get set }", alternative: "write { get } or { get set }")
             return
         }
         if mentionsSelfOrOpaqueType(annotation) {
@@ -436,35 +474,52 @@ extension Resolver {
 extension Resolver {
     func finishProgramProtocols() {
         guard !programProtocols.isEmpty else { return }
+        var witnessChecks = 0
+        var dispatchCases = 0
         for program in programProtocols.values.sorted(by: { position(of: $0.node) < position(of: $1.node) }) {
-            var propertyWitnesses: [[PropertyWitness?]] = Array(repeating: [], count: program.existential.cases.count)
-            var methodWitnesses: [[MethodWitness?]] = Array(repeating: [], count: program.existential.cases.count)
+            let requirementCount = program.properties.count + program.methods.count
+            var propertyWitnesses: [Int: [PropertyWitness?]] = [:]
+            var methodWitnesses: [Int: [MethodWitness?]] = [:]
             for (index, enumCase) in program.existential.cases.enumerated() where !program.archetypeCases.contains(index) {
                 guard let type = enumCase.payload.first?.type, let identity = nominalIdentity(type) else { continue }
                 let at = program.conformancePositions[identity] ?? position(of: program.node)
+                witnessChecks += requirementCount
+                guard witnessChecks <= maximumProtocolWitnessChecks else {
+                    report(.unsupportedSyntax, at: at, item: "more than \(maximumProtocolWitnessChecks) requirements checked across the program's conformances", alternative: "use fewer requirements or fewer conforming types")
+                    return
+                }
+                rejectNonSendableConformer(type, of: program, at: at)
                 propertyWitnesses[index] = program.properties.map { propertyWitness(for: $0, of: type, in: program, at: at) }
                 methodWitnesses[index] = program.methods.map { methodWitness(for: $0, of: type, in: program, at: at) }
             }
+            dispatchCases += propertyWitnesses.values.reduce(0) { $0 + $1.filter(\.isOwnWitness).count }
+            dispatchCases += methodWitnesses.values.reduce(0) { $0 + $1.filter(\.isOwnWitness).count }
+            guard dispatchCases <= maximumProtocolDispatchCases else {
+                report(.unsupportedSyntax, at: position(of: program.node), item: "more than \(maximumProtocolDispatchCases) witnesses of protocol requirements in the program", alternative: "use fewer requirements or fewer conforming types")
+                return
+            }
             for (offset, requirement) in program.properties.enumerated() {
-                requirement.getter.body = dispatchBody(program, function: requirement.getter, parameters: []) { index, payload, selfValue in
-                    switch propertyWitnesses[index].indices.contains(offset) ? propertyWitnesses[index][offset] : nil {
-                    case .field(let field)?:
-                        return Expr(.field(objectContents(payload), field), type: requirement.type, position: requirement.position)
-                    case .getter(let getter)?:
-                        return Expr(.call(getter, [payload]), type: requirement.type, position: requirement.position)
-                    case .extensionDefault(let getter)?:
-                        return Expr(.call(getter, [selfValue]), type: requirement.type, position: requirement.position)
-                    case nil:
-                        return Expr(.call(requirement.getter, [selfValue]), type: requirement.type, position: requirement.position)
-                    }
+                let fallback = program.extensionMembers.computed[requirement.name]
+                requirement.getter.body = getterDispatchBody(program, requirement, fallback: fallback) { index in
+                    propertyWitnesses[index].flatMap { $0.indices.contains(offset) ? $0[offset] : nil }
                 }
             }
             for (offset, requirement) in program.methods.enumerated() {
                 requirement.dispatch.body = methodDispatchBody(program, requirement) { index in
-                    methodWitnesses[index].indices.contains(offset) ? methodWitnesses[index][offset] : nil
+                    methodWitnesses[index].flatMap { $0.indices.contains(offset) ? $0[offset] : nil }
                 }
             }
         }
+    }
+
+    private func rejectNonSendableConformer(_ type: TypeRef, of program: ProgramProtocol, at: Int32) {
+        guard program.isSendable, !isSendableArgument(type) else { return }
+        report(
+            .typeMismatch,
+            at: at,
+            item: "type '\(typeName(of: type))' does not conform to Sendable, which the protocol \(program.name) requires",
+            alternative: "use a struct or enum whose stored values are Sendable"
+        )
     }
 
     private func propertyWitness(for requirement: PropertyRequirement, of type: TypeRef, in program: ProgramProtocol, at: Int32) -> PropertyWitness? {
@@ -479,8 +534,8 @@ extension Resolver {
                 reportMissingWitness(type, program, requirement: "var \(requirement.name): \(solver.describe(requirement.type)) { get set }, which a let cannot satisfy", at: at)
                 return nil
             }
-            if field.isPrivate {
-                reportMissingWitness(type, program, requirement: "var \(requirement.name), which a private property cannot satisfy", at: at)
+            if field.accessRank < requiredWitnessAccess(type, program) {
+                reportMissingWitness(type, program, requirement: "var \(requirement.name) as visible as the protocol and the type", at: at)
                 return nil
             }
             return .field(index)
@@ -494,8 +549,8 @@ extension Resolver {
                 reportMissingWitness(type, program, requirement: "var \(requirement.name): \(solver.describe(requirement.type)) { get set }, which a get-only property cannot satisfy", at: at)
                 return nil
             }
-            if getter.isBelowInternalAccess {
-                reportMissingWitness(type, program, requirement: "var \(requirement.name), which a private property cannot satisfy", at: at)
+            if getterAccessRank(getter) < requiredWitnessAccess(type, program) {
+                reportMissingWitness(type, program, requirement: "var \(requirement.name) as visible as the protocol and the type", at: at)
                 return nil
             }
             return .getter(getter)
@@ -521,7 +576,7 @@ extension Resolver {
                 reportMissingWitness(type, program, requirement: "func \(requirement.name), which a mutating method cannot satisfy", at: at)
                 return nil
             }
-            if witness.isBelowInternalAccess || witness.isThrowing || witness.isAsync || witness.inoutParameter != nil {
+            if functionAccessRank(witness) < requiredWitnessAccess(type, program) || witness.isThrowing || witness.isAsync || witness.inoutParameter != nil {
                 reportMissingWitness(type, program, requirement: "func \(requirement.name), which a private, throwing, async or inout method cannot satisfy", at: at)
                 return nil
             }
@@ -538,6 +593,18 @@ extension Resolver {
         return nil
     }
 
+    private func requiredWitnessAccess(_ type: TypeRef, _ program: ProgramProtocol) -> AccessRank {
+        let protocolAccess = topLevelAccessRank(program.node.modifiers)
+        let typeAccess = nominalIdentity(solver.shallow(type)).flatMap { nominalDeclarations[$0]?.asProtocol(WithModifiersSyntax.self) }
+            .map { topLevelAccessRank($0.modifiers) } ?? .internal
+        return min(protocolAccess, typeAccess)
+    }
+
+    private func functionAccessRank(_ function: FunctionDecl) -> AccessRank {
+        if function.isPrivate { return .private }
+        return function.isBelowInternalAccess ? .fileprivate : .internal
+    }
+
     private func reportMissingWitness(_ type: TypeRef, _ program: ProgramProtocol, requirement: String, at: Int32) {
         report(
             .typeMismatch,
@@ -547,18 +614,31 @@ extension Resolver {
         )
     }
 
-    private func dispatchBody(_ program: ProgramProtocol, function: FunctionDecl, parameters: [Expr], witness: (Int, Expr, Expr) -> Expr) -> [Stmt] {
+    private func getterDispatchBody(_ program: ProgramProtocol, _ requirement: PropertyRequirement, fallback: FunctionDecl?, witness: (Int) -> PropertyWitness?) -> [Stmt] {
+        let function = requirement.getter
         guard let selfVariable = function.selfVariable else { return [] }
         let at = function.position
         let selfValue = Expr(.variable(selfVariable), type: program.type, position: at)
-        let cases = program.existential.cases.enumerated().compactMap { index, enumCase -> SwitchCase? in
-            guard let type = enumCase.payload.first?.type else { return nil }
+        var cases: [SwitchCase] = []
+        for (index, enumCase) in program.existential.cases.enumerated() {
+            guard let type = enumCase.payload.first?.type, let found = witness(index), found.isOwnWitness else { continue }
             let payload = Variable(name: "", isMutable: false, type: type, owner: function)
-            let value = witness(index, Expr(.variable(payload), type: type, position: at), selfValue)
-            return SwitchCase(patterns: [.enumCase(index, [.binding(payload)])], guardCondition: nil, body: [.returnValue(value, position: at)])
+            let payloadValue = Expr(.variable(payload), type: type, position: at)
+            let value: Expr = switch found {
+            case .field(let field): Expr(.field(objectContents(payloadValue), field), type: requirement.type, position: at)
+            case .getter(let getter): Expr(.call(getter, [payloadValue]), type: requirement.type, position: at)
+            case .extensionDefault(let getter): Expr(.call(getter, [selfValue]), type: requirement.type, position: at)
+            }
+            cases.append(SwitchCase(patterns: [.enumCase(index, [.binding(payload)])], guardCondition: nil, body: [.returnValue(value, position: at)]))
         }
-        guard !cases.isEmpty else { return [.returnValue(Expr(.call(function, [selfValue] + parameters), type: function.result, position: at), position: at)] }
-        return [.switchOver(selfValue, cases, target: JumpTarget())]
+        let otherwise = Expr(.call(fallback ?? function, [selfValue]), type: requirement.type, position: at)
+        return switchWithFallback(selfValue, cases, otherwise: [.returnValue(otherwise, position: at)], exhaustive: cases.count == program.existential.cases.count)
+    }
+
+    private func switchWithFallback(_ subject: Expr, _ cases: [SwitchCase], otherwise: [Stmt], exhaustive: Bool) -> [Stmt] {
+        guard !cases.isEmpty else { return otherwise }
+        let all = exhaustive ? cases : cases + [SwitchCase(patterns: [.wildcard], guardCondition: nil, body: otherwise)]
+        return [.switchOver(subject, all, target: JumpTarget())]
     }
 
     private func methodDispatchBody(_ program: ProgramProtocol, _ requirement: MethodRequirement, witness: (Int) -> MethodWitness?) -> [Stmt] {
@@ -567,37 +647,35 @@ extension Resolver {
         let at = function.position
         let arguments = function.parameters.map { Expr(.variable($0.variable), type: $0.variable.type, position: at) }
         let selfValue = Expr(.variable(selfVariable), type: program.type, position: at)
-        let recursion: Expr = requirement.isMutating
-            ? Expr(.mutatingCall(function, target: selfValue, arguments), type: function.result, position: at)
-            : Expr(.call(function, [selfValue] + arguments), type: function.result, position: at)
+        let fallback = program.extensionMembers.methods[requirement.name]?.first { matches($0, requirement) }
+        let otherwise: Expr = if let fallback {
+            Expr(.call(fallback, [selfValue] + arguments), type: function.result, position: at)
+        } else if requirement.isMutating {
+            Expr(.mutatingCall(function, target: selfValue, arguments), type: function.result, position: at)
+        } else {
+            Expr(.call(function, [selfValue] + arguments), type: function.result, position: at)
+        }
         var cases: [SwitchCase] = []
         for (index, enumCase) in program.existential.cases.enumerated() {
-            guard let type = enumCase.payload.first?.type else { continue }
+            guard let type = enumCase.payload.first?.type, case .method(let method)? = witness(index) else { continue }
             let payload = Variable(name: "", isMutable: false, type: type, owner: function)
             let payloadValue = Expr(.variable(payload), type: type, position: at)
-            var body: [Stmt]
-            switch witness(index) {
-            case .method(let method)? where method.isMutating:
+            if method.isMutating {
                 let copy = Variable(name: "", isMutable: true, type: type, owner: function)
                 let copyValue = Expr(.variable(copy), type: type, position: at)
                 let result = Variable(name: "", isMutable: false, type: function.result, owner: function)
-                body = [
+                cases.append(SwitchCase(patterns: [.enumCase(index, [.binding(payload)])], guardCondition: nil, body: [
                     .declare(copy, payloadValue),
                     .declare(result, Expr(.mutatingCall(method, target: copyValue, arguments), type: function.result, position: at)),
                     .assign(target: selfValue, value: Expr(.enumCase(program.existential, index, [copyValue]), type: program.type, position: at), position: at),
                     .returnValue(Expr(.variable(result), type: function.result, position: at), position: at),
-                ]
-            case .method(let method)?:
-                body = [.returnValue(Expr(.call(method, [payloadValue] + arguments), type: function.result, position: at), position: at)]
-            case .extensionDefault(let method)?:
-                body = [.returnValue(Expr(.call(method, [selfValue] + arguments), type: function.result, position: at), position: at)]
-            case nil:
-                body = [.returnValue(recursion, position: at)]
+                ]))
+                continue
             }
+            let body: [Stmt] = [.returnValue(Expr(.call(method, [payloadValue] + arguments), type: function.result, position: at), position: at)]
             cases.append(SwitchCase(patterns: [.enumCase(index, [.binding(payload)])], guardCondition: nil, body: body))
         }
-        guard !cases.isEmpty else { return [.returnValue(recursion, position: at)] }
-        return [.switchOver(selfValue, cases, target: JumpTarget())]
+        return switchWithFallback(selfValue, cases, otherwise: [.returnValue(otherwise, position: at)], exhaustive: cases.count == program.existential.cases.count)
     }
 }
 

@@ -80,3 +80,50 @@ private func conformers(_ count: Int) -> String {
     }
     #expect(diagnostics.contains { $0.code == .unsupportedSyntax && $0.item.contains("more than 256") }, "\(diagnostics)")
 }
+
+private func requirements(_ count: Int, defaults: Bool) -> String {
+    let lines = (0..<count).map { "    func m\($0)() -> Int" }.joined(separator: "\n")
+    let defaultLines = defaults ? "extension P {\n" + (0..<count).map { "    func m\($0)() -> Int { \($0) }" }.joined(separator: "\n") + "\n}\n" : ""
+    return "protocol P {\n\(lines)\n}\n\(defaultLines)"
+}
+
+private func compileTime(_ source: String) -> (outcome: CompileResult, seconds: Double) {
+    let start = ContinuousClock.now
+    let outcome = compileProgram(source: source)
+    let elapsed = ContinuousClock.now - start
+    return (outcome, Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18)
+}
+
+@Test func twentyThousandRequirementsAndFifteenThousandGenericFunctionsStopWithADiagnostic() {
+    let generics = (0..<15_000).map { "func g\($0)<T: P>(_ t: T) {}" }.joined(separator: "\n")
+    let result = compileTime(requirements(20_000, defaults: false) + generics)
+    guard case .rejected(let diagnostics) = result.outcome else {
+        Issue.record("the program was accepted")
+        return
+    }
+    #expect(diagnostics.contains { $0.item.contains("more than 256 requirements") }, "\(diagnostics.prefix(3))")
+    #expect(result.seconds < 30, "took \(result.seconds) s")
+}
+
+@Test func twelveThousandDefaultedRequirementsAndManyConformersStopWithADiagnostic() {
+    let conformers = (0..<256).map { "struct S\($0): P {}" }.joined(separator: "\n")
+    let result = compileTime(requirements(12_000, defaults: true) + conformers)
+    guard case .rejected(let diagnostics) = result.outcome else {
+        Issue.record("the program was accepted")
+        return
+    }
+    #expect(diagnostics.contains { $0.item.contains("more than 256 requirements") }, "\(diagnostics.prefix(3))")
+    #expect(result.seconds < 30, "took \(result.seconds) s")
+}
+
+@Test func defaultsAndArchetypesAddNoDispatchCases() {
+    let conformers = (0..<256).map { "struct S\($0): P {}" }.joined(separator: "\n")
+    let generics = (0..<2_000).map { "func g\($0)<T: P>(_ t: T) -> Int { t.m0() }" }.joined(separator: "\n")
+    let source = requirements(255, defaults: true) + conformers + "\n" + generics + "\nlet value: any P = S7()\nprint(value.m3(), g5(S9()))"
+    let result = compileTime(source)
+    guard case .compiled = result.outcome else {
+        Issue.record("the program was rejected: \(result.outcome)")
+        return
+    }
+    #expect(result.seconds < 30, "took \(result.seconds) s")
+}

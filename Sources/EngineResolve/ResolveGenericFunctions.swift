@@ -4,7 +4,7 @@ import SwiftSyntax
 
 let maximumGenericFunctionSpecializations = 64
 let maximumPlaceholderFunctionSpecializations = 512
-private let standardLibraryFunctionNames: Set<String> = [
+let standardLibraryFunctionNames: Set<String> = [
     "print", "debugPrint", "dump", "abs", "min", "max", "sqrt", "floor", "ceil", "round", "sin", "cos", "tan", "pow", "exp", "log",
     "zip", "stride", "swap", "repeatElement", "sequence", "type", "withAnimation", "withTransaction", "precondition", "assert",
     "assertionFailure", "preconditionFailure", "fatalError", "numericCast", "unsafeBitCast", "unsafeDowncast", "readLine",

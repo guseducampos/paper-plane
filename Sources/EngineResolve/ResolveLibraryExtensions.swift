@@ -49,6 +49,11 @@ let libraryProtocolNames: Set<String> = [
     "ExpressibleByIntegerLiteral", "ExpressibleByStringLiteral", "CodingKey", "IteratorProtocol", "OptionSet", "SetAlgebra",
 ]
 
+let globalNamesNoLibraryTypeDeclares: Set<String> = [
+    "print", "debugPrint", "dump", "abs", "sqrt", "floor", "ceil", "pow", "sin", "cos", "tan", "log", "exp", "zip",
+    "withAnimation", "type", "assert", "precondition", "fatalError",
+]
+
 private let boolMemberNames: Set<String> = ["toggle"]
 
 private let dateMemberNames: Set<String> = [
@@ -125,6 +130,10 @@ extension Resolver {
         let isColor = owner == .swiftUIValue("Color")
         let modifiers = declaration.asProtocol(WithModifiersSyntax.self)?.modifiers
         let memberIsStatic = modifiers.map(isStatic) ?? false
+        if let function = declaration.as(FunctionDeclSyntax.self), !isNamedFunction(function) {
+            report(.unsupportedSyntax, at: at, item: "operator \(function.name.text) in an extension of \(name)", alternative: "write a method or a free function with a name, as in func isClose(to other: \(name)) -> Bool")
+            return
+        }
         if declaration.is(InitializerDeclSyntax.self) {
             report(.unsupportedSyntax, at: at, item: "initializer in an extension of \(name)", alternative: "write a static func that returns the value, as in static func make(...) -> \(name)")
             return
@@ -149,6 +158,11 @@ extension Resolver {
         if isColor, !memberIsStatic, declaration.is(FunctionDeclSyntax.self) || declaration.is(VariableDeclSyntax.self) {
             report(.unsupportedSyntax, at: at, item: "instance member in an extension of Color", alternative: "declare static let or static var colors, as in static let brand = Color(red: 0.2, green: 0.4, blue: 0.8)")
         }
+    }
+
+    private func isNamedFunction(_ node: FunctionDeclSyntax) -> Bool {
+        if case .identifier = node.name.tokenKind { return true }
+        return false
     }
 
     private func returnsSomeView(_ declaration: DeclSyntax) -> Bool {
@@ -208,6 +222,22 @@ extension Resolver {
             function = current.parent
         }
         return nil
+    }
+
+    func libraryExtensionFileScopeBase(_ name: String, found: NameLookup?, at: Int32) throws -> Expr? {
+        guard let context = libraryExtensionContext(), isFileScopeOrMissing(found) else { return nil }
+        if let base = try implicitLibraryMemberBase(name, at: at) {
+            return base
+        }
+        let isProgramGlobal = found != nil || globalFunctions[name] != nil || genericGlobalFunctions[name] != nil
+        let isLibraryGlobal = standardLibraryFunctionNames.contains(name) && !globalNamesNoLibraryTypeDeclares.contains(name)
+        guard isProgramGlobal || isLibraryGlobal else { return nil }
+        throw failure(
+            .unsupportedSyntax,
+            at: at,
+            item: "\(name) without a base inside an extension of \(typeName(of: context.type)), where Swift looks for a member of \(typeName(of: context.type)) named \(name) first",
+            alternative: "pass the value as a parameter, or call the code from outside the extension"
+        )
     }
 
     func implicitLibraryMemberBase(_ name: String, at: Int32) throws -> Expr? {
