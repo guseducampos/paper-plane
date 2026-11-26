@@ -949,5 +949,44 @@
   {
     "file": "Conformance/Rendered/mixed-generic-view-arguments-converted-to-a-bound-type.swift",
     "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/several-root-views-in-the-root-body.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/several-root-views-in-lists-forms-labels-and-generic-views.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/several-root-views-in-child-views-and-helpers.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/view-ternaries-of-one-type.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/methods-after-a-choice-of-views.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/if-and-switch-expressions-as-view-helpers.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Interactive/ternary-of-one-child-view-keeps-its-state.swift",
+    "steps": [
+      1,
+      1,
+      2,
+      3,
+      0,
+      1,
+      2,
+      3,
+      0,
+      1
+    ]
   }
 ]

@@ -8404,5 +8404,107 @@
     "code": "unsupportedSyntax",
     "line": 7,
     "swiftcAccepts": true
+  },
+  {
+    "file": "var-captured-in-generic-view-content.swift",
+    "code": "unsupportedSyntax",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "var-captured-in-foreach-content.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "var-captured-in-sheet-content.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "var-captured-in-toolbar-content.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "var-captured-in-mixed-generic-view-content.swift",
+    "code": "unsupportedSyntax",
+    "line": 17,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "var-captured-in-a-view-extension-method.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "var-captured-in-a-some-view-parameter-content.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "var-captured-in-a-navigation-destination.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "var-captured-through-an-overloaded-function.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "var-captured-in-chart-content.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "ternary-then-own-method-of-a-child-view.swift",
+    "code": "unsupportedMember",
+    "line": 13,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "computed-body-in-a-view-modifier-with-two-views.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "view-in-a-nested-if-before-a-return.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "child-view-in-a-nested-if-before-a-return.swift",
+    "code": "unsupportedSyntax",
+    "line": 14,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "ternary-of-a-data-generic-view-of-two-types.swift",
+    "code": "unsupportedType",
+    "line": 13,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "ternary-of-a-data-generic-view-of-one-type.swift",
+    "code": "unsupportedType",
+    "line": 13,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "view-modifier-body-ending-in-return-placing-content-twice.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

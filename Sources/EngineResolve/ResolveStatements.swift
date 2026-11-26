@@ -152,6 +152,9 @@ extension Resolver {
                     throw failure(.unsupportedType, at: at, item: "variable of type Void")
                 }
                 try rejectEscapingNonEscapingParameter(value, at: position(of: initializer), into: "a variable")
+                if solver.shallow(value.type) == .view {
+                    throw failure(.unsupportedSyntax, at: at, item: "view \(name) stored in a local", alternative: "place the view directly where it is used")
+                }
                 deferredChecks.append(.inferred(value.type, item: "'\(name)'", position: at))
                 let variable = Variable(name: name, isMutable: isMutable, type: value.type, owner: currentFunction)
                 if isBindable {

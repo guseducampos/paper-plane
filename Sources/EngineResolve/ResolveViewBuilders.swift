@@ -153,6 +153,7 @@ extension Resolver {
         }
         do {
             try variableDeclaration(node, into: &statements)
+            markViewBuilderVariables(node)
         } catch {
             deferredChecks.removeAll()
             throw error
@@ -205,7 +206,7 @@ extension Resolver {
         return Expr(.arrayLiteral(children), type: .array(.view), position: at)
     }
 
-    private func enterNestedView(at: Int32) throws {
+    func enterNestedView(at: Int32) throws {
         viewDepth += 1
         guard viewDepth <= maximumViewDepth else {
             throw failure(.unsupportedSyntax, at: at, item: "view expression is nested too deeply")

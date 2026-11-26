@@ -37,7 +37,7 @@ extension Resolver {
             return try viewExpression(inner)
         }
         if let folded = try viewTernaryFold(syntax) {
-            return (try viewTernary(folded, at: at), nil)
+            return try viewTernary(folded, at: at)
         }
         if isViewHelperReference(syntax), let helper = try viewHelperCall(syntax) {
             if isInsideButton, let function = helperFunction(of: helper) {

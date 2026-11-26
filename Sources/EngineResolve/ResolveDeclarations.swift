@@ -1191,7 +1191,6 @@ extension Resolver {
         }
         let functionScope = Scope(parent: memberScopeParent(of: owner))
         let isViewBody = isViewHelper(annotation, owner: owner)
-        let isBuilderBody = function.name == "body" || isBuilder
         do {
             function.result = isViewBody ? .view : try resolveType(annotation)
         } catch {
@@ -1224,6 +1223,7 @@ extension Resolver {
         deferredBodies.append(DeferredBody { [unowned self] in
             if isViewBody {
                 if function.name != "body" { viewHelpers.append(function) }
+                let isBuilderBody = isBuilder || (function.name == "body" && !isModifierOrStyle(owner))
                 resolveViewBody(of: function, statementsOf: statements, scope: functionScope, isBuilder: isBuilderBody)
             } else {
                 resolveBody(of: function, statementsOf: statements, scope: functionScope)

@@ -41,8 +41,16 @@ extension Resolver {
         return folded
     }
 
-    func viewTernary(_ folded: FoldedExpr, at: Int32) throws -> Expr {
-        placed(try choiceBranch(folded, at: at), at: at)
+    func viewTernary(_ folded: FoldedExpr, at: Int32) throws -> (expression: Expr, concreteType: String?) {
+        let branch = try choiceBranch(folded, at: at)
+        return (placed(branch, at: at), concreteTypeName(of: branch.type))
+    }
+
+    private func concreteTypeName(of type: ExactViewType) -> String {
+        switch type {
+        case .swiftUI(let name): name
+        case .childView(_, let name): childViewTypePrefix + name
+        }
     }
 
     func viewIfExpression(_ syntax: IfExprSyntax) throws -> Expr {
@@ -86,6 +94,8 @@ extension Resolver {
     }
 
     private func choiceBranch(_ folded: FoldedExpr, at: Int32) throws -> ViewChoiceBranch {
+        try enterNestedView(at: at)
+        defer { viewDepth -= 1 }
         switch folded {
         case .leaf(let syntax):
             return try leafBranch(syntax)
@@ -119,6 +129,8 @@ extension Resolver {
 
     private func ifChoiceBranch(_ syntax: IfExprSyntax) throws -> ViewChoiceBranch {
         let at = position(of: syntax)
+        try enterNestedView(at: at)
+        defer { viewDepth -= 1 }
         guard syntax.conditions.count <= maximumChoiceConditions else {
             throw failure(.unsupportedSyntax, at: at, item: "too many conditions in an if")
         }
@@ -240,6 +252,11 @@ extension Resolver {
         return false
     }
 
+    func isModifierOrStyle(_ owner: TypeRef) -> Bool {
+        guard case .structure(let structure) = owner else { return false }
+        return viewModifierStructs[ObjectIdentifier(structure)] != nil || customStyleStructs[ObjectIdentifier(structure)] != nil
+    }
+
     func hasTopLevelReturn(_ syntax: CodeBlockItemListSyntax) -> Bool {
         syntax.contains { item in
             if case .stmt(let statement) = item.item { return statement.is(ReturnStmtSyntax.self) }
@@ -280,12 +297,13 @@ extension Resolver {
     }
 
     private func rejectViewsBeforeReturn(_ syntax: CodeBlockItemListSyntax, of function: FunctionDecl) throws {
-        for item in syntax.dropLast() {
-            guard case .expr(let value) = item.item, isViewConstruction(value) else { continue }
+        let finder = ExpressionStatementFinder(viewMode: .sourceAccurate)
+        finder.walk(syntax)
+        for value in finder.expressions where isViewConstruction(value) {
             throw failure(
                 .unsupportedSyntax,
-                at: position(of: item),
-                item: "view \(text(of: value)) before the return of \(function.name), which Swift builds and discards",
+                at: position(of: value),
+                item: "view \(text(of: value)) as a statement in \(function.name), which ends in return, so Swift builds the view and discards it",
                 alternative: "remove the return so the view builder places every view, or remove the unused view"
             )
         }
@@ -318,18 +336,72 @@ extension Resolver {
         return try singleViewValue(syntax)
     }
 
-    func rejectMutableViewLocalCapture(_ variable: Variable) {
-        let owner = variable.owner
-        guard variable.isMutable, !variable.name.isEmpty, !variable.name.hasPrefix("$"), viewBodyFunctions.contains(ObjectIdentifier(owner)),
-              reportedViewLocalCaptures.insert(ObjectIdentifier(variable)).inserted else {
+    func markViewBuilderVariables(_ node: VariableDeclSyntax) {
+        guard node.bindingSpecifier.tokenKind == .keyword(.var) else { return }
+        for binding in node.bindings {
+            guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+                  let variable = scope.variables[name] else { continue }
+            viewBuilderVariables[ObjectIdentifier(variable)] = variable
+        }
+    }
+
+    func recordMutableViewLocalCapture(_ variable: Variable) {
+        guard variable.isMutable, !variable.name.isEmpty, !variable.name.hasPrefix("$"), isViewLocal(variable),
+              !viewLocalCaptures.contains(where: { $0.variable === variable && $0.position == currentFunction.position }) else {
             return
         }
-        report(
-            .unsupportedSyntax,
-            at: currentFunction.position,
-            item: "var \(variable.name) of \(owner.name) captured by a closure, which SwiftUI keeps across updates while the engine builds the view again",
-            alternative: "declare it with let, or keep the value in @State"
-        )
+        viewLocalCaptures.append((variable, currentFunction.position))
+    }
+
+    private func isViewLocal(_ variable: Variable) -> Bool {
+        viewBodyFunctions.contains(ObjectIdentifier(variable.owner)) || viewBuilderVariables[ObjectIdentifier(variable)] === variable
+    }
+
+    func checkViewLocalCaptures() {
+        var reported: Set<Diagnostic> = []
+        for (variable, at) in viewLocalCaptures {
+            let owner = variable.owner
+            let diagnostic = Diagnostic(
+                code: .unsupportedSyntax,
+                position: map.position(atUTF8Offset: at),
+                item: "var \(variable.name) of \(owner.name) captured by a closure, which SwiftUI keeps across updates while the engine builds the view again",
+                alternative: "declare it with let, or keep the value in @State"
+            )
+            if reported.insert(diagnostic).inserted {
+                diagnostics.append(diagnostic)
+            }
+        }
+    }
+
+}
+
+private final class ExpressionStatementFinder: SyntaxVisitor {
+    var expressions: [ExprSyntax] = []
+
+    override func visit(_ node: CodeBlockItemSyntax) -> SyntaxVisitorContinueKind {
+        switch node.item {
+        case .expr(let value):
+            expressions.append(value)
+        case .stmt(let statement):
+            if let value = statement.as(ExpressionStmtSyntax.self)?.expression, !value.is(IfExprSyntax.self), !value.is(SwitchExprSyntax.self) {
+                expressions.append(value)
+            }
+        case .decl:
+            break
+        }
+        return .visitChildren
+    }
+
+    override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
+        .skipChildren
+    }
+
+    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+        .skipChildren
+    }
+
+    override func visit(_ node: AccessorBlockSyntax) -> SyntaxVisitorContinueKind {
+        .skipChildren
     }
 }
 
