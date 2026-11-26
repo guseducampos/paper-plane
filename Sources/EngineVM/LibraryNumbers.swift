@@ -35,6 +35,38 @@ extension Machine {
             registers.resultRaw[0] = doubleBits(Foundation.sin(registers.double(0)))
         case .cosine:
             registers.resultRaw[0] = doubleBits(Foundation.cos(registers.double(0)))
+        case .tangent:
+            registers.resultRaw[0] = doubleBits(Foundation.tan(registers.double(0)))
+        case .arcSine:
+            registers.resultRaw[0] = doubleBits(Foundation.asin(registers.double(0)))
+        case .arcCosine:
+            registers.resultRaw[0] = doubleBits(Foundation.acos(registers.double(0)))
+        case .arcTangent:
+            registers.resultRaw[0] = doubleBits(Foundation.atan(registers.double(0)))
+        case .hyperbolicSine:
+            registers.resultRaw[0] = doubleBits(Foundation.sinh(registers.double(0)))
+        case .hyperbolicCosine:
+            registers.resultRaw[0] = doubleBits(Foundation.cosh(registers.double(0)))
+        case .hyperbolicTangent:
+            registers.resultRaw[0] = doubleBits(Foundation.tanh(registers.double(0)))
+        case .naturalLogarithm:
+            registers.resultRaw[0] = doubleBits(Foundation.log(registers.double(0)))
+        case .binaryLogarithm:
+            registers.resultRaw[0] = doubleBits(Foundation.log2(registers.double(0)))
+        case .decimalLogarithm:
+            registers.resultRaw[0] = doubleBits(Foundation.log10(registers.double(0)))
+        case .exponential:
+            registers.resultRaw[0] = doubleBits(Foundation.exp(registers.double(0)))
+        case .binaryExponential:
+            registers.resultRaw[0] = doubleBits(Foundation.exp2(registers.double(0)))
+        case .cubeRoot:
+            registers.resultRaw[0] = doubleBits(Foundation.cbrt(registers.double(0)))
+        case .arcTangent2:
+            registers.resultRaw[0] = doubleBits(Foundation.atan2(registers.double(0), registers.double(1)))
+        case .floatingModulo:
+            registers.resultRaw[0] = doubleBits(Foundation.fmod(registers.double(0), registers.double(1)))
+        case .hypotenuse:
+            registers.resultRaw[0] = doubleBits(Foundation.hypot(registers.double(0), registers.double(1)))
         case .isMultiple:
             registers.resultRaw[0] = registers.raw[0].isMultiple(of: registers.raw[1]) ? 1 : 0
         case .isNaN:

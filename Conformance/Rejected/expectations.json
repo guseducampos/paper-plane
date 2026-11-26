@@ -8152,5 +8152,95 @@
     "code": "typeMismatch",
     "line": 12,
     "swiftcAccepts": true
+  },
+  {
+    "file": "min-with-labeled-arguments.swift",
+    "code": "wrongArguments",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "max-of-three-booleans.swift",
+    "code": "typeMismatch",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "min-of-one-argument.swift",
+    "code": "wrongArguments",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "min-of-mixed-types.swift",
+    "code": "typeMismatch",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "math-function-with-a-float.swift",
+    "code": "unsupportedType",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "math-function-with-an-integer.swift",
+    "code": "typeMismatch",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "math-function-without-an-import.swift",
+    "code": "unknownName",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "atan2-with-one-argument.swift",
+    "code": "wrongArguments",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "hypot-with-labels.swift",
+    "code": "wrongArguments",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "rounded-with-an-unknown-rule.swift",
+    "code": "unsupportedMember",
+    "line": 1,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "tan-of-an-integer-literal.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "sin-of-a-negative-integer-literal.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "log-of-integer-literal-arithmetic.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "atan2-of-integer-literals.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "hypot-of-integer-literals.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
   }
 ]

@@ -28,6 +28,22 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case ceil
     case sine
     case cosine
+    case tangent
+    case arcSine
+    case arcCosine
+    case arcTangent
+    case hyperbolicSine
+    case hyperbolicCosine
+    case hyperbolicTangent
+    case naturalLogarithm
+    case binaryLogarithm
+    case decimalLogarithm
+    case exponential
+    case binaryExponential
+    case cubeRoot
+    case arcTangent2
+    case floatingModulo
+    case hypotenuse
     case isMultiple
     case isNaN
     case isFinite
@@ -148,7 +164,10 @@ extension LibraryFunction {
         case .parseInt, .parseDouble, .format, .containsText, .containsCharacters, .localizedCaseInsensitiveContains,
              .localizedStandardContains, .capitalized, .trimming, .replacingOccurrences, .components, .split, .prefix, .suffix,
              .dropFirst, .dropLast, .firstCharacter, .lastCharacter, .repeating, .characters, .joinedCharacters, .rounded,
-             .truncatingRemainder, .power, .squareRoot, .floor, .ceil, .sine, .cosine, .isMultiple, .isNaN, .isFinite,
+             .truncatingRemainder, .power, .squareRoot, .floor, .ceil, .sine, .cosine,
+             .tangent, .arcSine, .arcCosine, .arcTangent, .hyperbolicSine, .hyperbolicCosine, .hyperbolicTangent,
+             .naturalLogarithm, .binaryLogarithm, .decimalLogarithm, .exponential, .binaryExponential, .cubeRoot,
+             .arcTangent2, .floatingModulo, .hypotenuse, .isMultiple, .isNaN, .isFinite,
              .isInfinite, .arrayPrefix, .arraySuffix, .arrayDropFirst, .arrayDropLast, .arrayReversed, .arrayConcat,
              .arrayAppendContents, .arrayRepeating, .makeRange, .rangeCount, .rangeLowerBound, .rangeUpperBound, .checkStride,
              .strideOverflows, .arraySwapAt, .arrayRemoveFirst, .arrayRemoveLast, .rangeArray, .formatInteger, .formatDouble,

@@ -28,6 +28,22 @@ public enum LibraryOperation: UInt16, Sendable, CaseIterable {
     case ceil
     case sine
     case cosine
+    case tangent
+    case arcSine
+    case arcCosine
+    case arcTangent
+    case hyperbolicSine
+    case hyperbolicCosine
+    case hyperbolicTangent
+    case naturalLogarithm
+    case binaryLogarithm
+    case decimalLogarithm
+    case exponential
+    case binaryExponential
+    case cubeRoot
+    case arcTangent2
+    case floatingModulo
+    case hypotenuse
     case isMultiple
     case isNaN
     case isFinite

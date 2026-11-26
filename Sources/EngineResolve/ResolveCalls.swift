@@ -257,6 +257,23 @@ extension Resolver {
         }
     }
 
+    private func extremeCall(_ name: String, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        guard callArguments.items.count >= 2, callArguments.items.allSatisfy({ $0.label == nil }) else {
+            throw failure(.wrongArguments, at: at, item: "\(name) takes two or more unlabeled arguments")
+        }
+        let first = try expression(callArguments.items[0].value)
+        var result = first
+        for argument in callArguments.items.dropFirst() {
+            let next = try expression(argument.value, expected: first.type)
+            guard solver.unify(first.type, next.type) else {
+                throw failure(.typeMismatch, at: at, item: "\(name) arguments must have the same type")
+            }
+            result = Expr(.builtin(name == "min" ? .minimum : .maximum, [result, next]), type: first.type, position: at)
+        }
+        deferredChecks.append(.numericArgument(first.type, item: name, position: at))
+        return result
+    }
+
     private func builtinFunction(_ name: String, _ callArguments: CallArguments, at: Int32) throws -> Expr {
         switch name {
         case "print":
@@ -266,16 +283,7 @@ extension Resolver {
             deferredChecks.append(.numericArgument(value.type, item: name, position: at))
             return Expr(.builtin(.absolute, [value]), type: value.type, position: at)
         case "min", "max":
-            guard callArguments.items.count == 2, callArguments.items.allSatisfy({ $0.label == nil }) else {
-                throw failure(.wrongArguments, at: at, item: "\(name) takes two arguments")
-            }
-            let first = try expression(callArguments.items[0].value)
-            let second = try expression(callArguments.items[1].value, expected: first.type)
-            guard solver.unify(first.type, second.type) else {
-                throw failure(.typeMismatch, at: at, item: "\(name) arguments must have the same type")
-            }
-            deferredChecks.append(.numericArgument(first.type, item: name, position: at))
-            return Expr(.builtin(name == "min" ? .minimum : .maximum, [first, second]), type: first.type, position: at)
+            return try extremeCall(name, callArguments, at: at)
         case "withAnimation" where importsSwiftUI:
             return try withAnimationCall(callArguments, at: at)
         case "withTransaction" where importsSwiftUI:

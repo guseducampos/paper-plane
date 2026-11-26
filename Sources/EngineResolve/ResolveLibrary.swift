@@ -210,15 +210,34 @@ extension Resolver {
 
     func mathFunction(_ name: String, _ callArguments: CallArguments, at: Int32) throws -> Expr? {
         switch name {
-        case "sqrt", "floor", "ceil", "sin", "cos":
+        case "sqrt", "floor", "ceil", "sin", "cos", "round", "trunc", "fabs", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh", "log", "log2", "log10", "exp", "exp2", "cbrt":
             try requireFoundation("function \(name)", at: at)
             guard callArguments.items.count == 1, let argument = callArguments.items.first, argument.label == nil else {
                 throw failure(.wrongArguments, at: at, item: "\(name) takes one unlabeled argument")
             }
-            let value = try coerce(try expression(argument.value, expected: .double), to: .double, syntax: argument.value)
-            let functions: [String: LibraryFunction] = ["sqrt": .squareRoot, "floor": .floor, "ceil": .ceil, "sin": .sine, "cos": .cosine]
-            let function = functions[name] ?? .squareRoot
-            return library(function, [value], .double, at: at)
+            let isAmbiguousForLiterals = unaryMathFunctionsAmbiguousForIntegerLiterals.contains(name)
+            let raw = try expression(argument.value, expected: isAmbiguousForLiterals ? nil : .double)
+            if isAmbiguousForLiterals, solver.isIntegerLiteralVariable(raw.type) {
+                throw ambiguousIntegerLiteral(name, at: at)
+            }
+            let value = try coerce(raw, to: .double, syntax: argument.value)
+            return unaryMathCall(name, value, at: at)
+        case "atan2", "fmod", "hypot":
+            try requireFoundation("function \(name)", at: at)
+            guard callArguments.items.count == 2, callArguments.items.allSatisfy({ $0.label == nil }) else {
+                throw failure(.wrongArguments, at: at, item: "\(name) takes two unlabeled arguments")
+            }
+            let first = try expression(callArguments.items[0].value)
+            let second = try expression(callArguments.items[1].value)
+            if name != "fmod", solver.isIntegerLiteralVariable(first.type), solver.isIntegerLiteralVariable(second.type) {
+                throw ambiguousIntegerLiteral(name, at: at)
+            }
+            let operands = [
+                try coerce(first, to: .double, syntax: callArguments.items[0].value),
+                try coerce(second, to: .double, syntax: callArguments.items[1].value),
+            ]
+            let functions: [String: LibraryFunction] = ["atan2": .arcTangent2, "fmod": .floatingModulo, "hypot": .hypotenuse]
+            return library(functions[name] ?? .hypotenuse, operands, .double, at: at)
         case "pow":
             try requireFoundation("function pow", at: at)
             guard callArguments.items.count == 2, callArguments.items.allSatisfy({ $0.label == nil }) else {
@@ -254,6 +273,24 @@ extension Resolver {
         }
     }
 
+    private func ambiguousIntegerLiteral(_ name: String, at: Int32) -> ResolveAbort {
+        failure(
+            .ambiguous,
+            at: at,
+            item: "\(name) of integer literals, which Swift finds ambiguous between its Float, Double and CGFloat overloads",
+            alternative: "write a literal as a Double, as in 1.0, or pass a Double value"
+        )
+    }
+
+    private func unaryMathCall(_ name: String, _ value: Expr, at: Int32) -> Expr {
+        switch name {
+        case "round": return library(.rounded, [value, integerConstant(0, at: at)], .double, at: at)
+        case "trunc": return library(.rounded, [value, integerConstant(4, at: at)], .double, at: at)
+        case "fabs": return Expr(.builtin(.absolute, [value]), type: .double, position: at)
+        default: return library(unaryMathFunctions[name] ?? .squareRoot, [value], .double, at: at)
+        }
+    }
+
     private func swapCall(_ callArguments: CallArguments, at: Int32) throws -> Expr {
         guard callArguments.items.count == 2, callArguments.items.allSatisfy({ $0.label == nil }),
               let first = callArguments.items[0].value.as(InOutExprSyntax.self),
@@ -284,3 +321,14 @@ extension Resolver {
         return Expr(.viewStatements(statements, result: done), type: .void, position: at)
     }
 }
+
+private let unaryMathFunctions: [String: LibraryFunction] = [
+    "sqrt": .squareRoot, "floor": .floor, "ceil": .ceil, "sin": .sine, "cos": .cosine, "tan": .tangent, "asin": .arcSine,
+    "acos": .arcCosine, "atan": .arcTangent, "sinh": .hyperbolicSine, "cosh": .hyperbolicCosine, "tanh": .hyperbolicTangent,
+    "log": .naturalLogarithm, "log2": .binaryLogarithm, "log10": .decimalLogarithm, "exp": .exponential,
+    "exp2": .binaryExponential, "cbrt": .cubeRoot,
+]
+
+private let unaryMathFunctionsAmbiguousForIntegerLiterals: Set<String> = [
+    "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh", "log", "log2", "log10", "exp", "exp2", "cbrt",
+]
