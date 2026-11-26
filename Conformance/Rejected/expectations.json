@@ -8242,5 +8242,29 @@
     "code": "ambiguous",
     "line": 3,
     "swiftcAccepts": false
+  },
+  {
+    "file": "sin-of-an-implicit-member.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "hypot-of-implicit-members.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "min-with-more-arguments-than-the-limit.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "round-of-an-implicit-pi.swift",
+    "code": "unknownName",
+    "line": 3,
+    "swiftcAccepts": true
   }
 ]

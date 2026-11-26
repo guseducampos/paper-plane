@@ -4089,3 +4089,33 @@ private func linkProgram(label inner: String) -> String {
     }
     #expect(elapsed < .seconds(20), "\(index) references took \(elapsed)")
 }
+
+private func extremeCallSource(_ name: String, arguments: Int) -> String {
+    "print(\(name)(" + String(repeating: "1, ", count: arguments - 1) + "1))"
+}
+
+@Test(arguments: ["min", "max"])
+func aHugeArgumentListOfMinOrMaxIsRejectedWithATypedDiagnostic(name: String) {
+    let source = extremeCallSource(name, arguments: 200_000)
+    guard case .rejected(let checked) = compileProgram(source: source, platform: .macOS) else {
+        Issue.record("expected the check to reject \(name) with 200000 arguments")
+        return
+    }
+    #expect(checked.first?.code == .unsupportedSyntax)
+    #expect(checked.first?.line == 1)
+    guard case .rejected(let ran) = runProgram(source: source).outcome else {
+        Issue.record("expected the run to reject \(name) with 200000 arguments")
+        return
+    }
+    #expect(ran.first?.code == .unsupportedSyntax)
+}
+
+@Test(arguments: ["min", "max"])
+func minOrMaxAtTheArgumentLimitStillRuns(name: String) {
+    let result = runProgram(source: extremeCallSource(name, arguments: 128))
+    guard case .completed = result.outcome else {
+        Issue.record("expected \(name) with 128 arguments to run, got \(result.outcome)")
+        return
+    }
+    #expect(result.output == "1\n")
+}

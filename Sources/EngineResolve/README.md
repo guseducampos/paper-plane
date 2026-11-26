@@ -257,7 +257,7 @@ flowchart LR
 
 ## Limits
 
-Expression depth 128, view expression depth 128, type depth 32, and 1024 elements in an operator sequence.
+Expression depth 128, view expression depth 128, type depth 32, 1024 elements in an operator sequence, and 128 arguments in a call of `min` or `max`, because each argument adds a level to the expression the compiler and its deallocation walk.
 
 ### Errors
 

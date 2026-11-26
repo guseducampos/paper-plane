@@ -2,6 +2,7 @@ import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
 
+private let maximumExtremeArguments = 128
 private let enumeratedSequenceMethods: Set<String> = ["map", "filter", "compactMap", "forEach", "reduce", "contains", "allSatisfy", "first", "min", "max", "sorted"]
 
 struct CallArgument {
@@ -260,6 +261,14 @@ extension Resolver {
     private func extremeCall(_ name: String, _ callArguments: CallArguments, at: Int32) throws -> Expr {
         guard callArguments.items.count >= 2, callArguments.items.allSatisfy({ $0.label == nil }) else {
             throw failure(.wrongArguments, at: at, item: "\(name) takes two or more unlabeled arguments")
+        }
+        guard callArguments.items.count <= maximumExtremeArguments else {
+            throw failure(
+                .unsupportedSyntax,
+                at: at,
+                item: "\(name) with \(callArguments.items.count) arguments, more than the limit of \(maximumExtremeArguments)",
+                alternative: "call \(name) on an array, as in [a, b, c].\(name)()"
+            )
         }
         let first = try expression(callArguments.items[0].value)
         var result = first

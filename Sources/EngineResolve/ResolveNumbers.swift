@@ -2,9 +2,11 @@ import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
 
-private let roundingRules: [String: Int] = [
-    "toNearestOrAwayFromZero": 0, "toNearestOrEven": 1, "up": 2, "down": 3, "towardZero": 4, "awayFromZero": 5,
-]
+enum RoundingRule: Int, CaseIterable {
+    case toNearestOrAwayFromZero, toNearestOrEven, up, down, towardZero, awayFromZero
+}
+
+private let roundingRules: [String: Int] = Dictionary(uniqueKeysWithValues: RoundingRule.allCases.map { ("\($0)", $0.rawValue) })
 private let maximumFractionLength = 15
 private let supportedStyles = "use .number, .number.notation(.compactName), .percent or .currency(code:), optionally with .precision(.fractionLength(...))"
 

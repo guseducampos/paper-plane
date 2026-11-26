@@ -24,3 +24,7 @@ let computed = [1.0, 2.0, 3.0].map { log($0) + exp($0) }
 print(computed)
 func hypotenuse(_ a: Double, _ b: Double) -> Double { sqrt(a * a + b * b) }
 print(hypotenuse(3, 4), cbrt(hypotenuse(3, 4) * 5.0))
+print(trunc(-1), fabs(-1), trunc(7), fabs(3))
+print(round(Double.pi), sqrt(Double.pi), floor(Double.pi), ceil(Double.pi), fabs(Double.pi), trunc(Double.pi), fmod(Double.pi, 2), pow(Double.pi, 2.0))
+let fromContext: Double = sin(1.0) + cos(Double.pi)
+print(fromContext)
