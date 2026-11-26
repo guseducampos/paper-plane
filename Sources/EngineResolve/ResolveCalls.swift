@@ -273,6 +273,12 @@ extension Resolver {
             )
         }
         let first = try expression(callArguments.items[0].value)
+        if isDeclaredComparable(first.type) {
+            let rest = try callArguments.items.dropFirst().map { argument in
+                try coerce(try expression(argument.value, expected: first.type), to: first.type, syntax: argument.value)
+            }
+            return try orderingExtremeCall(name, [first] + rest, type: first.type, at: at)
+        }
         var result = first
         for argument in callArguments.items.dropFirst() {
             let next = try expression(argument.value, expected: first.type)

@@ -18,6 +18,7 @@ extension Resolver {
         shareClassStorage()
         rejectInfiniteLayouts()
         declareFunctionSignatures(declarations)
+        prepareOrderings()
         topLevelVariableNames = variableNames(in: tree)
         resolveStaticInitializers()
         resolveParameterDefaults()
@@ -77,6 +78,9 @@ extension Resolver {
             }
             reportUnsupportedConformances(conformances, at: position(of: node))
             rejectDuplicateType(registeredName, in: outer, at: position(of: node))
+            if conformances.comparable, !checksGenerics || node.genericParameterClause != nil {
+                report(.unsupportedSyntax, at: position(of: node), item: "Comparable on a generic type", alternative: "declare a Comparable struct for each type it holds, or sort with sorted(by:) and a closure")
+            }
             let structure = StructDecl(name: qualifiedTypeName(simpleName, in: outer))
             if let erasedParameters {
                 erasedViewParameters[ObjectIdentifier(structure)] = erasedParameters
@@ -876,11 +880,11 @@ extension Resolver {
         guard case .binaryOperator(let name) = node.name.tokenKind else { return }
         if owner == nil {
             report(.unsupportedSyntax, at: position(of: node.name), item: "operator \(name) declared at the top level", alternative: "declare it as a static func inside the type it compares")
-        } else if !isStatic || (name != "==" && name != "!=") {
-            report(.unsupportedSyntax, at: position(of: node.name), item: "operator \(name) declared in a type", alternative: "declare static func == or !=, or a method with a name")
+        } else if !isStatic || (name != "==" && name != "!=" && !(name == "<" && owner.map(isDeclaredComparable) == true)) {
+            report(.unsupportedSyntax, at: position(of: node.name), item: "operator \(name) declared in a type", alternative: "declare static func == or !=, static func < in a Comparable type, or a method with a name")
         } else if node.modifiers.contains(where: { $0.name.tokenKind == .keyword(.private) || $0.name.tokenKind == .keyword(.fileprivate) }) {
             report(.unsupportedSyntax, at: position(of: node.name), item: "private operator \(name)", alternative: "remove private, so the operator is used wherever the type is compared")
-        } else if case .enumeration(let enumeration)? = owner, enumeration.cases.allSatisfy(\.payload.isEmpty) {
+        } else if name != "<", case .enumeration(let enumeration)? = owner, enumeration.cases.allSatisfy(\.payload.isEmpty) {
             report(.unsupportedSyntax, at: position(of: node.name), item: "operator \(name) declared in an enum without payloads", alternative: "remove it, since the cases already compare, or use a method with a name")
         }
     }

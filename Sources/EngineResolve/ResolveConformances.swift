@@ -9,6 +9,7 @@ struct DeclaredConformances {
     var identifiable = false
     var equatable = false
     var hashable = false
+    var comparable = false
     var caseIterable = false
     var error = false
     var localizedError = false
@@ -36,7 +37,7 @@ struct DeclaredConformances {
     }
 
     var equatablePosition: Int32? {
-        hashable ? position(of: "Hashable") : position(of: "Equatable")
+        hashable ? position(of: "Hashable") : position(of: "Equatable") ?? position(of: "Comparable")
     }
 }
 
@@ -120,6 +121,7 @@ extension Resolver {
             case "Identifiable": found.identifiable = true
             case "Equatable": found.equatable = true
             case "Hashable": found.hashable = true
+            case "Comparable": found.comparable = true
             case "CaseIterable" where isEnum: found.caseIterable = true
             case "Error": found.error = true
             case "LocalizedError" where importsSwiftUI:
@@ -186,7 +188,7 @@ extension Resolver {
         if names.contains(where: { ["Codable", "Decodable", "Encodable"].contains($0) }) {
             return networkingAlternative
         }
-        return "use View, ViewModifier, LabelStyle, ButtonStyle, Identifiable, Equatable, Hashable, CaseIterable, Error, LocalizedError, or a String or Int raw type"
+        return "use View, ViewModifier, LabelStyle, ButtonStyle, Identifiable, Equatable, Hashable, Comparable, CaseIterable, Error, LocalizedError, or a String or Int raw type"
     }
 
     func registerEnumConformances(_ conformances: DeclaredConformances, of enumeration: EnumDecl, modifiers: DeclModifierListSyntax, at position: Int32) {
@@ -212,8 +214,11 @@ extension Resolver {
             identifiableEnums[identifier] = conformances.position(of: "Identifiable") ?? position
             identifiableAccess[identifier] = topLevelAccessRank(modifiers)
         }
-        if conformances.equatable || conformances.hashable {
+        if conformances.equatable || conformances.hashable || conformances.comparable {
             equatableDeclarations[identifier] = EquatableDeclaration(position: conformances.equatablePosition ?? position, requiresHashable: conformances.hashable)
+        }
+        if conformances.comparable {
+            comparableDeclarations[identifier] = conformances.position(of: "Comparable") ?? position
         }
     }
 
@@ -230,8 +235,11 @@ extension Resolver {
         if conformances.decodable {
             registerDecodableStruct(structure, at: conformances.decodablePosition ?? position)
         }
-        if conformances.equatable || conformances.hashable {
+        if conformances.equatable || conformances.hashable || conformances.comparable {
             equatableDeclarations[ObjectIdentifier(structure)] = EquatableDeclaration(position: conformances.equatablePosition ?? position, requiresHashable: conformances.hashable)
+        }
+        if conformances.comparable {
+            comparableDeclarations[ObjectIdentifier(structure)] = conformances.position(of: "Comparable") ?? position
         }
     }
 

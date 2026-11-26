@@ -144,6 +144,8 @@ final class Resolver {
     var declaredTypeNames: Set<String> = []
     var extensionConformances: [String: [ExtensionConformance]] = [:]
     var libraryExtensionMembers: [TypeRef: NominalMembers] = [:]
+    var comparableDeclarations: [ObjectIdentifier: Int32] = [:]
+    var orderingExtremes: [ObjectIdentifier: (minimum: FunctionDecl, maximum: FunctionDecl)] = [:]
     var mergedExtensionConformances: Set<SyntaxIdentifier> = []
     var genericDeclarations: [String: DeclSyntax] = [:]
     var specializationsByKey: [String: TypeRef] = [:]
@@ -693,6 +695,7 @@ final class Resolver {
         case .comparable(let type, let name, let position):
             let resolved = solver.shallow(type)
             let isValid = resolved == .int || resolved == .double || resolved == .string || resolved == .substring || resolved == .character || resolved == .date
+                || isDeclaredComparable(resolved)
             if resolved == .uuid {
                 report(.unsupportedMember, at: position, item: "'\(name)' on UUID", alternative: "compare uuidString values, which order the same way")
             } else if !isValid && !solver.isPoisoned(type) {

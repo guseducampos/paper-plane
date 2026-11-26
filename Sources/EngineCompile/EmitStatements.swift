@@ -626,7 +626,7 @@ extension FunctionEmitter {
     }
 
     @inline(never)
-    private func emitEqualityCall(_ function: FunctionDecl?, type: TypeRef, left: Slots, right: Slots, into result: Int) {
+    func emitEqualityCall(_ function: FunctionDecl?, type: TypeRef, left: Slots, right: Slots, into result: Int) {
         guard let function else {
             module.report(.unsupportedType, at: currentPosition, item: "comparing \(module.typeName(of: type)) values, which the resolver did not prepare")
             emitWide(.loadInt, result, 0)

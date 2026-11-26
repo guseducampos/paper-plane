@@ -72,11 +72,36 @@ public final class StructField {
     }
 }
 
+public struct OrderingFunctions {
+    public let less: FunctionDecl
+    public let greater: FunctionDecl
+    public let lessOrEqual: FunctionDecl
+    public let greaterOrEqual: FunctionDecl
+
+    public init(less: FunctionDecl, greater: FunctionDecl, lessOrEqual: FunctionDecl, greaterOrEqual: FunctionDecl) {
+        self.less = less
+        self.greater = greater
+        self.lessOrEqual = lessOrEqual
+        self.greaterOrEqual = greaterOrEqual
+    }
+
+    public func function(for comparison: ComparisonOperator) -> FunctionDecl? {
+        switch comparison {
+        case .less: less
+        case .greater: greater
+        case .lessOrEqual: lessOrEqual
+        case .greaterOrEqual: greaterOrEqual
+        case .equal, .notEqual: nil
+        }
+    }
+}
+
 public final class StructDecl: Hashable {
     public let name: String
     public var printedName: String?
     public var fields: [StructField] = []
     public var equality: FunctionDecl?
+    public var ordering: OrderingFunctions?
     public var classStorage: StructDecl?
     public var isObjectStorage = false
     public var isObservable = false
@@ -127,6 +152,7 @@ public final class EnumDecl: Hashable {
     public var printedName: String?
     public var cases: [EnumCaseDecl] = []
     public var equality: FunctionDecl?
+    public var ordering: OrderingFunctions?
     public var isExistentialError = false
 
     public init(name: String) {

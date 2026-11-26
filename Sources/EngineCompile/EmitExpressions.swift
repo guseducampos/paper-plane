@@ -706,6 +706,10 @@ extension FunctionEmitter {
     private func emitComparison(_ name: ComparisonOperator, _ left: Expr, _ right: Expr, into target: Int) {
         let lhs = stableOperand(left, before: [right])
         let rhs = operand(right)
+        if name != .equal, name != .notEqual, let ordering = orderingOperands(of: left.type) {
+            emitOrderingCall(ordering, name, type: left.type, left: lhs, right: rhs, into: target)
+            return
+        }
         switch resolved(left.type) {
         case .optional, .uuid, .structure, .array, .sequence(.dictionary, _), .swiftUIValue:
             let matched = allocate(.rawSlot).raw
@@ -726,6 +730,24 @@ extension FunctionEmitter {
         default:
             emitNumericComparison(name, lhs.raw, rhs.raw, into: target, equal: .eqInt, notEqual: .neInt, less: .ltInt, lessOrEqual: .leInt)
         }
+    }
+
+    private func orderingOperands(of type: TypeRef) -> OrderingFunctions?? {
+        switch resolved(type) {
+        case .structure(let declaration): .some(declaration.ordering)
+        case .enumeration(let declaration) where declaration.hasPayloads || declaration.ordering != nil: .some(declaration.ordering)
+        default: nil
+        }
+    }
+
+    @inline(never)
+    private func emitOrderingCall(_ ordering: OrderingFunctions?, _ name: ComparisonOperator, type: TypeRef, left: Slots, right: Slots, into target: Int) {
+        guard let function = ordering?.function(for: name) else {
+            module.report(.unsupportedType, at: currentPosition, item: "ordering \(module.typeName(of: type)) values, which the resolver did not prepare")
+            emitWide(.loadInt, target, 0)
+            return
+        }
+        emitEqualityCall(function, type: type, left: left, right: right, into: target)
     }
 
     private func emitNumericComparison(
