@@ -117,7 +117,16 @@ If the test passes, dismiss the finding, and keep the test when it covers someth
 
 Fix confirmed findings in new commits, and rerun the checks from step 4 that apply.
 
-Start another review, with a new reviewer, after every batch of fixes, because fixes can add bugs. Give it the full task diff again, from the same base, so fixes are judged with the code around them, and list the fixes as claims alongside the task's claims. Stop when a review leads to no fixes, or after three reviews in a task, and report what is still open, including any fixes no review has read.
+A low-severity finding never gets a build, a test run or a fix pass of its own. Settle it together with the next finding that does need one, or list it in `Docs/Pending.md`. A finding that the engine crashes, hangs, gives a wrong answer or accepts what `swiftc` rejects is never low, whatever the reviewer called it.
+
+Whether to review again depends on what the fixes touched, because each review costs a build and a full test run on top of the reviewer's time:
+
+| The fixes changed | Next |
+|---|---|
+| Resolver, compiler, VM, bridge or generator code | Another review, with a new reviewer. A third only if the second confirmed a bug. |
+| Only tests, conformance programs, docs or names | No further review. Report the fixes as unreviewed. |
+
+Give each later reviewer the full task diff again, from the same base, so fixes are judged with the code around them, and list the fixes as claims alongside the task's claims. Never run more than three reviews in a task. Report what is still open, including any fixes no review has read.
 
 ## 9. Learn
 
