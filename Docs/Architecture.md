@@ -42,8 +42,9 @@ flowchart TD
     resolve --> parse
     resolve --> ir["EngineIR"]
     resolve --> diagnostics
+    resolve --> bytecode["EngineBytecode"]
     compile --> ir
-    compile --> bytecode["EngineBytecode"]
+    compile --> bytecode
     compile --> diagnostics
     vm --> bytecode
     parse --> diagnostics
