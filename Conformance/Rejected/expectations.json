@@ -3858,12 +3858,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "split-max-splits.swift",
-    "code": "unsupportedMember",
-    "line": 1,
-    "swiftcAccepts": true
-  },
-  {
     "file": "split-variable-separator.swift",
     "code": "unsupportedSyntax",
     "line": 2,

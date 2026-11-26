@@ -28,7 +28,7 @@ for character in "azAZ09" {
 print(total)
 let letter: Character = "q"
 let base: Character = "a"
-print(Int(letter.asciiValue!) - Int(base.asciiValue!), letter.isLetter && letter.isLowercase)
+print(Int(letter.asciiValue!) - Int(base.asciiValue!), letter.isLetter && letter.isLowercase, Double(letter.asciiValue!), Double("é".first!.asciiValue ?? 255))
 let shifted = "abc".map { character -> String in
     let value = Int(character.asciiValue ?? 0)
     return String(value + 1)

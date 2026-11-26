@@ -23,3 +23,10 @@ for character in sentence.dropFirst(2).prefix(5) {
 }
 print(Array(head), head.map { $0.isLetter }, head.filter { $0 != "👍🏽" }, head.contains("👍🏽"))
 print(head.first ?? "-", head.last ?? "-", head.dropFirst().first ?? "-", head.prefix(while: { $0 != "👍🏽" }))
+var seen: Set<Substring> = Set(words)
+seen.insert("wörld")
+var lengths: [Substring: Int] = [:]
+for word in words {
+    lengths[word] = word.count
+}
+print(seen.count, seen.contains("🇧🇷"), lengths["wörld"] ?? 0, lengths.keys.sorted())

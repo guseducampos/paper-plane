@@ -30,6 +30,11 @@ struct ContentView: View {
                 Text("\(entry.id) × \(entry.count)")
             }
             Text("marked").id(mark)
+            HStack {
+                ForEach("one two three".split(separator: " "), id: \.self) { part in
+                    Text(part)
+                }
+            }
         }
         .padding()
     }

@@ -13,7 +13,7 @@ The contract between the compiler and the VM. It defines what a compiled program
 - `ValueDescriptor`: how to print a value, used by `print` and string interpolation. A struct prints its name and fields, an enum its case name and payload, and `anyOf` the value inside `any Error`, each with the strides and offsets of its parts.
 - `TrapReason`: every way a running program can stop abnormally.
 - `BindingOperation`: what a `binding` instruction does, named by its `extended` word: make a projection or a constant, read, take or store a value, or mark a root as being modified.
-- `LibraryOperation`: what a `library` instruction does, named by its `extended` word, with the small code tables its arguments use: `TrimmedCharacters`, `NumberFormatKind`, `FractionPrecision` and `RoundingRuleCode`. Its cases match `LibraryFunction` in `EngineIR` one for one, by name and raw value; the compiler refuses a mismatch.
+- `LibraryOperation`: what a `library` instruction does, named by its `extended` word, with the small code tables its arguments use: `CharacterProperty` and `CharacterNumber`, named after the `Character` members they run, `TrimmedCharacters`, `NumberFormatKind`, `FractionPrecision` and `RoundingRuleCode`. Its cases match `LibraryFunction` in `EngineIR` one for one, by name and raw value; the compiler refuses a mismatch.
 - `UUIDOperation`: what a `uuid` instruction does, named by its `extended` word: make a random version 4 `UUID`, format one as its uppercase string, or parse a string into an optional one.
 
 ## How it works
