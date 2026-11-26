@@ -422,6 +422,9 @@ extension Resolver {
         if currentFunction.name == "init", currentFunction.selfVariable != nil, node.expression == nil {
             return .returnValue(nil, position: at)
         }
+        if let value = node.expression, let view = try plainViewReturnValue(value) {
+            return .returnValue(view, position: at)
+        }
         guard let value = node.expression else {
             if !solver.unify(result, .void) {
                 throw failure(.typeMismatch, at: at, item: "return with no value in function returning \(solver.describe(result))")

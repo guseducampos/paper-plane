@@ -852,7 +852,7 @@ extension Resolver {
             withFunctionSubstitutions(substitutions) {
                 if returnsView {
                     viewHelpers.append(function)
-                    resolveViewBody(of: function, statementsOf: body.statements, scope: functionScope, isBuilder: isBuilder)
+                    resolveViewBody(of: function, statementsOf: body.statements, scope: functionScope, isBuilder: isBuilder || isBuilderRequirement(node, owner: owner))
                 } else {
                     resolveBody(of: function, statementsOf: body.statements, scope: functionScope)
                 }

@@ -5,20 +5,17 @@ import SwiftSyntax
 
 extension Resolver {
     func resolveViewBody(of function: FunctionDecl, statementsOf syntax: CodeBlockItemListSyntax, scope functionScope: Scope, isBuilder: Bool) {
+        viewBodyFunctions.insert(ObjectIdentifier(function))
         withFunctionContext(function, scope: functionScope) {
+            if hasTopLevelReturn(syntax) {
+                function.body = plainViewBody(syntax, of: function)
+                return
+            }
             let start = solver.variableCount
             let diagnosticCount = diagnostics.count
             defer { finishStatement(typeVariablesFrom: start) }
             do {
-                if isBuilder, hasBuilderDeclarations(syntax) {
-                    function.body = [.returnValue(try rootWithDeclarations(syntax, name: function.name, at: function.position), position: function.position)]
-                    return
-                }
-                let views = isBuilder ? try viewBuilderChildren(syntax) : [try singleViewExpression(syntax, at: function.position)]
-                guard views.count == 1, let root = views.first else {
-                    let at = syntax.dropFirst().first.map { position(of: $0) } ?? function.position
-                    throw failure(.unsupportedSyntax, at: at, item: "\(function.name) must contain exactly one view", alternative: "wrap the views in a VStack")
-                }
+                let root = isBuilder ? try builderRoot(syntax, of: function) : try singleViewExpression(syntax, at: function.position)
                 function.body = [.returnValue(root, position: function.position)]
             } catch {
                 noteAbort(since: diagnosticCount, at: function.position)
@@ -32,18 +29,38 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: at, item: "empty view helper", alternative: "return one view")
         }
         guard syntax.count == 1 else {
-            throw failure(.unsupportedSyntax, at: position(of: item), item: "view helper with several statements", alternative: "mark it @ViewBuilder or return one view")
+            throw failure(.unsupportedSyntax, at: position(of: item), item: "view helper with several statements and no return", alternative: "mark it @ViewBuilder, or end it with return of one view")
         }
         var expression: ExprSyntax?
         if case .expr(let value) = item.item {
             expression = value
-        } else if case .stmt(let statement) = item.item, let returned = statement.as(ReturnStmtSyntax.self)?.expression {
-            expression = returned
+        } else if case .stmt(let statement) = item.item {
+            expression = statement.as(ExpressionStmtSyntax.self)?.expression
         }
-        guard let expression, !expression.is(IfExprSyntax.self), !expression.is(SwitchExprSyntax.self) else {
+        guard let expression else {
             throw failure(.unsupportedSyntax, at: position(of: item), item: "view helper that is not a single view expression", alternative: "mark it @ViewBuilder")
         }
-        return try viewExpression(expression).expression
+        return try singleViewValue(expression)
+    }
+
+    private func builderRoot(_ syntax: CodeBlockItemListSyntax, of function: FunctionDecl) throws -> Expr {
+        let roots = syntax.filter { !isBuilderDeclaration($0) }.count
+        guard roots > 0 else {
+            throw failure(.unsupportedSyntax, at: function.position, item: "\(function.name) without a view", alternative: "add a view, or EmptyView()")
+        }
+        if roots == 1, hasBuilderDeclarations(syntax) {
+            return try rootWithDeclarations(syntax, name: function.name, at: function.position)
+        }
+        let views = try viewBuilderChildren(syntax)
+        if roots == 1, views.count == 1, let root = views.first {
+            return root
+        }
+        return groupedChildren(views, at: function.position)
+    }
+
+    private func isBuilderDeclaration(_ item: CodeBlockItemSyntax) -> Bool {
+        if case .decl(let declaration) = item.item { return declaration.is(VariableDeclSyntax.self) }
+        return false
     }
 
     func viewHelperCall(_ syntax: ExprSyntax) throws -> Expr? {
@@ -128,9 +145,6 @@ extension Resolver {
 
     private func builderDeclaration(_ item: CodeBlockItemSyntax, into statements: inout [Stmt]) throws -> Bool {
         guard case .decl(let declaration) = item.item, let node = declaration.as(VariableDeclSyntax.self) else { return false }
-        guard node.bindingSpecifier.tokenKind == .keyword(.let) || isBindableAttribute(node.attributes) else {
-            throw failure(.unsupportedSyntax, at: position(of: node), item: "var in a view builder", alternative: "use let")
-        }
         var outerChecks = deferredChecks
         deferredChecks = []
         defer {

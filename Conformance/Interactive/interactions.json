@@ -1642,5 +1642,42 @@
       0,
       1
     ]
+  },
+  {
+    "file": "ternary-of-one-child-view-keeps-its-state.swift",
+    "steps": [
+      1,
+      1,
+      2,
+      3,
+      0,
+      1,
+      2,
+      3,
+      0,
+      1
+    ]
+  },
+  {
+    "file": "several-root-views-keep-their-state.swift",
+    "steps": [
+      2,
+      0,
+      2,
+      4,
+      0,
+      3,
+      1
+    ]
+  },
+  {
+    "file": "body-ending-in-a-return-keeps-child-state.swift",
+    "steps": [
+      1,
+      1,
+      0,
+      1,
+      0
+    ]
   }
 ]

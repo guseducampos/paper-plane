@@ -240,6 +240,9 @@ final class Resolver {
     var isBuildingView = false
     var closureSyntaxes: JournaledDictionary<ObjectIdentifier, ClosureExprSyntax> = [:]
     var nextViewSite = 0
+    var plainViewFunction: FunctionDecl?
+    var viewBodyFunctions: Set<ObjectIdentifier> = []
+    var reportedViewLocalCaptures: Set<ObjectIdentifier> = []
     var rootSetup: FunctionDecl?
     var viewStructs: [ObjectIdentifier: Int32] = [:]
     var identifiableStructs: [ObjectIdentifier: Int32] = [:]
@@ -571,6 +574,7 @@ final class Resolver {
         variable.isCaptured = true
         if variable.isMutable {
             variable.isBoxed = true
+            rejectMutableViewLocalCapture(variable)
         }
         var function: FunctionDecl? = currentFunction
         while let current = function, current !== variable.owner {

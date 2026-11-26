@@ -33,6 +33,12 @@ extension Resolver {
             let color = try expression(syntax)
             return (Expr(.view(api: colorViewAPI, arguments: [color]), type: .view, position: at), "Color")
         }
+        if let inner = parenthesizedView(syntax) {
+            return try viewExpression(inner)
+        }
+        if let folded = try viewTernaryFold(syntax) {
+            return (try viewTernary(folded, at: at), nil)
+        }
         if isViewHelperReference(syntax), let helper = try viewHelperCall(syntax) {
             if isInsideButton, let function = helperFunction(of: helper) {
                 helpersInsideButtons.append((function, at))
@@ -821,7 +827,7 @@ private let colorViewAPI = -9
 
 private let staticShapeNames = Set(swiftUIEntries.filter { $0.isStaticMember && swiftUIShapeTypes[$0.owner] != nil }.map(\.name))
 
-private let childViewTypePrefix = "struct:"
+let childViewTypePrefix = "struct:"
 
 private let pendingViewAlternatives: [String: String] = [
     "MultiDatePicker": dateAlternative,
