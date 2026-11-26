@@ -173,7 +173,25 @@ extension Stmt {
 
 extension Stmt {
     func assigns(where isTarget: (Expr) -> Bool) -> Bool {
-        if case .assign(let target, _, _) = self { return isTarget(target) }
-        return false
+        switch self {
+        case .assign(let target, _, _), .compoundAssign(_, let target, _, _), .delegateInitialization(let target, _, _):
+            return isTarget(target)
+        case .optionalChained(let base, let binding, let body):
+            if isTarget(base), body.contains(where: { $0.assigns(where: { $0.rootVariable === binding }) }) { return true }
+            return body.contains { $0.assigns(where: isTarget) }
+        case .ifElse(_, let then, let otherwise):
+            return (then + otherwise).contains { $0.assigns(where: isTarget) }
+        case .guardElse(_, let body), .whileLoop(_, let body, _), .repeatWhile(let body, _, _), .forRange(_, _, _, _, let body, _, _),
+             .forArray(_, _, let body, _), .block(let body):
+            return body.contains { $0.assigns(where: isTarget) }
+        case .switchOver(_, let cases, _):
+            return cases.contains { $0.body.contains { $0.assigns(where: isTarget) } }
+        case .doCatch(let body, let dispatch):
+            return (body + dispatch).contains { $0.assigns(where: isTarget) }
+        case .throwError(let store):
+            return store.assigns(where: isTarget)
+        case .expression, .declare, .breakTo, .continueTo, .returnValue, .localFunction:
+            return false
+        }
     }
 }

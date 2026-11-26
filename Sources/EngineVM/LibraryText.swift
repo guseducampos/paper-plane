@@ -106,11 +106,12 @@ extension Machine {
         let separator = registers.string(1)
         let maxSplits = registers.raw[0]
         let omitsEmpty = registers.raw[1] != 0
-        guard maxSplits >= 0 else { return .negativeSplits }
         guard let first = separator.first else { return .invalidRange }
+        let isCharacterSeparator = separator.count == 1
+        guard maxSplits >= 0 || !isCharacterSeparator else { return .negativeSplits }
         chargeWork(bytes: text.utf8.count * separator.utf8.count)
         guard (text.utf8.count + 1) * 64 <= remainingBytes() else { return .memoryLimitExceeded }
-        let parts = separator.count == 1
+        let parts = isCharacterSeparator
             ? text.split(separator: first, maxSplits: maxSplits, omittingEmptySubsequences: omitsEmpty)
             : text.split(separator: separator, maxSplits: maxSplits, omittingEmptySubsequences: omitsEmpty)
         storeStringArray(parts.map(String.init), into: registers.resultRefs)

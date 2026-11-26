@@ -26,3 +26,5 @@ let fields = "name=Ada;role=Engineer".split(separator: ";").map { $0.split(separ
 for field in fields {
     print(field.first ?? "-", field.last ?? "-")
 }
+print("--a----b--".split(separator: "--", maxSplits: 0), "--a----b--".split(separator: "--", maxSplits: 0, omittingEmptySubsequences: false))
+print("--a----b--".split(separator: "--", omittingEmptySubsequences: false), "--a----b--".split(separator: "--", maxSplits: 2, omittingEmptySubsequences: false), "----".split(separator: "--"))

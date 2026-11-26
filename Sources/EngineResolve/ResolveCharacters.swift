@@ -90,9 +90,7 @@ extension Resolver {
         let parts = Array(sequence.elements)
         guard let member = asciiValueMember(in: parts[0]), parts[1].as(BinaryOperatorExprSyntax.self)?.operator.text == "??",
               let literal = parts[2].as(IntegerLiteralExprSyntax.self) else { return nil }
-        guard let value = integerLiteralMagnitude(literal.literal.text), value <= largestUInt8 else {
-            throw failure(.typeMismatch, at: position(of: literal), item: "integer literal \(literal.literal.text) overflows UInt8, the type of asciiValue")
-        }
+        guard let value = integerLiteralMagnitude(literal.literal.text), value <= largestUInt8 else { return nil }
         return member
     }
 

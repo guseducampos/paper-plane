@@ -1,6 +1,7 @@
 import EngineCompile
 import EngineDiagnostics
 import EngineIR
+import EngineVM
 import Testing
 
 private func programPassing(_ argumentType: TypeRef, literal: ExprKind, to parameterType: TypeRef) -> ResolvedProgram {
@@ -104,4 +105,43 @@ private func refusedOnce(_ program: ResolvedProgram) {
     let holder = Variable(name: "make", isMutable: false, type: retyped.type, owner: main)
     main.body = [.declare(holder, retyped)]
     refusedOnce(ResolvedProgram(main: main, functions: [main, closure], typeBindings: [], rootView: nil, actionInvoker: nil, rootSetup: nil, buttonAPIs: []))
+}
+
+@Test func theCompilerRefusesACompoundAssignmentToATypeWithoutArithmetic() {
+    let main = FunctionDecl(name: "main", position: 0)
+    let flag = Variable(name: "flag", isMutable: true, type: .bool, owner: main)
+    main.body = [
+        .declare(flag, Expr(.boolLiteral(true), type: .bool, position: 0)),
+        .compoundAssign(.add, target: Expr(.variable(flag), type: .bool, position: 0), value: Expr(.boolLiteral(false), type: .bool, position: 0), position: 0),
+    ]
+    refusedOnce(ResolvedProgram(main: main, functions: [main], typeBindings: [], rootView: nil, actionInvoker: nil, rootSetup: nil, buttonAPIs: []))
+}
+
+@Test func theCompilerRefusesAViewArgumentOfATypeWithoutAKind() {
+    let main = FunctionDecl(name: "main", position: 0)
+    let root = FunctionDecl(name: "rootView", position: 0)
+    root.result = .view
+    let argument = Expr(.integerLiteral(1, 1), type: .optional(.int), position: 0)
+    root.body = [.returnValue(Expr(.view(api: 0, arguments: [argument]), type: .view, position: 0), position: 0)]
+    refusedOnce(ResolvedProgram(main: main, functions: [main, root], typeBindings: [], rootView: root, actionInvoker: nil, rootSetup: nil, buttonAPIs: []))
+}
+
+@Test(arguments: [false, true])
+func readingAViewTreeWhoseViewArgumentHoldsAStringStopsInsteadOfReadingIt(expectsViews: Bool) throws {
+    let expected: TypeRef = expectsViews ? .array(.view) : .view
+    let main = FunctionDecl(name: "main", position: 0)
+    let root = FunctionDecl(name: "rootView", position: 0)
+    root.result = .view
+    let impostor = Expr(.stringLiteral("not a view, and long enough to live on the heap"), type: expected, position: 0)
+    root.body = [.returnValue(Expr(.view(api: 0, arguments: [impostor]), type: .view, position: 0), position: 0)]
+    let resolved = ResolvedProgram(main: main, functions: [main, root], typeBindings: [], rootView: root, actionInvoker: nil, rootSetup: nil, buttonAPIs: [])
+    let program = try #require(compile(resolved, map: SourceMap(source: "")).program)
+    let machine = Machine(program: program)
+    #expect(machine.run() == .completed)
+    machine.beginCall(function: try #require(machine.rootViewFunction))
+    #expect(machine.run() == .completed)
+    _ = machine.takeViewResult()
+    #expect(machine.viewTreeProblem == .invalidViewArgument)
+    machine.releaseAllValues()
+    #expect(machine.heapStatistics.liveObjects == 0)
 }

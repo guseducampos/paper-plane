@@ -8806,5 +8806,17 @@
     "code": "typeMismatch",
     "line": 2,
     "swiftcAccepts": false
+  },
+  {
+    "file": "dictionary-value-optional-append.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "ascii-value-with-a-literal-above-255.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": false
   }
 ]

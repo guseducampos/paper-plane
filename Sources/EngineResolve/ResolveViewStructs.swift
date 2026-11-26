@@ -5,7 +5,9 @@ import SwiftSyntax
 
 let unscrollableRowIdentity = 0
 let engineRowIdentity = 7
-private let firstEnumIdentityKind = 8
+private let characterIdentityKind = 8
+private let substringIdentityKind = 9
+private let firstEnumIdentityKind = 10
 
 private let rootViewName = "ContentView"
 let focusStateWrapper = "FocusState"
@@ -117,7 +119,9 @@ extension Resolver {
     func identityKindCode(of type: TypeRef) -> Int {
         switch solver.shallow(type) {
         case .int: return 1
-        case .string, .character, .substring: return 2
+        case .string: return 2
+        case .character: return characterIdentityKind
+        case .substring: return substringIdentityKind
         case .uuid: return 3
         case .date: return 4
         case .array(let element): return solver.shallow(element) == .string ? 6 : 5
