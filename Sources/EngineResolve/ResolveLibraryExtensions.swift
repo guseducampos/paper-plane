@@ -149,6 +149,10 @@ extension Resolver {
         if let modifiers, isMutating(modifiers) {
             report(.unsupportedSyntax, at: at, item: "mutating method in an extension of \(name)", alternative: "return the new value instead, as in func doubled() -> \(name)")
         }
+        if let function = declaration.as(FunctionDeclSyntax.self),
+           let value = function.signature.parameterClause.parameters.compactMap(\.defaultValue?.value).first(where: { !isPlainLiteral($0) }) {
+            report(.unsupportedSyntax, at: position(of: value), item: "default value \(text(of: value)) in an extension of \(name)", alternative: "use a literal default, or pass the value at each call")
+        }
         if let function = declaration.as(FunctionDeclSyntax.self), function.genericParameterClause != nil {
             report(.unsupportedSyntax, at: at, item: "generic method in an extension of \(name)", alternative: "write a free generic function that takes the value")
         }
@@ -158,6 +162,15 @@ extension Resolver {
         if isColor, !memberIsStatic, declaration.is(FunctionDeclSyntax.self) || declaration.is(VariableDeclSyntax.self) {
             report(.unsupportedSyntax, at: at, item: "instance member in an extension of Color", alternative: "declare static let or static var colors, as in static let brand = Color(red: 0.2, green: 0.4, blue: 0.8)")
         }
+    }
+
+    private func isPlainLiteral(_ value: ExprSyntax) -> Bool {
+        let operand = value.as(PrefixOperatorExprSyntax.self).flatMap { $0.operator.text == "-" ? $0.expression : nil } ?? value
+        if let string = operand.as(StringLiteralExprSyntax.self) {
+            return !string.segments.contains { $0.is(ExpressionSegmentSyntax.self) }
+        }
+        return operand.is(IntegerLiteralExprSyntax.self) || operand.is(FloatLiteralExprSyntax.self) || operand.is(BooleanLiteralExprSyntax.self)
+            || operand.is(NilLiteralExprSyntax.self)
     }
 
     private func isNamedFunction(_ node: FunctionDeclSyntax) -> Bool {

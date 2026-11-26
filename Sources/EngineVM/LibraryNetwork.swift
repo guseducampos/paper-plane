@@ -47,7 +47,16 @@ extension Machine {
     func takeSliceCharge(from budget: Int) -> Int {
         let charge = network.sliceCharge
         network.sliceCharge = 0
+        let excess = charge &- (budget &- 1)
+        if excess > 0 {
+            stepsUsed += excess
+        }
         return max(budget &- charge, 1)
+    }
+
+    func flushSliceCharge() {
+        stepsUsed += network.sliceCharge
+        network.sliceCharge = 0
     }
 
     public func takePendingRequest() -> NetworkRequestRecord? {

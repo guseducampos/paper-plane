@@ -3,6 +3,8 @@ import EngineIR
 import SwiftSyntax
 
 let maximumProgramProtocolConformers = 256
+let maximumProgramProtocols = 256
+let maximumProtocolExtensionMembers = 1_024
 let maximumProtocolRequirements = 256
 let maximumProtocolWitnessChecks = 262_144
 let maximumProtocolDispatchCases = 65_536
@@ -78,6 +80,12 @@ final class ProgramProtocol {
 
     var type: TypeRef { .enumeration(existential) }
 
+    var sortedExtensionOnlyNames: [String] = []
+
+    var requirementNamesInOrder: [String] {
+        properties.map(\.name) + methods.map(\.name)
+    }
+
     func requirementNames() -> Set<String> {
         Set(properties.map(\.name)).union(methods.map(\.name))
     }
@@ -89,6 +97,10 @@ extension Resolver {
             guard let node = declaration.as(ProtocolDeclSyntax.self) else { continue }
             let name = node.name.text
             let at = position(of: node)
+            guard programProtocols.count < maximumProgramProtocols else {
+                report(.unsupportedSyntax, at: at, item: "more than \(maximumProgramProtocols) protocols in the program", alternative: "declare fewer protocols")
+                return
+            }
             if programProtocols[name] != nil || declaredTypes.contains(name) {
                 report(.ambiguous, at: at, item: "invalid redeclaration of '\(name)'")
                 continue
@@ -111,6 +123,11 @@ extension Resolver {
 
     private func isReservedProtocolName(_ name: String) -> Bool {
         if libraryProtocolNames.contains(name) || ["Any", "AnyObject", "Int", "Double", "String", "Bool", "Array", "Optional", "Dictionary", "Set", "Character", "Error", "Never", "Void"].contains(name) {
+            return true
+        }
+        if isFoundationDateName(name) || isGeometryName(name) || isFoundationJSONName(name) || isFoundationNetworkName(name)
+            || isPathName(name) || isIndexSetName(name) || isSetName(name) || isDictionaryName(name) || knownUnsupportedTypes.contains(name)
+            || name == uuidTypeName || name == "Substring" || name == "Float" || name == "CGFloat" || name == "Task" || name == "Binding" {
             return true
         }
         guard importsSwiftUI else { return false }
@@ -182,10 +199,16 @@ extension Resolver {
 extension Resolver {
     func declareProgramProtocols(_ declarations: [DeclSyntax]) {
         guard !programProtocols.isEmpty else { return }
+        var extensionsByName: [String: [ExtensionDeclSyntax]] = [:]
+        for declaration in declarations {
+            guard let node = declaration.as(ExtensionDeclSyntax.self), let extended = node.extendedType.as(IdentifierTypeSyntax.self),
+                  extended.genericArgumentClause == nil, programProtocols[extended.name.text] != nil else { continue }
+            extensionsByName[extended.name.text, default: []].append(node)
+        }
         for program in programProtocols.values.sorted(by: { position(of: $0.node) < position(of: $1.node) }) {
             withDeclarationContext(program.type) {
                 rejectUnsupportedProtocolFeatures(program)
-                declareProtocolExtensions(of: program, in: declarations)
+                declareProtocolExtensions(of: program, in: extensionsByName[program.name] ?? [])
                 declareRequirements(of: program)
                 exposeExtensionMembers(of: program)
             }
@@ -215,11 +238,10 @@ extension Resolver {
         rejectUnsupportedModifiers(node.modifiers, allowing: [])
     }
 
-    private func declareProtocolExtensions(of program: ProgramProtocol, in declarations: [DeclSyntax]) {
+    private func declareProtocolExtensions(of program: ProgramProtocol, in extensions: [ExtensionDeclSyntax]) {
         let table = membersTable(of: program.type)
-        for declaration in declarations {
-            guard let node = declaration.as(ExtensionDeclSyntax.self), let extended = node.extendedType.as(IdentifierTypeSyntax.self),
-                  extended.name.text == program.name, extended.genericArgumentClause == nil else { continue }
+        var memberCount = 0
+        for node in extensions {
             let at = position(of: node)
             if let inheritance = node.inheritanceClause {
                 report(.unsupportedSyntax, at: at, item: "conformance \(text(of: inheritance)) added to the protocol \(program.name)", alternative: "list the protocol on each conforming type")
@@ -234,6 +256,11 @@ extension Resolver {
                 report(.unsupportedSyntax, at: at, item: "attribute \(text(of: node.attributes))")
             }
             for member in node.memberBlock.members {
+                memberCount += 1
+                guard memberCount <= maximumProtocolExtensionMembers else {
+                    report(.unsupportedSyntax, at: position(of: member), item: "more than \(maximumProtocolExtensionMembers) members in the extensions of \(program.name)", alternative: "split the members across several protocols")
+                    break
+                }
                 declareProtocolExtensionMember(member.decl, of: program)
             }
         }
@@ -470,6 +497,7 @@ extension Resolver {
             program.extensionOnlyNames.insert(name)
             table.methods[name] = functions
         }
+        program.sortedExtensionOnlyNames = program.extensionOnlyNames.sorted()
     }
 
     func sameType(_ first: TypeRef, _ second: TypeRef) -> Bool {
@@ -496,7 +524,7 @@ extension Resolver {
             for (index, enumCase) in program.existential.cases.enumerated() where !program.archetypeCases.contains(index) {
                 guard let type = enumCase.payload.first?.type, let identity = nominalIdentity(type) else { continue }
                 let at = program.conformancePositions[identity] ?? position(of: program.node)
-                witnessChecks += requirementCount
+                witnessChecks += requirementCount + program.extensionOnlyNames.count + 1
                 guard witnessChecks <= maximumProtocolWitnessChecks else {
                     report(.unsupportedSyntax, at: at, item: "more than \(maximumProtocolWitnessChecks) requirements checked across the program's conformances", alternative: "use fewer requirements or fewer conforming types")
                     return
@@ -539,20 +567,29 @@ extension Resolver {
         return indexes
     }
 
-    private func hasOwnMember(named name: String, of type: TypeRef, fields: [String: Int]) -> Bool {
-        if fields[name] != nil { return true }
-        guard let table = membersTable(of: type) else { return false }
-        return table.methods[name] != nil || table.computed[name] != nil || table.genericMethods[name] != nil
-            || table.staticMethods[name] != nil || table.staticProperties[name] != nil
+    private func ownMemberCount(named name: String, of type: TypeRef, fields: [String: Int]) -> Int {
+        let field = fields[name] == nil ? 0 : 1
+        guard let table = membersTable(of: type) else { return field }
+        return field + (table.methods[name]?.count ?? 0) + (table.computed[name] == nil ? 0 : 1) + (table.genericMethods[name] == nil ? 0 : 1)
+            + (table.staticMethods[name]?.count ?? 0) + (table.staticProperties[name] == nil ? 0 : 1)
     }
 
     private func rejectNearMissMembers(of type: TypeRef, fields: [String: Int], in program: ProgramProtocol, defaulted: [String], at: Int32) {
-        for name in defaulted + program.extensionOnlyNames.sorted() where hasOwnMember(named: name, of: type, fields: fields) {
+        for name in defaulted + program.sortedExtensionOnlyNames where ownMemberCount(named: name, of: type, fields: fields) > 0 {
             report(
                 .unsupportedSyntax,
                 at: at,
                 item: "\(typeName(of: type)).\(name) beside the extension of \(program.name) that provides \(name)",
                 alternative: "rename \(typeName(of: type)).\(name), or give it exactly the requirement's signature so it is the witness"
+            )
+        }
+        let defaultedNames = Set(defaulted)
+        for name in program.requirementNamesInOrder where !defaultedNames.contains(name) && ownMemberCount(named: name, of: type, fields: fields) > 1 {
+            report(
+                .unsupportedSyntax,
+                at: at,
+                item: "\(typeName(of: type)) has more than one member named \(name), the name of a requirement of \(program.name)",
+                alternative: "keep only the witness named \(name), and give the other members their own names"
             )
         }
     }

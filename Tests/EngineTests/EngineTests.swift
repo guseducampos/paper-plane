@@ -1437,6 +1437,29 @@ struct MainThreadTests {
         _ = running.close()
     }
 
+    @Test func appendingAHundredThousandElementsToStateInOneActionCompletes() async throws {
+        let source = """
+        import SwiftUI
+        struct ContentView: View {
+            @State private var items: [Int] = []
+            var body: some View {
+                Button("Count \\(items.count)") {
+                    for index in 0..<100_000 { items.append(index) }
+                }
+            }
+        }
+        """
+        let running = try #require(session(source))
+        let id = try #require(actionIDs(running.outcome).first)
+        let outcome = await running.handle([.action(id)])
+        guard case .rendered(let view) = outcome else {
+            Issue.record("expected a view, got \(outcome)")
+            return
+        }
+        #expect(texts(in: view).first == "Count 100000")
+        #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
     @Test func manyShortActionsShareTheSliceBudget() async throws {
         let running = try #require(session(spinningProgram))
         let id = try #require(actionIDs(running.outcome).dropFirst().first)

@@ -1563,6 +1563,9 @@ public final class Machine {
                 if let reason = performBinding(instruction, extended, raw: raw, refs: refs, position: positionFor(function: function, offset: pc - codeBase - 2)) {
                     return trapped(reason, function: function, offset: pc - codeBase - 2)
                 }
+                if network.sliceCharge != 0 {
+                    budget = takeSliceCharge(from: budget)
+                }
             case .uuid:
                 let extended = pc.pointee
                 pc += 1

@@ -184,3 +184,50 @@ private func compileTime(_ source: String) -> (outcome: CompileResult, seconds: 
     }
     #expect(trap.reason == TrapReason.stepLimitExceeded.message)
 }
+
+@Test(arguments: [1, 100])
+func copyChargesStopAProgramAtTheSamePointAtAnyStepQuantum(stepQuantum: Int) {
+    let source = """
+    var values: [Int] = []
+    var total = 0
+    for index in 0..<20_000 {
+        let snapshot = values
+        values.append(index)
+        total += snapshot.count
+        print(index)
+    }
+    print(values.count, total)
+    """
+    let limits = ResourceLimits(maximumSteps: 1_000_000)
+    let whole = runProgram(source: source, limits: limits)
+    let sliced = runProgram(source: source, limits: limits, stepQuantum: stepQuantum)
+    guard case .trapped(let trap) = whole.outcome, case .trapped = sliced.outcome else {
+        Issue.record("outcomes were \(whole.outcome) and \(sliced.outcome)")
+        return
+    }
+    #expect(trap.reason == TrapReason.stepLimitExceeded.message)
+    #expect(whole.output == sliced.output)
+}
+
+@Test func fortyThousandProtocolsStopWithADiagnostic() {
+    let source = (0..<40_000).map { "protocol P\($0) {}" }.joined(separator: "\n")
+    let result = compileTime(source)
+    guard case .rejected(let diagnostics) = result.outcome else {
+        Issue.record("the program was accepted")
+        return
+    }
+    #expect(diagnostics.contains { $0.item.contains("more than 256 protocols") }, "\(diagnostics.prefix(3))")
+    #expect(result.seconds < 5, "took \(result.seconds) s")
+}
+
+@Test func twentyThousandExtensionOnlyMembersStopWithADiagnostic() {
+    let members = (0..<20_000).map { "    func m\($0)() {}" }.joined(separator: "\n")
+    let conformers = (0..<256).map { "struct S\($0): P {}" }.joined(separator: "\n")
+    let result = compileTime("protocol P {}\nextension P {\n\(members)\n}\n\(conformers)")
+    guard case .rejected(let diagnostics) = result.outcome else {
+        Issue.record("the program was accepted")
+        return
+    }
+    #expect(diagnostics.contains { $0.item.contains("more than 1024 members") }, "\(diagnostics.prefix(3))")
+    #expect(result.seconds < 5, "took \(result.seconds) s")
+}

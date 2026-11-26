@@ -9328,5 +9328,59 @@
     "code": "unsupportedSyntax",
     "line": 9,
     "swiftcAccepts": true
+  },
+  {
+    "file": "overload-beside-an-own-witness.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "overload-beside-an-optional-witness.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "property-beside-a-method-witness.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-body-reading-a-member-outside-the-protocol.swift",
+    "code": "unknownName",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-function-beside-an-overload-on-the-conformer.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "library-extension-default-reading-a-global.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "library-extension-static-let-reading-a-member-name.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "library-extension-getter-reading-a-static-name.swift",
+    "code": "unsupportedMember",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "program-protocol-named-calendar.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
   }
 ]

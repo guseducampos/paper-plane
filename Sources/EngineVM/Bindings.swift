@@ -286,6 +286,7 @@ extension Machine {
         let lookup = state.path.withUnsafeBufferPointer { path in
             locateLeaf(BindingTarget(root: root, path: path, position: state.position), unique: true)
         }
+        flushSliceCharge()
         switch lookup {
         case .found(let found): leaf = found
         case .failed(.memoryLimitExceeded): return .exceededMemory
