@@ -258,7 +258,7 @@ extension Resolver {
             throw failure(.wrongArguments, at: at, item: "\(name) takes one unlabeled argument")
         }
         let raw = try expression(argument.value, expected: function.isAmbiguousForIntegerLiterals ? nil : .double)
-        if function.isAmbiguousForIntegerLiterals, solver.isIntegerLiteralVariable(raw.type) {
+        if function.isAmbiguousForIntegerLiterals, lacksOverloadType(raw.type) {
             throw ambiguousIntegerLiteral(name, at: at)
         }
         let value = try coerce(raw, to: .double, syntax: argument.value)
@@ -270,9 +270,10 @@ extension Resolver {
         guard callArguments.items.count == 2, callArguments.items.allSatisfy({ $0.label == nil }) else {
             throw failure(.wrongArguments, at: at, item: "\(name) takes two unlabeled arguments")
         }
-        let first = try expression(callArguments.items[0].value)
-        let second = try expression(callArguments.items[1].value)
-        if function.isAmbiguousForIntegerLiterals, solver.isIntegerLiteralVariable(first.type), solver.isIntegerLiteralVariable(second.type) {
+        let expected: TypeRef? = function.isAmbiguousForIntegerLiterals ? nil : .double
+        let first = try expression(callArguments.items[0].value, expected: expected)
+        let second = try expression(callArguments.items[1].value, expected: expected)
+        if function.isAmbiguousForIntegerLiterals, lacksOverloadType(first.type), lacksOverloadType(second.type) {
             throw ambiguousIntegerLiteral(name, at: at)
         }
         let operands = [
@@ -282,12 +283,16 @@ extension Resolver {
         return mathCall(function.operation, operands, at: at)
     }
 
+    private func lacksOverloadType(_ type: TypeRef) -> Bool {
+        solver.isIntegerLiteralVariable(type) || (solver.isUnresolved(type) && !solver.isLiteralVariable(type))
+    }
+
     private func ambiguousIntegerLiteral(_ name: String, at: Int32) -> ResolveAbort {
         failure(
             .ambiguous,
             at: at,
-            item: "\(name) of integer literals, which Swift finds ambiguous between its Float, Double and CGFloat overloads",
-            alternative: "write a literal as a Double, as in 1.0, or pass a Double value"
+            item: "\(name) of a value with no type yet, such as an integer literal or an untyped closure parameter, which Swift finds ambiguous between its Float, Double and CGFloat overloads",
+            alternative: "write a literal as a Double, as in 1.0, or declare the parameter as a Double"
         )
     }
 

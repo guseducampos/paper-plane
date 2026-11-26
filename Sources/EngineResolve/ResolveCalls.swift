@@ -267,7 +267,7 @@ extension Resolver {
                 .unsupportedSyntax,
                 at: at,
                 item: "\(name) with \(callArguments.items.count) arguments, more than the limit of \(maximumExtremeArguments)",
-                alternative: "call \(name) on an array, as in [a, b, c].\(name)()"
+                alternative: "nest the calls, as in \(name)(\(name)(a, b), c)"
             )
         }
         let first = try expression(callArguments.items[0].value)

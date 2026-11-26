@@ -1,6 +1,6 @@
 # EngineBytecode
 
-The contract between the compiler and the VM. It defines what a compiled program looks like and depends on nothing. See the [architecture overview](../../Docs/Architecture.md).
+The contract between the compiler and the VM. It defines what a compiled program looks like and depends on nothing. The resolver also reads `RoundingRuleCode` from it, so the codes it writes into a program are the ones the VM reads. See the [architecture overview](../../Docs/Architecture.md).
 
 ## What it builds
 

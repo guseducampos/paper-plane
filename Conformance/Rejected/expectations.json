@@ -8338,5 +8338,17 @@
     "code": "ambiguous",
     "line": 3,
     "swiftcAccepts": false
+  },
+  {
+    "file": "log-of-an-untyped-closure-parameter.swift",
+    "code": "ambiguous",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "atan2-of-untyped-closure-parameters.swift",
+    "code": "ambiguous",
+    "line": 2,
+    "swiftcAccepts": false
   }
 ]

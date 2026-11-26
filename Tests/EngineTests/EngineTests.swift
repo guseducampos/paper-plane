@@ -4129,18 +4129,22 @@ private func nestedExtremeSource(name: String, levels: Int, arguments: Int, inne
     return "print(\(call))"
 }
 
-@Test(arguments: [(127, 128), (94, 128), (90, 128), (30, 128), (127, 2), (60, 20)])
-func nestedMinAndMaxCallsFinishOrAreRejected(levels: Int, arguments: Int) {
+@Test(arguments: [(94, 128, true), (90, 128, true), (30, 128, true), (60, 20, true), (127, 128, false), (127, 2, false)])
+func nestedMinAndMaxCallsCompleteOrHitTheParserNestingLimit(levels: Int, arguments: Int, completes: Bool) {
     for (name, innerFirst) in [("min", true), ("max", true), ("min", false), ("max", false)] {
         let source = nestedExtremeSource(name: name, levels: levels, arguments: arguments, innerFirst: innerFirst)
-        if case .rejected(let found) = compileProgram(source: source, platform: .macOS) {
-            #expect(found.allSatisfy { $0.line == 1 })
-        }
         let result = runProgram(source: source)
+        let label = "\(name) \(levels)x\(arguments) inner first \(innerFirst)"
         switch result.outcome {
-        case .completed: #expect(result.output == "1\n")
-        case .rejected(let found): #expect(found.allSatisfy { $0.line == 1 })
-        case .trapped(let trap): Issue.record("\(name) \(levels)x\(arguments) trapped: \(trap.reason)")
+        case .completed:
+            #expect(completes, "\(label) completed")
+            #expect(result.output == "1\n", "\(label)")
+        case .rejected(let found):
+            #expect(!completes, "\(label) was rejected")
+            #expect(found.first?.code == .syntaxError, "\(label)")
+            #expect(found.first?.item.contains("nesting") == true, "\(label)")
+        case .trapped(let trap):
+            Issue.record("\(label) trapped: \(trap.reason)")
         }
     }
 }
