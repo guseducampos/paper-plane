@@ -198,3 +198,51 @@ extension LiveWindowTests {
         #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 }
+
+@MainActor
+private final class ShownModel: ObservableObject {
+    @Published var model: ProgramModel
+
+    init(_ model: ProgramModel) {
+        self.model = model
+    }
+}
+
+private struct ModelSwitcher: View {
+    @ObservedObject var shown: ShownModel
+
+    var body: some View {
+        ProgramView(model: shown.model)
+    }
+}
+
+extension LiveWindowTests {
+    @MainActor
+    @Test("A ProgramView handed a new model draws that model's tree before it publishes")
+    func aProgramViewHandedANewModelDrawsItsTree() async throws {
+        let (firstSession, first, action) = try #require(counterModel())
+        let (secondSession, second, _) = try #require(counterModel())
+        let (thirdSession, third, _) = try #require(counterModel())
+        let shown = ShownModel(first)
+        let live = LiveSnapshot(ModelSwitcher(shown: shown))
+        first.perform(action)
+        try await waitForIdle(first)
+        first.perform(action)
+        try await waitForIdle(first)
+        let pressed = live.image()
+        shown.model = second
+        _ = live.image()
+        shown.model = third
+        let swapped = live.image()
+        live.finish()
+        let fresh = LiveSnapshot(ProgramView(model: third))
+        let expected = fresh.image()
+        fresh.finish()
+        #expect(pressed != expected, "the presses changed nothing")
+        #expect(swapped != nil && swapped == expected, "the view kept the first model's tree")
+        #expect(third.serial != first.serial)
+        for session in [firstSession, secondSession, thirdSession] {
+            #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+        }
+    }
+}
