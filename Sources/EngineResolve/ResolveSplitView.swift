@@ -115,6 +115,8 @@ extension Resolver {
                 push,
                 ignoreTruncate,
                 outerDismiss,
+                ignoringPresent(navigation, at: at),
+                ignoringSerialAt(at: at),
             ]),
             type: .structure(navigation.context),
             position: at

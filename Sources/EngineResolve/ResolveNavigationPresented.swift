@@ -1,0 +1,323 @@
+import EngineDiagnostics
+import EngineIR
+import SwiftSyntax
+
+private let stateDrivenAlternative = "write .navigationDestination(isPresented: $isShowing) { Detail() } or .navigationDestination(item: $selected) { item in Detail(item: item) } on a view inside a NavigationStack"
+private let lazyContainerNames: Set<String> = ["List", "ForEach", "LazyVStack", "LazyHStack", "LazyVGrid", "LazyHGrid", "Form", "Table", "OutlineGroup"]
+
+private struct StateDrivenRequest {
+    let label: String
+    let bindingSyntax: ExprSyntax
+    let closure: ClosureExprSyntax
+    let itemName: String?
+
+    var isItem: Bool { label == "item" }
+    var owner: String { "navigationDestination(\(label):)" }
+}
+
+extension Resolver {
+    func stateDrivenDestination(receiver: Expr, call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
+        let computedCommit = activeComputedCommit
+        activeComputedCommit = nil
+        let request = try stateDrivenRequest(call, at: at)
+        try checkStateDrivenPlacement(call, owner: request.owner, at: at)
+        let binding = try stateDrivenBinding(request)
+        guard case .stateBox(let boundType) = solver.shallow(binding.type) else { throw ResolveAbort() }
+        let navigation = navigationEnvironment
+        let receiverLocal = selectionLocal(.view)
+        let bindingLocal = selectionLocal(binding.type)
+        internalBindingLocals.insert(ObjectIdentifier(bindingLocal))
+        let context = selectionLocal(.structure(navigation.context))
+        let field = { (field: NavigationContextField) in
+            Expr(.field(self.selectionRead(context, at), field.rawValue), type: navigation.type(of: field), position: at)
+        }
+        let current = { Expr(.bindingValue(self.selectionRead(bindingLocal, at)), type: boundType, position: at) }
+        let wanted = { request.isItem ? Expr(.isNil(current(), negated: true), type: .bool, position: at) : current() }
+        let closer = selectionClosure(named: "closeDestination", parameters: [], capturing: [bindingLocal] + (computedCommit.map { [$0] } ?? []), at: at) { _ in
+            let closed = request.isItem ? Expr(.nilLiteral, type: boundType, position: at) : self.selectionFlag(false, at)
+            let commit = computedCommit.map { commit -> [Stmt] in
+                [.expression(Expr(.closureCall(self.selectionRead(commit, at), []), type: .void, position: at))]
+            } ?? []
+            return [.ifElse([.boolean(wanted())], then: [.assign(target: current(), value: closed, position: at)] + commit, otherwise: [])]
+        }
+        let id = selectionLocal(.int)
+        let closerLocal = selectionLocal(closer.type)
+        let entry = selectionLocal(.enumeration(navigation.entry))
+        let index = selectionLocal(.int)
+        let serial = selectionLocal(.int)
+        let screen = try stateDrivenScreen(request, navigation: navigation, context: context, index: index, serial: serial, current: current, at: at)
+        let present = Expr(
+            .closureCall(field(.present), [selectionRead(entry, at), selectionRead(id, at), field(.depth), wanted()]),
+            type: .int,
+            position: at
+        )
+        let isShown = Expr(.comparison(.greaterOrEqual, selectionRead(index, at), selectionInteger(0, at)), type: .bool, position: at)
+        let active: [Stmt] = [
+            .declare(closerLocal, closer),
+            .declare(entry, Expr(.enumCase(navigation.entry, presentedEntryCase, [selectionRead(id, at), selectionRead(closerLocal, at)]), type: .enumeration(navigation.entry), position: at)),
+            .declare(index, present),
+            .ifElse([.boolean(isShown)], then: [
+                .declare(serial, Expr(.closureCall(field(.serialAt), [selectionRead(index, at)]), type: .int, position: at)),
+                screen,
+            ], otherwise: []),
+        ]
+        let built = selectionLocal(.view, isMutable: true)
+        let inScope: [Stmt] = [
+            .declare(id, nextLinkIdentity(navigation, at: at)),
+            .ifElse([.boolean(field(.isActive))], then: active, otherwise: []),
+            .assign(target: selectionRead(built, at), value: selectionRead(receiverLocal, at), position: at),
+        ]
+        nextViewSite += 1
+        let scoped = Expr(.viewScope(site: nextViewSite, Expr(.viewStatements(inScope, result: built), type: .view, position: at)), type: .view, position: at)
+        let result = selectionLocal(.view, isMutable: true)
+        let outer: [Stmt] = [
+            .declare(receiverLocal, receiver),
+            .declare(bindingLocal, binding),
+            .declare(context, selectionRead(navigation.current, at)),
+            .assign(target: selectionRead(result, at), value: scoped, position: at),
+        ]
+        return Expr(.viewStatements(outer, result: result), type: .view, position: at)
+    }
+
+    private func stateDrivenRequest(_ call: FunctionCallExprSyntax, at: Int32) throws -> StateDrivenRequest {
+        var arguments = Array(call.arguments)
+        var closure = call.trailingClosure
+        if closure == nil, let last = arguments.last, last.label?.text == "destination", let written = last.expression.as(ClosureExprSyntax.self) {
+            closure = written
+            arguments.removeLast()
+        }
+        guard arguments.count == 1, let argument = arguments.first, let label = argument.label?.text, let closure,
+              call.additionalTrailingClosures.isEmpty else {
+            throw failure(.unsupportedSyntax, at: at, item: "arguments of navigationDestination", alternative: stateDrivenAlternative)
+        }
+        let owner = "navigationDestination(\(label):)"
+        guard label == "item" else {
+            if closure.signature != nil || shorthandParameterCount(closure) > 0 {
+                throw failure(.unsupportedSyntax, at: position(of: closure), item: "\(owner) content with a parameter", alternative: stateDrivenAlternative)
+            }
+            return StateDrivenRequest(label: label, bindingSyntax: argument.expression, closure: closure, itemName: nil)
+        }
+        if closure.signature == nil, shorthandParameterCount(closure) == 1 {
+            return StateDrivenRequest(label: label, bindingSyntax: argument.expression, closure: closure, itemName: shorthandElement)
+        }
+        guard let signature = closure.signature, case .simpleInput(let names)? = signature.parameterClause, names.count == 1,
+              signature.attributes.isEmpty, signature.capture == nil, signature.effectSpecifiers == nil, signature.returnClause == nil,
+              let name = names.first?.name else {
+            throw failure(.unsupportedSyntax, at: position(of: closure), item: "\(owner) content without one parameter", alternative: stateDrivenAlternative)
+        }
+        let itemName = if case .identifier(let text) = name.tokenKind { text } else { "_" }
+        return StateDrivenRequest(label: label, bindingSyntax: argument.expression, closure: closure, itemName: itemName)
+    }
+
+    private func checkStateDrivenPlacement(_ call: FunctionCallExprSyntax, owner: String, at: Int32) throws {
+        if lexicalNavigationStacks == 0, isInsideRootView {
+            throw failure(.unsupportedMember, at: at, item: "\(owner) outside a NavigationStack", alternative: "wrap the screen in NavigationStack")
+        }
+        if innermostStackHasPath {
+            throw failure(
+                .unsupportedMember,
+                at: at,
+                item: "\(owner) inside NavigationStack(path:), where SwiftUI keeps its screen above every value of the path",
+                alternative: "append a value to the path and show it with navigationDestination(for:)"
+            )
+        }
+        if isInSplitColumn {
+            throw failure(.unsupportedMember, at: at, item: "\(owner) in a NavigationSplitView column without a NavigationStack", alternative: "put a NavigationStack in the column")
+        }
+        if let container = lazyContainer(around: call) {
+            throw failure(
+                .unsupportedMember,
+                at: at,
+                item: "\(owner) inside \(container), a lazy container where SwiftUI documents that the stack may not see it",
+                alternative: "put the modifier on the \(container) itself or on a view outside it"
+            )
+        }
+    }
+
+    private func lazyContainer(around call: FunctionCallExprSyntax) -> String? {
+        var current = Syntax(call).parent
+        while let node = current {
+            if node.as(DeclSyntax.self) != nil { return nil }
+            if let closure = node.as(ClosureExprSyntax.self), let container = callTaking(closure),
+               let name = container.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text,
+               lazyContainerNames.contains(name), isUnshadowedTypeName(name) {
+                return name
+            }
+            current = node.parent
+        }
+        return nil
+    }
+
+    private func callTaking(_ closure: ClosureExprSyntax) -> FunctionCallExprSyntax? {
+        var node = closure.parent
+        while let current = node, current.is(LabeledExprSyntax.self) || current.is(LabeledExprListSyntax.self)
+            || current.is(MultipleTrailingClosureElementSyntax.self) || current.is(MultipleTrailingClosureElementListSyntax.self) {
+            node = current.parent
+        }
+        return node?.as(FunctionCallExprSyntax.self)
+    }
+
+    private func stateDrivenBinding(_ request: StateDrivenRequest) throws -> Expr {
+        let syntax = request.bindingSyntax
+        let firstVariable = solver.variableCount
+        let binding = try expression(syntax, expected: .stateBox(request.isItem ? .optional(solver.fresh()) : .bool))
+        let type = solver.shallow(binding.type)
+        if solver.isPoisoned(type) { throw ResolveAbort() }
+        guard case .stateBox(let value) = type else {
+            throw failure(.typeMismatch, at: position(of: syntax), item: "\(request.owner) binding \(text(of: syntax))", alternative: request.isItem ? "pass a binding to an optional, as in $selected" : "pass a binding to a Bool, as in $isShowing")
+        }
+        if solver.isPoisoned(value) { throw ResolveAbort() }
+        guard request.isItem else {
+            guard solver.shallow(value) == .bool else {
+                throw failure(.typeMismatch, at: position(of: syntax), item: "\(request.owner) of type \(solver.describe(value))", alternative: "bind a Bool, as in $isShowing")
+            }
+            return binding
+        }
+        guard case .optional(let wrapped) = solver.shallow(value) else {
+            throw failure(.typeMismatch, at: position(of: syntax), item: "\(request.owner) of type \(solver.describe(value))", alternative: "bind an optional Hashable value, as in @State private var selected: Item?")
+        }
+        if solver.isPoisoned(wrapped) { throw ResolveAbort() }
+        if solver.isLiteralVariable(wrapped) {
+            solver.applyLiteralDefaults(from: firstVariable)
+        }
+        requireHashableKey(wrapped, owner: "\(request.owner) value", at: position(of: syntax))
+        return binding
+    }
+
+    private func stateDrivenScreen(
+        _ request: StateDrivenRequest,
+        navigation: NavigationEnvironment,
+        context: Variable,
+        index: Variable,
+        serial: Variable,
+        current: () -> Expr,
+        at: Int32
+    ) throws -> Stmt {
+        try withScope {
+            var item: Variable?
+            if request.isItem, case .optional(let wrapped) = solver.shallow(current().type) {
+                let unwrapped = selectionLocal(solver.shallow(wrapped))
+                item = unwrapped
+                if request.closure.signature == nil { scope.shorthandClosure = request.closure.id }
+                if let name = request.itemName, name != "_" {
+                    scope.variables[name] = unwrapped
+                }
+            }
+            let screen = try pushedScreen(navigation, context: context, index: index, serial: serial, at: at) {
+                self.lexicalNavigationStacks += 1
+                defer { self.lexicalNavigationStacks -= 1 }
+                return try self.singleScreenContent(request.closure.statements, owner: "navigationDestination", at: self.position(of: request.closure))
+            }
+            let unused = selectionLocal(.int, isMutable: true)
+            let keyed = Expr(.keyedViewScope(key: selectionRead(serial, at), Expr(.viewStatements(screen, result: unused), type: .int, position: at)), type: .int, position: at)
+            guard let item else { return .expression(keyed) }
+            return .ifElse([.optionalBinding(item, current())], then: [.expression(keyed)], otherwise: [])
+        }
+    }
+
+    func truncatingStack(entries: @escaping () -> Expr, serials: @escaping () -> Expr, to length: Expr, closingPresented: Bool, at: Int32) -> [Stmt] {
+        let navigation = navigationEnvironment
+        let closeType = TypeRef.function(parameters: [], result: .void)
+        let count = { Expr(.builtin(.arrayCount, [entries()]), type: .int, position: at) }
+        let isLonger = Expr(.comparison(.greater, count(), length), type: .bool, position: at)
+        let removed = selectionLocal(.enumeration(navigation.entry))
+        let removeLast = Expr(.builtin(.arrayRemoveLast, [entries()]), type: .enumeration(navigation.entry), position: at)
+        let removeSerial = Expr(.builtin(.arrayRemoveLast, [serials()]), type: .int, position: at)
+        guard closingPresented else {
+            return [.whileLoop([.boolean(isLonger)], body: [.expression(removeLast), .expression(removeSerial)], target: JumpTarget())]
+        }
+        let closers = selectionLocal(.array(closeType), isMutable: true)
+        let close = selectionLocal(closeType)
+        let row = selectionLocal(.int)
+        let closersCount = Expr(.builtin(.arrayCount, [selectionRead(closers, at)]), type: .int, position: at)
+        let collect = Expr(.builtin(.arrayAppend, [selectionRead(closers, at), selectionRead(close, at)]), type: .void, position: at)
+        let callOne = Expr(.closureCall(Expr(.subscriptGet(selectionRead(closers, at), selectionRead(row, at)), type: closeType, position: at), []), type: .void, position: at)
+        return [
+            .declare(closers, Expr(.arrayLiteral([]), type: .array(closeType), position: at)),
+            .whileLoop([.boolean(isLonger)], body: [
+                .declare(removed, removeLast),
+                .expression(removeSerial),
+                .ifElse([.pattern(.enumCase(presentedEntryCase, [.wildcard, .binding(close)]), selectionRead(removed, at))], then: [.expression(collect)], otherwise: []),
+            ], target: JumpTarget()),
+            .forRange(row, lower: selectionInteger(0, at), upper: closersCount, inclusive: false, body: [.expression(callOne)], target: JumpTarget(), position: at),
+        ]
+    }
+
+    func stackPresent(_ navigation: NavigationEnvironment, entries: @escaping () -> Expr, serials: @escaping () -> Expr, capturing: [Variable], at: Int32) -> Expr {
+        navigationClosure(
+            named: "present",
+            parameters: [.enumeration(navigation.entry), .int, .int, .bool],
+            result: .int,
+            capturing: capturing,
+            at: at
+        ) { parameters in
+            let read = { (variable: Variable) in self.selectionRead(variable, at) }
+            let index = self.selectionLocal(.int)
+            let count = { Expr(.builtin(.arrayCount, [entries()]), type: .int, position: at) }
+            let isPresent = Expr(.comparison(.greaterOrEqual, read(index), self.selectionInteger(0, at)), type: .bool, position: at)
+            let isCovered = Expr(.comparison(.greater, count(), read(parameters[2])), type: .bool, position: at)
+            let counter = Expr(.variable(navigation.linkCounter), type: .int, position: at)
+            let lastIndex = Expr(.arithmetic(.subtract, count(), self.selectionInteger(1, at)), type: .int, position: at)
+            let push: [Stmt] = [
+                .ifElse([.boolean(isPresent)], then: [
+                    .assign(target: Expr(.subscriptGet(entries(), read(index)), type: .enumeration(navigation.entry), position: at), value: read(parameters[0]), position: at),
+                    .returnValue(read(index), position: at),
+                ], otherwise: []),
+                self.navigationReorderTrap(when: isCovered, at: at),
+                self.navigationDepthTrap(beyond: self.pushedCount(after: entries(), at: at), at: at),
+                .expression(Expr(.builtin(.arrayAppend, [entries(), read(parameters[0])]), type: .void, position: at)),
+                .compoundAssign(.add, target: counter, value: self.selectionInteger(1, at), position: at),
+                .expression(Expr(.builtin(.arrayAppend, [serials(), counter]), type: .void, position: at)),
+                .returnValue(lastIndex, position: at),
+            ]
+            return [
+                .declare(index, Expr(.call(navigation.presentedIndex, [entries(), read(parameters[1])]), type: .int, position: at)),
+                .ifElse([.boolean(read(parameters[3]))], then: push, otherwise: []),
+                .ifElse([.boolean(isPresent)], then: self.truncatingStack(entries: entries, serials: serials, to: read(index), closingPresented: false, at: at), otherwise: []),
+                .returnValue(self.selectionInteger(-1, at), position: at),
+            ]
+        }
+    }
+
+    func ignoringPresent(_ navigation: NavigationEnvironment, at: Int32) -> Expr {
+        navigationClosure(named: "ignorePresent", parameters: [.enumeration(navigation.entry), .int, .int, .bool], result: .int, capturing: [], at: at) { _ in
+            [.returnValue(self.selectionInteger(-1, at), position: at)]
+        }
+    }
+
+    func ignoringSerialAt(at: Int32) -> Expr {
+        navigationClosure(named: "ignoreSerialAt", parameters: [.int], result: .int, capturing: [], at: at) { _ in
+            [.returnValue(self.selectionInteger(0, at), position: at)]
+        }
+    }
+
+    func pathStackPresent(_ navigation: NavigationEnvironment, at: Int32) -> Expr {
+        navigationClosure(named: "presentOnPath", parameters: [.enumeration(navigation.entry), .int, .int, .bool], result: .int, capturing: [], at: at) { parameters in
+            [
+                self.navigationReorderTrap(when: self.selectionRead(parameters[3], at), at: at),
+                .returnValue(self.selectionInteger(-1, at), position: at),
+            ]
+        }
+    }
+
+    func unclaimedPresentedCheck(_ navigation: NavigationEnvironment, entries: () -> Expr, serials: () -> Expr, at: Int32) -> Stmt {
+        let row = selectionLocal(.int)
+        let element = Expr(.subscriptGet(entries(), selectionRead(row, at)), type: .enumeration(navigation.entry), position: at)
+        let serial = Expr(.subscriptGet(serials(), selectionRead(row, at)), type: .int, position: at)
+        let claimed = Expr(.builtin(.arrayContains, [selectionRead(navigation.claimedSerials, at), serial]), type: .bool, position: at)
+        let count = Expr(.builtin(.arrayCount, [entries()]), type: .int, position: at)
+        let isOrphan: [Condition] = [
+            .pattern(.enumCase(presentedEntryCase, [.wildcard, .wildcard]), element),
+            .boolean(Expr(.logicalNot(claimed), type: .bool, position: at)),
+        ]
+        return .forRange(
+            row,
+            lower: selectionInteger(0, at),
+            upper: count,
+            inclusive: false,
+            body: [.ifElse(isOrphan, then: [navigationReorderTrap(when: selectionFlag(true, at), at: at)], otherwise: [])],
+            target: JumpTarget(),
+            position: at
+        )
+    }
+}

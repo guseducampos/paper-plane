@@ -4362,12 +4362,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "navigation-destination-is-presented.swift",
-    "code": "unsupportedMember",
-    "line": 9,
-    "swiftcAccepts": true
-  },
-  {
     "file": "navigation-link-value-that-is-not-hashable.swift",
     "code": "unsupportedType",
     "line": 10,
@@ -10617,6 +10611,78 @@
     "file": "timer-with-an-interval-over-a-day.swift",
     "code": "unsupportedMember",
     "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-destination-is-presented-outside-a-stack.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-destination-is-presented-in-a-path-stack.swift",
+    "code": "unsupportedMember",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-destination-is-presented-inside-a-list.swift",
+    "code": "unsupportedMember",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-destination-item-inside-a-for-each.swift",
+    "code": "unsupportedMember",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-destination-is-presented-in-a-split-column.swift",
+    "code": "unsupportedMember",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-destination-item-that-is-not-hashable.swift",
+    "code": "unsupportedType",
+    "line": 13,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "navigation-destination-item-of-an-array.swift",
+    "code": "unsupportedType",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-destination-item-that-is-not-optional.swift",
+    "code": "typeMismatch",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "navigation-destination-is-presented-with-a-plain-bool.swift",
+    "code": "typeMismatch",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "navigation-destination-is-presented-content-with-a-parameter.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "navigation-destination-item-content-without-a-parameter.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "navigation-destination-item-with-a-typed-parameter.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
     "swiftcAccepts": true
   }
 ]

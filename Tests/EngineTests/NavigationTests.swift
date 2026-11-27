@@ -503,3 +503,410 @@ struct NavigationSessionTests {
     #expect(items.flatMap(integers) == [1])
     #expect(nodes(withAPI: -23, in: node).map { integers(in: $0.view(0)) } == [[1]])
 }
+
+private func buttonAction(titled title: String, in root: ViewNode) -> Int? {
+    var best: (id: Int, size: Int)?
+    func visit(_ node: ViewNode) {
+        if node.api != navigationLinkViewAPI, node.api != navigationContainerViewAPI {
+            for argument in node.arguments {
+                guard case .action(let id)? = argument else { continue }
+                let shown = texts(in: node)
+                if shown.contains(title), best.map({ shown.count < $0.size }) ?? true {
+                    best = (id, shown.count)
+                }
+            }
+        }
+        for argument in node.arguments {
+            switch argument {
+            case .view(let child)?: visit(child)
+            case .views(let children)?: children.forEach(visit)
+            default: continue
+            }
+        }
+    }
+    visit(root)
+    return best?.id
+}
+
+private func reorderTrap(_ outcome: ViewOutcome) -> Bool {
+    guard case .trapped(let trap) = outcome else { return false }
+    return trap.cause == .navigationWouldReorder
+}
+
+extension OneAtATimeOnTheMainActor {
+@MainActor
+@Suite(.serialized)
+struct StateDrivenDestinationTests {
+    @Test func theBackButtonOnAStateDrivenScreenWritesItsBindingAndPops() async throws {
+        let session = try #require(navigationSession("""
+        struct Item: Hashable {
+            let number: Int
+        }
+
+        struct ContentView: View {
+            @State private var showing = false
+            @State private var selected: Item?
+
+            var body: some View {
+                NavigationStack {
+                    VStack {
+                        Button("Show") { showing = true }
+                        Button("Select") { selected = Item(number: 4) }
+                    }
+                    .navigationDestination(isPresented: $showing) { Text("Shown") }
+                    .navigationDestination(item: $selected) { item in Text("Item \\(item.number)") }
+                }
+                .overlay { Text(showing ? "showing" : "hidden") }
+                .overlay { Text(selected == nil ? "no item" : "item") }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        let show = try #require(buttonAction(titled: "Show", in: node))
+        node = try #require(rendered(await session.handle([.action(show)])))
+        #expect(depth(of: node) == 1)
+        #expect(texts(in: node).contains("showing"))
+        let shownScreen = try #require(topScreen(of: node))
+        #expect(texts(in: shownScreen).contains("Shown"))
+        let back = try #require(backAction(in: node))
+        node = try #require(rendered(await session.handle([.action(back)])))
+        #expect(depth(of: node) == 0)
+        let select = try #require(buttonAction(titled: "Select", in: node))
+        node = try #require(rendered(await session.handle([.action(select)])))
+        #expect(depth(of: node) == 1)
+        #expect(texts(in: node).contains("item"))
+        node = try #require(rendered(await session.handle([.action(back)])))
+        #expect(depth(of: node) == 0)
+        #expect(nodes(withAPI: navigationScreenViewAPI, in: node).isEmpty)
+        node = try #require(rendered(await session.handle([.action(back)])))
+        #expect(depth(of: node) == 0)
+        #expect(texts(in: node).contains("hidden"))
+        #expect(texts(in: node).contains("no item"))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aValuePushedAboveAStateDrivenScreenStops() async throws {
+        let session = try #require(navigationSession("""
+        struct ContentView: View {
+            @State private var showing = false
+
+            var body: some View {
+                NavigationStack {
+                    Button("Show") { showing = true }
+                        .navigationDestination(isPresented: $showing) {
+                            NavigationLink("Number", value: 1)
+                        }
+                        .navigationDestination(for: Int.self) { number in Text("Number \\(number)") }
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        let show = try #require(buttonAction(titled: "Show", in: node))
+        node = try #require(rendered(await session.handle([.action(show)])))
+        let screen = try #require(topScreen(of: node))
+        let link = try #require(pushActions(in: screen).first)
+        #expect(reorderTrap(await session.handle([.action(link)])))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aValuePushedAboveADestinationLinkScreenStops() async throws {
+        let session = try #require(navigationSession("""
+        struct ContentView: View {
+            var body: some View {
+                NavigationStack {
+                    NavigationLink("Detail") {
+                        NavigationLink("Number", value: 1)
+                    }
+                    .navigationDestination(for: Int.self) { number in Text("Number \\(number)") }
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        let open = try #require(pushActions(in: node).first)
+        node = try #require(rendered(await session.handle([.action(open)])))
+        let screen = try #require(topScreen(of: node))
+        let link = try #require(pushActions(in: screen).first)
+        #expect(reorderTrap(await session.handle([.action(link)])))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aStateDrivenPushWhileItsViewIsCoveredStops() async throws {
+        let session = try #require(navigationSession("""
+        struct NumberScreen: View {
+            @Binding var showing: Bool
+
+            var body: some View {
+                Button("Show leaf") { showing = true }
+            }
+        }
+
+        struct ContentView: View {
+            @State private var showing = false
+
+            var body: some View {
+                NavigationStack {
+                    NavigationLink("Number", value: 1)
+                        .navigationDestination(isPresented: $showing) { Text("Leaf") }
+                        .navigationDestination(for: Int.self) { _ in NumberScreen(showing: $showing) }
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        let open = try #require(pushActions(in: node).first)
+        node = try #require(rendered(await session.handle([.action(open)])))
+        #expect(depth(of: node) == 1)
+        let showLeaf = try #require(buttonAction(titled: "Show leaf", in: node))
+        #expect(reorderTrap(await session.handle([.action(showLeaf)])))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func twoStateDrivenPushesFromOneViewStop() async throws {
+        let session = try #require(navigationSession("""
+        struct ContentView: View {
+            @State private var first = false
+            @State private var second = false
+
+            var body: some View {
+                NavigationStack {
+                    Button("Both") {
+                        first = true
+                        second = true
+                    }
+                    .navigationDestination(isPresented: $first) { Text("First") }
+                    .navigationDestination(isPresented: $second) { Text("Second") }
+                }
+            }
+        }
+        """))
+        let node = try #require(rendered(session.outcome))
+        let both = try #require(buttonAction(titled: "Both", in: node))
+        #expect(reorderTrap(await session.handle([.action(both)])))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test(arguments: ["Hide", "Bump"])
+    func aStateDrivenScreenWhoseViewLeavesStops(button: String) async throws {
+        let session = try #require(navigationSession("""
+        struct Pushed: View {
+            @Binding var shows: Bool
+            @Binding var counter: Int
+
+            var body: some View {
+                VStack {
+                    Button("Hide") { shows = false }
+                    Button("Bump") { counter += 1 }
+                }
+            }
+        }
+
+        struct ContentView: View {
+            @State private var showing = false
+            @State private var shows = true
+            @State private var counter = 0
+
+            var body: some View {
+                NavigationStack {
+                    VStack {
+                        Button("Show") { showing = true }
+                        if shows {
+                            Text("Inner")
+                                .navigationDestination(isPresented: $showing) { Pushed(shows: $shows, counter: $counter) }
+                                .id(counter)
+                        }
+                    }
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        let show = try #require(buttonAction(titled: "Show", in: node))
+        node = try #require(rendered(await session.handle([.action(show)])))
+        #expect(depth(of: node) == 1)
+        let pressed = try #require(buttonAction(titled: button, in: node))
+        #expect(reorderTrap(await session.handle([.action(pressed)])))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aStateDrivenDestinationInsideAPathStackStops() throws {
+        let session = try #require(navigationSession("""
+        struct Root: View {
+            @State private var showing = true
+
+            var body: some View {
+                Text("Root")
+                    .navigationDestination(isPresented: $showing) { Text("Shown") }
+            }
+        }
+
+        struct ContentView: View {
+            @State private var path: [Int] = []
+
+            var body: some View {
+                NavigationStack(path: $path) { Root() }
+            }
+        }
+        """))
+        #expect(reorderTrap(session.outcome))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aStateDrivenDestinationOutsideAStackDoesNothing() async throws {
+        let session = try #require(navigationSession("""
+        struct Outside: View {
+            @State private var showing = false
+
+            var body: some View {
+                Button("Show \\(showing)") { showing = true }
+                    .navigationDestination(isPresented: $showing) { Text("Shown") }
+            }
+        }
+
+        struct ContentView: View {
+            var body: some View { Outside() }
+        }
+        """))
+        let node = try #require(rendered(session.outcome))
+        let show = try #require(buttonAction(titled: "Show ", in: node))
+        let after = try #require(rendered(await session.handle([.action(show)])))
+        #expect(nodes(withAPI: navigationScreenViewAPI, in: after).isEmpty)
+        #expect(!texts(in: after).contains("Shown"))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aDestinationThatPresentsItselfFromItsInitialStateStopsQuickly() throws {
+        let start = ContinuousClock.now
+        let session = try #require(navigationSession("""
+        struct Page: View {
+            let level: Int
+            @State private var next = true
+
+            var body: some View {
+                Text("Level \\(level)")
+                    .navigationDestination(isPresented: $next) { Page(level: level + 1) }
+            }
+        }
+
+        struct ContentView: View {
+            var body: some View {
+                NavigationStack { Page(level: 0) }
+            }
+        }
+        """))
+        guard case .trapped(let trap) = session.outcome else {
+            Issue.record("expected a limit to stop the program")
+            return
+        }
+        #expect(trap.cause == .navigationTooDeep)
+        #expect(ContinuousClock.now - start < .seconds(2))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aPathOfAHundredThousandValuesStopsBeforeBuildingThem() throws {
+        let start = ContinuousClock.now
+        let session = try #require(navigationSession("""
+        struct ContentView: View {
+            @State private var path: [Int] = Array(0..<100_000)
+
+            var body: some View {
+                NavigationStack(path: $path) {
+                    Text("Root")
+                        .navigationDestination(for: Int.self) { number in Text("\\(number)") }
+                }
+            }
+        }
+        """))
+        guard case .trapped(let trap) = session.outcome else {
+            Issue.record("expected the pushed screen limit to stop the program")
+            return
+        }
+        #expect(trap.cause == .navigationTooDeep)
+        #expect(ContinuousClock.now - start < .seconds(2))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aPathAtThePushedScreenLimitDraws() throws {
+        let session = try #require(navigationSession("""
+        struct ContentView: View {
+            @State private var path: [Int] = Array(0..<\(maximumPushedScreens))
+
+            var body: some View {
+                NavigationStack(path: $path) {
+                    Text("Root")
+                        .navigationDestination(for: Int.self) { number in Text("\\(number)") }
+                }
+            }
+        }
+        """))
+        let node = try #require(rendered(session.outcome))
+        #expect(depth(of: node) == maximumPushedScreens)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aFastStreamOfPushesPopsAndSwappedItemsStaysOneLevelDeep() async throws {
+        let start = ContinuousClock.now
+        let session = try #require(navigationSession("""
+        struct Item: Hashable {
+            let number: Int
+        }
+
+        struct ContentView: View {
+            @State private var showing = false
+            @State private var selected: Item?
+
+            var body: some View {
+                NavigationStack {
+                    VStack {
+                        Button("Toggle") { showing.toggle() }
+                        Button("Flip") { selected = Item(number: (selected?.number ?? 0) % 2 + 1) }
+                    }
+                    .navigationDestination(isPresented: $showing) {
+                        Button("Toggle shown") { showing.toggle() }
+                    }
+                    .navigationDestination(item: $selected) { item in
+                        Button("Flip \\(item.number)") { selected = Item(number: item.number % 2 + 1) }
+                    }
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        let toggle = try #require(buttonAction(titled: "Toggle", in: node))
+        for round in 0..<300 {
+            node = try #require(rendered(await session.handle([.action(toggle)])))
+            #expect(depth(of: node) == (round.isMultiple(of: 2) ? 1 : 0))
+        }
+        let flip = try #require(buttonAction(titled: "Flip", in: node))
+        node = try #require(rendered(await session.handle([.action(flip)])))
+        let serial = try #require(topScreen(of: node)?.int(2))
+        for _ in 0..<300 {
+            let shown = try #require(topScreen(of: node))
+            let flipShown = try #require(buttonAction(titled: "Flip ", in: shown))
+            node = try #require(rendered(await session.handle([.action(flipShown)])))
+            #expect(depth(of: node) == 1)
+            #expect(topScreen(of: node)?.int(2) == serial)
+        }
+        #expect(ContinuousClock.now - start < .seconds(10))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func stacksNestedInsideStateDrivenScreensStopAtTheLimit() throws {
+        func program(_ depth: Int) -> String {
+            String(repeating: "NavigationStack { Text(\"a\").navigationDestination(isPresented: .constant(true)) { ", count: depth)
+                + "Text(\"deep\")" + String(repeating: " } }", count: depth)
+        }
+        let atLimit = try #require(navigationSession("struct ContentView: View {\n    var body: some View {\n        \(program(maximumCostlyContainerNesting))\n    }\n}"))
+        #expect(rendered(atLimit.outcome) != nil)
+        #expect(atLimit.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+        let pastLimit = try #require(navigationSession("struct ContentView: View {\n    var body: some View {\n        \(program(maximumCostlyContainerNesting + 1))\n    }\n}"))
+        guard case .trapped(let trap) = pastLimit.outcome else {
+            Issue.record("expected the nesting limit to trap")
+            return
+        }
+        #expect(trap.cause == .containersNestedTooDeeply)
+        #expect(pastLimit.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+}
+}

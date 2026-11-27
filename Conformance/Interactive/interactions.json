@@ -1799,5 +1799,68 @@
         "text": "gh"
       }
     ]
+  },
+  {
+    "file": "navigation-destination-is-presented-pushes-and-pops.swift",
+    "steps": [
+      0,
+      1,
+      1,
+      2,
+      0,
+      1,
+      3,
+      0
+    ]
+  },
+  {
+    "file": "navigation-destination-item-pushes-and-replaces.swift",
+    "steps": [
+      0,
+      1,
+      2,
+      1,
+      3,
+      0,
+      4,
+      0
+    ]
+  },
+  {
+    "file": "navigation-destination-is-presented-on-a-pushed-value.swift",
+    "steps": [
+      0,
+      1,
+      3,
+      4,
+      1,
+      3,
+      4,
+      2
+    ]
+  },
+  {
+    "file": "navigation-destination-is-presented-outside-a-stack-does-nothing.swift",
+    "steps": [
+      0,
+      1
+    ]
+  },
+  {
+    "file": "navigation-destination-is-presented-popped-from-above.swift",
+    "steps": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "file": "navigation-destination-item-on-an-observed-property.swift",
+    "steps": [
+      0,
+      2,
+      1,
+      2
+    ]
   }
 ]

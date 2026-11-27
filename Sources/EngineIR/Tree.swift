@@ -107,6 +107,8 @@ public enum Builtin {
     case uuidString
     case uuidParse
     case trapIfContainersNestTooDeeply
+    case trapIfNavigationWouldReorder
+    case trapIfNavigationTooDeep
     case taskSleep
     case library(LibraryFunction)
 }

@@ -225,6 +225,8 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case convertedTextTooLarge
     case unmatchedErrorText
     case tooManyTimerTicks
+    case navigationWouldReorder
+    case navigationTooDeep
 
     public var message: String {
         switch self {
@@ -277,6 +279,8 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .encodedValueTooLarge: "a value passed to JSONEncoder holds more than \(maximumEncodedValues) values, numbers, strings, arrays, dictionaries and structs together, which Foundation would encode on the main thread for longer than a frame; encode smaller parts"
         case .encodedTextTooLarge: "a value passed to JSONEncoder holds more than \(maximumEncodedTextBytes) bytes of strings, keys and pretty-printed indentation, which Foundation would encode on the main thread for longer than a frame; encode smaller parts"
         case .convertedTextTooLarge: "a String or Data of more than \(maximumConvertedBytes) bytes was converted between String and Data, which would hold the main thread for longer than a frame"
+        case .navigationWouldReorder: "a navigation change SwiftUI would reorder: a value pushed onto a stack that shows a screen from navigationDestination(isPresented:), navigationDestination(item:) or a NavigationLink with a destination, which SwiftUI keeps above every value; a state-driven destination inside NavigationStack(path:); one asked to push while another state-driven or linked screen covers its view; or a view with a state-driven destination leaving the screen while its destination is shown. Push values with NavigationLink(value:) and navigationDestination(for:) instead"
+        case .navigationTooDeep: "a navigation stack would hold more than \(maximumPushedScreens) pushed screens"
         case .tooManyTimerTicks: "the program's timers fired more than \(maximumTimerTicksPerSecond) times within one second, each of which runs program code and rebuilds the screen"
         case .unmatchedErrorText: "printed an error whose text the engine cannot match, such as a URLError, a DecodingError or an EncodingError, where the engine's check found none could arrive"
         case .adaptiveGridTooLarge: "a LazyVGrid or LazyHGrid with adaptive columns or rows was given room for more than \(maximumAdaptiveGridTracks) of them"

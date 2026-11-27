@@ -1004,5 +1004,130 @@
   {
     "file": "Conformance/Rendered/Navigation/stack-title-with-a-formatted-value.swift",
     "steps": []
+  },
+  {
+    "file": "Conformance/Interactive/navigation-destination-is-presented-pushes-and-pops.swift",
+    "steps": [
+      {
+        "element": "Show"
+      },
+      {
+        "element": "Tap"
+      },
+      {
+        "element": "Tap"
+      },
+      {
+        "element": "Close"
+      },
+      {
+        "element": "Show"
+      },
+      {
+        "element": "Tap"
+      },
+      {
+        "element": "Dismiss"
+      },
+      {
+        "element": "Show"
+      },
+      0,
+      {
+        "element": "Show"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/navigation-destination-item-pushes-and-replaces.swift",
+    "steps": [
+      {
+        "element": "Open"
+      },
+      {
+        "element": "Tap"
+      },
+      {
+        "element": "Next"
+      },
+      {
+        "element": "Tap"
+      },
+      {
+        "element": "Clear"
+      },
+      {
+        "element": "Open"
+      },
+      {
+        "element": "Dismiss"
+      },
+      {
+        "element": "Open"
+      },
+      0
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/navigation-destination-is-presented-on-a-pushed-value.swift",
+    "steps": [
+      {
+        "element": "One"
+      },
+      {
+        "element": "Show leaf"
+      },
+      {
+        "element": "Tap"
+      },
+      {
+        "element": "Dismiss leaf"
+      },
+      {
+        "element": "Show leaf"
+      },
+      0,
+      0
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/navigation-destination-is-presented-popped-from-above.swift",
+    "steps": [
+      {
+        "element": "Show first"
+      },
+      {
+        "element": "Show second"
+      },
+      {
+        "element": "Hide first"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/navigation-destination-item-on-an-observed-property.swift",
+    "steps": [
+      {
+        "element": "Open"
+      },
+      {
+        "element": "Dismiss"
+      },
+      {
+        "element": "Edit"
+      },
+      0
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/navigation-destination-is-presented-outside-a-stack-does-nothing.swift",
+    "steps": [
+      {
+        "element": "Show outside"
+      },
+      {
+        "element": "Show on stack"
+      }
+    ]
   }
 ]

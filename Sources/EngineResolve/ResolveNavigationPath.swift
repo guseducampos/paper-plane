@@ -84,6 +84,7 @@ extension Resolver {
             .declare(values, Expr(.bindingValue(read(binding)), type: .array(path.element), position: at)),
             .declare(kept, integer(0)),
             .declare(limit, Expr(.builtin(.minimum, [entryCount(), valueCount]), type: .int, position: at)),
+            navigationDepthTrap(beyond: valueCount, at: at),
             .whileLoop(matching, body: [.compoundAssign(.add, target: read(kept), value: integer(1), position: at)], target: JumpTarget()),
             .whileLoop([.boolean(isLonger)], body: [
                 .expression(Expr(.builtin(.arrayRemoveLast, [entries()]), type: .enumeration(navigation.entry), position: at)),

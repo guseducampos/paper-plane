@@ -909,6 +909,9 @@ private let extremeViewExpressions: [String] = extremeFormattedTitles + (hasSyst
         + String(repeating: " } }", count: maximumNavigationNesting / 2),
     String(repeating: "NavigationStack { VStack { NavigationLink(\"a\") { Text(\"b\") }; ", count: maximumNavigationNesting) + "Text(\"deep\")"
         + String(repeating: " }.navigationTitle(\"t\") }", count: maximumNavigationNesting),
+    String(repeating: "NavigationStack { Text(\"a\").navigationDestination(isPresented: .constant(true)) { ", count: maximumNavigationNesting) + "Text(\"deep\")"
+        + String(repeating: " } }", count: maximumNavigationNesting),
+    "NavigationStack { Text(\"a\").navigationDestination(item: .constant(5)) { number in Text(\"\\(number)\").frame(width: 1e9, height: 1e9) } }",
     nested("ViewThatFits", 90),
     String(repeating: "Grid { GridRow { ", count: 45) + "Text(\"deep\")" + String(repeating: " } }", count: 45),
     "Text(\"a\")" + String(repeating: ".scaleEffect(1e9)", count: 40),
@@ -1432,6 +1435,14 @@ struct LiveWindowTests {
     )
     func onAppearOrderAroundAGeometryReader() async throws {
         try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/on-appear-order-around-a-geometry-reader.swift", steps: [.press(0)]))
+    }
+
+    @Test(
+        "onChange in a pushed screen runs after onChange outside the stack, as in a swiftc build",
+        .disabled("the contained stack draws pushed screens inside the stack's own hierarchy, where SwiftUI runs their change observers first; see Docs/Pending.md")
+    )
+    func changeObserversOfAPushedScreenRunAfterTheOnesOutside() async throws {
+        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/change-observers-of-a-pushed-screen-run-first.swift", steps: [.press(0), .press(1)]))
     }
 
     @Test(

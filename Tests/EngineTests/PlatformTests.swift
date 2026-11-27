@@ -95,7 +95,6 @@ private func compiles(_ body: String, platform: TargetPlatform) -> Bool {
         ("TextField(\"N\", text: .constant(\"\")).textContentType(.oneTimeCode)", .unsupportedMember, "marks a secret"),
         ("List { Text(\"a\") }.environment(\\.editMode, .constant(.active))", .unsupportedMember, "editMode"),
         ("Text(\"a\").foregroundStyle(Color(uiColor: .systemPurpleish))", .unsupportedMember, "UIKit color"),
-        ("NavigationStack { Text(\"a\").navigationDestination(isPresented: $flag) { Text(\"b\") } }", .unsupportedMember, "navigationDestination(isPresented:)"),
         ("Button(\"a\") { flag.toggle() }.sensoryFeedback(.success, trigger: flag)", .unsupportedMember, "sensoryFeedback"),
         ("Text(\"a\").lineLimit(2...60)", .unsupportedMember, "line limit"),
         ("NavigationStack { Text(\"a\").toolbar { ToolbarItem(placement: .navigationBarLeading) { Text(\"b\") } } }", .unsupportedMember, "navigationBarLeading"),
@@ -107,6 +106,7 @@ private func compiles(_ body: String, platform: TargetPlatform) -> Bool {
         #expect(found.first.map { $0.item.contains(text) } == true, "\(program): \(found)")
     }
     #expect(compiles("List { Text(\"a\") }.refreshable { flag.toggle() }", platform: .macOS))
+    #expect(compiles("NavigationStack { Text(\"a\").navigationDestination(isPresented: $flag) { Text(\"b\") } }", platform: .iOS))
 }
 
 @Test func theHandWrittenMacOSRejectionsAreUnavailableOnMacOS() {

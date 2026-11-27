@@ -929,7 +929,7 @@ let pendingNameAlternatives: [String: String] = [
     "UserDefaults": "programs cannot keep data in the host's defaults; keep it in @State",
     "NSURL": "use URL(string:)",
     "WKWebView": "programs cannot show web pages; fetch the data with URLSession and show it with SwiftUI views",
-    "NavigationPath": "the engine has no NavigationPath; bind NavigationStack(path:) to an array of one Hashable type, as in @State private var path: [Item] = []",
+    "NavigationPath": "the engine has no NavigationPath; bind NavigationStack(path:) to an array of one Hashable type, such as an enum with a case for each screen: @State private var path: [Route] = [], path.append(.detail(item)), and .navigationDestination(for: Route.self) { route in ... }",
     "NotificationCenter": "the engine reaches the system only through host capabilities, and has no notifications",
     "ObjectIdentifier": "compare objects with ===, or give the class an id property",
     "Mirror": "read the properties by name",

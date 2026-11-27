@@ -436,17 +436,21 @@ extension FunctionEmitter {
         case .library(let function):
             emitLibrary(function, arguments, into: target)
         case .trapIfContainersNestTooDeeply:
-            emitNestingCheck(operand(arguments[0]).raw)
+            emitTrap(.containersNestedTooDeeply, when: operand(arguments[0]).raw)
+        case .trapIfNavigationWouldReorder:
+            emitTrap(.navigationWouldReorder, when: operand(arguments[0]).raw)
+        case .trapIfNavigationTooDeep:
+            emitTrap(.navigationTooDeep, when: operand(arguments[0]).raw)
         case .taskSleep:
             emitSuspension(nanoseconds: operand(arguments[0]).raw, into: target.raw)
         }
     }
 
     @inline(never)
-    private func emitNestingCheck(_ isTooDeep: Int) {
-        let isShallow = emitJump(.jumpIfFalse, isTooDeep)
-        emitOp(.trap, Int(TrapReason.containersNestedTooDeeply.rawValue))
-        patch(isShallow)
+    private func emitTrap(_ reason: TrapReason, when condition: Int) {
+        let isFine = emitJump(.jumpIfFalse, condition)
+        emitOp(.trap, Int(reason.rawValue))
+        patch(isFine)
     }
 
     private func emitLibrary(_ function: LibraryFunction, _ arguments: [Expr], into target: Slots) {

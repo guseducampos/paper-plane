@@ -11,6 +11,10 @@ import Testing
     #expect(pageIndexStyleAPI == pageIndexStyleViewAPI)
 }
 
+@Test func thePushedScreenLimitIsTheSameInTheResolverAndTheVM() {
+    #expect(EngineResolve.maximumPushedScreens == EngineBytecode.maximumPushedScreens)
+}
+
 @Test func theAdaptiveGridMinimumIsTheSameInTheResolverAndTheBridge() {
     #expect(EngineResolve.smallestAdaptiveGridMinimum == EngineBytecode.smallestAdaptiveGridMinimum)
 }
