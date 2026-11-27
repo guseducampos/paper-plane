@@ -10144,5 +10144,11 @@
     "code": "unknownName",
     "line": 7,
     "swiftcAccepts": false
+  },
+  {
+    "file": "observers-in-a-list-of-variables.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": false
   }
 ]

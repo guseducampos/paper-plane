@@ -80,8 +80,9 @@ extension FunctionEmitter {
                 let receiver = ObserverReceiver.value(ownerSlots, layout: ownerLayout)
                 let storage = ownerSlots.advanced(by: offset)
                 if write.observers.modifiesInPlace {
+                    let failure = abandonedChangeFlag
                     body(storage)
-                    emitDidSet(write.observers, on: receiver, oldValue: nil, layout: layout)
+                    emitInPlaceDidSet(write.observers, on: receiver, layout: layout, unlessFailed: failure)
                     return
                 }
                 let changed = allocate(layout)
@@ -95,8 +96,9 @@ extension FunctionEmitter {
         case .object(let reference, let offset, let access):
             let receiver = ObserverReceiver.object(reference: reference)
             if write.observers.modifiesInPlace {
+                let failure = abandonedChangeFlag
                 withAccess(.boxField(reference, offset: offset, access: access, isState: false), layout: layout, spansUserCode: spansUserCode, body)
-                emitDidSet(write.observers, on: receiver, oldValue: nil, layout: layout)
+                emitInPlaceDidSet(write.observers, on: receiver, layout: layout, unlessFailed: failure)
                 return
             }
             let changed = allocate(layout)
@@ -121,6 +123,18 @@ extension FunctionEmitter {
         let argument = allocate(layout)
         moveSlots(from: newValue, to: argument, layout: layout, consuming: false)
         emitObserverCall(willSet, on: receiver, argument: argument, layout: layout)
+    }
+
+    private func emitInPlaceDidSet(_ observers: PropertyObservers, on receiver: ObserverReceiver, layout: Layout, unlessFailed failure: Expr?) {
+        guard let failure, !observers.firesForOwnWrites else {
+            emitDidSet(observers, on: receiver, oldValue: nil, layout: layout)
+            return
+        }
+        let failed = allocate(.rawSlot)
+        emit(failure, into: failed)
+        let abandoned = emitJump(.jumpIfTrue, failed.raw)
+        emitDidSet(observers, on: receiver, oldValue: nil, layout: layout)
+        patch(abandoned)
     }
 
     private func emitDidSet(_ observers: PropertyObservers, on receiver: ObserverReceiver, oldValue: Slots?, layout: Layout) {

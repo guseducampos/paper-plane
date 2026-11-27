@@ -41,8 +41,10 @@ extension FunctionEmitter {
         case .call(let function, _), .mutatingCall(let function, _, _): checkedCallee = ObjectIdentifier(function)
         default: checkedCallee = nil
         }
+        checkedFailure = failed
         emit(call, into: target)
         checkedCallee = nil
+        checkedFailure = nil
         let flag: Int = withTemporaries {
             let slot = allocate(.rawSlot)
             emit(failed, into: slot)

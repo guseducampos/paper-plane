@@ -745,8 +745,9 @@ extension Resolver {
             }
         }
         let computed = Array(node.bindings).filter { $0.accessorBlock != nil && observerAccessors($0.accessorBlock) == nil }
-        if !computed.isEmpty, node.bindings.count > 1 {
-            report(.unsupportedSyntax, at: position(of: node), item: "computed property in a list of variables")
+        if node.bindings.count > 1, node.bindings.contains(where: { $0.accessorBlock != nil }) {
+            report(.unsupportedSyntax, at: position(of: node), item: "'var' declarations with multiple variables cannot have explicit getters, setters or observers", alternative: "declare each property on its own line")
+            return
         }
         if !computed.isEmpty, node.bindingSpecifier.tokenKind != .keyword(.var) {
             report(.unsupportedSyntax, at: position(of: node), item: "computed property declared with let", alternative: "use var")

@@ -333,6 +333,7 @@ extension FunctionEmitter {
     }
 
     func emitMutatingCall(_ function: FunctionDecl, _ target: Expr, _ arguments: [Expr], into result: Slots) {
+        let failure = checkedCallee == ObjectIdentifier(function) ? checkedFailure : nil
         refuseUncheckedThrowingCall(function)
         requireSharedRepresentations([target] + arguments, (function.selfVariable.map { [$0.type] } ?? []) + function.parameters.map(\.variable.type))
         let selfLayout = layout(of: target)
@@ -346,6 +347,9 @@ extension FunctionEmitter {
         }
         let resultLayout = module.layouts.layout(of: function.result)
         let position = currentPosition
+        let outerFlag = abandonedChangeFlag
+        abandonedChangeFlag = failure
+        defer { abandonedChangeFlag = outerFlag }
         withAccess(place, layout: selfLayout, spansUserCode: true) { slots in
             let window = allocate(selfLayout)
             moveSlots(from: slots, to: window, layout: selfLayout, consuming: true)
