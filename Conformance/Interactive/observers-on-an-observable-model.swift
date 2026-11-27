@@ -35,6 +35,7 @@ struct ContentView: View {
             TextField("Search", text: $model.query)
             Toggle("Long names only", isOn: $model.favoritesOnly)
             Button("Add") { model.count += 1 }
+            Button("Clear") { withAnimation { model.query = "" } }
             Text("Count \(model.count)")
             Text(model.matches.joined(separator: ", "))
         }
