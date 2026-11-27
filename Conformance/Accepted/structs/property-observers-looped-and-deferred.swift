@@ -12,9 +12,6 @@ struct Pair {
 
 func run() {
     var pair = Pair()
-    var other = Pair()
-    swap(&pair.first, &other.second)
-    print(pair.first, other.second)
     for index in 0..<3000 {
         pair.values.append(index)
     }

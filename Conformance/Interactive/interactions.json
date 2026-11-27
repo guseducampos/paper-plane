@@ -1778,5 +1778,26 @@
         "to": false
       }
     ]
+  },
+  {
+    "file": "observed-and-plain-fields-with-the-same-name.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "ab"
+      },
+      {
+        "type": 1,
+        "text": "cd"
+      },
+      {
+        "type": 2,
+        "text": "EF"
+      },
+      {
+        "type": 3,
+        "text": "gh"
+      }
+    ]
   }
 ]

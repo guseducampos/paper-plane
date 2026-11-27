@@ -10072,5 +10072,41 @@
     "code": "unknownName",
     "line": 11,
     "swiftcAccepts": false
+  },
+  {
+    "file": "observed-property-of-an-observable-class-set-in-a-defer-of-its-initializer.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "observed-properties-swapped.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "observed-witness-written-through-a-generic-function.swift",
+    "code": "immutableAssignment",
+    "line": 13,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "observer-in-a-view-modifier.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "observer-in-a-button-style.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "observer-reading-an-unobserved-global-from-a-view.swift",
+    "code": "unsupportedType",
+    "line": 14,
+    "swiftcAccepts": true
   }
 ]

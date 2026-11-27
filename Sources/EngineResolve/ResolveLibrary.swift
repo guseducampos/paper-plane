@@ -327,6 +327,14 @@ extension Resolver {
                 throw failure(.unsupportedSyntax, at: position(of: syntax), item: "swap of \(text(of: syntax))", alternative: "swap two variables or fields; use swapAt for array elements")
             }
             try requireMutable(place, at: position(of: syntax), item: "swap of an immutable value")
+            if let field = observedField(onPathTo: place) {
+                throw failure(
+                    .unsupportedSyntax,
+                    at: position(of: syntax),
+                    item: "swap of \(text(of: syntax)) through \(field.name), which has willSet or didSet, whose observers would run while Swift still holds the other place",
+                    alternative: "swap through a temporary: let held = first; first = second; second = held"
+                )
+            }
         }
         if let root = left.rootVariable, root === right.rootVariable {
             throw failure(.overlappingAccess, at: at, item: "swap of two parts of \(root.name)", alternative: "use swapAt for array elements")
@@ -334,9 +342,9 @@ extension Resolver {
         let held = Variable(name: "", isMutable: false, type: left.type, owner: currentFunction)
         let done = Variable(name: "", isMutable: true, type: .void, owner: currentFunction)
         let statements: [Stmt] = [
-            .declare(held, right),
-            .assign(target: right, value: left, position: at),
-            .assign(target: left, value: Expr(.variable(held), type: left.type, position: at), position: at),
+            .declare(held, left),
+            .assign(target: left, value: right, position: at),
+            .assign(target: right, value: Expr(.variable(held), type: left.type, position: at), position: at),
         ]
         return Expr(.viewStatements(statements, result: done), type: .void, position: at)
     }

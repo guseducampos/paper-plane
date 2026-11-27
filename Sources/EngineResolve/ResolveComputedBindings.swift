@@ -4,6 +4,7 @@ import SwiftSyntax
 
 let computedBindingAPI = -38
 
+let projectedSetterAlternative = "pass $value.name straight to a control such as TextField, Toggle, Slider or Stepper, or to a presentation's isPresented: or item:, or observe the value with .onChange(of:)"
 let computedBindingAlternative = "pass Binding(get:set:) straight to a control's binding or to a presentation's isPresented: or item:, or bind to @State with $name"
 
 struct ComputedBindingParts {
@@ -42,32 +43,42 @@ extension Resolver {
         if bindings.count > 1 {
             throw failure(.unsupportedSyntax, at: position(of: bindings[1]), item: "two Binding(get:set:) arguments in one view", alternative: "bind one of them to @State with $name")
         }
-        return try withComputedBinding(binding, at: at) { parts in
+        let isProjection = binding.is(MemberAccessExprSyntax.self)
+        let built = try withComputedBinding(binding, at: at) { parts in
             let control = try resolve()
             guard case .view(_, let arguments) = control.kind,
                   let index = arguments.firstIndex(where: { argument in
                       if case .variable(let variable)? = argument?.kind { return variable === parts.box }
                       return false
                   }) else {
-                throw failure(.unsupportedSyntax, at: position(of: binding), item: "Binding(get:set:) in this view", alternative: computedBindingAlternative)
+                throw failure(
+                    .unsupportedSyntax,
+                    at: position(of: binding),
+                    item: isProjection ? "\(text(of: binding)), a binding through a computed setter or to a property with willSet or didSet, in this view" : "Binding(get:set:) in this view",
+                    alternative: isProjection ? projectedSetterAlternative : computedBindingAlternative
+                )
             }
             let commit = Expr(.variable(parts.commit), type: parts.commit.type, position: at)
             let argumentIndex = Expr(.integerLiteral(index, Double(index)), type: .int, position: at)
             return Expr(.view(api: computedBindingAPI, arguments: [control, commit, argumentIndex]), type: .view, position: at)
         }
+        guard let built else { return try resolve() }
+        return built
     }
 
     func presentationWithComputedBinding(_ call: FunctionCallExprSyntax, at: Int32, resolve: () throws -> Expr) throws -> Expr {
         guard let binding = computedBindingArguments(of: call, labels: ["isPresented", "item"]).first else { return try resolve() }
-        return try withComputedBinding(binding, at: at) { parts in
+        let built = try withComputedBinding(binding, at: at) { parts in
             let saved = activeComputedCommit
             activeComputedCommit = parts.commit
             defer { activeComputedCommit = saved }
             return try resolve()
         }
+        guard let built else { return try resolve() }
+        return built
     }
 
-    private func withComputedBinding(_ syntax: ExprSyntax, at: Int32, build: (ComputedBindingParts) throws -> Expr) throws -> Expr {
+    private func withComputedBinding(_ syntax: ExprSyntax, at: Int32, build: (ComputedBindingParts) throws -> Expr) throws -> Expr? {
         if let member = syntax.as(MemberAccessExprSyntax.self) {
             return try withSetterProjection(member, at: at, build: build)
         }
@@ -118,7 +129,7 @@ extension Resolver {
         return member
     }
 
-    private func withSetterProjection(_ member: MemberAccessExprSyntax, at: Int32, build: (ComputedBindingParts) throws -> Expr) throws -> Expr {
+    private func withSetterProjection(_ member: MemberAccessExprSyntax, at: Int32, build: (ComputedBindingParts) throws -> Expr) throws -> Expr? {
         let bindingAt = position(of: member)
         let name = member.declName.baseName.text
         guard let baseSyntax = member.base else { throw ResolveAbort() }
@@ -142,7 +153,7 @@ extension Resolver {
         }
         guard case .stateBox(let owner) = solver.shallow(base.type), let getter = membersTable(of: owner)?.computed[name],
               let setter = membersTable(of: owner)?.setters[name] else {
-            return try bindingMember(name, base: base, at: bindingAt)
+            return nil
         }
         try requireAccess(isPrivate: getter.isPrivate, in: owner, name, at: bindingAt)
         try requireAccess(isPrivate: setter.isPrivate, in: owner, name, at: bindingAt)

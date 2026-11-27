@@ -48,6 +48,9 @@ extension Resolver {
             } else {
                 observers.didSetFunction = function
                 observerOldValues[ObjectIdentifier(parameter)] = observers
+                if accessor.parameters != nil {
+                    observers.didSetReadsOldValue = true
+                }
             }
             deferredBodies.append(DeferredBody { [unowned self] in
                 resolveBody(of: function, statementsOf: body.statements, scope: functionScope)
