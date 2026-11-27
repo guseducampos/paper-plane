@@ -324,7 +324,7 @@ extension FunctionEmitter {
             storageNotedByItsFirstLoad = storage
             withAccess(plain, layout: layout, spansUserCode: false, body)
         case .tracked(let plain, let storage, _):
-            emitOp(.noteWrite, storage)
+            emitOp(.noteWrite, storage, spansUserCode ? 1 : 0)
             withAccess(plain, layout: layout, spansUserCode: spansUserCode, body)
         }
     }

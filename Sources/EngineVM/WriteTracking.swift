@@ -6,6 +6,17 @@ let maximumDistinctTransactions = 8
 struct StorageSnapshot {
     var raw: [Int]
     var refs: [Ref]
+    var refsMovedOut: [Int] = []
+
+    func filling(movedOutFrom final: StorageSnapshot?) -> StorageSnapshot {
+        guard !refsMovedOut.isEmpty, let final else { return self }
+        var filled = self
+        for index in refsMovedOut where final.refs.indices.contains(index) {
+            filled.refs[index] = final.refs[index]
+        }
+        filled.refsMovedOut = []
+        return filled
+    }
 }
 
 struct WrittenStorage {
@@ -25,6 +36,7 @@ struct WriteTracking {
     var storages: [WrittenStorage] = []
     var savedWords = 0
     var lastAnimation: (object: ObjectPointer, index: Int)?
+    var observableAccesses: [ObjectPointer] = []
 
     var opensANewGroup: Bool {
         guard let last = groups.last else { return true }
@@ -70,7 +82,7 @@ extension Machine {
     public func applyState(afterGroup group: Int) {
         for storage in writeTracking.storages {
             guard let contents = storage.before.first(where: { $0.group > group })?.contents ?? storage.final else { continue }
-            restore(storage.object, to: contents)
+            restore(storage.object, to: contents.filling(movedOutFrom: storage.final))
         }
     }
 
@@ -90,6 +102,7 @@ extension Machine {
             heap.release(storage.object)
         }
         heap.release(writeTracking.lastAnimation?.object)
+        writeTracking.observableAccesses.forEach { heap.release($0) }
         writeTracking = WriteTracking()
     }
 
@@ -148,6 +161,14 @@ extension Machine {
         writeTracking.rearm()
     }
 
+    @inline(never)
+    func noteOpenObservableAccess(_ reference: Ref) {
+        guard writeTracking.isTracking, let object = writtenStorage(reference),
+              !writeTracking.observableAccesses.contains(object), writeTracking.observableAccesses.count < maximumAnimationGroups * 16 else { return }
+        retain(object)
+        writeTracking.observableAccesses.append(object)
+    }
+
     func noteWrite(_ reference: Ref) -> TrapReason? {
         guard writeTracking.isArmed else { return nil }
         return noteArmedWrite(reference)
@@ -157,6 +178,9 @@ extension Machine {
     func noteArmedWrite(_ reference: Ref) -> TrapReason? {
         guard let object = writtenStorage(reference) else { return nil }
         if writeTracking.opensANewGroup {
+            if !writeTracking.groups.isEmpty, writeTracking.observableAccesses.contains(where: { storagePointer($0).pointee.modifiedSlots != 0 }) {
+                return .observableChangedDuringAnimation
+            }
             writeTracking.groups.append(writeTracking.current)
         }
         if writeTracking.groups.count > 1 {
@@ -198,7 +222,9 @@ extension Machine {
         let raw = Array(UnsafeBufferPointer(start: storage.pointee.raw, count: Int(storage.pointee.rawCount)))
         let refs = Array(UnsafeBufferPointer(start: storage.pointee.refs, count: Int(storage.pointee.refCount)))
         refs.forEach { retain($0) }
-        return StorageSnapshot(raw: raw, refs: refs)
+        let accessed = storage.pointee.modifiedSlots
+        let movedOut = accessed == 0 ? [] : refs.indices.filter { refs[$0] == nil && accessed & refSlotAccessBit($0) != 0 }
+        return StorageSnapshot(raw: raw, refs: refs, refsMovedOut: movedOut)
     }
 
     private func restore(_ object: ObjectPointer, to contents: StorageSnapshot) {

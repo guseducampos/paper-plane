@@ -1628,6 +1628,9 @@ public final class Machine {
                     budget = takeSliceCharge(from: budget)
                 }
             case .noteWrite:
+                if b != 0 {
+                    noteOpenObservableAccess(refs[a])
+                }
                 if writeTracking.isArmed, let reason = noteArmedWrite(refs[a]) {
                     return trapped(reason, function: function, offset: pc - codeBase - 1)
                 }
