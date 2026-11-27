@@ -365,7 +365,8 @@ final class Resolver {
     var timerProperties: [TimerProperty] = []
     var receivedTimerKeys: [Int] = []
     var rootViewCreations: Set<Int32> = []
-    var declaredFunctionNames: Set<String> = []
+    var sourceTree: SourceFileSyntax?
+    var foundFunctionNames: Set<String>?
     var isMakingRootInstance = false
     var errorDescriptions: [ErrorDescriptionUse] = []
     var catchOrigins: [ObjectIdentifier: CatchOrigin] = [:]
@@ -398,7 +399,7 @@ final class Resolver {
 
     func run(_ tree: SourceFileSyntax) -> ResolvedProgram? {
         findSwiftUIImport(in: tree)
-        declaredFunctionNames = programFunctionNames(in: tree)
+        sourceTree = tree
         usesSelection = programUsesSelection
         collectDeclarations(tree)
         _ = anyError

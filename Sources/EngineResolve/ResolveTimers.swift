@@ -350,9 +350,11 @@ extension Resolver {
         return name != "Button" || isUnshadowedLibraryName("Button")
     }
 
-    func programFunctionNames(in tree: SourceFileSyntax) -> Set<String> {
+    var declaredFunctionNames: Set<String> {
+        if let foundFunctionNames { return foundFunctionNames }
         let finder = FunctionNameFinder(viewMode: .sourceAccurate)
-        finder.walk(tree)
+        if let sourceTree { finder.walk(sourceTree) }
+        foundFunctionNames = finder.names
         return finder.names
     }
 
