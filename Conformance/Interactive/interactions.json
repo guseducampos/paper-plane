@@ -2105,5 +2105,16 @@
     "steps": [
       0
     ]
+  },
+  {
+    "file": "state-in-stacks-of-ten-and-eleven-children.swift",
+    "steps": [
+      1,
+      2,
+      0,
+      1,
+      2,
+      0
+    ]
   }
 ]

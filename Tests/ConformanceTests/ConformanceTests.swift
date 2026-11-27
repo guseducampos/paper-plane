@@ -1755,6 +1755,9 @@ func checkInteractiveProgram(_ interaction: Interaction) async throws {
     }
     #expect(sawMotion, "no sample of the swiftc build caught an animation in progress")
     #expect(live.session.failure == nil, "the engine stopped: \(String(describing: live.session.failure))")
+    #if DEBUG
+    #expect(model.slotRootTypeChanges.isEmpty, "a slot's root type changed between renders: \(model.slotRootTypeChanges)")
+    #endif
     live.closeWindow()
     #expect(await live.waitUntilIdle(limit: mainActorWaitLimit))
     let engineOutput = live.session.takeOutput()

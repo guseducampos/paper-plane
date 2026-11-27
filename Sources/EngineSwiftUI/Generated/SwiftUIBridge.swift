@@ -2848,667 +2848,1138 @@ func renderImage(_ node: ViewNode, _ tokens: RenderContext) -> Image {
     }
 }
 
-@MainActor
-func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @_semantics("optimize.sil.specialize.generic.never")
+func build<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     switch node.api {
-    case 260: return AnyView(image260(node, tokens))
-    case 261: return AnyView(image261(node, tokens))
-    case 262: return AnyView(image262(node, tokens))
-    case 264: return AnyView(image264(node, tokens))
-    case 270: return AnyView(image270(node, tokens))
-    case 271: return AnyView(image271(node, tokens))
-    case 275: return AnyView(image275(node, tokens))
-    case 276: return AnyView(image276(node, tokens))
-    case 278: return AnyView(image278(node, tokens))
-    case 279: return AnyView(image279(node, tokens))
-    case 280: return AnyView(image280(node, tokens))
-    case 281: return AnyView(image281(node, tokens))
-    case 282: return AnyView(image282(node, tokens))
-    case 283: return AnyView(image283(node, tokens))
-    case 11: return view11(node, tokens)
-    case 12: return view12(node, tokens)
-    case 13: return view13(node, tokens)
-    case 14: return view14(node, tokens)
-    case 39: return view39(node, tokens)
-    case 55: if #available(macOS 27.1, iOS 27.1, *) { return view55(node, tokens) } else { return AnyView(EmptyView()) }
-    case 63: return tokens.control(view63(node, tokens), node)
-    case 66: return tokens.control(view66(node, tokens), node)
-    case 67: return tokens.control(view67(node, tokens), node)
-    case 68: return tokens.control(view68(node, tokens), node)
-    case 69: return tokens.control(view69(node, tokens), node)
-    case 72: return tokens.control(view72(node, tokens), node)
-    case 73: return tokens.control(view73(node, tokens), node)
-    case 74: return tokens.control(view74(node, tokens), node)
-    case 75: return tokens.control(view75(node, tokens), node)
-    case 78: return tokens.control(view78(node, tokens), node)
-    case 79: return tokens.control(view79(node, tokens), node)
-    case 80: return tokens.control(view80(node, tokens), node)
-    case 82: return tokens.control(view82(node, tokens), node)
-    case 84: return tokens.control(view84(node, tokens), node)
-    case 85: return view85(node, tokens)
-    case 86: return view86(node, tokens)
-    case 87: return view87(node, tokens)
-    case 88: return view88(node, tokens)
-    case 91: return tokens.chart(view91(node, tokens))
-    case 133: return view133(node, tokens)
-    case 134: return view134(node, tokens)
-    case 137: return view137(node, tokens)
-    case 139: return view139(node, tokens)
-    case 140: return view140(node, tokens)
-    case 141: return view141(node, tokens)
-    case 143: return view143(node, tokens)
-    case 148: return view148(node, tokens)
-    case 149: return view149(node, tokens)
-    case 150: return view150(node, tokens)
-    case 151: return view151(node, tokens)
-    case 152: return view152(node, tokens)
-    case 153: return view153(node, tokens)
-    case 154: return view154(node, tokens)
-    case 155: return view155(node, tokens)
-    case 156: return view156(node, tokens)
-    case 157: return view157(node, tokens)
-    case 158: return view158(node, tokens)
-    case 159: return view159(node, tokens)
-    case 160: return view160(node, tokens)
-    case 161: return view161(node, tokens)
-    case 162: return view162(node, tokens)
-    case 163: return view163(node, tokens)
-    case 164: return view164(node, tokens)
-    case 165: return view165(node, tokens)
-    case 166: return view166(node, tokens)
-    case 175: return view175(node, tokens)
-    case 176: return view176(node, tokens)
-    case 178: return view178(node, tokens)
-    case 179: return view179(node, tokens)
-    case 181: return view181(node, tokens)
-    case 182: return view182(node, tokens)
-    case 184: return view184(node, tokens)
-    case 186: return view186(node, tokens)
-    case 187: return view187(node, tokens)
-    case 188: return view188(node, tokens)
-    case 189: return view189(node, tokens)
-    case 191: return view191(node, tokens)
-    case 193: return view193(node, tokens)
-    case 195: return view195(node, tokens)
-    case 197: return view197(node, tokens)
+    case 260: return sink.take(image260(node, tokens))
+    case 261: return sink.take(image261(node, tokens))
+    case 262: return sink.take(image262(node, tokens))
+    case 264: return sink.take(image264(node, tokens))
+    case 270: return sink.take(image270(node, tokens))
+    case 271: return sink.take(image271(node, tokens))
+    case 275: return sink.take(image275(node, tokens))
+    case 276: return sink.take(image276(node, tokens))
+    case 278: return sink.take(image278(node, tokens))
+    case 279: return sink.take(image279(node, tokens))
+    case 280: return sink.take(image280(node, tokens))
+    case 281: return sink.take(image281(node, tokens))
+    case 282: return sink.take(image282(node, tokens))
+    case 283: return sink.take(image283(node, tokens))
+    case 505: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text505(node, tokens))
+    case 506: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text506(node, tokens))
+    case 507: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text507(node, tokens))
+    case 508: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text508(node, tokens))
+    case 510: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text510(node, tokens))
+    case 511: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text511(node, tokens))
+    case 512: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text512(node, tokens))
+    case 513: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text513(node, tokens))
+    case 514: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text514(node, tokens))
+    case 515: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text515(node, tokens))
+    case 516: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text516(node, tokens))
+    case 517: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text517(node, tokens))
+    case 518: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text518(node, tokens))
+    case 519: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text519(node, tokens))
+    case 520: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text520(node, tokens))
+    case 521: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text521(node, tokens))
+    case 522: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text522(node, tokens))
+    case 529: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text529(node, tokens))
+    case 530: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text530(node, tokens))
+    case 531: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text531(node, tokens))
+    case 532: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text532(node, tokens))
+    case 533: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text533(node, tokens))
+    case 534: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text534(node, tokens))
+    case 535: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text535(node, tokens))
+    case 536: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text536(node, tokens))
+    case 537: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text537(node, tokens))
+    case 538: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text538(node, tokens))
+    case 539: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text539(node, tokens))
+    case 540: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text540(node, tokens))
+    case 541: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text541(node, tokens))
+    case 542: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text542(node, tokens))
+    case 544: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text544(node, tokens))
+    case 545: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text545(node, tokens))
+    case 546: return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text546(node, tokens))
+    case 11: return view11(node, tokens, sink)
+    case 12: return view12(node, tokens, sink)
+    case 13: return view13(node, tokens, sink)
+    case 14: return view14(node, tokens, sink)
+    case 39: return view39(node, tokens, sink)
+    case 55: if #available(macOS 27.1, iOS 27.1, *) { return view55(node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 63: return view63(node, tokens, sink)
+    case 66: return view66(node, tokens, sink)
+    case 67: return view67(node, tokens, sink)
+    case 68: return view68(node, tokens, sink)
+    case 69: return view69(node, tokens, sink)
+    case 72: return view72(node, tokens, sink)
+    case 73: return view73(node, tokens, sink)
+    case 74: return view74(node, tokens, sink)
+    case 75: return view75(node, tokens, sink)
+    case 78: return view78(node, tokens, sink)
+    case 79: return view79(node, tokens, sink)
+    case 80: return view80(node, tokens, sink)
+    case 82: return view82(node, tokens, sink)
+    case 84: return view84(node, tokens, sink)
+    case 85: return view85(node, tokens, sink)
+    case 86: return view86(node, tokens, sink)
+    case 87: return view87(node, tokens, sink)
+    case 88: return view88(node, tokens, sink)
+    case 91: return sink.takeErased(tokens.chart(view91(node, tokens)))
+    case 133: return view133(node, tokens, sink)
+    case 134: return view134(node, tokens, sink)
+    case 137: return view137(node, tokens, sink)
+    case 139: return view139(node, tokens, sink)
+    case 140: return view140(node, tokens, sink)
+    case 141: return view141(node, tokens, sink)
+    case 143: return view143(node, tokens, sink)
+    case 148: return view148(node, tokens, sink)
+    case 149: return view149(node, tokens, sink)
+    case 150: return view150(node, tokens, sink)
+    case 151: return view151(node, tokens, sink)
+    case 152: return view152(node, tokens, sink)
+    case 153: return view153(node, tokens, sink)
+    case 154: return view154(node, tokens, sink)
+    case 155: return view155(node, tokens, sink)
+    case 156: return view156(node, tokens, sink)
+    case 157: return view157(node, tokens, sink)
+    case 158: return view158(node, tokens, sink)
+    case 159: return view159(node, tokens, sink)
+    case 160: return view160(node, tokens, sink)
+    case 161: return view161(node, tokens, sink)
+    case 162: return view162(node, tokens, sink)
+    case 163: return view163(node, tokens, sink)
+    case 164: return view164(node, tokens, sink)
+    case 165: return view165(node, tokens, sink)
+    case 166: return view166(node, tokens, sink)
+    case 175: return view175(node, tokens, sink)
+    case 176: return view176(node, tokens, sink)
+    case 178: return view178(node, tokens, sink)
+    case 179: return view179(node, tokens, sink)
+    case 181: return view181(node, tokens, sink)
+    case 182: return view182(node, tokens, sink)
+    case 184: return view184(node, tokens, sink)
+    case 186: return view186(node, tokens, sink)
+    case 187: return view187(node, tokens, sink)
+    case 188: return view188(node, tokens, sink)
+    case 189: return view189(node, tokens, sink)
+    case 191: return view191(node, tokens, sink)
+    case 193: return view193(node, tokens, sink)
+    case 195: return view195(node, tokens, sink)
+    case 197: return view197(node, tokens, sink)
 #if os(iOS)
-    case 201: return view201(node, tokens)
+    case 201: return view201(node, tokens, sink)
 #endif
-    case 202: return view202(node, tokens)
-    case 203: return view203(node, tokens)
-    case 207: return view207(node, tokens)
-    case 208: return view208(node, tokens)
-    case 210: return view210(node, tokens)
-    case 234: return view234(node, tokens)
-    case 235: return view235(node, tokens)
-    case 236: return view236(node, tokens)
-    case 237: return view237(node, tokens)
-    case 238: return view238(node, tokens)
-    case 239: return view239(node, tokens)
-    case 240: return view240(node, tokens)
-    case 243: return view243(node, tokens)
-    case 248: return view248(node, tokens)
-    case 249: return view249(node, tokens)
-    case 252: return view252(node, tokens)
-    case 253: return view253(node, tokens)
-    case 254: return view254(node, tokens)
-    case 256: return view256(node, tokens)
-    case 257: return view257(node, tokens)
-    case 259: return view259(node, tokens)
-    case 284: return view284(node, tokens)
-    case 286: return view286(node, tokens)
-    case 288: return view288(node, tokens)
-    case 290: return view290(node, tokens)
-    case 292: return view292(node, tokens)
-    case 293: return view293(node, tokens)
-    case 295: return view295(node, tokens)
-    case 296: return view296(node, tokens)
-    case 298: return view298(node, tokens)
-    case 300: return view300(node, tokens)
-    case 301: return view301(node, tokens)
-    case 302: return view302(node, tokens)
-    case 304: return view304(node, tokens)
-    case 305: return view305(node, tokens)
-    case 307: return view307(node, tokens)
-    case 308: return view308(node, tokens)
-    case 311: return view311(node, tokens)
-    case 312: return boundedAdaptiveGrid(node, tokens, along: .vertical, view312(node, tokens))
-    case 313: return view313(node, tokens)
-    case 314: return boundedAdaptiveGrid(node, tokens, along: .horizontal, view314(node, tokens))
-    case 315: return view315(node, tokens)
-    case 318: return view318(node, tokens)
-    case 319: return view319(node, tokens)
-    case 353: return view353(node, tokens)
-    case 361: return view361(node, tokens)
-    case 365: return view365(node, tokens)
-    case 367: return view367(node, tokens)
-    case 371: return view371(node, tokens)
-    case 373: return view373(node, tokens)
-    case 376: return view376(node, tokens)
-    case 378: return view378(node, tokens)
+    case 202: return view202(node, tokens, sink)
+    case 203: return view203(node, tokens, sink)
+    case 207: return view207(node, tokens, sink)
+    case 208: return view208(node, tokens, sink)
+    case 210: return view210(node, tokens, sink)
+    case 234: return view234(node, tokens, sink)
+    case 235: return view235(node, tokens, sink)
+    case 236: return view236(node, tokens, sink)
+    case 237: return view237(node, tokens, sink)
+    case 238: return view238(node, tokens, sink)
+    case 239: return view239(node, tokens, sink)
+    case 240: return view240(node, tokens, sink)
+    case 243: return view243(node, tokens, sink)
+    case 248: return view248(node, tokens, sink)
+    case 249: return view249(node, tokens, sink)
+    case 252: return view252(node, tokens, sink)
+    case 253: return view253(node, tokens, sink)
+    case 254: return view254(node, tokens, sink)
+    case 256: return view256(node, tokens, sink)
+    case 257: return view257(node, tokens, sink)
+    case 259: return view259(node, tokens, sink)
+    case 284: return view284(node, tokens, sink)
+    case 286: return view286(node, tokens, sink)
+    case 288: return view288(node, tokens, sink)
+    case 290: return view290(node, tokens, sink)
+    case 292: return view292(node, tokens, sink)
+    case 293: return view293(node, tokens, sink)
+    case 295: return view295(node, tokens, sink)
+    case 296: return view296(node, tokens, sink)
+    case 298: return view298(node, tokens, sink)
+    case 300: return view300(node, tokens, sink)
+    case 301: return view301(node, tokens, sink)
+    case 302: return view302(node, tokens, sink)
+    case 304: return view304(node, tokens, sink)
+    case 305: return view305(node, tokens, sink)
+    case 307: return view307(node, tokens, sink)
+    case 308: return view308(node, tokens, sink)
+    case 311: return view311(node, tokens, sink)
+    case 312: return sink.takeErased(boundedAdaptiveGrid(node, tokens, along: .vertical, view312(node, tokens)))
+    case 313: return view313(node, tokens, sink)
+    case 314: return sink.takeErased(boundedAdaptiveGrid(node, tokens, along: .horizontal, view314(node, tokens)))
+    case 315: return view315(node, tokens, sink)
+    case 318: return view318(node, tokens, sink)
+    case 319: return view319(node, tokens, sink)
+    case 353: return view353(node, tokens, sink)
+    case 361: return view361(node, tokens, sink)
+    case 365: return view365(node, tokens, sink)
+    case 367: return view367(node, tokens, sink)
+    case 371: return view371(node, tokens, sink)
+    case 373: return view373(node, tokens, sink)
+    case 376: return view376(node, tokens, sink)
+    case 378: return view378(node, tokens, sink)
 #if os(macOS)
-    case 380: return view380(node, tokens)
-#endif
-#if os(macOS)
-    case 381: return view381(node, tokens)
-#endif
-    case 383: return view383(node, tokens)
-    case 393: return view393(node, tokens)
-    case 394: return view394(node, tokens)
-    case 395: return view395(node, tokens)
-    case 396: return view396(node, tokens)
-    case 397: return view397(node, tokens)
-    case 398: return view398(node, tokens)
-    case 399: return view399(node, tokens)
-    case 401: return view401(node, tokens)
-    case 405: return view405(node, tokens)
-    case 406: return view406(node, tokens)
-    case 407: return view407(node, tokens)
-    case 408: return view408(node, tokens)
-    case 409: return view409(node, tokens)
-    case 414: return view414(node, tokens)
-    case 415: return view415(node, tokens)
-    case 426: return view426(node, tokens)
-    case 428: return view428(node, tokens)
-    case 437: return view437(node, tokens)
-    case 438: return view438(node, tokens)
-    case 439: return view439(node, tokens)
-    case 441: return view441(node, tokens)
-    case 443: return view443(node, tokens)
-    case 445: return view445(node, tokens)
-    case 446: return view446(node, tokens)
-    case 447: return view447(node, tokens)
-    case 448: return view448(node, tokens)
-    case 449: return view449(node, tokens)
-    case 450: return view450(node, tokens)
-    case 451: return view451(node, tokens)
-    case 454: return view454(node, tokens)
-    case 455: return view455(node, tokens)
-    case 456: return view456(node, tokens)
-    case 457: return view457(node, tokens)
-    case 458: return view458(node, tokens)
-    case 461: return tokens.control(view461(node, tokens), node)
-    case 462: return tokens.control(view462(node, tokens), node)
-    case 463: return tokens.control(view463(node, tokens), node)
-    case 464: return tokens.control(view464(node, tokens), node)
-    case 466: return tokens.control(view466(node, tokens), node)
-    case 467: return tokens.control(view467(node, tokens), node)
-    case 468: return tokens.control(view468(node, tokens), node)
-    case 469: return tokens.control(view469(node, tokens), node)
-    case 471: return view471(node, tokens)
-    case 473: return tokens.control(view473(node, tokens), node)
-    case 474: return tokens.control(view474(node, tokens), node)
-    case 475: return tokens.control(view475(node, tokens), node)
-    case 476: return tokens.control(view476(node, tokens), node)
-    case 480: return tokens.control(view480(node, tokens), node)
-    case 481: return tokens.control(view481(node, tokens), node)
-    case 482: return tokens.control(view482(node, tokens), node)
-    case 483: return tokens.control(view483(node, tokens), node)
-    case 487: return tokens.control(view487(node, tokens), node)
-    case 488: return tokens.control(view488(node, tokens), node)
-    case 489: return tokens.control(view489(node, tokens), node)
-    case 490: return tokens.control(view490(node, tokens), node)
-    case 495: return tokens.control(view495(node, tokens), node)
-    case 496: return tokens.control(view496(node, tokens), node)
-    case 497: return tokens.control(view497(node, tokens), node)
-    case 498: return tokens.control(view498(node, tokens), node)
-    case 499: return tokens.control(view499(node, tokens), node)
-    case 500: return tokens.control(view500(node, tokens), node)
-    case 501: return tokens.control(view501(node, tokens), node)
-    case 502: return tokens.control(view502(node, tokens), node)
-    case 547: return tokens.control(view547(node, tokens), node)
-    case 550: return tokens.control(view550(node, tokens), node)
-    case 551: return tokens.control(view551(node, tokens), node)
-    case 564: return tokens.control(view564(node, tokens), node)
-    case 565: return tokens.control(view565(node, tokens), node)
-    case 572: return tokens.control(view572(node, tokens), node)
-    case 573: return tokens.control(view573(node, tokens), node)
-    case 586: return tokens.control(view586(node, tokens), node)
-    case 587: return tokens.control(view587(node, tokens), node)
-    case 591: if #available(macOS 27.0, iOS 27.0, *) { return view591(node, tokens) } else { return AnyView(EmptyView()) }
-    case 594: return tokens.control(view594(node, tokens), node)
-    case 596: return tokens.control(view596(node, tokens), node)
-    case 600: return tokens.control(view600(node, tokens), node)
-    case 602: return tokens.control(view602(node, tokens), node)
-    case 606: return tokens.control(view606(node, tokens), node)
-    case 608: return tokens.control(view608(node, tokens), node)
-    case 611: return tokens.control(view611(node, tokens), node)
-    case 614: return view614(node, tokens)
-    case 616: return view616(node, tokens)
-    case 619: return view619(node, tokens)
-    case 620: return view620(node, tokens)
-    case 621: return view621(node, tokens)
-    case 622: return view622(node, tokens)
-    case 623: return view623(node, tokens)
-    case 624: return view624(node, tokens)
-    case 625: return view625(node, tokens)
-    case 626: return view626(node, tokens)
-    case 627: return view627(node, tokens)
-    case 628: return view628(node, tokens)
-    case 629: return view629(node, tokens)
-    case 630: return view630(node, tokens)
-    case 631: return view631(node, tokens)
-    case 632: return view632(node, tokens)
-    case 633: return view633(node, tokens)
-    case 636: return view636(node, tokens)
-    case 637: return view637(node, tokens)
-    case 638: return view638(node, tokens)
-    case 639: return view639(node, tokens)
-    case 640: return view640(node, tokens)
-    case 641: return view641(node, tokens)
-    case 642: return view642(node, tokens)
-    case 646: return view646(node, tokens)
-    case 647: return view647(node, tokens)
-    case 648: return view648(node, tokens)
-    case 649: return view649(node, tokens)
-    case 650: return view650(node, tokens)
-    case 651: return view651(node, tokens)
-    case 652: return view652(node, tokens)
-    case 653: return view653(node, tokens)
-    case 654: return view654(node, tokens)
-    case 657: return view657(node, tokens)
-    case 658: return view658(node, tokens)
-    case 659: return view659(node, tokens)
-#if os(macOS)
-    case 660: return view660(node, tokens)
-#endif
-    case 661: return view661(node, tokens)
-    case 664: return view664(node, tokens)
-    case 667: return view667(node, tokens)
-    case 668: return view668(node, tokens)
-    case 669: return view669(node, tokens)
-    case 670: return view670(node, tokens)
-    case 671: return view671(node, tokens)
-    case 672: return view672(node, tokens)
-    case 673: return view673(node, tokens)
-    case 674: return view674(node, tokens)
-    case 675: return view675(node, tokens)
-    case 676: return view676(node, tokens)
-    case 677: return view677(node, tokens)
-    case 678: return view678(node, tokens)
-    case 679: return view679(node, tokens)
-    case 680: return view680(node, tokens)
-    case 681: return view681(node, tokens)
-    case 682: return view682(node, tokens)
-    case 683: return view683(node, tokens)
-    case 685: return view685(node, tokens)
-    case 686: return view686(node, tokens)
-    case 687: return view687(node, tokens)
-    case 688: return view688(node, tokens)
-    case 689: return view689(node, tokens)
-    case 690: return view690(node, tokens)
-    case 691: return view691(node, tokens)
-    case 692: return view692(node, tokens)
-    case 693: return view693(node, tokens)
-    case 694: return view694(node, tokens)
-    case 695: return view695(node, tokens)
-    case 696: return view696(node, tokens)
-    case 698: return view698(node, tokens)
-    case 699: return view699(node, tokens)
-    case 700: return view700(node, tokens)
-    case 701: return view701(node, tokens)
-    case 702: return view702(node, tokens)
-    case 703: return view703(node, tokens)
-    case 705: return view705(node, tokens)
-    case 706: return view706(node, tokens)
-    case 707: return view707(node, tokens)
-    case 708: return view708(node, tokens)
-    case 709: return view709(node, tokens)
-    case 711: return view711(node, tokens)
-    case 712: return view712(node, tokens)
-    case 713: return view713(node, tokens)
-    case 714: return view714(node, tokens)
-    case 715: return view715(node, tokens)
-    case 717: return view717(node, tokens)
-    case 718: return view718(node, tokens)
-    case 719: return view719(node, tokens)
-    case 720: return view720(node, tokens)
-    case 721: return view721(node, tokens)
-    case 722: return view722(node, tokens)
-    case 723: return view723(node, tokens)
-    case 724: return view724(node, tokens)
-    case 725: return view725(node, tokens)
-    case 726: return view726(node, tokens)
-    case 727: return view727(node, tokens)
-    case 728: if #available(macOS 27.1, iOS 27.1, *) { return view728(node, tokens) } else { return AnyView(EmptyView()) }
-    case 729: return view729(node, tokens)
-    case 730: return view730(node, tokens)
-#if os(iOS)
-    case 732: return view732(node, tokens)
-#endif
-    case 733: return view733(node, tokens)
-    case 736: return view736(node, tokens)
-    case 737: return view737(node, tokens)
-    case 738: return view738(node, tokens)
-    case 739: return view739(node, tokens)
-    case 741: return view741(node, tokens)
-    case 742: return view742(node, tokens)
-    case 743: return view743(node, tokens)
-#if os(iOS)
-    case 744: return view744(node, tokens)
-#endif
-#if os(iOS)
-    case 746: return view746(node, tokens)
-#endif
-    case 747: return view747(node, tokens)
-    case 748: return view748(node, tokens)
-#if os(iOS)
-    case 749: return view749(node, tokens)
-#endif
-    case 750: return view750(node, tokens)
-#if os(macOS)
-    case 751: return view751(node, tokens)
-#endif
-    case 752: return view752(node, tokens)
-    case 753: return view753(node, tokens)
-    case 754: return view754(node, tokens)
-#if os(iOS)
-    case 755: if #available(iOS 27.0, *) { return view755(node, tokens) } else { return AnyView(EmptyView()) }
-#endif
-#if os(iOS)
-    case 756: if #available(iOS 27.0, *) { return view756(node, tokens) } else { return AnyView(EmptyView()) }
-#endif
-#if os(iOS)
-    case 757: if #available(iOS 27.0, *) { return view757(node, tokens) } else { return AnyView(EmptyView()) }
-#endif
-#if os(iOS)
-    case 759: if #available(iOS 27.0, *) { return view759(node, tokens) } else { return AnyView(EmptyView()) }
-#endif
-#if os(iOS)
-    case 760: if #available(iOS 27.0, *) { return view760(node, tokens) } else { return AnyView(EmptyView()) }
-#endif
-#if os(iOS)
-    case 761: if #available(iOS 27.0, *) { return view761(node, tokens) } else { return AnyView(EmptyView()) }
+    case 380: return view380(node, tokens, sink)
 #endif
 #if os(macOS)
-    case 763: return view763(node, tokens)
+    case 381: return view381(node, tokens, sink)
 #endif
-    case 764: return view764(node, tokens)
+    case 383: return view383(node, tokens, sink)
+    case 393: return view393(node, tokens, sink)
+    case 394: return view394(node, tokens, sink)
+    case 395: return view395(node, tokens, sink)
+    case 396: return view396(node, tokens, sink)
+    case 397: return view397(node, tokens, sink)
+    case 398: return view398(node, tokens, sink)
+    case 399: return view399(node, tokens, sink)
+    case 401: return view401(node, tokens, sink)
+    case 405: return view405(node, tokens, sink)
+    case 406: return view406(node, tokens, sink)
+    case 407: return view407(node, tokens, sink)
+    case 408: return view408(node, tokens, sink)
+    case 409: return view409(node, tokens, sink)
+    case 414: return view414(node, tokens, sink)
+    case 415: return view415(node, tokens, sink)
+    case 426: return view426(node, tokens, sink)
+    case 428: return view428(node, tokens, sink)
+    case 437: return view437(node, tokens, sink)
+    case 438: return view438(node, tokens, sink)
+    case 439: return view439(node, tokens, sink)
+    case 441: return view441(node, tokens, sink)
+    case 443: return view443(node, tokens, sink)
+    case 445: return view445(node, tokens, sink)
+    case 446: return view446(node, tokens, sink)
+    case 447: return view447(node, tokens, sink)
+    case 448: return view448(node, tokens, sink)
+    case 449: return view449(node, tokens, sink)
+    case 450: return view450(node, tokens, sink)
+    case 451: return view451(node, tokens, sink)
+    case 454: return view454(node, tokens, sink)
+    case 455: return view455(node, tokens, sink)
+    case 456: return view456(node, tokens, sink)
+    case 457: return view457(node, tokens, sink)
+    case 458: return view458(node, tokens, sink)
+    case 461: return view461(node, tokens, sink)
+    case 462: return view462(node, tokens, sink)
+    case 463: return view463(node, tokens, sink)
+    case 464: return view464(node, tokens, sink)
+    case 466: return view466(node, tokens, sink)
+    case 467: return view467(node, tokens, sink)
+    case 468: return view468(node, tokens, sink)
+    case 469: return view469(node, tokens, sink)
+    case 471: return view471(node, tokens, sink)
+    case 473: return view473(node, tokens, sink)
+    case 474: return view474(node, tokens, sink)
+    case 475: return view475(node, tokens, sink)
+    case 476: return view476(node, tokens, sink)
+    case 480: return view480(node, tokens, sink)
+    case 481: return view481(node, tokens, sink)
+    case 482: return view482(node, tokens, sink)
+    case 483: return view483(node, tokens, sink)
+    case 487: return view487(node, tokens, sink)
+    case 488: return view488(node, tokens, sink)
+    case 489: return view489(node, tokens, sink)
+    case 490: return view490(node, tokens, sink)
+    case 495: return view495(node, tokens, sink)
+    case 496: return view496(node, tokens, sink)
+    case 497: return view497(node, tokens, sink)
+    case 498: return view498(node, tokens, sink)
+    case 499: return view499(node, tokens, sink)
+    case 500: return view500(node, tokens, sink)
+    case 501: return view501(node, tokens, sink)
+    case 502: return view502(node, tokens, sink)
+    case 547: return view547(node, tokens, sink)
+    case 550: return view550(node, tokens, sink)
+    case 551: return view551(node, tokens, sink)
+    case 564: return view564(node, tokens, sink)
+    case 565: return view565(node, tokens, sink)
+    case 572: return view572(node, tokens, sink)
+    case 573: return view573(node, tokens, sink)
+    case 586: return view586(node, tokens, sink)
+    case 587: return view587(node, tokens, sink)
+    case 591: if #available(macOS 27.0, iOS 27.0, *) { return view591(node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 594: return view594(node, tokens, sink)
+    case 596: return view596(node, tokens, sink)
+    case 600: return view600(node, tokens, sink)
+    case 602: return view602(node, tokens, sink)
+    case 606: return view606(node, tokens, sink)
+    case 608: return view608(node, tokens, sink)
+    case 611: return view611(node, tokens, sink)
+    case 614: return view614(node, tokens, sink)
+    case 616: return view616(node, tokens, sink)
+    case 619: return view619(node, tokens, sink)
+    case 620: return chained(node, tokens, sink)
+    case 621: return chained(node, tokens, sink)
+    case 622: return chained(node, tokens, sink)
+    case 623: return chained(node, tokens, sink)
+    case 624: return chained(node, tokens, sink)
+    case 625: return chained(node, tokens, sink)
+    case 626: return chained(node, tokens, sink)
+    case 627: return chained(node, tokens, sink)
+    case 628: return chained(node, tokens, sink)
+    case 629: return chained(node, tokens, sink)
+    case 630: return chained(node, tokens, sink)
+    case 631: return chained(node, tokens, sink)
+    case 632: return chained(node, tokens, sink)
+    case 633: return chained(node, tokens, sink)
+    case 636: return chained(node, tokens, sink)
+    case 637: return chained(node, tokens, sink)
+    case 638: return chained(node, tokens, sink)
+    case 639: return chained(node, tokens, sink)
+    case 640: return chained(node, tokens, sink)
+    case 641: return chained(node, tokens, sink)
+    case 642: return chained(node, tokens, sink)
+    case 646: return chained(node, tokens, sink)
+    case 647: return chained(node, tokens, sink)
+    case 648: return chained(node, tokens, sink)
+    case 649: return chained(node, tokens, sink)
+    case 650: return chained(node, tokens, sink)
+    case 651: return chained(node, tokens, sink)
+    case 652: return chained(node, tokens, sink)
+    case 653: return chained(node, tokens, sink)
+    case 654: return chained(node, tokens, sink)
+    case 657: return chained(node, tokens, sink)
+    case 658: return chained(node, tokens, sink)
+    case 659: return chained(node, tokens, sink)
 #if os(macOS)
-    case 765: return view765(node, tokens)
+    case 660: return chained(node, tokens, sink)
 #endif
-    case 767: return view767(node, tokens)
-    case 768: return view768(node, tokens)
-    case 769: return view769(node, tokens)
-    case 770: return view770(node, tokens)
-    case 771: return view771(node, tokens)
-    case 772: return view772(node, tokens)
-    case 774: return view774(node, tokens)
-    case 775: return view775(node, tokens)
-    case 776: return view776(node, tokens)
-    case 777: return view777(node, tokens)
-    case 778: return view778(node, tokens)
-    case 780: return view780(node, tokens)
-    case 781: return view781(node, tokens)
-    case 782: return view782(node, tokens)
-    case 784: return view784(node, tokens)
-    case 785: return view785(node, tokens)
-    case 786: return view786(node, tokens)
-    case 787: return view787(node, tokens)
-    case 788: return view788(node, tokens)
+    case 661: return chained(node, tokens, sink)
+    case 664: return chained(node, tokens, sink)
+    case 667: return chained(node, tokens, sink)
+    case 668: return chained(node, tokens, sink)
+    case 669: return chained(node, tokens, sink)
+    case 670: return chained(node, tokens, sink)
+    case 671: return chained(node, tokens, sink)
+    case 672: return chained(node, tokens, sink)
+    case 673: return chained(node, tokens, sink)
+    case 674: return chained(node, tokens, sink)
+    case 675: return chained(node, tokens, sink)
+    case 676: return chained(node, tokens, sink)
+    case 677: return chained(node, tokens, sink)
+    case 678: return chained(node, tokens, sink)
+    case 679: return chained(node, tokens, sink)
+    case 680: return chained(node, tokens, sink)
+    case 681: return chained(node, tokens, sink)
+    case 682: return chained(node, tokens, sink)
+    case 683: return chained(node, tokens, sink)
+    case 685: return chained(node, tokens, sink)
+    case 686: return chained(node, tokens, sink)
+    case 687: return chained(node, tokens, sink)
+    case 688: return chained(node, tokens, sink)
+    case 689: return chained(node, tokens, sink)
+    case 690: return chained(node, tokens, sink)
+    case 691: return chained(node, tokens, sink)
+    case 692: return chained(node, tokens, sink)
+    case 693: return chained(node, tokens, sink)
+    case 694: return chained(node, tokens, sink)
+    case 695: return chained(node, tokens, sink)
+    case 696: return chained(node, tokens, sink)
+    case 698: return chained(node, tokens, sink)
+    case 699: return chained(node, tokens, sink)
+    case 700: return chained(node, tokens, sink)
+    case 701: return chained(node, tokens, sink)
+    case 702: return chained(node, tokens, sink)
+    case 703: return chained(node, tokens, sink)
+    case 705: return chained(node, tokens, sink)
+    case 706: return chained(node, tokens, sink)
+    case 707: return chained(node, tokens, sink)
+    case 708: return chained(node, tokens, sink)
+    case 709: return chained(node, tokens, sink)
+    case 711: return chained(node, tokens, sink)
+    case 712: return chained(node, tokens, sink)
+    case 713: return chained(node, tokens, sink)
+    case 714: return chained(node, tokens, sink)
+    case 715: return chained(node, tokens, sink)
+    case 717: return chained(node, tokens, sink)
+    case 718: return chained(node, tokens, sink)
+    case 719: return chained(node, tokens, sink)
+    case 720: return chained(node, tokens, sink)
+    case 721: return chained(node, tokens, sink)
+    case 722: return chained(node, tokens, sink)
+    case 723: return chained(node, tokens, sink)
+    case 724: return chained(node, tokens, sink)
+    case 725: return chained(node, tokens, sink)
+    case 726: return chained(node, tokens, sink)
+    case 727: return chained(node, tokens, sink)
+    case 728: if #available(macOS 27.1, iOS 27.1, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 729: return chained(node, tokens, sink)
+    case 730: return chained(node, tokens, sink)
+#if os(iOS)
+    case 732: return chained(node, tokens, sink)
+#endif
+    case 733: return chained(node, tokens, sink)
+    case 736: return chained(node, tokens, sink)
+    case 737: return chained(node, tokens, sink)
+    case 738: return chained(node, tokens, sink)
+    case 739: return chained(node, tokens, sink)
+    case 741: return chained(node, tokens, sink)
+    case 742: return chained(node, tokens, sink)
+    case 743: return chained(node, tokens, sink)
+#if os(iOS)
+    case 744: return chained(node, tokens, sink)
+#endif
+#if os(iOS)
+    case 746: return chained(node, tokens, sink)
+#endif
+    case 747: return chained(node, tokens, sink)
+    case 748: return chained(node, tokens, sink)
+#if os(iOS)
+    case 749: return chained(node, tokens, sink)
+#endif
+    case 750: return chained(node, tokens, sink)
 #if os(macOS)
-    case 789: return view789(node, tokens)
+    case 751: return chained(node, tokens, sink)
 #endif
-    case 790: return view790(node, tokens)
-    case 791: return view791(node, tokens)
-    case 792: return view792(node, tokens)
-    case 793: return view793(node, tokens)
-    case 794: return view794(node, tokens)
-    case 795: return view795(node, tokens)
-    case 796: return view796(node, tokens)
-    case 797: return view797(node, tokens)
-    case 798: return view798(node, tokens)
-    case 799: return view799(node, tokens)
-    case 800: return view800(node, tokens)
-    case 801: return view801(node, tokens)
-    case 802: return view802(node, tokens)
-    case 803: return view803(node, tokens)
-    case 804: return view804(node, tokens)
-    case 805: return view805(node, tokens)
-    case 806: return view806(node, tokens)
-    case 807: return view807(node, tokens)
-    case 808: return view808(node, tokens)
-    case 809: return view809(node, tokens)
-    case 810: return view810(node, tokens)
-    case 811: return view811(node, tokens)
-    case 812: return view812(node, tokens)
-    case 813: return view813(node, tokens)
-    case 814: return view814(node, tokens)
-    case 815: return view815(node, tokens)
-    case 817: return view817(node, tokens)
+    case 752: return chained(node, tokens, sink)
+    case 753: return chained(node, tokens, sink)
+    case 754: return chained(node, tokens, sink)
+#if os(iOS)
+    case 755: if #available(iOS 27.0, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
+#endif
+#if os(iOS)
+    case 756: if #available(iOS 27.0, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
+#endif
+#if os(iOS)
+    case 757: if #available(iOS 27.0, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
+#endif
+#if os(iOS)
+    case 759: if #available(iOS 27.0, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
+#endif
+#if os(iOS)
+    case 760: if #available(iOS 27.0, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
+#endif
+#if os(iOS)
+    case 761: if #available(iOS 27.0, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
+#endif
 #if os(macOS)
-    case 818: return view818(node, tokens)
+    case 763: return chained(node, tokens, sink)
 #endif
-#if os(iOS)
-    case 819: return view819(node, tokens)
-#endif
-#if os(iOS)
-    case 820: return view820(node, tokens)
-#endif
-#if os(iOS)
-    case 821: return view821(node, tokens)
-#endif
-#if os(iOS)
-    case 822: return view822(node, tokens)
-#endif
-    case 823: return view823(node, tokens)
-    case 824: return view824(node, tokens)
-    case 825: if #available(macOS 27.0, iOS 27.0, *) { return view825(node, tokens) } else { return AnyView(EmptyView()) }
-    case 826: return view826(node, tokens)
-#if os(iOS)
-    case 827: return view827(node, tokens)
-#endif
-    case 828: return view828(node, tokens)
-    case 829: return view829(node, tokens)
-    case 830: return view830(node, tokens)
-#if os(iOS)
-    case 831: return tokens.ownsPresentation ? view831(node, tokens) : renderView(node.view(0), tokens)
-#endif
-    case 832: return view832(node, tokens)
-    case 833: return view833(node, tokens)
-    case 834: return view834(node, tokens)
-    case 835: return view835(node, tokens)
-    case 836: return view836(node, tokens)
-    case 837: return view837(node, tokens)
-    case 838: return view838(node, tokens)
-    case 839: return view839(node, tokens)
-    case 840: return view840(node, tokens)
-    case 841: return view841(node, tokens)
-    case 842: return view842(node, tokens)
-    case 843: return view843(node, tokens)
-    case 844: return view844(node, tokens)
-    case 845: return view845(node, tokens)
-    case 847: return view847(node, tokens)
-    case 848: return view848(node, tokens)
-    case 849: return view849(node, tokens)
-    case 850: return view850(node, tokens)
-    case 851: return view851(node, tokens)
-    case 852: return view852(node, tokens)
-    case 853: return view853(node, tokens)
-    case 854: return view854(node, tokens)
-#if os(iOS)
-    case 855: return view855(node, tokens)
-#endif
-#if os(iOS)
-    case 856: return view856(node, tokens)
-#endif
-#if os(iOS)
-    case 857: return view857(node, tokens)
-#endif
-    case 858: return view858(node, tokens)
-    case 859: return view859(node, tokens)
-#if os(iOS)
-    case 860: return view860(node, tokens)
-#endif
-#if os(iOS)
-    case 861: return view861(node, tokens)
-#endif
-    case 862: return view862(node, tokens)
-    case 863: return view863(node, tokens)
-    case 864: return view864(node, tokens)
-    case 865: return view865(node, tokens)
-    case 866: return view866(node, tokens)
-    case 867: return view867(node, tokens)
-    case 868: return view868(node, tokens)
-    case 869: return view869(node, tokens)
-    case 870: return view870(node, tokens)
-    case 871: return view871(node, tokens)
+    case 764: return chained(node, tokens, sink)
 #if os(macOS)
-    case 872: return view872(node, tokens)
+    case 765: return chained(node, tokens, sink)
 #endif
-    case 873: return view873(node, tokens)
-    case 874: return view874(node, tokens)
-    case 875: return view875(node, tokens)
-    case 876: return view876(node, tokens)
-    case 877: return view877(node, tokens)
-#if os(iOS)
-    case 878: return tokens.ownsNavigationStack ? view878(node, tokens) : renderView(node.view(0), tokens)
-#endif
-#if os(iOS)
-    case 879: return tokens.ownsNavigationStack ? view879(node, tokens) : renderView(node.view(0), tokens)
-#endif
-    case 880: return view880(node, tokens)
-    case 882: return view882(node, tokens)
-    case 883: return view883(node, tokens)
-    case 884: return view884(node, tokens)
-    case 885: if #available(macOS 27.0, iOS 27.0, *) { return tokens.control(view885(node, tokens), node) } else { return AnyView(EmptyView()) }
-    case 886: return tokens.control(view886(node, tokens), node)
-    case 887: return tokens.control(view887(node, tokens), node)
-    case 888: return tokens.control(view888(node, tokens), node)
-    case 892: return tokens.control(view892(node, tokens), node)
-    case 893: return view893(node, tokens)
-    case 894: return view894(node, tokens)
-    case 895: return view895(node, tokens)
-    case 896: return view896(node, tokens)
-    case 897: return view897(node, tokens)
-    case 898: if #available(macOS 27.1, iOS 27.1, *) { return view898(node, tokens) } else { return AnyView(EmptyView()) }
-    case 899: if #available(macOS 27.1, iOS 27.1, *) { return view899(node, tokens) } else { return AnyView(EmptyView()) }
-    case 900: return view900(node, tokens)
-    case 901: return view901(node, tokens)
-    case 902: return view902(node, tokens)
-    case 903: return view903(node, tokens)
-    case 904: return view904(node, tokens)
+    case 767: return chained(node, tokens, sink)
+    case 768: return chained(node, tokens, sink)
+    case 769: return chained(node, tokens, sink)
+    case 770: return chained(node, tokens, sink)
+    case 771: return chained(node, tokens, sink)
+    case 772: return chained(node, tokens, sink)
+    case 774: return chained(node, tokens, sink)
+    case 775: return chained(node, tokens, sink)
+    case 776: return chained(node, tokens, sink)
+    case 777: return chained(node, tokens, sink)
+    case 778: return chained(node, tokens, sink)
+    case 780: return chained(node, tokens, sink)
+    case 781: return chained(node, tokens, sink)
+    case 782: return chained(node, tokens, sink)
+    case 784: return chained(node, tokens, sink)
+    case 785: return chained(node, tokens, sink)
+    case 786: return chained(node, tokens, sink)
+    case 787: return chained(node, tokens, sink)
+    case 788: return chained(node, tokens, sink)
 #if os(macOS)
-    case 905: return view905(node, tokens)
+    case 789: return chained(node, tokens, sink)
 #endif
-    case 907: return view907(node, tokens)
-#if os(iOS)
-    case 908: return tokens.ownsPresentation ? view908(node, tokens) : renderView(node.view(0), tokens)
-#endif
-#if os(iOS)
-    case 909: return tokens.ownsPresentation ? view909(node, tokens) : renderView(node.view(0), tokens)
-#endif
-#if os(iOS)
-    case 911: return tokens.ownsPresentation ? view911(node, tokens) : renderView(node.view(0), tokens)
-#endif
-    case 912: return view912(node, tokens)
-    case 913: return view913(node, tokens)
-    case 914: return view914(node, tokens)
-    case 915: return view915(node, tokens)
-    case 916: return view916(node, tokens)
-    case 917: return view917(node, tokens)
-    case 918: return view918(node, tokens)
-    case 919: return view919(node, tokens)
-    case 920: return view920(node, tokens)
-    case 921: return view921(node, tokens)
-    case 922: return view922(node, tokens)
-    case 923: return view923(node, tokens)
-    case 924: return view924(node, tokens)
-    case 926: return view926(node, tokens)
-    case 927: return view927(node, tokens)
-    case 928: return view928(node, tokens)
-    case 929: return view929(node, tokens)
-    case 930: return view930(node, tokens)
-    case 931: return view931(node, tokens)
-    case 932: return view932(node, tokens)
-    case 933: return view933(node, tokens)
-    case 934: return view934(node, tokens)
-    case 935: return view935(node, tokens)
-    case 936: return view936(node, tokens)
-    case 937: return view937(node, tokens)
-    case 938: return view938(node, tokens)
-    case 939: return view939(node, tokens)
-    case 941: return view941(node, tokens)
-    case 942: return view942(node, tokens)
-#if os(iOS)
-    case 944: return view944(node, tokens)
-#endif
-    case 945: return view945(node, tokens)
-    case 946: return view946(node, tokens)
-    case 948: return view948(node, tokens)
-    case 949: return view949(node, tokens)
-    case 950: return view950(node, tokens)
-    case 951: return view951(node, tokens)
-    case 952: return view952(node, tokens)
-    case 953: return view953(node, tokens)
-    case 954: return view954(node, tokens)
-    case 955: if #available(macOS 27.1, iOS 27.1, *) { return view955(node, tokens) } else { return AnyView(EmptyView()) }
-    case 956: if #available(macOS 27.1, iOS 27.1, *) { return view956(node, tokens) } else { return AnyView(EmptyView()) }
-    case 957: if #available(macOS 27.1, iOS 27.1, *) { return view957(node, tokens) } else { return AnyView(EmptyView()) }
-    case 958: if #available(macOS 27.1, iOS 27.1, *) { return view958(node, tokens) } else { return AnyView(EmptyView()) }
-    case 959: return view959(node, tokens)
-#if os(iOS)
-    case 960: return view960(node, tokens)
-#endif
-#if os(iOS)
-    case 961: return view961(node, tokens)
-#endif
-    case 962: return view962(node, tokens)
-    case 963: return view963(node, tokens)
-    case 964: return view964(node, tokens)
-    case 966: return view966(node, tokens)
-    case 967: if #available(macOS 27.0, iOS 27.0, *) { return view967(node, tokens) } else { return AnyView(EmptyView()) }
-    case 968: return view968(node, tokens)
-    case 969: return view969(node, tokens)
-    case 970: return view970(node, tokens)
-    case 971: return view971(node, tokens)
-    case 972: return view972(node, tokens)
-    case 973: return view973(node, tokens)
-#if os(iOS)
-    case 974: return view974(node, tokens)
-#endif
-#if os(iOS)
-    case 975: if #available(iOS 26.1, *) { return view975(node, tokens) } else { return AnyView(EmptyView()) }
-#endif
-#if os(iOS)
-    case 976: return view976(node, tokens)
-#endif
-    case 977: return view977(node, tokens)
-    case 978: return view978(node, tokens)
-    case 979: return view979(node, tokens)
-    case 980: return view980(node, tokens)
-#if os(iOS)
-    case 981: return view981(node, tokens)
-#endif
-    case 982: if #available(macOS 27.0, iOS 27.0, *) { return view982(node, tokens) } else { return AnyView(EmptyView()) }
+    case 790: return chained(node, tokens, sink)
+    case 791: return chained(node, tokens, sink)
+    case 792: return chained(node, tokens, sink)
+    case 793: return chained(node, tokens, sink)
+    case 794: return chained(node, tokens, sink)
+    case 795: return chained(node, tokens, sink)
+    case 796: return chained(node, tokens, sink)
+    case 797: return chained(node, tokens, sink)
+    case 798: return chained(node, tokens, sink)
+    case 799: return chained(node, tokens, sink)
+    case 800: return chained(node, tokens, sink)
+    case 801: return chained(node, tokens, sink)
+    case 802: return chained(node, tokens, sink)
+    case 803: return chained(node, tokens, sink)
+    case 804: return chained(node, tokens, sink)
+    case 805: return chained(node, tokens, sink)
+    case 806: return chained(node, tokens, sink)
+    case 807: return chained(node, tokens, sink)
+    case 808: return chained(node, tokens, sink)
+    case 809: return chained(node, tokens, sink)
+    case 810: return chained(node, tokens, sink)
+    case 811: return chained(node, tokens, sink)
+    case 812: return chained(node, tokens, sink)
+    case 813: return chained(node, tokens, sink)
+    case 814: return chained(node, tokens, sink)
+    case 815: return chained(node, tokens, sink)
+    case 817: return chained(node, tokens, sink)
 #if os(macOS)
-    case 983: return view983(node, tokens)
+    case 818: return chained(node, tokens, sink)
 #endif
-    case 984: return view984(node, tokens)
+#if os(iOS)
+    case 819: return chained(node, tokens, sink)
+#endif
+#if os(iOS)
+    case 820: return chained(node, tokens, sink)
+#endif
+#if os(iOS)
+    case 821: return chained(node, tokens, sink)
+#endif
+#if os(iOS)
+    case 822: return chained(node, tokens, sink)
+#endif
+    case 823: return chained(node, tokens, sink)
+    case 824: return chained(node, tokens, sink)
+    case 825: if #available(macOS 27.0, iOS 27.0, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 826: return chained(node, tokens, sink)
+#if os(iOS)
+    case 827: return chained(node, tokens, sink)
+#endif
+    case 828: return chained(node, tokens, sink)
+    case 829: return chained(node, tokens, sink)
+    case 830: return chained(node, tokens, sink)
+#if os(iOS)
+    case 831: return tokens.ownsPresentation ? chained(node, tokens, sink) : build(node.view(0), tokens, sink)
+#endif
+    case 832: return chained(node, tokens, sink)
+    case 833: return chained(node, tokens, sink)
+    case 834: return chained(node, tokens, sink)
+    case 835: return chained(node, tokens, sink)
+    case 836: return chained(node, tokens, sink)
+    case 837: return chained(node, tokens, sink)
+    case 838: return chained(node, tokens, sink)
+    case 839: return chained(node, tokens, sink)
+    case 840: return chained(node, tokens, sink)
+    case 841: return chained(node, tokens, sink)
+    case 842: return chained(node, tokens, sink)
+    case 843: return chained(node, tokens, sink)
+    case 844: return chained(node, tokens, sink)
+    case 845: return chained(node, tokens, sink)
+    case 847: return chained(node, tokens, sink)
+    case 848: return chained(node, tokens, sink)
+    case 849: return chained(node, tokens, sink)
+    case 850: return chained(node, tokens, sink)
+    case 851: return chained(node, tokens, sink)
+    case 852: return chained(node, tokens, sink)
+    case 853: return chained(node, tokens, sink)
+    case 854: return chained(node, tokens, sink)
+#if os(iOS)
+    case 855: return chained(node, tokens, sink)
+#endif
+#if os(iOS)
+    case 856: return chained(node, tokens, sink)
+#endif
+#if os(iOS)
+    case 857: return chained(node, tokens, sink)
+#endif
+    case 858: return chained(node, tokens, sink)
+    case 859: return chained(node, tokens, sink)
+#if os(iOS)
+    case 860: return chained(node, tokens, sink)
+#endif
+#if os(iOS)
+    case 861: return chained(node, tokens, sink)
+#endif
+    case 862: return chained(node, tokens, sink)
+    case 863: return chained(node, tokens, sink)
+    case 864: return chained(node, tokens, sink)
+    case 865: return chained(node, tokens, sink)
+    case 866: return chained(node, tokens, sink)
+    case 867: return chained(node, tokens, sink)
+    case 868: return chained(node, tokens, sink)
+    case 869: return chained(node, tokens, sink)
+    case 870: return chained(node, tokens, sink)
+    case 871: return chained(node, tokens, sink)
 #if os(macOS)
-    case 987: return view987(node, tokens)
+    case 872: return chained(node, tokens, sink)
 #endif
-    case 988: return view988(node, tokens)
-    case 989: return view989(node, tokens)
-    case 990: return view990(node, tokens)
-    case 991: return view991(node, tokens)
-    case 992: return view992(node, tokens)
-    case 993: return view993(node, tokens)
-    case 995: return view995(node, tokens)
-    case 996: return view996(node, tokens)
-    case 997: return view997(node, tokens)
-    case 998: return view998(node, tokens)
-    case 999: return view999(node, tokens)
-    case 1002: return view1002(node, tokens)
-    case 1003: return view1003(node, tokens)
-    case 1004: return view1004(node, tokens)
-    case 1005: return view1005(node, tokens)
-    case 1006: return view1006(node, tokens)
-    case 1007: return view1007(node, tokens)
-    case 1008: return view1008(node, tokens)
-    case 1009: return view1009(node, tokens)
-    case 1010: return view1010(node, tokens)
-    default: return specialView(node, tokens)
+    case 873: return chained(node, tokens, sink)
+    case 874: return chained(node, tokens, sink)
+    case 875: return chained(node, tokens, sink)
+    case 876: return chained(node, tokens, sink)
+    case 877: return chained(node, tokens, sink)
+#if os(iOS)
+    case 878: return tokens.ownsNavigationStack ? chained(node, tokens, sink) : build(node.view(0), tokens, sink)
+#endif
+#if os(iOS)
+    case 879: return tokens.ownsNavigationStack ? chained(node, tokens, sink) : build(node.view(0), tokens, sink)
+#endif
+    case 880: return chained(node, tokens, sink)
+    case 882: return chained(node, tokens, sink)
+    case 883: return chained(node, tokens, sink)
+    case 884: return chained(node, tokens, sink)
+    case 885: if #available(macOS 27.0, iOS 27.0, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 886: return chained(node, tokens, sink)
+    case 887: return chained(node, tokens, sink)
+    case 888: return chained(node, tokens, sink)
+    case 892: return chained(node, tokens, sink)
+    case 893: return chained(node, tokens, sink)
+    case 894: return chained(node, tokens, sink)
+    case 895: return chained(node, tokens, sink)
+    case 896: return chained(node, tokens, sink)
+    case 897: return chained(node, tokens, sink)
+    case 898: if #available(macOS 27.1, iOS 27.1, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 899: if #available(macOS 27.1, iOS 27.1, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 900: return chained(node, tokens, sink)
+    case 901: return chained(node, tokens, sink)
+    case 902: return chained(node, tokens, sink)
+    case 903: return chained(node, tokens, sink)
+    case 904: return chained(node, tokens, sink)
+#if os(macOS)
+    case 905: return chained(node, tokens, sink)
+#endif
+    case 907: return chained(node, tokens, sink)
+#if os(iOS)
+    case 908: return tokens.ownsPresentation ? chained(node, tokens, sink) : build(node.view(0), tokens, sink)
+#endif
+#if os(iOS)
+    case 909: return tokens.ownsPresentation ? chained(node, tokens, sink) : build(node.view(0), tokens, sink)
+#endif
+#if os(iOS)
+    case 911: return tokens.ownsPresentation ? chained(node, tokens, sink) : build(node.view(0), tokens, sink)
+#endif
+    case 912: return chained(node, tokens, sink)
+    case 913: return chained(node, tokens, sink)
+    case 914: return chained(node, tokens, sink)
+    case 915: return chained(node, tokens, sink)
+    case 916: return chained(node, tokens, sink)
+    case 917: return chained(node, tokens, sink)
+    case 918: return chained(node, tokens, sink)
+    case 919: return chained(node, tokens, sink)
+    case 920: return chained(node, tokens, sink)
+    case 921: return chained(node, tokens, sink)
+    case 922: return chained(node, tokens, sink)
+    case 923: return chained(node, tokens, sink)
+    case 924: return chained(node, tokens, sink)
+    case 926: return chained(node, tokens, sink)
+    case 927: return chained(node, tokens, sink)
+    case 928: return chained(node, tokens, sink)
+    case 929: return chained(node, tokens, sink)
+    case 930: return chained(node, tokens, sink)
+    case 931: return chained(node, tokens, sink)
+    case 932: return chained(node, tokens, sink)
+    case 933: return chained(node, tokens, sink)
+    case 934: return chained(node, tokens, sink)
+    case 935: return chained(node, tokens, sink)
+    case 936: return chained(node, tokens, sink)
+    case 937: return chained(node, tokens, sink)
+    case 938: return chained(node, tokens, sink)
+    case 939: return chained(node, tokens, sink)
+    case 941: return chained(node, tokens, sink)
+    case 942: return chained(node, tokens, sink)
+#if os(iOS)
+    case 944: return chained(node, tokens, sink)
+#endif
+    case 945: return chained(node, tokens, sink)
+    case 946: return chained(node, tokens, sink)
+    case 948: return chained(node, tokens, sink)
+    case 949: return chained(node, tokens, sink)
+    case 950: return chained(node, tokens, sink)
+    case 951: return chained(node, tokens, sink)
+    case 952: return chained(node, tokens, sink)
+    case 953: return chained(node, tokens, sink)
+    case 954: return chained(node, tokens, sink)
+    case 955: if #available(macOS 27.1, iOS 27.1, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 956: if #available(macOS 27.1, iOS 27.1, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 957: if #available(macOS 27.1, iOS 27.1, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 958: if #available(macOS 27.1, iOS 27.1, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 959: return chained(node, tokens, sink)
+#if os(iOS)
+    case 960: return chained(node, tokens, sink)
+#endif
+#if os(iOS)
+    case 961: return chained(node, tokens, sink)
+#endif
+    case 962: return chained(node, tokens, sink)
+    case 963: return chained(node, tokens, sink)
+    case 964: return chained(node, tokens, sink)
+    case 966: return chained(node, tokens, sink)
+    case 967: if #available(macOS 27.0, iOS 27.0, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 968: return chained(node, tokens, sink)
+    case 969: return chained(node, tokens, sink)
+    case 970: return chained(node, tokens, sink)
+    case 971: return chained(node, tokens, sink)
+    case 972: return chained(node, tokens, sink)
+    case 973: return chained(node, tokens, sink)
+#if os(iOS)
+    case 974: return chained(node, tokens, sink)
+#endif
+#if os(iOS)
+    case 975: if #available(iOS 26.1, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
+#endif
+#if os(iOS)
+    case 976: return chained(node, tokens, sink)
+#endif
+    case 977: return chained(node, tokens, sink)
+    case 978: return chained(node, tokens, sink)
+    case 979: return chained(node, tokens, sink)
+    case 980: return chained(node, tokens, sink)
+#if os(iOS)
+    case 981: return chained(node, tokens, sink)
+#endif
+    case 982: if #available(macOS 27.0, iOS 27.0, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
+#if os(macOS)
+    case 983: return chained(node, tokens, sink)
+#endif
+    case 984: return chained(node, tokens, sink)
+#if os(macOS)
+    case 987: return chained(node, tokens, sink)
+#endif
+    case 988: return chained(node, tokens, sink)
+    case 989: return chained(node, tokens, sink)
+    case 990: return chained(node, tokens, sink)
+    case 991: return chained(node, tokens, sink)
+    case 992: return chained(node, tokens, sink)
+    case 993: return chained(node, tokens, sink)
+    case 995: return chained(node, tokens, sink)
+    case 996: return chained(node, tokens, sink)
+    case 997: return chained(node, tokens, sink)
+    case 998: return chained(node, tokens, sink)
+    case 999: return chained(node, tokens, sink)
+    case 1002: return chained(node, tokens, sink)
+    case 1003: return chained(node, tokens, sink)
+    case 1004: return chained(node, tokens, sink)
+    case 1005: return chained(node, tokens, sink)
+    case 1006: return chained(node, tokens, sink)
+    case 1007: return chained(node, tokens, sink)
+    case 1008: return chained(node, tokens, sink)
+    case 1009: return view1009(node, tokens, sink)
+    case 1010: return view1010(node, tokens, sink)
+    default: return specialBuild(node, tokens, sink)
+    }
+}
+
+@MainActor @_semantics("optimize.sil.specialize.generic.never")
+func applyModifier<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    switch node.api {
+    case 620: return view620(base, node, tokens, sink)
+    case 621: return view621(base, node, tokens, sink)
+    case 622: return view622(base, node, tokens, sink)
+    case 623: return view623(base, node, tokens, sink)
+    case 624: return view624(base, node, tokens, sink)
+    case 625: return view625(base, node, tokens, sink)
+    case 626: return view626(base, node, tokens, sink)
+    case 627: return view627(base, node, tokens, sink)
+    case 628: return view628(base, node, tokens, sink)
+    case 629: return view629(base, node, tokens, sink)
+    case 630: return view630(base, node, tokens, sink)
+    case 631: return view631(base, node, tokens, sink)
+    case 632: return view632(base, node, tokens, sink)
+    case 633: return view633(base, node, tokens, sink)
+    case 636: return view636(base, node, tokens, sink)
+    case 637: return view637(base, node, tokens, sink)
+    case 638: return view638(base, node, tokens, sink)
+    case 639: return view639(base, node, tokens, sink)
+    case 640: return view640(base, node, tokens, sink)
+    case 641: return view641(base, node, tokens, sink)
+    case 642: return view642(base, node, tokens, sink)
+    case 646: return view646(base, node, tokens, sink)
+    case 647: return view647(base, node, tokens, sink)
+    case 648: return view648(base, node, tokens, sink)
+    case 649: return view649(base, node, tokens, sink)
+    case 650: return view650(base, node, tokens, sink)
+    case 651: return view651(base, node, tokens, sink)
+    case 652: return view652(base, node, tokens, sink)
+    case 653: return view653(base, node, tokens, sink)
+    case 654: return view654(base, node, tokens, sink)
+    case 657: return view657(base, node, tokens, sink)
+    case 658: return view658(base, node, tokens, sink)
+    case 659: return view659(base, node, tokens, sink)
+#if os(macOS)
+    case 660: return view660(base, node, tokens, sink)
+#endif
+    case 661: return view661(base, node, tokens, sink)
+    case 664: return view664(base, node, tokens, sink)
+    case 667: return view667(base, node, tokens, sink)
+    case 668: return view668(base, node, tokens, sink)
+    case 669: return view669(base, node, tokens, sink)
+    case 670: return view670(base, node, tokens, sink)
+    case 671: return view671(base, node, tokens, sink)
+    case 672: return view672(base, node, tokens, sink)
+    case 673: return view673(base, node, tokens, sink)
+    case 674: return view674(base, node, tokens, sink)
+    case 675: return view675(base, node, tokens, sink)
+    case 676: return view676(base, node, tokens, sink)
+    case 677: return view677(base, node, tokens, sink)
+    case 678: return view678(base, node, tokens, sink)
+    case 679: return view679(base, node, tokens, sink)
+    case 680: return view680(base, node, tokens, sink)
+    case 681: return view681(base, node, tokens, sink)
+    case 682: return view682(base, node, tokens, sink)
+    case 683: return view683(base, node, tokens, sink)
+    case 685: return view685(base, node, tokens, sink)
+    case 686: return view686(base, node, tokens, sink)
+    case 687: return view687(base, node, tokens, sink)
+    case 688: return view688(base, node, tokens, sink)
+    case 689: return view689(base, node, tokens, sink)
+    case 690: return view690(base, node, tokens, sink)
+    case 691: return view691(base, node, tokens, sink)
+    case 692: return view692(base, node, tokens, sink)
+    case 693: return view693(base, node, tokens, sink)
+    case 694: return view694(base, node, tokens, sink)
+    case 695: return view695(base, node, tokens, sink)
+    case 696: return view696(base, node, tokens, sink)
+    case 698: return view698(base, node, tokens, sink)
+    case 699: return view699(base, node, tokens, sink)
+    case 700: return view700(base, node, tokens, sink)
+    case 701: return view701(base, node, tokens, sink)
+    case 702: return view702(base, node, tokens, sink)
+    case 703: return view703(base, node, tokens, sink)
+    case 705: return view705(base, node, tokens, sink)
+    case 706: return view706(base, node, tokens, sink)
+    case 707: return view707(base, node, tokens, sink)
+    case 708: return view708(base, node, tokens, sink)
+    case 709: return view709(base, node, tokens, sink)
+    case 711: return view711(base, node, tokens, sink)
+    case 712: return view712(base, node, tokens, sink)
+    case 713: return view713(base, node, tokens, sink)
+    case 714: return view714(base, node, tokens, sink)
+    case 715: return view715(base, node, tokens, sink)
+    case 717: return view717(base, node, tokens, sink)
+    case 718: return view718(base, node, tokens, sink)
+    case 719: return view719(base, node, tokens, sink)
+    case 720: return view720(base, node, tokens, sink)
+    case 721: return view721(base, node, tokens, sink)
+    case 722: return view722(base, node, tokens, sink)
+    case 723: return view723(base, node, tokens, sink)
+    case 724: return view724(base, node, tokens, sink)
+    case 725: return view725(base, node, tokens, sink)
+    case 726: return view726(base, node, tokens, sink)
+    case 727: return view727(base, node, tokens, sink)
+    case 728: if #available(macOS 27.1, iOS 27.1, *) { return view728(base, node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 729: return view729(base, node, tokens, sink)
+    case 730: return view730(base, node, tokens, sink)
+#if os(iOS)
+    case 732: return view732(base, node, tokens, sink)
+#endif
+    case 733: return view733(base, node, tokens, sink)
+    case 736: return view736(base, node, tokens, sink)
+    case 737: return view737(base, node, tokens, sink)
+    case 738: return view738(base, node, tokens, sink)
+    case 739: return view739(base, node, tokens, sink)
+    case 741: return view741(base, node, tokens, sink)
+    case 742: return view742(base, node, tokens, sink)
+    case 743: return view743(base, node, tokens, sink)
+#if os(iOS)
+    case 744: return view744(base, node, tokens, sink)
+#endif
+#if os(iOS)
+    case 746: return view746(base, node, tokens, sink)
+#endif
+    case 747: return view747(base, node, tokens, sink)
+    case 748: return view748(base, node, tokens, sink)
+#if os(iOS)
+    case 749: return view749(base, node, tokens, sink)
+#endif
+    case 750: return view750(base, node, tokens, sink)
+#if os(macOS)
+    case 751: return view751(base, node, tokens, sink)
+#endif
+    case 752: return view752(base, node, tokens, sink)
+    case 753: return view753(base, node, tokens, sink)
+    case 754: return view754(base, node, tokens, sink)
+#if os(iOS)
+    case 755: if #available(iOS 27.0, *) { return view755(base, node, tokens, sink) } else { return sink.take(EmptyView()) }
+#endif
+#if os(iOS)
+    case 756: if #available(iOS 27.0, *) { return view756(base, node, tokens, sink) } else { return sink.take(EmptyView()) }
+#endif
+#if os(iOS)
+    case 757: if #available(iOS 27.0, *) { return view757(base, node, tokens, sink) } else { return sink.take(EmptyView()) }
+#endif
+#if os(iOS)
+    case 759: if #available(iOS 27.0, *) { return view759(base, node, tokens, sink) } else { return sink.take(EmptyView()) }
+#endif
+#if os(iOS)
+    case 760: if #available(iOS 27.0, *) { return view760(base, node, tokens, sink) } else { return sink.take(EmptyView()) }
+#endif
+#if os(iOS)
+    case 761: if #available(iOS 27.0, *) { return view761(base, node, tokens, sink) } else { return sink.take(EmptyView()) }
+#endif
+#if os(macOS)
+    case 763: return view763(base, node, tokens, sink)
+#endif
+    case 764: return view764(base, node, tokens, sink)
+#if os(macOS)
+    case 765: return view765(base, node, tokens, sink)
+#endif
+    case 767: return view767(base, node, tokens, sink)
+    case 768: return view768(base, node, tokens, sink)
+    case 769: return view769(base, node, tokens, sink)
+    case 770: return view770(base, node, tokens, sink)
+    case 771: return view771(base, node, tokens, sink)
+    case 772: return view772(base, node, tokens, sink)
+    case 774: return view774(base, node, tokens, sink)
+    case 775: return view775(base, node, tokens, sink)
+    case 776: return view776(base, node, tokens, sink)
+    case 777: return view777(base, node, tokens, sink)
+    case 778: return view778(base, node, tokens, sink)
+    case 780: return view780(base, node, tokens, sink)
+    case 781: return view781(base, node, tokens, sink)
+    case 782: return view782(base, node, tokens, sink)
+    case 784: return view784(base, node, tokens, sink)
+    case 785: return view785(base, node, tokens, sink)
+    case 786: return view786(base, node, tokens, sink)
+    case 787: return view787(base, node, tokens, sink)
+    case 788: return view788(base, node, tokens, sink)
+#if os(macOS)
+    case 789: return view789(base, node, tokens, sink)
+#endif
+    case 790: return view790(base, node, tokens, sink)
+    case 791: return view791(base, node, tokens, sink)
+    case 792: return view792(base, node, tokens, sink)
+    case 793: return view793(base, node, tokens, sink)
+    case 794: return view794(base, node, tokens, sink)
+    case 795: return view795(base, node, tokens, sink)
+    case 796: return view796(base, node, tokens, sink)
+    case 797: return view797(base, node, tokens, sink)
+    case 798: return view798(base, node, tokens, sink)
+    case 799: return view799(base, node, tokens, sink)
+    case 800: return view800(base, node, tokens, sink)
+    case 801: return view801(base, node, tokens, sink)
+    case 802: return view802(base, node, tokens, sink)
+    case 803: return view803(base, node, tokens, sink)
+    case 804: return view804(base, node, tokens, sink)
+    case 805: return view805(base, node, tokens, sink)
+    case 806: return view806(base, node, tokens, sink)
+    case 807: return view807(base, node, tokens, sink)
+    case 808: return view808(base, node, tokens, sink)
+    case 809: return view809(base, node, tokens, sink)
+    case 810: return view810(base, node, tokens, sink)
+    case 811: return view811(base, node, tokens, sink)
+    case 812: return view812(base, node, tokens, sink)
+    case 813: return view813(base, node, tokens, sink)
+    case 814: return view814(base, node, tokens, sink)
+    case 815: return view815(base, node, tokens, sink)
+    case 817: return view817(base, node, tokens, sink)
+#if os(macOS)
+    case 818: return view818(base, node, tokens, sink)
+#endif
+#if os(iOS)
+    case 819: return view819(base, node, tokens, sink)
+#endif
+#if os(iOS)
+    case 820: return view820(base, node, tokens, sink)
+#endif
+#if os(iOS)
+    case 821: return view821(base, node, tokens, sink)
+#endif
+#if os(iOS)
+    case 822: return view822(base, node, tokens, sink)
+#endif
+    case 823: return view823(base, node, tokens, sink)
+    case 824: return view824(base, node, tokens, sink)
+    case 825: if #available(macOS 27.0, iOS 27.0, *) { return view825(base, node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 826: return view826(base, node, tokens, sink)
+#if os(iOS)
+    case 827: return view827(base, node, tokens, sink)
+#endif
+    case 828: return view828(base, node, tokens, sink)
+    case 829: return view829(base, node, tokens, sink)
+    case 830: return view830(base, node, tokens, sink)
+#if os(iOS)
+    case 831: return view831(base, node, tokens, sink)
+#endif
+    case 832: return view832(base, node, tokens, sink)
+    case 833: return view833(base, node, tokens, sink)
+    case 834: return view834(base, node, tokens, sink)
+    case 835: return view835(base, node, tokens, sink)
+    case 836: return view836(base, node, tokens, sink)
+    case 837: return view837(base, node, tokens, sink)
+    case 838: return view838(base, node, tokens, sink)
+    case 839: return view839(base, node, tokens, sink)
+    case 840: return view840(base, node, tokens, sink)
+    case 841: return view841(base, node, tokens, sink)
+    case 842: return view842(base, node, tokens, sink)
+    case 843: return view843(base, node, tokens, sink)
+    case 844: return view844(base, node, tokens, sink)
+    case 845: return view845(base, node, tokens, sink)
+    case 847: return view847(base, node, tokens, sink)
+    case 848: return view848(base, node, tokens, sink)
+    case 849: return view849(base, node, tokens, sink)
+    case 850: return view850(base, node, tokens, sink)
+    case 851: return view851(base, node, tokens, sink)
+    case 852: return view852(base, node, tokens, sink)
+    case 853: return view853(base, node, tokens, sink)
+    case 854: return view854(base, node, tokens, sink)
+#if os(iOS)
+    case 855: return view855(base, node, tokens, sink)
+#endif
+#if os(iOS)
+    case 856: return view856(base, node, tokens, sink)
+#endif
+#if os(iOS)
+    case 857: return view857(base, node, tokens, sink)
+#endif
+    case 858: return view858(base, node, tokens, sink)
+    case 859: return view859(base, node, tokens, sink)
+#if os(iOS)
+    case 860: return view860(base, node, tokens, sink)
+#endif
+#if os(iOS)
+    case 861: return view861(base, node, tokens, sink)
+#endif
+    case 862: return view862(base, node, tokens, sink)
+    case 863: return view863(base, node, tokens, sink)
+    case 864: return view864(base, node, tokens, sink)
+    case 865: return view865(base, node, tokens, sink)
+    case 866: return view866(base, node, tokens, sink)
+    case 867: return view867(base, node, tokens, sink)
+    case 868: return view868(base, node, tokens, sink)
+    case 869: return view869(base, node, tokens, sink)
+    case 870: return view870(base, node, tokens, sink)
+    case 871: return view871(base, node, tokens, sink)
+#if os(macOS)
+    case 872: return view872(base, node, tokens, sink)
+#endif
+    case 873: return view873(base, node, tokens, sink)
+    case 874: return view874(base, node, tokens, sink)
+    case 875: return view875(base, node, tokens, sink)
+    case 876: return view876(base, node, tokens, sink)
+    case 877: return view877(base, node, tokens, sink)
+#if os(iOS)
+    case 878: return view878(base, node, tokens, sink)
+#endif
+#if os(iOS)
+    case 879: return view879(base, node, tokens, sink)
+#endif
+    case 880: return view880(base, node, tokens, sink)
+    case 882: return view882(base, node, tokens, sink)
+    case 883: return view883(base, node, tokens, sink)
+    case 884: return view884(base, node, tokens, sink)
+    case 885: if #available(macOS 27.0, iOS 27.0, *) { return view885(base, node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 886: return view886(base, node, tokens, sink)
+    case 887: return view887(base, node, tokens, sink)
+    case 888: return view888(base, node, tokens, sink)
+    case 892: return view892(base, node, tokens, sink)
+    case 893: return view893(base, node, tokens, sink)
+    case 894: return view894(base, node, tokens, sink)
+    case 895: return view895(base, node, tokens, sink)
+    case 896: return view896(base, node, tokens, sink)
+    case 897: return view897(base, node, tokens, sink)
+    case 898: if #available(macOS 27.1, iOS 27.1, *) { return view898(base, node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 899: if #available(macOS 27.1, iOS 27.1, *) { return view899(base, node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 900: return view900(base, node, tokens, sink)
+    case 901: return view901(base, node, tokens, sink)
+    case 902: return view902(base, node, tokens, sink)
+    case 903: return view903(base, node, tokens, sink)
+    case 904: return view904(base, node, tokens, sink)
+#if os(macOS)
+    case 905: return view905(base, node, tokens, sink)
+#endif
+    case 907: return view907(base, node, tokens, sink)
+#if os(iOS)
+    case 908: return view908(base, node, tokens, sink)
+#endif
+#if os(iOS)
+    case 909: return view909(base, node, tokens, sink)
+#endif
+#if os(iOS)
+    case 911: return view911(base, node, tokens, sink)
+#endif
+    case 912: return view912(base, node, tokens, sink)
+    case 913: return view913(base, node, tokens, sink)
+    case 914: return view914(base, node, tokens, sink)
+    case 915: return view915(base, node, tokens, sink)
+    case 916: return view916(base, node, tokens, sink)
+    case 917: return view917(base, node, tokens, sink)
+    case 918: return view918(base, node, tokens, sink)
+    case 919: return view919(base, node, tokens, sink)
+    case 920: return view920(base, node, tokens, sink)
+    case 921: return view921(base, node, tokens, sink)
+    case 922: return view922(base, node, tokens, sink)
+    case 923: return view923(base, node, tokens, sink)
+    case 924: return view924(base, node, tokens, sink)
+    case 926: return view926(base, node, tokens, sink)
+    case 927: return view927(base, node, tokens, sink)
+    case 928: return view928(base, node, tokens, sink)
+    case 929: return view929(base, node, tokens, sink)
+    case 930: return view930(base, node, tokens, sink)
+    case 931: return view931(base, node, tokens, sink)
+    case 932: return view932(base, node, tokens, sink)
+    case 933: return view933(base, node, tokens, sink)
+    case 934: return view934(base, node, tokens, sink)
+    case 935: return view935(base, node, tokens, sink)
+    case 936: return view936(base, node, tokens, sink)
+    case 937: return view937(base, node, tokens, sink)
+    case 938: return view938(base, node, tokens, sink)
+    case 939: return view939(base, node, tokens, sink)
+    case 941: return view941(base, node, tokens, sink)
+    case 942: return view942(base, node, tokens, sink)
+#if os(iOS)
+    case 944: return view944(base, node, tokens, sink)
+#endif
+    case 945: return view945(base, node, tokens, sink)
+    case 946: return view946(base, node, tokens, sink)
+    case 948: return view948(base, node, tokens, sink)
+    case 949: return view949(base, node, tokens, sink)
+    case 950: return view950(base, node, tokens, sink)
+    case 951: return view951(base, node, tokens, sink)
+    case 952: return view952(base, node, tokens, sink)
+    case 953: return view953(base, node, tokens, sink)
+    case 954: return view954(base, node, tokens, sink)
+    case 955: if #available(macOS 27.1, iOS 27.1, *) { return view955(base, node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 956: if #available(macOS 27.1, iOS 27.1, *) { return view956(base, node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 957: if #available(macOS 27.1, iOS 27.1, *) { return view957(base, node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 958: if #available(macOS 27.1, iOS 27.1, *) { return view958(base, node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 959: return view959(base, node, tokens, sink)
+#if os(iOS)
+    case 960: return view960(base, node, tokens, sink)
+#endif
+#if os(iOS)
+    case 961: return view961(base, node, tokens, sink)
+#endif
+    case 962: return view962(base, node, tokens, sink)
+    case 963: return view963(base, node, tokens, sink)
+    case 964: return view964(base, node, tokens, sink)
+    case 966: return view966(base, node, tokens, sink)
+    case 967: if #available(macOS 27.0, iOS 27.0, *) { return view967(base, node, tokens, sink) } else { return sink.take(EmptyView()) }
+    case 968: return view968(base, node, tokens, sink)
+    case 969: return view969(base, node, tokens, sink)
+    case 970: return view970(base, node, tokens, sink)
+    case 971: return view971(base, node, tokens, sink)
+    case 972: return view972(base, node, tokens, sink)
+    case 973: return view973(base, node, tokens, sink)
+#if os(iOS)
+    case 974: return view974(base, node, tokens, sink)
+#endif
+#if os(iOS)
+    case 975: if #available(iOS 26.1, *) { return view975(base, node, tokens, sink) } else { return sink.take(EmptyView()) }
+#endif
+#if os(iOS)
+    case 976: return view976(base, node, tokens, sink)
+#endif
+    case 977: return view977(base, node, tokens, sink)
+    case 978: return view978(base, node, tokens, sink)
+    case 979: return view979(base, node, tokens, sink)
+    case 980: return view980(base, node, tokens, sink)
+#if os(iOS)
+    case 981: return view981(base, node, tokens, sink)
+#endif
+    case 982: if #available(macOS 27.0, iOS 27.0, *) { return view982(base, node, tokens, sink) } else { return sink.take(EmptyView()) }
+#if os(macOS)
+    case 983: return view983(base, node, tokens, sink)
+#endif
+    case 984: return view984(base, node, tokens, sink)
+#if os(macOS)
+    case 987: return view987(base, node, tokens, sink)
+#endif
+    case 988: return view988(base, node, tokens, sink)
+    case 989: return view989(base, node, tokens, sink)
+    case 990: return view990(base, node, tokens, sink)
+    case 991: return view991(base, node, tokens, sink)
+    case 992: return view992(base, node, tokens, sink)
+    case 993: return view993(base, node, tokens, sink)
+    case 995: return view995(base, node, tokens, sink)
+    case 996: return view996(base, node, tokens, sink)
+    case 997: return view997(base, node, tokens, sink)
+    case 998: return view998(base, node, tokens, sink)
+    case 999: return view999(base, node, tokens, sink)
+    case 1002: return view1002(base, node, tokens, sink)
+    case 1003: return view1003(base, node, tokens, sink)
+    case 1004: return view1004(base, node, tokens, sink)
+    case 1005: return view1005(base, node, tokens, sink)
+    case 1006: return view1006(base, node, tokens, sink)
+    case 1007: return view1007(base, node, tokens, sink)
+    case 1008: return view1008(base, node, tokens, sink)
+    default: return sink.take(base)
     }
 }
 
@@ -3866,24 +4337,24 @@ private func value9(_ node: ViewNode, _ tokens: RenderContext) -> AngularGradien
     AngularGradient.conicGradient(colors: (node.values(0, tokens, valueArgument_Color) ?? []), center: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens)), angle: (valueArgument_Angle(node.argumentValue(2), tokens) ?? .zero))
 }
 
-@MainActor @inline(never)
-private func view11(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(AngularGradient(colors: (node.values(0, tokens, valueArgument_Color) ?? []), center: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens)), angle: (valueArgument_Angle(node.argumentValue(2), tokens) ?? .zero)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view11<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(AngularGradient(colors: (node.values(0, tokens, valueArgument_Color) ?? []), center: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens)), angle: (valueArgument_Angle(node.argumentValue(2), tokens) ?? .zero)))
 }
 
-@MainActor @inline(never)
-private func view12(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(AngularGradient(colors: (node.values(0, tokens, valueArgument_Color) ?? []), center: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens)), startAngle: (valueArgument_Angle(node.argumentValue(2), tokens) ?? value_Angle(0, tokens)), endAngle: (valueArgument_Angle(node.argumentValue(3), tokens) ?? value_Angle(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view12<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(AngularGradient(colors: (node.values(0, tokens, valueArgument_Color) ?? []), center: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens)), startAngle: (valueArgument_Angle(node.argumentValue(2), tokens) ?? value_Angle(0, tokens)), endAngle: (valueArgument_Angle(node.argumentValue(3), tokens) ?? value_Angle(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view13(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(AngularGradient(gradient: (valueArgument_Gradient(node.argumentValue(0), tokens) ?? Gradient(colors: [])), center: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens)), angle: (valueArgument_Angle(node.argumentValue(2), tokens) ?? .zero)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view13<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(AngularGradient(gradient: (valueArgument_Gradient(node.argumentValue(0), tokens) ?? Gradient(colors: [])), center: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens)), angle: (valueArgument_Angle(node.argumentValue(2), tokens) ?? .zero)))
 }
 
-@MainActor @inline(never)
-private func view14(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(AngularGradient(gradient: (valueArgument_Gradient(node.argumentValue(0), tokens) ?? Gradient(colors: [])), center: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens)), startAngle: (valueArgument_Angle(node.argumentValue(2), tokens) ?? .zero), endAngle: (valueArgument_Angle(node.argumentValue(3), tokens) ?? .zero)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view14<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(AngularGradient(gradient: (valueArgument_Gradient(node.argumentValue(0), tokens) ?? Gradient(colors: [])), center: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens)), startAngle: (valueArgument_Angle(node.argumentValue(2), tokens) ?? .zero), endAngle: (valueArgument_Angle(node.argumentValue(3), tokens) ?? .zero)))
 }
 
 @MainActor @inline(never)
@@ -3996,9 +4467,9 @@ private func value38(_ node: ViewNode, _ tokens: RenderContext) -> Animation? {
     Animation.timingCurve((valueArgument_UnitCurve(node.argumentValue(0), tokens) ?? value_UnitCurve(0, tokens)), duration: (node.double(1) ?? 0))
 }
 
-@MainActor @inline(never)
-private func view39(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(AnyShape(shapeArgument(node.view(0), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view39<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(AnyShape(shapeArgument(node.view(0), tokens)))
 }
 
 @MainActor @inline(never)
@@ -4265,9 +4736,9 @@ private func chart53(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartConte
 }
 
 @available(macOS 27.1, iOS 27.1, *)
-@MainActor @inline(never)
-private func view55(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ArrangementView(primary: { ChildViews(nodes: node.views(0), tokens: tokens) }, secondary: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view55<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ArrangementView(primary: { SlotChildren(nodes: node.views(0), tokens: tokens) }, secondary: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
@@ -4376,94 +4847,94 @@ private func chart62(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartConte
     }
 }
 
-@MainActor @inline(never)
-private func view63(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Button(action: { tokens.perform(node.action(1)) }, label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view63<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Button(action: { tokens.perform(node.action(1)) }, label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view66(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Button(role: valueArgument_ButtonRole(node.argumentValue(1), tokens), action: { tokens.perform(node.action(2)) }, label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view66<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Button(role: valueArgument_ButtonRole(node.argumentValue(1), tokens), action: { tokens.perform(node.action(2)) }, label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view67(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Button(action: { tokens.perform(node.action(2)) }, label: { Label(title: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }, icon: { Image(systemName: (node.string(1) ?? "")) }) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view67<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Button(action: { tokens.perform(node.action(2)) }, label: { Label(title: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }, icon: { Image(systemName: (node.string(1) ?? "")) }) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view68(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Button(role: valueArgument_ButtonRole(node.argumentValue(2), tokens), action: { tokens.perform(node.action(3)) }, label: { Label(title: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }, icon: { Image(systemName: (node.string(1) ?? "")) }) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view68<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Button(role: valueArgument_ButtonRole(node.argumentValue(2), tokens), action: { tokens.perform(node.action(3)) }, label: { Label(title: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }, icon: { Image(systemName: (node.string(1) ?? "")) }) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view69(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Button((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), action: { tokens.perform(node.action(1)) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view69<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Button((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), action: { tokens.perform(node.action(1)) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view72(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Button((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), role: valueArgument_ButtonRole(node.argumentValue(1), tokens), action: { tokens.perform(node.action(2)) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view72<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Button((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), role: valueArgument_ButtonRole(node.argumentValue(1), tokens), action: { tokens.perform(node.action(2)) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view73(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Button((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), systemImage: (node.string(1) ?? ""), action: { tokens.perform(node.action(2)) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view73<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Button((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), systemImage: (node.string(1) ?? ""), action: { tokens.perform(node.action(2)) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view74(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Button((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), systemImage: (node.string(1) ?? ""), role: valueArgument_ButtonRole(node.argumentValue(2), tokens), action: { tokens.perform(node.action(3)) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view74<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Button((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), systemImage: (node.string(1) ?? ""), role: valueArgument_ButtonRole(node.argumentValue(2), tokens), action: { tokens.perform(node.action(3)) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view75(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Button((node.string(0) ?? ""), action: { tokens.perform(node.action(1)) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view75<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Button((node.string(0) ?? ""), action: { tokens.perform(node.action(1)) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view78(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Button((node.string(0) ?? ""), role: valueArgument_ButtonRole(node.argumentValue(1), tokens), action: { tokens.perform(node.action(2)) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view78<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Button((node.string(0) ?? ""), role: valueArgument_ButtonRole(node.argumentValue(1), tokens), action: { tokens.perform(node.action(2)) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view79(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Button((node.string(0) ?? ""), systemImage: (node.string(1) ?? ""), action: { tokens.perform(node.action(2)) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view79<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Button((node.string(0) ?? ""), systemImage: (node.string(1) ?? ""), action: { tokens.perform(node.action(2)) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view80(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Button((node.string(0) ?? ""), systemImage: (node.string(1) ?? ""), role: valueArgument_ButtonRole(node.argumentValue(2), tokens), action: { tokens.perform(node.action(3)) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view80<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Button((node.string(0) ?? ""), systemImage: (node.string(1) ?? ""), role: valueArgument_ButtonRole(node.argumentValue(2), tokens), action: { tokens.perform(node.action(3)) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view82(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Button(action: { tokens.perform(node.action(0)) }, label: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view82<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Button(action: { tokens.perform(node.action(0)) }, label: { SlotChildren(nodes: node.views(1), tokens: tokens) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view84(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Button(role: valueArgument_ButtonRole(node.argumentValue(0), tokens), action: { tokens.perform(node.action(1)) }, label: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view84<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Button(role: valueArgument_ButtonRole(node.argumentValue(0), tokens), action: { tokens.perform(node.action(1)) }, label: { SlotChildren(nodes: node.views(2), tokens: tokens) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view85(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ButtonBorderShape.buttonBorder)
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view85<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ButtonBorderShape.buttonBorder)
 }
 
-@MainActor @inline(never)
-private func view86(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Capsule.capsule)
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view86<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Capsule.capsule)
 }
 
-@MainActor @inline(never)
-private func view87(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Capsule.capsule(style: (valueArgument_RoundedCornerStyle(node.argumentValue(0), tokens) ?? value_RoundedCornerStyle(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view87<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Capsule.capsule(style: (valueArgument_RoundedCornerStyle(node.argumentValue(0), tokens) ?? value_RoundedCornerStyle(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view88(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Capsule(style: (valueArgument_RoundedCornerStyle(node.argumentValue(0), tokens) ?? .continuous)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view88<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Capsule(style: (valueArgument_RoundedCornerStyle(node.argumentValue(0), tokens) ?? .continuous)))
 }
 
 @MainActor @inline(never)
@@ -4518,12 +4989,12 @@ private func chart102(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 
 @MainActor @inline(never)
 private func chart104(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
-    AnyChartContent(renderChartContent(node.view(0), tokens).annotation(position: (valueArgument_AnnotationPosition(node.argumentValue(1), tokens) ?? .automatic), alignment: (valueArgument_Alignment(node.argumentValue(2), tokens) ?? .center), spacing: node.cgFloat(3), content: { ChildViews(nodes: node.views(4), tokens: tokens) }))
+    AnyChartContent(renderChartContent(node.view(0), tokens).annotation(position: (valueArgument_AnnotationPosition(node.argumentValue(1), tokens) ?? .automatic), alignment: (valueArgument_Alignment(node.argumentValue(2), tokens) ?? .center), spacing: node.cgFloat(3), content: { SlotChildren(nodes: node.views(4), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func chart106(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
-    AnyChartContent(renderChartContent(node.view(0), tokens).annotation(position: (valueArgument_AnnotationPosition(node.argumentValue(1), tokens) ?? .automatic), alignment: (valueArgument_Alignment(node.argumentValue(2), tokens) ?? .center), spacing: node.cgFloat(3), overflowResolution: (valueArgument_AnnotationOverflowResolution(node.argumentValue(4), tokens) ?? value_AnnotationOverflowResolution(0, tokens)), content: { ChildViews(nodes: node.views(5), tokens: tokens) }))
+    AnyChartContent(renderChartContent(node.view(0), tokens).annotation(position: (valueArgument_AnnotationPosition(node.argumentValue(1), tokens) ?? .automatic), alignment: (valueArgument_Alignment(node.argumentValue(2), tokens) ?? .center), spacing: node.cgFloat(3), overflowResolution: (valueArgument_AnnotationOverflowResolution(node.argumentValue(4), tokens) ?? value_AnnotationOverflowResolution(0, tokens)), content: { SlotChildren(nodes: node.views(5), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
@@ -4629,7 +5100,7 @@ private func chart127(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
 
 @MainActor @inline(never)
 private func chart128(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {
-    AnyChartContent(renderChartContent(node.view(0), tokens).symbol(symbol: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+    AnyChartContent(renderChartContent(node.view(0), tokens).symbol(symbol: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
@@ -4651,14 +5122,14 @@ private func chart132(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
     AnyChartContent(renderChartContent(node.view(0), tokens).zIndex((node.double(1) ?? 0)))
 }
 
-@MainActor @inline(never)
-private func view133(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Circle.circle)
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view133<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Circle.circle)
 }
 
-@MainActor @inline(never)
-private func view134(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Circle())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view134<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Circle())
 }
 
 @MainActor @inline(never)
@@ -4671,9 +5142,9 @@ private func value136(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
     valueArgument_Color(node.argumentValue(0), tokens)?.headroom(node.double(1))
 }
 
-@MainActor @inline(never)
-private func view137(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Color((node.string(0) ?? ""), bundle: programResourceBundle))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view137<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Color((node.string(0) ?? ""), bundle: programResourceBundle))
 }
 
 @MainActor @inline(never)
@@ -4681,9 +5152,9 @@ private func value137(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
     Color((node.string(0) ?? ""), bundle: programResourceBundle)
 }
 
-@MainActor @inline(never)
-private func view139(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Color((valueArgument_Color_RGBColorSpace(node.argumentValue(0), tokens) ?? .sRGB), red: (node.double(1) ?? 0), green: (node.double(2) ?? 0), blue: (node.double(3) ?? 0), opacity: (node.double(4) ?? 1)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view139<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Color((valueArgument_Color_RGBColorSpace(node.argumentValue(0), tokens) ?? .sRGB), red: (node.double(1) ?? 0), green: (node.double(2) ?? 0), blue: (node.double(3) ?? 0), opacity: (node.double(4) ?? 1)))
 }
 
 @MainActor @inline(never)
@@ -4691,9 +5162,9 @@ private func value139(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
     Color((valueArgument_Color_RGBColorSpace(node.argumentValue(0), tokens) ?? .sRGB), red: (node.double(1) ?? 0), green: (node.double(2) ?? 0), blue: (node.double(3) ?? 0), opacity: (node.double(4) ?? 1))
 }
 
-@MainActor @inline(never)
-private func view140(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Color((valueArgument_Color_RGBColorSpace(node.argumentValue(0), tokens) ?? .sRGB), white: (node.double(1) ?? 0), opacity: (node.double(2) ?? 1)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view140<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Color((valueArgument_Color_RGBColorSpace(node.argumentValue(0), tokens) ?? .sRGB), white: (node.double(1) ?? 0), opacity: (node.double(2) ?? 1)))
 }
 
 @MainActor @inline(never)
@@ -4701,9 +5172,9 @@ private func value140(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
     Color((valueArgument_Color_RGBColorSpace(node.argumentValue(0), tokens) ?? .sRGB), white: (node.double(1) ?? 0), opacity: (node.double(2) ?? 1))
 }
 
-@MainActor @inline(never)
-private func view141(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Color((valueArgument_ShapeStyleColor(node.argumentValue(0), tokens) ?? value_ShapeStyleColor(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view141<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Color((valueArgument_ShapeStyleColor(node.argumentValue(0), tokens) ?? value_ShapeStyleColor(0, tokens))))
 }
 
 @MainActor @inline(never)
@@ -4711,9 +5182,9 @@ private func value141(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
     Color((valueArgument_ShapeStyleColor(node.argumentValue(0), tokens) ?? value_ShapeStyleColor(0, tokens)))
 }
 
-@MainActor @inline(never)
-private func view143(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Color(hue: (node.double(0) ?? 0), saturation: (node.double(1) ?? 0), brightness: (node.double(2) ?? 0), opacity: (node.double(3) ?? 1)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view143<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Color(hue: (node.double(0) ?? 0), saturation: (node.double(1) ?? 0), brightness: (node.double(2) ?? 0), opacity: (node.double(3) ?? 1)))
 }
 
 @MainActor @inline(never)
@@ -4731,99 +5202,99 @@ private func value147(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
     valueArgument_Color(node.argumentValue(0), tokens)?.opacity((node.double(1) ?? 0))
 }
 
-@MainActor @inline(never)
-private func view148(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ConcentricRectangle())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view148<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ConcentricRectangle())
 }
 
-@MainActor @inline(never)
-private func view149(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ConcentricRectangle(corners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? value_Edge_Corner_Style(0, tokens)), isUniform: (node.bool(1) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view149<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ConcentricRectangle(corners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? value_Edge_Corner_Style(0, tokens)), isUniform: (node.bool(1) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view150(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ConcentricRectangle(topLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? .concentric), topTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? .concentric), bottomLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(2), tokens) ?? .concentric), bottomTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(3), tokens) ?? .concentric)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view150<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ConcentricRectangle(topLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? .concentric), topTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? .concentric), bottomLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(2), tokens) ?? .concentric), bottomTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(3), tokens) ?? .concentric)))
 }
 
-@MainActor @inline(never)
-private func view151(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ConcentricRectangle(uniformBottomCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? .concentric), topLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? .concentric), topTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(2), tokens) ?? .concentric)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view151<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ConcentricRectangle(uniformBottomCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? .concentric), topLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? .concentric), topTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(2), tokens) ?? .concentric)))
 }
 
-@MainActor @inline(never)
-private func view152(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ConcentricRectangle(uniformLeadingCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? .concentric), topTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? .concentric), bottomTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(2), tokens) ?? .concentric)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view152<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ConcentricRectangle(uniformLeadingCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? .concentric), topTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? .concentric), bottomTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(2), tokens) ?? .concentric)))
 }
 
-@MainActor @inline(never)
-private func view153(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ConcentricRectangle(uniformLeadingCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? .concentric), uniformTrailingCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? .concentric)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view153<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ConcentricRectangle(uniformLeadingCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? .concentric), uniformTrailingCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? .concentric)))
 }
 
-@MainActor @inline(never)
-private func view154(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ConcentricRectangle(uniformTopCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? .concentric), bottomLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? .concentric), bottomTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(2), tokens) ?? .concentric)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view154<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ConcentricRectangle(uniformTopCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? .concentric), bottomLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? .concentric), bottomTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(2), tokens) ?? .concentric)))
 }
 
-@MainActor @inline(never)
-private func view155(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ConcentricRectangle(uniformTopCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? .concentric), uniformBottomCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? .concentric)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view155<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ConcentricRectangle(uniformTopCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? .concentric), uniformBottomCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? .concentric)))
 }
 
-@MainActor @inline(never)
-private func view156(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ConcentricRectangle(uniformTrailingCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? .concentric), topLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? .concentric), bottomLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(2), tokens) ?? .concentric)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view156<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ConcentricRectangle(uniformTrailingCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? .concentric), topLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? .concentric), bottomLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(2), tokens) ?? .concentric)))
 }
 
-@MainActor @inline(never)
-private func view157(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ConcentricRectangle.rect(corners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? value_Edge_Corner_Style(0, tokens)), isUniform: (node.bool(1) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view157<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ConcentricRectangle.rect(corners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? value_Edge_Corner_Style(0, tokens)), isUniform: (node.bool(1) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view158(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ConcentricRectangle.rect(topLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? value_Edge_Corner_Style(0, tokens)), topTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? value_Edge_Corner_Style(0, tokens)), bottomLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(2), tokens) ?? value_Edge_Corner_Style(0, tokens)), bottomTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(3), tokens) ?? value_Edge_Corner_Style(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view158<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ConcentricRectangle.rect(topLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? value_Edge_Corner_Style(0, tokens)), topTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? value_Edge_Corner_Style(0, tokens)), bottomLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(2), tokens) ?? value_Edge_Corner_Style(0, tokens)), bottomTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(3), tokens) ?? value_Edge_Corner_Style(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view159(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ConcentricRectangle.rect(uniformBottomCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? value_Edge_Corner_Style(0, tokens)), topLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? value_Edge_Corner_Style(0, tokens)), topTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(2), tokens) ?? value_Edge_Corner_Style(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view159<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ConcentricRectangle.rect(uniformBottomCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? value_Edge_Corner_Style(0, tokens)), topLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? value_Edge_Corner_Style(0, tokens)), topTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(2), tokens) ?? value_Edge_Corner_Style(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view160(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ConcentricRectangle.rect(uniformLeadingCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? value_Edge_Corner_Style(0, tokens)), topTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? value_Edge_Corner_Style(0, tokens)), bottomTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(2), tokens) ?? value_Edge_Corner_Style(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view160<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ConcentricRectangle.rect(uniformLeadingCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? value_Edge_Corner_Style(0, tokens)), topTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? value_Edge_Corner_Style(0, tokens)), bottomTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(2), tokens) ?? value_Edge_Corner_Style(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view161(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ConcentricRectangle.rect(uniformLeadingCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? value_Edge_Corner_Style(0, tokens)), uniformTrailingCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? value_Edge_Corner_Style(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view161<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ConcentricRectangle.rect(uniformLeadingCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? value_Edge_Corner_Style(0, tokens)), uniformTrailingCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? value_Edge_Corner_Style(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view162(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ConcentricRectangle.rect(uniformTopCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? value_Edge_Corner_Style(0, tokens)), bottomLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? value_Edge_Corner_Style(0, tokens)), bottomTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(2), tokens) ?? value_Edge_Corner_Style(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view162<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ConcentricRectangle.rect(uniformTopCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? value_Edge_Corner_Style(0, tokens)), bottomLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? value_Edge_Corner_Style(0, tokens)), bottomTrailingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(2), tokens) ?? value_Edge_Corner_Style(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view163(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ConcentricRectangle.rect(uniformTopCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? value_Edge_Corner_Style(0, tokens)), uniformBottomCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? value_Edge_Corner_Style(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view163<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ConcentricRectangle.rect(uniformTopCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? value_Edge_Corner_Style(0, tokens)), uniformBottomCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? value_Edge_Corner_Style(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view164(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ConcentricRectangle.rect(uniformTrailingCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? value_Edge_Corner_Style(0, tokens)), topLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? value_Edge_Corner_Style(0, tokens)), bottomLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(2), tokens) ?? value_Edge_Corner_Style(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view164<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ConcentricRectangle.rect(uniformTrailingCorners: (valueArgument_Edge_Corner_Style(node.argumentValue(0), tokens) ?? value_Edge_Corner_Style(0, tokens)), topLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(1), tokens) ?? value_Edge_Corner_Style(0, tokens)), bottomLeadingCorner: (valueArgument_Edge_Corner_Style(node.argumentValue(2), tokens) ?? value_Edge_Corner_Style(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view165(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ContainerRelativeShape.containerRelative)
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view165<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ContainerRelativeShape.containerRelative)
 }
 
-@MainActor @inline(never)
-private func view166(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ContainerRelativeShape())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view166<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ContainerRelativeShape())
 }
 
 @MainActor @inline(never)
@@ -4836,79 +5307,79 @@ private func value168(_ node: ViewNode, _ tokens: RenderContext) -> ContentTrans
     ContentTransition.numericText(value: (node.double(0) ?? 0))
 }
 
-@MainActor @inline(never)
-private func view175(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ContentUnavailableView(label: { ChildViews(nodes: node.views(0), tokens: tokens) }, description: { ChildViews(nodes: node.views(1), tokens: tokens) }, actions: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view175<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ContentUnavailableView(label: { SlotChildren(nodes: node.views(0), tokens: tokens) }, description: { SlotChildren(nodes: node.views(1), tokens: tokens) }, actions: { SlotChildren(nodes: node.views(2), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view176(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ControlGroup(content: { ChildViews(nodes: node.views(1), tokens: tokens) }, label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view176<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ControlGroup(content: { SlotChildren(nodes: node.views(1), tokens: tokens) }, label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
 }
 
-@MainActor @inline(never)
-private func view178(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ControlGroup(content: { ChildViews(nodes: node.views(2), tokens: tokens) }, label: { Label(title: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }, icon: { Image(systemName: (node.string(1) ?? "")) }) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view178<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ControlGroup(content: { SlotChildren(nodes: node.views(2), tokens: tokens) }, label: { Label(title: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }, icon: { Image(systemName: (node.string(1) ?? "")) }) }))
 }
 
-@MainActor @inline(never)
-private func view179(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ControlGroup((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view179<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ControlGroup((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view181(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ControlGroup((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), systemImage: (node.string(1) ?? ""), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view181<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ControlGroup((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), systemImage: (node.string(1) ?? ""), content: { SlotChildren(nodes: node.views(2), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view182(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ControlGroup((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view182<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ControlGroup((node.string(0) ?? ""), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view184(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ControlGroup((node.string(0) ?? ""), systemImage: (node.string(1) ?? ""), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view184<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ControlGroup((node.string(0) ?? ""), systemImage: (node.string(1) ?? ""), content: { SlotChildren(nodes: node.views(2), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view186(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ControlGroup(content: { ChildViews(nodes: node.views(0), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view186<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ControlGroup(content: { SlotChildren(nodes: node.views(0), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view187(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ControlGroup(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, label: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view187<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ControlGroup(content: { SlotChildren(nodes: node.views(0), tokens: tokens) }, label: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view188(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(DefaultGlassEffectShape())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view188<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(DefaultGlassEffectShape())
 }
 
-@MainActor @inline(never)
-private func view189(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(DisclosureGroup(content: { ChildViews(nodes: node.views(1), tokens: tokens) }, label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view189<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(DisclosureGroup(content: { SlotChildren(nodes: node.views(1), tokens: tokens) }, label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
 }
 
-@MainActor @inline(never)
-private func view191(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(DisclosureGroup((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view191<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(DisclosureGroup((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view193(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(DisclosureGroup((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view193<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(DisclosureGroup((node.string(0) ?? ""), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view195(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(DisclosureGroup(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, label: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view195<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(DisclosureGroup(content: { SlotChildren(nodes: node.views(0), tokens: tokens) }, label: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view197(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Divider())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view197<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Divider())
 }
 
 @MainActor @inline(never)
@@ -4922,20 +5393,20 @@ private func value200(_ node: ViewNode, _ tokens: RenderContext) -> EdgeInsets? 
 }
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view201(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(EditButton())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view201<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(EditButton())
 }
 #endif
 
-@MainActor @inline(never)
-private func view202(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Ellipse.ellipse)
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view202<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Ellipse.ellipse)
 }
 
-@MainActor @inline(never)
-private func view203(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Ellipse())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view203<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Ellipse())
 }
 
 @MainActor @inline(never)
@@ -4948,19 +5419,19 @@ private func value205(_ node: ViewNode, _ tokens: RenderContext) -> EllipticalGr
     EllipticalGradient.ellipticalGradient(colors: (node.values(0, tokens, valueArgument_Color) ?? []), center: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? .center), startRadiusFraction: (node.cgFloat(2) ?? 0), endRadiusFraction: (node.cgFloat(3) ?? 0.5))
 }
 
-@MainActor @inline(never)
-private func view207(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(EllipticalGradient(colors: (node.values(0, tokens, valueArgument_Color) ?? []), center: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? .center), startRadiusFraction: (node.cgFloat(2) ?? 0), endRadiusFraction: (node.cgFloat(3) ?? 0.5)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view207<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(EllipticalGradient(colors: (node.values(0, tokens, valueArgument_Color) ?? []), center: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? .center), startRadiusFraction: (node.cgFloat(2) ?? 0), endRadiusFraction: (node.cgFloat(3) ?? 0.5)))
 }
 
-@MainActor @inline(never)
-private func view208(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(EllipticalGradient(gradient: (valueArgument_Gradient(node.argumentValue(0), tokens) ?? Gradient(colors: [])), center: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? .center), startRadiusFraction: (node.cgFloat(2) ?? 0), endRadiusFraction: (node.cgFloat(3) ?? 0.5)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view208<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(EllipticalGradient(gradient: (valueArgument_Gradient(node.argumentValue(0), tokens) ?? Gradient(colors: [])), center: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? .center), startRadiusFraction: (node.cgFloat(2) ?? 0), endRadiusFraction: (node.cgFloat(3) ?? 0.5)))
 }
 
-@MainActor @inline(never)
-private func view210(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(EmptyView())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view210<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(EmptyView())
 }
 
 @MainActor @inline(never)
@@ -5073,39 +5544,39 @@ private func value232(_ node: ViewNode, _ tokens: RenderContext) -> Font? {
     valueArgument_Font(node.argumentValue(0), tokens)?.width((valueArgument_Font_Width(node.argumentValue(1), tokens) ?? value_Font_Width(0, tokens)))
 }
 
-@MainActor @inline(never)
-private func view234(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Form(content: { ChildViews(nodes: node.views(0), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view234<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Form(content: { SlotChildren(nodes: node.views(0), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view235(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Gauge(value: (node.double(0) ?? 0), in: (node.doubleRange(1) ?? 0...1), label: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view235<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Gauge(value: (node.double(0) ?? 0), in: (node.doubleRange(1) ?? 0...1), label: { SlotChildren(nodes: node.views(2), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view236(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Gauge(value: (node.double(0) ?? 0), in: (node.doubleRange(1) ?? 0...1), label: { ChildViews(nodes: node.views(2), tokens: tokens) }, currentValueLabel: { ChildViews(nodes: node.views(3), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view236<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Gauge(value: (node.double(0) ?? 0), in: (node.doubleRange(1) ?? 0...1), label: { SlotChildren(nodes: node.views(2), tokens: tokens) }, currentValueLabel: { SlotChildren(nodes: node.views(3), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view237(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Gauge(value: (node.double(0) ?? 0), in: (node.doubleRange(1) ?? 0...1), label: { ChildViews(nodes: node.views(2), tokens: tokens) }, currentValueLabel: { ChildViews(nodes: node.views(3), tokens: tokens) }, markedValueLabels: { ChildViews(nodes: node.views(4), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view237<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Gauge(value: (node.double(0) ?? 0), in: (node.doubleRange(1) ?? 0...1), label: { SlotChildren(nodes: node.views(2), tokens: tokens) }, currentValueLabel: { SlotChildren(nodes: node.views(3), tokens: tokens) }, markedValueLabels: { SlotChildren(nodes: node.views(4), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view238(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Gauge(value: (node.double(0) ?? 0), in: (node.doubleRange(1) ?? 0...1), label: { ChildViews(nodes: node.views(2), tokens: tokens) }, currentValueLabel: { ChildViews(nodes: node.views(3), tokens: tokens) }, minimumValueLabel: { ChildViews(nodes: node.views(4), tokens: tokens) }, maximumValueLabel: { ChildViews(nodes: node.views(5), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view238<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Gauge(value: (node.double(0) ?? 0), in: (node.doubleRange(1) ?? 0...1), label: { SlotChildren(nodes: node.views(2), tokens: tokens) }, currentValueLabel: { SlotChildren(nodes: node.views(3), tokens: tokens) }, minimumValueLabel: { SlotChildren(nodes: node.views(4), tokens: tokens) }, maximumValueLabel: { SlotChildren(nodes: node.views(5), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view239(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Gauge(value: (node.double(0) ?? 0), in: (node.doubleRange(1) ?? 0...1), label: { ChildViews(nodes: node.views(2), tokens: tokens) }, currentValueLabel: { ChildViews(nodes: node.views(3), tokens: tokens) }, minimumValueLabel: { ChildViews(nodes: node.views(4), tokens: tokens) }, maximumValueLabel: { ChildViews(nodes: node.views(5), tokens: tokens) }, markedValueLabels: { ChildViews(nodes: node.views(6), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view239<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Gauge(value: (node.double(0) ?? 0), in: (node.doubleRange(1) ?? 0...1), label: { SlotChildren(nodes: node.views(2), tokens: tokens) }, currentValueLabel: { SlotChildren(nodes: node.views(3), tokens: tokens) }, minimumValueLabel: { SlotChildren(nodes: node.views(4), tokens: tokens) }, maximumValueLabel: { SlotChildren(nodes: node.views(5), tokens: tokens) }, markedValueLabels: { SlotChildren(nodes: node.views(6), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view240(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(GlassEffectContainer(spacing: node.cgFloat(0), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view240<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(GlassEffectContainer(spacing: node.cgFloat(0), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
@@ -5113,9 +5584,9 @@ private func value241(_ node: ViewNode, _ tokens: RenderContext) -> Gradient? {
     Gradient(colors: (node.values(0, tokens, valueArgument_Color) ?? []))
 }
 
-@MainActor @inline(never)
-private func view243(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Grid(alignment: (valueArgument_Alignment(node.argumentValue(0), tokens) ?? .center), horizontalSpacing: node.cgFloat(1), verticalSpacing: node.cgFloat(2), content: { ChildViews(nodes: node.views(3), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view243<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Grid(alignment: (valueArgument_Alignment(node.argumentValue(0), tokens) ?? .center), horizontalSpacing: node.cgFloat(1), verticalSpacing: node.cgFloat(2), content: { SlotChildren(nodes: node.views(3), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
@@ -5138,44 +5609,44 @@ private func value247(_ node: ViewNode, _ tokens: RenderContext) -> GridItem? {
     GridItem((valueArgument_GridItem_Size(node.argumentValue(0), tokens) ?? .flexible()), spacing: node.cgFloat(1), alignment: valueArgument_Alignment(node.argumentValue(2), tokens))
 }
 
-@MainActor @inline(never)
-private func view248(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(GridRow(alignment: valueArgument_VerticalAlignment(node.argumentValue(0), tokens), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view248<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(GridRow(alignment: valueArgument_VerticalAlignment(node.argumentValue(0), tokens), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view249(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Group(content: { ChildViews(nodes: node.views(0), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view249<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Group(content: { SlotChildren(nodes: node.views(0), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view252(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(GroupBox(content: { ChildViews(nodes: node.views(1), tokens: tokens) }, label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view252<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(GroupBox(content: { SlotChildren(nodes: node.views(1), tokens: tokens) }, label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
 }
 
-@MainActor @inline(never)
-private func view253(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(GroupBox((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view253<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(GroupBox((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view254(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(GroupBox((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view254<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(GroupBox((node.string(0) ?? ""), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view256(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(GroupBox(content: { ChildViews(nodes: node.views(0), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view256<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(GroupBox(content: { SlotChildren(nodes: node.views(0), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view257(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(GroupBox(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, label: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view257<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(GroupBox(content: { SlotChildren(nodes: node.views(0), tokens: tokens) }, label: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view259(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(HStack(alignment: (valueArgument_VerticalAlignment(node.argumentValue(0), tokens) ?? .center), spacing: node.cgFloat(1), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view259<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(HStack(alignment: (valueArgument_VerticalAlignment(node.argumentValue(0), tokens) ?? .center), spacing: node.cgFloat(1), content: { SlotChildren(nodes: node.views(2), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
@@ -5248,169 +5719,169 @@ private func image283(_ node: ViewNode, _ tokens: RenderContext) -> Image {
     renderImage(node.view(0), tokens).symbolVariableValueMode(valueArgument_SymbolVariableValueMode(node.argumentValue(1), tokens))
 }
 
-@MainActor @inline(never)
-private func view284(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view284<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     let shape = node.view(0)
     switch shape.api {
-    case 85: return AnyView(shape85(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 86: return AnyView(shape86(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 87: return AnyView(shape87(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 88: return AnyView(shape88(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 133: return AnyView(shape133(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 134: return AnyView(shape134(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 165: return AnyView(shape165(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 166: return AnyView(shape166(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 202: return AnyView(shape202(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 203: return AnyView(shape203(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 414: return AnyView(shape414(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 415: return AnyView(shape415(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 426: return AnyView(shape426(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 428: return AnyView(shape428(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 591: if #available(macOS 27.0, iOS 27.0, *) { return AnyView(shape591(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true))) } else { return AnyView(EmptyView()) }
-    case 614: return AnyView(shape614(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 616: return AnyView(shape616(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    default: return AnyView(EmptyView())
+    case 85: return sink.take(shape85(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 86: return sink.take(shape86(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 87: return sink.take(shape87(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 88: return sink.take(shape88(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 133: return sink.take(shape133(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 134: return sink.take(shape134(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 165: return sink.take(shape165(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 166: return sink.take(shape166(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 202: return sink.take(shape202(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 203: return sink.take(shape203(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 414: return sink.take(shape414(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 415: return sink.take(shape415(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 426: return sink.take(shape426(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 428: return sink.take(shape428(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 591: if #available(macOS 27.0, iOS 27.0, *) { return sink.take(shape591(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true))) } else { return sink.take(EmptyView()) }
+    case 614: return sink.take(shape614(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 616: return sink.take(shape616(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    default: return sink.take(EmptyView())
     }
 }
 
-@MainActor @inline(never)
-private func view286(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view286<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     let shape = node.view(0)
     switch shape.api {
-    case 85: return AnyView(shape85(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 86: return AnyView(shape86(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 87: return AnyView(shape87(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 88: return AnyView(shape88(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 133: return AnyView(shape133(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 134: return AnyView(shape134(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 165: return AnyView(shape165(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 166: return AnyView(shape166(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 202: return AnyView(shape202(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 203: return AnyView(shape203(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 414: return AnyView(shape414(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 415: return AnyView(shape415(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 426: return AnyView(shape426(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 428: return AnyView(shape428(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 591: if #available(macOS 27.0, iOS 27.0, *) { return AnyView(shape591(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true))) } else { return AnyView(EmptyView()) }
-    case 614: return AnyView(shape614(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 616: return AnyView(shape616(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    default: return AnyView(EmptyView())
+    case 85: return sink.take(shape85(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 86: return sink.take(shape86(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 87: return sink.take(shape87(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 88: return sink.take(shape88(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 133: return sink.take(shape133(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 134: return sink.take(shape134(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 165: return sink.take(shape165(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 166: return sink.take(shape166(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 202: return sink.take(shape202(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 203: return sink.take(shape203(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 414: return sink.take(shape414(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 415: return sink.take(shape415(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 426: return sink.take(shape426(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 428: return sink.take(shape428(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 591: if #available(macOS 27.0, iOS 27.0, *) { return sink.take(shape591(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true))) } else { return sink.take(EmptyView()) }
+    case 614: return sink.take(shape614(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 616: return sink.take(shape616(shape, tokens).strokeBorder((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    default: return sink.take(EmptyView())
     }
 }
 
-@MainActor @inline(never)
-private func view288(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view288<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     let shape = node.view(0)
     switch shape.api {
-    case 85: return AnyView(shape85(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    case 86: return AnyView(shape86(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    case 87: return AnyView(shape87(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    case 88: return AnyView(shape88(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    case 133: return AnyView(shape133(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    case 134: return AnyView(shape134(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    case 165: return AnyView(shape165(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    case 166: return AnyView(shape166(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    case 202: return AnyView(shape202(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    case 203: return AnyView(shape203(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    case 414: return AnyView(shape414(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    case 415: return AnyView(shape415(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    case 426: return AnyView(shape426(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    case 428: return AnyView(shape428(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    case 591: if #available(macOS 27.0, iOS 27.0, *) { return AnyView(shape591(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true))) } else { return AnyView(EmptyView()) }
-    case 614: return AnyView(shape614(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    case 616: return AnyView(shape616(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
-    default: return AnyView(EmptyView())
+    case 85: return sink.take(shape85(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 86: return sink.take(shape86(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 87: return sink.take(shape87(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 88: return sink.take(shape88(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 133: return sink.take(shape133(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 134: return sink.take(shape134(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 165: return sink.take(shape165(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 166: return sink.take(shape166(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 202: return sink.take(shape202(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 203: return sink.take(shape203(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 414: return sink.take(shape414(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 415: return sink.take(shape415(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 426: return sink.take(shape426(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 428: return sink.take(shape428(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 591: if #available(macOS 27.0, iOS 27.0, *) { return sink.take(shape591(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true))) } else { return sink.take(EmptyView()) }
+    case 614: return sink.take(shape614(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    case 616: return sink.take(shape616(shape, tokens).strokeBorder(lineWidth: (node.cgFloat(1) ?? 1), antialiased: (node.bool(2) ?? true)))
+    default: return sink.take(EmptyView())
     }
 }
 
-@MainActor @inline(never)
-private func view290(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Label(title: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }, icon: { Image(programImageResource((node.string(1) ?? ""))) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view290<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Label(title: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }, icon: { Image(programImageResource((node.string(1) ?? ""))) }))
 }
 
-@MainActor @inline(never)
-private func view292(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Label(title: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }, icon: { Image(systemName: (node.string(1) ?? "")) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view292<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Label(title: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }, icon: { Image(systemName: (node.string(1) ?? "")) }))
 }
 
-@MainActor @inline(never)
-private func view293(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Label((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), image: programImageResource((node.string(1) ?? ""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view293<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Label((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), image: programImageResource((node.string(1) ?? ""))))
 }
 
-@MainActor @inline(never)
-private func view295(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Label((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), systemImage: (node.string(1) ?? "")))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view295<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Label((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), systemImage: (node.string(1) ?? "")))
 }
 
-@MainActor @inline(never)
-private func view296(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Label((node.string(0) ?? ""), image: programImageResource((node.string(1) ?? ""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view296<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Label((node.string(0) ?? ""), image: programImageResource((node.string(1) ?? ""))))
 }
 
-@MainActor @inline(never)
-private func view298(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Label((node.string(0) ?? ""), systemImage: (node.string(1) ?? "")))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view298<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Label((node.string(0) ?? ""), systemImage: (node.string(1) ?? "")))
 }
 
-@MainActor @inline(never)
-private func view300(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Label(title: { ChildViews(nodes: node.views(0), tokens: tokens) }, icon: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view300<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Label(title: { SlotChildren(nodes: node.views(0), tokens: tokens) }, icon: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view301(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(LabeledContent(content: { ChildViews(nodes: node.views(1), tokens: tokens) }, label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view301<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(LabeledContent(content: { SlotChildren(nodes: node.views(1), tokens: tokens) }, label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
 }
 
-@MainActor @inline(never)
-private func view302(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(LabeledContent(content: { Text(verbatim: (node.string(1) ?? "")) }, label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view302<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(LabeledContent(content: { Text(verbatim: (node.string(1) ?? "")) }, label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
 }
 
-@MainActor @inline(never)
-private func view304(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(LabeledContent((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view304<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(LabeledContent((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view305(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(LabeledContent((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), value: (node.string(1) ?? "")))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view305<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(LabeledContent((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), value: (node.string(1) ?? "")))
 }
 
-@MainActor @inline(never)
-private func view307(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(LabeledContent((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view307<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(LabeledContent((node.string(0) ?? ""), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view308(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(LabeledContent((node.string(0) ?? ""), value: (node.string(1) ?? "")))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view308<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(LabeledContent((node.string(0) ?? ""), value: (node.string(1) ?? "")))
 }
 
-@MainActor @inline(never)
-private func view311(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(LabeledContent(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, label: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view311<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(LabeledContent(content: { SlotChildren(nodes: node.views(0), tokens: tokens) }, label: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func view312(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(LazyHGrid(rows: (node.values(0, tokens, valueArgument_GridItem).map(safeGridItems) ?? []), alignment: (valueArgument_VerticalAlignment(node.argumentValue(1), tokens) ?? .center), spacing: node.cgFloat(2), pinnedViews: (valueArgument_PinnedScrollableViews(node.argumentValue(3), tokens) ?? .init()), content: { ChildViews(nodes: node.views(4), tokens: tokens) }))
+    AnyView(LazyHGrid(rows: (node.values(0, tokens, valueArgument_GridItem).map(safeGridItems) ?? []), alignment: (valueArgument_VerticalAlignment(node.argumentValue(1), tokens) ?? .center), spacing: node.cgFloat(2), pinnedViews: (valueArgument_PinnedScrollableViews(node.argumentValue(3), tokens) ?? .init()), content: { SlotChildren(nodes: node.views(4), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view313(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(LazyHStack(alignment: (valueArgument_VerticalAlignment(node.argumentValue(0), tokens) ?? .center), spacing: node.cgFloat(1), pinnedViews: (valueArgument_PinnedScrollableViews(node.argumentValue(2), tokens) ?? .init()), content: { ChildViews(nodes: node.views(3), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view313<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(LazyHStack(alignment: (valueArgument_VerticalAlignment(node.argumentValue(0), tokens) ?? .center), spacing: node.cgFloat(1), pinnedViews: (valueArgument_PinnedScrollableViews(node.argumentValue(2), tokens) ?? .init()), content: { SlotChildren(nodes: node.views(3), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
 private func view314(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(LazyVGrid(columns: (node.values(0, tokens, valueArgument_GridItem).map(safeGridItems) ?? []), alignment: (valueArgument_HorizontalAlignment(node.argumentValue(1), tokens) ?? .center), spacing: node.cgFloat(2), pinnedViews: (valueArgument_PinnedScrollableViews(node.argumentValue(3), tokens) ?? .init()), content: { ChildViews(nodes: node.views(4), tokens: tokens) }))
+    AnyView(LazyVGrid(columns: (node.values(0, tokens, valueArgument_GridItem).map(safeGridItems) ?? []), alignment: (valueArgument_HorizontalAlignment(node.argumentValue(1), tokens) ?? .center), spacing: node.cgFloat(2), pinnedViews: (valueArgument_PinnedScrollableViews(node.argumentValue(3), tokens) ?? .init()), content: { SlotChildren(nodes: node.views(4), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view315(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(LazyVStack(alignment: (valueArgument_HorizontalAlignment(node.argumentValue(0), tokens) ?? .center), spacing: node.cgFloat(1), pinnedViews: (valueArgument_PinnedScrollableViews(node.argumentValue(2), tokens) ?? .init()), content: { ChildViews(nodes: node.views(3), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view315<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(LazyVStack(alignment: (valueArgument_HorizontalAlignment(node.argumentValue(0), tokens) ?? .center), spacing: node.cgFloat(1), pinnedViews: (valueArgument_PinnedScrollableViews(node.argumentValue(2), tokens) ?? .init()), content: { SlotChildren(nodes: node.views(3), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
@@ -5489,14 +5960,14 @@ private func chart317(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
     }
 }
 
-@MainActor @inline(never)
-private func view318(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(LinearGradient(colors: (node.values(0, tokens, valueArgument_Color) ?? []), startPoint: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens)), endPoint: (valueArgument_UnitPoint(node.argumentValue(2), tokens) ?? value_UnitPoint(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view318<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(LinearGradient(colors: (node.values(0, tokens, valueArgument_Color) ?? []), startPoint: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens)), endPoint: (valueArgument_UnitPoint(node.argumentValue(2), tokens) ?? value_UnitPoint(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view319(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(LinearGradient(gradient: (valueArgument_Gradient(node.argumentValue(0), tokens) ?? Gradient(colors: [])), startPoint: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens)), endPoint: (valueArgument_UnitPoint(node.argumentValue(2), tokens) ?? value_UnitPoint(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view319<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(LinearGradient(gradient: (valueArgument_Gradient(node.argumentValue(0), tokens) ?? Gradient(colors: [])), startPoint: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens)), endPoint: (valueArgument_UnitPoint(node.argumentValue(2), tokens) ?? value_UnitPoint(0, tokens))))
 }
 
 @MainActor @inline(never)
@@ -5509,9 +5980,9 @@ private func value322(_ node: ViewNode, _ tokens: RenderContext) -> LinearGradie
     LinearGradient.linearGradient(colors: (node.values(0, tokens, valueArgument_Color) ?? []), startPoint: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens)), endPoint: (valueArgument_UnitPoint(node.argumentValue(2), tokens) ?? value_UnitPoint(0, tokens)))
 }
 
-@MainActor @inline(never)
-private func view353(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(List(content: { ChildViews(nodes: node.views(0), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view353<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(List(content: { SlotChildren(nodes: node.views(0), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
@@ -5539,58 +6010,58 @@ private func value360(_ node: ViewNode, _ tokens: RenderContext) -> MarkDimensio
     MarkDimension.ratio((node.cgFloat(0) ?? 0))
 }
 
-@MainActor @inline(never)
-private func view361(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Menu(content: { ChildViews(nodes: node.views(1), tokens: tokens) }, label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view361<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Menu(content: { SlotChildren(nodes: node.views(1), tokens: tokens) }, label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
 }
 
-@MainActor @inline(never)
-private func view365(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Menu(content: { ChildViews(nodes: node.views(2), tokens: tokens) }, label: { Label(title: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }, icon: { Image(systemName: (node.string(1) ?? "")) }) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view365<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Menu(content: { SlotChildren(nodes: node.views(2), tokens: tokens) }, label: { Label(title: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }, icon: { Image(systemName: (node.string(1) ?? "")) }) }))
 }
 
-@MainActor @inline(never)
-private func view367(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Menu((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view367<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Menu((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view371(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Menu((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), systemImage: (node.string(1) ?? ""), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view371<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Menu((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), systemImage: (node.string(1) ?? ""), content: { SlotChildren(nodes: node.views(2), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view373(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Menu((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view373<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Menu((node.string(0) ?? ""), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view376(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Menu((node.string(0) ?? ""), systemImage: (node.string(1) ?? ""), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view376<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Menu((node.string(0) ?? ""), systemImage: (node.string(1) ?? ""), content: { SlotChildren(nodes: node.views(2), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view378(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Menu(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, label: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view378<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Menu(content: { SlotChildren(nodes: node.views(0), tokens: tokens) }, label: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
 #if os(macOS)
-@MainActor @inline(never)
-private func view380(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(MenuButton(label: isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view380<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(MenuButton(label: isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 #endif
 
 #if os(macOS)
-@MainActor @inline(never)
-private func view381(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(MenuButton((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view381<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(MenuButton((node.string(0) ?? ""), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 #endif
 
-@MainActor @inline(never)
-private func view383(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Path())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view383<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Path())
 }
 
 @MainActor @inline(never)
@@ -5644,69 +6115,69 @@ private func chart392(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
     }
 }
 
-@MainActor @inline(never)
-private func view393(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ProgressView())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view393<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ProgressView())
 }
 
-@MainActor @inline(never)
-private func view394(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ProgressView(label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view394<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ProgressView(label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
 }
 
-@MainActor @inline(never)
-private func view395(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ProgressView(value: node.double(1), total: (node.double(2) ?? 1.0), label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view395<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ProgressView(value: node.double(1), total: (node.double(2) ?? 1.0), label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
 }
 
-@MainActor @inline(never)
-private func view396(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ProgressView((node.resource(0) ?? LocalizedStringResource(stringLiteral: ""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view396<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ProgressView((node.resource(0) ?? LocalizedStringResource(stringLiteral: ""))))
 }
 
-@MainActor @inline(never)
-private func view397(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ProgressView((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), value: node.double(1), total: (node.double(2) ?? 1.0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view397<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ProgressView((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), value: node.double(1), total: (node.double(2) ?? 1.0)))
 }
 
-@MainActor @inline(never)
-private func view398(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ProgressView((node.string(0) ?? "")))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view398<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ProgressView((node.string(0) ?? "")))
 }
 
-@MainActor @inline(never)
-private func view399(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ProgressView((node.string(0) ?? ""), value: node.double(1), total: (node.double(2) ?? 1.0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view399<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ProgressView((node.string(0) ?? ""), value: node.double(1), total: (node.double(2) ?? 1.0)))
 }
 
-@MainActor @inline(never)
-private func view401(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ProgressView(label: { ChildViews(nodes: node.views(0), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view401<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ProgressView(label: { SlotChildren(nodes: node.views(0), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view405(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ProgressView(value: node.double(0), total: (node.double(1) ?? 1.0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view405<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ProgressView(value: node.double(0), total: (node.double(1) ?? 1.0)))
 }
 
-@MainActor @inline(never)
-private func view406(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ProgressView(value: node.double(0), total: (node.double(1) ?? 1.0), label: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view406<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ProgressView(value: node.double(0), total: (node.double(1) ?? 1.0), label: { SlotChildren(nodes: node.views(2), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view407(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ProgressView(value: node.double(0), total: (node.double(1) ?? 1.0), label: { ChildViews(nodes: node.views(2), tokens: tokens) }, currentValueLabel: { ChildViews(nodes: node.views(3), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view407<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ProgressView(value: node.double(0), total: (node.double(1) ?? 1.0), label: { SlotChildren(nodes: node.views(2), tokens: tokens) }, currentValueLabel: { SlotChildren(nodes: node.views(3), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view408(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(RadialGradient(colors: (node.values(0, tokens, valueArgument_Color) ?? []), center: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens)), startRadius: (node.cgFloat(2) ?? 0), endRadius: (node.cgFloat(3) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view408<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(RadialGradient(colors: (node.values(0, tokens, valueArgument_Color) ?? []), center: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens)), startRadius: (node.cgFloat(2) ?? 0), endRadius: (node.cgFloat(3) ?? 0)))
 }
 
-@MainActor @inline(never)
-private func view409(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(RadialGradient(gradient: (valueArgument_Gradient(node.argumentValue(0), tokens) ?? Gradient(colors: [])), center: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens)), startRadius: (node.cgFloat(2) ?? 0), endRadius: (node.cgFloat(3) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view409<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(RadialGradient(gradient: (valueArgument_Gradient(node.argumentValue(0), tokens) ?? Gradient(colors: [])), center: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens)), startRadius: (node.cgFloat(2) ?? 0), endRadius: (node.cgFloat(3) ?? 0)))
 }
 
 @MainActor @inline(never)
@@ -5719,14 +6190,14 @@ private func value412(_ node: ViewNode, _ tokens: RenderContext) -> RadialGradie
     RadialGradient.radialGradient(colors: (node.values(0, tokens, valueArgument_Color) ?? []), center: (valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens)), startRadius: (node.cgFloat(2) ?? 0), endRadius: (node.cgFloat(3) ?? 0))
 }
 
-@MainActor @inline(never)
-private func view414(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Rectangle())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view414<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Rectangle())
 }
 
-@MainActor @inline(never)
-private func view415(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Rectangle.rect)
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view415<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Rectangle.rect)
 }
 
 @MainActor @inline(never)
@@ -5871,14 +6342,14 @@ private func chart425(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
     }
 }
 
-@MainActor @inline(never)
-private func view426(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(RoundedRectangle(cornerRadius: (node.cgFloat(0) ?? 0), style: (valueArgument_RoundedCornerStyle(node.argumentValue(1), tokens) ?? .continuous)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view426<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(RoundedRectangle(cornerRadius: (node.cgFloat(0) ?? 0), style: (valueArgument_RoundedCornerStyle(node.argumentValue(1), tokens) ?? .continuous)))
 }
 
-@MainActor @inline(never)
-private func view428(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(RoundedRectangle.rect(cornerRadius: (node.cgFloat(0) ?? 0), style: (valueArgument_RoundedCornerStyle(node.argumentValue(1), tokens) ?? .continuous)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view428<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(RoundedRectangle.rect(cornerRadius: (node.cgFloat(0) ?? 0), style: (valueArgument_RoundedCornerStyle(node.argumentValue(1), tokens) ?? .continuous)))
 }
 
 @MainActor @inline(never)
@@ -5974,66 +6445,66 @@ private func chart436(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
     }
 }
 
-@MainActor @inline(never)
-private func view437(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    guard node.views(1).count == 1 else { return AnyView(ScrollView((valueArgument_Axis_Set(node.argumentValue(0), tokens) ?? .vertical), content: { ChildViews(nodes: node.views(1), tokens: tokens) })) }
-    return AnyView(ScrollView((valueArgument_Axis_Set(node.argumentValue(0), tokens) ?? .vertical), content: { NodeView(node: node.views(1)[0], tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view437<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    guard node.views(1).count == 1 else { return sink.take(ScrollView((valueArgument_Axis_Set(node.argumentValue(0), tokens) ?? .vertical), content: { SlotChildren(nodes: node.views(1), tokens: tokens) })) }
+    return sink.take(ScrollView((valueArgument_Axis_Set(node.argumentValue(0), tokens) ?? .vertical), content: { NodeView(node: node.views(1)[0], tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view438(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    guard node.views(2).count == 1 else { return AnyView(ScrollView((valueArgument_Axis_Set(node.argumentValue(0), tokens) ?? .vertical), showsIndicators: (node.bool(1) ?? true), content: { ChildViews(nodes: node.views(2), tokens: tokens) })) }
-    return AnyView(ScrollView((valueArgument_Axis_Set(node.argumentValue(0), tokens) ?? .vertical), showsIndicators: (node.bool(1) ?? true), content: { NodeView(node: node.views(2)[0], tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view438<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    guard node.views(2).count == 1 else { return sink.take(ScrollView((valueArgument_Axis_Set(node.argumentValue(0), tokens) ?? .vertical), showsIndicators: (node.bool(1) ?? true), content: { SlotChildren(nodes: node.views(2), tokens: tokens) })) }
+    return sink.take(ScrollView((valueArgument_Axis_Set(node.argumentValue(0), tokens) ?? .vertical), showsIndicators: (node.bool(1) ?? true), content: { NodeView(node: node.views(2)[0], tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view439(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Section(content: { ChildViews(nodes: node.views(1), tokens: tokens) }, header: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view439<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Section(content: { SlotChildren(nodes: node.views(1), tokens: tokens) }, header: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
 }
 
-@MainActor @inline(never)
-private func view441(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Section((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view441<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Section((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view443(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Section((node.string(0) ?? ""), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view443<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Section((node.string(0) ?? ""), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view445(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Section(content: { ChildViews(nodes: node.views(0), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view445<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Section(content: { SlotChildren(nodes: node.views(0), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view446(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Section(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, footer: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view446<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Section(content: { SlotChildren(nodes: node.views(0), tokens: tokens) }, footer: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view447(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Section(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, header: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view447<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Section(content: { SlotChildren(nodes: node.views(0), tokens: tokens) }, header: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view448(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Section(content: { ChildViews(nodes: node.views(0), tokens: tokens) }, header: { ChildViews(nodes: node.views(1), tokens: tokens) }, footer: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view448<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Section(content: { SlotChildren(nodes: node.views(0), tokens: tokens) }, header: { SlotChildren(nodes: node.views(1), tokens: tokens) }, footer: { SlotChildren(nodes: node.views(2), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view449(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Section(footer: renderView(node.view(0), tokens), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view449<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Section(footer: renderView(node.view(0), tokens), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view450(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Section(header: renderView(node.view(0), tokens), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view450<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Section(header: renderView(node.view(0), tokens), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view451(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Section(header: renderView(node.view(0), tokens), footer: renderView(node.view(1), tokens), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view451<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Section(header: renderView(node.view(0), tokens), footer: renderView(node.view(1), tokens), content: { SlotChildren(nodes: node.views(2), tokens: tokens) }))
 }
 
 @MainActor @inline(never)
@@ -6045,389 +6516,389 @@ private func chart453(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartCont
     }
 }
 
-@MainActor @inline(never)
-private func view454(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view454<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     let shape = node.view(0)
     switch shape.api {
-    case 39: return AnyView(shape39(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 85: return AnyView(shape85(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 86: return AnyView(shape86(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 87: return AnyView(shape87(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 88: return AnyView(shape88(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 133: return AnyView(shape133(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 134: return AnyView(shape134(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 148: return AnyView(shape148(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 149: return AnyView(shape149(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 150: return AnyView(shape150(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 151: return AnyView(shape151(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 152: return AnyView(shape152(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 153: return AnyView(shape153(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 154: return AnyView(shape154(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 155: return AnyView(shape155(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 156: return AnyView(shape156(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 157: return AnyView(shape157(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 158: return AnyView(shape158(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 159: return AnyView(shape159(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 160: return AnyView(shape160(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 161: return AnyView(shape161(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 162: return AnyView(shape162(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 163: return AnyView(shape163(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 164: return AnyView(shape164(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 165: return AnyView(shape165(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 166: return AnyView(shape166(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 188: return AnyView(shape188(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 202: return AnyView(shape202(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 203: return AnyView(shape203(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 383: return AnyView(shape383(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 414: return AnyView(shape414(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 415: return AnyView(shape415(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 426: return AnyView(shape426(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 428: return AnyView(shape428(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 591: if #available(macOS 27.0, iOS 27.0, *) { return AnyView(shape591(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)))) } else { return AnyView(EmptyView()) }
-    case 614: return AnyView(shape614(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case 616: return AnyView(shape616(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case -60: return AnyView(enginePath(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case -61: return AnyView(engineTransformedShape(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    case -64: return AnyView(engineCustomShape(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
-    default: return AnyView(EmptyView())
+    case 39: return sink.take(shape39(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 85: return sink.take(shape85(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 86: return sink.take(shape86(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 87: return sink.take(shape87(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 88: return sink.take(shape88(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 133: return sink.take(shape133(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 134: return sink.take(shape134(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 148: return sink.take(shape148(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 149: return sink.take(shape149(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 150: return sink.take(shape150(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 151: return sink.take(shape151(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 152: return sink.take(shape152(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 153: return sink.take(shape153(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 154: return sink.take(shape154(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 155: return sink.take(shape155(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 156: return sink.take(shape156(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 157: return sink.take(shape157(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 158: return sink.take(shape158(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 159: return sink.take(shape159(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 160: return sink.take(shape160(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 161: return sink.take(shape161(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 162: return sink.take(shape162(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 163: return sink.take(shape163(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 164: return sink.take(shape164(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 165: return sink.take(shape165(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 166: return sink.take(shape166(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 188: return sink.take(shape188(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 202: return sink.take(shape202(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 203: return sink.take(shape203(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 383: return sink.take(shape383(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 414: return sink.take(shape414(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 415: return sink.take(shape415(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 426: return sink.take(shape426(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 428: return sink.take(shape428(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 591: if #available(macOS 27.0, iOS 27.0, *) { return sink.take(shape591(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)))) } else { return sink.take(EmptyView()) }
+    case 614: return sink.take(shape614(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case 616: return sink.take(shape616(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case -60: return sink.take(enginePath(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case -61: return sink.take(engineTransformedShape(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    case -64: return sink.take(engineCustomShape(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+    default: return sink.take(EmptyView())
     }
 }
 
-@MainActor @inline(never)
-private func view455(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view455<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     let shape = node.view(0)
     switch shape.api {
-    case 39: return AnyView(shape39(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 85: return AnyView(shape85(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 86: return AnyView(shape86(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 87: return AnyView(shape87(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 88: return AnyView(shape88(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 133: return AnyView(shape133(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 134: return AnyView(shape134(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 148: return AnyView(shape148(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 149: return AnyView(shape149(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 150: return AnyView(shape150(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 151: return AnyView(shape151(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 152: return AnyView(shape152(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 153: return AnyView(shape153(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 154: return AnyView(shape154(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 155: return AnyView(shape155(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 156: return AnyView(shape156(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 157: return AnyView(shape157(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 158: return AnyView(shape158(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 159: return AnyView(shape159(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 160: return AnyView(shape160(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 161: return AnyView(shape161(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 162: return AnyView(shape162(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 163: return AnyView(shape163(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 164: return AnyView(shape164(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 165: return AnyView(shape165(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 166: return AnyView(shape166(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 188: return AnyView(shape188(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 202: return AnyView(shape202(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 203: return AnyView(shape203(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 383: return AnyView(shape383(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 414: return AnyView(shape414(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 415: return AnyView(shape415(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 426: return AnyView(shape426(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 428: return AnyView(shape428(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 591: if #available(macOS 27.0, iOS 27.0, *) { return AnyView(shape591(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)))) } else { return AnyView(EmptyView()) }
-    case 614: return AnyView(shape614(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case 616: return AnyView(shape616(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case -60: return AnyView(enginePath(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case -61: return AnyView(engineTransformedShape(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    case -64: return AnyView(engineCustomShape(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
-    default: return AnyView(EmptyView())
+    case 39: return sink.take(shape39(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 85: return sink.take(shape85(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 86: return sink.take(shape86(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 87: return sink.take(shape87(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 88: return sink.take(shape88(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 133: return sink.take(shape133(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 134: return sink.take(shape134(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 148: return sink.take(shape148(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 149: return sink.take(shape149(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 150: return sink.take(shape150(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 151: return sink.take(shape151(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 152: return sink.take(shape152(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 153: return sink.take(shape153(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 154: return sink.take(shape154(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 155: return sink.take(shape155(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 156: return sink.take(shape156(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 157: return sink.take(shape157(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 158: return sink.take(shape158(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 159: return sink.take(shape159(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 160: return sink.take(shape160(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 161: return sink.take(shape161(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 162: return sink.take(shape162(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 163: return sink.take(shape163(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 164: return sink.take(shape164(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 165: return sink.take(shape165(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 166: return sink.take(shape166(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 188: return sink.take(shape188(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 202: return sink.take(shape202(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 203: return sink.take(shape203(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 383: return sink.take(shape383(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 414: return sink.take(shape414(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 415: return sink.take(shape415(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 426: return sink.take(shape426(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 428: return sink.take(shape428(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 591: if #available(macOS 27.0, iOS 27.0, *) { return sink.take(shape591(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground)))) } else { return sink.take(EmptyView()) }
+    case 614: return sink.take(shape614(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case 616: return sink.take(shape616(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case -60: return sink.take(enginePath(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case -61: return sink.take(engineTransformedShape(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    case -64: return sink.take(engineCustomShape(shape, tokens).fill((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? AnyShapeStyle(.foreground))))
+    default: return sink.take(EmptyView())
     }
 }
 
-@MainActor @inline(never)
-private func view456(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view456<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     let shape = node.view(0)
     switch shape.api {
-    case 39: return AnyView(shape39(shape, tokens).fill())
-    case 85: return AnyView(shape85(shape, tokens).fill())
-    case 86: return AnyView(shape86(shape, tokens).fill())
-    case 87: return AnyView(shape87(shape, tokens).fill())
-    case 88: return AnyView(shape88(shape, tokens).fill())
-    case 133: return AnyView(shape133(shape, tokens).fill())
-    case 134: return AnyView(shape134(shape, tokens).fill())
-    case 148: return AnyView(shape148(shape, tokens).fill())
-    case 149: return AnyView(shape149(shape, tokens).fill())
-    case 150: return AnyView(shape150(shape, tokens).fill())
-    case 151: return AnyView(shape151(shape, tokens).fill())
-    case 152: return AnyView(shape152(shape, tokens).fill())
-    case 153: return AnyView(shape153(shape, tokens).fill())
-    case 154: return AnyView(shape154(shape, tokens).fill())
-    case 155: return AnyView(shape155(shape, tokens).fill())
-    case 156: return AnyView(shape156(shape, tokens).fill())
-    case 157: return AnyView(shape157(shape, tokens).fill())
-    case 158: return AnyView(shape158(shape, tokens).fill())
-    case 159: return AnyView(shape159(shape, tokens).fill())
-    case 160: return AnyView(shape160(shape, tokens).fill())
-    case 161: return AnyView(shape161(shape, tokens).fill())
-    case 162: return AnyView(shape162(shape, tokens).fill())
-    case 163: return AnyView(shape163(shape, tokens).fill())
-    case 164: return AnyView(shape164(shape, tokens).fill())
-    case 165: return AnyView(shape165(shape, tokens).fill())
-    case 166: return AnyView(shape166(shape, tokens).fill())
-    case 188: return AnyView(shape188(shape, tokens).fill())
-    case 202: return AnyView(shape202(shape, tokens).fill())
-    case 203: return AnyView(shape203(shape, tokens).fill())
-    case 383: return AnyView(shape383(shape, tokens).fill())
-    case 414: return AnyView(shape414(shape, tokens).fill())
-    case 415: return AnyView(shape415(shape, tokens).fill())
-    case 426: return AnyView(shape426(shape, tokens).fill())
-    case 428: return AnyView(shape428(shape, tokens).fill())
-    case 591: if #available(macOS 27.0, iOS 27.0, *) { return AnyView(shape591(shape, tokens).fill()) } else { return AnyView(EmptyView()) }
-    case 614: return AnyView(shape614(shape, tokens).fill())
-    case 616: return AnyView(shape616(shape, tokens).fill())
-    case -60: return AnyView(enginePath(shape, tokens).fill())
-    case -61: return AnyView(engineTransformedShape(shape, tokens).fill())
-    case -64: return AnyView(engineCustomShape(shape, tokens).fill())
-    default: return AnyView(EmptyView())
+    case 39: return sink.take(shape39(shape, tokens).fill())
+    case 85: return sink.take(shape85(shape, tokens).fill())
+    case 86: return sink.take(shape86(shape, tokens).fill())
+    case 87: return sink.take(shape87(shape, tokens).fill())
+    case 88: return sink.take(shape88(shape, tokens).fill())
+    case 133: return sink.take(shape133(shape, tokens).fill())
+    case 134: return sink.take(shape134(shape, tokens).fill())
+    case 148: return sink.take(shape148(shape, tokens).fill())
+    case 149: return sink.take(shape149(shape, tokens).fill())
+    case 150: return sink.take(shape150(shape, tokens).fill())
+    case 151: return sink.take(shape151(shape, tokens).fill())
+    case 152: return sink.take(shape152(shape, tokens).fill())
+    case 153: return sink.take(shape153(shape, tokens).fill())
+    case 154: return sink.take(shape154(shape, tokens).fill())
+    case 155: return sink.take(shape155(shape, tokens).fill())
+    case 156: return sink.take(shape156(shape, tokens).fill())
+    case 157: return sink.take(shape157(shape, tokens).fill())
+    case 158: return sink.take(shape158(shape, tokens).fill())
+    case 159: return sink.take(shape159(shape, tokens).fill())
+    case 160: return sink.take(shape160(shape, tokens).fill())
+    case 161: return sink.take(shape161(shape, tokens).fill())
+    case 162: return sink.take(shape162(shape, tokens).fill())
+    case 163: return sink.take(shape163(shape, tokens).fill())
+    case 164: return sink.take(shape164(shape, tokens).fill())
+    case 165: return sink.take(shape165(shape, tokens).fill())
+    case 166: return sink.take(shape166(shape, tokens).fill())
+    case 188: return sink.take(shape188(shape, tokens).fill())
+    case 202: return sink.take(shape202(shape, tokens).fill())
+    case 203: return sink.take(shape203(shape, tokens).fill())
+    case 383: return sink.take(shape383(shape, tokens).fill())
+    case 414: return sink.take(shape414(shape, tokens).fill())
+    case 415: return sink.take(shape415(shape, tokens).fill())
+    case 426: return sink.take(shape426(shape, tokens).fill())
+    case 428: return sink.take(shape428(shape, tokens).fill())
+    case 591: if #available(macOS 27.0, iOS 27.0, *) { return sink.take(shape591(shape, tokens).fill()) } else { return sink.take(EmptyView()) }
+    case 614: return sink.take(shape614(shape, tokens).fill())
+    case 616: return sink.take(shape616(shape, tokens).fill())
+    case -60: return sink.take(enginePath(shape, tokens).fill())
+    case -61: return sink.take(engineTransformedShape(shape, tokens).fill())
+    case -64: return sink.take(engineCustomShape(shape, tokens).fill())
+    default: return sink.take(EmptyView())
     }
 }
 
-@MainActor @inline(never)
-private func view457(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view457<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     let shape = node.view(0)
     switch shape.api {
-    case 39: return AnyView(shape39(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 85: return AnyView(shape85(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 86: return AnyView(shape86(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 87: return AnyView(shape87(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 88: return AnyView(shape88(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 133: return AnyView(shape133(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 134: return AnyView(shape134(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 148: return AnyView(shape148(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 149: return AnyView(shape149(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 150: return AnyView(shape150(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 151: return AnyView(shape151(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 152: return AnyView(shape152(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 153: return AnyView(shape153(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 154: return AnyView(shape154(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 155: return AnyView(shape155(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 156: return AnyView(shape156(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 157: return AnyView(shape157(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 158: return AnyView(shape158(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 159: return AnyView(shape159(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 160: return AnyView(shape160(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 161: return AnyView(shape161(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 162: return AnyView(shape162(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 163: return AnyView(shape163(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 164: return AnyView(shape164(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 165: return AnyView(shape165(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 166: return AnyView(shape166(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 188: return AnyView(shape188(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 202: return AnyView(shape202(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 203: return AnyView(shape203(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 383: return AnyView(shape383(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 414: return AnyView(shape414(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 415: return AnyView(shape415(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 426: return AnyView(shape426(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 428: return AnyView(shape428(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 591: if #available(macOS 27.0, iOS 27.0, *) { return AnyView(shape591(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1))) } else { return AnyView(EmptyView()) }
-    case 614: return AnyView(shape614(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case 616: return AnyView(shape616(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case -60: return AnyView(enginePath(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case -61: return AnyView(engineTransformedShape(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    case -64: return AnyView(engineCustomShape(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
-    default: return AnyView(EmptyView())
+    case 39: return sink.take(shape39(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 85: return sink.take(shape85(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 86: return sink.take(shape86(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 87: return sink.take(shape87(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 88: return sink.take(shape88(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 133: return sink.take(shape133(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 134: return sink.take(shape134(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 148: return sink.take(shape148(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 149: return sink.take(shape149(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 150: return sink.take(shape150(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 151: return sink.take(shape151(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 152: return sink.take(shape152(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 153: return sink.take(shape153(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 154: return sink.take(shape154(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 155: return sink.take(shape155(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 156: return sink.take(shape156(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 157: return sink.take(shape157(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 158: return sink.take(shape158(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 159: return sink.take(shape159(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 160: return sink.take(shape160(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 161: return sink.take(shape161(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 162: return sink.take(shape162(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 163: return sink.take(shape163(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 164: return sink.take(shape164(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 165: return sink.take(shape165(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 166: return sink.take(shape166(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 188: return sink.take(shape188(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 202: return sink.take(shape202(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 203: return sink.take(shape203(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 383: return sink.take(shape383(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 414: return sink.take(shape414(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 415: return sink.take(shape415(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 426: return sink.take(shape426(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 428: return sink.take(shape428(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 591: if #available(macOS 27.0, iOS 27.0, *) { return sink.take(shape591(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1))) } else { return sink.take(EmptyView()) }
+    case 614: return sink.take(shape614(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case 616: return sink.take(shape616(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case -60: return sink.take(enginePath(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case -61: return sink.take(engineTransformedShape(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    case -64: return sink.take(engineCustomShape(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1)))
+    default: return sink.take(EmptyView())
     }
 }
 
-@MainActor @inline(never)
-private func view458(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view458<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     let shape = node.view(0)
     switch shape.api {
-    case 39: return AnyView(shape39(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 85: return AnyView(shape85(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 86: return AnyView(shape86(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 87: return AnyView(shape87(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 88: return AnyView(shape88(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 133: return AnyView(shape133(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 134: return AnyView(shape134(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 148: return AnyView(shape148(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 149: return AnyView(shape149(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 150: return AnyView(shape150(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 151: return AnyView(shape151(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 152: return AnyView(shape152(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 153: return AnyView(shape153(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 154: return AnyView(shape154(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 155: return AnyView(shape155(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 156: return AnyView(shape156(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 157: return AnyView(shape157(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 158: return AnyView(shape158(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 159: return AnyView(shape159(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 160: return AnyView(shape160(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 161: return AnyView(shape161(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 162: return AnyView(shape162(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 163: return AnyView(shape163(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 164: return AnyView(shape164(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 165: return AnyView(shape165(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 166: return AnyView(shape166(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 188: return AnyView(shape188(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 202: return AnyView(shape202(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 203: return AnyView(shape203(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 383: return AnyView(shape383(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 414: return AnyView(shape414(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 415: return AnyView(shape415(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 426: return AnyView(shape426(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 428: return AnyView(shape428(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 591: if #available(macOS 27.0, iOS 27.0, *) { return AnyView(shape591(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true))) } else { return AnyView(EmptyView()) }
-    case 614: return AnyView(shape614(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case 616: return AnyView(shape616(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case -60: return AnyView(enginePath(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case -61: return AnyView(engineTransformedShape(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    case -64: return AnyView(engineCustomShape(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
-    default: return AnyView(EmptyView())
+    case 39: return sink.take(shape39(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 85: return sink.take(shape85(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 86: return sink.take(shape86(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 87: return sink.take(shape87(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 88: return sink.take(shape88(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 133: return sink.take(shape133(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 134: return sink.take(shape134(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 148: return sink.take(shape148(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 149: return sink.take(shape149(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 150: return sink.take(shape150(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 151: return sink.take(shape151(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 152: return sink.take(shape152(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 153: return sink.take(shape153(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 154: return sink.take(shape154(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 155: return sink.take(shape155(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 156: return sink.take(shape156(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 157: return sink.take(shape157(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 158: return sink.take(shape158(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 159: return sink.take(shape159(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 160: return sink.take(shape160(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 161: return sink.take(shape161(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 162: return sink.take(shape162(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 163: return sink.take(shape163(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 164: return sink.take(shape164(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 165: return sink.take(shape165(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 166: return sink.take(shape166(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 188: return sink.take(shape188(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 202: return sink.take(shape202(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 203: return sink.take(shape203(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 383: return sink.take(shape383(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 414: return sink.take(shape414(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 415: return sink.take(shape415(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 426: return sink.take(shape426(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 428: return sink.take(shape428(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 591: if #available(macOS 27.0, iOS 27.0, *) { return sink.take(shape591(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true))) } else { return sink.take(EmptyView()) }
+    case 614: return sink.take(shape614(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case 616: return sink.take(shape616(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case -60: return sink.take(enginePath(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case -61: return sink.take(engineTransformedShape(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    case -64: return sink.take(engineCustomShape(shape, tokens).stroke((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), lineWidth: (node.cgFloat(2) ?? 1), antialiased: (node.bool(3) ?? true)))
+    default: return sink.take(EmptyView())
     }
 }
 
-@MainActor @inline(never)
-private func view461(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: safeSliderRange((node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1)), step: safeSliderStep((node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1)), label: { ChildViews(nodes: node.views(3), tokens: tokens) }, minimumValueLabel: { ChildViews(nodes: node.views(4), tokens: tokens) }, maximumValueLabel: { ChildViews(nodes: node.views(5), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view461<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: safeSliderRange((node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1)), step: safeSliderStep((node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1)), label: { SlotChildren(nodes: node.views(3), tokens: tokens) }, minimumValueLabel: { SlotChildren(nodes: node.views(4), tokens: tokens) }, maximumValueLabel: { SlotChildren(nodes: node.views(5), tokens: tokens) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view462(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: safeSliderRange((node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1)), step: safeSliderStep((node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1)), label: { ChildViews(nodes: node.views(3), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view462<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: safeSliderRange((node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1)), step: safeSliderStep((node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1)), label: { SlotChildren(nodes: node.views(3), tokens: tokens) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view463(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: safeSliderRange((node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1)), step: safeSliderStep((node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view463<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: safeSliderRange((node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1)), step: safeSliderStep((node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1))), node, sink)
 }
 
-@MainActor @inline(never)
-private func view464(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: safeSliderRange((node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1)), step: safeSliderStep((node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1)), label: { ChildViews(nodes: node.views(4), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view464<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: safeSliderRange((node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1)), step: safeSliderStep((node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1)), label: { SlotChildren(nodes: node.views(4), tokens: tokens) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view466(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0...1), label: { ChildViews(nodes: node.views(2), tokens: tokens) }, minimumValueLabel: { ChildViews(nodes: node.views(3), tokens: tokens) }, maximumValueLabel: { ChildViews(nodes: node.views(4), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view466<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0...1), label: { SlotChildren(nodes: node.views(2), tokens: tokens) }, minimumValueLabel: { SlotChildren(nodes: node.views(3), tokens: tokens) }, maximumValueLabel: { SlotChildren(nodes: node.views(4), tokens: tokens) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view467(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0...1), label: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view467<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0...1), label: { SlotChildren(nodes: node.views(2), tokens: tokens) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view468(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0...1)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view468<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0...1)), node, sink)
 }
 
-@MainActor @inline(never)
-private func view469(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0...1), label: { ChildViews(nodes: node.views(3), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view469<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0...1), label: { SlotChildren(nodes: node.views(3), tokens: tokens) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view471(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Spacer(minLength: node.cgFloat(0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view471<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Spacer(minLength: node.cgFloat(0)))
 }
 
-@MainActor @inline(never)
-private func view473(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper(value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), in: (node.doubleRange(2) ?? 0.0...1.0), step: (node.double(3) ?? 1), label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view473<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper(value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), in: (node.doubleRange(2) ?? 0.0...1.0), step: (node.double(3) ?? 1), label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view474(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper(value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), step: (node.double(2) ?? 1), label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view474<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper(value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), step: (node.double(2) ?? 1), label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view475(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper(value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), in: (node.intRange(2) ?? 0...1), step: (node.int(3) ?? 1), label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view475<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper(value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), in: (node.intRange(2) ?? 0...1), step: (node.int(3) ?? 1), label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view476(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper(value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), step: (node.int(2) ?? 1), label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view476<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper(value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), step: (node.int(2) ?? 1), label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view480(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), in: (node.doubleRange(2) ?? 0.0...1.0), step: (node.double(3) ?? 1)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view480<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), in: (node.doubleRange(2) ?? 0.0...1.0), step: (node.double(3) ?? 1)), node, sink)
 }
 
-@MainActor @inline(never)
-private func view481(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), step: (node.double(2) ?? 1)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view481<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), step: (node.double(2) ?? 1)), node, sink)
 }
 
-@MainActor @inline(never)
-private func view482(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), in: (node.intRange(2) ?? 0...1), step: (node.int(3) ?? 1)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view482<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), in: (node.intRange(2) ?? 0...1), step: (node.int(3) ?? 1)), node, sink)
 }
 
-@MainActor @inline(never)
-private func view483(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), step: (node.int(2) ?? 1)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view483<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), step: (node.int(2) ?? 1)), node, sink)
 }
 
-@MainActor @inline(never)
-private func view487(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper((node.string(0) ?? ""), value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), in: (node.doubleRange(2) ?? 0.0...1.0), step: (node.double(3) ?? 1)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view487<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper((node.string(0) ?? ""), value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), in: (node.doubleRange(2) ?? 0.0...1.0), step: (node.double(3) ?? 1)), node, sink)
 }
 
-@MainActor @inline(never)
-private func view488(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper((node.string(0) ?? ""), value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), step: (node.double(2) ?? 1)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view488<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper((node.string(0) ?? ""), value: (tokens.doubleBinding(node, 1) ?? Binding.constant(0.0)), step: (node.double(2) ?? 1)), node, sink)
 }
 
-@MainActor @inline(never)
-private func view489(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper((node.string(0) ?? ""), value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), in: (node.intRange(2) ?? 0...1), step: (node.int(3) ?? 1)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view489<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper((node.string(0) ?? ""), value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), in: (node.intRange(2) ?? 0...1), step: (node.int(3) ?? 1)), node, sink)
 }
 
-@MainActor @inline(never)
-private func view490(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper((node.string(0) ?? ""), value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), step: (node.int(2) ?? 1)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view490<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper((node.string(0) ?? ""), value: (tokens.intBinding(node, 1) ?? Binding.constant(0)), step: (node.int(2) ?? 1)), node, sink)
 }
 
-@MainActor @inline(never)
-private func view495(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1), label: { ChildViews(nodes: node.views(3), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view495<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1), label: { SlotChildren(nodes: node.views(3), tokens: tokens) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view496(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1), label: { ChildViews(nodes: node.views(4), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view496<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1), label: { SlotChildren(nodes: node.views(4), tokens: tokens) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view497(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), step: (node.double(1) ?? 1), label: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view497<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), step: (node.double(1) ?? 1), label: { SlotChildren(nodes: node.views(2), tokens: tokens) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view498(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), step: (node.double(1) ?? 1), label: { ChildViews(nodes: node.views(3), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view498<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), step: (node.double(1) ?? 1), label: { SlotChildren(nodes: node.views(3), tokens: tokens) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view499(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper(value: (tokens.intBinding(node, 0) ?? Binding.constant(0)), in: (node.intRange(1) ?? 0...1), step: (node.int(2) ?? 1), label: { ChildViews(nodes: node.views(3), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view499<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper(value: (tokens.intBinding(node, 0) ?? Binding.constant(0)), in: (node.intRange(1) ?? 0...1), step: (node.int(2) ?? 1), label: { SlotChildren(nodes: node.views(3), tokens: tokens) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view500(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper(value: (tokens.intBinding(node, 0) ?? Binding.constant(0)), in: (node.intRange(1) ?? 0...1), step: (node.int(2) ?? 1), label: { ChildViews(nodes: node.views(4), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view500<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper(value: (tokens.intBinding(node, 0) ?? Binding.constant(0)), in: (node.intRange(1) ?? 0...1), step: (node.int(2) ?? 1), label: { SlotChildren(nodes: node.views(4), tokens: tokens) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view501(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper(value: (tokens.intBinding(node, 0) ?? Binding.constant(0)), step: (node.int(1) ?? 1), label: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view501<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper(value: (tokens.intBinding(node, 0) ?? Binding.constant(0)), step: (node.int(1) ?? 1), label: { SlotChildren(nodes: node.views(2), tokens: tokens) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view502(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Stepper(value: (tokens.intBinding(node, 0) ?? Binding.constant(0)), step: (node.int(1) ?? 1), label: { ChildViews(nodes: node.views(3), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view502<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper(value: (tokens.intBinding(node, 0) ?? Binding.constant(0)), step: (node.int(1) ?? 1), label: { SlotChildren(nodes: node.views(3), tokens: tokens) }), node, sink)
 }
 
 @MainActor @inline(never)
@@ -6600,100 +7071,100 @@ private func text546(_ node: ViewNode, _ tokens: RenderContext) -> Text {
     renderText(node.view(0), tokens).underline((node.bool(1) ?? true), pattern: (valueArgument_Text_LineStyle_Pattern(node.argumentValue(2), tokens) ?? value_Text_LineStyle_Pattern(0, tokens)), color: valueArgument_Color(node.argumentValue(3), tokens))
 }
 
-@MainActor @inline(never)
-private func view547(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(TextEditor(text: (tokens.stringBinding(node, 0) ?? Binding.constant(""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view547<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(TextEditor(text: (tokens.stringBinding(node, 0) ?? Binding.constant(""))), node, sink)
 }
 
-@MainActor @inline(never)
-private func view550(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(TextField(text: (tokens.stringBinding(node, 1) ?? Binding.constant("")), label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view550<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(TextField(text: (tokens.stringBinding(node, 1) ?? Binding.constant("")), label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view551(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(TextField(text: (tokens.stringBinding(node, 1) ?? Binding.constant("")), axis: (valueArgument_Axis(node.argumentValue(2), tokens) ?? value_Axis(0, tokens)), label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view551<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(TextField(text: (tokens.stringBinding(node, 1) ?? Binding.constant("")), axis: (valueArgument_Axis(node.argumentValue(2), tokens) ?? value_Axis(0, tokens)), label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view564(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(TextField((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), text: (tokens.stringBinding(node, 1) ?? Binding.constant(""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view564<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(TextField((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), text: (tokens.stringBinding(node, 1) ?? Binding.constant(""))), node, sink)
 }
 
-@MainActor @inline(never)
-private func view565(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(TextField((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), text: (tokens.stringBinding(node, 1) ?? Binding.constant("")), axis: (valueArgument_Axis(node.argumentValue(2), tokens) ?? value_Axis(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view565<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(TextField((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), text: (tokens.stringBinding(node, 1) ?? Binding.constant("")), axis: (valueArgument_Axis(node.argumentValue(2), tokens) ?? value_Axis(0, tokens))), node, sink)
 }
 
-@MainActor @inline(never)
-private func view572(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(TextField((node.string(0) ?? ""), text: (tokens.stringBinding(node, 1) ?? Binding.constant(""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view572<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(TextField((node.string(0) ?? ""), text: (tokens.stringBinding(node, 1) ?? Binding.constant(""))), node, sink)
 }
 
-@MainActor @inline(never)
-private func view573(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(TextField((node.string(0) ?? ""), text: (tokens.stringBinding(node, 1) ?? Binding.constant("")), axis: (valueArgument_Axis(node.argumentValue(2), tokens) ?? value_Axis(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view573<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(TextField((node.string(0) ?? ""), text: (tokens.stringBinding(node, 1) ?? Binding.constant("")), axis: (valueArgument_Axis(node.argumentValue(2), tokens) ?? value_Axis(0, tokens))), node, sink)
 }
 
-@MainActor @inline(never)
-private func view586(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(TextField(text: (tokens.stringBinding(node, 0) ?? Binding.constant("")), axis: (valueArgument_Axis(node.argumentValue(2), tokens) ?? value_Axis(0, tokens)), label: { ChildViews(nodes: node.views(3), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view586<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(TextField(text: (tokens.stringBinding(node, 0) ?? Binding.constant("")), axis: (valueArgument_Axis(node.argumentValue(2), tokens) ?? value_Axis(0, tokens)), label: { SlotChildren(nodes: node.views(3), tokens: tokens) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view587(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(TextField(text: (tokens.stringBinding(node, 0) ?? Binding.constant("")), label: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view587<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(TextField(text: (tokens.stringBinding(node, 0) ?? Binding.constant("")), label: { SlotChildren(nodes: node.views(2), tokens: tokens) }), node, sink)
 }
 
 @available(macOS 27.0, iOS 27.0, *)
-@MainActor @inline(never)
-private func view591(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(TextInputBorderShape.textInputBorder)
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view591<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(TextInputBorderShape.textInputBorder)
 }
 
-@MainActor @inline(never)
-private func view594(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Toggle(isOn: (tokens.boolBinding(node, 1) ?? Binding.constant(false)), label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view594<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Toggle(isOn: (tokens.boolBinding(node, 1) ?? Binding.constant(false)), label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view596(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Toggle(isOn: (tokens.boolBinding(node, 2) ?? Binding.constant(false)), label: { Label(title: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }, icon: { Image(systemName: (node.string(1) ?? "")) }) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view596<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Toggle(isOn: (tokens.boolBinding(node, 2) ?? Binding.constant(false)), label: { Label(title: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }, icon: { Image(systemName: (node.string(1) ?? "")) }) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view600(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Toggle((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), isOn: (tokens.boolBinding(node, 1) ?? Binding.constant(false))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view600<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Toggle((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), isOn: (tokens.boolBinding(node, 1) ?? Binding.constant(false))), node, sink)
 }
 
-@MainActor @inline(never)
-private func view602(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Toggle((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), systemImage: (node.string(1) ?? ""), isOn: (tokens.boolBinding(node, 2) ?? Binding.constant(false))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view602<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Toggle((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), systemImage: (node.string(1) ?? ""), isOn: (tokens.boolBinding(node, 2) ?? Binding.constant(false))), node, sink)
 }
 
-@MainActor @inline(never)
-private func view606(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Toggle((node.string(0) ?? ""), isOn: (tokens.boolBinding(node, 1) ?? Binding.constant(false))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view606<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Toggle((node.string(0) ?? ""), isOn: (tokens.boolBinding(node, 1) ?? Binding.constant(false))), node, sink)
 }
 
-@MainActor @inline(never)
-private func view608(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Toggle((node.string(0) ?? ""), systemImage: (node.string(1) ?? ""), isOn: (tokens.boolBinding(node, 2) ?? Binding.constant(false))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view608<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Toggle((node.string(0) ?? ""), systemImage: (node.string(1) ?? ""), isOn: (tokens.boolBinding(node, 2) ?? Binding.constant(false))), node, sink)
 }
 
-@MainActor @inline(never)
-private func view611(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(Toggle(isOn: (tokens.boolBinding(node, 0) ?? Binding.constant(false)), label: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view611<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Toggle(isOn: (tokens.boolBinding(node, 0) ?? Binding.constant(false)), label: { SlotChildren(nodes: node.views(1), tokens: tokens) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view614(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(UnevenRoundedRectangle(topLeadingRadius: (node.cgFloat(0) ?? 0), bottomLeadingRadius: (node.cgFloat(1) ?? 0), bottomTrailingRadius: (node.cgFloat(2) ?? 0), topTrailingRadius: (node.cgFloat(3) ?? 0), style: (valueArgument_RoundedCornerStyle(node.argumentValue(4), tokens) ?? .continuous)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view614<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(UnevenRoundedRectangle(topLeadingRadius: (node.cgFloat(0) ?? 0), bottomLeadingRadius: (node.cgFloat(1) ?? 0), bottomTrailingRadius: (node.cgFloat(2) ?? 0), topTrailingRadius: (node.cgFloat(3) ?? 0), style: (valueArgument_RoundedCornerStyle(node.argumentValue(4), tokens) ?? .continuous)))
 }
 
-@MainActor @inline(never)
-private func view616(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(UnevenRoundedRectangle.rect(topLeadingRadius: (node.cgFloat(0) ?? 0), bottomLeadingRadius: (node.cgFloat(1) ?? 0), bottomTrailingRadius: (node.cgFloat(2) ?? 0), topTrailingRadius: (node.cgFloat(3) ?? 0), style: (valueArgument_RoundedCornerStyle(node.argumentValue(4), tokens) ?? .continuous)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view616<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(UnevenRoundedRectangle.rect(topLeadingRadius: (node.cgFloat(0) ?? 0), bottomLeadingRadius: (node.cgFloat(1) ?? 0), bottomTrailingRadius: (node.cgFloat(2) ?? 0), topTrailingRadius: (node.cgFloat(3) ?? 0), style: (valueArgument_RoundedCornerStyle(node.argumentValue(4), tokens) ?? .continuous)))
 }
 
 @MainActor @inline(never)
@@ -6706,2134 +7177,2134 @@ private func value618(_ node: ViewNode, _ tokens: RenderContext) -> UnitPoint? {
     UnitPoint(x: (node.cgFloat(0) ?? 0), y: (node.cgFloat(1) ?? 0))
 }
 
-@MainActor @inline(never)
-private func view619(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(VStack(alignment: (valueArgument_HorizontalAlignment(node.argumentValue(0), tokens) ?? .center), spacing: node.cgFloat(1), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view619<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(VStack(alignment: (valueArgument_HorizontalAlignment(node.argumentValue(0), tokens) ?? .center), spacing: node.cgFloat(1), content: { SlotChildren(nodes: node.views(2), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view620(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accentColor(valueArgument_Color(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view620<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accentColor(valueArgument_Color(node.argumentValue(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view621(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityActions({ ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view621<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityActions({ SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view622(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityActions(category: (valueArgument_AccessibilityActionCategory(node.argumentValue(1), tokens) ?? value_AccessibilityActionCategory(0, tokens)), { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view622<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityActions(category: (valueArgument_AccessibilityActionCategory(node.argumentValue(1), tokens) ?? value_AccessibilityActionCategory(0, tokens)), { SlotChildren(nodes: node.views(2), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view623(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityAddTraits((valueArgument_AccessibilityTraits(node.argumentValue(1), tokens) ?? value_AccessibilityTraits(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view623<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityAddTraits((valueArgument_AccessibilityTraits(node.argumentValue(1), tokens) ?? value_AccessibilityTraits(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view624(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityChildren(children: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view624<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityChildren(children: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view625(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityElement(children: (valueArgument_AccessibilityChildBehavior(node.argumentValue(1), tokens) ?? .ignore)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view625<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityElement(children: (valueArgument_AccessibilityChildBehavior(node.argumentValue(1), tokens) ?? .ignore)))
 }
 
-@MainActor @inline(never)
-private func view626(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityHidden((node.bool(1) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view626<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityHidden((node.bool(1) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view627(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityHidden((node.bool(1) ?? false), isEnabled: (node.bool(2) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view627<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityHidden((node.bool(1) ?? false), isEnabled: (node.bool(2) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view628(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityHint(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view628<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityHint(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(""))))
 }
 
-@MainActor @inline(never)
-private func view629(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityHint(isolatedText(node.key(1, tokens) ?? LocalizedStringKey("")), isEnabled: (node.bool(2) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view629<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityHint(isolatedText(node.key(1, tokens) ?? LocalizedStringKey("")), isEnabled: (node.bool(2) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view630(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityHint((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view630<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityHint((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
 }
 
-@MainActor @inline(never)
-private func view631(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityHint((node.resource(1) ?? LocalizedStringResource(stringLiteral: "")), isEnabled: (node.bool(2) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view631<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityHint((node.resource(1) ?? LocalizedStringResource(stringLiteral: "")), isEnabled: (node.bool(2) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view632(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityHint((node.string(1) ?? "")))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view632<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityHint((node.string(1) ?? "")))
 }
 
-@MainActor @inline(never)
-private func view633(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityHint((node.string(1) ?? ""), isEnabled: (node.bool(2) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view633<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityHint((node.string(1) ?? ""), isEnabled: (node.bool(2) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view636(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityIgnoresInvertColors((node.bool(1) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view636<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityIgnoresInvertColors((node.bool(1) ?? true)))
 }
 
-@MainActor @inline(never)
-private func view637(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityLabel(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view637<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityLabel(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(""))))
 }
 
-@MainActor @inline(never)
-private func view638(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityLabel(isolatedText(node.key(1, tokens) ?? LocalizedStringKey("")), isEnabled: (node.bool(2) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view638<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityLabel(isolatedText(node.key(1, tokens) ?? LocalizedStringKey("")), isEnabled: (node.bool(2) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view639(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityLabel((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view639<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityLabel((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
 }
 
-@MainActor @inline(never)
-private func view640(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityLabel((node.resource(1) ?? LocalizedStringResource(stringLiteral: "")), isEnabled: (node.bool(2) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view640<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityLabel((node.resource(1) ?? LocalizedStringResource(stringLiteral: "")), isEnabled: (node.bool(2) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view641(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityLabel((node.string(1) ?? "")))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view641<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityLabel((node.string(1) ?? "")))
 }
 
-@MainActor @inline(never)
-private func view642(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityLabel((node.string(1) ?? ""), isEnabled: (node.bool(2) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view642<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityLabel((node.string(1) ?? ""), isEnabled: (node.bool(2) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view646(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityRepresentation(representation: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view646<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityRepresentation(representation: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view647(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityShowsLargeContentViewer())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view647<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityShowsLargeContentViewer())
 }
 
-@MainActor @inline(never)
-private func view648(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityShowsLargeContentViewer({ ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view648<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityShowsLargeContentViewer({ SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view649(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityValue(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view649<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityValue(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(""))))
 }
 
-@MainActor @inline(never)
-private func view650(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityValue(isolatedText(node.key(1, tokens) ?? LocalizedStringKey("")), isEnabled: (node.bool(2) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view650<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityValue(isolatedText(node.key(1, tokens) ?? LocalizedStringKey("")), isEnabled: (node.bool(2) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view651(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityValue((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view651<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityValue((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
 }
 
-@MainActor @inline(never)
-private func view652(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityValue((node.resource(1) ?? LocalizedStringResource(stringLiteral: "")), isEnabled: (node.bool(2) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view652<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityValue((node.resource(1) ?? LocalizedStringResource(stringLiteral: "")), isEnabled: (node.bool(2) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view653(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityValue((node.string(1) ?? "")))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view653<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityValue((node.string(1) ?? "")))
 }
 
-@MainActor @inline(never)
-private func view654(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).accessibilityValue((node.string(1) ?? ""), isEnabled: (node.bool(2) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view654<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.accessibilityValue((node.string(1) ?? ""), isEnabled: (node.bool(2) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view657(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).allowedDynamicRange(valueArgument_Image_DynamicRange(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view657<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.allowedDynamicRange(valueArgument_Image_DynamicRange(node.argumentValue(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view658(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).allowsHitTesting((node.bool(1) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view658<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.allowsHitTesting((node.bool(1) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view659(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).allowsTightening((node.bool(1) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view659<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.allowsTightening((node.bool(1) ?? false)))
 }
 
 #if os(macOS)
-@MainActor @inline(never)
-private func view660(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).alternatingRowBackgrounds((valueArgument_AlternatingRowBackgroundBehavior(node.argumentValue(1), tokens) ?? .enabled)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view660<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.alternatingRowBackgrounds((valueArgument_AlternatingRowBackgroundBehavior(node.argumentValue(1), tokens) ?? .enabled)))
 }
 #endif
 
-@MainActor @inline(never)
-private func view661(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).animation(valueArgument_Animation(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view661<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.animation(valueArgument_Animation(node.argumentValue(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view664(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).aspectRatio(node.cgFloat(1), contentMode: (valueArgument_ContentMode(node.argumentValue(2), tokens) ?? value_ContentMode(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view664<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.aspectRatio(node.cgFloat(1), contentMode: (valueArgument_ContentMode(node.argumentValue(2), tokens) ?? value_ContentMode(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view667(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).assistiveAccessNavigationIcon(systemImage: (node.string(1) ?? "")))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view667<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.assistiveAccessNavigationIcon(systemImage: (node.string(1) ?? "")))
 }
 
-@MainActor @inline(never)
-private func view668(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).autocorrectionDisabled((node.bool(1) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view668<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.autocorrectionDisabled((node.bool(1) ?? true)))
 }
 
-@MainActor @inline(never)
-private func view669(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), ignoresSafeAreaEdges: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view669<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), ignoresSafeAreaEdges: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all)))
 }
 
-@MainActor @inline(never)
-private func view670(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view670<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     let shape = node.view(2)
     switch shape.api {
     case 85:
         let concreteShape = shape85(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
+        return sink.take(base.background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
     case 86:
         let concreteShape = shape86(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
+        return sink.take(base.background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
     case 87:
         let concreteShape = shape87(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
+        return sink.take(base.background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
     case 88:
         let concreteShape = shape88(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
+        return sink.take(base.background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
     case 133:
         let concreteShape = shape133(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
+        return sink.take(base.background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
     case 134:
         let concreteShape = shape134(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
+        return sink.take(base.background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
     case 165:
         let concreteShape = shape165(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
+        return sink.take(base.background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
     case 166:
         let concreteShape = shape166(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
+        return sink.take(base.background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
     case 202:
         let concreteShape = shape202(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
+        return sink.take(base.background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
     case 203:
         let concreteShape = shape203(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
+        return sink.take(base.background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
     case 414:
         let concreteShape = shape414(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
+        return sink.take(base.background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
     case 415:
         let concreteShape = shape415(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
+        return sink.take(base.background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
     case 426:
         let concreteShape = shape426(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
+        return sink.take(base.background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
     case 428:
         let concreteShape = shape428(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
+        return sink.take(base.background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
     case 591:
-        guard #available(macOS 27.0, iOS 27.0, *) else { return AnyView(EmptyView()) }
+        guard #available(macOS 27.0, iOS 27.0, *) else { return sink.take(EmptyView()) }
         let concreteShape = shape591(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
+        return sink.take(base.background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
     case 614:
         let concreteShape = shape614(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
+        return sink.take(base.background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
     case 616:
         let concreteShape = shape616(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
-    default: return AnyView(EmptyView())
+        return sink.take(base.background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: concreteShape))
+    default: return sink.take(EmptyView())
     }
 }
 
-@MainActor @inline(never)
-private func view671(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: shapeArgument(node.view(2), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view671<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: shapeArgument(node.view(2), tokens)))
 }
 
-@MainActor @inline(never)
-private func view672(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).background(renderView(node.view(1), tokens), alignment: (valueArgument_Alignment(node.argumentValue(2), tokens) ?? .center)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view672<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.background(renderView(node.view(1), tokens), alignment: (valueArgument_Alignment(node.argumentValue(2), tokens) ?? .center)))
 }
 
-@MainActor @inline(never)
-private func view673(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).background(alignment: (valueArgument_Alignment(node.argumentValue(1), tokens) ?? .center), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view673<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.background(alignment: (valueArgument_Alignment(node.argumentValue(1), tokens) ?? .center), content: { SlotChildren(nodes: node.views(2), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view674(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).background(ignoresSafeAreaEdges: (valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view674<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.background(ignoresSafeAreaEdges: (valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all)))
 }
 
-@MainActor @inline(never)
-private func view675(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view675<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     let shape = node.view(1)
     switch shape.api {
     case 85:
         let concreteShape = shape85(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background(in: concreteShape))
+        return sink.take(base.background(in: concreteShape))
     case 86:
         let concreteShape = shape86(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background(in: concreteShape))
+        return sink.take(base.background(in: concreteShape))
     case 87:
         let concreteShape = shape87(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background(in: concreteShape))
+        return sink.take(base.background(in: concreteShape))
     case 88:
         let concreteShape = shape88(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background(in: concreteShape))
+        return sink.take(base.background(in: concreteShape))
     case 133:
         let concreteShape = shape133(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background(in: concreteShape))
+        return sink.take(base.background(in: concreteShape))
     case 134:
         let concreteShape = shape134(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background(in: concreteShape))
+        return sink.take(base.background(in: concreteShape))
     case 165:
         let concreteShape = shape165(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background(in: concreteShape))
+        return sink.take(base.background(in: concreteShape))
     case 166:
         let concreteShape = shape166(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background(in: concreteShape))
+        return sink.take(base.background(in: concreteShape))
     case 202:
         let concreteShape = shape202(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background(in: concreteShape))
+        return sink.take(base.background(in: concreteShape))
     case 203:
         let concreteShape = shape203(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background(in: concreteShape))
+        return sink.take(base.background(in: concreteShape))
     case 414:
         let concreteShape = shape414(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background(in: concreteShape))
+        return sink.take(base.background(in: concreteShape))
     case 415:
         let concreteShape = shape415(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background(in: concreteShape))
+        return sink.take(base.background(in: concreteShape))
     case 426:
         let concreteShape = shape426(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background(in: concreteShape))
+        return sink.take(base.background(in: concreteShape))
     case 428:
         let concreteShape = shape428(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background(in: concreteShape))
+        return sink.take(base.background(in: concreteShape))
     case 591:
-        guard #available(macOS 27.0, iOS 27.0, *) else { return AnyView(EmptyView()) }
+        guard #available(macOS 27.0, iOS 27.0, *) else { return sink.take(EmptyView()) }
         let concreteShape = shape591(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background(in: concreteShape))
+        return sink.take(base.background(in: concreteShape))
     case 614:
         let concreteShape = shape614(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background(in: concreteShape))
+        return sink.take(base.background(in: concreteShape))
     case 616:
         let concreteShape = shape616(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).background(in: concreteShape))
-    default: return AnyView(EmptyView())
+        return sink.take(base.background(in: concreteShape))
+    default: return sink.take(EmptyView())
     }
 }
 
-@MainActor @inline(never)
-private func view676(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).background(in: shapeArgument(node.view(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view676<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.background(in: shapeArgument(node.view(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view677(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).backgroundExtensionEffect())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view677<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.backgroundExtensionEffect())
 }
 
-@MainActor @inline(never)
-private func view678(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).backgroundExtensionEffect(isEnabled: (node.bool(1) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view678<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.backgroundExtensionEffect(isEnabled: (node.bool(1) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view679(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).backgroundStyle((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view679<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.backgroundStyle((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view680(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).badge((node.int(1) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view680<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.badge((node.int(1) ?? 0)))
 }
 
-@MainActor @inline(never)
-private func view681(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).badge(node.key(1, tokens).map(isolatedText)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view681<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.badge(node.key(1, tokens).map(isolatedText)))
 }
 
-@MainActor @inline(never)
-private func view682(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).badge(node.resource(1)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view682<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.badge(node.resource(1)))
 }
 
-@MainActor @inline(never)
-private func view683(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).badge(node.string(1)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view683<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.badge(node.string(1)))
 }
 
-@MainActor @inline(never)
-private func view685(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).badgeProminence((valueArgument_BadgeProminence(node.argumentValue(1), tokens) ?? value_BadgeProminence(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view685<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.badgeProminence((valueArgument_BadgeProminence(node.argumentValue(1), tokens) ?? value_BadgeProminence(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view686(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).baselineOffset((node.cgFloat(1) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view686<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.baselineOffset((node.cgFloat(1) ?? 0)))
 }
 
-@MainActor @inline(never)
-private func view687(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).blendMode((valueArgument_BlendMode(node.argumentValue(1), tokens) ?? value_BlendMode(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view687<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.blendMode((valueArgument_BlendMode(node.argumentValue(1), tokens) ?? value_BlendMode(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view688(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).blur(radius: (node.cgFloat(1) ?? 0), opaque: (node.bool(2) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view688<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.blur(radius: (node.cgFloat(1) ?? 0), opaque: (node.bool(2) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view689(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).bold((node.bool(1) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view689<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.bold((node.bool(1) ?? true)))
 }
 
-@MainActor @inline(never)
-private func view690(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).border((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), width: (node.cgFloat(2) ?? 1)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view690<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.border((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), width: (node.cgFloat(2) ?? 1)))
 }
 
-@MainActor @inline(never)
-private func view691(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).brightness((node.double(1) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view691<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.brightness((node.double(1) ?? 0)))
 }
 
-@MainActor @inline(never)
-private func view692(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).buttonBorderShape((valueArgument_ButtonBorderShape(node.argumentValue(1), tokens) ?? value_ButtonBorderShape(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view692<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.buttonBorderShape((valueArgument_ButtonBorderShape(node.argumentValue(1), tokens) ?? value_ButtonBorderShape(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view693(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).buttonRepeatBehavior((valueArgument_ButtonRepeatBehavior(node.argumentValue(1), tokens) ?? value_ButtonRepeatBehavior(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view693<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.buttonRepeatBehavior((valueArgument_ButtonRepeatBehavior(node.argumentValue(1), tokens) ?? value_ButtonRepeatBehavior(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view694(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).buttonSizing((valueArgument_ButtonSizing(node.argumentValue(1), tokens) ?? value_ButtonSizing(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view694<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.buttonSizing((valueArgument_ButtonSizing(node.argumentValue(1), tokens) ?? value_ButtonSizing(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view695(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view695<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     switch node.int(1) ?? 0 {
 #if os(macOS)
-    case 1: return AnyView(renderView(node.view(0), tokens).buttonStyle(.accessoryBarAction))
+    case 1: return sink.take(base.buttonStyle(.accessoryBarAction))
 #endif
-    case 2: return AnyView(renderView(node.view(0), tokens).buttonStyle(.automatic))
-    case 3: return AnyView(renderView(node.view(0), tokens).buttonStyle(.bordered))
-    case 4: return AnyView(renderView(node.view(0), tokens).buttonStyle(.borderedProminent))
-    case 5: return AnyView(renderView(node.view(0), tokens).buttonStyle(.borderless))
-    case 6: return AnyView(renderView(node.view(0), tokens).buttonStyle(.glass))
-    case 7: return AnyView(renderView(node.view(0), tokens).buttonStyle(.glassProminent))
+    case 2: return sink.take(base.buttonStyle(.automatic))
+    case 3: return sink.take(base.buttonStyle(.bordered))
+    case 4: return sink.take(base.buttonStyle(.borderedProminent))
+    case 5: return sink.take(base.buttonStyle(.borderless))
+    case 6: return sink.take(base.buttonStyle(.glass))
+    case 7: return sink.take(base.buttonStyle(.glassProminent))
 #if os(macOS)
-    case 8: return AnyView(renderView(node.view(0), tokens).buttonStyle(.link))
+    case 8: return sink.take(base.buttonStyle(.link))
 #endif
-    case 9: return AnyView(renderView(node.view(0), tokens).buttonStyle(.plain))
+    case 9: return sink.take(base.buttonStyle(.plain))
 #if os(macOS)
-    case 0: return AnyView(renderView(node.view(0), tokens).buttonStyle(.accessoryBar))
+    case 0: return sink.take(base.buttonStyle(.accessoryBar))
 #endif
-    default: return AnyView(renderView(node.view(0), tokens).buttonStyle(.automatic))
+    default: return sink.take(base.buttonStyle(.automatic))
     }
 }
 
-@MainActor @inline(never)
-private func view696(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).chart3DCameraProjection((valueArgument_Chart3DCameraProjection(node.argumentValue(1), tokens) ?? .automatic)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view696<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.chart3DCameraProjection((valueArgument_Chart3DCameraProjection(node.argumentValue(1), tokens) ?? .automatic)))
 }
 
-@MainActor @inline(never)
-private func view698(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).chart3DPose((valueArgument_Chart3DPose(node.argumentValue(1), tokens) ?? value_Chart3DPose(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view698<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.chart3DPose((valueArgument_Chart3DPose(node.argumentValue(1), tokens) ?? value_Chart3DPose(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view699(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).chartLegend((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view699<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.chartLegend((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view700(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).chartLegend(position: (valueArgument_AnnotationPosition(node.argumentValue(1), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(2), tokens), spacing: node.cgFloat(3)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view700<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.chartLegend(position: (valueArgument_AnnotationPosition(node.argumentValue(1), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(2), tokens), spacing: node.cgFloat(3)))
 }
 
-@MainActor @inline(never)
-private func view701(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).chartLegend(position: (valueArgument_AnnotationPosition(node.argumentValue(1), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(2), tokens), spacing: node.cgFloat(3), content: { ChildViews(nodes: node.views(4), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view701<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.chartLegend(position: (valueArgument_AnnotationPosition(node.argumentValue(1), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(2), tokens), spacing: node.cgFloat(3), content: { SlotChildren(nodes: node.views(4), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view702(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).chartScrollableAxes((valueArgument_Axis_Set(node.argumentValue(1), tokens) ?? value_Axis_Set(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view702<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.chartScrollableAxes((valueArgument_Axis_Set(node.argumentValue(1), tokens) ?? value_Axis_Set(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view703(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).chartXAxis((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view703<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.chartXAxis((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view705(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).chartXAxisLabel(position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4), content: { isolatedText(node.key(1, tokens) ?? LocalizedStringKey("")) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view705<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.chartXAxisLabel(position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4), content: { isolatedText(node.key(1, tokens) ?? LocalizedStringKey("")) }))
 }
 
-@MainActor @inline(never)
-private func view706(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).chartXAxisLabel((node.resource(1) ?? LocalizedStringResource(stringLiteral: "")), position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view706<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.chartXAxisLabel((node.resource(1) ?? LocalizedStringResource(stringLiteral: "")), position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4)))
 }
 
-@MainActor @inline(never)
-private func view707(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).chartXAxisLabel((node.string(1) ?? ""), position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view707<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.chartXAxisLabel((node.string(1) ?? ""), position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4)))
 }
 
-@MainActor @inline(never)
-private func view708(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).chartXAxisLabel(position: (valueArgument_AnnotationPosition(node.argumentValue(1), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(2), tokens), spacing: node.cgFloat(3), content: { ChildViews(nodes: node.views(4), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view708<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.chartXAxisLabel(position: (valueArgument_AnnotationPosition(node.argumentValue(1), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(2), tokens), spacing: node.cgFloat(3), content: { SlotChildren(nodes: node.views(4), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view709(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).chartYAxis((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view709<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.chartYAxis((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view711(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).chartYAxisLabel(position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4), content: { isolatedText(node.key(1, tokens) ?? LocalizedStringKey("")) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view711<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.chartYAxisLabel(position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4), content: { isolatedText(node.key(1, tokens) ?? LocalizedStringKey("")) }))
 }
 
-@MainActor @inline(never)
-private func view712(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).chartYAxisLabel((node.resource(1) ?? LocalizedStringResource(stringLiteral: "")), position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view712<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.chartYAxisLabel((node.resource(1) ?? LocalizedStringResource(stringLiteral: "")), position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4)))
 }
 
-@MainActor @inline(never)
-private func view713(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).chartYAxisLabel((node.string(1) ?? ""), position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view713<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.chartYAxisLabel((node.string(1) ?? ""), position: (valueArgument_AnnotationPosition(node.argumentValue(2), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(3), tokens), spacing: node.cgFloat(4)))
 }
 
-@MainActor @inline(never)
-private func view714(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).chartYAxisLabel(position: (valueArgument_AnnotationPosition(node.argumentValue(1), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(2), tokens), spacing: node.cgFloat(3), content: { ChildViews(nodes: node.views(4), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view714<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.chartYAxisLabel(position: (valueArgument_AnnotationPosition(node.argumentValue(1), tokens) ?? .automatic), alignment: valueArgument_Alignment(node.argumentValue(2), tokens), spacing: node.cgFloat(3), content: { SlotChildren(nodes: node.views(4), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view715(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).chartZAxis((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view715<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.chartZAxis((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view717(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).clipShape(shapeArgument(node.view(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view717<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.clipShape(shapeArgument(node.view(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view718(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).clipped(antialiased: (node.bool(1) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view718<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.clipped(antialiased: (node.bool(1) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view719(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).colorInvert())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view719<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.colorInvert())
 }
 
-@MainActor @inline(never)
-private func view720(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).colorMultiply((valueArgument_Color(node.argumentValue(1), tokens) ?? value_Color(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view720<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.colorMultiply((valueArgument_Color(node.argumentValue(1), tokens) ?? value_Color(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view721(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).colorScheme((valueArgument_ColorScheme(node.argumentValue(1), tokens) ?? value_ColorScheme(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view721<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.colorScheme((valueArgument_ColorScheme(node.argumentValue(1), tokens) ?? value_ColorScheme(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view722(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).compositingGroup())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view722<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.compositingGroup())
 }
 
-@MainActor @inline(never)
-private func view723(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).containerCornerOffset((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? value_Edge_Set(0, tokens)), sizeToFit: (node.bool(2) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view723<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.containerCornerOffset((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? value_Edge_Set(0, tokens)), sizeToFit: (node.bool(2) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view724(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view724<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     let shape = node.view(1)
     switch shape.api {
     case 85:
         let concreteShape = shape85(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).containerShape(concreteShape))
+        return sink.take(base.containerShape(concreteShape))
     case 86:
         let concreteShape = shape86(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).containerShape(concreteShape))
+        return sink.take(base.containerShape(concreteShape))
     case 87:
         let concreteShape = shape87(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).containerShape(concreteShape))
+        return sink.take(base.containerShape(concreteShape))
     case 88:
         let concreteShape = shape88(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).containerShape(concreteShape))
+        return sink.take(base.containerShape(concreteShape))
     case 133:
         let concreteShape = shape133(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).containerShape(concreteShape))
+        return sink.take(base.containerShape(concreteShape))
     case 134:
         let concreteShape = shape134(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).containerShape(concreteShape))
+        return sink.take(base.containerShape(concreteShape))
     case 165:
         let concreteShape = shape165(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).containerShape(concreteShape))
+        return sink.take(base.containerShape(concreteShape))
     case 166:
         let concreteShape = shape166(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).containerShape(concreteShape))
+        return sink.take(base.containerShape(concreteShape))
     case 202:
         let concreteShape = shape202(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).containerShape(concreteShape))
+        return sink.take(base.containerShape(concreteShape))
     case 203:
         let concreteShape = shape203(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).containerShape(concreteShape))
+        return sink.take(base.containerShape(concreteShape))
     case 414:
         let concreteShape = shape414(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).containerShape(concreteShape))
+        return sink.take(base.containerShape(concreteShape))
     case 415:
         let concreteShape = shape415(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).containerShape(concreteShape))
+        return sink.take(base.containerShape(concreteShape))
     case 426:
         let concreteShape = shape426(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).containerShape(concreteShape))
+        return sink.take(base.containerShape(concreteShape))
     case 428:
         let concreteShape = shape428(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).containerShape(concreteShape))
+        return sink.take(base.containerShape(concreteShape))
     case 591:
-        guard #available(macOS 27.0, iOS 27.0, *) else { return AnyView(EmptyView()) }
+        guard #available(macOS 27.0, iOS 27.0, *) else { return sink.take(EmptyView()) }
         let concreteShape = shape591(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).containerShape(concreteShape))
+        return sink.take(base.containerShape(concreteShape))
     case 614:
         let concreteShape = shape614(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).containerShape(concreteShape))
+        return sink.take(base.containerShape(concreteShape))
     case 616:
         let concreteShape = shape616(shape, tokens)
-        return AnyView(renderView(node.view(0), tokens).containerShape(concreteShape))
-    default: return AnyView(EmptyView())
+        return sink.take(base.containerShape(concreteShape))
+    default: return sink.take(EmptyView())
     }
 }
 
-@MainActor @inline(never)
-private func view725(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).contentMargins((node.cgFloat(1) ?? 0), for: (valueArgument_ContentMarginPlacement(node.argumentValue(2), tokens) ?? .automatic)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view725<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.contentMargins((node.cgFloat(1) ?? 0), for: (valueArgument_ContentMarginPlacement(node.argumentValue(2), tokens) ?? .automatic)))
 }
 
-@MainActor @inline(never)
-private func view726(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).contentMargins((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all), node.cgFloat(2), for: (valueArgument_ContentMarginPlacement(node.argumentValue(3), tokens) ?? .automatic)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view726<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.contentMargins((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all), node.cgFloat(2), for: (valueArgument_ContentMarginPlacement(node.argumentValue(3), tokens) ?? .automatic)))
 }
 
-@MainActor @inline(never)
-private func view727(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).contentMargins((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all), (valueArgument_EdgeInsets(node.argumentValue(2), tokens) ?? EdgeInsets()), for: (valueArgument_ContentMarginPlacement(node.argumentValue(3), tokens) ?? .automatic)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view727<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.contentMargins((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all), (valueArgument_EdgeInsets(node.argumentValue(2), tokens) ?? EdgeInsets()), for: (valueArgument_ContentMarginPlacement(node.argumentValue(3), tokens) ?? .automatic)))
 }
 
 @available(macOS 27.1, iOS 27.1, *)
-@MainActor @inline(never)
-private func view728(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).contentMargins(for: (valueArgument_ContentMarginGuide(node.argumentValue(1), tokens) ?? value_ContentMarginGuide(0, tokens)), edges: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all), alignment: valueArgument_Alignment(node.argumentValue(3), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view728<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.contentMargins(for: (valueArgument_ContentMarginGuide(node.argumentValue(1), tokens) ?? value_ContentMarginGuide(0, tokens)), edges: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all), alignment: valueArgument_Alignment(node.argumentValue(3), tokens)))
 }
 
-@MainActor @inline(never)
-private func view729(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).contentShape(shapeArgument(node.view(1), tokens), eoFill: (node.bool(2) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view729<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.contentShape(shapeArgument(node.view(1), tokens), eoFill: (node.bool(2) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view730(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).contentShape((valueArgument_ContentShapeKinds(node.argumentValue(1), tokens) ?? value_ContentShapeKinds(0, tokens)), shapeArgument(node.view(2), tokens), eoFill: (node.bool(3) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view730<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.contentShape((valueArgument_ContentShapeKinds(node.argumentValue(1), tokens) ?? value_ContentShapeKinds(0, tokens)), shapeArgument(node.view(2), tokens), eoFill: (node.bool(3) ?? false)))
 }
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view732(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).contentToolbar(for: (valueArgument_ContentToolbarPlacement(node.argumentValue(1), tokens) ?? value_ContentToolbarPlacement(0, tokens)), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view732<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.contentToolbar(for: (valueArgument_ContentToolbarPlacement(node.argumentValue(1), tokens) ?? value_ContentToolbarPlacement(0, tokens)), content: { SlotChildren(nodes: node.views(2), tokens: tokens) }))
 }
 #endif
 
-@MainActor @inline(never)
-private func view733(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).contentTransition((valueArgument_ContentTransition(node.argumentValue(1), tokens) ?? value_ContentTransition(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view733<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.contentTransition((valueArgument_ContentTransition(node.argumentValue(1), tokens) ?? value_ContentTransition(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view736(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).contextMenu(menuItems: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view736<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.contextMenu(menuItems: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view737(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).contextMenu(menuItems: { ChildViews(nodes: node.views(1), tokens: tokens) }, preview: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view737<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.contextMenu(menuItems: { SlotChildren(nodes: node.views(1), tokens: tokens) }, preview: { SlotChildren(nodes: node.views(2), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view738(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).contrast((node.double(1) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view738<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.contrast((node.double(1) ?? 0)))
 }
 
-@MainActor @inline(never)
-private func view739(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view739<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     switch node.int(1) ?? 0 {
-    case 1: return AnyView(renderView(node.view(0), tokens).controlGroupStyle(.compactMenu))
-    case 2: return AnyView(renderView(node.view(0), tokens).controlGroupStyle(.menu))
-    case 3: return AnyView(renderView(node.view(0), tokens).controlGroupStyle(.navigation))
-    case 4: return AnyView(renderView(node.view(0), tokens).controlGroupStyle(.palette))
-    default: return AnyView(renderView(node.view(0), tokens).controlGroupStyle(.automatic))
+    case 1: return sink.take(base.controlGroupStyle(.compactMenu))
+    case 2: return sink.take(base.controlGroupStyle(.menu))
+    case 3: return sink.take(base.controlGroupStyle(.navigation))
+    case 4: return sink.take(base.controlGroupStyle(.palette))
+    default: return sink.take(base.controlGroupStyle(.automatic))
     }
 }
 
-@MainActor @inline(never)
-private func view741(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).controlSize((valueArgument_ControlSize(node.argumentValue(1), tokens) ?? value_ControlSize(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view741<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.controlSize((valueArgument_ControlSize(node.argumentValue(1), tokens) ?? value_ControlSize(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view742(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).cornerRadius((node.cgFloat(1) ?? 0), antialiased: (node.bool(2) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view742<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.cornerRadius((node.cgFloat(1) ?? 0), antialiased: (node.bool(2) ?? true)))
 }
 
-@MainActor @inline(never)
-private func view743(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view743<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     switch node.int(1) ?? 0 {
-    case 1: return AnyView(renderView(node.view(0), tokens).datePickerStyle(.compact))
+    case 1: return sink.take(base.datePickerStyle(.compact))
 #if os(macOS)
-    case 2: return AnyView(renderView(node.view(0), tokens).datePickerStyle(.field))
+    case 2: return sink.take(base.datePickerStyle(.field))
 #endif
-    case 3: return AnyView(renderView(node.view(0), tokens).datePickerStyle(.graphical))
+    case 3: return sink.take(base.datePickerStyle(.graphical))
 #if os(macOS)
-    case 4: return AnyView(renderView(node.view(0), tokens).datePickerStyle(.stepperField))
+    case 4: return sink.take(base.datePickerStyle(.stepperField))
 #endif
 #if os(iOS)
-    case 5: return AnyView(renderView(node.view(0), tokens).datePickerStyle(.wheel))
+    case 5: return sink.take(base.datePickerStyle(.wheel))
 #endif
-    default: return AnyView(renderView(node.view(0), tokens).datePickerStyle(.automatic))
+    default: return sink.take(base.datePickerStyle(.automatic))
     }
 }
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view744(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).defaultAdaptableTabBarPlacement((valueArgument_AdaptableTabBarPlacement(node.argumentValue(1), tokens) ?? .automatic)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view744<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.defaultAdaptableTabBarPlacement((valueArgument_AdaptableTabBarPlacement(node.argumentValue(1), tokens) ?? .automatic)))
 }
 #endif
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view746(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).defaultHoverEffect(valueArgument_HoverEffect(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view746<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.defaultHoverEffect(valueArgument_HoverEffect(node.argumentValue(1), tokens)))
 }
 #endif
 
-@MainActor @inline(never)
-private func view747(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).defaultScrollAnchor(valueArgument_UnitPoint(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view747<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.defaultScrollAnchor(valueArgument_UnitPoint(node.argumentValue(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view748(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).defaultScrollAnchor(valueArgument_UnitPoint(node.argumentValue(1), tokens), for: (valueArgument_ScrollAnchorRole(node.argumentValue(2), tokens) ?? value_ScrollAnchorRole(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view748<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.defaultScrollAnchor(valueArgument_UnitPoint(node.argumentValue(1), tokens), for: (valueArgument_ScrollAnchorRole(node.argumentValue(2), tokens) ?? value_ScrollAnchorRole(0, tokens))))
 }
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view749(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).defersSystemGestures(on: (valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? value_Edge_Set(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view749<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.defersSystemGestures(on: (valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? value_Edge_Set(0, tokens))))
 }
 #endif
 
-@MainActor @inline(never)
-private func view750(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).deleteDisabled((node.bool(1) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view750<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.deleteDisabled((node.bool(1) ?? false)))
 }
 
 #if os(macOS)
-@MainActor @inline(never)
-private func view751(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).dialogSeverity((valueArgument_DialogSeverity(node.argumentValue(1), tokens) ?? value_DialogSeverity(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view751<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.dialogSeverity((valueArgument_DialogSeverity(node.argumentValue(1), tokens) ?? value_DialogSeverity(0, tokens))))
 }
 #endif
 
-@MainActor @inline(never)
-private func view752(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).disableAutocorrection(node.bool(1)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view752<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.disableAutocorrection(node.bool(1)))
 }
 
-@MainActor @inline(never)
-private func view753(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).disabled((node.bool(1) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view753<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.disabled((node.bool(1) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view754(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view754<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     switch node.int(1) ?? 0 {
-    default: return AnyView(renderView(node.view(0), tokens).disclosureGroupStyle(.automatic))
+    default: return sink.take(base.disclosureGroupStyle(.automatic))
     }
 }
 
 #if os(iOS)
 @available(iOS 27.0, *)
-@MainActor @inline(never)
-private func view755(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).documentLaunchSubtitle(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view755<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.documentLaunchSubtitle(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(""))))
 }
 #endif
 
 #if os(iOS)
 @available(iOS 27.0, *)
-@MainActor @inline(never)
-private func view756(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).documentLaunchSubtitle((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view756<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.documentLaunchSubtitle((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
 }
 #endif
 
 #if os(iOS)
 @available(iOS 27.0, *)
-@MainActor @inline(never)
-private func view757(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).documentLaunchSubtitle((node.string(1) ?? "")))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view757<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.documentLaunchSubtitle((node.string(1) ?? "")))
 }
 #endif
 
 #if os(iOS)
 @available(iOS 27.0, *)
-@MainActor @inline(never)
-private func view759(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).documentLaunchTitle(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view759<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.documentLaunchTitle(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(""))))
 }
 #endif
 
 #if os(iOS)
 @available(iOS 27.0, *)
-@MainActor @inline(never)
-private func view760(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).documentLaunchTitle((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view760<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.documentLaunchTitle((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
 }
 #endif
 
 #if os(iOS)
 @available(iOS 27.0, *)
-@MainActor @inline(never)
-private func view761(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).documentLaunchTitle((node.string(1) ?? "")))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view761<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.documentLaunchTitle((node.string(1) ?? "")))
 }
 #endif
 
 #if os(macOS)
-@MainActor @inline(never)
-private func view763(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).dragPreviewsFormation((valueArgument_DragDropPreviewsFormation(node.argumentValue(1), tokens) ?? value_DragDropPreviewsFormation(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view763<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.dragPreviewsFormation((valueArgument_DragDropPreviewsFormation(node.argumentValue(1), tokens) ?? value_DragDropPreviewsFormation(0, tokens))))
 }
 #endif
 
-@MainActor @inline(never)
-private func view764(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).drawingGroup(opaque: (node.bool(1) ?? false), colorMode: (valueArgument_ColorRenderingMode(node.argumentValue(2), tokens) ?? .nonLinear)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view764<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.drawingGroup(opaque: (node.bool(1) ?? false), colorMode: (valueArgument_ColorRenderingMode(node.argumentValue(2), tokens) ?? .nonLinear)))
 }
 
 #if os(macOS)
-@MainActor @inline(never)
-private func view765(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).dropPreviewsFormation((valueArgument_DragDropPreviewsFormation(node.argumentValue(1), tokens) ?? value_DragDropPreviewsFormation(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view765<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.dropPreviewsFormation((valueArgument_DragDropPreviewsFormation(node.argumentValue(1), tokens) ?? value_DragDropPreviewsFormation(0, tokens))))
 }
 #endif
 
-@MainActor @inline(never)
-private func view767(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).dynamicTypeSize((valueArgument_DynamicTypeSize(node.argumentValue(1), tokens) ?? value_DynamicTypeSize(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view767<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.dynamicTypeSize((valueArgument_DynamicTypeSize(node.argumentValue(1), tokens) ?? value_DynamicTypeSize(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view768(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).edgesIgnoringSafeArea((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? value_Edge_Set(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view768<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.edgesIgnoringSafeArea((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? value_Edge_Set(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view769(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fileDialogBrowserOptions((valueArgument_FileDialogBrowserOptions(node.argumentValue(1), tokens) ?? value_FileDialogBrowserOptions(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view769<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.fileDialogBrowserOptions((valueArgument_FileDialogBrowserOptions(node.argumentValue(1), tokens) ?? value_FileDialogBrowserOptions(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view770(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fileDialogConfirmationLabel(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view770<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.fileDialogConfirmationLabel(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(""))))
 }
 
-@MainActor @inline(never)
-private func view771(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fileDialogConfirmationLabel((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view771<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.fileDialogConfirmationLabel((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
 }
 
-@MainActor @inline(never)
-private func view772(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fileDialogConfirmationLabel((node.string(1) ?? "")))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view772<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.fileDialogConfirmationLabel((node.string(1) ?? "")))
 }
 
-@MainActor @inline(never)
-private func view774(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fileDialogCustomizationID((node.string(1) ?? "")))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view774<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.fileDialogCustomizationID((node.string(1) ?? "")))
 }
 
-@MainActor @inline(never)
-private func view775(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fileDialogImportsUnresolvedAliases((node.bool(1) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view775<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.fileDialogImportsUnresolvedAliases((node.bool(1) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view776(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fileDialogMessage(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view776<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.fileDialogMessage(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(""))))
 }
 
-@MainActor @inline(never)
-private func view777(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fileDialogMessage((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view777<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.fileDialogMessage((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
 }
 
-@MainActor @inline(never)
-private func view778(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fileDialogMessage((node.string(1) ?? "")))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view778<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.fileDialogMessage((node.string(1) ?? "")))
 }
 
-@MainActor @inline(never)
-private func view780(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fileExporterFilenameLabel(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view780<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.fileExporterFilenameLabel(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(""))))
 }
 
-@MainActor @inline(never)
-private func view781(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fileExporterFilenameLabel((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view781<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.fileExporterFilenameLabel((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
 }
 
-@MainActor @inline(never)
-private func view782(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fileExporterFilenameLabel((node.string(1) ?? "")))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view782<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.fileExporterFilenameLabel((node.string(1) ?? "")))
 }
 
-@MainActor @inline(never)
-private func view784(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).findDisabled((node.bool(1) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view784<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.findDisabled((node.bool(1) ?? true)))
 }
 
-@MainActor @inline(never)
-private func view785(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fixedSize())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view785<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.fixedSize())
 }
 
-@MainActor @inline(never)
-private func view786(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fixedSize(horizontal: (node.bool(1) ?? false), vertical: (node.bool(2) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view786<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.fixedSize(horizontal: (node.bool(1) ?? false), vertical: (node.bool(2) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view787(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).flipsForRightToLeftLayoutDirection((node.bool(1) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view787<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.flipsForRightToLeftLayoutDirection((node.bool(1) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view788(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).focusEffectDisabled((node.bool(1) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view788<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.focusEffectDisabled((node.bool(1) ?? true)))
 }
 
 #if os(macOS)
-@MainActor @inline(never)
-private func view789(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).focusSection())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view789<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.focusSection())
 }
 #endif
 
-@MainActor @inline(never)
-private func view790(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).focusable((node.bool(1) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view790<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.focusable((node.bool(1) ?? true)))
 }
 
-@MainActor @inline(never)
-private func view791(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).focusable((node.bool(1) ?? true), interactions: (valueArgument_FocusInteractions(node.argumentValue(2), tokens) ?? value_FocusInteractions(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view791<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.focusable((node.bool(1) ?? true), interactions: (valueArgument_FocusInteractions(node.argumentValue(2), tokens) ?? value_FocusInteractions(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view792(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).font(valueArgument_Font(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view792<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.font(valueArgument_Font(node.argumentValue(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view793(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fontDesign(valueArgument_Font_Design(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view793<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.fontDesign(valueArgument_Font_Design(node.argumentValue(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view794(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fontWeight(valueArgument_Font_Weight(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view794<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.fontWeight(valueArgument_Font_Weight(node.argumentValue(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view795(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).fontWidth(valueArgument_Font_Width(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view795<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.fontWidth(valueArgument_Font_Width(node.argumentValue(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view796(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).foregroundColor(valueArgument_Color(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view796<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.foregroundColor(valueArgument_Color(node.argumentValue(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view797(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).foregroundStyle((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view797<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.foregroundStyle((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view798(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).foregroundStyle((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), (valueArgument_AnyShapeStyleValue(node.argumentValue(2), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view798<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.foregroundStyle((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), (valueArgument_AnyShapeStyleValue(node.argumentValue(2), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view799(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).foregroundStyle((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), (valueArgument_AnyShapeStyleValue(node.argumentValue(2), tokens) ?? value_AnyShapeStyleValue(0, tokens)), (valueArgument_AnyShapeStyleValue(node.argumentValue(3), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view799<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.foregroundStyle((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), (valueArgument_AnyShapeStyleValue(node.argumentValue(2), tokens) ?? value_AnyShapeStyleValue(0, tokens)), (valueArgument_AnyShapeStyleValue(node.argumentValue(3), tokens) ?? value_AnyShapeStyleValue(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view800(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view800<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     switch node.int(1) ?? 0 {
-    case 1: return AnyView(renderView(node.view(0), tokens).formStyle(.columns))
-    case 2: return AnyView(renderView(node.view(0), tokens).formStyle(.grouped))
-    default: return AnyView(renderView(node.view(0), tokens).formStyle(.automatic))
+    case 1: return sink.take(base.formStyle(.columns))
+    case 2: return sink.take(base.formStyle(.grouped))
+    default: return sink.take(base.formStyle(.automatic))
     }
 }
 
-@MainActor @inline(never)
-private func view801(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).frame(minWidth: node.cgFloat(1), idealWidth: node.cgFloat(2), maxWidth: node.cgFloat(3), minHeight: node.cgFloat(4), idealHeight: node.cgFloat(5), maxHeight: node.cgFloat(6), alignment: (valueArgument_Alignment(node.argumentValue(7), tokens) ?? .center)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view801<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.frame(minWidth: node.cgFloat(1), idealWidth: node.cgFloat(2), maxWidth: node.cgFloat(3), minHeight: node.cgFloat(4), idealHeight: node.cgFloat(5), maxHeight: node.cgFloat(6), alignment: (valueArgument_Alignment(node.argumentValue(7), tokens) ?? .center)))
 }
 
-@MainActor @inline(never)
-private func view802(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).frame(width: node.cgFloat(1), height: node.cgFloat(2), alignment: (valueArgument_Alignment(node.argumentValue(3), tokens) ?? .center)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view802<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.frame(width: node.cgFloat(1), height: node.cgFloat(2), alignment: (valueArgument_Alignment(node.argumentValue(3), tokens) ?? .center)))
 }
 
-@MainActor @inline(never)
-private func view803(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view803<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     switch node.int(1) ?? 0 {
-    case 1: return AnyView(renderView(node.view(0), tokens).gaugeStyle(.accessoryCircularCapacity))
-    case 2: return AnyView(renderView(node.view(0), tokens).gaugeStyle(.accessoryLinear))
-    case 3: return AnyView(renderView(node.view(0), tokens).gaugeStyle(.accessoryLinearCapacity))
-    case 4: return AnyView(renderView(node.view(0), tokens).gaugeStyle(.automatic))
-    case 5: return AnyView(renderView(node.view(0), tokens).gaugeStyle(.linearCapacity))
-    default: return AnyView(renderView(node.view(0), tokens).gaugeStyle(.accessoryCircular))
+    case 1: return sink.take(base.gaugeStyle(.accessoryCircularCapacity))
+    case 2: return sink.take(base.gaugeStyle(.accessoryLinear))
+    case 3: return sink.take(base.gaugeStyle(.accessoryLinearCapacity))
+    case 4: return sink.take(base.gaugeStyle(.automatic))
+    case 5: return sink.take(base.gaugeStyle(.linearCapacity))
+    default: return sink.take(base.gaugeStyle(.accessoryCircular))
     }
 }
 
-@MainActor @inline(never)
-private func view804(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).geometryGroup())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view804<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.geometryGroup())
 }
 
-@MainActor @inline(never)
-private func view805(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).glassEffect((valueArgument_Glass(node.argumentValue(1), tokens) ?? .regular), in: shapeArgument(node.view(2), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view805<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.glassEffect((valueArgument_Glass(node.argumentValue(1), tokens) ?? .regular), in: shapeArgument(node.view(2), tokens)))
 }
 
-@MainActor @inline(never)
-private func view806(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).glassEffectTransition((valueArgument_GlassEffectTransition(node.argumentValue(1), tokens) ?? value_GlassEffectTransition(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view806<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.glassEffectTransition((valueArgument_GlassEffectTransition(node.argumentValue(1), tokens) ?? value_GlassEffectTransition(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view807(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).grayscale((node.double(1) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view807<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.grayscale((node.double(1) ?? 0)))
 }
 
-@MainActor @inline(never)
-private func view808(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).gridCellAnchor((valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view808<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.gridCellAnchor((valueArgument_UnitPoint(node.argumentValue(1), tokens) ?? value_UnitPoint(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view809(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).gridCellUnsizedAxes((valueArgument_Axis_Set(node.argumentValue(1), tokens) ?? value_Axis_Set(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view809<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.gridCellUnsizedAxes((valueArgument_Axis_Set(node.argumentValue(1), tokens) ?? value_Axis_Set(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view810(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).gridColumnAlignment((valueArgument_HorizontalAlignment(node.argumentValue(1), tokens) ?? value_HorizontalAlignment(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view810<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.gridColumnAlignment((valueArgument_HorizontalAlignment(node.argumentValue(1), tokens) ?? value_HorizontalAlignment(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view811(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view811<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     switch node.int(1) ?? 0 {
-    default: return AnyView(renderView(node.view(0), tokens).groupBoxStyle(.automatic))
+    default: return sink.take(base.groupBoxStyle(.automatic))
     }
 }
 
-@MainActor @inline(never)
-private func view812(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).headerProminence((valueArgument_Prominence(node.argumentValue(1), tokens) ?? value_Prominence(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view812<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.headerProminence((valueArgument_Prominence(node.argumentValue(1), tokens) ?? value_Prominence(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view813(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).help(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view813<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.help(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(""))))
 }
 
-@MainActor @inline(never)
-private func view814(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).help((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view814<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.help((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
 }
 
-@MainActor @inline(never)
-private func view815(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).help((node.string(1) ?? "")))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view815<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.help((node.string(1) ?? "")))
 }
 
-@MainActor @inline(never)
-private func view817(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).hidden())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view817<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.hidden())
 }
 
 #if os(macOS)
-@MainActor @inline(never)
-private func view818(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).horizontalRadioGroupLayout())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view818<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.horizontalRadioGroupLayout())
 }
 #endif
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view819(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).hoverEffect(isEnabled: (node.bool(2) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view819<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.hoverEffect(isEnabled: (node.bool(2) ?? true)))
 }
 #endif
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view820(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).hoverEffect((valueArgument_HoverEffect(node.argumentValue(1), tokens) ?? .automatic)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view820<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.hoverEffect((valueArgument_HoverEffect(node.argumentValue(1), tokens) ?? .automatic)))
 }
 #endif
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view821(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).hoverEffect((valueArgument_HoverEffect(node.argumentValue(1), tokens) ?? .automatic), isEnabled: (node.bool(2) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view821<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.hoverEffect((valueArgument_HoverEffect(node.argumentValue(1), tokens) ?? .automatic), isEnabled: (node.bool(2) ?? true)))
 }
 #endif
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view822(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).hoverEffectDisabled((node.bool(1) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view822<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.hoverEffectDisabled((node.bool(1) ?? true)))
 }
 #endif
 
-@MainActor @inline(never)
-private func view823(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).hueRotation((valueArgument_Angle(node.argumentValue(1), tokens) ?? value_Angle(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view823<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.hueRotation((valueArgument_Angle(node.argumentValue(1), tokens) ?? value_Angle(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view824(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).ignoresSafeArea((valueArgument_SafeAreaRegions(node.argumentValue(1), tokens) ?? .all), edges: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view824<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.ignoresSafeArea((valueArgument_SafeAreaRegions(node.argumentValue(1), tokens) ?? .all), edges: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all)))
 }
 
 @available(macOS 27.0, iOS 27.0, *)
-@MainActor @inline(never)
-private func view825(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).ignoresSafeArea((valueArgument_SafeAreaRegions(node.argumentValue(1), tokens) ?? .all), edges: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all), alignment: valueArgument_Alignment(node.argumentValue(3), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view825<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.ignoresSafeArea((valueArgument_SafeAreaRegions(node.argumentValue(1), tokens) ?? .all), edges: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all), alignment: valueArgument_Alignment(node.argumentValue(3), tokens)))
 }
 
-@MainActor @inline(never)
-private func view826(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).imageScale((valueArgument_Image_Scale(node.argumentValue(1), tokens) ?? value_Image_Scale(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view826<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.imageScale((valueArgument_Image_Scale(node.argumentValue(1), tokens) ?? value_Image_Scale(0, tokens))))
 }
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view827(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view827<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     switch node.int(1) ?? 0 {
-    default: return AnyView(renderView(node.view(0), tokens).indexViewStyle(.page))
+    default: return sink.take(base.indexViewStyle(.page))
     }
 }
 #endif
 
-@MainActor @inline(never)
-private func view828(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).inspectorColumnWidth((node.cgFloat(1) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view828<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.inspectorColumnWidth((node.cgFloat(1) ?? 0)))
 }
 
-@MainActor @inline(never)
-private func view829(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).inspectorColumnWidth(min: node.cgFloat(1), ideal: (node.cgFloat(2) ?? 0), max: node.cgFloat(3)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view829<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.inspectorColumnWidth(min: node.cgFloat(1), ideal: (node.cgFloat(2) ?? 0), max: node.cgFloat(3)))
 }
 
-@MainActor @inline(never)
-private func view830(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).interactionActivityTrackingTag((node.string(1) ?? "")))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view830<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.interactionActivityTrackingTag((node.string(1) ?? "")))
 }
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view831(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).interactiveDismissDisabled((node.bool(1) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view831<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.interactiveDismissDisabled((node.bool(1) ?? true)))
 }
 #endif
 
-@MainActor @inline(never)
-private func view832(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).invalidatableContent((node.bool(1) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view832<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.invalidatableContent((node.bool(1) ?? true)))
 }
 
-@MainActor @inline(never)
-private func view833(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).italic((node.bool(1) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view833<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.italic((node.bool(1) ?? true)))
 }
 
-@MainActor @inline(never)
-private func view834(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).kerning((node.cgFloat(1) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view834<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.kerning((node.cgFloat(1) ?? 0)))
 }
 
-@MainActor @inline(never)
-private func view835(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).labelIconToTitleSpacing((node.cgFloat(1) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view835<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.labelIconToTitleSpacing((node.cgFloat(1) ?? 0)))
 }
 
-@MainActor @inline(never)
-private func view836(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).labelReservedIconWidth((node.cgFloat(1) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view836<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.labelReservedIconWidth((node.cgFloat(1) ?? 0)))
 }
 
-@MainActor @inline(never)
-private func view837(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view837<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     switch node.int(1) ?? 0 {
-    case 1: return AnyView(renderView(node.view(0), tokens).labelStyle(.iconOnly))
-    case 2: return AnyView(renderView(node.view(0), tokens).labelStyle(.titleAndIcon))
-    case 3: return AnyView(renderView(node.view(0), tokens).labelStyle(.titleOnly))
-    default: return AnyView(renderView(node.view(0), tokens).labelStyle(.automatic))
+    case 1: return sink.take(base.labelStyle(.iconOnly))
+    case 2: return sink.take(base.labelStyle(.titleAndIcon))
+    case 3: return sink.take(base.labelStyle(.titleOnly))
+    default: return sink.take(base.labelStyle(.automatic))
     }
 }
 
-@MainActor @inline(never)
-private func view838(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view838<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     switch node.int(1) ?? 0 {
-    default: return AnyView(renderView(node.view(0), tokens).labeledContentStyle(.automatic))
+    default: return sink.take(base.labeledContentStyle(.automatic))
     }
 }
 
-@MainActor @inline(never)
-private func view839(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).labelsHidden())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view839<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.labelsHidden())
 }
 
-@MainActor @inline(never)
-private func view840(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).labelsVisibility((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view840<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.labelsVisibility((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view841(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).layoutDirectionBehavior((valueArgument_LayoutDirectionBehavior(node.argumentValue(1), tokens) ?? value_LayoutDirectionBehavior(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view841<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.layoutDirectionBehavior((valueArgument_LayoutDirectionBehavior(node.argumentValue(1), tokens) ?? value_LayoutDirectionBehavior(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view842(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).layoutPriority((node.double(1) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view842<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.layoutPriority((node.double(1) ?? 0)))
 }
 
-@MainActor @inline(never)
-private func view843(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).lineLimit(cappedLineLimit((node.int(1) ?? 0)), reservesSpace: (node.bool(2) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view843<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.lineLimit(cappedLineLimit((node.int(1) ?? 0)), reservesSpace: (node.bool(2) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view844(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).lineLimit(node.int(1)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view844<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.lineLimit(node.int(1)))
 }
 
-@MainActor @inline(never)
-private func view845(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).lineLimit(cappedLineLimit((node.intRange(1) ?? 0...1))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view845<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.lineLimit(cappedLineLimit((node.intRange(1) ?? 0...1))))
 }
 
-@MainActor @inline(never)
-private func view847(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).lineSpacing((node.cgFloat(1) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view847<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.lineSpacing((node.cgFloat(1) ?? 0)))
 }
 
-@MainActor @inline(never)
-private func view848(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).listItemTint(valueArgument_Color(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view848<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.listItemTint(valueArgument_Color(node.argumentValue(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view849(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).listItemTint(valueArgument_ListItemTint(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view849<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.listItemTint(valueArgument_ListItemTint(node.argumentValue(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view850(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).listRowBackground(renderView(node.view(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view850<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.listRowBackground(renderView(node.view(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view851(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).listRowInsets((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all), node.cgFloat(2)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view851<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.listRowInsets((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all), node.cgFloat(2)))
 }
 
-@MainActor @inline(never)
-private func view852(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).listRowInsets(valueArgument_EdgeInsets(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view852<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.listRowInsets(valueArgument_EdgeInsets(node.argumentValue(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view853(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).listRowSeparator((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens)), edges: (valueArgument_VerticalEdge_Set(node.argumentValue(2), tokens) ?? .all)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view853<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.listRowSeparator((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens)), edges: (valueArgument_VerticalEdge_Set(node.argumentValue(2), tokens) ?? .all)))
 }
 
-@MainActor @inline(never)
-private func view854(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).listRowSeparatorTint(valueArgument_Color(node.argumentValue(1), tokens), edges: (valueArgument_VerticalEdge_Set(node.argumentValue(2), tokens) ?? .all)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view854<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.listRowSeparatorTint(valueArgument_Color(node.argumentValue(1), tokens), edges: (valueArgument_VerticalEdge_Set(node.argumentValue(2), tokens) ?? .all)))
 }
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view855(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).listRowSpacing(node.cgFloat(1)))
-}
-#endif
-
-#if os(iOS)
-@MainActor @inline(never)
-private func view856(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).listSectionIndexVisibility((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view855<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.listRowSpacing(node.cgFloat(1)))
 }
 #endif
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view857(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).listSectionMargins((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all), node.cgFloat(2)))
-}
-#endif
-
-@MainActor @inline(never)
-private func view858(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).listSectionSeparator((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens)), edges: (valueArgument_VerticalEdge_Set(node.argumentValue(2), tokens) ?? .all)))
-}
-
-@MainActor @inline(never)
-private func view859(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).listSectionSeparatorTint(valueArgument_Color(node.argumentValue(1), tokens), edges: (valueArgument_VerticalEdge_Set(node.argumentValue(2), tokens) ?? .all)))
-}
-
-#if os(iOS)
-@MainActor @inline(never)
-private func view860(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).listSectionSpacing((node.cgFloat(1) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view856<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.listSectionIndexVisibility((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
 }
 #endif
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view861(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).listSectionSpacing((valueArgument_ListSectionSpacing(node.argumentValue(1), tokens) ?? value_ListSectionSpacing(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view857<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.listSectionMargins((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all), node.cgFloat(2)))
 }
 #endif
 
-@MainActor @inline(never)
-private func view862(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    switch node.int(1) ?? 0 {
-#if os(macOS)
-    case 1: return AnyView(renderView(node.view(0), tokens).listStyle(.bordered))
-#endif
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view858<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.listSectionSeparator((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens)), edges: (valueArgument_VerticalEdge_Set(node.argumentValue(2), tokens) ?? .all)))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view859<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.listSectionSeparatorTint(valueArgument_Color(node.argumentValue(1), tokens), edges: (valueArgument_VerticalEdge_Set(node.argumentValue(2), tokens) ?? .all)))
+}
+
 #if os(iOS)
-    case 2: return AnyView(renderView(node.view(0), tokens).listStyle(.grouped))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view860<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.listSectionSpacing((node.cgFloat(1) ?? 0)))
+}
 #endif
-    case 3: return AnyView(renderView(node.view(0), tokens).listStyle(.inset))
+
 #if os(iOS)
-    case 4: return AnyView(renderView(node.view(0), tokens).listStyle(.insetGrouped))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view861<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.listSectionSpacing((valueArgument_ListSectionSpacing(node.argumentValue(1), tokens) ?? value_ListSectionSpacing(0, tokens))))
+}
 #endif
-    case 5: return AnyView(renderView(node.view(0), tokens).listStyle(.plain))
-    case 6: return AnyView(renderView(node.view(0), tokens).listStyle(.sidebar))
-    default: return AnyView(renderView(node.view(0), tokens).listStyle(.automatic))
-    }
-}
 
-@MainActor @inline(never)
-private func view863(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).luminanceToAlpha())
-}
-
-@MainActor @inline(never)
-private func view864(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).mask(renderView(node.view(1), tokens)))
-}
-
-@MainActor @inline(never)
-private func view865(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).mask(alignment: (valueArgument_Alignment(node.argumentValue(1), tokens) ?? .center), { ChildViews(nodes: node.views(2), tokens: tokens) }))
-}
-
-@MainActor @inline(never)
-private func view866(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).materialActiveAppearance((valueArgument_MaterialActiveAppearance(node.argumentValue(1), tokens) ?? value_MaterialActiveAppearance(0, tokens))))
-}
-
-@MainActor @inline(never)
-private func view867(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).menuActionDismissBehavior((valueArgument_MenuActionDismissBehavior(node.argumentValue(1), tokens) ?? value_MenuActionDismissBehavior(0, tokens))))
-}
-
-@MainActor @inline(never)
-private func view868(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).menuIndicator((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
-}
-
-@MainActor @inline(never)
-private func view869(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).menuOrder((valueArgument_MenuOrder(node.argumentValue(1), tokens) ?? value_MenuOrder(0, tokens))))
-}
-
-@MainActor @inline(never)
-private func view870(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view862<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     switch node.int(1) ?? 0 {
 #if os(macOS)
-    case 1: return AnyView(renderView(node.view(0), tokens).menuStyle(.borderedButton))
+    case 1: return sink.take(base.listStyle(.bordered))
 #endif
-    case 2: return AnyView(renderView(node.view(0), tokens).menuStyle(.borderlessButton))
-    case 3: return AnyView(renderView(node.view(0), tokens).menuStyle(.button))
-    default: return AnyView(renderView(node.view(0), tokens).menuStyle(.automatic))
+#if os(iOS)
+    case 2: return sink.take(base.listStyle(.grouped))
+#endif
+    case 3: return sink.take(base.listStyle(.inset))
+#if os(iOS)
+    case 4: return sink.take(base.listStyle(.insetGrouped))
+#endif
+    case 5: return sink.take(base.listStyle(.plain))
+    case 6: return sink.take(base.listStyle(.sidebar))
+    default: return sink.take(base.listStyle(.automatic))
     }
 }
 
-@MainActor @inline(never)
-private func view871(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).minimumScaleFactor((node.cgFloat(1) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view863<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.luminanceToAlpha())
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view864<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.mask(renderView(node.view(1), tokens)))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view865<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.mask(alignment: (valueArgument_Alignment(node.argumentValue(1), tokens) ?? .center), { SlotChildren(nodes: node.views(2), tokens: tokens) }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view866<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.materialActiveAppearance((valueArgument_MaterialActiveAppearance(node.argumentValue(1), tokens) ?? value_MaterialActiveAppearance(0, tokens))))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view867<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.menuActionDismissBehavior((valueArgument_MenuActionDismissBehavior(node.argumentValue(1), tokens) ?? value_MenuActionDismissBehavior(0, tokens))))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view868<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.menuIndicator((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view869<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.menuOrder((valueArgument_MenuOrder(node.argumentValue(1), tokens) ?? value_MenuOrder(0, tokens))))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view870<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    switch node.int(1) ?? 0 {
+#if os(macOS)
+    case 1: return sink.take(base.menuStyle(.borderedButton))
+#endif
+    case 2: return sink.take(base.menuStyle(.borderlessButton))
+    case 3: return sink.take(base.menuStyle(.button))
+    default: return sink.take(base.menuStyle(.automatic))
+    }
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view871<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.minimumScaleFactor((node.cgFloat(1) ?? 0)))
 }
 
 #if os(macOS)
-@MainActor @inline(never)
-private func view872(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).modifierKeyAlternate((valueArgument_EventModifiers(node.argumentValue(1), tokens) ?? value_EventModifiers(0, tokens)), { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view872<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.modifierKeyAlternate((valueArgument_EventModifiers(node.argumentValue(1), tokens) ?? value_EventModifiers(0, tokens)), { SlotChildren(nodes: node.views(2), tokens: tokens) }))
 }
 #endif
 
-@MainActor @inline(never)
-private func view873(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).monospaced((node.bool(1) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view873<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.monospaced((node.bool(1) ?? true)))
 }
 
-@MainActor @inline(never)
-private func view874(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).monospacedDigit())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view874<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.monospacedDigit())
 }
 
-@MainActor @inline(never)
-private func view875(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).moveDisabled((node.bool(1) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view875<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.moveDisabled((node.bool(1) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view876(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).multilineTextAlignment((valueArgument_TextAlignment(node.argumentValue(1), tokens) ?? value_TextAlignment(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view876<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.multilineTextAlignment((valueArgument_TextAlignment(node.argumentValue(1), tokens) ?? value_TextAlignment(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view877(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).multilineTextAlignment(strategy: (valueArgument_Text_AlignmentStrategy(node.argumentValue(1), tokens) ?? value_Text_AlignmentStrategy(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view877<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.multilineTextAlignment(strategy: (valueArgument_Text_AlignmentStrategy(node.argumentValue(1), tokens) ?? value_Text_AlignmentStrategy(0, tokens))))
 }
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view878(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).navigationBarBackButtonHidden((node.bool(1) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view878<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.navigationBarBackButtonHidden((node.bool(1) ?? true)))
 }
 #endif
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view879(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).navigationBarTitleDisplayMode((valueArgument_NavigationBarItem_TitleDisplayMode(node.argumentValue(1), tokens) ?? value_NavigationBarItem_TitleDisplayMode(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view879<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.navigationBarTitleDisplayMode((valueArgument_NavigationBarItem_TitleDisplayMode(node.argumentValue(1), tokens) ?? value_NavigationBarItem_TitleDisplayMode(0, tokens))))
 }
 #endif
 
-@MainActor @inline(never)
-private func view880(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).navigationLinkIndicatorVisibility((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view880<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.navigationLinkIndicatorVisibility((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view882(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).offset(x: (node.cgFloat(1) ?? 0), y: (node.cgFloat(2) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view882<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.offset(x: (node.cgFloat(1) ?? 0), y: (node.cgFloat(2) ?? 0)))
 }
 
-@MainActor @inline(never)
-private func view883(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).onAppear(perform: { tokens.performUnattended(node.action(1)) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view883<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.onAppear(perform: { tokens.performUnattended(node.action(1)) }))
 }
 
-@MainActor @inline(never)
-private func view884(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).onDisappear(perform: { tokens.performUnattended(node.action(1)) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view884<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.onDisappear(perform: { tokens.performUnattended(node.action(1)) }))
 }
 
 @available(macOS 27.0, iOS 27.0, *)
-@MainActor @inline(never)
-private func view885(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).onLongPressGesture(minimumDuration: (node.double(1) ?? 0.5), maximumDistance: (node.cgFloat(2) ?? 10), inputKinds: (valueArgument_GestureInputKinds(node.argumentValue(3), tokens) ?? .all), perform: { tokens.perform(node.action(4)) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view885<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(base.onLongPressGesture(minimumDuration: (node.double(1) ?? 0.5), maximumDistance: (node.cgFloat(2) ?? 10), inputKinds: (valueArgument_GestureInputKinds(node.argumentValue(3), tokens) ?? .all), perform: { tokens.perform(node.action(4)) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view886(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).onLongPressGesture(minimumDuration: (node.double(1) ?? 0.5), maximumDistance: (node.cgFloat(2) ?? 10), perform: { tokens.perform(node.action(3)) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view886<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(base.onLongPressGesture(minimumDuration: (node.double(1) ?? 0.5), maximumDistance: (node.cgFloat(2) ?? 10), perform: { tokens.perform(node.action(3)) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view887(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).onLongPressGesture(minimumDuration: (node.double(1) ?? 0.5), maximumDistance: (node.cgFloat(2) ?? 10), perform: { tokens.perform(node.action(4)) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view887<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(base.onLongPressGesture(minimumDuration: (node.double(1) ?? 0.5), maximumDistance: (node.cgFloat(2) ?? 10), perform: { tokens.perform(node.action(4)) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view888(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).onSubmit(of: (valueArgument_SubmitTriggers(node.argumentValue(1), tokens) ?? .text), { tokens.perform(node.action(2)) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view888<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(base.onSubmit(of: (valueArgument_SubmitTriggers(node.argumentValue(1), tokens) ?? .text), { tokens.perform(node.action(2)) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view892(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).onTapGesture(count: (node.int(1) ?? 1), perform: { tokens.perform(node.action(2)) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view892<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(base.onTapGesture(count: (node.int(1) ?? 1), perform: { tokens.perform(node.action(2)) }), node, sink)
 }
 
-@MainActor @inline(never)
-private func view893(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).opacity((node.double(1) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view893<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.opacity((node.double(1) ?? 0)))
 }
 
-@MainActor @inline(never)
-private func view894(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).overlay((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), ignoresSafeAreaEdges: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view894<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.overlay((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), ignoresSafeAreaEdges: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all)))
 }
 
-@MainActor @inline(never)
-private func view895(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).overlay((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: shapeArgument(node.view(2), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view895<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.overlay((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: shapeArgument(node.view(2), tokens)))
 }
 
-@MainActor @inline(never)
-private func view896(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).overlay(renderView(node.view(1), tokens), alignment: (valueArgument_Alignment(node.argumentValue(2), tokens) ?? .center)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view896<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.overlay(renderView(node.view(1), tokens), alignment: (valueArgument_Alignment(node.argumentValue(2), tokens) ?? .center)))
 }
 
-@MainActor @inline(never)
-private func view897(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).overlay(alignment: (valueArgument_Alignment(node.argumentValue(1), tokens) ?? .center), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
-}
-
-@available(macOS 27.1, iOS 27.1, *)
-@MainActor @inline(never)
-private func view898(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).overlayArrangementEdge(valueArgument_HorizontalEdge(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view897<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.overlay(alignment: (valueArgument_Alignment(node.argumentValue(1), tokens) ?? .center), content: { SlotChildren(nodes: node.views(2), tokens: tokens) }))
 }
 
 @available(macOS 27.1, iOS 27.1, *)
-@MainActor @inline(never)
-private func view899(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).overlayArrangementEdge(valueArgument_VerticalEdge(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view898<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.overlayArrangementEdge(valueArgument_HorizontalEdge(node.argumentValue(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view900(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).padding((node.cgFloat(1) ?? 0)))
+@available(macOS 27.1, iOS 27.1, *)
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view899<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.overlayArrangementEdge(valueArgument_VerticalEdge(node.argumentValue(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view901(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).padding((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all), node.cgFloat(2)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view900<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.padding((node.cgFloat(1) ?? 0)))
 }
 
-@MainActor @inline(never)
-private func view902(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).padding((valueArgument_EdgeInsets(node.argumentValue(1), tokens) ?? EdgeInsets())))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view901<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.padding((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all), node.cgFloat(2)))
 }
 
-@MainActor @inline(never)
-private func view903(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).paletteSelectionEffect((valueArgument_PaletteSelectionEffect(node.argumentValue(1), tokens) ?? value_PaletteSelectionEffect(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view902<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.padding((valueArgument_EdgeInsets(node.argumentValue(1), tokens) ?? EdgeInsets())))
 }
 
-@MainActor @inline(never)
-private func view904(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view903<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.paletteSelectionEffect((valueArgument_PaletteSelectionEffect(node.argumentValue(1), tokens) ?? value_PaletteSelectionEffect(0, tokens))))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view904<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     switch node.int(1) ?? 0 {
-    case 1: return AnyView(renderView(node.view(0), tokens).pickerStyle(.inline))
-    case 2: return AnyView(renderView(node.view(0), tokens).pickerStyle(.menu))
+    case 1: return sink.take(base.pickerStyle(.inline))
+    case 2: return sink.take(base.pickerStyle(.menu))
 #if os(iOS)
-    case 3: return AnyView(renderView(node.view(0), tokens).pickerStyle(.navigationLink))
+    case 3: return sink.take(base.pickerStyle(.navigationLink))
 #endif
-    case 4: return AnyView(renderView(node.view(0), tokens).pickerStyle(.palette))
+    case 4: return sink.take(base.pickerStyle(.palette))
 #if os(macOS)
-    case 5: return AnyView(renderView(node.view(0), tokens).pickerStyle(.radioGroup))
+    case 5: return sink.take(base.pickerStyle(.radioGroup))
 #endif
-    case 6: return AnyView(renderView(node.view(0), tokens).pickerStyle(.segmented))
-    case 7: if #available(macOS 27.0, iOS 27.0, *) { return AnyView(renderView(node.view(0), tokens).pickerStyle(.tabs)) } else { return AnyView(renderView(node.view(0), tokens).pickerStyle(.automatic)) }
+    case 6: return sink.take(base.pickerStyle(.segmented))
+    case 7: if #available(macOS 27.0, iOS 27.0, *) { return sink.take(base.pickerStyle(.tabs)) } else { return sink.take(base.pickerStyle(.automatic)) }
 #if os(iOS)
-    case 8: return AnyView(renderView(node.view(0), tokens).pickerStyle(.wheel))
+    case 8: return sink.take(base.pickerStyle(.wheel))
 #endif
-    default: return AnyView(renderView(node.view(0), tokens).pickerStyle(.automatic))
+    default: return sink.take(base.pickerStyle(.automatic))
     }
 }
 
 #if os(macOS)
-@MainActor @inline(never)
-private func view905(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).pointerStyle(valueArgument_PointerStyle(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view905<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.pointerStyle(valueArgument_PointerStyle(node.argumentValue(1), tokens)))
 }
 #endif
 
-@MainActor @inline(never)
-private func view907(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).position(x: (node.cgFloat(1) ?? 0), y: (node.cgFloat(2) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view907<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.position(x: (node.cgFloat(1) ?? 0), y: (node.cgFloat(2) ?? 0)))
 }
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view908(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).presentationCornerRadius(node.cgFloat(1)))
-}
-#endif
-
-#if os(iOS)
-@MainActor @inline(never)
-private func view909(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).presentationDetents((node.values(1, tokens, valueArgument_PresentationDetent).map { Set($0) } ?? [])))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view908<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.presentationCornerRadius(node.cgFloat(1)))
 }
 #endif
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view911(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).presentationDragIndicator((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view909<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.presentationDetents((node.values(1, tokens, valueArgument_PresentationDetent).map { Set($0) } ?? [])))
 }
 #endif
 
-@MainActor @inline(never)
-private func view912(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).privacySensitive((node.bool(1) ?? true)))
+#if os(iOS)
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view911<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.presentationDragIndicator((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
+}
+#endif
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view912<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.privacySensitive((node.bool(1) ?? true)))
 }
 
-@MainActor @inline(never)
-private func view913(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view913<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     switch node.int(1) ?? 0 {
-    case 1: return AnyView(renderView(node.view(0), tokens).progressViewStyle(.circular))
-    case 2: return AnyView(renderView(node.view(0), tokens).progressViewStyle(.linear))
-    default: return AnyView(renderView(node.view(0), tokens).progressViewStyle(.automatic))
+    case 1: return sink.take(base.progressViewStyle(.circular))
+    case 2: return sink.take(base.progressViewStyle(.linear))
+    default: return sink.take(base.progressViewStyle(.automatic))
     }
 }
 
-@MainActor @inline(never)
-private func view914(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).redacted(reason: (valueArgument_RedactionReasons(node.argumentValue(1), tokens) ?? value_RedactionReasons(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view914<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.redacted(reason: (valueArgument_RedactionReasons(node.argumentValue(1), tokens) ?? value_RedactionReasons(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view915(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).replaceDisabled((node.bool(1) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view915<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.replaceDisabled((node.bool(1) ?? true)))
 }
 
-@MainActor @inline(never)
-private func view916(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).rotation3DEffect((valueArgument_Angle(node.argumentValue(1), tokens) ?? value_Angle(0, tokens)), axis: (node.axis(2) ?? (x: 0, y: 0, z: 1)), anchor: (valueArgument_UnitPoint(node.argumentValue(3), tokens) ?? .center), anchorZ: (node.cgFloat(4) ?? 0), perspective: (node.cgFloat(5) ?? 1)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view916<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.rotation3DEffect((valueArgument_Angle(node.argumentValue(1), tokens) ?? value_Angle(0, tokens)), axis: (node.axis(2) ?? (x: 0, y: 0, z: 1)), anchor: (valueArgument_UnitPoint(node.argumentValue(3), tokens) ?? .center), anchorZ: (node.cgFloat(4) ?? 0), perspective: (node.cgFloat(5) ?? 1)))
 }
 
-@MainActor @inline(never)
-private func view917(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).rotationEffect((valueArgument_Angle(node.argumentValue(1), tokens) ?? value_Angle(0, tokens)), anchor: (valueArgument_UnitPoint(node.argumentValue(2), tokens) ?? .center)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view917<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.rotationEffect((valueArgument_Angle(node.argumentValue(1), tokens) ?? value_Angle(0, tokens)), anchor: (valueArgument_UnitPoint(node.argumentValue(2), tokens) ?? .center)))
 }
 
-@MainActor @inline(never)
-private func view918(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).safeAreaInset(edge: (valueArgument_HorizontalEdge(node.argumentValue(1), tokens) ?? value_HorizontalEdge(0, tokens)), alignment: (valueArgument_VerticalAlignment(node.argumentValue(2), tokens) ?? .center), spacing: node.cgFloat(3), content: { ChildViews(nodes: node.views(4), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view918<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.safeAreaInset(edge: (valueArgument_HorizontalEdge(node.argumentValue(1), tokens) ?? value_HorizontalEdge(0, tokens)), alignment: (valueArgument_VerticalAlignment(node.argumentValue(2), tokens) ?? .center), spacing: node.cgFloat(3), content: { SlotChildren(nodes: node.views(4), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view919(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).safeAreaInset(edge: (valueArgument_VerticalEdge(node.argumentValue(1), tokens) ?? value_VerticalEdge(0, tokens)), alignment: (valueArgument_HorizontalAlignment(node.argumentValue(2), tokens) ?? .center), spacing: node.cgFloat(3), content: { ChildViews(nodes: node.views(4), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view919<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.safeAreaInset(edge: (valueArgument_VerticalEdge(node.argumentValue(1), tokens) ?? value_VerticalEdge(0, tokens)), alignment: (valueArgument_HorizontalAlignment(node.argumentValue(2), tokens) ?? .center), spacing: node.cgFloat(3), content: { SlotChildren(nodes: node.views(4), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view920(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).safeAreaPadding((node.cgFloat(1) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view920<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.safeAreaPadding((node.cgFloat(1) ?? 0)))
 }
 
-@MainActor @inline(never)
-private func view921(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).safeAreaPadding((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all), node.cgFloat(2)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view921<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.safeAreaPadding((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all), node.cgFloat(2)))
 }
 
-@MainActor @inline(never)
-private func view922(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).safeAreaPadding((valueArgument_EdgeInsets(node.argumentValue(1), tokens) ?? EdgeInsets())))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view922<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.safeAreaPadding((valueArgument_EdgeInsets(node.argumentValue(1), tokens) ?? EdgeInsets())))
 }
 
-@MainActor @inline(never)
-private func view923(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).saturation((node.double(1) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view923<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.saturation((node.double(1) ?? 0)))
 }
 
-@MainActor @inline(never)
-private func view924(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).scaleEffect((node.cgFloat(1) ?? 0), anchor: (valueArgument_UnitPoint(node.argumentValue(2), tokens) ?? .center)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view924<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.scaleEffect((node.cgFloat(1) ?? 0), anchor: (valueArgument_UnitPoint(node.argumentValue(2), tokens) ?? .center)))
 }
 
-@MainActor @inline(never)
-private func view926(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).scaleEffect(x: (node.cgFloat(1) ?? 1.0), y: (node.cgFloat(2) ?? 1.0), anchor: (valueArgument_UnitPoint(node.argumentValue(3), tokens) ?? .center)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view926<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.scaleEffect(x: (node.cgFloat(1) ?? 1.0), y: (node.cgFloat(2) ?? 1.0), anchor: (valueArgument_UnitPoint(node.argumentValue(3), tokens) ?? .center)))
 }
 
-@MainActor @inline(never)
-private func view927(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).scaledToFill())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view927<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.scaledToFill())
 }
 
-@MainActor @inline(never)
-private func view928(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).scaledToFit())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view928<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.scaledToFit())
 }
 
-@MainActor @inline(never)
-private func view929(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).scenePadding((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view929<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.scenePadding((valueArgument_Edge_Set(node.argumentValue(1), tokens) ?? .all)))
 }
 
-@MainActor @inline(never)
-private func view930(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).scenePadding((valueArgument_ScenePadding(node.argumentValue(1), tokens) ?? value_ScenePadding(0, tokens)), edges: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view930<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.scenePadding((valueArgument_ScenePadding(node.argumentValue(1), tokens) ?? value_ScenePadding(0, tokens)), edges: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all)))
 }
 
-@MainActor @inline(never)
-private func view931(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).scrollBounceBehavior((valueArgument_ScrollBounceBehavior(node.argumentValue(1), tokens) ?? value_ScrollBounceBehavior(0, tokens)), axes: (valueArgument_Axis_Set(node.argumentValue(2), tokens) ?? [.vertical])))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view931<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.scrollBounceBehavior((valueArgument_ScrollBounceBehavior(node.argumentValue(1), tokens) ?? value_ScrollBounceBehavior(0, tokens)), axes: (valueArgument_Axis_Set(node.argumentValue(2), tokens) ?? [.vertical])))
 }
 
-@MainActor @inline(never)
-private func view932(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).scrollClipDisabled((node.bool(1) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view932<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.scrollClipDisabled((node.bool(1) ?? true)))
 }
 
-@MainActor @inline(never)
-private func view933(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).scrollContentBackground((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view933<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.scrollContentBackground((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view934(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).scrollDisabled((node.bool(1) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view934<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.scrollDisabled((node.bool(1) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view935(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).scrollDismissesKeyboard((valueArgument_ScrollDismissesKeyboardMode(node.argumentValue(1), tokens) ?? value_ScrollDismissesKeyboardMode(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view935<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.scrollDismissesKeyboard((valueArgument_ScrollDismissesKeyboardMode(node.argumentValue(1), tokens) ?? value_ScrollDismissesKeyboardMode(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view936(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).scrollEdgeEffectHidden((node.bool(1) ?? true), for: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view936<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.scrollEdgeEffectHidden((node.bool(1) ?? true), for: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? .all)))
 }
 
-@MainActor @inline(never)
-private func view937(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).scrollEdgeEffectStyle(valueArgument_ScrollEdgeEffectStyle(node.argumentValue(1), tokens), for: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? value_Edge_Set(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view937<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.scrollEdgeEffectStyle(valueArgument_ScrollEdgeEffectStyle(node.argumentValue(1), tokens), for: (valueArgument_Edge_Set(node.argumentValue(2), tokens) ?? value_Edge_Set(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view938(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).scrollIndicators((valueArgument_ScrollIndicatorVisibility(node.argumentValue(1), tokens) ?? value_ScrollIndicatorVisibility(0, tokens)), axes: (valueArgument_Axis_Set(node.argumentValue(2), tokens) ?? [.vertical, .horizontal])))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view938<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.scrollIndicators((valueArgument_ScrollIndicatorVisibility(node.argumentValue(1), tokens) ?? value_ScrollIndicatorVisibility(0, tokens)), axes: (valueArgument_Axis_Set(node.argumentValue(2), tokens) ?? [.vertical, .horizontal])))
 }
 
-@MainActor @inline(never)
-private func view939(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).scrollIndicatorsFlash(onAppear: (node.bool(1) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view939<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.scrollIndicatorsFlash(onAppear: (node.bool(1) ?? false)))
 }
 
-@MainActor @inline(never)
-private func view941(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).scrollTargetLayout(isEnabled: (node.bool(1) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view941<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.scrollTargetLayout(isEnabled: (node.bool(1) ?? true)))
 }
 
-@MainActor @inline(never)
-private func view942(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).searchCompletion((node.string(1) ?? "")))
-}
-
-#if os(iOS)
-@MainActor @inline(never)
-private func view944(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).searchDictationBehavior((valueArgument_TextInputDictationBehavior(node.argumentValue(1), tokens) ?? value_TextInputDictationBehavior(0, tokens))))
-}
-#endif
-
-@MainActor @inline(never)
-private func view945(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).sectionActions(content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
-}
-
-@MainActor @inline(never)
-private func view946(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).sectionIndexLabel(node.string(1)))
-}
-
-@MainActor @inline(never)
-private func view948(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).selectionDisabled((node.bool(1) ?? true)))
-}
-
-@MainActor @inline(never)
-private func view949(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).shadow(color: (valueArgument_Color(node.argumentValue(1), tokens) ?? Color(.sRGBLinear, white: 0, opacity: 0.33)), radius: (node.cgFloat(2) ?? 0), x: (node.cgFloat(3) ?? 0), y: (node.cgFloat(4) ?? 0)))
-}
-
-@MainActor @inline(never)
-private func view950(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).sliderThumbVisibility((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
-}
-
-@MainActor @inline(never)
-private func view951(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).speechAdjustedPitch((node.double(1) ?? 0)))
-}
-
-@MainActor @inline(never)
-private func view952(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).speechAlwaysIncludesPunctuation((node.bool(1) ?? true)))
-}
-
-@MainActor @inline(never)
-private func view953(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).speechAnnouncementsQueued((node.bool(1) ?? true)))
-}
-
-@MainActor @inline(never)
-private func view954(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).speechSpellsOutCharacters((node.bool(1) ?? true)))
-}
-
-@available(macOS 27.1, iOS 27.1, *)
-@MainActor @inline(never)
-private func view955(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).splitArrangementFixedLayoutSize(horizontal: (node.bool(1) ?? true), vertical: (node.bool(2) ?? true)))
-}
-
-@available(macOS 27.1, iOS 27.1, *)
-@MainActor @inline(never)
-private func view956(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).splitArrangementLayoutRatio(node.cgFloat(1)))
-}
-
-@available(macOS 27.1, iOS 27.1, *)
-@MainActor @inline(never)
-private func view957(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).splitArrangementLayoutRatio(minHorizontal: node.cgFloat(1), idealHorizontal: node.cgFloat(2), maxHorizontal: node.cgFloat(3), minVertical: node.cgFloat(4), idealVertical: node.cgFloat(5), maxVertical: node.cgFloat(6)))
-}
-
-@available(macOS 27.1, iOS 27.1, *)
-@MainActor @inline(never)
-private func view958(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).splitArrangementLayoutSize(minWidth: node.cgFloat(1), idealWidth: node.cgFloat(2), maxWidth: node.cgFloat(3), minHeight: node.cgFloat(4), idealHeight: node.cgFloat(5), maxHeight: node.cgFloat(6)))
-}
-
-@MainActor @inline(never)
-private func view959(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).springLoadingBehavior((valueArgument_SpringLoadingBehavior(node.argumentValue(1), tokens) ?? value_SpringLoadingBehavior(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view942<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.searchCompletion((node.string(1) ?? "")))
 }
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view960(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).statusBar(hidden: (node.bool(1) ?? false)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view944<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.searchDictationBehavior((valueArgument_TextInputDictationBehavior(node.argumentValue(1), tokens) ?? value_TextInputDictationBehavior(0, tokens))))
+}
+#endif
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view945<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.sectionActions(content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view946<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.sectionIndexLabel(node.string(1)))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view948<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.selectionDisabled((node.bool(1) ?? true)))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view949<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.shadow(color: (valueArgument_Color(node.argumentValue(1), tokens) ?? Color(.sRGBLinear, white: 0, opacity: 0.33)), radius: (node.cgFloat(2) ?? 0), x: (node.cgFloat(3) ?? 0), y: (node.cgFloat(4) ?? 0)))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view950<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.sliderThumbVisibility((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view951<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.speechAdjustedPitch((node.double(1) ?? 0)))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view952<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.speechAlwaysIncludesPunctuation((node.bool(1) ?? true)))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view953<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.speechAnnouncementsQueued((node.bool(1) ?? true)))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view954<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.speechSpellsOutCharacters((node.bool(1) ?? true)))
+}
+
+@available(macOS 27.1, iOS 27.1, *)
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view955<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.splitArrangementFixedLayoutSize(horizontal: (node.bool(1) ?? true), vertical: (node.bool(2) ?? true)))
+}
+
+@available(macOS 27.1, iOS 27.1, *)
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view956<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.splitArrangementLayoutRatio(node.cgFloat(1)))
+}
+
+@available(macOS 27.1, iOS 27.1, *)
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view957<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.splitArrangementLayoutRatio(minHorizontal: node.cgFloat(1), idealHorizontal: node.cgFloat(2), maxHorizontal: node.cgFloat(3), minVertical: node.cgFloat(4), idealVertical: node.cgFloat(5), maxVertical: node.cgFloat(6)))
+}
+
+@available(macOS 27.1, iOS 27.1, *)
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view958<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.splitArrangementLayoutSize(minWidth: node.cgFloat(1), idealWidth: node.cgFloat(2), maxWidth: node.cgFloat(3), minHeight: node.cgFloat(4), idealHeight: node.cgFloat(5), maxHeight: node.cgFloat(6)))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view959<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.springLoadingBehavior((valueArgument_SpringLoadingBehavior(node.argumentValue(1), tokens) ?? value_SpringLoadingBehavior(0, tokens))))
+}
+
+#if os(iOS)
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view960<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.statusBar(hidden: (node.bool(1) ?? false)))
 }
 #endif
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view961(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).statusBarHidden((node.bool(1) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view961<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.statusBarHidden((node.bool(1) ?? true)))
 }
 #endif
 
-@MainActor @inline(never)
-private func view962(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).strikethrough((node.bool(1) ?? true), pattern: (valueArgument_Text_LineStyle_Pattern(node.argumentValue(2), tokens) ?? .solid), color: valueArgument_Color(node.argumentValue(3), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view962<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.strikethrough((node.bool(1) ?? true), pattern: (valueArgument_Text_LineStyle_Pattern(node.argumentValue(2), tokens) ?? .solid), color: valueArgument_Color(node.argumentValue(3), tokens)))
 }
 
-@MainActor @inline(never)
-private func view963(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).submitLabel((valueArgument_SubmitLabel(node.argumentValue(1), tokens) ?? value_SubmitLabel(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view963<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.submitLabel((valueArgument_SubmitLabel(node.argumentValue(1), tokens) ?? value_SubmitLabel(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view964(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).submitScope((node.bool(1) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view964<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.submitScope((node.bool(1) ?? true)))
 }
 
-@MainActor @inline(never)
-private func view966(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).swipeActions(edge: (valueArgument_HorizontalEdge(node.argumentValue(1), tokens) ?? .trailing), allowsFullSwipe: (node.bool(2) ?? true), content: { ChildViews(nodes: node.views(3), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view966<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.swipeActions(edge: (valueArgument_HorizontalEdge(node.argumentValue(1), tokens) ?? .trailing), allowsFullSwipe: (node.bool(2) ?? true), content: { SlotChildren(nodes: node.views(3), tokens: tokens) }))
 }
 
 @available(macOS 27.0, iOS 27.0, *)
-@MainActor @inline(never)
-private func view967(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).swipeActionsContainer())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view967<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.swipeActionsContainer())
 }
 
-@MainActor @inline(never)
-private func view968(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).symbolColorRenderingMode(valueArgument_SymbolColorRenderingMode(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view968<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.symbolColorRenderingMode(valueArgument_SymbolColorRenderingMode(node.argumentValue(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view969(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).symbolEffectsRemoved((node.bool(1) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view969<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.symbolEffectsRemoved((node.bool(1) ?? true)))
 }
 
-@MainActor @inline(never)
-private func view970(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).symbolRenderingMode(valueArgument_SymbolRenderingMode(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view970<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.symbolRenderingMode(valueArgument_SymbolRenderingMode(node.argumentValue(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view971(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).symbolVariableValueMode(valueArgument_SymbolVariableValueMode(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view971<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.symbolVariableValueMode(valueArgument_SymbolVariableValueMode(node.argumentValue(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view972(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).symbolVariant((valueArgument_SymbolVariants(node.argumentValue(1), tokens) ?? value_SymbolVariants(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view972<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.symbolVariant((valueArgument_SymbolVariants(node.argumentValue(1), tokens) ?? value_SymbolVariants(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view973(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).tabItem({ ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view973<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.tabItem({ SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view974(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).tabViewBottomAccessory(content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view974<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.tabViewBottomAccessory(content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 #endif
 
 #if os(iOS)
 @available(iOS 26.1, *)
-@MainActor @inline(never)
-private func view975(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).tabViewBottomAccessory(isEnabled: (node.bool(1) ?? false), content: { ChildViews(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view975<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.tabViewBottomAccessory(isEnabled: (node.bool(1) ?? false), content: { SlotChildren(nodes: node.views(2), tokens: tokens) }))
 }
 #endif
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view976(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view976<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     switch node.int(1) ?? 0 {
-    case 1: return AnyView(renderView(node.view(0), tokens).tabViewStyle(.page))
-    case 2: return AnyView(renderView(node.view(0), tokens).tabViewStyle(.sidebarAdaptable))
-    case 3: return AnyView(renderView(node.view(0), tokens).tabViewStyle(.tabBarOnly))
-    default: return AnyView(renderView(node.view(0), tokens).tabViewStyle(.automatic))
+    case 1: return sink.take(base.tabViewStyle(.page))
+    case 2: return sink.take(base.tabViewStyle(.sidebarAdaptable))
+    case 3: return sink.take(base.tabViewStyle(.tabBarOnly))
+    default: return sink.take(base.tabViewStyle(.automatic))
     }
 }
 #endif
 
-@MainActor @inline(never)
-private func view977(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).tableColumnHeaders((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view977<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.tableColumnHeaders((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view978(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view978<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     switch node.int(1) ?? 0 {
 #if os(macOS)
-    case 1: return AnyView(renderView(node.view(0), tokens).tableStyle(.bordered))
+    case 1: return sink.take(base.tableStyle(.bordered))
 #endif
-    case 2: return AnyView(renderView(node.view(0), tokens).tableStyle(.inset))
-    default: return AnyView(renderView(node.view(0), tokens).tableStyle(.automatic))
+    case 2: return sink.take(base.tableStyle(.inset))
+    default: return sink.take(base.tableStyle(.automatic))
     }
 }
 
-@MainActor @inline(never)
-private func view979(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).textCase(valueArgument_Text_Case(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view979<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.textCase(valueArgument_Text_Case(node.argumentValue(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view980(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view980<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     switch node.int(1) ?? 0 {
-    case 1: if #available(macOS 27.0, iOS 27.0, *) { return AnyView(renderView(node.view(0), tokens).textFieldStyle(.bordered)) } else { return AnyView(renderView(node.view(0), tokens).textFieldStyle(.automatic)) }
-    case 2: return AnyView(renderView(node.view(0), tokens).textFieldStyle(.plain))
-    case 3: return AnyView(renderView(node.view(0), tokens).textFieldStyle(.roundedBorder))
+    case 1: if #available(macOS 27.0, iOS 27.0, *) { return sink.take(base.textFieldStyle(.bordered)) } else { return sink.take(base.textFieldStyle(.automatic)) }
+    case 2: return sink.take(base.textFieldStyle(.plain))
+    case 3: return sink.take(base.textFieldStyle(.roundedBorder))
 #if os(macOS)
-    case 4: return AnyView(renderView(node.view(0), tokens).textFieldStyle(.squareBorder))
+    case 4: return sink.take(base.textFieldStyle(.squareBorder))
 #endif
-    default: return AnyView(renderView(node.view(0), tokens).textFieldStyle(.automatic))
+    default: return sink.take(base.textFieldStyle(.automatic))
     }
 }
 
 #if os(iOS)
-@MainActor @inline(never)
-private func view981(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).textInputAutocapitalization(valueArgument_TextInputAutocapitalization(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view981<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.textInputAutocapitalization(valueArgument_TextInputAutocapitalization(node.argumentValue(1), tokens)))
 }
 #endif
 
 @available(macOS 27.0, iOS 27.0, *)
-@MainActor @inline(never)
-private func view982(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).textInputBorderShape((valueArgument_TextInputBorderShape(node.argumentValue(1), tokens) ?? value_TextInputBorderShape(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view982<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.textInputBorderShape((valueArgument_TextInputBorderShape(node.argumentValue(1), tokens) ?? value_TextInputBorderShape(0, tokens))))
 }
 
 #if os(macOS)
-@MainActor @inline(never)
-private func view983(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).textInputCompletion((node.string(1) ?? "")))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view983<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.textInputCompletion((node.string(1) ?? "")))
 }
 #endif
 
-@MainActor @inline(never)
-private func view984(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).textInputFormattingControlVisibility((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens)), for: (valueArgument_TextInputFormattingControlPlacement_Set(node.argumentValue(2), tokens) ?? value_TextInputFormattingControlPlacement_Set(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view984<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.textInputFormattingControlVisibility((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens)), for: (valueArgument_TextInputFormattingControlPlacement_Set(node.argumentValue(2), tokens) ?? value_TextInputFormattingControlPlacement_Set(0, tokens))))
 }
 
 #if os(macOS)
-@MainActor @inline(never)
-private func view987(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).textInputSuggestions({ ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view987<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.textInputSuggestions({ SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 #endif
 
-@MainActor @inline(never)
-private func view988(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).textScale((valueArgument_Text_Scale(node.argumentValue(1), tokens) ?? value_Text_Scale(0, tokens)), isEnabled: (node.bool(2) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view988<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.textScale((valueArgument_Text_Scale(node.argumentValue(1), tokens) ?? value_Text_Scale(0, tokens)), isEnabled: (node.bool(2) ?? true)))
 }
 
-@MainActor @inline(never)
-private func view989(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).textSelectionAffinity((valueArgument_TextSelectionAffinity(node.argumentValue(1), tokens) ?? value_TextSelectionAffinity(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view989<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.textSelectionAffinity((valueArgument_TextSelectionAffinity(node.argumentValue(1), tokens) ?? value_TextSelectionAffinity(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view990(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).tint(valueArgument_Color(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view990<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.tint(valueArgument_Color(node.argumentValue(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view991(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).tint(valueArgument_ColorStyleValue(node.argumentValue(1), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view991<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.tint(valueArgument_ColorStyleValue(node.argumentValue(1), tokens)))
 }
 
-@MainActor @inline(never)
-private func view992(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view992<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     switch node.int(1) ?? 0 {
-    case 1: return AnyView(renderView(node.view(0), tokens).toggleStyle(.button))
+    case 1: return sink.take(base.toggleStyle(.button))
 #if os(macOS)
-    case 2: return AnyView(renderView(node.view(0), tokens).toggleStyle(.checkbox))
+    case 2: return sink.take(base.toggleStyle(.checkbox))
 #endif
-    case 3: return AnyView(renderView(node.view(0), tokens).toggleStyle(.`switch`))
-    default: return AnyView(renderView(node.view(0), tokens).toggleStyle(.automatic))
+    case 3: return sink.take(base.toggleStyle(.`switch`))
+    default: return sink.take(base.toggleStyle(.automatic))
     }
 }
 
-@MainActor @inline(never)
-private func view993(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).tracking((node.cgFloat(1) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view993<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.tracking((node.cgFloat(1) ?? 0)))
 }
 
-@MainActor @inline(never)
-private func view995(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).transition((valueArgument_AnyTransition(node.argumentValue(1), tokens) ?? value_AnyTransition(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view995<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.transition((valueArgument_AnyTransition(node.argumentValue(1), tokens) ?? value_AnyTransition(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view996(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).truncationMode((valueArgument_Text_TruncationMode(node.argumentValue(1), tokens) ?? value_Text_TruncationMode(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view996<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.truncationMode((valueArgument_Text_TruncationMode(node.argumentValue(1), tokens) ?? value_Text_TruncationMode(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view997(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).typeSelectEquivalent(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view997<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.typeSelectEquivalent(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(""))))
 }
 
-@MainActor @inline(never)
-private func view998(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).typeSelectEquivalent((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view998<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.typeSelectEquivalent((node.resource(1) ?? LocalizedStringResource(stringLiteral: ""))))
 }
 
-@MainActor @inline(never)
-private func view999(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).typeSelectEquivalent((node.string(1) ?? "")))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view999<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.typeSelectEquivalent((node.string(1) ?? "")))
 }
 
-@MainActor @inline(never)
-private func view1002(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).typesettingLanguage((valueArgument_TypesettingLanguage(node.argumentValue(1), tokens) ?? value_TypesettingLanguage(0, tokens)), isEnabled: (node.bool(2) ?? true)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view1002<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.typesettingLanguage((valueArgument_TypesettingLanguage(node.argumentValue(1), tokens) ?? value_TypesettingLanguage(0, tokens)), isEnabled: (node.bool(2) ?? true)))
 }
 
-@MainActor @inline(never)
-private func view1003(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).underline((node.bool(1) ?? true), pattern: (valueArgument_Text_LineStyle_Pattern(node.argumentValue(2), tokens) ?? .solid), color: valueArgument_Color(node.argumentValue(3), tokens)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view1003<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.underline((node.bool(1) ?? true), pattern: (valueArgument_Text_LineStyle_Pattern(node.argumentValue(2), tokens) ?? .solid), color: valueArgument_Color(node.argumentValue(3), tokens)))
 }
 
-@MainActor @inline(never)
-private func view1004(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).unredacted())
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view1004<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.unredacted())
 }
 
-@MainActor @inline(never)
-private func view1005(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).writingDirection(strategy: (valueArgument_Text_WritingDirectionStrategy(node.argumentValue(1), tokens) ?? value_Text_WritingDirectionStrategy(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view1005<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.writingDirection(strategy: (valueArgument_Text_WritingDirectionStrategy(node.argumentValue(1), tokens) ?? value_Text_WritingDirectionStrategy(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view1006(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).writingToolsAffordanceVisibility((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view1006<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.writingToolsAffordanceVisibility((valueArgument_Visibility(node.argumentValue(1), tokens) ?? value_Visibility(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view1007(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).writingToolsBehavior((valueArgument_WritingToolsBehavior(node.argumentValue(1), tokens) ?? value_WritingToolsBehavior(0, tokens))))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view1007<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.writingToolsBehavior((valueArgument_WritingToolsBehavior(node.argumentValue(1), tokens) ?? value_WritingToolsBehavior(0, tokens))))
 }
 
-@MainActor @inline(never)
-private func view1008(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(renderView(node.view(0), tokens).zIndex((node.double(1) ?? 0)))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view1008<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(base.zIndex((node.double(1) ?? 0)))
 }
 
-@MainActor @inline(never)
-private func view1009(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ViewThatFits(in: (valueArgument_Axis_Set(node.argumentValue(0), tokens) ?? [.horizontal, .vertical]), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view1009<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ViewThatFits(in: (valueArgument_Axis_Set(node.argumentValue(0), tokens) ?? [.horizontal, .vertical]), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never)
-private func view1010(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    AnyView(ZStack(alignment: (valueArgument_Alignment(node.argumentValue(0), tokens) ?? .center), content: { ChildViews(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func view1010<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ZStack(alignment: (valueArgument_Alignment(node.argumentValue(0), tokens) ?? .center), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }

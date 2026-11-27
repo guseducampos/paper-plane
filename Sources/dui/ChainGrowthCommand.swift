@@ -1,0 +1,116 @@
+import AppKit
+import Engine
+import EngineSwiftUI
+import Foundation
+import SwiftUI
+
+private let chainBases = [
+    "Text(\"t\")",
+    "Image(systemName: \"star\")",
+    "VStack { Text(\"a\") }",
+    "HStack { Text(\"a\"); Text(\"b\") }",
+    "Circle()",
+    "Rectangle()",
+]
+
+private let chainModifiers = [
+    ".padding(1)", ".padding(.horizontal, 2)", ".opacity(0.5)", ".frame(width: 40)", ".frame(maxWidth: 80)",
+    ".background(Color.red)", ".foregroundStyle(.blue)", ".font(.headline)", ".border(Color.gray)", ".clipShape(Capsule())",
+    ".shadow(radius: 1)", ".blur(radius: 0.5)", ".rotationEffect(.degrees(5))", ".scaleEffect(1.1)", ".offset(x: 1)",
+    ".tint(.green)", ".overlay(Text(\"o\"))", ".disabled(false)", ".allowsHitTesting(true)", ".contentShape(Rectangle())",
+    ".compositingGroup()", ".zIndex(1)", ".layoutPriority(1)", ".fixedSize()", ".lineLimit(1)",
+    ".multilineTextAlignment(.center)", ".help(\"h\")", ".accessibilityLabel(\"a\")", ".saturation(0.5)", ".brightness(0.1)",
+    ".contrast(1.1)", ".grayscale(0.2)", ".hueRotation(.degrees(10))", ".colorMultiply(.yellow)", ".clipped()",
+    ".mask(Rectangle())", ".labelsHidden()", ".controlSize(.small)", ".textCase(.uppercase)", ".background(.thinMaterial)",
+]
+
+private struct ChainRandom {
+    var state: UInt64
+
+    mutating func next(_ bound: Int) -> Int {
+        state = state &* 6364136223846793005 &+ 1442695040888963407
+        return Int((state >> 33) % UInt64(bound))
+    }
+}
+
+private func distinctChains(_ count: Int, seed: UInt64) -> [String] {
+    var random = ChainRandom(state: seed)
+    var seen = Set<String>()
+    var chains: [String] = []
+    while chains.count < count {
+        let length = 1 + random.next(8)
+        let chain = chainBases[random.next(chainBases.count)] + (0..<length).map { _ in chainModifiers[random.next(chainModifiers.count)] }.joined()
+        if seen.insert(chain).inserted {
+            chains.append(chain)
+        }
+    }
+    return chains
+}
+
+private func chainProgram(_ chain: String) -> String {
+    "import SwiftUI\n\nstruct ContentView: View {\n    var body: some View {\n        \(chain)\n    }\n}\n"
+}
+
+@MainActor
+private func chainNode(_ chain: String) -> ViewNode? {
+    guard case .compiled(let compiled) = compileProgram(source: chainProgram(chain)),
+          case .rendered(let node) = evaluateRootView(compiled).outcome else { return nil }
+    return node
+}
+
+@MainActor
+private final class ChainHost {
+    let window: NSWindow
+    let host: NSHostingView<AnyView>
+
+    init() {
+        host = NSHostingView(rootView: AnyView(EmptyView()))
+        window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 200, height: 200), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.animationBehavior = .none
+        window.contentView = host
+        window.orderFrontRegardless()
+    }
+
+    func draw(_ node: ViewNode) -> Double {
+        let start = ContinuousClock.now
+        host.rootView = AnyView(InterpretedView(node: node))
+        host.layoutSubtreeIfNeeded()
+        host.display()
+        return perfMilliseconds(start.duration(to: .now)) * 1000
+    }
+}
+
+private func chainMedian(_ values: [Double]) -> Double {
+    let sorted = values.sorted()
+    return sorted.isEmpty ? 0 : sorted[sorted.count / 2]
+}
+
+@MainActor
+func chainGrowth(count: Int) -> Int32 {
+    perfStartApplication()
+    let nodes = distinctChains(count, seed: 46).compactMap { chain in chainNode(chain).map { (chain, $0) } }
+    let host = ChainHost()
+    _ = host.draw(nodes[0].1)
+    _ = host.draw(nodes[1].1)
+    let before = perfOwnUsage().footprint
+    var first: [Double] = []
+    for (_, node) in nodes.dropFirst(2) {
+        first.append(host.draw(node))
+    }
+    let afterFirst = perfOwnUsage().footprint
+    var seen: [Double] = []
+    for (_, node) in nodes.dropFirst(2) {
+        seen.append(host.draw(node))
+    }
+    let afterSeen = perfOwnUsage().footprint
+    let measured = Double(first.count)
+    print("shape \(BridgeShape.processDefault == .typed ? "typed" : "erased")")
+    print("chains \(first.count) of \(count) accepted")
+    let growth = (Double(afterFirst) - Double(before)) / 1024
+    print(String(format: "footprint growth over first draws: %.1f KB in all, %.2f KB per chain", growth, growth / measured))
+    print(String(format: "footprint growth over second draws: %.1f KB", (Double(afterSeen) - Double(afterFirst)) / 1024))
+    print(String(format: "draw of a never-seen chain: median %.1f us, mean %.1f us", chainMedian(first), first.reduce(0, +) / measured))
+    print(String(format: "draw of a seen chain: median %.1f us, mean %.1f us", chainMedian(seen), seen.reduce(0, +) / measured))
+    host.window.close()
+    return 0
+}

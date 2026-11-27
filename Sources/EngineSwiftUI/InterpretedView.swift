@@ -40,6 +40,7 @@ struct RenderContext: Equatable {
     var startTask: @MainActor (Int) async -> Void = { _ in }
     var decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
     var showsNavigationBars = true
+    var erasesEachNode = false
     var usesNativeChrome = false
     var ownsNavigationStack = false
     var ownsPresentation = false
@@ -57,6 +58,12 @@ struct RenderContext: Equatable {
     func control(_ view: AnyView, _ node: ViewNode) -> AnyView {
         guard let decorateControl, let identity = node.controlIdentity else { return view }
         return decorateControl(view, identity)
+    }
+
+    @MainActor @inline(never)
+    func control<V: View, S: ViewSink>(_ view: V, _ node: ViewNode, _ sink: S) -> S.Result {
+        guard let decorateControl, let identity = node.controlIdentity else { return sink.take(view) }
+        return sink.takeErased(decorateControl(AnyView(view), identity))
     }
 
     @MainActor
@@ -180,6 +187,7 @@ struct RenderContext: Equatable {
 
     static func == (lhs: RenderContext, rhs: RenderContext) -> Bool {
         lhs.owner === rhs.owner && lhs.epoch == rhs.epoch && lhs.design == rhs.design && lhs.showsNavigationBars == rhs.showsNavigationBars
+            && lhs.erasesEachNode == rhs.erasesEachNode
             && lhs.usesNativeChrome == rhs.usesNativeChrome && lhs.ownsNavigationStack == rhs.ownsNavigationStack
             && lhs.ownsPresentation == rhs.ownsPresentation && lhs.loadedImageID == rhs.loadedImageID
     }
@@ -206,6 +214,7 @@ public struct InterpretedView: View {
         pendingValue: @escaping @MainActor (Int) -> ViewArgument? = { _ in nil },
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil,
         showsNavigationBars: Bool = true,
+        bridgeShape: BridgeShape = .processDefault,
         drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil,
         reportGeometry: (@MainActor (Int, ViewArgument) -> Void)? = nil,
         recordLayoutStop: (@MainActor (TrapReason) -> Void)? = nil
@@ -219,6 +228,7 @@ public struct InterpretedView: View {
             pendingValue: pendingValue,
             decorateControl: decorateControl,
             showsNavigationBars: showsNavigationBars,
+            bridgeShape: bridgeShape,
             drawShape: drawShape,
             reportGeometry: reportGeometry,
             stopForLayout: recordLayoutStop,
@@ -242,6 +252,7 @@ public struct InterpretedView: View {
         startTask: (@MainActor (Int) async -> Void)? = nil,
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?,
         showsNavigationBars: Bool = true,
+        bridgeShape: BridgeShape = .processDefault,
         chrome: ProgramChrome = .contained,
         presentationGate: PresentationGate? = nil,
         openURL: OpenURLAction? = nil,
@@ -271,6 +282,7 @@ public struct InterpretedView: View {
         if let startTask {
             context.startTask = startTask
         }
+        context.erasesEachNode = bridgeShape == .erased
         context.usesNativeChrome = chrome.drawsNatively
         context.presentationGate = presentationGate
         context.sandboxOpenURL = openURL
@@ -339,6 +351,13 @@ public final class ProgramModel: ObservableObject {
     private var writeSequence = 0
     private var isDraining = false
     private var bridgeFailure: ProgramFailure?
+    #if DEBUG
+    public private(set) var slotRootTypeChanges: [String] = []
+
+    func noteSlotRootTypeChange(_ change: String) {
+        slotRootTypeChanges.append(change)
+    }
+    #endif
     lazy var presentationGate = PresentationGate { [weak self] failure in self?.stop(with: failure) }
 
     public init(
@@ -712,6 +731,7 @@ public struct ProgramView: View {
     private let tokens: DesignTokens
     private let decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
     private let showsNavigationBars: Bool
+    private let bridgeShape: BridgeShape
     private let failureNotice: FailureNotice
     private let chrome: ProgramChrome
 
@@ -720,6 +740,7 @@ public struct ProgramView: View {
         tokens: DesignTokens = DesignTokens(),
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil,
         showsNavigationBars: Bool = true,
+        bridgeShape: BridgeShape = .processDefault,
         failureNotice: FailureNotice = .standard,
         chrome: ProgramChrome = ProgramChrome.platformDefault,
         openURL: (@MainActor (URL) -> Void)? = nil
@@ -731,6 +752,7 @@ public struct ProgramView: View {
         self.tokens = tokens
         self.decorateControl = decorateControl
         self.showsNavigationBars = showsNavigationBars
+        self.bridgeShape = bridgeShape
         self.failureNotice = failureNotice
     }
 
@@ -766,6 +788,7 @@ public struct ProgramView: View {
                 startTask: { await model.runTask($0) },
                 decorateControl: decorateControl,
                 showsNavigationBars: showsNavigationBars,
+                bridgeShape: bridgeShape,
                 chrome: chrome,
                 presentationGate: model.presentationGate,
                 openURL: model.sandboxOpenURL,
@@ -864,9 +887,20 @@ let discardingOpenURL = makeDiscardingOpenURL(reporting: { _ in })
 struct NodeView: View, Equatable {
     let node: ViewNode
     let tokens: RenderContext
+    #if DEBUG
+    @State private var rootType = SlotRootTypeRecord()
+    #endif
 
     var body: some View {
+        #if DEBUG
+        build(node, tokens, SlotRootRecordingSink(record: rootType, tokens: tokens))
+        #else
         renderView(node, tokens)
+        #endif
+    }
+
+    nonisolated static func == (lhs: NodeView, rhs: NodeView) -> Bool {
+        lhs.node == rhs.node && lhs.tokens == rhs.tokens
     }
 }
 
@@ -1046,7 +1080,7 @@ struct SandboxedChildViews: View {
 private let interpolationAPI = -1
 private let stringPartAPI = -2
 private let formattedTextPartAPI = -7
-private let colorViewAPI = -9
+let colorViewAPI = -9
 private let textPartAPI = -12
 private let changeObserverAPI = -15
 private let focusSiteAPI = -16

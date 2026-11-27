@@ -214,7 +214,7 @@ private func argumentExpression(
     case .doubleRange: accessor = "node.doubleRange(\(index))"
     case .axis: accessor = "node.axis(\(index))"
     case .viewBuilder where isUnaryContent: return "{ NodeView(node: node.views(\(index))[0], tokens: tokens) }"
-    case .viewBuilder: return "{ ChildViews(nodes: node.views(\(index)), tokens: tokens) }"
+    case .viewBuilder: return "{ SlotChildren(nodes: node.views(\(index)), tokens: tokens) }"
     case .viewValue: return "renderView(node.view(\(index)), tokens)"
     case .valueArray:
         guard let type = parameter.valueType else { return nil }
@@ -456,10 +456,11 @@ private func steppedSliderOffsets(_ entry: APIEntry) -> (range: Int, step: Int)?
     return (range, step)
 }
 
-private func receiver(_ entry: APIEntry) -> String {
+private func receiver(_ entry: APIEntry, isTyped: Bool) -> String {
     switch entry.result {
     case .text: "renderText(node.view(0), tokens)"
     case .image: "renderImage(node.view(0), tokens)"
+    case .view where isTyped: "base"
     case .view: "renderView(node.view(0), tokens)"
     case .chartContent: "renderChartContent(node.view(0), tokens)"
     case .value: "node"
@@ -474,29 +475,29 @@ private func constructor(_ entry: APIEntry) -> String {
     return "\(entry.owner)\(call(entry, firstIndex: 0))"
 }
 
-private func insettableShapeSwitch(_ entry: APIEntry, index: Int, shapes: [(offset: Int, element: APIEntry)], body: String) -> String {
+private func insettableShapeSwitch(_ entry: APIEntry, index: Int, shapes: [(offset: Int, element: APIEntry)], body: String, empty: String) -> String {
     var output = "let shape = node.view(\(index))\n    switch shape.api {\n"
     for (shapeIndex, shape) in shapes {
         let checks = versionChecks(shape.availability, within: entry.availability)
         var block = "    case \(shapeIndex):\n"
         if !checks.isEmpty {
-            block += "        guard #available(\(availabilityCondition(checks))) else { return AnyView(EmptyView()) }\n"
+            block += "        guard #available(\(availabilityCondition(checks))) else { return \(empty) }\n"
         }
         block += "        let concreteShape = shape\(shapeIndex)(shape, tokens)\n        return \(body)\n"
         output += platformGuard(block, shape.availability, within: entry.availability)
     }
-    output += "    default: return AnyView(EmptyView())\n    }"
+    output += "    default: return \(empty)\n    }"
     return output
 }
 
-private func expression(_ entry: APIEntry, plottables: [String: String] = [:], style: String? = nil, isUnaryContent: Bool = false) -> String {
+private func expression(_ entry: APIEntry, plottables: [String: String] = [:], style: String? = nil, isUnaryContent: Bool = false, isTyped: Bool = false) -> String {
     if entry.isStaticMember {
         return constructor(entry)
     }
     if entry.isInitializer {
         return "\(entry.owner)\(call(entry, firstIndex: 0, plottables: plottables, style: style, isUnaryContent: isUnaryContent))"
     }
-    return "\(receiver(entry)).\(entry.name)\(call(entry, firstIndex: 1, plottables: plottables, style: style))"
+    return "\(receiver(entry, isTyped: isTyped)).\(entry.name)\(call(entry, firstIndex: 1, plottables: plottables, style: style))"
 }
 
 private func plottableGroups(_ entry: APIEntry) -> [(group: String, index: Int, types: [String])] {
@@ -515,11 +516,11 @@ private func combinations(_ choices: ArraySlice<[String]>) -> [[String]] {
 
 private let unaryContentContainers: Set<String> = ["ScrollView"]
 
-private func unaryContentBody(_ entry: APIEntry) -> String {
+private func unaryContentBody(_ entry: APIEntry, _ shape: FunctionShape) -> String {
     let builders = entry.parameters.indices.filter { entry.parameters[$0].kind == .viewBuilder }
-    guard builders.count == 1, let content = builders.first else { return "AnyView(\(expression(entry)))" }
-    let single = "AnyView(\(expression(entry, isUnaryContent: true)))"
-    return "guard node.views(\(content)).count == 1 else { return AnyView(\(expression(entry))) }\n    return \(single)"
+    guard builders.count == 1, let content = builders.first else { return shape.wrap(expression(entry)) }
+    let single = shape.wrap(expression(entry, isUnaryContent: true))
+    return "guard node.views(\(content)).count == 1 else { return \(shape.wrap(expression(entry))) }\n    return \(single)"
 }
 
 private func chartContentBody(_ entry: APIEntry) -> String {
@@ -537,15 +538,15 @@ private func chartContentBody(_ entry: APIEntry) -> String {
     return output + "    }"
 }
 
-private func styleSwitch(_ entry: APIEntry, styleValues: [String: [String]], valueAvailability: [String: [String: Availability]]) -> String {
+private func styleSwitch(_ entry: APIEntry, styleValues: [String: [String]], valueAvailability: [String: [String: Availability]], _ shape: FunctionShape) -> String {
     let firstIndex = entry.isInitializer ? 0 : 1
     guard let position = entry.parameters.firstIndex(where: { $0.kind == .styleValue }),
           let names = entry.parameters[position].valueType.flatMap({ styleValues[$0] }) else {
-        return "AnyView(EmptyView())"
+        return shape.empty
     }
     let versions = entry.parameters[position].valueType.flatMap { valueAvailability[$0] } ?? [:]
-    func styled(_ name: String) -> String { "AnyView(\(expression(entry, style: name)))" }
-    let fallback = names.first { isUsable(versions[$0] ?? .everywhere, within: entry.availability) }.map(styled) ?? "AnyView(EmptyView())"
+    func styled(_ name: String) -> String { shape.wrap(expression(entry, style: name, isTyped: shape.isModifier)) }
+    let fallback = names.first { isUsable(versions[$0] ?? .everywhere, within: entry.availability) }.map(styled) ?? shape.empty
     var output = "switch node.int(\(position + firstIndex)) ?? 0 {\n"
     output += switchBody(names.map { (styled($0), versions[$0] ?? .everywhere) }, within: entry.availability, fallback: fallback)
     return String(output.dropLast())
@@ -644,18 +645,8 @@ public func writeBridge(
     }
     output += "    case loadedImageAPI: return imageLoadedForTheProgram(tokens)\n"
     output += "    default: return \(emptyImage)\n    }\n}\n\n"
-    output += "@MainActor\nfunc renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {\n    switch node.api {\n"
-    for (index, entry) in callable where entry.result == .image {
-        output += caseLine("\(index)", "AnyView(image\(index)(node, tokens))", since: entry.availability, otherwise: "AnyView(EmptyView())")
-    }
-    for (index, entry) in callable where entry.result == .view {
-        let isControl = entry.parameters.contains { $0.kind.isControl } && !entry.runsItsActionWithoutAUser
-        let isChart = entry.isInitializer && entry.parameters.contains { $0.kind == .chartBuilder }
-        let call = "view\(index)(node, tokens)"
-        let dispatched = isControl ? "tokens.control(\(call), node)" : isChart ? "tokens.chart(\(call))" : ownedChromeCall(entry, call)
-        output += caseLine("\(index)", dispatched, since: entry.availability, otherwise: "AnyView(EmptyView())")
-    }
-    output += "    default: return specialView(node, tokens)\n    }\n}\n\n"
+    output += buildFunction(callable)
+    output += applyModifierFunction(callable)
     output += "@MainActor\nfunc renderChartContent(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {\n    switch node.api {\n"
     for (index, entry) in callable where entry.result == .chartContent {
         output += caseLine("\(index)", "chart\(index)(node, tokens)", since: entry.availability, otherwise: "specialChartContent(node, tokens)")
@@ -679,36 +670,41 @@ public func writeBridge(
         switch entry.result {
         case .text: (name, type, body) = ("text\(index)", "Text", expression(entry))
         case .image: (name, type, body) = ("image\(index)", "Image", expression(entry))
-        case .view where shapeProtocols.contains(entry.owner):
-            let receivers = shapeInits.filter { entry.owner != "InsettableShape" || shapeTypes[$0.element.owner] == true }
-            var cases = "let shape = node.view(0)\n    switch shape.api {\n"
-            for (shapeIndex, shape) in receivers {
-                let drawn = "AnyView(shape\(shapeIndex)(shape, tokens).\(entry.name)\(call(entry, firstIndex: 1)))"
-                cases += caseLine("\(shapeIndex)", drawn, since: shape.availability, within: entry.availability, otherwise: "AnyView(EmptyView())")
-            }
-            if entry.owner == "Shape" {
-                for engineShape in engineShapeReceivers {
-                    cases += "    case \(engineShape.api): return AnyView(\(engineShape.function)(shape, tokens).\(entry.name)\(call(entry, firstIndex: 1)))\n"
+        case .view:
+            let shape = FunctionShape(entry)
+            let bodyText: String
+            if shapeProtocols.contains(entry.owner) {
+                let receivers = shapeInits.filter { entry.owner != "InsettableShape" || shapeTypes[$0.element.owner] == true }
+                var cases = "let shape = node.view(0)\n    switch shape.api {\n"
+                for (shapeIndex, receiverShape) in receivers {
+                    let drawn = shape.wrap("shape\(shapeIndex)(shape, tokens).\(entry.name)\(call(entry, firstIndex: 1))")
+                    cases += caseLine("\(shapeIndex)", drawn, since: receiverShape.availability, within: entry.availability, otherwise: shape.empty)
                 }
+                if entry.owner == "Shape" {
+                    for engineShape in engineShapeReceivers {
+                        cases += "    case \(engineShape.api): return \(shape.wrap("\(engineShape.function)(shape, tokens).\(entry.name)\(call(entry, firstIndex: 1))"))\n"
+                    }
+                }
+                bodyText = cases + "    default: return \(shape.empty)\n    }"
+            } else if let offset = entry.parameters.firstIndex(where: { $0.kind == .insettableShape }) {
+                let shapeIndex = offset + (entry.isInitializer ? 0 : 1)
+                bodyText = insettableShapeSwitch(entry, index: shapeIndex, shapes: insettableInits, body: shape.wrap(expression(entry, isTyped: shape.isModifier)), empty: shape.empty)
+            } else if entry.parameters.contains(where: { $0.kind == .styleValue }) {
+                bodyText = styleSwitch(entry, styleValues: styleValues, valueAvailability: valueAvailability, shape)
+            } else if unaryContentContainers.contains(entry.owner) && entry.isInitializer {
+                bodyText = unaryContentBody(entry, shape)
+            } else {
+                bodyText = shape.wrap(expression(entry, isTyped: shape.isModifier))
             }
-            cases += "    default: return AnyView(EmptyView())\n    }"
-            (name, type, body) = ("view\(index)", "AnyView", cases)
-        case .view where entry.parameters.contains(where: { $0.kind == .insettableShape }):
-            let offset = entry.parameters.firstIndex { $0.kind == .insettableShape } ?? 0
-            let shapeIndex = offset + (entry.isInitializer ? 0 : 1)
-            (name, type, body) = ("view\(index)", "AnyView", insettableShapeSwitch(entry, index: shapeIndex, shapes: insettableInits, body: "AnyView(\(expression(entry)))"))
-        case .view where entry.parameters.contains(where: { $0.kind == .styleValue }):
-            (name, type, body) = ("view\(index)", "AnyView", styleSwitch(entry, styleValues: styleValues, valueAvailability: valueAvailability))
-        case .view where unaryContentContainers.contains(entry.owner) && entry.isInitializer:
-            (name, type, body) = ("view\(index)", "AnyView", unaryContentBody(entry))
-        case .view: (name, type, body) = ("view\(index)", "AnyView", "AnyView(\(expression(entry)))")
+            output += "\n" + platformGuard("\(availabilityAttribute(entry.availability))\(shape.attributes)\nprivate func view\(index)\(shape.signature) {\n    \(bodyText)\n}\n", entry.availability)
+            if let valueType = entry.valueType {
+                output += "\n" + platformGuard("\(availabilityAttribute(entry.availability))@MainActor @inline(never)\nprivate func value\(index)(_ node: ViewNode, _ tokens: RenderContext) -> \(valueType)? {\n    \(valueCall(entry))\n}\n", entry.availability)
+            }
+            continue
         case .chartContent: (name, type, body) = ("chart\(index)", "AnyChartContent", chartContentBody(entry))
         case .value: (name, type, body) = ("value\(index)", "\(entry.valueType ?? entry.owner)?", valueCall(entry))
         }
         output += "\n" + platformGuard("\(availabilityAttribute(entry.availability))@MainActor @inline(never)\nprivate func \(name)(_ node: ViewNode, _ tokens: RenderContext) -> \(type) {\n    \(body)\n}\n", entry.availability)
-        if entry.result == .view, let valueType = entry.valueType {
-            output += "\n" + platformGuard("\(availabilityAttribute(entry.availability))@MainActor @inline(never)\nprivate func value\(index)(_ node: ViewNode, _ tokens: RenderContext) -> \(valueType)? {\n    \(valueCall(entry))\n}\n", entry.availability)
-        }
     }
     return output
 }
@@ -716,16 +712,118 @@ public func writeBridge(
 private let gridItemType = "GridItem"
 private let adaptiveGridAxes = ["LazyVGrid": "horizontal", "LazyHGrid": "vertical"]
 
-private func ownedChromeCall(_ entry: APIEntry, _ call: String) -> String {
-    if entry.isInitializer, let axis = adaptiveGridAxes[entry.owner], entry.parameters.first?.valueType == gridItemType {
-        return "boundedAdaptiveGrid(node, tokens, along: .\(axis), \(call))"
+private func adaptiveGridAxis(_ entry: APIEntry) -> String? {
+    guard entry.isInitializer, entry.parameters.first?.valueType == gridItemType else { return nil }
+    return adaptiveGridAxes[entry.owner]
+}
+
+private func isChartContainer(_ entry: APIEntry) -> Bool {
+    entry.isInitializer && entry.parameters.contains { $0.kind == .chartBuilder }
+}
+
+private func isControlEntry(_ entry: APIEntry) -> Bool {
+    entry.parameters.contains { $0.kind.isControl } && !entry.runsItsActionWithoutAUser
+}
+
+private func isViewModifier(_ entry: APIEntry) -> Bool {
+    entry.result == .view && !entry.isInitializer && !entry.isStaticMember && !shapeProtocols.contains(entry.owner)
+}
+
+private enum FunctionKind {
+    case erased
+    case typedView
+    case modifier
+}
+
+private struct FunctionShape {
+    let kind: FunctionKind
+    let isControl: Bool
+
+    init(_ entry: APIEntry) {
+        isControl = isControlEntry(entry)
+        if isViewModifier(entry) {
+            kind = .modifier
+        } else if isChartContainer(entry) || adaptiveGridAxis(entry) != nil {
+            kind = .erased
+        } else {
+            kind = .typedView
+        }
     }
+
+    var isModifier: Bool { kind == .modifier }
+
+    func wrap(_ view: String) -> String {
+        switch kind {
+        case .erased: "AnyView(\(view))"
+        case _ where isControl: "tokens.control(\(view), node, sink)"
+        default: "sink.take(\(view))"
+        }
+    }
+
+    var empty: String {
+        kind == .erased ? "AnyView(EmptyView())" : "sink.take(EmptyView())"
+    }
+
+    var attributes: String {
+        kind == .erased ? "@MainActor @inline(never)" : "@MainActor @inline(never) \(neverSpecialized)"
+    }
+
+    var signature: String {
+        switch kind {
+        case .erased: "(_ node: ViewNode, _ tokens: RenderContext) -> AnyView"
+        case .typedView: "<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result"
+        case .modifier: "<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result"
+        }
+    }
+}
+
+private let neverSpecialized = "@_semantics(\"optimize.sil.specialize.generic.never\")"
+private let emptyTaken = "sink.take(EmptyView())"
+
+private func buildFunction(_ callable: [(offset: Int, element: APIEntry)]) -> String {
+    var output = "@MainActor \(neverSpecialized)\nfunc build<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {\n    switch node.api {\n"
+    for (index, entry) in callable where entry.result == .image {
+        output += caseLine("\(index)", "sink.take(image\(index)(node, tokens))", since: entry.availability, otherwise: emptyTaken)
+    }
+    for (index, entry) in callable where entry.result == .text {
+        let special = "sink.takeErased(specialView(node, tokens))"
+        output += caseLine("\(index)", "tokens.erasesEachNode ? \(special) : sink.take(text\(index)(node, tokens))", since: entry.availability, otherwise: special)
+    }
+    for (index, entry) in callable where entry.result == .view {
+        output += caseLine("\(index)", buildDispatch(index, entry), since: entry.availability, otherwise: emptyTaken)
+    }
+    output += "    default: return specialBuild(node, tokens, sink)\n    }\n}\n\n"
+    return output
+}
+
+private func buildDispatch(_ index: Int, _ entry: APIEntry) -> String {
+    let function = "view\(index)"
+    if let axis = adaptiveGridAxis(entry) {
+        return "sink.takeErased(boundedAdaptiveGrid(node, tokens, along: .\(axis), \(function)(node, tokens)))"
+    }
+    if isChartContainer(entry) {
+        return "sink.takeErased(tokens.chart(\(function)(node, tokens)))"
+    }
+    guard isViewModifier(entry) else { return "\(function)(node, tokens, sink)" }
+    return ownedChromeCall(entry, "chained(node, tokens, sink)", receiverOnly: "build(node.view(0), tokens, sink)")
+}
+
+private func applyModifierFunction(_ callable: [(offset: Int, element: APIEntry)]) -> String {
+    var output = "@MainActor \(neverSpecialized)\nfunc applyModifier<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {\n    switch node.api {\n"
+    for (index, entry) in callable where isViewModifier(entry) {
+        output += caseLine("\(index)", "view\(index)(base, node, tokens, sink)", since: entry.availability, otherwise: emptyTaken)
+    }
+    output += "    default: return sink.take(base)\n    }\n}\n\n"
+    return output
+}
+
+private func ownedChromeCall(_ entry: APIEntry, _ call: String, receiverOnly: String) -> String {
     guard entry.owner == "View" else { return call }
     if modifiersActingOnTheNearestStack.contains(entry.name) {
-        return "tokens.ownsNavigationStack ? \(call) : renderView(node.view(0), tokens)"
+        return "tokens.ownsNavigationStack ? \(call) : \(receiverOnly)"
     }
     if modifiersActingOnTheNearestPresentation.contains(entry.name) {
-        return "tokens.ownsPresentation ? \(call) : renderView(node.view(0), tokens)"
+        return "tokens.ownsPresentation ? \(call) : \(receiverOnly)"
     }
     return call
 }

@@ -93,6 +93,8 @@ flowchart LR
     bridge --> swiftui["Real SwiftUI"]
 ```
 
+The bridge draws each `ViewNode` slot, a `NodeView`, as one SwiftUI value erased once at its root. `build(node, tokens, sink)`, generated, switches on the API number: a view or container hands its typed value to the sink, and a modifier recurses into its receiver with a `ModifierSink` that applies the modifier to whatever typed value comes back, so `Text("a").padding().opacity(0.5)` reaches SwiftUI as `ModifiedContent<ModifiedContent<Text, _PaddingLayout>, _OpacityEffect>` inside one `AnyView`. A chain is cut by an erased slot every 16 modifiers. Children of a generated container are a fixed group of up to 10 `NodeView`s, each still erased and `Equatable`, and an indexed `ForEach` above 10. `BridgeShape.erased`, which `DUI_ERASED_BRIDGE=1` selects for the process, keeps the earlier shape, where every node and every modifier is its own `AnyView` and children always sit in the indexed `ForEach`, for comparison and as a fallback.
+
 ## Capabilities
 
 A capability is how a program reaches something outside itself that the host owns, such as the user's location. Each one follows the same shape, set by `Location` in round 45, so a new capability copies it rather than inventing another:

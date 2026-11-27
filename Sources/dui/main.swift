@@ -400,6 +400,8 @@ case "check":
     exit(check(arguments[2], policy: policy, platform: targetPlatform))
 case "bench":
     exit(benchmark(arguments[2]))
+case "chains":
+    exit(MainActor.assumeIsolated { chainGrowth(count: Int(arguments[2]) ?? 2000) })
 default:
     printError("unknown command \(arguments[1])")
     exit(2)
