@@ -13,6 +13,7 @@ import Testing
 
 @Test func thePushedScreenLimitIsTheSameInTheResolverAndTheVM() {
     #expect(EngineResolve.maximumPushedScreens == EngineBytecode.maximumPushedScreens)
+    #expect(EngineResolve.maximumNavigationWriteBackRounds == EngineBytecode.maximumNavigationWriteBackRounds)
 }
 
 @Test func theAdaptiveGridMinimumIsTheSameInTheResolverAndTheBridge() {

@@ -2005,5 +2005,42 @@
         "to": false
       }
     ]
+  },
+  {
+    "file": "navigation-destination-observed-flags-swap-in-the-other-order.swift",
+    "steps": [
+      0,
+      1
+    ]
+  },
+  {
+    "file": "navigation-destination-observed-flags-swap-on-a-sibling.swift",
+    "steps": [
+      0,
+      1
+    ]
+  },
+  {
+    "file": "navigation-destination-observed-flags-swap-counts-writes.swift",
+    "steps": [
+      0,
+      1
+    ]
+  },
+  {
+    "file": "navigation-destination-observed-flags-swap-under-a-link.swift",
+    "steps": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "file": "navigation-destination-observed-flags-swap-under-a-link-in-the-other-order.swift",
+    "steps": [
+      0,
+      1,
+      2
+    ]
   }
 ]

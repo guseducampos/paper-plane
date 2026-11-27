@@ -452,6 +452,8 @@ extension FunctionEmitter {
             emitTrap(.navigationWouldReorder, when: operand(arguments[0]).raw)
         case .trapIfNavigationTooDeep:
             emitTrap(.navigationTooDeep, when: operand(arguments[0]).raw)
+        case .trapIfNavigationDidNotSettle:
+            emitTrap(.navigationDidNotSettle, when: operand(arguments[0]).raw)
         case .taskSleep:
             emitSuspension(nanoseconds: operand(arguments[0]).raw, into: target.raw)
         }

@@ -142,6 +142,7 @@ public let maximumCostlyContainerNesting = 12
 public let maximumUnavailableViewNesting = 4
 public let maximumFormRows = 200
 public let maximumPushedScreens = 256
+public let maximumNavigationWriteBackRounds = 8
 public let maximumSliderSteps = 500.0
 
 public func isSafeSliderStep(lower: Double, upper: Double, step: Double) -> Bool {

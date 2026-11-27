@@ -89,7 +89,7 @@ extension Resolver {
         return made
     }
 
-    func finishPresentations(rootView: FunctionDecl?) {
+    func finishPresentations(rootView: FunctionDecl?, eachPass: [Stmt]) {
         guard let presentation, let rootView, case .returnValue(let body?, let at)? = rootView.body.first else { return }
         let content = Variable(name: "", isMutable: true, type: .view, owner: rootView)
         let row = Variable(name: "", isMutable: false, type: .int, owner: rootView)
@@ -131,7 +131,7 @@ extension Resolver {
             .assign(target: global(presentation.owners), value: global(presentation.claims), position: at),
             .assign(target: global(presentation.ownerChecks), value: global(presentation.claimChecks), position: at),
         ]
-        let pass: [Stmt] = [
+        let pass: [Stmt] = eachPass + [
             .assign(target: layers, value: empty(.array(.view)), position: at),
             .assign(target: keys, value: empty(.array(.int)), position: at),
             .assign(target: Expr(.variable(presentation.level), type: .int, position: at), value: selectionInteger(0, at), position: at),

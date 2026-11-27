@@ -1234,5 +1234,71 @@
         "element": "Show false"
       }
     ]
+  },
+  {
+    "file": "Conformance/Interactive/navigation-destination-observed-flags-swap-in-the-other-order.swift",
+    "steps": [
+      {
+        "element": "Show a"
+      },
+      {
+        "element": "Swap"
+      },
+      0
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/navigation-destination-observed-flags-swap-on-a-sibling.swift",
+    "steps": [
+      {
+        "element": "Show a"
+      },
+      {
+        "element": "Swap"
+      },
+      0
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/navigation-destination-observed-flags-swap-counts-writes.swift",
+    "steps": [
+      {
+        "element": "Show a"
+      },
+      {
+        "element": "Swap"
+      },
+      0
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/navigation-destination-observed-flags-swap-under-a-link.swift",
+    "steps": [
+      {
+        "element": "Show a"
+      },
+      {
+        "element": "Deeper"
+      },
+      {
+        "element": "Swap"
+      },
+      0
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/navigation-destination-observed-flags-swap-under-a-link-in-the-other-order.swift",
+    "steps": [
+      {
+        "element": "Show a"
+      },
+      {
+        "element": "Deeper"
+      },
+      {
+        "element": "Swap"
+      },
+      0
+    ]
   }
 ]

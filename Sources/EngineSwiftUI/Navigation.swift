@@ -131,6 +131,17 @@ struct NavigationContainer: View {
                 }
             }
         }
+        .writingBackDroppedScreens(node, tokens)
+    }
+}
+
+extension View {
+    func writingBackDroppedScreens(_ node: ViewNode, _ tokens: RenderContext) -> some View {
+        let performAfterThisUpdate = tokens.performAfterThisUpdate
+        return onChange(of: node.int(6) ?? 0) {
+            guard node.bool(5) == true, case .action(let writeBack)? = node.argumentValue(4) else { return }
+            performAfterThisUpdate(writeBack)
+        }
     }
 }
 

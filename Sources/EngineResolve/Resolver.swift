@@ -436,7 +436,7 @@ final class Resolver {
         finishJSONEncoding()
         finishErrors()
         finishSelection()
-        finishPresentations(rootView: rootView)
+        finishPresentations(rootView: rootView, eachPass: navigationPassReset)
         resetNavigationEachRender(rootView: rootView)
         allFunctions += synthesizedEqualities
         rejectBindingsUsedAsValues(in: allFunctions)

@@ -32,6 +32,8 @@ struct RenderContext: Equatable {
     var perform: @MainActor (Int) -> Void
     var performInOrder: (@MainActor ([Int]) -> Void)?
     var performUnattended: @MainActor (Int) -> Void = { _ in }
+    var performAfterThisUpdate: @MainActor (Int) -> Void = { _ in }
+    var performObserver: @MainActor (Int) -> Void = { _ in }
     var write: @MainActor (Int, ViewArgument) -> Void
     var writeThenPerform: (@MainActor (Int, ViewArgument, Int, Bool) -> Void)?
     var pendingValue: @MainActor (Int) -> ViewArgument? = { _ in nil }
@@ -232,6 +234,8 @@ public struct InterpretedView: View {
         perform: @escaping @MainActor (Int) -> Void,
         performInOrder: (@MainActor ([Int]) -> Void)? = nil,
         performUnattended: (@MainActor (Int) -> Void)? = nil,
+        performAfterThisUpdate: (@MainActor (Int) -> Void)? = nil,
+        performObserver: (@MainActor (Int) -> Void)? = nil,
         write: @escaping @MainActor (Int, ViewArgument) -> Void,
         writeThenPerform: (@MainActor (Int, ViewArgument, Int, Bool) -> Void)? = nil,
         pendingValue: @escaping @MainActor (Int) -> ViewArgument?,
@@ -262,6 +266,8 @@ public struct InterpretedView: View {
             decorateControl: decorateControl,
             showsNavigationBars: showsNavigationBars
         )
+        context.performAfterThisUpdate = performAfterThisUpdate ?? performUnattended ?? perform
+        context.performObserver = performObserver ?? performUnattended ?? perform
         if let startTask {
             context.startTask = startTask
         }
@@ -307,6 +313,7 @@ public final class ProgramModel: ObservableObject {
     private var isShapeFailureNoticeScheduled = false
     private var geometryReports: [Int: ViewArgument] = [:]
     private var isGeometryFlushScheduled = false
+    private var unattendedAfterThisUpdate: [Int] = []
     private var recentGeometryReports: [[Int: ViewArgument]] = []
     private var repeatedGeometryReports = 0
     private var isFlushingGeometry = false
@@ -456,7 +463,7 @@ public final class ProgramModel: ObservableObject {
     }
 
     public var isSettled: Bool {
-        isIdle && countLiveTasks() == 0 && !isGeometryFlushScheduled
+        isIdle && countLiveTasks() == 0 && !isGeometryFlushScheduled && unattendedAfterThisUpdate.isEmpty
     }
 
     public func runTask(_ action: Int) async {
@@ -529,8 +536,31 @@ public final class ProgramModel: ObservableObject {
         drainStartingNow()
     }
 
+    public func performUnattendedAfterThisUpdate(_ action: Int) {
+        guard bridgeFailure == nil else { return }
+        unattendedAfterThisUpdate.append(action)
+        isIdle = false
+        guard !isDraining else { return }
+        Task { await drain() }
+    }
+
+    public func performObserver(_ action: Int) {
+        guard bridgeFailure == nil else { return }
+        forgetGeometryHistory()
+        pendingEvents.append(.unattendedAction(action))
+        isIdle = false
+        guard !isDraining else { return }
+        drainStartingNow()
+    }
+
+    private func releaseUnattendedAfterThisUpdate() {
+        pendingEvents += unattendedAfterThisUpdate.map { .unattendedAction($0) }
+        unattendedAfterThisUpdate = []
+    }
+
     public func performUnattended(_ action: Int) {
         guard bridgeFailure == nil else { return }
+        releaseUnattendedAfterThisUpdate()
         forgetGeometryHistory()
         pendingEvents.append(.unattendedAction(action))
         isIdle = false
@@ -610,7 +640,10 @@ public final class ProgramModel: ObservableObject {
         guard !isDraining else { return }
         isDraining = true
         defer { isDraining = false }
-        while !pendingEvents.isEmpty {
+        while !pendingEvents.isEmpty || !unattendedAfterThisUpdate.isEmpty {
+            if pendingEvents.isEmpty {
+                releaseUnattendedAfterThisUpdate()
+            }
             let batch = pendingEvents
             let lastSequenceInBatch = writeSequence
             pendingEvents = []
@@ -700,6 +733,8 @@ public struct ProgramView: View {
                     perform: { model.perform($0) },
                     performInOrder: { model.perform(contentsOf: $0) },
                     performUnattended: { model.performUnattended($0) },
+                    performAfterThisUpdate: { model.performUnattendedAfterThisUpdate($0) },
+                    performObserver: { model.performObserver($0) },
                     write: { model.write($0, $1) },
                     writeThenPerform: { model.write($0, $1, committing: $2, first: $3) },
                     pendingValue: { model.pendingValue($0) },
@@ -839,7 +874,7 @@ func specialView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 private func observing(_ content: AnyView, _ observers: ArraySlice<ViewNode>, _ tokens: RenderContext) -> AnyView {
     guard let observer = observers.first else { return content }
     let observed = content.onChange(of: observer.int(1) ?? 0, initial: observer.bool(2) ?? false) {
-        tokens.performUnattended(observer.action(3))
+        tokens.performObserver(observer.action(3))
     }
     return observing(AnyView(observed), observers.dropFirst(), tokens)
 }

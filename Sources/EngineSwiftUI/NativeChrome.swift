@@ -153,6 +153,7 @@ struct NativeNavigationStack: View {
                     SandboxedChildViews(nodes: byEntry[entry] ?? [], tokens: tokens)
                 }
         }
+        .writingBackDroppedScreens(node, tokens)
     }
 
     private func pathBinding(_ current: [NativeEntry]) -> Binding<[NativeEntry]> {

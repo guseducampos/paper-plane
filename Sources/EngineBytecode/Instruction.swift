@@ -229,6 +229,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case timerReceivedTwice
     case navigationWouldReorder
     case navigationTooDeep
+    case navigationDidNotSettle
 
     public var message: String {
         switch self {
@@ -282,6 +283,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .encodedTextTooLarge: "a value passed to JSONEncoder holds more than \(maximumEncodedTextBytes) bytes of strings, keys and pretty-printed indentation, which Foundation would encode on the main thread for longer than a frame; encode smaller parts"
         case .convertedTextTooLarge: "a String or Data of more than \(maximumConvertedBytes) bytes was converted between String and Data, which would hold the main thread for longer than a frame"
         case .navigationWouldReorder: "a navigation change SwiftUI would reorder: a value pushed onto a stack that shows a screen from navigationDestination(isPresented:), navigationDestination(item:) or a NavigationLink with a destination, which SwiftUI keeps above every value; a state-driven destination inside NavigationStack(path:); one asked to push while another screen covers its view; one asked to push inside a List, a NavigationSplitView column or a sheet, popover or alert without a NavigationStack of its own; or a view with a shown state-driven destination leaving the screen. Push values with NavigationLink(value:) and navigationDestination(for:) instead"
+        case .navigationDidNotSettle: "writing the bindings of screens a push replaced kept replacing screens, more than \(maximumNavigationWriteBackRounds) times in a row"
         case .navigationTooDeep: "a navigation stack would hold more than \(maximumPushedScreens) pushed screens"
         case .timerReceivedTwice: "one timer's onReceive was placed twice in the view tree, so SwiftUI would subscribe twice"
         case .tooManyTimerTicks: "the program's timers fired more than \(maximumTimerTicksPerSecond) times within one second, each of which runs program code and rebuilds the screen"

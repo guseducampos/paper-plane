@@ -9,6 +9,7 @@ let navigationLinkAPI = -22
 
 let linkEntryCase = 0
 let maximumPushedScreens = 256
+let maximumNavigationWriteBackRounds = 8
 let presentedEntryCase = 1
 
 enum NavigationContextField: Int, CaseIterable {
@@ -39,6 +40,9 @@ final class NavigationEnvironment {
     let noClose: Variable
     let notShown: Variable
     let screensThisRender: Variable
+    let writeBackSerial: Variable
+    let droppedLastRender: Variable
+    let writeBackRounds: Variable
     let linkIndex: FunctionDecl
     let presentedIndex: FunctionDecl
     let coveringScreenIndex: FunctionDecl
@@ -66,10 +70,13 @@ final class NavigationEnvironment {
         noClose = Variable(name: "navigation.noClose", isMutable: false, type: .function(parameters: [], result: .void), owner: main)
         notShown = Variable(name: "navigation.notShown", isMutable: false, type: .function(parameters: [], result: .bool), owner: main)
         screensThisRender = Variable(name: "navigation.screensThisRender", isMutable: true, type: .int, owner: main)
+        writeBackSerial = Variable(name: "navigation.writeBackSerial", isMutable: true, type: .int, owner: main)
+        droppedLastRender = Variable(name: "navigation.droppedLastRender", isMutable: true, type: .bool, owner: main)
+        writeBackRounds = Variable(name: "navigation.writeBackRounds", isMutable: true, type: .int, owner: main)
         linkIndex = FunctionDecl(name: "navigationLinkIndex", position: 0)
         presentedIndex = FunctionDecl(name: "navigationPresentedIndex", position: 0)
         coveringScreenIndex = FunctionDecl(name: "navigationCoveringScreenIndex", position: 0)
-        for variable in [current, screens, screenSerials, claimedSerials, destinationCases, linkCounter, splitDestination, splitHasDestination, noClose, notShown, screensThisRender] {
+        for variable in [current, screens, screenSerials, claimedSerials, destinationCases, linkCounter, splitDestination, splitHasDestination, noClose, notShown, screensThisRender, writeBackSerial, droppedLastRender, writeBackRounds] {
             variable.isGlobal = true
             variable.isFileScope = true
         }
@@ -127,10 +134,18 @@ extension Resolver {
         ], result: result), type: expression.type, position: at)
     }
 
+    var navigationPassReset: [Stmt] {
+        guard let navigation else { return [] }
+        return [.assign(target: read(navigation.screensThisRender, 0), value: integer(0, 0), position: 0)]
+    }
+
     func resetNavigationEachRender(rootView: FunctionDecl?) {
         guard let navigation, let rootView else { return }
-        let reset = Stmt.assign(target: read(navigation.screensThisRender, 0), value: integer(0, 0), position: 0)
-        rootView.body = [reset] + rootView.body
+        let settled = Expr(.logicalNot(read(navigation.droppedLastRender, 0)), type: .bool, position: 0)
+        rootView.body = navigationPassReset + [
+            .ifElse([.boolean(settled)], then: [.assign(target: read(navigation.writeBackRounds, 0), value: integer(0, 0), position: 0)], otherwise: []),
+            .assign(target: read(navigation.droppedLastRender, 0), value: literal(false, 0), position: 0),
+        ] + rootView.body
     }
 
     func finishNavigation() {
@@ -186,6 +201,9 @@ extension Resolver {
                 [.returnValue(self.literal(false, at), position: at)]
             }),
             .declare(navigation.screensThisRender, integer(0, at)),
+            .declare(navigation.writeBackSerial, integer(0, at)),
+            .declare(navigation.droppedLastRender, literal(false, at)),
+            .declare(navigation.writeBackRounds, integer(0, at)),
         ]
         buildLinkIndex(navigation)
         buildPresentedIndex(navigation)
@@ -373,8 +391,11 @@ extension Resolver {
             ?? navigationClosure(named: "truncate", parameters: [.int], capturing: [box, serialBox], at: at) { parameters in
             self.truncatingStack(entries: entries, serials: serials, to: self.read(parameters[0], at), closingPresented: true, at: at)
         }
+        let dropsType = TypeRef.array(.function(parameters: [], result: .void))
+        let drops = navigationLocal(.stateBox(dropsType))
+        internalBindingLocals.insert(ObjectIdentifier(drops))
         let presentClosure = path == nil
-            ? stackPresent(navigation, entries: entries, serials: serials, capturing: [box, serialBox], at: at)
+            ? stackPresent(navigation, entries: entries, serials: serials, drops: drops, capturing: [box, serialBox, drops], at: at)
             : pathStackPresent(navigation, at: at)
         let liveEntriesClosure = navigationClosure(named: "liveEntries", parameters: [], result: navigation.entriesType, capturing: [box], at: at) { _ in
             [.returnValue(entries(), position: at)]
@@ -415,12 +436,19 @@ extension Resolver {
             position: at
         )
         let screens = Expr(.arrayLiteral([screenRows]), type: .array(.view), position: at)
-        let node = Expr(.view(api: navigationContainerAPI, arguments: [read(rootViews, at), screens, count(), back]), type: .view, position: at)
+        let writeBack = writingBack(navigation, drops: drops, at: at)
+        let hasWriteBacks = Expr(.logicalNot(Expr(.builtin(.arrayIsEmpty, [Expr(.stateValue(read(drops, at)), type: dropsType, position: at)]), type: .bool, position: at)), type: .bool, position: at)
+        let node = Expr(
+            .view(api: navigationContainerAPI, arguments: [read(rootViews, at), screens, count(), back, writeBack, hasWriteBacks, read(navigation.writeBackSerial, at)]),
+            type: .view,
+            position: at
+        )
         let inScope: [Stmt] = [
             .declare(box, Expr(.stateSlot(index: 0, defaultValue: Expr(.arrayLiteral([]), type: navigation.entriesType, position: at)), type: box.type, position: at)),
             .declare(serialBox, Expr(.stateSlot(index: 1, defaultValue: Expr(.arrayLiteral([]), type: .array(.int), position: at)), type: serialBox.type, position: at)),
             .declare(acceptedBox, Expr(.stateSlot(index: 2, defaultValue: Expr(.arrayLiteral([]), type: .array(.int), position: at)), type: acceptedBox.type, position: at)),
         ] + pathReconciliation(path, binding: pathLocal, entries: box, serials: serialBox, at: at) + [
+            .declare(drops, Expr(.stateSlot(index: 3, defaultValue: Expr(.arrayLiteral([]), type: dropsType, position: at)), type: drops.type, position: at)),
             .declare(push, pushClosure),
             .declare(truncate, truncateClosure),
             .declare(present, presentClosure),

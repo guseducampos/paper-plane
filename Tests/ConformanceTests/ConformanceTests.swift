@@ -2641,3 +2641,14 @@ extension NSBitmapImageRep {
     try? await Task.sleep(for: .milliseconds(20))
     #expect(refusals.map(\.reason) == [.tooManyPresentations])
 }
+
+@MainActor
+@Test("A navigation container holding more screens than its depth draws only the levels its depth names")
+func aContainerWithMoreScreensThanItsDepthDraws() {
+    let screens = (0..<3).map { index in
+        ViewNode(api: navigationScreenViewAPI, arguments: [.int(index), .views([]), .int(index + 1)])
+    }
+    let container = ViewNode(api: navigationContainerViewAPI, arguments: [.views([]), .views(screens), .int(1), .action(0), .action(1), .bool(true), .int(3)])
+    #expect(container.navigationLevels.count == 2)
+    #expect(snapshotPNG(of: InterpretedView(node: container)) != nil)
+}

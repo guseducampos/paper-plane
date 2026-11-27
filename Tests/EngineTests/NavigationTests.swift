@@ -1227,6 +1227,191 @@ struct StateDrivenDestinationTests {
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
+    private func writeBack(in node: ViewNode) -> Int? {
+        nodes(withAPI: navigationContainerViewAPI, in: node).first { $0.bool(5) == true }?.action(4)
+    }
+
+    @Test func writeBacksThatKeepSwappingScreensStop() async throws {
+        let session = try #require(navigationSession("""
+        @Observable
+        final class Flags {
+            var x1 = false
+            var x2 = true
+            var y1 = false
+            var y2 = true
+        }
+
+        struct ContentView: View {
+            @State private var flags = Flags()
+
+            var body: some View {
+                HStack {
+                    NavigationStack {
+                        Button("Kick") {
+                            flags.x2 = false
+                            flags.x1 = true
+                        }
+                        .navigationDestination(isPresented: $flags.x1) { Text("X1") }
+                        .navigationDestination(isPresented: Binding(get: { flags.x2 }, set: { value in
+                            flags.x2 = value
+                            flags.y2 = false
+                            flags.y1 = true
+                            flags.x1 = false
+                            flags.x2 = true
+                        })) { Text("X2") }
+                    }
+                    NavigationStack {
+                        Text("Y")
+                            .navigationDestination(isPresented: $flags.y1) { Text("Y1") }
+                            .navigationDestination(isPresented: Binding(get: { flags.y2 }, set: { value in
+                                flags.y2 = value
+                                flags.x2 = false
+                                flags.x1 = true
+                                flags.y1 = false
+                                flags.y2 = true
+                            })) { Text("Y2") }
+                    }
+                }
+            }
+        }
+        """))
+        let node = try #require(rendered(session.outcome))
+        let kick = try #require(buttonAction(titled: "Kick", in: node))
+        var outcome = await session.handle([.action(kick)])
+        var rounds = 0
+        while case .rendered(let current) = outcome, let action = writeBack(in: current), rounds < 20 {
+            rounds += 1
+            outcome = await session.handle([.action(action)])
+        }
+        guard case .trapped(let trap) = outcome else {
+            Issue.record("expected the write-backs to stop, after \(rounds) rounds")
+            return
+        }
+        #expect(trap.cause == .navigationDidNotSettle)
+        #expect(rounds <= maximumNavigationWriteBackRounds + 1)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aWriteBackSetterThatDismissesStopsCleanlyOrPops() async throws {
+        let session = try #require(navigationSession("""
+        struct Inner: View {
+            @State private var a = true
+            @State private var b = false
+            @Environment(\\.dismiss) private var dismiss
+
+            var body: some View {
+                Text("Inner")
+                    .navigationDestination(isPresented: $b) { Text("B") }
+                    .navigationDestination(isPresented: Binding(get: { a }, set: { value in
+                        a = value
+                        dismiss()
+                    })) {
+                        Button("Swap") {
+                            a = false
+                            b = true
+                        }
+                    }
+            }
+        }
+
+        struct ContentView: View {
+            var body: some View {
+                NavigationStack {
+                    NavigationLink("Open") { Inner() }
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        let open = try #require(pushActions(in: node).first)
+        node = try #require(rendered(await session.handle([.action(open)])))
+        let swap = try #require(buttonAction(titled: "Swap", in: node))
+        var outcome = await session.handle([.action(swap)])
+        if case .rendered(let current) = outcome, let action = writeBack(in: current) {
+            outcome = await session.handle([.action(action)])
+        }
+        switch outcome {
+        case .rendered(let current):
+            #expect((depth(of: current) ?? 0) <= 3)
+        case .trapped(let trap):
+            #expect(trap.cause != nil)
+        default:
+            Issue.record("unexpected outcome \(outcome)")
+        }
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aSecondPresentationPassKeepsTheScreenCount() async throws {
+        let session = try #require(navigationSession("""
+        struct Owner: View {
+            @Binding var first: Bool
+
+            var body: some View {
+                Text("Owner").sheet(isPresented: $first) { Text("First") }
+            }
+        }
+
+        struct ContentView: View {
+            @State private var path: [Int] = Array(0..<150)
+            @State private var showsOwner = true
+            @State private var first = true
+            @State private var second = false
+
+            var body: some View {
+                NavigationStack(path: $path) {
+                    VStack {
+                        if showsOwner {
+                            Owner(first: $first)
+                        }
+                        Button("Swap sheets") {
+                            showsOwner = false
+                            second = true
+                        }
+                        .sheet(isPresented: $second) { Text("Second") }
+                    }
+                    .navigationDestination(for: Int.self) { number in Text("\\(number)") }
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        #expect(depth(of: node) == 150)
+        let swap = try #require(buttonAction(titled: "Swap sheets", in: node))
+        node = try #require(rendered(await session.handle([.action(swap)])))
+        #expect(depth(of: node) == 150)
+        #expect(texts(in: node).contains("Second"))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func anActionWithTwoAnimationGroupsKeepsTheScreenCount() async throws {
+        let session = try #require(navigationSession("""
+        struct ContentView: View {
+            @State private var path: [Int] = Array(0..<200)
+            @State private var wide = false
+            @State private var tall = false
+
+            var body: some View {
+                NavigationStack(path: $path) {
+                    VStack {
+                        Button("Change") {
+                            withAnimation { wide.toggle() }
+                            tall.toggle()
+                        }
+                        Text("\\(wide) \\(tall)")
+                    }
+                    .navigationDestination(for: Int.self) { number in Text("\\(number)") }
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        let change = try #require(buttonAction(titled: "Change", in: node))
+        node = try #require(rendered(await session.handle([.action(change)])))
+        #expect(depth(of: node) == 200)
+        #expect(!session.takeIntermediateSteps().isEmpty)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
     @Test func nestedStacksOfSelfPresentingPagesStopAtTheScreensOfOneRender() throws {
         let start = ContinuousClock.now
         let session = try #require(navigationSession("""

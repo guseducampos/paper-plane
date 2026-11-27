@@ -109,6 +109,7 @@ public enum Builtin {
     case trapIfContainersNestTooDeeply
     case trapIfNavigationWouldReorder
     case trapIfNavigationTooDeep
+    case trapIfNavigationDidNotSettle
     case taskSleep
     case library(LibraryFunction)
 }

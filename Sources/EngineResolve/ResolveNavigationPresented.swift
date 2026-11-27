@@ -175,7 +175,7 @@ extension Resolver {
         if let element = closure.parent?.as(MultipleTrailingClosureElementSyntax.self) {
             return element.label.text == "destination"
         }
-        return !link.arguments.contains { $0.label?.text == "value" }
+        return !link.arguments.contains { ["value", "destination"].contains($0.label?.text ?? "") }
     }
 
     private func callTaking(_ closure: ClosureExprSyntax) -> FunctionCallExprSyntax? {
@@ -273,7 +273,7 @@ extension Resolver {
         ]
     }
 
-    func stackPresent(_ navigation: NavigationEnvironment, entries: @escaping () -> Expr, serials: @escaping () -> Expr, capturing: [Variable], at: Int32) -> Expr {
+    func stackPresent(_ navigation: NavigationEnvironment, entries: @escaping () -> Expr, serials: @escaping () -> Expr, drops: Variable, capturing: [Variable], at: Int32) -> Expr {
         navigationClosure(
             named: "present",
             parameters: [.enumeration(navigation.entry), .int, .int, .bool],
@@ -294,7 +294,7 @@ extension Resolver {
                     .assign(target: Expr(.subscriptGet(entries(), read(index)), type: .enumeration(navigation.entry), position: at), value: read(parameters[0]), position: at),
                     .returnValue(read(index), position: at),
                 ], otherwise: []),
-                self.droppingClosedScreens(above: read(parameters[2]), entries: entries, serials: serials, at: at),
+                self.droppingClosedScreens(above: read(parameters[2]), entries: entries, serials: serials, drops: drops, at: at),
                 self.navigationReorderTrap(when: isCovered, at: at),
                 self.navigationDepthTrap(beyond: self.pushedCount(after: entries(), at: at), at: at),
                 .expression(Expr(.builtin(.arrayAppend, [entries(), read(parameters[0])]), type: .void, position: at)),
@@ -329,7 +329,7 @@ extension Resolver {
         ] + truncatingStack(entries: entries, serials: serials, to: index, closingPresented: closing, at: at)
     }
 
-    func droppingClosedScreens(above depth: Expr, entries: @escaping () -> Expr, serials: @escaping () -> Expr, at: Int32) -> Stmt {
+    func droppingClosedScreens(above depth: Expr, entries: @escaping () -> Expr, serials: @escaping () -> Expr, drops: Variable, at: Int32) -> Stmt {
         let navigation = navigationEnvironment
         let row = selectionLocal(.int, isMutable: true)
         let firstClosed = selectionLocal(.int, isMutable: true)
@@ -340,7 +340,7 @@ extension Resolver {
         let stillShown = Expr(.closureCall(selectionRead(shown, at), []), type: .bool, position: at)
         let hasClosed = Expr(.comparison(.greaterOrEqual, selectionRead(firstClosed, at), selectionInteger(0, at)), type: .bool, position: at)
         let noneFound = Expr(.comparison(.less, selectionRead(firstClosed, at), selectionInteger(0, at)), type: .bool, position: at)
-        let drops = Expr(.logicalAnd(hasClosed, Expr(.logicalNot(selectionRead(blocked, at)), type: .bool, position: at)), type: .bool, position: at)
+        let dropsScreens = Expr(.logicalAnd(hasClosed, Expr(.logicalNot(selectionRead(blocked, at)), type: .bool, position: at)), type: .bool, position: at)
         let statements: [Stmt] = [
             .declare(row, depth),
             .declare(firstClosed, selectionInteger(-1, at)),
@@ -355,9 +355,47 @@ extension Resolver {
                 ], otherwise: []),
                 .compoundAssign(.add, target: selectionRead(row, at), value: selectionInteger(1, at), position: at),
             ], target: JumpTarget()),
-            .ifElse([.boolean(drops)], then: truncatingStack(entries: entries, serials: serials, to: selectionRead(firstClosed, at), closingPresented: true, at: at), otherwise: []),
+            .ifElse([.boolean(dropsScreens)], then: collectingDrops(entries: entries, serials: serials, to: selectionRead(firstClosed, at), into: drops, at: at), otherwise: []),
         ]
         return .ifElse([.boolean(selectionFlag(true, at))], then: statements, otherwise: [])
+    }
+
+    func collectingDrops(entries: @escaping () -> Expr, serials: @escaping () -> Expr, to length: Expr, into drops: Variable, at: Int32) -> [Stmt] {
+        let navigation = navigationEnvironment
+        let removed = selectionLocal(.enumeration(navigation.entry))
+        let close = selectionLocal(.function(parameters: [], result: .void))
+        let count = Expr(.builtin(.arrayCount, [entries()]), type: .int, position: at)
+        let isLonger = Expr(.comparison(.greater, count, length), type: .bool, position: at)
+        return [
+            .whileLoop([.boolean(isLonger)], body: [
+                .declare(removed, Expr(.builtin(.arrayRemoveLast, [entries()]), type: .enumeration(navigation.entry), position: at)),
+                .expression(Expr(.builtin(.arrayRemoveLast, [serials()]), type: .int, position: at)),
+                .ifElse([.pattern(.enumCase(presentedEntryCase, [.wildcard, .binding(close), .wildcard]), selectionRead(removed, at))], then: [
+                    .expression(Expr(.builtin(.arrayAppend, [Expr(.stateValue(selectionRead(drops, at)), type: .array(close.type), position: at), selectionRead(close, at)]), type: .void, position: at)),
+                ], otherwise: []),
+            ], target: JumpTarget()),
+            .assign(target: selectionRead(navigation.droppedLastRender, at), value: selectionFlag(true, at), position: at),
+            .compoundAssign(.add, target: selectionRead(navigation.writeBackSerial, at), value: selectionInteger(1, at), position: at),
+        ]
+    }
+
+    func writingBack(_ navigation: NavigationEnvironment, drops: Variable, at: Int32) -> Expr {
+        navigationClosure(named: "writeBack", parameters: [], capturing: [drops], at: at) { _ in
+            let closeType = TypeRef.function(parameters: [], result: .void)
+            let pending = self.selectionLocal(.array(closeType))
+            let row = self.selectionLocal(.int)
+            let rounds = self.selectionRead(navigation.writeBackRounds, at)
+            let tooMany = Expr(.comparison(.greater, rounds, self.selectionInteger(maximumNavigationWriteBackRounds, at)), type: .bool, position: at)
+            let count = Expr(.builtin(.arrayCount, [self.selectionRead(pending, at)]), type: .int, position: at)
+            let callOne = Expr(.closureCall(Expr(.subscriptGet(self.selectionRead(pending, at), self.selectionRead(row, at)), type: closeType, position: at), []), type: .void, position: at)
+            return [
+                .compoundAssign(.add, target: rounds, value: self.selectionInteger(1, at), position: at),
+                .expression(Expr(.builtin(.trapIfNavigationDidNotSettle, [tooMany]), type: .void, position: at)),
+                .declare(pending, Expr(.stateValue(self.selectionRead(drops, at)), type: .array(closeType), position: at)),
+                .assign(target: Expr(.stateValue(self.selectionRead(drops, at)), type: .array(closeType), position: at), value: Expr(.arrayLiteral([]), type: .array(closeType), position: at), position: at),
+                .forRange(row, lower: self.selectionInteger(0, at), upper: count, inclusive: false, body: [.expression(callOne)], target: JumpTarget(), position: at),
+            ]
+        }
     }
 
     func ignoringLiveEntries(_ navigation: NavigationEnvironment, at: Int32) -> Expr {
