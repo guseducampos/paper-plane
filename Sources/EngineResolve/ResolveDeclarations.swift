@@ -270,7 +270,7 @@ extension Resolver {
             let alternative = structure.isClass ? observableAlternative : pendingPropertyWrapperAlternatives[propertyWrapperName(attribute)]
             report(.unsupportedSyntax, at: position(of: node), item: "attribute \(attribute)", alternative: alternative)
         }
-        for binding in node.bindings where binding.accessorBlock == nil {
+        for binding in node.bindings where binding.accessorBlock == nil || declaresStoredObservers(binding) {
             guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self) else {
                 report(.unsupportedSyntax, at: position(of: binding), item: "pattern in property declaration")
                 continue
@@ -664,7 +664,7 @@ extension Resolver {
                         report(.unsupportedSyntax, at: position(of: node), item: "attribute \(text(of: node.attributes))")
                     }
                 }
-                declareProperties(node, owner: owner)
+                declareProperties(node, owner: owner, inExtension: isExtension)
             case .enumCaseDecl:
                 if case .structure = owner {
                     report(.unsupportedSyntax, at: position(of: member), item: "enum case in a struct")
@@ -729,17 +729,12 @@ extension Resolver {
         modifiers.contains { $0.name.text == name }
     }
 
-    private func propertyObserver(in accessors: AccessorBlockSyntax) -> AccessorDeclSyntax? {
-        guard case .accessors(let list) = accessors.accessors else { return nil }
-        return list.first { ["willSet", "didSet"].contains($0.accessorSpecifier.text) }
-    }
-
     private func applyAccess(_ modifiers: DeclModifierListSyntax, to function: FunctionDecl) {
         function.isPrivate = hasModifier("private", modifiers)
         function.isBelowInternalAccess = function.isPrivate || hasModifier("fileprivate", modifiers)
     }
 
-    func declareProperties(_ node: VariableDeclSyntax, owner: TypeRef) {
+    func declareProperties(_ node: VariableDeclSyntax, owner: TypeRef, inExtension: Bool = false) {
         var isEnum = false
         if case .enumeration = owner { isEnum = true }
         if isEnum {
@@ -748,7 +743,7 @@ extension Resolver {
                 report(.unsupportedSyntax, at: position(of: node), item: "attribute \(text(of: node.attributes))")
             }
         }
-        let computed = Array(node.bindings).filter { $0.accessorBlock != nil }
+        let computed = Array(node.bindings).filter { $0.accessorBlock != nil && observerAccessors($0.accessorBlock) == nil }
         if !computed.isEmpty, node.bindings.count > 1 {
             report(.unsupportedSyntax, at: position(of: node), item: "computed property in a list of variables")
         }
@@ -756,13 +751,8 @@ extension Resolver {
             report(.unsupportedSyntax, at: position(of: node), item: "computed property declared with let", alternative: "use var")
         }
         for binding in node.bindings {
-            if let accessors = binding.accessorBlock, let observer = propertyObserver(in: accessors) {
-                report(
-                    .unsupportedSyntax,
-                    at: position(of: observer),
-                    item: "property observer \(observer.accessorSpecifier.text)",
-                    alternative: "change the property through a method that also does the extra work"
-                )
+            if let observers = observerAccessors(binding.accessorBlock) {
+                declareObservers(node, binding, accessors: observers, owner: owner, inExtension: inExtension)
             } else if let accessors = binding.accessorBlock {
                 declareComputedProperty(
                     binding,

@@ -5754,12 +5754,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "class-did-set-observer.swift",
-    "code": "unsupportedSyntax",
-    "line": 3,
-    "swiftcAccepts": true
-  },
-  {
     "file": "class-equatable-conformance.swift",
     "code": "unsupportedSyntax",
     "line": 1,
@@ -5883,12 +5877,6 @@
     "file": "class-weak-reference.swift",
     "code": "unsupportedSyntax",
     "line": 2,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "class-will-set-observer.swift",
-    "code": "unsupportedSyntax",
-    "line": 3,
     "swiftcAccepts": true
   },
   {

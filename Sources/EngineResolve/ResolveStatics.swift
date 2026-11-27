@@ -38,6 +38,14 @@ extension Resolver {
             }
             allFunctions.append(getter)
             table.staticProperties[name] = getter
+            if let rejection = observedPropertyRejection(binding, kind: "static property") {
+                getter.result = annotated ?? solver.freshPoison()
+                report(.unsupportedSyntax, at: at, item: rejection.item, alternative: rejection.alternative)
+                if !isConstant, !hasModifier("nonisolated", node.modifiers) {
+                    report(.typeMismatch, at: at, item: "static property '\(name)' is not concurrency-safe because it is nonisolated global shared mutable state")
+                }
+                continue
+            }
             if let accessors = binding.accessorBlock {
                 if binding.initializer != nil {
                     report(.typeMismatch, at: at, item: "computed static property '\(name)' with an initial value")

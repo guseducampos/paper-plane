@@ -36,6 +36,7 @@ extension Resolver {
                 guard field.isMutable else {
                     throw failure(.immutableAssignment, at: at, item: "'\(name)' is a let constant, so a binding cannot write it", alternative: "declare it with var")
                 }
+                try rejectObservedFieldBinding(field, at: at)
                 return projected(base, .field(index), type: .stateBox(field.type), at: at)
             }
             let table = members[ObjectIdentifier(structure)]

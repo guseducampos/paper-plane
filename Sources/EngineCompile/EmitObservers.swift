@@ -1,0 +1,149 @@
+import EngineBytecode
+import EngineIR
+
+struct ObservedWrite {
+    let observers: PropertyObservers
+    let owner: ObservedOwner
+}
+
+enum ObservedOwner {
+    case value(Place, layout: Layout, offset: Layout)
+    case object(reference: Int, offset: Layout, access: SlotAccess)
+    case objectBeingInitialized(StructField)
+}
+
+enum ObserverFiring {
+    case none
+    case fires(PropertyObservers)
+    case refusedInInitializer(PropertyObservers, StructField)
+}
+
+private enum ObserverReceiver {
+    case value(Slots, layout: Layout)
+    case object(reference: Int)
+}
+
+extension FunctionEmitter {
+    func firingObservers(of structure: StructDecl, field index: Int, base: Expr, write: Expr) -> ObserverFiring {
+        guard index < structure.fields.count, let observers = structure.fields[index].observers else { return .none }
+        let field = structure.fields[index]
+        guard let selfVariable = function.selfVariable, selfRoot(of: base) === selfVariable else { return .fires(observers) }
+        if isInitializer {
+            guard observers.firesForOwnWrites, !function.initializingWrites.contains(ObjectIdentifier(write)) else { return .none }
+            return .refusedInInitializer(observers, field)
+        }
+        return function.observedField === field && !observers.firesForOwnWrites ? .none : .fires(observers)
+    }
+
+    private func selfRoot(of base: Expr) -> Variable? {
+        switch base.kind {
+        case .variable(let variable): variable
+        case .stateValue(let inner): if case .variable(let variable) = inner.kind { variable } else { nil }
+        default: nil
+        }
+    }
+
+    func observedPlace(_ plain: Place, _ firing: ObserverFiring, owner: () -> ObservedOwner) -> Place {
+        switch firing {
+        case .none: plain
+        case .fires(let observers): .observed(plain, ObservedWrite(observers: observers, owner: owner()))
+        case .refusedInInitializer(let observers, let field): .observed(plain, ObservedWrite(observers: observers, owner: .objectBeingInitialized(field)))
+        }
+    }
+
+    func observedObjectField(reference: Int, offset: Layout, access: SlotAccess, firing: ObserverFiring) -> Place {
+        observedPlace(.boxField(reference, offset: offset, access: access, isState: false), firing) {
+            .object(reference: reference, offset: offset, access: access)
+        }
+    }
+
+    @inline(never)
+    func withObservedAccess(_ plain: Place, _ write: ObservedWrite, layout: Layout, spansUserCode: Bool, _ body: (Slots) -> Void) {
+        switch write.owner {
+        case .objectBeingInitialized(let field):
+            module.report(
+                .unsupportedSyntax,
+                at: currentPosition,
+                item: "a change to \(field.name) inside the initializer of an @Observable class once every stored property has a value, which runs its willSet or didSet in Swift",
+                alternative: "assign \(field.name) before the other properties are all set, or change it on the object after creating it"
+            )
+            withAccess(plain, layout: layout, spansUserCode: spansUserCode, body)
+        case .value(let owner, let ownerLayout, let offset):
+            withAccess(owner, layout: ownerLayout, spansUserCode: true) { ownerSlots in
+                let receiver = ObserverReceiver.value(ownerSlots, layout: ownerLayout)
+                let storage = ownerSlots.advanced(by: offset)
+                if write.observers.modifiesInPlace {
+                    body(storage)
+                    emitDidSet(write.observers, on: receiver, oldValue: nil, layout: layout)
+                    return
+                }
+                let changed = allocate(layout)
+                moveSlots(from: storage, to: changed, layout: layout, consuming: false)
+                body(changed)
+                let oldValue = copyOldValue(write.observers, layout: layout) { moveSlots(from: storage, to: $0, layout: layout, consuming: false) }
+                emitWillSet(write.observers, on: receiver, newValue: changed, layout: layout)
+                moveSlots(from: changed, to: storage, layout: layout, consuming: true)
+                emitDidSet(write.observers, on: receiver, oldValue: oldValue, layout: layout)
+            }
+        case .object(let reference, let offset, let access):
+            let receiver = ObserverReceiver.object(reference: reference)
+            if write.observers.modifiesInPlace {
+                withAccess(.boxField(reference, offset: offset, access: access, isState: false), layout: layout, spansUserCode: spansUserCode, body)
+                emitDidSet(write.observers, on: receiver, oldValue: nil, layout: layout)
+                return
+            }
+            let changed = allocate(layout)
+            loadBoxField(reference, offset: offset, into: changed, layout: layout, taking: false)
+            body(changed)
+            let oldValue = copyOldValue(write.observers, layout: layout) { loadBoxField(reference, offset: offset, into: $0, layout: layout, taking: false) }
+            emitWillSet(write.observers, on: receiver, newValue: changed, layout: layout)
+            storeBoxField(reference, offset: offset, from: changed, layout: layout)
+            emitDidSet(write.observers, on: receiver, oldValue: oldValue, layout: layout)
+        }
+    }
+
+    private func copyOldValue(_ observers: PropertyObservers, layout: Layout, _ load: (Slots) -> Void) -> Slots? {
+        guard observers.didSetFunction != nil, observers.didSetReadsOldValue else { return nil }
+        let oldValue = allocate(layout)
+        load(oldValue)
+        return oldValue
+    }
+
+    private func emitWillSet(_ observers: PropertyObservers, on receiver: ObserverReceiver, newValue: Slots, layout: Layout) {
+        guard let willSet = observers.willSetFunction else { return }
+        let argument = allocate(layout)
+        moveSlots(from: newValue, to: argument, layout: layout, consuming: false)
+        emitObserverCall(willSet, on: receiver, argument: argument, layout: layout)
+    }
+
+    private func emitDidSet(_ observers: PropertyObservers, on receiver: ObserverReceiver, oldValue: Slots?, layout: Layout) {
+        guard let didSet = observers.didSetFunction else { return }
+        emitObserverCall(didSet, on: receiver, argument: oldValue, layout: layout)
+    }
+
+    private func emitObserverCall(_ observer: FunctionDecl, on receiver: ObserverReceiver, argument: Slots?, layout: Layout) {
+        let position = currentPosition
+        let window: Slots
+        switch receiver {
+        case .value(let slots, let ownerLayout):
+            window = allocate(ownerLayout)
+            moveSlots(from: slots, to: window, layout: ownerLayout, consuming: true)
+        case .object(let reference):
+            window = allocate(.refSlot)
+            emitOp(.moveRef, window.ref, reference)
+        }
+        if let argument {
+            moveSlots(from: argument, to: allocate(layout), layout: layout, consuming: true)
+        }
+        currentPosition = position
+        emitOp(.call, module.index(of: observer), window.raw, window.ref)
+        rawTop = window.raw
+        refTop = window.ref
+        if case .value(let slots, let ownerLayout) = receiver {
+            let returned = allocate(ownerLayout)
+            moveSlots(from: returned, to: slots, layout: ownerLayout, consuming: true)
+            rawTop = window.raw
+            refTop = window.ref
+        }
+    }
+}

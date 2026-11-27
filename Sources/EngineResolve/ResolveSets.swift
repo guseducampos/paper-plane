@@ -68,7 +68,7 @@ extension Resolver {
             return setAlgebra(name, elements, other, element: element, at: at)
         case _ where setFormingMethods[name] != nil:
             try requireMutable(base, at: at, item: "\(name) on an immutable set")
-            try requireStablePlace(base, item: name, at: at)
+            try requireStablePlace(base, item: name, at: at, writesOnce: true)
             let other = try singleSequence(callArguments, element: element, name: name, at: at)
             let combined = setAlgebra(setFormingMethods[name] ?? "union", elements, other, element: element, argumentFirst: true, at: at)
             let locals = LoopLocals(resolver: self, at: at)

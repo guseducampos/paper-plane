@@ -63,12 +63,30 @@ public final class StructField {
     public var isFocusState = false
     public var storedSettingKey: String?
     public var isBindable = false
+    public var observers: PropertyObservers?
 
     public init(name: String, isMutable: Bool, type: TypeRef, hasDefault: Bool) {
         self.name = name
         self.isMutable = isMutable
         self.type = type
         self.hasDefault = hasDefault
+    }
+}
+
+public final class PropertyObservers {
+    public var willSetFunction: FunctionDecl?
+    public var didSetFunction: FunctionDecl?
+    public var didSetReadsOldValue = true
+    public var firesForOwnWrites = false
+
+    public init() {}
+
+    public var modifiesInPlace: Bool {
+        willSetFunction == nil && !didSetReadsOldValue
+    }
+
+    public var functions: [FunctionDecl] {
+        [willSetFunction, didSetFunction].compactMap { $0 }
     }
 }
 

@@ -123,6 +123,23 @@ extension Resolver {
         let name = member.declName.baseName.text
         guard let baseSyntax = member.base else { throw ResolveAbort() }
         let base = try expression(baseSyntax)
+        if case .stateBox(let owner) = solver.shallow(base.type), membersTable(of: owner)?.setters[name] == nil {
+            let baseLocal = Variable(name: "", isMutable: false, type: base.type, owner: currentFunction)
+            if let observed = try observedFieldBinding(owner, base: Expr(.variable(baseLocal), type: base.type, position: bindingAt), name: name, at: bindingAt) {
+                internalBindingLocals.insert(ObjectIdentifier(baseLocal))
+                return try finishComputedBinding(
+                    member.id,
+                    value: observed.place.type,
+                    prelude: [.declare(baseLocal, base)],
+                    current: observed.current,
+                    captured: baseLocal,
+                    commit: { newValue in .assign(target: observed.place, value: newValue, position: bindingAt) },
+                    bindingAt: bindingAt,
+                    at: at,
+                    build: build
+                )
+            }
+        }
         guard case .stateBox(let owner) = solver.shallow(base.type), let getter = membersTable(of: owner)?.computed[name],
               let setter = membersTable(of: owner)?.setters[name] else {
             return try bindingMember(name, base: base, at: bindingAt)

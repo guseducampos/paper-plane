@@ -1743,5 +1743,39 @@
       0,
       0
     ]
+  },
+  {
+    "file": "observers-on-an-observable-model.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "Ap"
+      },
+      {
+        "toggle": 1,
+        "to": true
+      },
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "file": "observers-on-a-state-struct.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "Kim"
+      },
+      {
+        "toggle": 1,
+        "to": true
+      },
+      0,
+      {
+        "toggle": 1,
+        "to": false
+      }
+    ]
   }
 ]

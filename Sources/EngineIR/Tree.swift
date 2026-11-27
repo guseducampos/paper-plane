@@ -49,6 +49,8 @@ public final class FunctionDecl {
     public var isAsync = false
     public var deferCount = 0
     public var deferredStatementCount = 0
+    public var observedField: StructField?
+    public var initializingWrites: Set<ObjectIdentifier> = []
 
     public init(name: String, position: Int32) {
         self.name = name

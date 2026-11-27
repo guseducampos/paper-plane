@@ -131,6 +131,9 @@ extension Resolver {
             }
             if binding.accessorBlock != nil {
                 poison(name, isMutable: isMutable, at: at)
+                if let rejection = observedPropertyRejection(binding, kind: currentFunction === main ? "global variable" : "local variable") {
+                    throw failure(.unsupportedSyntax, at: at, item: rejection.item, alternative: rejection.alternative)
+                }
                 throw failure(.unsupportedSyntax, at: at, item: "computed local variable")
             }
             guard let initializer = binding.initializer?.value else {

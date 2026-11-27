@@ -181,9 +181,17 @@ extension Resolver {
         }
     }
 
-    func requireStablePlace(_ place: Expr, item: String, at: Int32) throws {
+    func requireStablePlace(_ place: Expr, item: String, at: Int32, writesOnce: Bool = false) throws {
         guard isStablePlace(place) else {
             throw failure(.unsupportedSyntax, at: at, item: "\(item) on a place whose index is computed", alternative: "copy the collection into a variable, change it, and assign it back")
+        }
+        if !writesOnce, let field = observedField(onPathTo: place) {
+            throw failure(
+                .unsupportedSyntax,
+                at: at,
+                item: "\(item) through \(field.name), which has willSet or didSet, because the engine changes a Set or Dictionary in steps that would run them a different number of times than Swift",
+                alternative: "copy it into a local var, change the copy, and assign it back, as in var copy = \(field.name); copy.insert(value); \(field.name) = copy"
+            )
         }
     }
 

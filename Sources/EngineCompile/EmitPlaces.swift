@@ -10,6 +10,7 @@ indirect enum Place {
     case member(Place, base: Layout, offset: Layout)
     case element(Place, index: Int)
     case unwrapped(Place, base: Layout)
+    case observed(Place, ObservedWrite)
 }
 
 struct SlotAccess {
@@ -68,23 +69,28 @@ extension FunctionEmitter {
             guard case .structure(let structure) = resolved(base.type) else {
                 return preparePlace(base, stableIndices: stableIndices)
             }
+            let firing = firingObservers(of: structure, field: index, base: base, write: expression)
             if case .stateValue(let box) = base.kind {
                 let offset = module.layouts.fieldOffset(structure, index)
-                let access = structure.isObjectStorage
-                    ? SlotAccess.field(at: offset, size: layout(of: expression), in: module.layouts.storageSize(structure))
-                    : .whole
-                return .boxField(operand(box).ref, offset: offset, access: access, isState: !structure.isObjectStorage)
+                let reference = operand(box).ref
+                guard structure.isObjectStorage else {
+                    return observedPlace(.boxField(reference, offset: offset, access: .whole, isState: true), firing) {
+                        .value(.box(reference, isState: true), layout: layout(of: base), offset: offset)
+                    }
+                }
+                let access = SlotAccess.field(at: offset, size: layout(of: expression), in: module.layouts.storageSize(structure))
+                return observedObjectField(reference: reference, offset: offset, access: access, firing: firing)
             }
             if structure.isClass {
                 let offset = module.layouts.fieldOffset(structure, index)
                 let access = SlotAccess.field(at: offset, size: layout(of: expression), in: module.layouts.storageSize(structure))
-                return .boxField(operand(base).ref, offset: offset, access: access, isState: false)
+                return observedObjectField(reference: operand(base).ref, offset: offset, access: access, firing: firing)
             }
-            return .member(
-                preparePlace(base, stableIndices: stableIndices),
-                base: layout(of: base),
-                offset: module.layouts.fieldOffset(structure, index)
-            )
+            let owner = preparePlace(base, stableIndices: stableIndices)
+            let offset = module.layouts.fieldOffset(structure, index)
+            return observedPlace(.member(owner, base: layout(of: base), offset: offset), firing) {
+                .value(owner, layout: layout(of: base), offset: offset)
+            }
         case .forceUnwrap(let value):
             return .unwrapped(preparePlace(value, stableIndices: stableIndices), base: layout(of: value))
         case .stateValue(let box):
@@ -202,6 +208,8 @@ extension FunctionEmitter {
                 emitArrayRead(array: array.ref, index: index, into: element, layout: layout, taking: false)
                 body(element)
             }
+        case .observed(let plain, _):
+            withRead(plain, layout: layout, body)
         }
     }
 
@@ -275,6 +283,8 @@ extension FunctionEmitter {
                 body(element)
                 emitArrayWrite(array: array.ref, index: index, from: element, layout: layout)
             }
+        case .observed(let plain, let write):
+            withObservedAccess(plain, write, layout: layout, spansUserCode: spansUserCode, body)
         }
     }
 

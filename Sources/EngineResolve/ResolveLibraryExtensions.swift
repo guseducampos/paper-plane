@@ -213,7 +213,7 @@ extension Resolver {
                 if !node.attributes.isEmpty {
                     report(.unsupportedSyntax, at: position(of: node), item: "attribute \(text(of: node.attributes))")
                 }
-                declareProperties(node, owner: owner)
+                declareProperties(node, owner: owner, inExtension: true)
             case .initializerDecl:
                 break
             default:

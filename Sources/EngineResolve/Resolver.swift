@@ -205,6 +205,7 @@ final class Resolver {
     var postponesFieldDefaultsReadingGlobals = true
     var lateStaticInitializers: [PendingStaticInitializer] = []
     var setterNames: Set<String> = []
+    var observerOldValues: [ObjectIdentifier: PropertyObservers] = [:]
     var customStyleStructs: [ObjectIdentifier: CustomStyleKind] = [:]
     var customStylePositions: [ObjectIdentifier: Int32] = [:]
     var viewModifierStructs: [ObjectIdentifier: Int32] = [:]
@@ -429,6 +430,7 @@ final class Resolver {
         rejectBindingsUsedAsValues(in: allFunctions)
         rejectUnobservedGlobalsReachableFromViews(rootViewExists: rootView != nil)
         finishInoutFunctions()
+        finishPropertyObservers()
         return ResolvedProgram(main: main, functions: allFunctions + (geometryTypes?.functions ?? []), typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, taskInvoker: taskInvoker, shapeInvoker: shapeInvoker, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]), costlyViewAPIs: Set(swiftUIAPIsByName["Form.init"]?.map(\.id) ?? []), formRowGroupAPIs: formRowGroupAPIs, unavailableViewAPIs: platform == .macOS ? Set(swiftUIAPIsByName["ContentUnavailableView.init"]?.map(\.id) ?? []) : [])
     }
 
@@ -583,6 +585,7 @@ final class Resolver {
     }
 
     func recordUse(of variable: Variable) {
+        recordObserverOldValueUse(variable)
         if freshCoderLocals[ObjectIdentifier(variable)] != nil {
             usedCoderLocals.insert(ObjectIdentifier(variable))
         }

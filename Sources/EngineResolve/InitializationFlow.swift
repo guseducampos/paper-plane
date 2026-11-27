@@ -5,6 +5,7 @@ struct FlowState: Equatable {
     var unassigned: Set<Int>
     var maybeAssigned: Set<Int>
     var isReachable = true
+    var definitelyUnassigned: Set<Int> = []
 
     static let unreachable = FlowState(unassigned: [], maybeAssigned: [], isReachable: false)
 }
@@ -17,6 +18,8 @@ final class InitializationFlow {
     private var breaks: [ObjectIdentifier: [FlowState]] = [:]
     private var continues: [ObjectIdentifier: [FlowState]] = [:]
     private var reported: Set<String> = []
+    private var initializingWrites: Set<ObjectIdentifier> = []
+    private var observingWrites: Set<ObjectIdentifier> = []
     private let delegationPending = -1
 
     init(resolver: Resolver, function: FunctionDecl, structure: StructDecl, selfVariable: Variable) {
@@ -32,9 +35,19 @@ final class InitializationFlow {
         if delegates {
             required.insert(delegationPending)
         }
-        let end = walk(function.body, FlowState(unassigned: required, maybeAssigned: []))
+        let end = walk(function.body, FlowState(unassigned: required, maybeAssigned: [], definitelyUnassigned: required))
         if end.isReachable {
             reportUnassigned(end, at: function.position)
+        }
+        function.initializingWrites = initializingWrites.subtracting(observingWrites)
+    }
+
+    private func recordObservedWrite(_ target: Expr, field index: Int, _ state: FlowState) {
+        guard structure.isClass, structure.fields[index].observers?.firesForOwnWrites == true else { return }
+        if state.definitelyUnassigned.isEmpty {
+            observingWrites.insert(ObjectIdentifier(target))
+        } else {
+            initializingWrites.insert(ObjectIdentifier(target))
         }
     }
 
@@ -60,6 +73,7 @@ final class InitializationFlow {
         for state in live.dropFirst() {
             result.unassigned.formUnion(state.unassigned)
             result.maybeAssigned.formUnion(state.maybeAssigned)
+            result.definitelyUnassigned.formIntersection(state.definitelyUnassigned)
         }
         return result
     }
@@ -173,6 +187,7 @@ final class InitializationFlow {
             return assignWholeSelf(state, at: position)
         case .field(let base, let index):
             if case .variable(let variable) = base.kind, variable === selfVariable {
+                recordObservedWrite(target, field: index, state)
                 return assignField(index, state, at: position)
             }
         default:
@@ -211,6 +226,7 @@ final class InitializationFlow {
         }
         var next = state
         next.unassigned.remove(index)
+        next.definitelyUnassigned.remove(index)
         next.maybeAssigned.insert(index)
         return next
     }

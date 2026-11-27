@@ -334,9 +334,9 @@ extension Resolver {
         let held = Variable(name: "", isMutable: false, type: left.type, owner: currentFunction)
         let done = Variable(name: "", isMutable: true, type: .void, owner: currentFunction)
         let statements: [Stmt] = [
-            .declare(held, left),
-            .assign(target: left, value: right, position: at),
-            .assign(target: right, value: Expr(.variable(held), type: left.type, position: at), position: at),
+            .declare(held, right),
+            .assign(target: right, value: left, position: at),
+            .assign(target: left, value: Expr(.variable(held), type: left.type, position: at), position: at),
         ]
         return Expr(.viewStatements(statements, result: done), type: .void, position: at)
     }
