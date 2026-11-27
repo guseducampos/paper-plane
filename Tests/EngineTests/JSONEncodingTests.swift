@@ -78,13 +78,13 @@ func chain(_ depth: Int) -> Node {
     let source = """
     import SwiftUI
 
-    let words = Array(repeating: String(repeating: "a", count: 2_000), count: 2_000)
+    let words = Array(repeating: String(repeating: "a", count: 2_000), count: 250)
     print(words.count)
     let data = try JSONEncoder().encode(words)
     print(data.count)
     """
-    let result = runProgram(source: source, limits: ResourceLimits(maximumHeapBytes: 12_000_000))
-    #expect(result.output == "2000\n", "\(result.outcome)")
+    let result = runProgram(source: source, limits: ResourceLimits(maximumHeapBytes: 2_000_000))
+    #expect(result.output == "250\n", "\(result.outcome)")
     #expect(trapReason(result) == "memory limit exceeded", "\(result.outcome)")
 }
 
@@ -92,14 +92,74 @@ func chain(_ depth: Int) -> Node {
     let source = """
     import SwiftUI
 
-    let text = String(repeating: "a", count: 3_000_000)
+    let text = String(repeating: "\\u{1}", count: 500_000)
     print(text.count)
     let data = try JSONEncoder().encode([text])
     print(data.count)
     """
-    let result = runProgram(source: source, limits: ResourceLimits(maximumHeapBytes: 20_000_000))
-    #expect(result.output == "3000000\n")
+    let result = runProgram(source: source, limits: ResourceLimits(maximumHeapBytes: 16_000_000))
+    #expect(result.output == "500000\n", "\(result.outcome)")
     #expect(trapReason(result) == "memory limit exceeded", "\(result.outcome)")
+}
+
+@Test func textUpToTheLimitEncodesAndMoreStops() {
+    let atTheLimit = runProgram(source: """
+    import SwiftUI
+
+    print(try JSONEncoder().encode([String(repeating: "a", count: 524_288)]).count)
+    """)
+    #expect(atTheLimit.output == "524292\n", "\(atTheLimit.outcome)")
+    let pastTheLimit = runProgram(source: """
+    import SwiftUI
+
+    print(try JSONEncoder().encode([String(repeating: "a", count: 524_289)]).count)
+    """)
+    #expect(trapReason(pastTheLimit)?.contains("more than 524288 bytes") == true, "\(pastTheLimit.outcome)")
+}
+
+@Test func keysAndRawValuesCountTowardTheTextLimit() {
+    let key = String(repeating: "k", count: 200)
+    let source = """
+    import SwiftUI
+
+    enum Mood: String, Encodable {
+        case calm = "\(String(repeating: "c", count: 200))"
+    }
+
+    struct Row: Encodable {
+        let value: Int
+        let mood: Mood
+
+        enum CodingKeys: String, CodingKey {
+            case value = "\(key)"
+            case mood
+        }
+    }
+
+    let rows = Array(repeating: Row(value: 1, mood: .calm), count: 1_500)
+    print(try JSONEncoder().encode(rows).count)
+    """
+    let result = runProgram(source: source)
+    #expect(trapReason(result)?.contains("more than 524288 bytes") == true, "\(result.outcome)")
+}
+
+@Test func conversionsBetweenStringAndDataStopPastTheirLimit() {
+    for conversion in ["Data(text.utf8).count", "text.data(using: .utf8)?.count ?? 0"] {
+        let result = runProgram(source: """
+        import SwiftUI
+
+        let text = String(repeating: "a", count: 8_000_001)
+        print(\(conversion))
+        """)
+        #expect(trapReason(result)?.contains("more than 8000000 bytes") == true, "\(conversion): \(result.outcome)")
+    }
+    let atTheLimit = runProgram(source: """
+    import SwiftUI
+
+    let data = Data(String(repeating: "a", count: 8_000_000).utf8)
+    print(String(decoding: data, as: UTF8.self).count, String(data: data, encoding: .utf8)?.count ?? 0)
+    """)
+    #expect(atTheLimit.output == "8000000 8000000\n", "\(atTheLimit.outcome)")
 }
 
 @Test func encodingChargesStepsForTheWork() {
@@ -147,18 +207,21 @@ func anEncodePausedMidwayGivesTheSameOutputAndStopsAtTheSameStep(stepQuantum: In
     #expect(trapLine(whole) == trapLine(sliced))
 }
 
-@Test func aValueNestedPastTheLimitStopsBeforeFoundationSeesIt() {
+@Test func aValueNestedPastTheEngineBoundThrowsBeforeFoundationSeesIt() {
     let source = nodeDeclaration + """
-    let data = try JSONEncoder().encode(chain(\(600)))
-    print(data.count)
+    do {
+        _ = try JSONEncoder().encode(chain(600))
+    } catch EncodingError.invalidValue {
+        print("invalidValue")
+    }
     """
     let start = ContinuousClock.now
     let result = runProgram(source: source)
-    #expect(trapReason(result)?.contains("more than 1024 deep") == true, "\(result.outcome)")
+    #expect(result.output == "invalidValue\n", "\(result.outcome)")
     #expect(start.duration(to: .now) < .seconds(10), "took \(start.duration(to: .now))")
 }
 
-@Test func foundationRefusesNestingPastItsOwnLimitAndTheEngineStopsOnlyPastItsLarger() {
+@Test func foundationRefusesNestingPastItsOwnLimitAndTheEngineThrowsPastItsLarger() {
     let withinBoth = runProgram(source: nodeDeclaration + """
     print(try JSONEncoder().encode(chain(254)).count)
     """)
@@ -171,10 +234,14 @@ func anEncodePausedMidwayGivesTheSameOutputAndStopsAtTheSameStep(stepQuantum: In
     }
     """)
     #expect(refusedByFoundation.output == "invalidValue\n", "\(refusedByFoundation.outcome)")
-    let stoppedByTheEngine = runProgram(source: nodeDeclaration + """
-    print(try JSONEncoder().encode(chain(512)).count)
+    let pastTheEngineBound = runProgram(source: nodeDeclaration + """
+    do {
+        _ = try JSONEncoder().encode(chain(512))
+    } catch EncodingError.invalidValue {
+        print("invalidValue")
+    }
     """)
-    #expect(trapReason(stoppedByTheEngine)?.contains("more than 1024 deep") == true, "\(stoppedByTheEngine.outcome)")
+    #expect(pastTheEngineBound.output == "invalidValue\n", "\(pastTheEngineBound.outcome)")
 }
 
 @Test func aValueNestedDeeperThanTheCallDepthLimitStopsInTheVM() {
@@ -224,9 +291,9 @@ private func structChain(_ count: Int) -> String {
     #expect(result.output == "error\n", "\(result.outcome)")
 }
 
-@Test func structsNestedInStructsPastTheEngineLimitStop() {
+@Test func structsNestedInStructsPastTheEngineBoundThrowAsFoundationDoes() {
     let result = runProgram(source: structChain(1_100))
-    #expect(trapReason(result)?.contains("more than 1024 deep") == true, "\(result.outcome)")
+    #expect(result.output == "error\n", "\(result.outcome)")
 }
 
 @Test func aCodableGenericStructIsReportedOnceForAllItsSpecializations() {
@@ -249,4 +316,21 @@ private func structChain(_ count: Int) -> String {
         return
     }
     #expect(diagnostics.filter { $0.item == "Encodable or Codable on a generic type" }.count == 1, "\(diagnostics)")
+}
+
+private func wideAndDeepTypes(levels: Int, width: Int) -> String {
+    var lines = ["import SwiftUI", "", "struct L\(levels): Encodable {}"]
+    for level in stride(from: levels - 1, through: 0, by: -1) {
+        let fields = (0..<width).map { "    var f\($0): [L\(level + 1)] = []" }.joined(separator: "\n")
+        lines.append("struct L\(level): Encodable {\n\(fields)\n}")
+    }
+    lines.append("print(try JSONEncoder().encode(L0()).count)")
+    return lines.joined(separator: "\n")
+}
+
+@Test func wideAndDeepTypesOfEmptyArraysEncodeQuickly() {
+    let start = ContinuousClock.now
+    let result = runProgram(source: wideAndDeepTypes(levels: 16, width: 20))
+    #expect(result.output == "\(20 * 7 + 19 + 2 + 10 * 1)\n", "\(result.outcome)")
+    #expect(start.duration(to: .now) < .seconds(5), "took \(start.duration(to: .now))")
 }

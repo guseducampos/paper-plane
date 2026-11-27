@@ -187,31 +187,29 @@ extension Resolver {
 
     func recordFreshCoder(_ variable: Variable, value: Expr) {
         guard !variable.isMutable, isFreshCoder(value) else { return }
-        freshCoderLocals[ObjectIdentifier(variable)] = variable
+        freshCoderLocals[ObjectIdentifier(variable)] = (variable, enclosingLoops)
+    }
+
+    private var enclosingLoops: Int {
+        jumps.filter(\.isLoop).count
     }
 
     func requireConfigurableCoder(_ base: Expr, named kind: String, at: Int32) throws {
-        let alternative = "set it right after creating it in the same function, as in let coder = \(kind)() followed by its settings, or create, set and return it in a closure called in place, as in let coder: \(kind) = { let made = \(kind)(); ...; return made }()"
+        let alternative = "set every setting right after creating it with let coder = \(kind)(), before the first encode, decode or other use, outside any loop the coder was not made in, or create, set and return it in a closure called in place, as in let coder: \(kind) = { let made = \(kind)(); ...; return made }()"
         guard case .variable(let variable) = base.kind else {
             throw failure(.unsupportedSyntax, at: at, item: "changing a setting of a \(kind) that is stored or reached through another value", alternative: alternative)
         }
-        if currentFunction === main, variable.owner === main { return }
-        guard variable.owner === currentFunction, !variable.isGlobal, !variable.isFileScope, freshCoderLocals[ObjectIdentifier(variable)] === variable else {
+        let identity = ObjectIdentifier(variable)
+        guard let fresh = freshCoderLocals[identity], fresh.variable === variable, variable.owner === currentFunction else {
             throw failure(.unsupportedSyntax, at: at, item: "changing a setting of the \(kind) \(variable.name), which this function did not create with \(kind)() in a let", alternative: alternative)
         }
-        if currentFunction.isAsync {
-            asyncCoderSettingWrites.append((variable, at))
+        guard !coderLocalsUsedBeforeTarget.contains(identity) else {
+            throw failure(.unsupportedSyntax, at: at, item: "changing a setting of \(variable.name) after it was used", alternative: alternative)
         }
-    }
-
-    func checkAsyncCoderSettingWrites() {
-        for write in asyncCoderSettingWrites where write.variable.isCaptured {
-            report(
-                .unsupportedSyntax, at: write.position,
-                item: "changing a setting of \(write.variable.name) in an async function where a closure captures it",
-                alternative: "finish its settings before the closure is made, in a function that does not await, or create a separate encoder or decoder for the closure"
-            )
+        guard fresh.loops == enclosingLoops else {
+            throw failure(.unsupportedSyntax, at: at, item: "changing a setting of \(variable.name) inside a loop it was not made in", alternative: alternative)
         }
+        usedCoderLocals = coderLocalsUsedBeforeTarget
     }
 
     func isFoundationJSONError(_ type: TypeRef) -> Bool {

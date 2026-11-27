@@ -9664,5 +9664,59 @@
     "code": "unsupportedSyntax",
     "line": 3,
     "swiftcAccepts": true
+  },
+  {
+    "file": "json-encoder-setting-changed-after-it-was-stored-in-state.swift",
+    "code": "unsupportedSyntax",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-encoder-setting-changed-after-an-encode.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-encoder-setting-changed-after-it-was-passed-to-a-function.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-encoder-setting-changed-inside-a-loop.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-encoder-setting-changed-in-a-branch-after-a-use-in-the-other.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-decoder-setting-changed-after-it-was-captured.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-encoder-setting-changed-through-an-alias.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-decoder-setting-read.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-encoder-setting-changed-on-an-observable-property.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
   }
 ]

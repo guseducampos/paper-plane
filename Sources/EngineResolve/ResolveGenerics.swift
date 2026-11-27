@@ -372,29 +372,15 @@ extension Resolver {
         case "Equatable": isEquatableStorage(type, hashable: false)
         case "Hashable": isEquatableStorage(type, hashable: true)
         case "Decodable": isDecodableArgument(type)
-        case "Encodable": codingSchema(type, .encoding) != nil
-        case "Codable": isDecodableArgument(type) && codingSchema(type, .encoding) != nil
+        case "Encodable": conformsToCoding(type, .encoding)
+        case "Codable": conformsToCoding(type, .decoding) && conformsToCoding(type, .encoding)
         case "Identifiable": isIdentifiableArgument(type)
         default: conforms(type, to: constraint)
         }
     }
 
     private func isDecodableArgument(_ type: TypeRef) -> Bool {
-        switch solver.shallow(type) {
-        case .int, .double, .bool, .string, .uuid, .date:
-            return true
-        case .array(let element), .optional(let element):
-            return isDecodableArgument(element)
-        case .sequence(.dictionary, _):
-            guard let parts = dictionaryParts(type), solver.shallow(parts.key) == .string else { return false }
-            return isDecodableArgument(parts.value)
-        case .structure(let structure):
-            return decodableStructDeclarations.contains { $0.0 === structure }
-        case .enumeration(let enumeration):
-            return decodableEnumDeclarations.contains { $0.0 === enumeration }
-        default:
-            return false
-        }
+        conformsToCoding(type, .decoding)
     }
 
     private func isIdentifiableArgument(_ type: TypeRef) -> Bool {

@@ -39,9 +39,9 @@ do {
     print(text(try makeEncoder("first").encode(makePoint(1))))
 
     let shared = JSONEncoder()
+    shared.outputFormatting = [.sortedKeys, .prettyPrinted]
     let alias = shared
-    alias.outputFormatting = [.sortedKeys, .prettyPrinted]
-    print(text(try shared.encode(Point(x: 2, y: 3))))
+    print(text(try alias.encode(Point(x: 2, y: 3))))
 
     let settings = Settings()
     let copy = settings

@@ -357,15 +357,18 @@ extension Machine {
     func performJSONOperation(_ operation: LibraryOperation, _ registers: LibraryRegisters) -> TrapReason? {
         switch operation {
         case .dataFromString:
+            guard registers.string(0).utf8.count <= maximumConvertedBytes else { return .convertedTextTooLarge }
             let bytes = Array(registers.string(0).utf8)
             network.sliceCharge += bytes.count / decodedBytesPerStep
             guard bytes.count * MemoryLayout<Int>.size <= remainingBytes() else { return .memoryLimitExceeded }
             storeBytes(bytes, into: registers.resultRefs)
         case .stringFromData:
+            guard arrayPointer(registers.refs[0]).pointee.count <= maximumConvertedBytes else { return .convertedTextTooLarge }
             let data = bytes(of: registers.refs[0])
             network.sliceCharge += data.count / decodedBytesPerStep
             storeOptionalString(String(data: data, encoding: .utf8), registers: registers)
         case .stringDecodingData:
+            guard arrayPointer(registers.refs[0]).pointee.count <= maximumConvertedBytes else { return .convertedTextTooLarge }
             let data = bytes(of: registers.refs[0])
             network.sliceCharge += data.count / decodedBytesPerStep
             storeString(String(decoding: data, as: UTF8.self), into: registers.resultRefs)
@@ -414,8 +417,15 @@ extension Machine {
         let made = heap.makeArray(rawStride: 1, refStride: 0, capacity: bytes.count)
         let array = arrayPointer(made)
         if let raw = array.pointee.raw {
-            for (index, byte) in bytes.enumerated() {
-                raw[index] = Int(byte)
+            let copied = bytes.withContiguousStorageIfAvailable { buffer in
+                for index in 0..<buffer.count {
+                    raw[index] = Int(buffer[index])
+                }
+            }
+            if copied == nil {
+                for (index, byte) in bytes.enumerated() {
+                    raw[index] = Int(byte)
+                }
             }
         }
         array.pointee.count = bytes.count

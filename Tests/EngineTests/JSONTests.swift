@@ -1,4 +1,5 @@
 import Engine
+import EngineBytecode
 import Foundation
 import Testing
 
@@ -103,8 +104,8 @@ func hostileJSONNeverCrashesTheHost(_ setup: String, _ type: String) {
     #expect(measureLeaks(source: source) == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
-@Test(arguments: [(3_000_000, 1 << 26), (4_500_000, 1 << 30)])
-func inputThatWouldCostTheHostMoreThanTheLimitIsRefusedBeforeDecoding(values: Int, heapBytes: Int) {
+@Test(arguments: [(3_000_000, 1 << 26, "memory limit exceeded"), (4_500_000, 1 << 30, TrapReason.convertedTextTooLarge.message)])
+func inputThatWouldCostTheHostMoreThanTheLimitIsRefusedBeforeDecoding(values: Int, heapBytes: Int, reason: String) {
     let source = """
     import SwiftUI
 
@@ -118,7 +119,7 @@ func inputThatWouldCostTheHostMoreThanTheLimitIsRefusedBeforeDecoding(values: In
         Issue.record("expected the memory limit, got \(result.outcome)")
         return
     }
-    #expect(trap.reason == "memory limit exceeded")
+    #expect(trap.reason == reason)
     #expect(start.duration(to: .now) < .seconds(10), "the host decoded before refusing: \(start.duration(to: .now))")
 }
 

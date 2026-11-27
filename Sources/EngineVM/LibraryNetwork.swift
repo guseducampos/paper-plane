@@ -40,6 +40,7 @@ struct NetworkState {
     var decodeResults: [Int: DecodingTape] = [:]
     var tapeInProgress: (id: Int, built: TapeArrayInProgress)?
     var sliceCharge = 0
+    var encodingSchemas: [String: EncodingSchema] = [:]
 }
 
 extension Machine {

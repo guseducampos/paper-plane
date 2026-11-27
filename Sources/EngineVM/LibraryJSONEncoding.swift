@@ -65,6 +65,7 @@ private enum TapeFailure: Error {
     case tooDeep
     case tooLarge
     case tooMany
+    case tooMuchText
 }
 
 private struct EncodingTapeReader {
@@ -93,9 +94,14 @@ private struct EncodingTapeReader {
         guard cursor < count, let refs else { throw TapeFailure.malformed }
         defer { cursor += 1 }
         let text = stringValue(refs[cursor * refStride])
-        textBytes += text.utf8.count
+        try count(textOf: text)
         guard hostBytes <= hostByteBudget else { throw TapeFailure.tooLarge }
         return text
+    }
+
+    private mutating func count(textOf text: String) throws {
+        textBytes += text.utf8.count
+        guard textBytes <= maximumEncodedTextBytes else { throw TapeFailure.tooMuchText }
     }
 
     private mutating func nextDouble() throws -> Double {
@@ -162,8 +168,10 @@ private struct EncodingTapeReader {
             for field in fields {
                 if case .optional(let wrapped) = field.shape {
                     guard try nextRaw() != 0 else { continue }
+                    try count(textOf: field.key)
                     encoded.append((field.key, try node(wrapped, depth: nested)))
                 } else {
+                    try count(textOf: field.key)
                     encoded.append((field.key, try node(field.shape, depth: nested)))
                 }
             }
@@ -171,6 +179,7 @@ private struct EncodingTapeReader {
         case .strings(let values):
             let index = try nextRaw()
             guard values.indices.contains(index) else { throw TapeFailure.malformed }
+            try count(textOf: values[index])
             return .string(values[index])
         case .integers(let values):
             let index = try nextRaw()
@@ -205,22 +214,17 @@ private final class EncodingOutcomeBox: @unchecked Sendable {
     var outcome = EncodingOutcome()
 }
 
-private func staticNesting(of root: DecodingShape, in nominals: [DecodingNominal]) -> Int {
-    var visiting: Set<Int> = []
-    func nesting(_ shape: DecodingShape, _ depth: Int) -> Int {
-        guard depth <= maximumInlineEncodedNesting else { return depth }
-        switch shape {
-        case .optional(let wrapped): return nesting(wrapped, depth)
-        case .array(let element), .dictionary(let element): return nesting(element, depth + 1)
-        case .nominal(let index):
-            guard nominals.indices.contains(index), case .structure(let fields, _) = nominals[index] else { return depth }
-            guard visiting.insert(index).inserted else { return Int.max }
-            defer { visiting.remove(index) }
-            return fields.reduce(depth + 1) { deepest, field in max(deepest, nesting(field.shape, depth + 1)) }
-        default: return depth
-        }
-    }
-    return nesting(root, 0)
+struct EncodingSchema {
+    let root: DecodingShape
+    let nominals: [DecodingNominal]
+    let nesting: Int
+}
+
+private func parseEncodingSchema(_ text: String) -> EncodingSchema? {
+    guard let parsed = parseDecodingSchema(text),
+          let object = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
+          let nesting = object["nesting"] as? Int else { return nil }
+    return EncodingSchema(root: parsed.root, nominals: parsed.nominals, nesting: nesting)
 }
 
 private func outputFormatting(_ bits: Int) -> JSONEncoder.OutputFormatting {
@@ -259,11 +263,13 @@ private func encodedResult(_ reader: inout EncodingTapeReader, _ job: EncodingJo
     do {
         root = try reader.node(job.root, depth: 0)
     } catch TapeFailure.tooDeep {
-        return .trapped(.encodedValueTooDeep)
+        return .invalidValue(EncodingError.invalidValue(0, EncodingError.Context(codingPath: [], debugDescription: "")).localizedDescription)
     } catch TapeFailure.tooLarge {
         return .trapped(.memoryLimitExceeded)
     } catch TapeFailure.tooMany {
         return .trapped(.encodedValueTooLarge)
+    } catch TapeFailure.tooMuchText {
+        return .trapped(.encodedTextTooLarge)
     } catch {
         return .trapped(.invalidNumericConversion)
     }
@@ -294,7 +300,7 @@ extension Machine {
         let tape = arrayPointer(registers.refs[0])
         let entries = tape.pointee.count
         guard entries <= maximumEncodedValues else { return .encodedValueTooLarge }
-        guard let schema = parseDecodingSchema(registers.string(1)) else { return .invalidNumericConversion }
+        guard let schema = encodingSchema(registers.string(1)) else { return .invalidNumericConversion }
         let room = remainingBytes()
         let reader = EncodingTapeReader(
             raw: tape.pointee.raw, refs: tape.pointee.refs,
@@ -302,10 +308,17 @@ extension Machine {
             nominals: schema.nominals, hostByteBudget: room
         )
         let job = EncodingJob(reader: reader, root: schema.root, keyStrategy: registers.raw[0], dateStrategy: registers.raw[1], formatting: registers.raw[2])
-        let isSmall = entries <= maximumInlineEncodedEntries && staticNesting(of: schema.root, in: schema.nominals) <= maximumInlineEncodedNesting
+        let isSmall = entries <= maximumInlineEncodedEntries && schema.nesting <= maximumInlineEncodedNesting
         let outcome = readAndEncode(job, onItsOwnThread: !isSmall)
         network.sliceCharge += encodeSetupSteps + outcome.nodes + (outcome.textBytes + outcome.outputBytes) / bytesPerEncodedStep
         return storeEncoding(outcome.result, registers)
+    }
+
+    private func encodingSchema(_ text: String) -> EncodingSchema? {
+        if let known = network.encodingSchemas[text] { return known }
+        guard let parsed = parseEncodingSchema(text) else { return nil }
+        network.encodingSchemas[text] = parsed
+        return parsed
     }
 
     private func storeEncoding(_ result: EncodingResult, _ registers: LibraryRegisters) -> TrapReason? {

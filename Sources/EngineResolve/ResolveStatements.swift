@@ -243,6 +243,7 @@ extension Resolver {
         let root: ExprSyntax? = if case .leaf(let leaf) = target { leaf } else { nil }
         let context = OptionalChainContext(root: root)
         chain = context
+        coderLocalsUsedBeforeTarget = usedCoderLocals
         resolvingAssignmentTarget = true
         let savedSettingTarget = coderSettingTarget
         coderSettingTarget = operatorName == "=" ? root?.as(MemberAccessExprSyntax.self).map { position(of: $0.declName) } : nil
@@ -254,10 +255,7 @@ extension Resolver {
         if context.links.isEmpty, let write = try dictionaryWrite(place, operatorName: operatorName, value: value, at: at) {
             return write
         }
-        if context.links.isEmpty, let write = try decoderStrategyWrite(place, operatorName: operatorName, value: value, at: at) {
-            return write
-        }
-        if context.links.isEmpty, let write = try encoderStrategyWrite(place, operatorName: operatorName, value: value, at: at) {
+        if context.links.isEmpty, let write = try decoderStrategyWrite(place, operatorName: operatorName, value: value, at: at) ?? encoderStrategyWrite(place, operatorName: operatorName, value: value, at: at) {
             return write
         }
         try checkComponentsSchemeWrite(place, operatorName: operatorName, value: value, at: at)

@@ -317,8 +317,9 @@ final class Resolver {
     var foundationNetwork: FoundationNetworkTypes?
     var foundationJSONEncoding: FoundationJSONEncodingTypes?
     var usesJSONEncodeTape = false
-    var freshCoderLocals: [ObjectIdentifier: Variable] = [:]
-    var asyncCoderSettingWrites: [(variable: Variable, position: Int32)] = []
+    var freshCoderLocals: [ObjectIdentifier: (variable: Variable, loops: Int)] = [:]
+    var usedCoderLocals: Set<ObjectIdentifier> = []
+    var coderLocalsUsedBeforeTarget: Set<ObjectIdentifier> = []
     var encodeFunctions: [ObjectIdentifier: FunctionDecl] = [:]
     var encodablePlans: [ObjectIdentifier: EncodablePlan] = [:]
     var encodableStructDeclarations: [(StructDecl, Int32)] = []
@@ -582,6 +583,9 @@ final class Resolver {
     }
 
     func recordUse(of variable: Variable) {
+        if freshCoderLocals[ObjectIdentifier(variable)] != nil {
+            usedCoderLocals.insert(ObjectIdentifier(variable))
+        }
         if !escapingClosures.isEmpty, nonEscapingParameters.contains(ObjectIdentifier(variable)),
            let closure = escapingClosures.first(where: { !isDeclared(variable, inside: $0) }) {
             report(.typeMismatch, at: closure.position, item: "escaping closure captures non-escaping parameter \(variable.name)", alternative: "mark the parameter @escaping, as in \(variable.name): @escaping () -> Void")

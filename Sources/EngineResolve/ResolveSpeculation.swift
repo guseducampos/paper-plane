@@ -42,7 +42,6 @@ struct SpeculationCounts {
     let encodableStructDeclarations: Int
     let encodableEnumDeclarations: Int
     let codingKeyEnumDeclarations: Int
-    let asyncCoderSettingWrites: Int
     let genericFunctionSpecializations: Int
     let placeholderFunctionSpecializations: Int
 }
@@ -194,7 +193,6 @@ extension Resolver {
             encodableStructDeclarations: encodableStructDeclarations.count,
             encodableEnumDeclarations: encodableEnumDeclarations.count,
             codingKeyEnumDeclarations: codingKeyEnumDeclarations.count,
-            asyncCoderSettingWrites: asyncCoderSettingWrites.count,
             genericFunctionSpecializations: genericFunctionSpecializationCount,
             placeholderFunctionSpecializations: placeholderFunctionSpecializationCount
         )
@@ -271,7 +269,6 @@ extension Resolver {
         encodableStructDeclarations.trim(to: counts.encodableStructDeclarations)
         encodableEnumDeclarations.trim(to: counts.encodableEnumDeclarations)
         codingKeyEnumDeclarations.trim(to: counts.codingKeyEnumDeclarations)
-        asyncCoderSettingWrites.trim(to: counts.asyncCoderSettingWrites)
         genericFunctionSpecializationCount = counts.genericFunctionSpecializations
         placeholderFunctionSpecializationCount = counts.placeholderFunctionSpecializations
     }

@@ -325,6 +325,14 @@ extension Resolver {
     }
 
     func decoderMember(_ name: String, base: Expr, at: Int32) throws -> Expr {
+        let setting = try decoderSetting(name, base: base, at: at)
+        guard resolvingAssignmentTarget, coderSettingTarget == at else {
+            throw failure(.unsupportedMember, at: at, item: "reading JSONDecoder.\(name)", alternative: "set keyDecodingStrategy or dateDecodingStrategy with =, and call decode(_:from:)")
+        }
+        return setting
+    }
+
+    private func decoderSetting(_ name: String, base: Expr, at: Int32) throws -> Expr {
         let types = json
         switch name {
         case "keyDecodingStrategy":
@@ -371,8 +379,8 @@ extension Resolver {
         let heldRead = Expr(.variable(held), type: base.type, position: at)
         let data = try coerce(try expression(callArguments.items[1].value, expected: dataType), to: dataType, syntax: callArguments.items[1].value)
         let reader = TapeReader(resolver: self, types: types, owner: currentFunction, at: at)
-        let keyIndex = reader.relabeled(try decoderMember("keyDecodingStrategy", base: heldRead, at: at), as: .int)
-        let dateIndex = reader.relabeled(try decoderMember("dateDecodingStrategy", base: heldRead, at: at), as: .int)
+        let keyIndex = reader.relabeled(try decoderSetting("keyDecodingStrategy", base: heldRead, at: at), as: .int)
+        let dateIndex = reader.relabeled(try decoderSetting("dateDecodingStrategy", base: heldRead, at: at), as: .int)
         let outcome = Variable(name: "", isMutable: false, type: .structure(types.outcome), owner: currentFunction)
         let outcomeRead = Expr(.variable(outcome), type: outcome.type, position: at)
         let savedTape = Variable(name: "", isMutable: false, type: types.tape.type, owner: currentFunction)
@@ -479,6 +487,60 @@ extension Resolver {
         return declared ? decodableEnumPlans[identity] : nil
     }
 
+    private func staticNesting(of root: TypeRef) -> Int {
+        let unbounded = Int.max
+        var known: [ObjectIdentifier: Int] = [:]
+        var visiting: Set<ObjectIdentifier> = []
+        func nesting(_ type: TypeRef) -> Int {
+            switch solver.shallow(type) {
+            case .optional(let wrapped):
+                return nesting(wrapped)
+            case .array(let element):
+                let inner = nesting(element)
+                return inner == unbounded ? unbounded : inner + 1
+            case .sequence(.dictionary, let pairType):
+                guard case .structure(let pair) = solver.shallow(pairType), pair.fields.count == 2 else { return 0 }
+                let inner = nesting(pair.fields[1].type)
+                return inner == unbounded ? unbounded : inner + 1
+            case .structure(let structure) where !isURLStructure(structure):
+                let identity = ObjectIdentifier(structure)
+                if let depth = known[identity] { return depth }
+                guard visiting.insert(identity).inserted else { return unbounded }
+                let fields = encodablePlans[identity]?.encodedFields.map { structure.fields[$0.field].type } ?? []
+                let deepest = fields.reduce(0) { max($0, nesting($1)) }
+                let depth = deepest == unbounded ? unbounded : deepest + 1
+                visiting.remove(identity)
+                known[identity] = depth
+                return depth
+            default:
+                return 0
+            }
+        }
+        return nesting(root)
+    }
+
+    func conformsToCoding(_ type: TypeRef, _ direction: CodingDirection) -> Bool {
+        switch solver.shallow(type) {
+        case .int, .double, .bool, .string, .date, .uuid:
+            return true
+        case .optional(let wrapped), .array(let wrapped):
+            return conformsToCoding(wrapped, direction)
+        case .sequence(.dictionary, let pairType):
+            guard case .structure(let pair) = solver.shallow(pairType), pair.fields.count == 2, solver.shallow(pair.fields[0].type) == .string else { return false }
+            return conformsToCoding(pair.fields[1].type, direction)
+        case .structure(let structure) where isURLStructure(structure):
+            return true
+        case .structure(let structure):
+            let declarations = direction == .decoding ? decodableStructDeclarations : encodableStructDeclarations
+            return declarations.contains { $0.0 === structure }
+        case .enumeration(let enumeration):
+            let declarations = direction == .decoding ? decodableEnumDeclarations : encodableEnumDeclarations
+            return declarations.contains { $0.0 === enumeration }
+        default:
+            return false
+        }
+    }
+
     func codingSchema(_ root: TypeRef, _ direction: CodingDirection) -> String? {
         var nominals: [ObjectIdentifier: Int] = [:]
         var entries: [[String: Any]] = []
@@ -525,8 +587,12 @@ extension Resolver {
                 return nil
             }
         }
-        guard let rootReference = reference(root),
-              let encoded = try? JSONSerialization.data(withJSONObject: ["root": rootReference, "types": entries], options: [.sortedKeys]) else {
+        guard let rootReference = reference(root) else { return nil }
+        var schema: [String: Any] = ["root": rootReference, "types": entries]
+        if direction == .encoding {
+            schema["nesting"] = staticNesting(of: root)
+        }
+        guard let encoded = try? JSONSerialization.data(withJSONObject: schema, options: [.sortedKeys]) else {
             return nil
         }
         return String(decoding: encoded, as: UTF8.self)

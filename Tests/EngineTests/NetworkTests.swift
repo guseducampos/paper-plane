@@ -315,13 +315,13 @@ func headersTheHostOwnsAreRefused(_ header: String) {
     let result = run("""
     var request = URLRequest(url: URL(string: "https://api.example.com/posts")!)
     request.httpMethod = "PUT"
-    request.httpBody = try JSONEncoder().encode([String(repeating: "a", count: 999_998)])
+    request.httpBody = try JSONEncoder().encode([String(repeating: "/", count: 500_000)])
     print(request.httpBody?.count ?? 0)
     print((try? await URLSession.shared.data(for: request)) == nil)
     """, transport: transport)
-    #expect(result.output == "1000002\ntrue\n", "\(result.outcome)")
+    #expect(result.output == "1000004\ntrue\n", "\(result.outcome)")
     #expect(transport.seen.isEmpty)
-    #expect(result.networkRefusals.map(\.reason) == [.bodyTooLarge(1_000_002)])
+    #expect(result.networkRefusals.map(\.reason) == [.bodyTooLarge(1_000_004)])
 }
 
 @Test func aRedirectToAHostThatIsNotAllowedFailsTheRequest() {

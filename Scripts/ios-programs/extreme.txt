@@ -18,4 +18,4 @@ Scripts/ios-programs/extreme/nested-geometry-readers-13.swift	nested more than 1
 Scripts/ios-programs/extreme/nested-scroll-readers-12.swift	drawn
 Scripts/ios-programs/extreme/adaptive-grid-too-wide.swift	given room for more than
 Scripts/ios-programs/extreme/encoded-struct-chain-600.swift	drawn
-Scripts/ios-programs/extreme/encoded-struct-chain-1100.swift	more than 1024 deep
+Scripts/ios-programs/extreme/encoded-struct-chain-1100.swift	drawn

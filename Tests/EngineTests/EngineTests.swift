@@ -1467,6 +1467,48 @@ struct MainThreadTests {
         #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
+    private func gapOfSecondAction(_ actionBody: String) async throws -> (Duration, ViewOutcome) {
+        let source = """
+        import SwiftUI
+        struct ContentView: View {
+            @State private var text = ""
+            @State private var size = 0
+            var body: some View {
+                VStack {
+                    Button("Build") { text = String(repeating: "a/", count: 15_000_000) }
+                    Button("Use \\(size)") { \(actionBody) }
+                }
+            }
+        }
+        """
+        let running = try #require(session(source))
+        let ids = actionIDs(running.outcome)
+        let build = try #require(ids.first)
+        let use = try #require(ids.dropFirst().first)
+        _ = await running.handle([.action(build)])
+        var outcome = running.outcome
+        let gap = await longestMainThreadGap {
+            outcome = await running.handle([.action(use)])
+        }
+        _ = running.close()
+        return (gap, outcome)
+    }
+
+    @Test func encodingAHugeStringLeavesTheMainThreadFree() async throws {
+        let (gap, _) = try await gapOfSecondAction("size = (try? JSONEncoder().encode([text]))?.count ?? -1")
+        #expect(gap < longGapLimit)
+    }
+
+    @Test func turningAHugeStringIntoDataLeavesTheMainThreadFree() async throws {
+        let (gap, _) = try await gapOfSecondAction("size = Data(text.utf8).count")
+        #expect(gap < longGapLimit)
+    }
+
+    @Test func turningHugeDataIntoAStringLeavesTheMainThreadFree() async throws {
+        let (gap, _) = try await gapOfSecondAction("size = String(decoding: Data(text.utf8), as: UTF8.self).count")
+        #expect(gap < longGapLimit)
+    }
+
     @Test func appendingAHundredThousandElementsToStateInOneActionCompletes() async throws {
         let source = """
         import SwiftUI
