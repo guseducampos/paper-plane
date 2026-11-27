@@ -10,7 +10,7 @@ public struct TimerReceiver: Sendable, Equatable {
 struct TimerState {
     var receivers: [TimerReceiver] = []
     var pendingReceivers: [TimerReceiver] = []
-    var cancelledKeys: [Int] = []
+    var cancelledKeys: Set<Int> = []
     var fireDate = 0.0
 }
 
@@ -21,7 +21,7 @@ extension Machine {
 
     public func takeCancelledTimers() -> [Int] {
         defer { timers.cancelledKeys = [] }
-        return timers.cancelledKeys
+        return timers.cancelledKeys.sorted()
     }
 
     public func setTimerFireDate(_ date: Date) {
@@ -44,7 +44,7 @@ extension Machine {
         case .timerFireDate:
             registers.resultRaw[0] = Int(Int64(bitPattern: timers.fireDate.bitPattern))
         case .cancelTimer:
-            timers.cancelledKeys.append(registers.raw[0])
+            timers.cancelledKeys.insert(registers.raw[0])
         default:
             return nil
         }

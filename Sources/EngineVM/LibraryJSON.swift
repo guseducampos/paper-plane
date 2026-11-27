@@ -348,7 +348,7 @@ private func decodeJSONOnThisThread(_ request: DecodingRequest) -> DecodingTape 
     } catch {
         tape = DecodingTape()
         tape.status = decodingErrorStatus(error)
-        tape.description = error.localizedDescription
+        tape.description = foundationErrorText(of: error)
     }
     return tape
 }

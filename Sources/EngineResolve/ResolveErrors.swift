@@ -5,7 +5,6 @@ import SwiftSyntax
 
 let anyErrorTypeName = "any Error"
 let cancellationErrorName = "CancellationError"
-let cancellationErrorDescription = "The operation couldn’t be completed. (Swift.CancellationError error 1.)"
 private let errorHandlingAlternative = "wrap it in do { ... } catch { ... }, or use try?"
 
 enum ErrorContextKind {
@@ -29,6 +28,18 @@ struct LocalizedDescriptionUse {
     let types: [TypeRef]
     let position: Int32
     let existential: ExistentialDescriptionUse?
+}
+
+enum MemberWitness {
+    case computed(FunctionDecl)
+    case stored(Int, StructField)
+
+    var type: TypeRef {
+        switch self {
+        case .computed(let getter): getter.result
+        case .stored(_, let field): field.type
+        }
+    }
 }
 
 struct ErrorCodeFunction {
@@ -495,7 +506,7 @@ extension Resolver {
             localizedDescriptionUses.append(LocalizedDescriptionUse(types: [], position: at, existential: existential))
             return placeholder
         }
-        guard errorCaseIndex(of: base.type) != nil else { return nil }
+        guard errorCaseIndex(of: base.type) != nil, !hasMember("localizedDescription", on: base.type) else { return nil }
         localizedDescriptionUses.append(LocalizedDescriptionUse(types: [solver.shallow(base.type)], position: at, existential: nil))
         return localizedDescription(of: base, at: at)
     }
@@ -525,11 +536,19 @@ extension Resolver {
             return Expr(.field(value, 1), type: .string, position: at)
         }
         if case .structure(let structure) = solver.shallow(value.type), structure === cancellationErrorDeclaration {
-            return Expr(.stringLiteral(cancellationErrorDescription), type: .string, position: at)
+            let domain = Expr(.stringLiteral("Swift.CancellationError"), type: .string, position: at)
+            return library(.errorFallbackDescription, [domain, integerConstant(1, at: at)], .string, at: at)
         }
         let fallback = foundationFallbackDescription(of: value, at: at)
-        guard let getter = errorDescriptionGetter(of: value.type) else { return fallback }
-        let description = Expr(.call(getter, [value]), type: getter.result, position: at)
+        let description: Expr
+        switch errorDescriptionWitness(of: value.type) {
+        case .computed(let getter)?:
+            description = Expr(.call(getter, [value]), type: getter.result, position: at)
+        case .stored(let index, let field)?:
+            description = Expr(.field(value, index), type: field.type, position: at)
+        case nil:
+            return fallback
+        }
         return Expr(.nilCoalesce(description, fallback), type: .string, position: at)
     }
 
@@ -575,7 +594,7 @@ extension Resolver {
             let function = entry.function
             guard let selfVariable = function.selfVariable else { continue }
             let subject = Expr(.variable(selfVariable), type: .enumeration(enumeration), position: function.position)
-            let tagOrder = enumeration.cases.filter { !$0.payload.isEmpty } + enumeration.cases.filter { $0.payload.isEmpty }
+            let tagOrder = enumeration.cases.filter { takesStorage($0) == true } + enumeration.cases.filter { takesStorage($0) != true }
             let cases = tagOrder.enumerated().map { code, enumCase in
                 SwitchCase(
                     patterns: [.enumCase(enumCase.index, enumCase.payload.map { _ in .wildcard })],
@@ -587,17 +606,72 @@ extension Resolver {
         }
     }
 
-    private func errorDescriptionGetter(of type: TypeRef) -> FunctionDecl? {
+    private func errorDescriptionWitness(of type: TypeRef) -> MemberWitness? {
         guard let identity = nominalIdentity(solver.shallow(type)), localizedErrorTypes.contains(identity) else { return nil }
-        return members[identity]?.computed["errorDescription"]
+        return memberWitness(named: "errorDescription", of: type)
+    }
+
+    func memberWitness(named name: String, of type: TypeRef) -> MemberWitness? {
+        switch solver.shallow(type) {
+        case .structure(let structure):
+            if let index = structure.fields.firstIndex(where: { $0.name == name && !$0.isStateBox }) {
+                return .stored(index, structure.fields[index])
+            }
+            return members[ObjectIdentifier(structure)]?.computed[name].map(MemberWitness.computed)
+        case .enumeration(let enumeration):
+            return members[ObjectIdentifier(enumeration)]?.computed[name].map(MemberWitness.computed)
+        default:
+            return nil
+        }
+    }
+
+    private func takesStorage(_ enumCase: EnumCaseDecl) -> Bool? {
+        var answer: Bool? = false
+        for field in enumCase.payload {
+            switch isZeroSized(field.type, depth: 0) {
+            case false?: return true
+            case nil: answer = nil
+            case true?: continue
+            }
+        }
+        return answer
+    }
+
+    private func isZeroSized(_ type: TypeRef, depth: Int) -> Bool? {
+        guard depth < 16 else { return nil }
+        switch solver.shallow(type) {
+        case .int, .double, .bool, .string, .substring, .character, .date, .uuid, .array, .optional, .sequence:
+            return false
+        case .structure(let structure) where isClassType(type):
+            _ = structure
+            return false
+        case .structure(let structure):
+            guard nominalDeclarations[ObjectIdentifier(structure)] != nil, !isGenericNominal(type) else { return nil }
+            var answer: Bool? = true
+            for field in structure.fields {
+                switch isZeroSized(field.type, depth: depth + 1) {
+                case false?: return false
+                case nil: answer = nil
+                case true?: continue
+                }
+            }
+            return answer
+        case .enumeration(let enumeration):
+            guard nominalDeclarations[ObjectIdentifier(enumeration)] != nil, !enumeration.isExistentialError, !isGenericNominal(type) else { return nil }
+            if enumeration.cases.count > 1 { return false }
+            guard let only = enumeration.cases.first else { return nil }
+            return takesStorage(only).map { !$0 }
+        default:
+            return nil
+        }
     }
 
     private func checkLocalizedDescription(_ use: LocalizedDescriptionUse) {
         for type in use.types {
             if case .structure(let structure) = type, structure === cancellationErrorDeclaration { continue }
             if isFoundationJSONError(type) || isURLError(type) { continue }
-            let getter = errorDescriptionGetter(of: type)
-            if let getter, solver.shallow(getter.result) == .optional(.string), alwaysReturnsSomeValue(getter.body) { continue }
+            let witness = errorDescriptionWitness(of: type)
+            if case .computed(let getter)? = witness, solver.shallow(getter.result) == .optional(.string), alwaysReturnsSomeValue(getter.body) { continue }
             if let reason = unmatchedFallbackReason(of: type) {
                 report(
                     .unsupportedMember,
@@ -607,7 +681,7 @@ extension Resolver {
                 )
                 continue
             }
-            if let getter, solver.shallow(getter.result) != .optional(.string) {
+            if let witness, solver.shallow(witness.type) != .optional(.string) {
                 report(
                     .unsupportedMember,
                     at: use.position,
@@ -626,8 +700,11 @@ extension Resolver {
         if archetypes.contains(identity) || errorDomainTypeName(of: type).contains("<") || isGenericNominal(type) {
             return "a generic type, which Foundation's fallback text spells with its type arguments"
         }
-        if localizedErrorTypes.contains(identity), members[identity]?.computed["failureReason"] != nil {
+        if localizedErrorTypes.contains(identity), memberWitness(named: "failureReason", of: type) != nil {
             return "whose failureReason Foundation shows when errorDescription is nil"
+        }
+        if case .enumeration(let enumeration) = solver.shallow(type), enumRawTypes[identity] == nil, enumeration.cases.contains(where: { takesStorage($0) == nil }) {
+            return "an enum with a payload whose size the engine cannot tell, which decides the error code Foundation shows"
         }
         return nil
     }

@@ -271,7 +271,7 @@ private func encodedResult(_ reader: inout EncodingTapeReader, _ job: EncodingJo
     do {
         root = try reader.node(job.root, depth: 0)
     } catch TapeFailure.tooDeep {
-        return .invalidValue(EncodingError.invalidValue(0, EncodingError.Context(codingPath: [], debugDescription: "")).localizedDescription)
+        return .invalidValue(foundationErrorText(of: EncodingError.invalidValue(0, EncodingError.Context(codingPath: [], debugDescription: ""))))
     } catch TapeFailure.tooLarge {
         return .trapped(.memoryLimitExceeded)
     } catch TapeFailure.tooMany {
@@ -285,7 +285,7 @@ private func encodedResult(_ reader: inout EncodingTapeReader, _ job: EncodingJo
     do {
         return .encoded(try configuredEncoder(job).encode(root))
     } catch {
-        return .invalidValue(error.localizedDescription)
+        return .invalidValue(foundationErrorText(of: error))
     }
 }
 

@@ -287,7 +287,67 @@ struct ContentView: View {
 }
 """
 
-let acceptedTimerPrograms = [longActionProgram, secondsProgram, countdownProgram, busyTickProgram, taskAndTimerProgram, floodProgram, fastProgram, endlessProgram, trappingTickProgram]
+private let stoppableProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var ticks = 0
+    @State private var presses = 0
+    let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        VStack {
+            Text("Ticks \\(ticks)")
+                .onReceive(timer) { _ in
+                    ticks += 1
+                    print("tick \\(ticks)")
+                }
+            Button("Stop") {
+                timer.upstream.connect().cancel()
+                print("stopped at \\(ticks)")
+            }
+            Button("Press") { presses += 1 }
+        }
+    }
+}
+"""
+
+private let cancellingNeighbourProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    let first = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    let second = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        Text("Two")
+            .onReceive(first) { _ in
+                print("first")
+                second.upstream.connect().cancel()
+            }
+            .onReceive(second) { _ in print("second") }
+    }
+}
+"""
+
+private let trappingRebuildProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var ticks = 0
+    let names = ["zero"]
+    let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    let slow = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        Text(names[ticks])
+            .onReceive(timer) { _ in ticks += 1 }
+            .onReceive(slow) { _ in print("slow") }
+    }
+}
+"""
+
+let acceptedTimerPrograms = [stoppableProgram, cancellingNeighbourProgram, trappingRebuildProgram, longActionProgram, secondsProgram, countdownProgram, busyTickProgram, taskAndTimerProgram, floodProgram, fastProgram, endlessProgram, trappingTickProgram]
 
 @Suite("Timers")
 struct TimerTests {
@@ -420,6 +480,53 @@ struct TimerTests {
         #expect(harness.output == "")
         await harness.advance(.milliseconds(1))
         #expect(harness.output == "tick 2 at 5.0\n")
+    }
+
+    @MainActor
+    @Test("A tick queued in the same batch as cancel() does not run, and the timer never starts again when the tree is rebuilt")
+    func aTickQueuedBehindCancelDoesNotRun() async throws {
+        let harness = try #require(TimerHarness(stoppableProgram))
+        await harness.start()
+        let node = try #require(harness.node)
+        let stop = try #require(timerTestAction(labeled: "Stop", in: node))
+        harness.clock.advance(by: .seconds(1))
+        #expect(harness.events == [.timerTick(key: 0)])
+        harness.events = []
+        _ = await harness.session.handle([.action(stop), .timerTick(key: 0)])
+        #expect(harness.output == "stopped at 0\n")
+        await harness.press("Press")
+        await harness.advance(.seconds(3))
+        #expect(harness.output == "")
+        #expect(harness.clock.scheduledCount == 0)
+        #expect(harness.session.liveTaskCount == 0)
+    }
+
+    @MainActor
+    @Test("Of two timers due at the same instant, a tick that cancels the other keeps the other from running")
+    func aTickThatCancelsAnotherDueTimerKeepsItFromRunning() async throws {
+        let harness = try #require(TimerHarness(cancellingNeighbourProgram))
+        await harness.start()
+        await harness.advance(.seconds(3))
+        #expect(harness.output == "first\nfirst\nfirst\n")
+    }
+
+    @MainActor
+    @Test("A trap while the screen is rebuilt after a tick leaves no timer wake")
+    func aTrapWhileRebuildingLeavesNoWake() async throws {
+        let harness = try #require(TimerHarness(trappingRebuildProgram))
+        await harness.start()
+        await harness.advance(.seconds(2))
+        #expect(harness.failure == .indexOutOfRange)
+        #expect(harness.clock.scheduledCount == 0)
+    }
+
+    @MainActor
+    @Test("The onReceive closure is not counted as a control a person can press")
+    func theReceiverClosureIsNotAControl() throws {
+        let harness = try #require(TimerHarness(stoppableProgram))
+        let node = try #require(harness.node)
+        let stop = try #require(timerTestAction(labeled: "Stop", in: node))
+        #expect(EngineControls.actionID(at: 0, in: node) == stop)
     }
 
     @MainActor

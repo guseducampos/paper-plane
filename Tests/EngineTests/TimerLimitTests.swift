@@ -91,6 +91,23 @@ struct ContentView: View {
 }
 """
 
+private let cancellingForever = """
+import SwiftUI
+
+struct ContentView: View {
+    let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        Button("Stop") {
+            while true {
+                timer.upstream.connect().cancel()
+            }
+        }
+        .onReceive(timer) { _ in print("tick") }
+    }
+}
+"""
+
 extension OneAtATimeOnTheMainActor {
 @MainActor
 @Suite(.serialized)
@@ -121,5 +138,30 @@ struct TimerLimitTests {
         #expect(harness.clock.scheduledCount == 0)
         #expect(ContinuousClock.now - started < .seconds(3))
     }
+
+    @Test func cancellingATimerInAnEndlessLoopStopsAtTheStepLimitWithBoundedMemory() async throws {
+        let harness = try #require(TimerLimitHarness(cancellingForever, eventSteps: 2_000_000))
+        guard case .rendered(let node) = harness.session.outcome, let stop = firstAction(in: node) else {
+            Issue.record("no button")
+            return
+        }
+        let started = ContinuousClock.now
+        _ = await harness.session.handle([.action(stop)])
+        #expect(harness.failure == .stepLimitExceeded)
+        #expect(harness.session.liveObjects < 1_000)
+        #expect(ContinuousClock.now - started < .seconds(5))
+    }
 }
+}
+
+private func firstAction(in root: ViewNode) -> Int? {
+    for argument in root.arguments {
+        switch argument {
+        case .action(let id)?: return id
+        case .view(let child)?: if let found = firstAction(in: child) { return found }
+        case .views(let children)?: for child in children { if let found = firstAction(in: child) { return found } }
+        default: continue
+        }
+    }
+    return nil
 }

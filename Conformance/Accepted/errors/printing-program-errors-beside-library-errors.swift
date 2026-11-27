@@ -117,3 +117,22 @@ for step in 0...2 {
         print("async: \(error)")
     }
 }
+
+let mapped = ["", "fine", "x"].map { text -> String in
+    do {
+        return try validate(text)
+    } catch {
+        return "mapped: \(error)"
+    }
+}
+print(mapped)
+let sorted = ["b", "", "a"].sorted { left, right in
+    do {
+        let first = try validate(left)
+        let second = try validate(right)
+        return first < second
+    } catch {
+        return "\(error)".isEmpty
+    }
+}
+print(sorted.count)

@@ -446,7 +446,11 @@ extension Resolver {
                 let start = solver.variableCount
                 defer { finishStatement(typeVariablesFrom: start) }
                 isBuildingView = true
-                defer { isBuildingView = false }
+                isMakingRootInstance = true
+                defer {
+                    isBuildingView = false
+                    isMakingRootInstance = false
+                }
                 if let root = try? structInitializer(structure, CallArguments(items: []), at: at),
                    (try? rejectThrowingViewInitializer(root, of: structure, at: at)) != nil {
                     setup.body = [.declare(instance, root)]

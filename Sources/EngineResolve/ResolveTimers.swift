@@ -10,6 +10,20 @@ let combineAlternative = "leave it out; SwiftUI brings Timer.publish and onRecei
 let publisherAlternative = "use .onChange(of:) to react to a value, .task for work over time, or a method of an @Observable model; the engine runs .onReceive only with a Timer.publish property of ContentView"
 private let timerUseAlternative = "use the timer only in .onReceive(timer) { date in ... }, and stop it with timer.upstream.connect().cancel()"
 private let rootContainerNames: Set<String> = ["VStack", "HStack", "ZStack", "Group"]
+private let modifiersKeepingSubscriptions: Set<String> = [
+    "padding", "frame", "opacity", "background", "font", "foregroundStyle", "foregroundColor", "cornerRadius", "shadow", "overlay",
+    "clipShape", "tint", "lineLimit", "multilineTextAlignment", "disabled", "help", "accessibilityLabel", "navigationTitle", "toolbar",
+    "onAppear", "onDisappear", "onChange", "onTapGesture", "task", "sheet", "alert", "onReceive",
+]
+private let cancellingActionNames: Set<String> = [
+    "onReceive", "onAppear", "onDisappear", "onChange", "onTapGesture", "onLongPressGesture", "onSubmit", "task", "Button",
+]
+
+private enum ReceiverPlace {
+    case outermost
+    case nested
+    case followedBy(String)
+}
 
 struct TimerProperty {
     let key: Int
@@ -181,7 +195,16 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: at, item: "onReceive without a publisher and a closure", alternative: "write .onReceive(timer) { date in ... }")
         }
         let property = try receivedTimer(publisherSyntax)
-        guard isOutermostViewOfRootBody(call) else {
+        let place = receiverPlace(call)
+        if case .followedBy(let modifier) = place {
+            throw failure(
+                .unsupportedMember,
+                at: at,
+                item: "modifier \(modifier) after onReceive, which can give the subscription a new identity, so SwiftUI subscribes again and starts the timer over",
+                alternative: "apply .onReceive(timer) after \(modifier), as the last modifier"
+            )
+        }
+        guard case .outermost = place else {
             throw failure(
                 .unsupportedMember,
                 at: at,
@@ -189,9 +212,10 @@ extension Resolver {
                 alternative: "apply .onReceive(timer) to the outermost view of ContentView's body, or to a view inside a VStack, HStack, ZStack or Group there, and decide inside the closure what to do"
             )
         }
-        guard receivedTimerKeys.insert(property.key).inserted else {
+        guard !receivedTimerKeys.contains(property.key) else {
             throw failure(.unsupportedMember, at: at, item: "a second onReceive of the same timer", alternative: "do all the work in one onReceive")
         }
+        receivedTimerKeys.append(property.key)
         let actionType = TypeRef.function(parameters: [.date], result: .void)
         let action = try coerce(try escapingArgument(closureSyntax, expected: actionType), to: actionType, syntax: closureSyntax)
         let receivedView = Variable(name: "", isMutable: false, type: .view, owner: currentFunction)
@@ -266,6 +290,14 @@ extension Resolver {
         guard let property = timerProperty(readBy: timer) else {
             throw failure(.unsupportedMember, at: at, item: "cancelling a timer that is not read directly from ContentView's own property", alternative: "write timer.upstream.connect().cancel() in ContentView")
         }
+        guard cancelsInsideAnAction(node) else {
+            throw failure(
+                .unsupportedMember,
+                at: at,
+                item: "timer.upstream.connect().cancel() outside an action, which can run before SwiftUI subscribes, where Combine would start the timer again",
+                alternative: "cancel the timer inside the onReceive closure, a Button action, onAppear, onChange, onTapGesture or task"
+            )
+        }
         return library(.cancelTimer, [integerConstant(property.key, at: at)], .void, at: at)
     }
 
@@ -281,11 +313,16 @@ extension Resolver {
         return timerProperties.contains { $0.field.name == name }
     }
 
-    private func isOutermostViewOfRootBody(_ node: FunctionCallExprSyntax) -> Bool {
+    private func receiverPlace(_ node: FunctionCallExprSyntax) -> ReceiverPlace {
         var current = Syntax(node)
+        var restartingModifier: String?
         while let parent = current.parent {
             if let member = parent.as(MemberAccessExprSyntax.self), member.base?.id == current.id,
                let call = member.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == member.id {
+                let name = member.declName.baseName.text
+                if restartingModifier == nil, !modifiersKeepingSubscriptions.contains(name) {
+                    restartingModifier = name
+                }
                 current = Syntax(call)
                 continue
             }
@@ -293,16 +330,41 @@ extension Resolver {
                 current = parent
                 continue
             }
-            guard let item = parent.as(CodeBlockItemSyntax.self), let list = item.parent?.as(CodeBlockItemListSyntax.self) else { return false }
+            guard let item = parent.as(CodeBlockItemSyntax.self), let list = item.parent?.as(CodeBlockItemListSyntax.self) else { return .nested }
             if let closure = list.parent?.as(ClosureExprSyntax.self) {
                 guard let container = closure.parent?.as(FunctionCallExprSyntax.self), container.trailingClosure?.id == closure.id,
                       container.additionalTrailingClosures.isEmpty,
                       let name = container.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text,
-                      rootContainerNames.contains(name), isUnshadowedLibraryName(name) else { return false }
+                      rootContainerNames.contains(name), isUnshadowedLibraryName(name) else { return .nested }
                 current = Syntax(container)
                 continue
             }
-            return isRootBodyAccessor(list)
+            guard isRootBodyAccessor(list) else { return .nested }
+            return restartingModifier.map(ReceiverPlace.followedBy) ?? .outermost
+        }
+        return .nested
+    }
+
+    private func cancelsInsideAnAction(_ node: FunctionCallExprSyntax) -> Bool {
+        var current = Syntax(node)
+        while let parent = current.parent {
+            if parent.is(FunctionDeclSyntax.self) || parent.is(InitializerDeclSyntax.self) || parent.is(AccessorDeclSyntax.self)
+                || parent.is(AccessorBlockSyntax.self) || parent.is(SourceFileSyntax.self) {
+                return false
+            }
+            guard let closure = parent.as(ClosureExprSyntax.self) else {
+                current = parent
+                continue
+            }
+            var owner = closure.parent
+            if owner?.is(LabeledExprSyntax.self) == true { owner = owner?.parent?.parent }
+            guard let call = owner?.as(FunctionCallExprSyntax.self) else { return false }
+            let name = call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
+                ?? call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
+            guard let name else { return false }
+            if cancellingActionNames.contains(name) { return true }
+            guard name == "withAnimation" else { return false }
+            current = Syntax(call)
         }
         return false
     }
@@ -322,28 +384,15 @@ extension Resolver {
         return true
     }
 
-    func finishTimers(_ tree: SourceFileSyntax) {
+    func finishTimers() {
         guard !timerProperties.isEmpty else { return }
-        let finder = RootViewCreationFinder(viewMode: .sourceAccurate)
-        finder.walk(tree)
-        for call in finder.calls {
+        for at in rootViewCreations.sorted() {
             report(
                 .unsupportedSyntax,
-                at: position(of: call),
+                at: at,
                 item: "ContentView created inside the program, which starts its timer over each time it is created",
                 alternative: "show ContentView only as the root view, and keep other screens in views of their own"
             )
         }
-    }
-}
-
-private final class RootViewCreationFinder: SyntaxVisitor {
-    var calls: [FunctionCallExprSyntax] = []
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "ContentView" {
-            calls.append(node)
-        }
-        return .visitChildren
     }
 }

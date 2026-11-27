@@ -45,12 +45,21 @@ func timerIntervalNanoseconds(_ seconds: Double) -> Int {
 
 extension ProgramSession {
     @MainActor
-    func updateTimers() {
+    private func stopCancelledTimers() {
         for key in machine.takeCancelledTimers() {
             timerHub.stoppedKeys.insert(key)
             stopTimer(key)
         }
-        guard timerHub.mayStart, isShowingProgram else { return }
+    }
+
+    @MainActor
+    func updateTimers() {
+        stopCancelledTimers()
+        guard isShowingProgram else {
+            timerHub.cancelAll()
+            return
+        }
+        guard timerHub.mayStart else { return }
         var present: Set<Int> = []
         for receiver in machine.timerReceivers where !timerHub.stoppedKeys.contains(receiver.key) {
             present.insert(receiver.key)
@@ -99,6 +108,7 @@ extension ProgramSession {
 
     @MainActor
     func beginTimerTick(_ key: Int) -> TimerTickStart {
+        stopCancelledTimers()
         guard let connection = timerHub.connections[key], connection.isTickQueued else { return .skip }
         timerHub.connections[key]?.isTickQueued = false
         let now = clock.now

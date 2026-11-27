@@ -488,8 +488,10 @@ enum NativeCompiler {
         return try String(contentsOf: verdict, encoding: .utf8) == "accepted"
     }
 
+    static let compilerArguments = ["-swift-version", "6", "-module-name", programModuleName]
+
     private static func cacheDirectory(flavor: String, source: String) -> URL {
-        let digest = SHA256.hash(data: Data("\(compilerVersion)\n\(flavor)\n\(source)".utf8))
+        let digest = SHA256.hash(data: Data("\(compilerVersion)\n\(compilerArguments.joined(separator: " "))\n\(flavor)\n\(source)".utf8))
         let key = digest.map { String(format: "%02x", $0) }.joined()
         return cacheRoot.appending(path: key)
     }
@@ -508,7 +510,7 @@ enum NativeCompiler {
 
         try source.write(to: staging.appending(path: "main.swift"), atomically: true, encoding: .utf8)
         let outputName = emittingSIL ? "program.sil" : "program"
-        var arguments = ["swiftc", "-swift-version", "6", "-module-name", programModuleName]
+        var arguments = ["swiftc"] + compilerArguments
         if emittingSIL {
             arguments.append("-emit-sil")
         }

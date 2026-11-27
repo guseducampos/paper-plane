@@ -363,7 +363,9 @@ final class Resolver {
     var errorCodeFunctions: [ObjectIdentifier: ErrorCodeFunction] = [:]
     var timerPublisherStorage: StructDecl?
     var timerProperties: [TimerProperty] = []
-    var receivedTimerKeys: Set<Int> = []
+    var receivedTimerKeys: [Int] = []
+    var rootViewCreations: Set<Int32> = []
+    var isMakingRootInstance = false
     var errorDescriptions: [ErrorDescriptionUse] = []
     var catchOrigins: [ObjectIdentifier: CatchOrigin] = [:]
     var resolvedDefaultValues: [Expr] = []
@@ -426,7 +428,7 @@ final class Resolver {
         finishListEditing()
         let taskInvoker = makeTaskInvoker()
         finishTasks()
-        finishTimers(tree)
+        finishTimers()
         finishJSON()
         finishJSONEncoding()
         finishErrors()

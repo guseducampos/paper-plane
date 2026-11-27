@@ -27,6 +27,7 @@ struct SpeculationCounts {
     let genericSendableArguments: Int
     let localizedDescriptionUses: Int
     let errorDescriptions: Int
+    let receivedTimerKeys: Int
     let unobservedDefaultReads: Int
     let receivedViewVariables: Int
     let resolvedDefaultValues: Int
@@ -178,6 +179,7 @@ extension Resolver {
             genericSendableArguments: genericSendableArguments.count,
             localizedDescriptionUses: localizedDescriptionUses.count,
             errorDescriptions: errorDescriptions.count,
+            receivedTimerKeys: receivedTimerKeys.count,
             unobservedDefaultReads: unobservedDefaultReads.count,
             receivedViewVariables: receivedViewVariables.count,
             resolvedDefaultValues: resolvedDefaultValues.count,
@@ -254,6 +256,7 @@ extension Resolver {
         genericSendableArguments.trim(to: counts.genericSendableArguments)
         localizedDescriptionUses.trim(to: counts.localizedDescriptionUses)
         errorDescriptions.trim(to: counts.errorDescriptions)
+        receivedTimerKeys.trim(to: counts.receivedTimerKeys)
         unobservedDefaultReads.trim(to: counts.unobservedDefaultReads)
         receivedViewVariables.trim(to: counts.receivedViewVariables)
         resolvedDefaultValues.trim(to: counts.resolvedDefaultValues)

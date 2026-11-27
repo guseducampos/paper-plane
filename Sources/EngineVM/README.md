@@ -162,6 +162,7 @@ An action belongs to a place in the tree, and a render drops the actions of plac
 - `LoadedImage.swift`: decoding a loaded image with ImageIO under the pixel caps, charged to the decoded-image budget for its rows padded to 64 bytes, and refused when the decoded image holds wider rows or more bits per pixel than it was charged for.
 - `ViewNode.swift`: the view tree handed to the bridge, and `BatchTransaction`.
 - `Tasks.swift`: task records, starting, suspending, resuming and cancelling tasks, and the task library operations.
+- `FoundationErrorText.swift`: Foundation's own error texts, the fallback and the `NSCocoaErrorDomain` texts of `DecodingError` and `EncodingError`, read from Core Foundation's and Foundation's string tables in the user's preferred language, never the language the host app's bundle chooses, so a program cannot learn which localizations its host ships; a host app with only a German localization printed German fallback texts before this.
 - `Timers.swift`: reading a view tree records each timer receiver node, API -77, with its timer's key, its action and its interval in `timerReceivers`, replaced after every render, so the session finds the `onReceive` closures without walking the tree; the timer receivers a render records, the `timerFireDate` and `cancelTimer` library operations, and the date a tick passes in.
 - `DescribedValues.swift`: printing structs, enums and `any Error` values.
 - `Transactions.swift`: the library operations behind `withAnimation`, and `takeTransaction()`.

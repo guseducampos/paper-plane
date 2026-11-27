@@ -370,6 +370,9 @@ extension Resolver {
     }
 
     func structInitializer(_ structure: StructDecl, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        if structure === structs["ContentView"], !isMakingRootInstance {
+            rootViewCreations.insert(at)
+        }
         guard let table = members[ObjectIdentifier(structure)] else {
             throw failure(.unknownName, at: at, item: structure.name)
         }

@@ -184,3 +184,15 @@ func readingAViewTreeWhoseStringOrActionArgumentHoldsAnotherObjectStops(asAction
     #expect(compilation.program == nil)
     #expect(compilation.diagnostics.map(\.code) == [.typeMismatch])
 }
+
+@Test func printingAnErrorTheResolverFoundCouldNotArriveStopsTheProgram() throws {
+    let refusal = Expr(.builtin(.library(.refuseErrorText), []), type: .void, position: 0)
+    let compilation = compile(mainCalling(refusal, functions: []), map: SourceMap(source: ""))
+    let program = try #require(compilation.program)
+    let machine = Machine(program: program)
+    guard case .trapped(let trap) = machine.run() else {
+        Issue.record("the refusal did not stop the program")
+        return
+    }
+    #expect(trap.reason == .unmatchedErrorText)
+}

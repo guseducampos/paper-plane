@@ -10534,5 +10534,89 @@
     "code": "typeMismatch",
     "line": 3,
     "swiftcAccepts": false
+  },
+  {
+    "file": "localized-description-with-a-stored-failure-reason.swift",
+    "code": "unsupportedMember",
+    "line": 11,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "localized-description-of-an-enum-with-a-color-payload.swift",
+    "code": "unsupportedMember",
+    "line": 11,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "content-view-with-a-timer-created-as-self.swift",
+    "code": "unsupportedSyntax",
+    "line": 14,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "content-view-with-a-timer-created-with-a-written-init.swift",
+    "code": "unsupportedSyntax",
+    "line": 14,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "content-view-with-a-timer-created-with-init.swift",
+    "code": "unsupportedSyntax",
+    "line": 14,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "content-view-with-a-timer-kept-in-an-array.swift",
+    "code": "unsupportedSyntax",
+    "line": 13,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "content-view-with-a-timer-made-from-an-implicit-init.swift",
+    "code": "unknownName",
+    "line": 14,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "on-receive-followed-by-a-view-extension-method.swift",
+    "code": "unsupportedMember",
+    "line": 14,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "on-receive-followed-by-an-id.swift",
+    "code": "unsupportedMember",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "on-receive-inside-a-stack-with-an-id.swift",
+    "code": "unsupportedMember",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "passthrough-subject-received.swift",
+    "code": "unsupportedType",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "timer-cancelled-in-a-method.swift",
+    "code": "unsupportedMember",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "timer-cancelled-in-an-initializer.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "timer-with-an-interval-over-a-day.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

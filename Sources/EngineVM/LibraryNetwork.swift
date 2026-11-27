@@ -109,9 +109,9 @@ extension Machine {
         case .urlErrorDescription:
             let index = registers.raw[0]
             let code = urlErrorCodes.indices.contains(index) ? urlErrorCodes[index].code : -1
-            storeString(URLError(URLError.Code(rawValue: code)).localizedDescription, into: registers.resultRefs)
+            storeString(foundationErrorText(of: URLError(URLError.Code(rawValue: code))), into: registers.resultRefs)
         case .errorFallbackDescription:
-            storeString(NSError(domain: registers.string(0), code: registers.raw[0]).localizedDescription, into: registers.resultRefs)
+            storeString(foundationFallbackText(domain: registers.string(0), code: registers.raw[0]), into: registers.resultRefs)
         case .refuseErrorText:
             return .unmatchedErrorText
         default:
@@ -210,7 +210,7 @@ extension Machine {
             registers.resultRaw[1] = 0
             storeBytes([UInt8](), into: registers.resultRefs)
             storeString("", into: registers.resultRefs + 1)
-            storeString(URLError(code).localizedDescription, into: registers.resultRefs + 2)
+            storeString(foundationErrorText(of: URLError(code)), into: registers.resultRefs + 2)
         }
         return nil
     }

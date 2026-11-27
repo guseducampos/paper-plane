@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 let hostResourceFixtures = ConformanceLayout.repositoryRoot.appending(path: "Scripts/host-resources")
-let hostResourcePrograms = ["names.swift", "controls.swift", "search.swift"]
+let hostResourcePrograms = ["names.swift", "controls.swift", "search.swift", "errors.swift"]
 
 struct HostResourceBundle {
     let root: URL
@@ -11,6 +11,18 @@ struct HostResourceBundle {
 
     var executable: URL { app.appending(path: "Contents/MacOS/dui") }
     var resources: URL { app.appending(path: "Contents/Resources") }
+
+    static func makeWithOnlyALocalization(_ language: String) throws -> HostResourceBundle {
+        let root = FileManager.default.temporaryDirectory.appending(path: "dui-host-language-\(UUID().uuidString)")
+        let bundle = HostResourceBundle(root: root, app: root.appending(path: "Host.app"))
+        let manager = FileManager.default
+        try manager.createDirectory(at: bundle.resources.appending(path: "\(language).lproj"), withIntermediateDirectories: true)
+        try manager.createDirectory(at: bundle.executable.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try manager.copyItem(at: duiExecutable, to: bundle.executable)
+        try bundle.writeInfo(developmentRegion: language)
+        try Data("\"greeting\" = \"Hallo\";\n".utf8).write(to: bundle.resources.appending(path: "\(language).lproj/Localizable.strings"))
+        return bundle
+    }
 
     static func make() async throws -> HostResourceBundle {
         let root = FileManager.default.temporaryDirectory.appending(path: "dui-host-resources-\(UUID().uuidString)")
@@ -32,12 +44,12 @@ struct HostResourceBundle {
         try? FileManager.default.removeItem(at: root)
     }
 
-    private func writeInfo() throws {
+    private func writeInfo(developmentRegion: String = "en") throws {
         let info: [String: Any] = [
             "CFBundleExecutable": "dui",
             "CFBundleIdentifier": "dynamicui.tests.host-resources",
             "CFBundlePackageType": "APPL",
-            "CFBundleDevelopmentRegion": "en",
+            "CFBundleDevelopmentRegion": developmentRegion,
             "CFBundleName": "Host",
         ]
         let data = try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
@@ -112,5 +124,19 @@ struct HostResourceTests {
             try? hosted.image.write(to: saved.appending(path: "hosted.png"))
         }
         #expect(hosted.image == bare.image, "images differ, saved in \(saved.path)")
+    }
+
+    @Test("Foundation's error text a program prints does not follow the only localization the host app ships")
+    func errorTextIgnoresTheHostsLocalizations() async throws {
+        let host = try HostResourceBundle.makeWithOnlyALocalization("de")
+        defer { host.remove() }
+        let program = hostResourceFixtures.appending(path: "errors.swift")
+        let bare = try await render(program, with: duiExecutable, into: host.root, name: "bare")
+        let hosted = try await render(program, with: host.executable, into: host.root, name: "hosted")
+        #expect(
+            hosted.output == bare.output,
+            "output differs:\nbare\n\(String(decoding: bare.output, as: UTF8.self))\nhosted\n\(String(decoding: hosted.output, as: UTF8.self))"
+        )
+        #expect(hosted.image == bare.image)
     }
 }
