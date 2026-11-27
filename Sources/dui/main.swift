@@ -321,6 +321,7 @@ func processorTime() -> Double {
 var allowedHosts: [String] = []
 var fixedLocation = ProcessInfo.processInfo.environment["DUI_LOCATION"].flatMap { $0.isEmpty ? nil : $0 }
 var renderSize: CGSize?
+var perfRepeats = 0
 var targetPlatform = TargetPlatform.current
 var arguments: [String] = []
 var remaining = CommandLine.arguments[...]
@@ -339,6 +340,12 @@ while let next = remaining.popFirst() {
             exit(2)
         }
         renderSize = size
+    } else if next == "--repeat" {
+        guard let count = remaining.popFirst().flatMap({ Int($0) }), (0...10_000).contains(count) else {
+            printError("--repeat takes a number of rounds from 0 to 10000")
+            exit(2)
+        }
+        perfRepeats = count
     } else if next == "--platform" {
         guard let name = remaining.popFirst(), let platform = TargetPlatform(argument: name) else {
             printError("--platform takes ios or macos")
@@ -372,6 +379,9 @@ if arguments.count == 5, arguments[1] == "compare-images", let rows = Int(argume
 if arguments.count == 4, arguments[1] == "time" {
     exit(MainActor.assumeIsolated { time(arguments[2], steps: arguments[3]) })
 }
+if arguments.count == 4, arguments[1] == "perf" {
+    exit(MainActor.assumeIsolated { perf(arguments[2], steps: arguments[3], repeats: perfRepeats) })
+}
 if arguments.count == 4, arguments[1] == "show" {
     exit(MainActor.assumeIsolated { show(arguments[2], seconds: arguments[3]) })
 }
@@ -379,7 +389,7 @@ if arguments.count == 4 || (arguments.count == 5 && arguments[4] == "--live"), a
     exit(MainActor.assumeIsolated { render(arguments[2], to: arguments[3], live: arguments.count == 5, size: renderSize) })
 }
 guard arguments.count == 3 else {
-    printError("usage: dui run|check|bench <file.swift> [--allow-host host]... [--location lat,lon], dui check <file.swift> --platform ios|macos, dui render <file.swift> <image.png> [--live] [--size 900x600], dui time <file.swift> <steps.json>, dui show <file.swift> <seconds>, or dui compare-images <a.png> <b.png> <ignored top rows>")
+    printError("usage: dui run|check|bench <file.swift> [--allow-host host]... [--location lat,lon], dui check <file.swift> --platform ios|macos, dui render <file.swift> <image.png> [--live] [--size 900x600], dui time <file.swift> <steps.json>, dui perf <file.swift> <steps.json> [--repeat N], dui show <file.swift> <seconds>, or dui compare-images <a.png> <b.png> <ignored top rows>")
     exit(2)
 }
 

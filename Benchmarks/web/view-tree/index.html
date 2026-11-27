@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tree</title>
+<style>
+  html, body { margin: 0; background: #fff; color: #000; font: 13px -apple-system, system-ui, sans-serif; }
+  button, input { font: 13px -apple-system, system-ui, sans-serif; }
+  .stack { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .pad { padding: 1px; display: flex; flex-direction: column; align-items: center; }
+</style>
+</head>
+<body>
+<div id="app" class="stack"><button id="counter">Pressed 0</button></div>
+<script src="../perf.js"></script>
+<script>
+(function () {
+  "use strict";
+  var presses = 0;
+
+  function button(title) {
+    var element = document.createElement("button");
+    element.textContent = title;
+    element.addEventListener("click", function () {});
+    return element;
+  }
+
+  function branch(depth) {
+    if (depth === 0) {
+      return button("Leaf");
+    }
+    var stack = document.createElement("div");
+    stack.className = "stack";
+    stack.append(branch(depth - 1), branch(depth - 1), button("Branch"));
+    return stack;
+  }
+
+  function chain(depth) {
+    if (depth === 0) {
+      return branch(10);
+    }
+    var padding = document.createElement("div");
+    padding.className = "pad";
+    padding.append(chain(depth - 1));
+    return padding;
+  }
+
+  var counter = document.getElementById("counter");
+  counter.addEventListener("click", function () {
+    presses += 1;
+    counter.textContent = "Pressed " + presses;
+  });
+  document.getElementById("app").append(chain(40));
+  perfReady();
+})();
+</script>
+</body>
+</html>

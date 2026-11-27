@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<style>
+  html, body { margin: 0; background: #fff; color: #000; font: 13px -apple-system, system-ui, sans-serif; }
+  button, input { font: 13px -apple-system, system-ui, sans-serif; }
+  #scroller { width: 480px; height: 900px; overflow-y: auto; }
+  #app { padding: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+  h1 { margin: 0; font-size: 26px; font-weight: 700; }
+  input[type=text] { align-self: stretch; padding: 3px 6px; border: 1px solid #c7c7cc; border-radius: 6px; }
+  .orange { color: #ff9500; }
+  .green { color: #34c759; }
+  .star { color: #ffcc00; }
+  label { display: flex; align-items: center; gap: 4px; }
+  .section { align-self: stretch; padding: 8px; border: 1px solid #8e8e93; display: flex; flex-direction: column; gap: 8px; }
+  .section h2 { margin: 0; font-size: 17px; font-weight: 700; }
+  .setting { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 4px 0; }
+  .setting label { font-weight: 700; }
+  .detail { font-size: 10px; color: #8e8e93; }
+  hr { align-self: stretch; margin: 0; border: 0; border-top: 1px solid #e5e5ea; }
+  .bold { font-weight: 700; }
+  .plan-row { display: flex; gap: 6px; align-items: center; }
+  .plan-column { display: flex; flex-direction: column; }
+</style>
+</head>
+<body>
+<div id="scroller">
+<div id="app">
+  <h1>Settings</h1>
+  <input id="name" type="text" placeholder="Display name">
+  <span id="greeting" class="orange">Add a name so people recognize you</span>
+  <button id="plan-button">Next plan</button>
+  <div id="plan">Free plan: 3 projects</div>
+  <label><input type="checkbox" checked>Notifications</label>
+  <div id="email"><button id="add-email">Add email</button></div>
+</div>
+</div>
+<script src="../perf.js"></script>
+<script>
+(function () {
+  "use strict";
+  var app = document.getElementById("app");
+  var greeting = document.getElementById("greeting");
+  var planView = document.getElementById("plan");
+  var plans = ["free", "pro", "team"];
+  var plan = 0;
+
+  function makeSetting(title, detail) {
+    var setting = document.createElement("div");
+    setting.className = "setting";
+    var label = document.createElement("label");
+    var box = document.createElement("input");
+    box.type = "checkbox";
+    label.append(box, title);
+    var detailText = document.createElement("span");
+    detailText.className = "detail";
+    detailText.textContent = detail;
+    setting.append(label, detailText);
+    var field = null;
+    var saved = null;
+    box.addEventListener("change", function () {
+      if (box.checked) {
+        field = document.createElement("input");
+        field.type = "text";
+        field.placeholder = "Note for " + title;
+        field.addEventListener("input", function () {
+          if (field.value === "") {
+            if (saved) {
+              saved.remove();
+              saved = null;
+            }
+            return;
+          }
+          if (!saved) {
+            saved = document.createElement("span");
+            saved.className = "green";
+            setting.append(saved);
+          }
+          saved.textContent = "Saved: " + field.value;
+        });
+        setting.append(field);
+      } else {
+        if (field) {
+          field.remove();
+          field = null;
+        }
+        if (saved) {
+          saved.remove();
+          saved = null;
+        }
+      }
+    });
+    return setting;
+  }
+
+  function makeSection(name, first, count) {
+    var section = document.createElement("div");
+    section.className = "section";
+    var heading = document.createElement("h2");
+    heading.textContent = name;
+    section.append(heading);
+    for (var number = first; number < first + count; number++) {
+      section.append(makeSetting("Option " + number, "Controls feature number " + number + " of " + name), document.createElement("hr"));
+    }
+    return section;
+  }
+
+  function renderPlan() {
+    var name = plans[plan];
+    if (name === "free") {
+      planView.className = "";
+      planView.textContent = "Free plan: 3 projects";
+    } else if (name === "pro") {
+      planView.className = "plan-row";
+      planView.innerHTML = '<span class="star">★</span><span>Pro plan: unlimited projects</span>';
+    } else {
+      planView.className = "plan-column";
+      planView.innerHTML = '<span class="bold">Team plan</span><span>Shared projects and roles</span>';
+    }
+  }
+
+  document.getElementById("name").addEventListener("input", function (event) {
+    var value = event.target.value;
+    greeting.className = value === "" ? "orange" : "";
+    greeting.textContent = value === "" ? "Add a name so people recognize you" : "Hello, " + value;
+  });
+
+  document.getElementById("plan-button").addEventListener("click", function () {
+    plan = (plan + 1) % plans.length;
+    renderPlan();
+  });
+
+  document.getElementById("add-email").addEventListener("click", function () {
+    var email = document.getElementById("email");
+    email.textContent = "Email: ada@example.com";
+  });
+
+  app.append(makeSection("General", 0, 12), makeSection("Privacy", 12, 12), makeSection("Advanced", 24, 16));
+  perfReady();
+})();
+</script>
+</body>
+</html>

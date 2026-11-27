@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spending</title>
+<style>
+  html, body { margin: 0; background: #fff; color: #000; font: 13px -apple-system, system-ui, sans-serif; }
+  button, input { font: 13px -apple-system, system-ui, sans-serif; }
+  #app { width: 528px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .header { display: flex; align-items: center; }
+  .header h1 { flex: 1; margin: 0; font-size: 26px; font-weight: 700; }
+  .cards { display: flex; gap: 8px; }
+  .card { width: 140px; padding: 8px; border: 1px solid #8e8e93; display: flex; flex-direction: column; gap: 4px; }
+  .card-title { display: flex; align-items: center; gap: 6px; font-size: 10px; color: #8e8e93; }
+  .card-icon { color: #007aff; font-size: 13px; }
+  .card-value { font-size: 15px; font-weight: 700; }
+  label.toggle { display: flex; align-items: center; gap: 4px; }
+  svg.chart { display: block; width: 528px; height: 160px; }
+  .grid { stroke: #d1d1d6; stroke-width: 1; }
+  .axis-label { fill: #8e8e93; font-size: 10px; }
+  input.search { font: inherit; padding: 3px 6px; border: 1px solid #c7c7cc; border-radius: 6px; }
+  .selected { font-style: italic; }
+  .list { height: 300px; overflow-y: auto; display: flex; flex-direction: column; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 2px 0; min-height: 38px; }
+  .card-icon-shape { width: 14px; height: 10px; border: 1.5px solid #ff9500; border-radius: 2px; box-sizing: border-box; flex: none; }
+  .row-text { flex: 1; display: flex; flex-direction: column; }
+  .row-title { font-weight: 700; }
+  .row-category { font-size: 10px; color: #8e8e93; }
+  .amount { font-variant-numeric: tabular-nums; }
+  .flag { width: 9px; height: 12px; background: #ff3b30; clip-path: polygon(0 0, 100% 0, 70% 35%, 100% 70%, 15% 70%, 15% 100%, 0 100%); flex: none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header"><h1>Spending</h1><button id="next">Next period</button></div>
+  <div class="cards">
+    <div class="card"><div class="card-title"><span class="card-icon">&Sigma;</span>Total</div><div class="card-value" id="total"></div></div>
+    <div class="card"><div class="card-title"><span class="card-icon">&#8801;</span>Items</div><div class="card-value" id="items"></div></div>
+    <div class="card"><div class="card-title"><span class="card-icon">&uarr;</span>Largest</div><div class="card-value">101.750000</div></div>
+  </div>
+  <label class="toggle"><input type="checkbox" id="show" checked>Show chart</label>
+  <svg class="chart" id="chart" viewBox="0 0 528 160"></svg>
+  <input class="search" id="search" type="text" placeholder="Search">
+  <div class="selected" id="selected" hidden></div>
+  <div class="list" id="list"></div>
+</div>
+<script src="../perf.js"></script>
+<script>
+(function () {
+  "use strict";
+  var titles = ["Coffee", "Groceries", "Rent", "Taxi", "Books", "Cinema", "Pharmacy", "Lunch", "Gym", "Music"];
+  var categories = ["Food", "Home", "Travel", "Leisure", "Health"];
+  var transactions = [];
+  for (var index = 0; index < 120; index++) {
+    transactions.push({
+      id: index,
+      title: titles[(index + 3) % titles.length],
+      category: categories[(index * 3 + 3) % categories.length],
+      amount: ((index * 37 + 33) % 400) / 4 + 2
+    });
+  }
+  var periods = { week: 7, month: 30, year: 12 };
+  var state = { period: "week", query: "", showsChart: true, selected: null, chartPeriod: null };
+  var rows = new Map();
+  var list = document.getElementById("list");
+  var chart = document.getElementById("chart");
+  var selectedText = document.getElementById("selected");
+  var totalText = document.getElementById("total");
+
+  function totals(period) {
+    var count = periods[period];
+    var values = [];
+    for (var i = 0; i < count; i++) {
+      values.push(((i * 53 + count * 7) % 90) + 10);
+    }
+    return values;
+  }
+
+  function sum(values) {
+    var total = 0;
+    for (var i = 0; i < values.length; i++) {
+      total += values[i];
+    }
+    return total;
+  }
+
+  function matches(item, needle) {
+    return needle === "" || item.title.toLowerCase().startsWith(needle) || item.category.toLowerCase().startsWith(needle);
+  }
+
+  var plot = { left: 0, top: 4, width: 498, height: 136 };
+
+  function chartMarkup(period) {
+    var values = totals(period);
+    var count = values.length;
+    var step = plot.width / Math.max(count - 1, 1);
+    var parts = [];
+    for (var tick = 0; tick <= 100; tick += 25) {
+      var y = plot.top + plot.height - (tick / 100) * plot.height;
+      parts.push('<line class="grid" x1="0" x2="' + plot.width + '" y1="' + y + '" y2="' + y + '"/>');
+      parts.push('<text class="axis-label" x="' + (plot.width + 6) + '" y="' + (y + 3) + '">' + tick + "</text>");
+    }
+    var labelEvery = count > 12 ? 5 : 2;
+    for (var i = 0; i < count; i += labelEvery) {
+      var x = i * step;
+      parts.push('<line class="grid" stroke-dasharray="2 2" x1="' + x + '" x2="' + x + '" y1="' + plot.top + '" y2="' + (plot.top + plot.height + 6) + '"/>');
+      parts.push('<text class="axis-label" x="' + (x + 3) + '" y="' + (plot.top + plot.height + 16) + '">' + i + "</text>");
+    }
+    if (period === "year") {
+      var points = values.map(function (value, i) {
+        return i * step + "," + (plot.top + plot.height - (value / 100) * plot.height);
+      });
+      parts.push('<polyline fill="none" stroke="#007aff" stroke-width="2" points="' + points.join(" ") + '"/>');
+      values.forEach(function (value, i) {
+        parts.push('<circle fill="#007aff" r="3.5" cx="' + i * step + '" cy="' + (plot.top + plot.height - (value / 100) * plot.height) + '"/>');
+      });
+    } else {
+      var barWidth = Math.max(Math.min(step * 0.6, 8), 2);
+      values.forEach(function (value, i) {
+        var height = (value / 100) * plot.height;
+        parts.push('<rect fill="#007aff" rx="2" width="' + barWidth + '" height="' + height + '" x="' + (i * step - barWidth / 2) + '" y="' + (plot.top + plot.height - height) + '"/>');
+      });
+    }
+    return parts.join("");
+  }
+
+  function renderChart() {
+    if (state.showsChart && state.chartPeriod !== state.period) {
+      chart.innerHTML = chartMarkup(state.period);
+      state.chartPeriod = state.period;
+    }
+    chart.style.display = state.showsChart ? "" : "none";
+  }
+
+  function makeRow(item) {
+    var row = document.createElement("div");
+    row.className = "row";
+    var icon = document.createElement("span");
+    icon.className = "card-icon-shape";
+    var text = document.createElement("div");
+    text.className = "row-text";
+    var title = document.createElement("span");
+    title.className = "row-title";
+    title.textContent = item.title;
+    var category = document.createElement("span");
+    category.className = "row-category";
+    category.textContent = item.category;
+    text.append(title, category);
+    var amount = document.createElement("span");
+    amount.className = "amount";
+    amount.textContent = item.amount.toFixed(6);
+    var button = document.createElement("button");
+    button.textContent = "Flag";
+    var flag = null;
+    button.addEventListener("click", function () {
+      if (flag) {
+        flag.remove();
+        flag = null;
+      } else {
+        flag = document.createElement("span");
+        flag.className = "flag";
+        flag.textContent = "⚑";
+        row.append(flag);
+      }
+    });
+    row.append(icon, text, amount, button);
+    return row;
+  }
+
+  function renderList() {
+    var needle = state.query.toLowerCase();
+    var previous = null;
+    for (var i = 0; i < transactions.length; i++) {
+      var item = transactions[i];
+      var row = rows.get(item.id);
+      if (matches(item, needle)) {
+        if (!row) {
+          row = makeRow(item);
+          rows.set(item.id, row);
+          list.insertBefore(row, previous ? previous.nextSibling : list.firstChild);
+        }
+        previous = row;
+      } else if (row) {
+        row.remove();
+        rows.delete(item.id);
+      }
+    }
+  }
+
+  function renderSelection() {
+    selectedText.hidden = state.selected === null;
+    if (state.selected !== null) {
+      selectedText.textContent = "Selected " + state.selected;
+    }
+  }
+
+  function renderTotal() {
+    totalText.textContent = sum(totals(state.period)).toFixed(6);
+  }
+
+  document.getElementById("next").addEventListener("click", function () {
+    if (state.period === "week") {
+      state.period = "month";
+      state.selected = "month";
+    } else if (state.period === "month") {
+      state.period = "year";
+      state.selected = "year";
+    } else {
+      state.period = "week";
+      state.selected = null;
+    }
+    renderTotal();
+    renderChart();
+    renderSelection();
+  });
+
+  document.getElementById("show").addEventListener("change", function (event) {
+    state.showsChart = event.target.checked;
+    renderChart();
+  });
+
+  document.getElementById("search").addEventListener("input", function (event) {
+    state.query = event.target.value;
+    renderList();
+  });
+
+  document.getElementById("items").textContent = transactions.length.toFixed(6);
+  renderTotal();
+  renderChart();
+  renderSelection();
+  renderList();
+  perfReady();
+})();
+</script>
+</body>
+</html>

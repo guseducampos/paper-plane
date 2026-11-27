@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Empty</title>
+<style>
+  html, body { margin: 0; background: #fff; }
+  .app { width: 360px; height: 600px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="../perf.js"></script>
+<script src="../vendor/react.production.min.js"></script>
+<script src="../vendor/react-dom.production.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  function App() {
+    React.useLayoutEffect(function () { perfReady(); }, []);
+    return React.createElement("div", { className: "app" });
+  }
+  ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App));
+})();
+</script>
+</body>
+</html>

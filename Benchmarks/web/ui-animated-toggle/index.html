@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Items</title>
+<style>
+  html, body { margin: 0; background: #fff; color: #000; font: 13px -apple-system, system-ui, sans-serif; }
+  button, input { font: 13px -apple-system, system-ui, sans-serif; }
+  #app { width: 328px; padding: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+  #pressed { font-weight: 700; }
+  .item { align-self: stretch; display: flex; flex-direction: column; gap: 2px; padding: 2px 0; }
+  .item-header { display: flex; align-items: center; }
+  .item-title { flex: 1; }
+  .chevron { width: 6px; height: 6px; border-right: 1.5px solid #000; border-bottom: 1.5px solid #000; transform: translateY(-2px) rotate(45deg); margin-right: 3px; }
+  .detail { display: none; font-size: 10px; color: #8e8e93; }
+  #app.expanded .detail { display: block; }
+  #app.expanded .chevron { transform: translateY(2px) rotate(225deg); }
+</style>
+</head>
+<body>
+<div id="app">
+  <button id="toggle">Expand</button>
+  <span id="pressed">Pressed 0 times</span>
+</div>
+<script src="../perf.js"></script>
+<script>
+(function () {
+  "use strict";
+  var app = document.getElementById("app");
+  var toggle = document.getElementById("toggle");
+  var pressed = document.getElementById("pressed");
+  var expanded = false;
+  var presses = 0;
+  var fragment = document.createDocumentFragment();
+  for (var id = 0; id < 60; id++) {
+    var item = document.createElement("div");
+    item.className = "item";
+    item.innerHTML = '<div class="item-header"><span class="item-title">Item ' + id + '</span><span class="chevron"></span></div><span class="detail">Details for item ' + id + "</span>";
+    fragment.append(item);
+  }
+  app.append(fragment);
+  toggle.addEventListener("click", function () {
+    expanded = !expanded;
+    presses += 1;
+    app.classList.toggle("expanded", expanded);
+    toggle.textContent = expanded ? "Collapse" : "Expand";
+    pressed.textContent = "Pressed " + presses + " times";
+  });
+  perfReady();
+})();
+</script>
+</body>
+</html>

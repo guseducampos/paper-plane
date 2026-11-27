@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chores</title>
+<style>
+  html, body { margin: 0; background: #fff; color: #000; font: 13px -apple-system, system-ui, sans-serif; }
+  button, input { font: 13px -apple-system, system-ui, sans-serif; }
+  .app { width: 328px; height: 568px; padding: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+  .list { align-self: stretch; flex: 1; overflow-y: auto; padding: 4px 10px; }
+  .task { display: flex; align-items: center; gap: 4px; height: 24px; border-bottom: 1px solid #e5e5ea; outline: none; }
+  .task:focus { background: #dcebff; }
+  .task.dragging { opacity: 0.4; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="../perf.js"></script>
+<script src="../vendor/react.production.min.js"></script>
+<script src="../vendor/react-dom.production.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var h = React.createElement;
+  var useState = React.useState;
+
+  function initialTasks() {
+    var tasks = [];
+    for (var id = 0; id < 200; id++) {
+      tasks.push({ id: id, title: "Task " + id, done: id % 3 === 0 });
+    }
+    return tasks;
+  }
+
+  function TaskRow(props) {
+    var task = props.task;
+    return h("label", {
+      className: "task" + (props.isDragged ? " dragging" : ""),
+      tabIndex: 0,
+      draggable: true,
+      onKeyDown: function (event) {
+        if (event.target === event.currentTarget && (event.key === "Backspace" || event.key === "Delete")) {
+          props.onDelete();
+        }
+      },
+      onDragStart: props.onDragStart,
+      onDragEnd: props.onDragEnd,
+      onDragOver: function (event) { event.preventDefault(); },
+      onDrop: function (event) { event.preventDefault(); props.onDrop(); }
+    },
+      h("input", { type: "checkbox", checked: task.done, onChange: function (event) { props.onToggle(event.target.checked); } }),
+      task.title);
+  }
+
+  function App() {
+    var tasksState = useState(initialTasks);
+    var nextState = useState(200);
+    var draggedState = useState(null);
+    var tasks = tasksState[0];
+    var setTasks = tasksState[1];
+    var dragged = draggedState[0];
+    React.useLayoutEffect(function () { perfReady(); }, []);
+
+    function addTask() {
+      var nextID = nextState[0];
+      setTasks([{ id: nextID, title: "Task " + nextID, done: false }].concat(tasks));
+      nextState[1](nextID + 1);
+    }
+
+    function move(sourceID, destinationID) {
+      var moving = tasks.find(function (task) { return task.id === sourceID; });
+      var rest = tasks.filter(function (task) { return task.id !== sourceID; });
+      var index = rest.findIndex(function (task) { return task.id === destinationID; });
+      rest.splice(index, 0, moving);
+      setTasks(rest);
+    }
+
+    return h("div", { className: "app" },
+      h("button", { onClick: addTask }, "Add task"),
+      h("div", { className: "list" },
+        tasks.map(function (task) {
+          return h(TaskRow, {
+            key: task.id,
+            task: task,
+            isDragged: dragged === task.id,
+            onToggle: function (done) {
+              setTasks(tasks.map(function (item) { return item.id === task.id ? Object.assign({}, item, { done: done }) : item; }));
+            },
+            onDelete: function () {
+              setTasks(tasks.filter(function (item) { return item.id !== task.id; }));
+            },
+            onDragStart: function () { draggedState[1](task.id); },
+            onDragEnd: function () { draggedState[1](null); },
+            onDrop: function () {
+              if (dragged !== null && dragged !== task.id) {
+                move(dragged, task.id);
+              }
+            }
+          });
+        })));
+  }
+
+  ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tree</title>
+<style>
+  html, body { margin: 0; background: #fff; color: #000; font: 13px -apple-system, system-ui, sans-serif; }
+  button, input { font: 13px -apple-system, system-ui, sans-serif; }
+  .stack { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .pad { padding: 1px; display: flex; flex-direction: column; align-items: center; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="../perf.js"></script>
+<script src="../vendor/react.production.min.js"></script>
+<script src="../vendor/react-dom.production.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var h = React.createElement;
+  var useState = React.useState;
+
+  function nothing() {}
+
+  function Branch(props) {
+    if (props.depth > 0) {
+      return h("div", { className: "stack" },
+        h(Branch, { depth: props.depth - 1 }),
+        h(Branch, { depth: props.depth - 1 }),
+        h("button", { onClick: nothing }, "Branch"));
+    }
+    return h("button", { onClick: nothing }, "Leaf");
+  }
+
+  function Chain(props) {
+    if (props.depth > 0) {
+      return h("div", { className: "pad" }, h(Chain, { depth: props.depth - 1 }));
+    }
+    return h(Branch, { depth: 10 });
+  }
+
+  function App() {
+    var pressesState = useState(0);
+    React.useLayoutEffect(function () { perfReady(); }, []);
+    return h("div", { className: "stack" },
+      h("button", { onClick: function () { pressesState[1](pressesState[0] + 1); } }, "Pressed " + pressesState[0]),
+      h(Chain, { depth: 40 }));
+  }
+
+  ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+})();
+</script>
+</body>
+</html>

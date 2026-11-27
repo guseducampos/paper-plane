@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chores</title>
+<style>
+  html, body { margin: 0; background: #fff; color: #000; font: 13px -apple-system, system-ui, sans-serif; }
+  button, input { font: 13px -apple-system, system-ui, sans-serif; }
+  #app { width: 328px; height: 568px; padding: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+  #list { align-self: stretch; flex: 1; overflow-y: auto; padding: 4px 10px; }
+  .task { display: flex; align-items: center; gap: 4px; height: 24px; border-bottom: 1px solid #e5e5ea; content-visibility: auto; contain-intrinsic-size: auto 25px; outline: none; }
+  .task:focus { background: #dcebff; }
+  .task.dragging { opacity: 0.4; }
+</style>
+</head>
+<body>
+<div id="app">
+  <button id="add">Add task</button>
+  <div id="list"></div>
+</div>
+<script src="../perf.js"></script>
+<script>
+(function () {
+  "use strict";
+  var list = document.getElementById("list");
+  var tasks = [];
+  var nextID = 200;
+  var dragged = null;
+
+  function makeTask(task) {
+    var row = document.createElement("label");
+    row.className = "task";
+    row.tabIndex = 0;
+    row.draggable = true;
+    var box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = task.done;
+    box.addEventListener("change", function () {
+      task.done = box.checked;
+    });
+    row.append(box, task.title);
+    row.addEventListener("keydown", function (event) {
+      if (event.target === row && (event.key === "Backspace" || event.key === "Delete")) {
+        tasks.splice(tasks.indexOf(task), 1);
+        row.remove();
+      }
+    });
+    row.addEventListener("dragstart", function () {
+      dragged = { task: task, row: row };
+      row.classList.add("dragging");
+    });
+    row.addEventListener("dragend", function () {
+      row.classList.remove("dragging");
+      dragged = null;
+    });
+    row.addEventListener("dragover", function (event) {
+      event.preventDefault();
+    });
+    row.addEventListener("drop", function (event) {
+      event.preventDefault();
+      if (!dragged || dragged.row === row) {
+        return;
+      }
+      tasks.splice(tasks.indexOf(dragged.task), 1);
+      tasks.splice(tasks.indexOf(task), 0, dragged.task);
+      list.insertBefore(dragged.row, row);
+    });
+    return row;
+  }
+
+  document.getElementById("add").addEventListener("click", function () {
+    var task = { id: nextID, title: "Task " + nextID, done: false };
+    nextID += 1;
+    tasks.unshift(task);
+    list.prepend(makeTask(task));
+  });
+
+  var fragment = document.createDocumentFragment();
+  for (var id = 0; id < 200; id++) {
+    var task = { id: id, title: "Task " + id, done: id % 3 === 0 };
+    tasks.push(task);
+    fragment.append(makeTask(task));
+  }
+  list.append(fragment);
+  perfReady();
+})();
+</script>
+</body>
+</html>

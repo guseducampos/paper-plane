@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Items</title>
+<style>
+  html, body { margin: 0; background: #fff; color: #000; font: 13px -apple-system, system-ui, sans-serif; }
+  button, input { font: 13px -apple-system, system-ui, sans-serif; }
+  .app { width: 328px; padding: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+  .pressed { font-weight: 700; }
+  .item { align-self: stretch; display: flex; flex-direction: column; gap: 2px; padding: 2px 0; }
+  .item-header { display: flex; align-items: center; }
+  .item-title { flex: 1; }
+  .chevron { width: 6px; height: 6px; border-right: 1.5px solid #000; border-bottom: 1.5px solid #000; transform: translateY(-2px) rotate(45deg); margin-right: 3px; }
+  .chevron.up { transform: translateY(2px) rotate(225deg); }
+  .detail { font-size: 10px; color: #8e8e93; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="../perf.js"></script>
+<script src="../vendor/react.production.min.js"></script>
+<script src="../vendor/react-dom.production.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var h = React.createElement;
+  var useState = React.useState;
+
+  function initialItems() {
+    var items = [];
+    for (var id = 0; id < 60; id++) {
+      items.push({ id: id, title: "Item " + id, detail: "Details for item " + id });
+    }
+    return items;
+  }
+
+  function App() {
+    var expandedState = useState(false);
+    var pressesState = useState(0);
+    var itemsState = useState(initialItems);
+    var expanded = expandedState[0];
+    React.useLayoutEffect(function () { perfReady(); }, []);
+    return h("div", { className: "app" },
+      h("button", { onClick: function () { expandedState[1](!expanded); pressesState[1](pressesState[0] + 1); } }, expanded ? "Collapse" : "Expand"),
+      h("span", { className: "pressed" }, "Pressed " + pressesState[0] + " times"),
+      itemsState[0].map(function (item) {
+        return h("div", { key: item.id, className: "item" },
+          h("div", { className: "item-header" },
+            h("span", { className: "item-title" }, item.title),
+            h("span", { className: expanded ? "chevron up" : "chevron" })),
+          expanded ? h("span", { className: "detail" }, item.detail) : null);
+      }));
+  }
+
+  ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+})();
+</script>
+</body>
+</html>

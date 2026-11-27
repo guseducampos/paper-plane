@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spending</title>
+<style>
+  html, body { margin: 0; background: #fff; color: #000; font: 13px -apple-system, system-ui, sans-serif; }
+  button, input { font: 13px -apple-system, system-ui, sans-serif; }
+  .app { width: 528px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .header { display: flex; align-items: center; }
+  .header h1 { flex: 1; margin: 0; font-size: 26px; font-weight: 700; }
+  .cards { display: flex; gap: 8px; }
+  .card { width: 140px; padding: 8px; border: 1px solid #8e8e93; display: flex; flex-direction: column; gap: 4px; }
+  .card-title { display: flex; align-items: center; gap: 6px; font-size: 10px; color: #8e8e93; }
+  .card-icon { color: #007aff; font-size: 13px; }
+  .card-value { font-size: 15px; font-weight: 700; }
+  label.toggle { display: flex; align-items: center; gap: 4px; }
+  svg.chart { display: block; width: 528px; height: 160px; }
+  .grid { stroke: #d1d1d6; stroke-width: 1; }
+  .axis-label { fill: #8e8e93; font-size: 10px; }
+  input.search { font: inherit; padding: 3px 6px; border: 1px solid #c7c7cc; border-radius: 6px; }
+  .selected { font-style: italic; }
+  .list { height: 300px; overflow-y: auto; display: flex; flex-direction: column; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 2px 0; min-height: 38px; }
+  .card-icon-shape { width: 14px; height: 10px; border: 1.5px solid #ff9500; border-radius: 2px; box-sizing: border-box; flex: none; }
+  .row-text { flex: 1; display: flex; flex-direction: column; }
+  .row-title { font-weight: 700; }
+  .row-category { font-size: 10px; color: #8e8e93; }
+  .amount { font-variant-numeric: tabular-nums; }
+  .flag { width: 9px; height: 12px; background: #ff3b30; clip-path: polygon(0 0, 100% 0, 70% 35%, 100% 70%, 15% 70%, 15% 100%, 0 100%); flex: none; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="../perf.js"></script>
+<script src="../vendor/react.production.min.js"></script>
+<script src="../vendor/react-dom.production.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var h = React.createElement;
+  var useState = React.useState;
+  var titles = ["Coffee", "Groceries", "Rent", "Taxi", "Books", "Cinema", "Pharmacy", "Lunch", "Gym", "Music"];
+  var categories = ["Food", "Home", "Travel", "Leisure", "Health"];
+  var periodCounts = { week: 7, month: 30, year: 12 };
+  var plot = { width: 498, top: 4, height: 136 };
+
+  function makeTransactions(count, seed) {
+    var result = [];
+    for (var index = 0; index < count; index++) {
+      result.push({
+        id: index,
+        title: titles[(index + seed) % titles.length],
+        category: categories[(index * 3 + seed) % categories.length],
+        amount: ((index * 37 + seed * 11) % 400) / 4 + 2
+      });
+    }
+    return result;
+  }
+
+  function totals(period) {
+    var count = periodCounts[period];
+    var values = [];
+    for (var i = 0; i < count; i++) {
+      values.push(((i * 53 + count * 7) % 90) + 10);
+    }
+    return values;
+  }
+
+  function matching(items, query) {
+    if (query === "") {
+      return items;
+    }
+    var needle = query.toLowerCase();
+    return items.filter(function (item) {
+      return item.title.toLowerCase().startsWith(needle) || item.category.toLowerCase().startsWith(needle);
+    });
+  }
+
+  function sum(values) {
+    return values.reduce(function (total, value) { return total + value; }, 0);
+  }
+
+  var transactions = makeTransactions(120, 3);
+
+  function StatCard(props) {
+    return h("div", { className: "card" },
+      h("div", { className: "card-title" }, h("span", { className: "card-icon" }, props.icon), props.title),
+      h("div", { className: "card-value" }, props.value.toFixed(6)));
+  }
+
+  function Chart(props) {
+    var values = totals(props.period);
+    var count = values.length;
+    var step = plot.width / Math.max(count - 1, 1);
+    var y = function (value) { return plot.top + plot.height - (value / 100) * plot.height; };
+    var children = [];
+    [0, 25, 50, 75, 100].forEach(function (tick) {
+      children.push(h("line", { key: "g" + tick, className: "grid", x1: 0, x2: plot.width, y1: y(tick), y2: y(tick) }));
+      children.push(h("text", { key: "t" + tick, className: "axis-label", x: plot.width + 6, y: y(tick) + 3 }, tick));
+    });
+    var labelEvery = count > 12 ? 5 : 2;
+    for (var i = 0; i < count; i += labelEvery) {
+      children.push(h("line", { key: "x" + i, className: "grid", strokeDasharray: "2 2", x1: i * step, x2: i * step, y1: plot.top, y2: plot.top + plot.height + 6 }));
+      children.push(h("text", { key: "l" + i, className: "axis-label", x: i * step + 3, y: plot.top + plot.height + 16 }, i));
+    }
+    if (props.period === "year") {
+      children.push(h("polyline", { key: "line", fill: "none", stroke: "#007aff", strokeWidth: 2, points: values.map(function (value, i) { return i * step + "," + y(value); }).join(" ") }));
+      values.forEach(function (value, i) {
+        children.push(h("circle", { key: "p" + i, fill: "#007aff", r: 3.5, cx: i * step, cy: y(value) }));
+      });
+    } else {
+      var barWidth = Math.max(Math.min(step * 0.6, 8), 2);
+      values.forEach(function (value, i) {
+        var height = (value / 100) * plot.height;
+        children.push(h("rect", { key: "b" + i, fill: "#007aff", rx: 2, width: barWidth, height: height, x: i * step - barWidth / 2, y: y(value) }));
+      });
+    }
+    return h("svg", { className: "chart", viewBox: "0 0 528 160" }, children);
+  }
+
+  function TransactionRow(props) {
+    var flaggedState = useState(false);
+    var isFlagged = flaggedState[0];
+    var setFlagged = flaggedState[1];
+    var transaction = props.transaction;
+    return h("div", { className: "row" },
+      h("span", { className: "card-icon-shape" }),
+      h("div", { className: "row-text" },
+        h("span", { className: "row-title" }, transaction.title),
+        h("span", { className: "row-category" }, transaction.category)),
+      h("span", { className: "amount" }, transaction.amount.toFixed(6)),
+      h("button", { onClick: function () { setFlagged(!isFlagged); } }, "Flag"),
+      isFlagged ? h("span", { className: "flag" }, "⚑") : null);
+  }
+
+  function App() {
+    var periodState = useState("week");
+    var queryState = useState("");
+    var chartState = useState(true);
+    var selectedState = useState(null);
+    var period = periodState[0];
+    var query = queryState[0];
+    var showsChart = chartState[0];
+    var selected = selectedState[0];
+    React.useLayoutEffect(function () { perfReady(); }, []);
+
+    function nextPeriod() {
+      if (period === "week") {
+        periodState[1]("month");
+        selectedState[1]("month");
+      } else if (period === "month") {
+        periodState[1]("year");
+        selectedState[1]("year");
+      } else {
+        periodState[1]("week");
+        selectedState[1](null);
+      }
+    }
+
+    return h("div", { className: "app" },
+      h("div", { className: "header" }, h("h1", null, "Spending"), h("button", { onClick: nextPeriod }, "Next period")),
+      h("div", { className: "cards" },
+        h(StatCard, { title: "Total", value: sum(totals(period)), icon: "Σ" }),
+        h(StatCard, { title: "Items", value: transactions.length, icon: "≡" }),
+        h(StatCard, { title: "Largest", value: 101.75, icon: "↑" })),
+      h("label", { className: "toggle" },
+        h("input", { type: "checkbox", checked: showsChart, onChange: function (event) { chartState[1](event.target.checked); } }),
+        "Show chart"),
+      showsChart ? h(Chart, { period: period }) : null,
+      h("input", { className: "search", type: "text", placeholder: "Search", value: query, onChange: function (event) { queryState[1](event.target.value); } }),
+      selected !== null ? h("div", { className: "selected" }, "Selected " + selected) : null,
+      h("div", { className: "list" },
+        matching(transactions, query).map(function (transaction) {
+          return h(TransactionRow, { key: transaction.id, transaction: transaction });
+        })));
+  }
+
+  ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+})();
+</script>
+</body>
+</html>

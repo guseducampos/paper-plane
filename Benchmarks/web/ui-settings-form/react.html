@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<style>
+  html, body { margin: 0; background: #fff; color: #000; font: 13px -apple-system, system-ui, sans-serif; }
+  button, input { font: 13px -apple-system, system-ui, sans-serif; }
+  .scroller { width: 480px; height: 900px; overflow-y: auto; }
+  .app { padding: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+  h1 { margin: 0; font-size: 26px; font-weight: 700; }
+  input[type=text] { align-self: stretch; padding: 3px 6px; border: 1px solid #c7c7cc; border-radius: 6px; }
+  .orange { color: #ff9500; }
+  .green { color: #34c759; }
+  .star { color: #ffcc00; }
+  label { display: flex; align-items: center; gap: 4px; }
+  .section { align-self: stretch; padding: 8px; border: 1px solid #8e8e93; display: flex; flex-direction: column; gap: 8px; }
+  .section h2 { margin: 0; font-size: 17px; font-weight: 700; }
+  .setting { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 4px 0; }
+  .setting label { font-weight: 700; }
+  .detail { font-size: 10px; color: #8e8e93; }
+  hr { align-self: stretch; margin: 0; border: 0; border-top: 1px solid #e5e5ea; }
+  .bold { font-weight: 700; }
+  .plan-row { display: flex; gap: 6px; align-items: center; }
+  .plan-column { display: flex; flex-direction: column; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="../perf.js"></script>
+<script src="../vendor/react.production.min.js"></script>
+<script src="../vendor/react-dom.production.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var h = React.createElement;
+  var useState = React.useState;
+  var Fragment = React.Fragment;
+
+  function SettingRow(props) {
+    var onState = useState(false);
+    var noteState = useState("");
+    var isOn = onState[0];
+    var note = noteState[0];
+    return h("div", { className: "setting" },
+      h("label", null,
+        h("input", { type: "checkbox", checked: isOn, onChange: function (event) { onState[1](event.target.checked); } }),
+        props.title),
+      h("span", { className: "detail" }, props.detail),
+      isOn ? h("input", { type: "text", placeholder: "Note for " + props.title, value: note, onChange: function (event) { noteState[1](event.target.value); } }) : null,
+      isOn && note !== "" ? h("span", { className: "green" }, "Saved: " + note) : null);
+  }
+
+  function SettingsSection(props) {
+    var rows = [];
+    for (var number = props.first; number < props.first + props.count; number++) {
+      rows.push(h(Fragment, { key: number },
+        h(SettingRow, { title: "Option " + number, detail: "Controls feature number " + number + " of " + props.name }),
+        h("hr")));
+    }
+    return h("div", { className: "section" }, h("h2", null, props.name), rows);
+  }
+
+  function PlanView(props) {
+    if (props.plan === "free") {
+      return h("div", null, "Free plan: 3 projects");
+    }
+    if (props.plan === "pro") {
+      return h("div", { className: "plan-row" }, h("span", { className: "star" }, "★"), h("span", null, "Pro plan: unlimited projects"));
+    }
+    return h("div", { className: "plan-column" }, h("span", { className: "bold" }, "Team plan"), h("span", null, "Shared projects and roles"));
+  }
+
+  var nextPlan = { free: "pro", pro: "team", team: "free" };
+
+  function App() {
+    var planState = useState("free");
+    var nameState = useState("");
+    var emailState = useState(null);
+    var notificationsState = useState(true);
+    var displayName = nameState[0];
+    var email = emailState[0];
+    React.useLayoutEffect(function () { perfReady(); }, []);
+    return h("div", { className: "scroller" },
+      h("div", { className: "app" },
+        h("h1", null, "Settings"),
+        h("input", { type: "text", placeholder: "Display name", value: displayName, onChange: function (event) { nameState[1](event.target.value); } }),
+        displayName === "" ? h("span", { className: "orange" }, "Add a name so people recognize you") : h("span", null, "Hello, " + displayName),
+        h("button", { onClick: function () { planState[1](nextPlan[planState[0]]); } }, "Next plan"),
+        h(PlanView, { plan: planState[0] }),
+        h("label", null,
+          h("input", { type: "checkbox", checked: notificationsState[0], onChange: function (event) { notificationsState[1](event.target.checked); } }),
+          "Notifications"),
+        email !== null ? h("div", null, "Email: " + email) : h("button", { onClick: function () { emailState[1]("ada@example.com"); } }, "Add email"),
+        h(SettingsSection, { name: "General", first: 0, count: 12 }),
+        h(SettingsSection, { name: "Privacy", first: 12, count: 12 }),
+        h(SettingsSection, { name: "Advanced", first: 24, count: 16 })));
+  }
+
+  ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+})();
+</script>
+</body>
+</html>

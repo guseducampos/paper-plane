@@ -68,7 +68,7 @@ flowchart TD
 | `EngineSwiftUI` | `InterpretedView`, which turns a `ViewNode` into SwiftUI | [README](../Sources/EngineSwiftUI/README.md) |
 | `Capabilities` | The stub module programs import for host capabilities, real Swift that `swiftc` builds link; the engine never runs it | [README](../Sources/Capabilities/README.md) |
 | `ViewSnapshot` | PNGs of SwiftUI views for tests and `dui render` | [README](../Sources/ViewSnapshot/README.md) |
-| `EngineHarness` | `LiveProgram`, which shows a running program in a live window and times real interactions, for tests, `dui bench` and `dui time` | [README](../Sources/EngineHarness/README.md) |
+| `EngineHarness` | `LiveProgram`, which shows a running program in a live window and times real interactions, for tests, `dui bench`, `dui time` and `dui perf` | [README](../Sources/EngineHarness/README.md) |
 | `BindingGenerator` | Reads `.swiftinterface` files and writes the API table and bridge | [README](../Sources/BindingGenerator/README.md) |
 | `bindgen` | The command that regenerates the bindings | [README](../Sources/bindgen/README.md) |
 | `DUIHost` | A minimal SwiftUI app that runs programs in the iOS simulator for `Scripts/run-ios.sh` and `Scripts/test-ios.sh` | [README](../Sources/DUIHost/README.md) |

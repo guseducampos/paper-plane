@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rows</title>
+<style>
+  html, body { margin: 0; background: #fff; color: #000; font: 13px -apple-system, system-ui, sans-serif; }
+  button, input { font: 13px -apple-system, system-ui, sans-serif; }
+  #app { width: 328px; padding: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+  #note { align-self: stretch; padding: 3px 6px; border: 1px solid #c7c7cc; border-radius: 6px; }
+  #rows { align-self: stretch; display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 4px; }
+  .row-title { flex: 1; font-weight: 700; }
+  .row label { display: flex; align-items: center; gap: 4px; }
+  .open { color: #007aff; }
+  .done { color: #34c759; }
+</style>
+</head>
+<body>
+<div id="app">
+  <button id="add">Add row</button>
+  <input id="note" type="text" placeholder="Note">
+  <span id="echo">Note: </span>
+  <div id="rows"></div>
+</div>
+<script src="../perf.js"></script>
+<script>
+(function () {
+  "use strict";
+  var rows = document.getElementById("rows");
+  var echo = document.getElementById("echo");
+  var count = 0;
+
+  function makeRow(number) {
+    var row = document.createElement("div");
+    row.className = "row";
+    var title = document.createElement("span");
+    title.className = "row-title";
+    title.textContent = "Row " + number;
+    var label = document.createElement("label");
+    var box = document.createElement("input");
+    box.type = "checkbox";
+    label.append(box, "Done");
+    var status = document.createElement("span");
+    status.className = "open";
+    status.textContent = "Open";
+    box.addEventListener("change", function () {
+      status.className = box.checked ? "done" : "open";
+      status.textContent = box.checked ? "Done" : "Open";
+    });
+    row.append(title, label, status);
+    return row;
+  }
+
+  function addRows(total) {
+    var fragment = document.createDocumentFragment();
+    while (count < total) {
+      fragment.append(makeRow(count));
+      count += 1;
+    }
+    rows.append(fragment);
+  }
+
+  document.getElementById("add").addEventListener("click", function () {
+    addRows(count + 1);
+  });
+
+  document.getElementById("note").addEventListener("input", function (event) {
+    echo.textContent = "Note: " + event.target.value;
+  });
+
+  addRows(200);
+  perfReady();
+})();
+</script>
+</body>
+</html>
