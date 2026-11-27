@@ -220,6 +220,7 @@ public final class Machine {
         releaseActions()
         releaseRemovedActions()
         releaseAllIntermediateActions()
+        releaseWriteLog()
         releaseTasks()
         for reference in viewStates.values {
             heap.release(reference)

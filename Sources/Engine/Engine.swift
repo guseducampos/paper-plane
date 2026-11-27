@@ -950,6 +950,11 @@ public final class ProgramSession {
         return publishedTransaction
     }
 
+    public func takePublication() -> Publication {
+        let steps = takeIntermediateSteps()
+        return Publication(steps: steps, transaction: takeTransaction())
+    }
+
     public func takeIntermediateSteps() -> [PublishStep] {
         defer { intermediateSteps = [] }
         return intermediateSteps

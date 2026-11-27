@@ -33,8 +33,7 @@ private func counterModel() -> (ProgramSession, ProgramModel, Int)? {
             if case .rendered(let view) = await session.handle(events) { return view }
             return nil
         },
-        transaction: { session.takeTransaction() },
-        intermediateSteps: { session.takeIntermediateSteps() }
+        publication: { session.takePublication() }
     )
     return (session, model, action)
 }
@@ -112,4 +111,17 @@ extension LiveWindowTests {
         #expect(live.session.takeOutput() == "a changed 0 1\na changed 1 2\n")
         #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
+}
+
+@MainActor
+@Test("Each ProgramModel gets a serial no other model shares, even after earlier models are freed")
+func everyModelHasItsOwnSerial() throws {
+    var serials: [Int] = []
+    for _ in 0..<3 {
+        let (running, model, _) = try #require(counterModel())
+        serials.append(model.serial)
+        _ = running.close()
+    }
+    #expect(Set(serials).count == 3)
+    #expect(serials == serials.sorted())
 }

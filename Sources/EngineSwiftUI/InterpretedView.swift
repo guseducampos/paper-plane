@@ -297,14 +297,15 @@ private extension Duration {
 
 @MainActor
 public final class ProgramModel: ObservableObject {
+    private static var nextSerial = 1
     @Published public private(set) var node: ViewNode?
     @Published public private(set) var epoch = 0
     @Published public private(set) var failure: ProgramFailure?
     public private(set) var openURLRequests: [URL] = []
     public private(set) var isIdle = true
     private let handleEvents: @MainActor ([ProgramEvent]) async -> ViewNode?
-    private let takeTransaction: @MainActor () -> BatchTransaction
-    private let takeIntermediateSteps: @MainActor () -> [PublishStep]
+    private let takePublication: @MainActor () -> Publication
+    public let serial: Int
     private var displays: [WeakDisplay] = []
     private let countLiveTasks: @MainActor () -> Int
     private let readFailure: @MainActor () -> ProgramFailure?
@@ -343,8 +344,7 @@ public final class ProgramModel: ObservableObject {
     public init(
         node: ViewNode?,
         handle: @escaping @MainActor ([ProgramEvent]) async -> ViewNode?,
-        transaction: @escaping @MainActor () -> BatchTransaction = { .plain },
-        intermediateSteps: @escaping @MainActor () -> [PublishStep] = { [] },
+        publication: @escaping @MainActor () -> Publication = { .plain },
         liveTasks: @escaping @MainActor () -> Int = { 0 },
         failure: @escaping @MainActor () -> ProgramFailure? = { nil },
         loadImage: @escaping @MainActor (String) async -> LoadedImage? = { _ in nil },
@@ -354,8 +354,9 @@ public final class ProgramModel: ObservableObject {
         self.loadImage = loadImage
         hostDrawShape = drawShape
         handleEvents = handle
-        takeTransaction = transaction
-        takeIntermediateSteps = intermediateSteps
+        takePublication = publication
+        serial = ProgramModel.nextSerial
+        ProgramModel.nextSerial += 1
         countLiveTasks = liveTasks
         readFailure = failure
         self.failure = failure()
@@ -594,7 +595,7 @@ public final class ProgramModel: ObservableObject {
     }
 
     private func show(_ node: ViewNode) {
-        let tree = DisplayedTree(owner: ObjectIdentifier(self), node: node)
+        let tree = DisplayedTree(owner: serial, node: node)
         for entry in displays {
             entry.display?.show?(tree)
         }
@@ -661,8 +662,9 @@ public final class ProgramModel: ObservableObject {
             let lastSequenceInBatch = writeSequence
             pendingEvents = []
             let updated = await handleEvents(batch)
-            let steps = takeIntermediateSteps()
-            let transaction = takeTransaction()
+            let publication = takePublication()
+            let steps = publication.steps
+            let transaction = publication.transaction
             let settled = pendingWrites.filter { $0.value.sequence <= lastSequenceInBatch }
             pendingWrites = pendingWrites.filter { $0.value.sequence > lastSequenceInBatch }
             let previous = node
@@ -690,7 +692,7 @@ public enum FailureNotice {
 }
 
 struct DisplayedTree {
-    let owner: ObjectIdentifier
+    let owner: Int
     let node: ViewNode?
 }
 
@@ -725,7 +727,7 @@ public struct ProgramView: View {
         self.chrome = chrome
         model.hostOpenURL = openURL
         self.model = model
-        _displayed = State(initialValue: DisplayedTree(owner: ObjectIdentifier(model), node: model.node))
+        _displayed = State(initialValue: DisplayedTree(owner: model.serial, node: model.node))
         self.tokens = tokens
         self.decorateControl = decorateControl
         self.showsNavigationBars = showsNavigationBars
@@ -741,7 +743,7 @@ public struct ProgramView: View {
     }
 
     private var shownNode: ViewNode? {
-        displayed.owner == ObjectIdentifier(model) ? displayed.node : model.node
+        displayed.owner == model.serial ? displayed.node : model.node
     }
 
     @ViewBuilder

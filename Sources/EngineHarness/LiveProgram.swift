@@ -32,8 +32,7 @@ public final class LiveProgram {
                 if case .rendered(let view) = await session.handle(events) { return view }
                 return nil
             },
-            transaction: { session.takeTransaction() },
-            intermediateSteps: { session.takeIntermediateSteps() },
+            publication: { session.takePublication() },
             liveTasks: { session.liveTaskCount },
             failure: { session.failure },
             loadImage: { await session.loadImage($0) },

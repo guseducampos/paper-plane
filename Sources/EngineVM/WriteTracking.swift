@@ -117,6 +117,10 @@ extension Machine {
         }
         guard let animation = valueNode(object) else { return viewTreeProblem ?? .invalidViewArgument }
         let index = writeTracking.index(of: .animation(animation))
+        guard writeTracking.isTracking else {
+            enterScope(index)
+            return nil
+        }
         retain(object)
         heap.release(writeTracking.lastAnimation?.object)
         writeTracking.lastAnimation = (object, index)

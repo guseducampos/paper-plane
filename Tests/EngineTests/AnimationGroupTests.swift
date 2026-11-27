@@ -337,6 +337,24 @@ struct AnimationGroupTests {
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
+    @Test func withAnimationOutsideABatchLeavesNothingBehind() throws {
+        guard case .compiled(let compiled) = compileProgram(source: """
+        import SwiftUI
+
+        struct ContentView: View {
+            var body: some View { Text(title()) }
+
+            func title() -> String {
+                withAnimation(.easeIn) { "Hello" }
+            }
+        }
+        """) else {
+            Issue.record("the program was rejected")
+            return
+        }
+        #expect(evaluateRootView(compiled).leftover == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
     @Test func tenThousandAnimationsInOneActionPublishABoundedNumberOfTreesWithoutStalling() async throws {
         let session = try #require(groupSession("""
         struct ContentView: View {

@@ -216,6 +216,18 @@ public struct PublishStep: Sendable {
     }
 }
 
+public struct Publication: Sendable {
+    public let steps: [PublishStep]
+    public let transaction: BatchTransaction
+
+    public init(steps: [PublishStep], transaction: BatchTransaction) {
+        self.steps = steps
+        self.transaction = transaction
+    }
+
+    public static let plain = Publication(steps: [], transaction: .plain)
+}
+
 public enum BatchTransaction: Sendable, Equatable {
     case plain
     case animation(ViewNode?)
