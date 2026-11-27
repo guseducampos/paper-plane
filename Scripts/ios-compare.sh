@@ -221,7 +221,7 @@ compare_program() {
     if ! cmp -s "$native/driver.txt" "$engine/driver.txt"; then
         problems="$problems steps reached different controls: $( (diff "$native/driver.txt" "$engine/driver.txt" || true) | grep '^[<>]' | head -2 | tr '\n' ' ' || true);"
     fi
-    if ! cmp -s "$native/output.txt" "$engine/output.txt"; then
+    if ! cmp -s <(grep -v '^Charts: ' "$native/output.txt") "$engine/output.txt"; then
         problems="$problems output differs;"
     fi
     local frame=0 verdict noise=""

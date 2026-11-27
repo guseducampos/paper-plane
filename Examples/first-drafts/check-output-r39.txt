@@ -1,0 +1,13 @@
+== expenses.swift
+== feed-reader.swift
+== food-truck.swift
+== hacker-news.swift
+hacker-news.swift:37:36: warning: networkNotAllowed: https://hacker-news.firebaseio.com/v0 noNetworkGranted (allow it with --allow-host hacker-news.firebaseio.com, or change the URL)
+== landmarks.swift
+== reminders.swift
+== repo-browser.swift
+repo-browser.swift:51:48: warning: networkNotAllowed: https://api.github.com/search/repositories noNetworkGranted (allow it with --allow-host api.github.com, or change the URL)
+== scrums.swift
+== timeline.swift
+== weather.swift
+weather.swift:69:48: warning: networkNotAllowed: https://api.open-meteo.com/v1/forecast noNetworkGranted (allow it with --allow-host api.open-meteo.com, or change the URL)
