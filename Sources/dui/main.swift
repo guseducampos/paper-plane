@@ -319,7 +319,7 @@ func processorTime() -> Double {
 }
 
 var allowedHosts: [String] = []
-var fixedLocation = ProcessInfo.processInfo.environment["DUI_LOCATION"]
+var fixedLocation = ProcessInfo.processInfo.environment["DUI_LOCATION"].flatMap { $0.isEmpty ? nil : $0 }
 var renderSize: CGSize?
 var targetPlatform = TargetPlatform.current
 var arguments: [String] = []

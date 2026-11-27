@@ -2777,3 +2777,27 @@ func aContainerWithMoreScreensThanItsDepthDraws() {
     #expect(container.navigationLevels.count == 2)
     #expect(snapshotPNG(of: InterpretedView(node: container)) != nil)
 }
+
+@Test(arguments: [
+    ("", "denied\n", ProgramExit.exited(0)),
+    ("nonsense", "", ProgramExit.exited(2)),
+    ("1,2,3,4", "1.0\n", ProgramExit.exited(0)),
+    ("1,2", "1.0\n", ProgramExit.exited(0)),
+])
+func duiReadsItsLocationFromTheEnvironment(_ value: String, _ printed: String, _ exit: ProgramExit) async throws {
+    let folder = ConformanceLayout.repositoryRoot.appending(path: ".build/dui-location-programs")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let program = folder.appending(path: "locate.swift")
+    try """
+    import Capabilities
+
+    do {
+        print(try await Location.current().coordinate.latitude)
+    } catch let error as Location.Failure {
+        print(error)
+    }
+    """.write(to: program, atomically: true, encoding: .utf8)
+    let output = try await ProcessRunner.run(executable: duiExecutable, arguments: ["run", program.path], environment: ["DUI_LOCATION": value], timeout: 60)
+    #expect(output.exit == exit, "\(output.stderrText)")
+    #expect(String(decoding: output.stdout, as: UTF8.self) == printed)
+}
