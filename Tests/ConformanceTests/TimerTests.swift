@@ -259,7 +259,35 @@ struct ContentView: View {
 }
 """
 
-let acceptedTimerPrograms = [secondsProgram, countdownProgram, busyTickProgram, taskAndTimerProgram, floodProgram, fastProgram, endlessProgram, trappingTickProgram]
+private let longActionProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var ticks = 0
+    @State private var total = 0
+    let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        VStack {
+            Text("Ticks \\(ticks) total \\(total)")
+            Button("Work") {
+                var sum = 0
+                for value in 0..<3_000_000 {
+                    sum += value % 7
+                }
+                total = sum
+                print("worked at \\(ticks)")
+            }
+        }
+        .onReceive(timer) { date in
+            ticks += 1
+            print("tick \\(ticks) at \\(date.timeIntervalSince1970 - 1_700_000_000)")
+        }
+    }
+}
+"""
+
+let acceptedTimerPrograms = [longActionProgram, secondsProgram, countdownProgram, busyTickProgram, taskAndTimerProgram, floodProgram, fastProgram, endlessProgram, trappingTickProgram]
 
 @Suite("Timers")
 struct TimerTests {
@@ -364,6 +392,37 @@ struct TimerTests {
     }
 
     @MainActor
+    @Test("A long sliced action that runs past several due ticks is followed by one late tick, and the next keeps the timer's phase")
+    func aLongActionIsFollowedByOneLateTick() async throws {
+        let harness = try #require(TimerHarness(longActionProgram))
+        await harness.start()
+        let node = try #require(harness.node)
+        let work = try #require(timerTestAction(labeled: "Work", in: node))
+        let session = harness.session
+        let finished = ActionEnd()
+        let running = Task { @MainActor in
+            _ = await session.handle([.action(work)])
+            finished.hasEnded = true
+        }
+        var advancedDuringTheAction = 0
+        while advancedDuringTheAction < 4 {
+            try await Task.sleep(for: .milliseconds(1))
+            guard !finished.hasEnded else { break }
+            harness.clock.advance(by: .milliseconds(1000))
+            advancedDuringTheAction += 1
+        }
+        await running.value
+        #expect(advancedDuringTheAction == 4, "the action ended before the clock passed four ticks")
+        #expect(harness.events == [.timerTick(key: 0)])
+        await harness.deliver()
+        #expect(harness.output == "worked at 0\ntick 1 at 4.0\n")
+        await harness.advance(.milliseconds(999))
+        #expect(harness.output == "")
+        await harness.advance(.milliseconds(1))
+        #expect(harness.output == "tick 2 at 5.0\n")
+    }
+
+    @MainActor
     @Test("A trap in a tick stops the program and its timer, and a closed session schedules no more ticks")
     func aTrapOrCloseStopsTheTimer() async throws {
         let harness = try #require(TimerHarness(trappingTickProgram))
@@ -385,6 +444,11 @@ struct TimerTests {
     func timerProgramsCompileWithSwiftc(index: Int) async throws {
         #expect(try await NativeCompiler.swiftcAccepts(source: acceptedTimerPrograms[index]))
     }
+}
+
+@MainActor
+private final class ActionEnd {
+    var hasEnded = false
 }
 
 private func taskModifierAction(in root: ViewNode) -> Int? {
