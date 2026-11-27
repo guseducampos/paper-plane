@@ -6,17 +6,6 @@ let maximumDistinctTransactions = 8
 struct StorageSnapshot {
     var raw: [Int]
     var refs: [Ref]
-    var refsMovedOut: [Int] = []
-
-    func filling(movedOutFrom final: StorageSnapshot?) -> StorageSnapshot {
-        guard !refsMovedOut.isEmpty, let final else { return self }
-        var filled = self
-        for index in refsMovedOut where final.refs.indices.contains(index) {
-            filled.refs[index] = final.refs[index]
-        }
-        filled.refsMovedOut = []
-        return filled
-    }
 }
 
 struct WrittenStorage {
@@ -44,7 +33,7 @@ struct WriteTracking {
     }
 
     mutating func rearm() {
-        isArmed = isTracking && (opensANewGroup || groups.count > 1)
+        isArmed = isTracking && (opensANewGroup || groups.count > 1 || !observableAccesses.isEmpty)
     }
 
     mutating func index(of transaction: BatchTransaction) -> Int {
@@ -82,7 +71,7 @@ extension Machine {
     public func applyState(afterGroup group: Int) {
         for storage in writeTracking.storages {
             guard let contents = storage.before.first(where: { $0.group > group })?.contents ?? storage.final else { continue }
-            restore(storage.object, to: contents.filling(movedOutFrom: storage.final))
+            restore(storage.object, to: contents)
         }
     }
 
@@ -167,10 +156,23 @@ extension Machine {
 
     @inline(never)
     func noteOpenObservableAccess(_ reference: Ref) {
-        guard writeTracking.isTracking, let object = writtenStorage(reference),
-              !writeTracking.observableAccesses.contains(object), writeTracking.observableAccesses.count < maximumAnimationGroups * 16 else { return }
+        guard writeTracking.isTracking, let object = writtenStorage(reference) else { return }
+        var open: [ObjectPointer] = []
+        for entry in writeTracking.observableAccesses {
+            if storagePointer(entry).pointee.modifiedSlots != 0, entry != object {
+                open.append(entry)
+            } else {
+                heap.release(entry)
+            }
+        }
         retain(object)
-        writeTracking.observableAccesses.append(object)
+        open.append(object)
+        writeTracking.observableAccesses = open
+        writeTracking.rearm()
+    }
+
+    private var anObservableAccessIsOpen: Bool {
+        writeTracking.observableAccesses.contains { storagePointer($0).pointee.modifiedSlots != 0 }
     }
 
     func noteWrite(_ reference: Ref) -> TrapReason? {
@@ -181,14 +183,14 @@ extension Machine {
     @inline(never)
     func noteArmedWrite(_ reference: Ref) -> TrapReason? {
         guard let object = writtenStorage(reference) else { return nil }
+        if storagePointer(object).pointee.function == objectStorageFunction, anObservableAccessIsOpen {
+            return .observableChangedDuringAnotherChange
+        }
         if writeTracking.opensANewGroup {
-            if !writeTracking.groups.isEmpty, storagePointer(object).pointee.function == objectStorageFunction,
-               writeTracking.observableAccesses.contains(where: { storagePointer($0).pointee.modifiedSlots != 0 }) {
-                return .observableChangedDuringAnimation
-            }
             writeTracking.groups.append(writeTracking.current)
         }
         if writeTracking.groups.count > 1 {
+            guard storagePointer(object).pointee.modifiedSlots == 0 else { return .observableChangedDuringAnotherChange }
             recordContentsBeforeTheWrite(object, group: writeTracking.groups.count - 1)
         }
         writeTracking.rearm()
@@ -227,9 +229,7 @@ extension Machine {
         let raw = Array(UnsafeBufferPointer(start: storage.pointee.raw, count: Int(storage.pointee.rawCount)))
         let refs = Array(UnsafeBufferPointer(start: storage.pointee.refs, count: Int(storage.pointee.refCount)))
         refs.forEach { retain($0) }
-        let accessed = storage.pointee.modifiedSlots
-        let movedOut = accessed == 0 ? [] : refs.indices.filter { refs[$0] == nil && accessed & refSlotAccessBit($0) != 0 }
-        return StorageSnapshot(raw: raw, refs: refs, refsMovedOut: movedOut)
+        return StorageSnapshot(raw: raw, refs: refs)
     }
 
     private func restore(_ object: ObjectPointer, to contents: StorageSnapshot) {
