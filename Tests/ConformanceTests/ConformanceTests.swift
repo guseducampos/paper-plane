@@ -1595,6 +1595,22 @@ struct LiveWindowTests {
     }
 
     @Test(
+        "A sheet presented and dismissed in one action never appears, as in a swiftc build",
+        .disabled("the engine publishes the earlier animation group's tree, where the sheet is presented, so its content appears and disappears; see Docs/Pending.md")
+    )
+    func presentationOpenedAndClosedInOneAction() async throws {
+        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/presentation-opened-and-closed-in-one-action.swift", steps: [.press(0)]))
+    }
+
+    @Test(
+        "A screen pushed and popped in one action never appears, as in a swiftc build",
+        .disabled("the engine publishes the earlier animation group's tree, where the screen is pushed, so its content appears and disappears; see Docs/Pending.md")
+    )
+    func pushAndPopInOneAction() async throws {
+        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/push-and-pop-in-one-action.swift", steps: [.press(0)]))
+    }
+
+    @Test(
         "A ViewModifier's content hidden and shown again by a generic view starts with fresh state, as in a swiftc build",
         .disabled("a modifier's content is built once where the modifier is applied; see the accepted differences of erased generic views in AGENTS.md")
     )

@@ -125,3 +125,38 @@ func everyModelHasItsOwnSerial() throws {
     #expect(Set(serials).count == 3)
     #expect(serials == serials.sorted())
 }
+
+private let fastAnimatedTimer = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var a = 0
+    @State private var b = 0
+    @State private var seen = 0
+    let timer = Timer.publish(every: 0.01, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        Text("a \\(a) b \\(b) seen \\(seen)")
+            .onChange(of: a) { old, new in seen += 1 }
+            .onReceive(timer) { _ in
+                withAnimation(.linear(duration: 0.05)) { a += 1 }
+                b += 1
+            }
+    }
+}
+"""
+
+extension LiveWindowTests {
+    @MainActor
+    @Test("A fast timer whose ticks publish two groups never outlives its change callbacks")
+    func aFastAnimatedTimerKeepsItsChangeCallbacks() async throws {
+        guard case .compiled(let compiled) = compileProgram(source: fastAnimatedTimer) else {
+            Issue.record("the program was rejected")
+            return
+        }
+        let live = try #require(LiveProgram(compiled, animates: true))
+        try await Task.sleep(for: .seconds(3))
+        #expect(live.session.failure == nil, "\(String(describing: live.session.failure))")
+        #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+}

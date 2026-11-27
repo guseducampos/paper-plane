@@ -2087,5 +2087,11 @@
     "steps": [
       0
     ]
+  },
+  {
+    "file": "animated-groups-insert-and-remove-in-one-action.swift",
+    "steps": [
+      0
+    ]
   }
 ]
