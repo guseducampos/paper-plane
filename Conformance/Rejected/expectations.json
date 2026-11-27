@@ -10194,12 +10194,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "format-half-open-range-precision.swift",
-    "code": "typeMismatch",
-    "line": 2,
-    "swiftcAccepts": true
-  },
-  {
     "file": "format-modifier-written-twice.swift",
     "code": "unsupportedSyntax",
     "line": 2,
@@ -10269,6 +10263,12 @@
     "file": "text-field-computed-precision.swift",
     "code": "unsupportedMember",
     "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-parameter-named-decimal.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
     "swiftcAccepts": true
   }
 ]

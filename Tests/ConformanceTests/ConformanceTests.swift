@@ -812,7 +812,28 @@ private let hasSystem27_1: Bool = {
     return (system.majorVersion, system.minorVersion) >= (27, 1)
 }()
 
-private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinceSystem27_1 : []) + [
+private let extremeFormattedTitles: [String] = [0, 998, 999, 1000, 10_000].map { length in
+    [
+        "Text(\"A \\(1.5, format: .number.precision(.fractionLength(\(length))))\")",
+        "Button(\"B \\(7, format: .percent.precision(.significantDigits(\(length))))\") { }",
+        "Label(\"C \\(-2.5, format: .currency(code: \"USD\").precision(.fractionLength(\(length))).sign(strategy: .always()))\", systemImage: \"star\")",
+        "Toggle(\"D \\(1e9, format: .number.notation(.scientific).precision(.significantDigits(\(length))).grouping(.never))\", isOn: $on)",
+        "Text(\"E \\(Int.min, format: .number.precision(.fractionLength(0...\(length))))\")",
+        "Text(\"F \\(1.5, format: .number.precision(.significantDigits(\(length)..<Int.max)))\")",
+    ].joined(separator: "; ")
+}.map { "VStack { \($0) }" } + ["1e12", "-1e12"].map { seconds in
+    let date = "Date(timeIntervalSinceReferenceDate: \(seconds))"
+    return [
+        "Text(\"T \\(\(date), style: .timer)\")",
+        "Text(\"R \\(\(date), style: .relative)\")",
+        "Text(\"O \\(\(date), style: .offset)\")",
+        "Button(\"D \\(\(date), style: .date) \\(\(date), style: .time)\") { }",
+        "Text(\"F \\(\(date), format: .dateTime.era(.wide).year().quarter(.wide).month(.wide).week().day().weekday(.wide).hour().minute(.twoDigits).second(.twoDigits))\")",
+        "Text(\"G \\(\(date), format: .dateTime.era(.narrow).year(.twoDigits).quarter(.narrow).month(.narrow).week(.weekOfMonth).day(.ordinalOfDayInMonth).weekday(.twoDigits))\")",
+    ].joined(separator: "; ")
+}.map { "VStack { \($0) }" }
+
+private let extremeViewExpressions: [String] = extremeFormattedTitles + (hasSystem27_1 ? extremeViewsSinceSystem27_1 : []) + [
     "Text(\"a\").frame(width: 1e9, height: 1e9)",
     "TextField(\"a\", text: .constant(\"b\"), axis: .vertical).lineLimit(1...50)",
     "TextField(\"a\", text: .constant(\"b\"), axis: .vertical).lineLimit(50, reservesSpace: true)",
@@ -1416,6 +1437,16 @@ struct LiveWindowTests {
     )
     func modifierContentHiddenByAGenericView() async throws {
         try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/modifier-content-hidden-by-a-generic-view.swift", steps: [.press(1), .press(0), .press(0)]))
+    }
+
+    @Test(
+        "A CGFloat formatted with .number, which swiftc finds ambiguous, is rejected",
+        .disabled("CGFloat is the engine's Double, so the resolver cannot tell the two apart; see Docs/Pending.md")
+    )
+    func cgFloatFormattedAsANumberIsRejected() async throws {
+        let source = try String(contentsOf: ConformanceLayout.conformanceRoot.appending(path: "KnownDivergences/cgfloat-formatted-as-a-number.swift"), encoding: .utf8)
+        #expect(try await NativeCompiler.swiftcAccepts(source: source) == false)
+        #expect(runProgram(source: source).outcome.diagnostics != nil)
     }
 
     @Test("A short repeatForever size animation around a GeometryReader keeps running, as in a swiftc build")

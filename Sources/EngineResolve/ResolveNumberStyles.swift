@@ -10,10 +10,11 @@ private let groupingCodes: [String: NumberGroupingCode] = ["automatic": .automat
 private let notationCodes: [String: NumberNotationCode] = ["automatic": .automatic, "compactName": .compactName, "scientific": .scientific]
 private let signMembers: [String: NumberSignCode] = ["automatic": .automatic, "never": .never]
 private let signCalls: [String: NumberSignCode] = ["always": .always]
-private let precisionKinds: [String: (single: NumberPrecisionKind, range: NumberPrecisionKind)] = [
-    "fractionLength": (.fractionLength, .fractionRange),
-    "significantDigits": (.significantDigits, .significantRange),
+private let precisionKinds: [String: (single: NumberPrecisionKind, range: NumberPrecisionKind, halfOpenRange: NumberPrecisionKind)] = [
+    "fractionLength": (.fractionLength, .fractionRange, .fractionHalfOpenRange),
+    "significantDigits": (.significantDigits, .significantRange, .significantHalfOpenRange),
 ]
+private let partialRangeOperators: Set<String> = ["...", "..<"]
 
 struct NumberStyle {
     var kind = NumberFormatKind.number
@@ -26,7 +27,7 @@ struct NumberStyle {
     var notation = NumberNotationCode.unset
 
     var isRangePrecision: Bool {
-        precisionKind == .fractionRange || precisionKind == .significantRange
+        [.fractionRange, .significantRange, .fractionHalfOpenRange, .significantHalfOpenRange].contains(precisionKind)
     }
 }
 
@@ -143,14 +144,14 @@ extension Resolver {
     }
 
     private func applyPrecision(_ call: FunctionCallExprSyntax, to style: inout NumberStyle) throws {
-        let alternative = "write .precision(.fractionLength(2)), .precision(.fractionLength(0...2)), .precision(.significantDigits(3)) or .precision(.significantDigits(1...3)), with an Int or a ClosedRange<Int>"
+        let alternative = "write .precision(.fractionLength(2)), .precision(.fractionLength(0...2)), .precision(.significantDigits(3)) or .precision(.significantDigits(1...3)), with an Int, a ClosedRange<Int> or a Range<Int>"
         guard let argument = onlyArgument(call, label: nil), let inner = argument.as(FunctionCallExprSyntax.self),
               inner.trailingClosure == nil, inner.additionalTrailingClosures.isEmpty,
               let name = implicitMember(inner.calledExpression), let kinds = precisionKinds[name],
               let valueSyntax = onlyArgument(inner, label: nil) else {
             throw failure(.unsupportedMember, at: position(of: call), item: "precision \(text(of: call.arguments))", alternative: alternative)
         }
-        if valueSyntax.is(PostfixOperatorExprSyntax.self) || valueSyntax.is(PrefixOperatorExprSyntax.self) {
+        if isPartialRange(valueSyntax) {
             throw failure(.unsupportedSyntax, at: position(of: valueSyntax), item: "partial range \(text(of: valueSyntax)) as a precision", alternative: alternative)
         }
         let start = solver.variableCount
@@ -165,10 +166,19 @@ extension Resolver {
             style.precisionKind = kinds.range
             style.precision = value
             style.literalBounds = try literalRange(valueSyntax)
+        case .range(closed: false):
+            style.precisionKind = kinds.halfOpenRange
+            style.precision = value
         default:
             if solver.isPoisoned(value.type) { throw ResolveAbort() }
             throw failure(.typeMismatch, at: position(of: valueSyntax), item: "precision of type \(solver.describe(value.type))", alternative: alternative)
         }
+    }
+
+    private func isPartialRange(_ syntax: ExprSyntax) -> Bool {
+        if let postfix = syntax.as(PostfixOperatorExprSyntax.self) { return partialRangeOperators.contains(postfix.operator.text) }
+        if let prefix = syntax.as(PrefixOperatorExprSyntax.self) { return partialRangeOperators.contains(prefix.operator.text) }
+        return false
     }
 
     private func literalInteger(_ syntax: ExprSyntax) -> Int? {

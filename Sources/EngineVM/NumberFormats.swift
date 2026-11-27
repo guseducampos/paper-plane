@@ -15,7 +15,7 @@ public struct NumberFormatDescription: Sendable, Equatable {
         guard let kind = NumberFormatKind(rawValue: kind), let precisionKind = NumberPrecisionKind(rawValue: precisionKind),
               let grouping = NumberGroupingCode(rawValue: grouping), let sign = NumberSignCode(rawValue: sign),
               let notation = NumberNotationCode(rawValue: notation) else { return nil }
-        let isRange = precisionKind == .fractionRange || precisionKind == .significantRange
+        let isRange = [.fractionRange, .significantRange, .fractionHalfOpenRange, .significantHalfOpenRange].contains(precisionKind)
         guard isRange ? lowerBound <= upperBound : (0...maximumFormatPrecision).contains(lowerBound) else { return nil }
         guard kind != .currency || isEngineCurrencyCode(currencyCode) else { return nil }
         self.kind = kind
@@ -35,6 +35,8 @@ public struct NumberFormatDescription: Sendable, Equatable {
         case .fractionRange: .fractionLength(lowerBound...upperBound)
         case .significantDigits: .significantDigits(lowerBound)
         case .significantRange: .significantDigits(lowerBound...upperBound)
+        case .fractionHalfOpenRange: .fractionLength(lowerBound..<upperBound)
+        case .significantHalfOpenRange: .significantDigits(lowerBound..<upperBound)
         }
     }
 }

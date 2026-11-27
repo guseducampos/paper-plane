@@ -202,6 +202,8 @@ public enum NumberPrecisionKind: Int, Sendable {
     case fractionRange
     case significantDigits
     case significantRange
+    case fractionHalfOpenRange
+    case significantHalfOpenRange
 }
 
 public enum NumberGroupingCode: Int, Sendable, CaseIterable {
