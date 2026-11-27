@@ -34,6 +34,12 @@ extension Resolver {
 
     func call(_ node: FunctionCallExprSyntax, expected: TypeRef?) throws -> Expr {
         let at = position(of: node.calledExpression)
+        if let refusal = timerConstructionFailure(node) ?? timerOperatorFailure(node) {
+            throw refusal
+        }
+        if let cancellation = try timerCancellation(node) {
+            return cancellation
+        }
         let callArguments = try arguments(of: node)
         if let task = try taskCall(node, callArguments, at: at) {
             return task
@@ -502,6 +508,9 @@ extension Resolver {
     }
 
     private func methodCall(_ name: String, base: Expr, node: MemberAccessExprSyntax?, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        if isTimerPublisher(base.type) {
+            throw timerMemberFailure(name, at: at)
+        }
         if !libraryExtensionMembers.isEmpty, let methods = libraryExtensionMembers[solver.shallow(base.type)]?.methods[name] {
             return try method(methods, name: name, base: base, callArguments, at: at)
         }

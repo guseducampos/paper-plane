@@ -9,3 +9,11 @@ struct ContentView: View {
             .onReceive(timer) { _ in ticks += 1 }
     }
 }
+
+struct Wrapper: View {
+    var body: some View {
+        VStack {
+            ContentView()
+        }
+    }
+}

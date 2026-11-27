@@ -487,6 +487,9 @@ extension Resolver {
     }
 
     func valueMember(_ name: String, base: Expr, at: Int32) throws -> Expr {
+        if isTimerPublisher(base.type) {
+            throw timerMemberFailure(name, at: at)
+        }
         if let member = try errorMember(name, base: base, at: at) {
             return member
         }

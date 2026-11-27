@@ -6,6 +6,8 @@ public protocol ScheduledWake: AnyObject {
 
 @MainActor
 public protocol ProgramClock: AnyObject {
+    var now: Duration { get }
+    var date: Date { get }
     func schedule(after delay: Duration, _ fire: @escaping @MainActor () -> Void) -> ScheduledWake
 }
 
@@ -23,7 +25,17 @@ private final class DispatchedWake: ScheduledWake {
 
 @MainActor
 public final class HostClock: ProgramClock {
+    private let origin = ContinuousClock.now
+
     public init() {}
+
+    public var now: Duration {
+        ContinuousClock.now - origin
+    }
+
+    public var date: Date {
+        Date()
+    }
 
     public func schedule(after delay: Duration, _ fire: @escaping @MainActor () -> Void) -> ScheduledWake {
         let item = DispatchWorkItem { MainActor.assumeIsolated { fire() } }
@@ -53,8 +65,14 @@ public final class ManualClock: ProgramClock {
     public private(set) var now: Duration = .zero
     private var pending: [Pending] = []
     private var sequence = 0
+    public static let startDate = Date(timeIntervalSince1970: 1_700_000_000)
 
     public init() {}
+
+    public var date: Date {
+        let parts = now.components
+        return Self.startDate.addingTimeInterval(Double(parts.seconds) + Double(parts.attoseconds) / 1e18)
+    }
 
     public var scheduledCount: Int {
         pending.filter { !$0.wake.isCancelled }.count

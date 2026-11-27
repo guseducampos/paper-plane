@@ -212,7 +212,7 @@ struct ClockReading: Error, CustomStringConvertible {
 
     static let spellings = [
         "Date()", "Date.now", ".now", "timeIntervalSinceNow", "isDateInToday", "isDateInYesterday", "isDateInTomorrow", ".relative",
-        "style:.timer", "style:.offset", "Date.init()",
+        "style:.timer", "style:.offset", "Date.init()", "Timer.publish",
     ]
 
     var description: String {
@@ -722,6 +722,7 @@ func programsThatReadTheClockAreRefused() {
     #expect(throws: ClockReading.self) { try ClockReading.refuse("Text(start, style:.timer)") }
     #expect(throws: ClockReading.self) { try ClockReading.refuse("Text(start, style :\n .offset)") }
     #expect(throws: ClockReading.self) { try ClockReading.refuse("let now = Date.init()") }
+    #expect(throws: ClockReading.self) { try ClockReading.refuse("let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()") }
     #expect(throws: Never.self) { try ClockReading.refuse("let start = Date(timeIntervalSince1970: 1_700_000_000)") }
 }
 
@@ -1477,6 +1478,11 @@ struct LiveWindowTests {
     @Test("A date picker writes its date and leaves the host window alone")
     func aDatePickerStaysInsideTheProgram() async throws {
         try await checkDatePickerStaysInsideTheProgram()
+    }
+
+    @Test("A ContentView timer ticks in a live window on the host clock, leaves the main thread free and stops when cancelled")
+    func timersTickInALiveWindow() async throws {
+        try await checkTimersTickInALiveWindow()
     }
 
     @Test("Timer, relative and offset date texts tick without blocking the main thread")

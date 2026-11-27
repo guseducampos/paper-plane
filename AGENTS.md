@@ -103,6 +103,7 @@ Generated programs are single-threaded, and all their code runs on the main acto
 - Heavy or parallel work belongs in a host capability written in native Swift, for example `try await Receipt.scan(photo)`.
 - Accept only async code Swift runs on the main actor: methods of views and `@MainActor` functions. An async function Swift would run on another executor is rejected, because its timing could differ from the engine's.
 - A task sleeps on a clock the host supplies, never on a blocked thread. Engine tests use `ManualClock` and advance it by hand; conformance programs keep sleeps short and print only what does not depend on timing, and the interactive harness waits until no task is alive.
+- A timer ticks on that same clock: the session schedules each tick as one wake and runs it as a batch, never through a run-loop timer, and a program that uses a timer is tested on `ManualClock` and in a live window, not by the comparison harness, which refuses it as it refuses reading the clock.
 
 ## Design systems
 

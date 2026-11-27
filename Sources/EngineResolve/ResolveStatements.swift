@@ -89,7 +89,8 @@ extension Resolver {
             let isPlainFrameworkImport = isTopLevel && ["SwiftUI", chartsModule].contains(text(of: node.path))
                 && node.importKindSpecifier == nil && node.attributes.isEmpty && node.modifiers.isEmpty
             if isPlainFrameworkImport { return }
-            throw failure(.unsupportedSyntax, at: position(of: node), item: "import \(text(of: node.path))")
+            let module = text(of: node.path)
+            throw failure(.unsupportedSyntax, at: position(of: node), item: "import \(module)", alternative: module == "Combine" ? combineAlternative : nil)
         default:
             throw failure(.unsupportedSyntax, at: position(of: syntax), item: "declaration \(syntax.kind)")
         }

@@ -1,0 +1,11 @@
+import SwiftUI
+
+struct ContentView: View {
+    @State private var ticks = 0
+    let timer = Timer.publish(every: .nan, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        Text("\(ticks)")
+            .onReceive(timer) { _ in ticks += 1 }
+    }
+}

@@ -158,7 +158,7 @@ extension Resolver {
             || (importsCharts && chartsTypeNames.contains(name)) {
             throw failure(.unsupportedType, at: at, item: "type \(name)", alternative: unsupportedTypeAlternative(name))
         }
-        throw failure(.unknownName, at: at, item: name)
+        throw failure(.unknownName, at: at, item: name, alternative: importsSwiftUI ? pendingNameAlternatives[name] : nil)
     }
 }
 

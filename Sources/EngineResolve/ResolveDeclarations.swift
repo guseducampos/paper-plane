@@ -358,7 +358,7 @@ extension Resolver {
             do {
                 var type = pending.field.type
                 if case .stateBox(let value) = type { type = value }
-                let value = try initialValue(pending.value, of: pending.field.name, declared: type, isAnnotated: pending.isAnnotated)
+                let value = try timerFieldDefault(pending) ?? initialValue(pending.value, of: pending.field.name, declared: type, isAnnotated: pending.isAnnotated)
                 if pending.field.storedSettingKey != nil {
                     storedSettingDefault = value
                 } else {

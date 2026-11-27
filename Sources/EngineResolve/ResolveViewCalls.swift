@@ -318,6 +318,9 @@ extension Resolver {
         if name == "task", !isOwnMember {
             return (try taskModifier(receiver: base.expression, call: call, at: at), nil)
         }
+        if name == "onReceive", !isOwnMember {
+            return (try timerReceiver(receiver: base.expression, call: call, at: at), nil)
+        }
         if name == "keyboardType" || name == "textContentType", !isOwnMember {
             return (try textInputModifier(receiver: base.expression, call: call, name: name, at: at), nil)
         }
@@ -894,7 +897,6 @@ let dateAlternative = "use a DatePicker for one date, and keep several in a Set<
 let fileAlternative = "programs have no file access; reading or writing files needs a host capability"
 let photoAlternative = "programs have no photo library access; choosing photos needs a host capability"
 
-let timerAlternative = "the engine has no timers; tick with .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(1)); ... } }"
 
 let pendingNameAlternatives: [String: String] = [
     "StrokeStyle": "write StrokeStyle(lineWidth:lineCap:lineJoin:miterLimit:dash:dashPhase:) directly in stroke(style:) or stroke(_:style:)",
@@ -906,7 +908,14 @@ let pendingNameAlternatives: [String: String] = [
     "UIColor": "use Color(.systemBackground) or another system color by name, or a SwiftUI color such as Color.secondary",
     "UIFont": "use Font, such as .font(.title2) or .font(.system(size: 17))",
     "UIImage": "use Image(systemName:) or Image(\"name\")",
-    "Timer": timerAlternative,
+    "Timer": timerFormAlternative,
+    "Just": publisherAlternative,
+    "PassthroughSubject": publisherAlternative,
+    "CurrentValueSubject": publisherAlternative,
+    "AnyPublisher": publisherAlternative,
+    "Publishers": publisherAlternative,
+    "AnyCancellable": timerFormAlternative,
+    "Cancellable": timerFormAlternative,
     "DispatchQueue": concurrencyAlternative,
     "AsyncStream": concurrencyAlternative,
     "AsyncThrowingStream": concurrencyAlternative,
@@ -931,7 +940,6 @@ private let pendingModifierAlternatives: [String: String] = [
     "gesture": gestureAlternative,
     "simultaneousGesture": gestureAlternative,
     "highPriorityGesture": gestureAlternative,
-    "onReceive": timerAlternative,
     "matchedGeometryEffect": "animate frame, offset or opacity with withAnimation, or use a transition",
     "phaseAnimator": "animate a state change with withAnimation or animation(_:value:)",
     "keyframeAnimator": "animate a state change with withAnimation or animation(_:value:)",

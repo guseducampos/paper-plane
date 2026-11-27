@@ -191,10 +191,11 @@ public enum ProgramEvent: Sendable, Equatable {
     case startTask(action: Int, token: Int)
     case resumeTask(Int)
     case cancelTask(token: Int)
+    case timerTick(key: Int)
 
     public var isUnattended: Bool {
         switch self {
-        case .unattendedAction, .startTask, .resumeTask, .cancelTask: true
+        case .unattendedAction, .startTask, .resumeTask, .cancelTask, .timerTick: true
         default: false
         }
     }

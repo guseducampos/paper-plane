@@ -159,6 +159,8 @@ public enum LibraryOperation: UInt16, Sendable, CaseIterable {
     case jsonEncode
     case errorFallbackDescription
     case refuseErrorText
+    case timerFireDate
+    case cancelTimer
 }
 
 public enum CharacterProperty: Int, Sendable, CaseIterable {

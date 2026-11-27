@@ -135,6 +135,7 @@ public final class Machine {
     var suspension = Suspension(nanoseconds: 0, resultRegister: 0)
     var network = NetworkState()
     var objects = ObjectState()
+    var timers = TimerState()
 
     public private(set) var output = ""
 
@@ -282,7 +283,9 @@ public final class Machine {
         geometryReaderCount = 0
         formRows = -1
         isFormRowPosition = false
+        timers.pendingReceivers = []
         let node = viewNode(result, depth: 0, nesting: .none)
+        publishTimerReceivers()
         keepRemovedActions()
         releaseActions()
         sweepViewState()
@@ -547,6 +550,9 @@ public final class Machine {
         }
         if layout.api == customShapeViewAPI {
             return customShapeNode(arguments, closure: storage.pointee.refs[0])
+        }
+        if layout.api == timerReceiverViewAPI {
+            recordTimerReceiver(arguments)
         }
         return ViewNode(api: layout.api, arguments: arguments)
     }

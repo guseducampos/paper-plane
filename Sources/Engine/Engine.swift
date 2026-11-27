@@ -264,7 +264,7 @@ enum RunEnd {
 }
 
 public final class ProgramSession {
-    private let machine: Machine
+    let machine: Machine
     private let map: SourceMap
     private let eventSteps: Int
     private let stepQuantum: Int
@@ -295,6 +295,7 @@ public final class ProgramSession {
     private let settingsStore: (any ProgramSettingsStore)?
     let shapePaths = ShapePathCache()
     private var settingsLedger = SettingsLedger()
+    let timerHub = TimerHub()
     public var settingsFailures: [SettingsFailure] { settingsLedger.failures }
 
     public init(
@@ -512,6 +513,19 @@ public final class ProgramSession {
             case .cancelTask(let token):
                 guard let task = tasksByToken[token] else { continue }
                 machine.cancelTask(task)
+            case .timerTick(let key):
+                switch beginTimerTick(key) {
+                case .skip:
+                    continue
+                case .stop(let trap):
+                    return stop(trap)
+                case .run(let action):
+                    guard machine.beginAction(action, allowingSteps: eventSteps, afterRemoval: true) else { continue }
+                    changed = true
+                    if let trap = await runCode(slice) {
+                        return stop(trap)
+                    }
+                }
             }
             scheduleTaskChanges()
             await restIfDue(slice)
@@ -786,6 +800,18 @@ public final class ProgramSession {
     public func startPendingTasks() {
         guard case .rendered = outcome, !isClosed else { return }
         scheduleTaskChanges()
+        timerHub.mayStart = true
+        updateTimers()
+    }
+
+    var isShowingProgram: Bool {
+        guard !isClosed, case .rendered = outcome else { return false }
+        return true
+    }
+
+    @MainActor
+    func deliverTimerTick(_ key: Int) {
+        deliver(.timerTick(key: key))
     }
 
     @MainActor
@@ -829,6 +855,7 @@ public final class ProgramSession {
             wake.cancel()
         }
         wakes = [:]
+        timerHub.cancelAll()
         let tokens = Array(tasksByToken.keys)
         tasksByToken = [:]
         tokensByTask = [:]
@@ -842,6 +869,7 @@ public final class ProgramSession {
 
     @MainActor
     private func finishHandling() {
+        updateTimers()
         persistSettings()
         idleAfterBatch.awaitNext()
         isHandling = false
