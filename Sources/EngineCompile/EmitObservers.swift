@@ -9,13 +9,13 @@ struct ObservedWrite {
 enum ObservedOwner {
     case value(Place, layout: Layout, offset: Layout)
     case object(reference: Int, offset: Layout, access: SlotAccess)
-    case objectBeingInitialized(StructField)
+    case refused(item: String, alternative: String)
 }
 
 enum ObserverFiring {
     case none
     case fires(PropertyObservers)
-    case refusedInInitializer(PropertyObservers, StructField)
+    case refused(PropertyObservers, item: String, alternative: String)
 }
 
 private enum ObserverReceiver {
@@ -27,12 +27,24 @@ extension FunctionEmitter {
     func firingObservers(of structure: StructDecl, field index: Int, base: Expr, write: Expr) -> ObserverFiring {
         guard index < structure.fields.count, let observers = structure.fields[index].observers else { return .none }
         let field = structure.fields[index]
-        guard let selfVariable = function.selfVariable, selfRoot(of: base) === selfVariable else { return .fires(observers) }
-        if isInitializer {
+        let isOwnWrite = function.selfVariable.map { selfRoot(of: base) === $0 } ?? false
+        if isOwnWrite, isInitializer {
             guard observers.firesForOwnWrites, !function.initializingWrites.contains(ObjectIdentifier(write)) else { return .none }
-            return .refusedInInitializer(observers, field)
+            return .refused(
+                observers,
+                item: "a change to \(field.name) inside the initializer of an @Observable class once every stored property has a value, which runs its willSet or didSet in Swift",
+                alternative: "assign \(field.name) before the other properties are all set, or change it on the object after creating it"
+            )
         }
-        return function.observedField === field && !observers.firesForOwnWrites ? .none : .fires(observers)
+        if structure.isObjectStorage, !isStateValue(base) {
+            return .refused(observers, item: "a change to \(field.name), which has willSet or didSet, through a copy of an object's storage", alternative: "change it on the object itself")
+        }
+        return isOwnWrite && function.observedField === field && !observers.firesForOwnWrites ? .none : .fires(observers)
+    }
+
+    private func isStateValue(_ base: Expr) -> Bool {
+        if case .stateValue = base.kind { return true }
+        return false
     }
 
     private func selfRoot(of base: Expr) -> Variable? {
@@ -47,7 +59,7 @@ extension FunctionEmitter {
         switch firing {
         case .none: plain
         case .fires(let observers): .observed(plain, ObservedWrite(observers: observers, owner: owner()))
-        case .refusedInInitializer(let observers, let field): .observed(plain, ObservedWrite(observers: observers, owner: .objectBeingInitialized(field)))
+        case .refused(let observers, let item, let alternative): .observed(plain, ObservedWrite(observers: observers, owner: .refused(item: item, alternative: alternative)))
         }
     }
 
@@ -60,13 +72,8 @@ extension FunctionEmitter {
     @inline(never)
     func withObservedAccess(_ plain: Place, _ write: ObservedWrite, layout: Layout, spansUserCode: Bool, _ body: (Slots) -> Void) {
         switch write.owner {
-        case .objectBeingInitialized(let field):
-            module.report(
-                .unsupportedSyntax,
-                at: currentPosition,
-                item: "a change to \(field.name) inside the initializer of an @Observable class once every stored property has a value, which runs its willSet or didSet in Swift",
-                alternative: "assign \(field.name) before the other properties are all set, or change it on the object after creating it"
-            )
+        case .refused(let item, let alternative):
+            module.report(.unsupportedSyntax, at: currentPosition, item: item, alternative: alternative)
             withAccess(plain, layout: layout, spansUserCode: spansUserCode, body)
         case .value(let owner, let ownerLayout, let offset):
             withAccess(owner, layout: ownerLayout, spansUserCode: true) { ownerSlots in

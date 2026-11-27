@@ -442,7 +442,7 @@ extension Resolver {
     }
 
     private func calledFunctions(_ expression: Expr) -> [FunctionDecl] {
-        var found: [FunctionDecl] = []
+        var found = observerFunctions(reachedBy: expression)
         switch expression.kind {
         case .call(let function, _), .mutatingCall(let function, _, _), .localCall(_, let function, _),
              .closure(let function), .functionReference(let function):

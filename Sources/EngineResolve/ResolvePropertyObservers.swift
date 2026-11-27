@@ -177,4 +177,10 @@ extension Resolver {
             alternative: "pass $value.\(field.name) straight to a control such as TextField, Toggle, Slider or Stepper, whose writes run the observers, or observe the value with .onChange(of:)"
         )
     }
+
+    func observerFunctions(reachedBy expression: Expr) -> [FunctionDecl] {
+        guard case .field(let base, let index) = expression.kind, case .structure(let structure) = solver.shallow(base.type),
+              index < structure.fields.count else { return [] }
+        return structure.fields[index].observers?.functions ?? []
+    }
 }

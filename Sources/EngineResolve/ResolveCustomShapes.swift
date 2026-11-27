@@ -152,6 +152,10 @@ extension Resolver {
             return ("view state", expression.position)
         case .call(let function, _), .mutatingCall(let function, _, _), .localCall(_, let function, _), .closure(let function), .functionReference(let function):
             if let problem = impurity(of: function, visited: &visited) { return problem }
+        case .field:
+            for observer in observerFunctions(reachedBy: expression) {
+                if let problem = impurity(of: observer, visited: &visited) { return problem }
+            }
         case .defaultArgument(let value):
             if let problem = impurity(of: value, visited: &visited) { return problem }
         case .fieldDefault(let field):

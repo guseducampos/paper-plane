@@ -6451,8 +6451,8 @@
   },
   {
     "file": "computed-property-observer.swift",
-    "code": "unsupportedSyntax",
-    "line": 6,
+    "code": "typeMismatch",
+    "line": 4,
     "swiftcAccepts": false
   },
   {
@@ -9897,6 +9897,138 @@
     "file": "chart-date-scale-domain-from-a-function.swift",
     "code": "unsupportedMember",
     "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "observer-on-a-local-variable.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "observer-on-a-global-variable.swift",
+    "code": "unsupportedSyntax",
+    "line": 1,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "observer-on-a-let-property.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "observer-without-a-type-or-value.swift",
+    "code": "ambiguous",
+    "line": 2,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "observer-beside-a-getter.swift",
+    "code": "typeMismatch",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "observer-that-throws.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "observer-that-awaits.swift",
+    "code": "asyncContext",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "observer-in-an-enum.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "observer-in-an-extension.swift",
+    "code": "typeMismatch",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "observer-on-a-lazy-property.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "observer-in-a-view.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "observer-on-a-binding-property.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "observer-on-an-app-storage-property.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "observer-in-a-shape.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "observed-property-bound-to-a-child-view.swift",
+    "code": "unsupportedSyntax",
+    "line": 23,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "observed-array-bound-through-for-each.swift",
+    "code": "unsupportedSyntax",
+    "line": 20,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "observed-set-inserted-into.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "observed-dictionary-assigned-by-key.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "observed-dictionary-changed-through-a-default.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "observed-property-of-an-observable-class-set-in-its-initializer.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "shape-path-writing-an-observed-property.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "observed-property-bound-to-a-picker.swift",
+    "code": "unsupportedSyntax",
+    "line": 15,
     "swiftcAccepts": true
   }
 ]

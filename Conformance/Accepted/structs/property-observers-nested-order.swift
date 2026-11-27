@@ -27,6 +27,11 @@ final class Holder {
     }
 }
 
+func rename(_ inner: inout Inner) {
+    inner.value = 9
+    print("renamed")
+}
+
 var middle = Middle()
 print("nested")
 middle.inner.value = 2
@@ -34,6 +39,8 @@ print("unobserved inner field")
 middle.inner.other = 3
 print("array element")
 middle.list[1].value = 4
+print("inout")
+rename(&middle.inner)
 let holder = Holder()
 print("through a class")
 holder.middle.inner.value = 5
