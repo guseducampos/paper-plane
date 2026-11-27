@@ -31,6 +31,10 @@ extension Machine {
     func recordTimerReceiver(_ arguments: [ViewArgument?]) {
         guard arguments.count == 4, case .action(let action)? = arguments[1], case .int(let key)? = arguments[2],
               case .double(let interval)? = arguments[3] else { return }
+        if timers.pendingReceivers.contains(where: { $0.key == key }) {
+            setViewTreeProblem(.timerReceivedTwice)
+            return
+        }
         timers.pendingReceivers.append(TimerReceiver(key: key, action: action, interval: interval))
     }
 

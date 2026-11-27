@@ -496,6 +496,12 @@ extension Resolver {
 
     func errorMember(_ name: String, base: Expr, at: Int32) throws -> Expr? {
         guard name == "localizedDescription" else { return nil }
+        let isConcreteError = !isAnyError(base.type) && errorCaseIndex(of: base.type) != nil
+        guard isAnyError(base.type) || isConcreteError else { return nil }
+        if isConcreteError, hasOwnMember(name, on: base.type) { return nil }
+        if isConcreteError, hasMember(name, on: base.type) {
+            throw failure(.ambiguous, at: at, item: "ambiguous use of 'localizedDescription', declared by a protocol extension and by Error", alternative: "declare localizedDescription in the error type itself, or rename the protocol's member")
+        }
         guard importsSwiftUI else {
             throw failure(.unknownName, at: at, item: "localizedDescription", alternative: "import SwiftUI, which brings Foundation's localizedDescription")
         }
@@ -506,7 +512,7 @@ extension Resolver {
             localizedDescriptionUses.append(LocalizedDescriptionUse(types: [], position: at, existential: existential))
             return placeholder
         }
-        guard errorCaseIndex(of: base.type) != nil, !hasMember("localizedDescription", on: base.type) else { return nil }
+        guard errorCaseIndex(of: base.type) != nil else { return nil }
         localizedDescriptionUses.append(LocalizedDescriptionUse(types: [solver.shallow(base.type)], position: at, existential: nil))
         return localizedDescription(of: base, at: at)
     }
@@ -642,8 +648,11 @@ extension Resolver {
         switch solver.shallow(type) {
         case .int, .double, .bool, .string, .substring, .character, .date, .uuid, .array, .optional, .sequence:
             return false
-        case .structure(let structure) where isClassType(type):
-            _ = structure
+        case .void:
+            return true
+        case .enumeration(let enumeration) where enumeration.isExistentialError:
+            return false
+        case .structure where isClassType(type):
             return false
         case .structure(let structure):
             guard nominalDeclarations[ObjectIdentifier(structure)] != nil, !isGenericNominal(type) else { return nil }

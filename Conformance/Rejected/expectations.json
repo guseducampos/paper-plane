@@ -10684,5 +10684,53 @@
     "code": "unsupportedSyntax",
     "line": 9,
     "swiftcAccepts": true
+  },
+  {
+    "file": "localized-description-from-a-protocol-extension.swift",
+    "code": "ambiguous",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "on-receive-followed-by-an-extension-method-named-padding.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "on-receive-followed-by-an-extension-method-named-tint.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "on-receive-inside-a-program-type-named-group.swift",
+    "code": "unsupportedMember",
+    "line": 21,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "timer-cancelled-in-a-helper-called-from-body.swift",
+    "code": "unsupportedMember",
+    "line": 11,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "timer-cancelled-in-a-local-function-named-task.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "timer-cancelled-in-a-program-function-named-on-appear.swift",
+    "code": "unsupportedSyntax",
+    "line": 11,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "timer-cancelled-in-a-program-view-named-button.swift",
+    "code": "unsupportedMember",
+    "line": 21,
+    "swiftcAccepts": true
   }
 ]

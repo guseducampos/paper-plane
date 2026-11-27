@@ -1493,6 +1493,11 @@ struct LiveWindowTests {
         try await checkDatePickerStaysInsideTheProgram()
     }
 
+    @Test("Live windows opened and closed one after another leave no dispatch worker threads behind")
+    func liveWindowsLeaveNoThreadsBehind() async throws {
+        try await checkLiveWindowsLeaveNoThreadsBehind()
+    }
+
     @Test("A ContentView timer ticks in a live window on the host clock, leaves the main thread free and stops when cancelled")
     func timersTickInALiveWindow() async throws {
         try await checkTimersTickInALiveWindow()

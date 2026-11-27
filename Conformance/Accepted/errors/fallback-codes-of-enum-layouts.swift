@@ -15,6 +15,7 @@ enum NestedEmpty: Error { case first, a(Nested), b(Counted) }
 enum OneCase: Error { case only }
 enum OnePayloadCase: Error { case only(Int) }
 enum TwoEmpty: Error { case first, a(Detail), b(Detail) }
+enum EmptyTuple: Error { case offline, wrapped(Void) }
 
 let errors: [any Error] = [
     EmptyStruct.offline, EmptyStruct.wrapped(Detail()),
@@ -25,6 +26,7 @@ let errors: [any Error] = [
     NestedEmpty.first, NestedEmpty.a(Nested(inner: Detail(), lonely: .only)), NestedEmpty.b(Counted(inner: Detail(), count: 1)),
     OneCase.only, OnePayloadCase.only(3),
     TwoEmpty.first, TwoEmpty.a(Detail()), TwoEmpty.b(Detail()),
+    EmptyTuple.offline,
 ]
 for error in errors {
     print(error.localizedDescription)

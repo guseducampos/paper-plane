@@ -320,7 +320,7 @@ extension Resolver {
             if let member = parent.as(MemberAccessExprSyntax.self), member.base?.id == current.id,
                let call = member.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == member.id {
                 let name = member.declName.baseName.text
-                if restartingModifier == nil, !modifiersKeepingSubscriptions.contains(name) {
+                if restartingModifier == nil, !modifiersKeepingSubscriptions.contains(name) || viewExtensionMethods[name] != nil || declaredFunctionNames.contains(name) {
                     restartingModifier = name
                 }
                 current = Syntax(call)
@@ -345,6 +345,17 @@ extension Resolver {
         return .nested
     }
 
+    private func isLibraryAction(_ name: String) -> Bool {
+        guard !declaredFunctionNames.contains(name), viewExtensionMethods[name] == nil else { return false }
+        return name != "Button" || isUnshadowedLibraryName("Button")
+    }
+
+    func programFunctionNames(in tree: SourceFileSyntax) -> Set<String> {
+        let finder = FunctionNameFinder(viewMode: .sourceAccurate)
+        finder.walk(tree)
+        return finder.names
+    }
+
     private func cancelsInsideAnAction(_ node: FunctionCallExprSyntax) -> Bool {
         var current = Syntax(node)
         while let parent = current.parent {
@@ -362,7 +373,7 @@ extension Resolver {
             let name = call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
                 ?? call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
             guard let name else { return false }
-            if cancellingActionNames.contains(name) { return true }
+            if cancellingActionNames.contains(name) { return isLibraryAction(name) }
             guard name == "withAnimation" else { return false }
             current = Syntax(call)
         }
@@ -394,5 +405,14 @@ extension Resolver {
                 alternative: "show ContentView only as the root view, and keep other screens in views of their own"
             )
         }
+    }
+}
+
+private final class FunctionNameFinder: SyntaxVisitor {
+    var names: Set<String> = []
+
+    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+        names.insert(node.name.text)
+        return .visitChildren
     }
 }

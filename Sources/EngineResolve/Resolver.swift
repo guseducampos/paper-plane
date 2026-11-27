@@ -65,8 +65,8 @@ struct DeferredBody {
 enum DeferredCheck {
     case arithmetic(TypeRef, operatorName: String, position: Int32)
     case comparable(TypeRef, operatorName: String, position: Int32)
-    case describable(TypeRef, position: Int32, value: Expr)
-    case describableInText(TypeRef, position: Int32, value: Expr)
+    case describable(TypeRef, position: Int32, value: Expr, owner: FunctionDecl)
+    case describableInText(TypeRef, position: Int32, value: Expr, owner: FunctionDecl)
     case numericArgument(TypeRef, item: String, position: Int32)
     case containable(TypeRef, method: String, position: Int32)
     case equality(Expr, operatorName: String, position: Int32)
@@ -365,6 +365,7 @@ final class Resolver {
     var timerProperties: [TimerProperty] = []
     var receivedTimerKeys: [Int] = []
     var rootViewCreations: Set<Int32> = []
+    var declaredFunctionNames: Set<String> = []
     var isMakingRootInstance = false
     var errorDescriptions: [ErrorDescriptionUse] = []
     var catchOrigins: [ObjectIdentifier: CatchOrigin] = [:]
@@ -397,6 +398,7 @@ final class Resolver {
 
     func run(_ tree: SourceFileSyntax) -> ResolvedProgram? {
         findSwiftUIImport(in: tree)
+        declaredFunctionNames = programFunctionNames(in: tree)
         usesSelection = programUsesSelection
         collectDeclarations(tree)
         _ = anyError
@@ -569,7 +571,7 @@ final class Resolver {
         hasOwnMember(name, on: type) || hasProtocolMember(name, on: type)
     }
 
-    private func hasOwnMember(_ name: String, on type: TypeRef) -> Bool {
+    func hasOwnMember(_ name: String, on type: TypeRef) -> Bool {
         switch solver.shallow(type) {
         case .structure(let declaration):
             if declaration.fields.contains(where: { $0.name == name }) { return true }
@@ -743,11 +745,11 @@ final class Resolver {
             } else if !isValid && !solver.isPoisoned(type) {
                 report(.typeMismatch, at: position, item: "'\(name)' cannot be applied to \(solver.describe(type))")
             }
-        case .describableInText(let type, let position, let value) where isAnyError(type):
-            errorDescriptions.append(ErrorDescriptionUse(position: position, isInText: true, value: value, owner: currentFunction))
-        case .describable(let type, let position, let value) where isAnyError(type):
-            errorDescriptions.append(ErrorDescriptionUse(position: position, isInText: false, value: value, owner: currentFunction))
-        case .describableInText(let type, let position, _):
+        case .describableInText(let type, let position, let value, let owner) where isAnyError(type):
+            errorDescriptions.append(ErrorDescriptionUse(position: position, isInText: true, value: value, owner: owner))
+        case .describable(let type, let position, let value, let owner) where isAnyError(type):
+            errorDescriptions.append(ErrorDescriptionUse(position: position, isInText: false, value: value, owner: owner))
+        case .describableInText(let type, let position, _, _):
             if !isDescribable(type) || isComposite(type), !solver.isPoisoned(type) {
                 report(
                     .unsupportedType,
@@ -756,7 +758,7 @@ final class Resolver {
                     alternative: isAnyError(type) ? "interpolate error.localizedDescription" : printingAlternative(type)
                 )
             }
-        case .describable(let type, let position, _):
+        case .describable(let type, let position, _, _):
             if !isDescribable(type) && !solver.isPoisoned(type) {
                 report(
                     .unsupportedType,

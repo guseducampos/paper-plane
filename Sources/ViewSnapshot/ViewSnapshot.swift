@@ -444,6 +444,7 @@ public final class LiveSnapshot {
         self.locate = locate
         window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 1, height: 1), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
+        window.animationBehavior = .none
         window.contentView = host
         window.orderFrontRegardless()
         let drawStart = ContinuousClock.now
