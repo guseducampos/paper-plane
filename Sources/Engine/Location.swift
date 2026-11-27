@@ -22,6 +22,13 @@ public enum LocationFailure: Error, Sendable, Equatable {
 
 public protocol LocationProvider: Sendable {
     func currentLocation() async throws -> LocationFix
+    func answerAvailableAtOnce() -> Result<LocationFix, LocationFailure>?
+}
+
+extension LocationProvider {
+    public func answerAvailableAtOnce() -> Result<LocationFix, LocationFailure>? {
+        nil
+    }
 }
 
 public struct LocationLimits: Sendable, Equatable {
@@ -88,6 +95,14 @@ public struct FixedLocationProvider: LocationProvider {
         answer = .fixAtAnswerTime(latitude: values[0], longitude: values[1], horizontalAccuracy: values.count > 2 ? values[2] : 0)
     }
 
+    public func answerAvailableAtOnce() -> Result<LocationFix, LocationFailure>? {
+        switch answer {
+        case .fix(let fix): .success(fix)
+        case .failure(let failure): .failure(failure)
+        case .fixAtAnswerTime, .never: nil
+        }
+    }
+
     public func currentLocation() async throws -> LocationFix {
         switch answer {
         case .fix(let fix):
@@ -150,6 +165,14 @@ func locationResult(of fix: LocationFix) -> LocationResult {
         latitude: fix.latitude, longitude: fix.longitude, horizontalAccuracy: fix.horizontalAccuracy,
         secondsSinceReferenceDate: fix.timestamp.timeIntervalSinceReferenceDate
     )
+}
+
+func locationResult(of answer: Result<LocationFix, LocationFailure>) -> LocationResult {
+    switch answer {
+    case .success(let fix): locationResult(of: fix)
+    case .failure(.denied): .failure(.denied)
+    case .failure(.unavailable): .failure(.unavailable)
+    }
 }
 
 func askProvider(_ provider: any LocationProvider) async -> LocationResult {
@@ -231,6 +254,11 @@ extension ProgramSession {
             return
         }
         guard let provider = access.provider else { return }
+        if let answer = provider.answerAvailableAtOnce() {
+            machine.completeLocationRequest(id, with: locationResult(of: answer))
+            wakeAtOnce(task)
+            return
+        }
         let relay = LocationRelay(self)
         let asked = Task.detached {
             let result = await askProvider(provider)

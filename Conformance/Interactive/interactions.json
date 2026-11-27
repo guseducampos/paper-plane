@@ -2099,5 +2099,11 @@
     "steps": [
       0
     ]
+  },
+  {
+    "file": "location-answer-and-a-yield-in-two-tasks.swift",
+    "steps": [
+      0
+    ]
   }
 ]

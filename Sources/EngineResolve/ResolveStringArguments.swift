@@ -6,6 +6,8 @@ import SwiftSyntax
 private let genericLibraryCalls: Set<String> = ["Array", "Optional", "max", "min"]
 
 private let transformMethodsTakingAResultClosure: Set<String> = ["map", "flatMap", "compactMap"]
+private let elementPreservingMembers: Set<String> = ["first", "last"]
+private let elementPreservingCalls: Set<String> = ["randomElement", "first", "last", "min", "max", "reversed", "shuffled", "filter", "prefix", "suffix", "dropFirst", "dropLast", "sorted"]
 
 extension Resolver {
     func isStringLiteralChoice(_ syntax: ExprSyntax) throws -> Bool {
@@ -53,22 +55,50 @@ extension Resolver {
     }
 
     func transformClosureLiteral(in syntax: ExprSyntax) -> ExprSyntax? {
-        let bare = withoutParentheses(syntax)
-        if let call = bare.as(FunctionCallExprSyntax.self) {
-            return literalResultOfATransformClosure(call)
+        (try? closureLiteralFlowing(into: .leaf(syntax))) ?? nil
+    }
+
+    private func closureLiteralFlowing(into branch: FoldedExpr) throws -> ExprSyntax? {
+        switch branch {
+        case .leaf(let syntax):
+            return try closureLiteralFlowing(intoLeaf: withoutParentheses(syntax))
+        case .binary("??", let left, let right, _):
+            return try closureLiteralFlowing(into: left) ?? closureLiteralFlowing(into: right)
+        case .ternary(_, let then, let otherwise):
+            return try closureLiteralFlowing(into: .leaf(then)) ?? closureLiteralFlowing(into: otherwise)
+        default:
+            return nil
         }
-        guard let sequence = bare.as(SequenceExprSyntax.self) else { return nil }
-        let elements = Array(sequence.elements)
-        guard elements.count == 3, elements[1].as(BinaryOperatorExprSyntax.self)?.operator.text == "??",
-              let call = withoutParentheses(elements[0]).as(FunctionCallExprSyntax.self) else { return nil }
-        return literalResultOfATransformClosure(call)
+    }
+
+    private func closureLiteralFlowing(intoLeaf syntax: ExprSyntax) throws -> ExprSyntax? {
+        if let sequence = syntax.as(SequenceExprSyntax.self) {
+            return try closureLiteralFlowing(into: try fold(sequence))
+        }
+        if let forced = syntax.as(ForceUnwrapExprSyntax.self) {
+            return try closureLiteralFlowing(intoLeaf: withoutParentheses(forced.expression))
+        }
+        if let chained = syntax.as(OptionalChainingExprSyntax.self) {
+            return try closureLiteralFlowing(intoLeaf: withoutParentheses(chained.expression))
+        }
+        if let subscripted = syntax.as(SubscriptCallExprSyntax.self) {
+            return try closureLiteralFlowing(intoLeaf: withoutParentheses(subscripted.calledExpression))
+        }
+        if let member = syntax.as(MemberAccessExprSyntax.self), elementPreservingMembers.contains(member.declName.baseName.text), let base = member.base {
+            return try closureLiteralFlowing(intoLeaf: withoutParentheses(base))
+        }
+        guard let call = syntax.as(FunctionCallExprSyntax.self), let member = call.calledExpression.as(MemberAccessExprSyntax.self) else { return nil }
+        let name = member.declName.baseName.text
+        if transformMethodsTakingAResultClosure.contains(name), let literal = literalResultOfATransformClosure(call) {
+            return literal
+        }
+        guard elementPreservingCalls.contains(name), let base = member.base else { return nil }
+        return try closureLiteralFlowing(intoLeaf: withoutParentheses(base))
     }
 
     private func literalResultOfATransformClosure(_ call: FunctionCallExprSyntax) -> ExprSyntax? {
-        guard let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-              transformMethodsTakingAResultClosure.contains(member.declName.baseName.text) else { return nil }
         let closures = [call.trailingClosure].compactMap { $0 } + call.arguments.compactMap { $0.expression.as(ClosureExprSyntax.self) }
-        for closure in closures {
+        for closure in closures where closure.signature?.returnClause == nil {
             guard let last = closure.statements.last?.item else { continue }
             let result = last.as(ReturnStmtSyntax.self)?.expression ?? last.as(ExprSyntax.self)
             if let result, (try? isLiteralOrNilResult(.leaf(result))) == true, let literal = firstStringLiteral(in: Syntax(withoutParentheses(result))) {
@@ -91,12 +121,12 @@ extension Resolver {
         case .leaf(let syntax):
             let inner = withoutParentheses(syntax)
             if inner.is(StringLiteralExprSyntax.self) || inner.is(NilLiteralExprSyntax.self) { return true }
-            guard let sequence = inner.as(SequenceExprSyntax.self), sequence.elements.contains(where: { $0.is(UnresolvedTernaryExprSyntax.self) }) else {
-                return false
-            }
+            guard let sequence = inner.as(SequenceExprSyntax.self) else { return false }
             return try isLiteralOrNilResult(try fold(sequence))
         case .ternary(_, let then, let otherwise):
             return try isLiteralOrNilResult(.leaf(then)) && isLiteralOrNilResult(otherwise)
+        case .binary("??", let left, let right, _):
+            return try isLiteralOrNilResult(left) && isLiteralOrNilResult(right)
         default:
             return false
         }

@@ -10966,5 +10966,35 @@
     "code": "unsupportedSyntax",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "title-first-of-mapped-literals.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "title-forced-optional-map.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "title-chained-optional-maps.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "title-plain-markdown-literal-from-map.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "title-plain-markdown-literal-from-array-map.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
   }
 ]

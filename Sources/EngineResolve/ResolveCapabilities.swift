@@ -1,4 +1,3 @@
-import Foundation
 import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
@@ -111,8 +110,13 @@ extension Resolver {
         return nil
     }
 
-    func rejectOperatorOnACapabilityType(_ name: String, owner: TypeRef, at: Int32) {
-        guard let first = name.unicodeScalars.first, !CharacterSet.letters.contains(first), first != "_", isCapabilityType(owner) else { return }
+    func rejectOperatorOnACapabilityType(_ token: TokenSyntax, owner: TypeRef, at: Int32) {
+        switch token.tokenKind {
+        case .binaryOperator, .prefixOperator, .postfixOperator: break
+        default: return
+        }
+        guard isCapabilityType(owner) else { return }
+        let name = token.text
         report(
             .unsupportedSyntax,
             at: at,

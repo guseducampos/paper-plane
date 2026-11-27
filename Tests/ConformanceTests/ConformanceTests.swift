@@ -2785,3 +2785,27 @@ func duiReadsItsLocationFromTheEnvironment(_ value: String, _ printed: String, _
     #expect(output.exit == exit, "\(output.stderrText)")
     #expect(String(decoding: output.stdout, as: UTF8.self) == printed)
 }
+
+@Test(arguments: [
+    (["--location", "nonsense"], "", ProgramExit.exited(2)),
+    (["--location", "91,0"], "", ProgramExit.exited(2)),
+    (["--location", "1.5,2"], "1.5\n", ProgramExit.exited(0)),
+    (["--location", "denied"], "denied\n", ProgramExit.exited(0)),
+])
+func duiReadsItsLocationFromTheFlag(_ flag: [String], _ printed: String, _ exit: ProgramExit) async throws {
+    let folder = ConformanceLayout.repositoryRoot.appending(path: ".build/dui-location-programs")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let program = folder.appending(path: "locate-with-a-flag.swift")
+    try """
+    import Capabilities
+
+    do {
+        print(try await Location.current().coordinate.latitude)
+    } catch let error as Location.Failure {
+        print(error)
+    }
+    """.write(to: program, atomically: true, encoding: .utf8)
+    let output = try await ProcessRunner.run(executable: duiExecutable, arguments: ["run", program.path] + flag, timeout: 60)
+    #expect(output.exit == exit, "\(output.stderrText)")
+    #expect(String(decoding: output.stdout, as: UTF8.self) == printed)
+}

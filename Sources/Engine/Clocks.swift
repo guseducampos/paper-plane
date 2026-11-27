@@ -46,10 +46,15 @@ public final class HostClock: ProgramClock {
 }
 
 private final class ManualWake: ScheduledWake {
-    var isCancelled = false
+    private let lock = NSLock()
+    private var cancelled = false
+
+    var isCancelled: Bool {
+        lock.withLock { cancelled }
+    }
 
     func cancel() {
-        isCancelled = true
+        lock.withLock { cancelled = true }
     }
 }
 

@@ -80,6 +80,22 @@ final class StubLocationProvider: LocationProvider, @unchecked Sendable {
     }
 }
 
+final class ImmediateLocationProvider: LocationProvider, @unchecked Sendable {
+    private let lock = NSLock()
+    private var asynchronousCalls = 0
+
+    var askedAsynchronously: Int { lock.withLock { asynchronousCalls } }
+
+    func answerAvailableAtOnce() -> Result<LocationFix, LocationFailure>? {
+        .failure(.unavailable)
+    }
+
+    func currentLocation() async throws -> LocationFix {
+        lock.withLock { asynchronousCalls += 1 }
+        throw LocationFailure.unavailable
+    }
+}
+
 private let office = LocationFix(latitude: 37.3349, longitude: -122.009, horizontalAccuracy: 5, timestamp: Date(timeIntervalSince1970: 1_700_000_000))
 
 private func locationProgram(_ body: String) -> String {
@@ -923,6 +939,34 @@ struct LocationSessionTests {
         }
         #expect(weakSession == nil)
         #expect(transport.cancelled == 1)
+    }
+
+    @Test func anAnswerAvailableAtOnceResumesOnTheClockBeforeALaterYield() async throws {
+        let provider = ImmediateLocationProvider()
+        let harness = try #require(LocationHarness("""
+        struct ContentView: View {
+            var body: some View {
+                Button("Start") {
+                    Task {
+                        _ = try? await Location.current()
+                        print("A")
+                    }
+                    Task {
+                        await Task.yield()
+                        print("B")
+                    }
+                }
+            }
+        }
+        """, location: .granted(provider)))
+        await harness.press()
+        #expect(harness.session.takeOutput() == "")
+        harness.clock.advance(by: .zero)
+        await harness.deliver()
+        await harness.settle { harness.session.liveTaskCount == 0 }
+        #expect(harness.session.takeOutput() == "A\nB\n")
+        #expect(provider.askedAsynchronously == 0)
+        #expect(harness.session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
     @Test func eachSessionHasItsOwnGrantAndRateLimit() async throws {

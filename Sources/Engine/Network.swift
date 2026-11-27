@@ -307,7 +307,7 @@ public final class URLSessionTransport: NSObject, NetworkTransport, URLSessionDa
         for header in request.headers {
             made.setValue(header.value, forHTTPHeaderField: header.name)
         }
-        guard let session else {
+        guard let session = lock.withLock({ session }) else {
             completion(.failure(.cancelled))
             return NoCancellation()
         }
@@ -322,8 +322,11 @@ public final class URLSessionTransport: NSObject, NetworkTransport, URLSessionDa
     }
 
     public func invalidate() {
-        session?.invalidateAndCancel()
-        session = nil
+        let taken = lock.withLock { () -> URLSession? in
+            defer { session = nil }
+            return session
+        }
+        taken?.invalidateAndCancel()
     }
 
     private func finish(_ task: URLSessionTask, _ response: NetworkResponse) {

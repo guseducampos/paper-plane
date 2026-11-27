@@ -2,6 +2,7 @@
   "Accepted/capabilities/location-extensions.swift": "37.3349,-122.009,5,1700000000",
   "Accepted/capabilities/location-granted.swift": "37.3349,-122.009,5,1700000000",
   "Accepted/capabilities/location-unavailable.swift": "unavailable",
+  "Interactive/location-answer-and-a-yield-in-two-tasks.swift": "unavailable",
   "Interactive/location-button-granted.swift": "51.5007,-0.1246,12.5,1700000000",
   "Interactive/location-history-with-bindings.swift": "48.8584,2.2945,8,1700000000"
 }
