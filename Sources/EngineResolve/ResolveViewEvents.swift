@@ -39,6 +39,7 @@ extension Resolver {
         let value = try expression(observed.syntax)
         let takesValues = try changeActionTakesValues(actionArgument.syntax)
         let actionType = TypeRef.function(parameters: takesValues ? [value.type, value.type] : [], result: .void)
+        markActionClosure(actionArgument.syntax)
         let action = try coerce(try escapingArgument(actionArgument.syntax, expected: actionType), to: actionType, syntax: actionArgument.syntax)
         if case .variable(let variable) = action.kind, nonEscapingParameters.contains(ObjectIdentifier(variable)) {
             throw failure(.typeMismatch, at: position(of: actionArgument.syntax), item: "non-escaping parameter \(variable.name) passed to onChange, which keeps it", alternative: "mark the parameter @escaping")

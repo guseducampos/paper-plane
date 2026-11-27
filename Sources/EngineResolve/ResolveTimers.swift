@@ -15,9 +15,6 @@ private let modifiersKeepingSubscriptions: Set<String> = [
     "clipShape", "tint", "lineLimit", "multilineTextAlignment", "disabled", "help", "accessibilityLabel", "navigationTitle", "toolbar",
     "onAppear", "onDisappear", "onChange", "onTapGesture", "task", "sheet", "alert", "onReceive",
 ]
-private let cancellingActionNames: Set<String> = [
-    "onReceive", "onAppear", "onDisappear", "onChange", "onTapGesture", "onLongPressGesture", "onSubmit", "task", "Button",
-]
 
 private enum ReceiverPlace {
     case outermost
@@ -217,6 +214,7 @@ extension Resolver {
         }
         receivedTimerKeys.append(property.key)
         let actionType = TypeRef.function(parameters: [.date], result: .void)
+        markActionClosure(closureSyntax)
         let action = try coerce(try escapingArgument(closureSyntax, expected: actionType), to: actionType, syntax: closureSyntax)
         let receivedView = Variable(name: "", isMutable: false, type: .view, owner: currentFunction)
         let actionValue = Variable(name: "", isMutable: false, type: actionType, owner: currentFunction)
@@ -320,7 +318,7 @@ extension Resolver {
             if let member = parent.as(MemberAccessExprSyntax.self), member.base?.id == current.id,
                let call = member.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == member.id {
                 let name = member.declName.baseName.text
-                if restartingModifier == nil, !modifiersKeepingSubscriptions.contains(name) || viewExtensionMethods[name] != nil || declaredFunctionNames.contains(name) {
+                if restartingModifier == nil, !modifiersKeepingSubscriptions.contains(name) || viewExtensionMethods[name] != nil {
                     restartingModifier = name
                 }
                 current = Syntax(call)
@@ -345,17 +343,16 @@ extension Resolver {
         return .nested
     }
 
-    private func isLibraryAction(_ name: String) -> Bool {
-        guard !declaredFunctionNames.contains(name), viewExtensionMethods[name] == nil else { return false }
-        return name != "Button" || isUnshadowedLibraryName("Button")
+    func markActionClosure(_ syntax: some SyntaxProtocol) {
+        if let closure = Syntax(syntax).as(ClosureExprSyntax.self) {
+            actionClosures.insert(closure.id)
+        }
     }
 
-    var declaredFunctionNames: Set<String> {
-        if let foundFunctionNames { return foundFunctionNames }
-        let finder = FunctionNameFinder(viewMode: .sourceAccurate)
-        if let sourceTree { finder.walk(sourceTree) }
-        foundFunctionNames = finder.names
-        return finder.names
+    func markSynchronousClosure(_ syntax: some SyntaxProtocol) {
+        if let closure = Syntax(syntax).as(ClosureExprSyntax.self) {
+            synchronousClosures.insert(closure.id)
+        }
     }
 
     private func cancelsInsideAnAction(_ node: FunctionCallExprSyntax) -> Bool {
@@ -365,19 +362,11 @@ extension Resolver {
                 || parent.is(AccessorBlockSyntax.self) || parent.is(SourceFileSyntax.self) {
                 return false
             }
-            guard let closure = parent.as(ClosureExprSyntax.self) else {
-                current = parent
-                continue
+            if let closure = parent.as(ClosureExprSyntax.self) {
+                if actionClosures.contains(closure.id) { return true }
+                guard synchronousClosures.contains(closure.id) else { return false }
             }
-            var owner = closure.parent
-            if owner?.is(LabeledExprSyntax.self) == true { owner = owner?.parent?.parent }
-            guard let call = owner?.as(FunctionCallExprSyntax.self) else { return false }
-            let name = call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
-                ?? call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
-            guard let name else { return false }
-            if cancellingActionNames.contains(name) { return isLibraryAction(name) }
-            guard name == "withAnimation" else { return false }
-            current = Syntax(call)
+            current = parent
         }
         return false
     }
@@ -407,14 +396,5 @@ extension Resolver {
                 alternative: "show ContentView only as the root view, and keep other screens in views of their own"
             )
         }
-    }
-}
-
-private final class FunctionNameFinder: SyntaxVisitor {
-    var names: Set<String> = []
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        names.insert(node.name.text)
-        return .visitChildren
     }
 }

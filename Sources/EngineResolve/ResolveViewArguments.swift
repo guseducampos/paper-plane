@@ -236,6 +236,7 @@ extension Resolver {
         case .valueMember, .valueChoice:
             return try valueIndexExpression(try commonStyle(argument.value, parameter: parameter, at: at), parameter: parameter, at: at)
         case .closure where kind == .action:
+            markActionClosure(argument.syntax)
             return try escapingArgument(argument.syntax, expected: .function(parameters: [], result: .void))
         case .interpolatedLiteral where kind == .localizedKey:
             return try interpolatedKey(argument.syntax, at: at)

@@ -25,6 +25,7 @@ extension Resolver {
         }
         let resultType = solver.fresh()
         let bodyType = TypeRef.function(parameters: [], result: resultType)
+        markSynchronousClosure(bodyArgument.value)
         let body = try coerce(try expression(bodyArgument.value, expected: bodyType), to: bodyType, syntax: bodyArgument.value)
         let result = Variable(name: "", isMutable: true, type: resultType, owner: currentFunction)
         let statements: [Stmt] = [

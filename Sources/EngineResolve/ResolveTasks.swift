@@ -304,6 +304,7 @@ extension Resolver {
         usesTasks = true
         let key = try identity.map { try taskKey($0, at: at) }
         pendingClosureEffects = ClosureEffects(isAsync: true, isThrowing: false)
+        markActionClosure(closureSyntax)
         let action = try escapingClosure(closureSyntax, expected: .function(parameters: [], result: .void))
         return Expr(.view(api: taskModifierAPI, arguments: [receiver, action, key]), type: .view, position: at)
     }
