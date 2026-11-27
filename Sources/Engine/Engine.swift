@@ -618,9 +618,24 @@ public final class ProgramSession {
         publishedTransaction = groups.last ?? .plain
         machine.allowSteps(eventSteps)
         machine.beginCall(function: function)
+        let before = renderedNode
         finishEvaluation(await runCode(slice))
+        if let trap = presentationChangeWithinTheAction(before: before) {
+            return stop(trap)
+        }
         scheduleTaskChanges()
         return outcome
+    }
+
+    private var renderedNode: ViewNode? {
+        if case .rendered(let node) = outcome { return node }
+        return nil
+    }
+
+    private func presentationChangeWithinTheAction(before: ViewNode?) -> RuntimeTrap? {
+        guard let final = renderedNode, presentsDifferentlyWithinTheAction(before: before, steps: intermediateSteps, final: final) else { return nil }
+        intermediateSteps = []
+        return RuntimeTrap(reason: TrapReason.presentationChangedWithinAnAction.message, line: 0, cause: .presentationChangedWithinAnAction)
     }
 
     @MainActor
@@ -1041,7 +1056,11 @@ public final class ProgramSession {
         }
         publishedTransaction = groups.last ?? .plain
         machine.allowSteps(eventSteps)
+        let before = renderedNode
         evaluate()
+        if let trap = presentationChangeWithinTheAction(before: before) {
+            outcome = .trapped(trap)
+        }
     }
 
     @discardableResult

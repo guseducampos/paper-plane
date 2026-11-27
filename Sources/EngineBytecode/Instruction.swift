@@ -235,6 +235,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case changeCallbackExpired
     case animationSnapshotsTooLarge
     case observableChangedDuringAnotherChange
+    case presentationChangedWithinAnAction
 
     public var message: String {
         switch self {
@@ -288,6 +289,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .encodedTextTooLarge: "a value passed to JSONEncoder holds more than \(maximumEncodedTextBytes) bytes of strings, keys and pretty-printed indentation, which Foundation would encode on the main thread for longer than a frame; encode smaller parts"
         case .convertedTextTooLarge: "a String or Data of more than \(maximumConvertedBytes) bytes was converted between String and Data, which would hold the main thread for longer than a frame"
         case .navigationWouldReorder: "a navigation change SwiftUI would reorder: a value pushed onto a stack that shows a screen from navigationDestination(isPresented:), navigationDestination(item:) or a NavigationLink with a destination, which SwiftUI keeps above every value; a state-driven destination inside NavigationStack(path:); one asked to push while another screen covers its view; one asked to push inside a List, a NavigationSplitView column or a sheet, popover or alert without a NavigationStack of its own; or a view with a shown state-driven destination leaving the screen. Push values with NavigationLink(value:) and navigationDestination(for:) instead"
+        case .presentationChangedWithinAnAction: "one action presented or pushed something under one transaction and closed it under another, or closed and reopened it, where a swiftc build never shows a presentation or screen that is gone by the end of the action; open or close it under one transaction, for example inside one withAnimation"
         case .observableChangedDuringAnotherChange: "an @Observable property was changed while another @Observable property was being changed through inout or a mutating call; SwiftUI updates the screen when the second property changes and reads the first, which a swiftc build stops with an access conflict; finish one change before starting the other"
         case .animationSnapshotsTooLarge: "one batch changed more than \(maximumAnimationSnapshotWords) words of state after its first animation group, which the engine keeps to draw each group; change less state per action, or make the changes in one transaction"
         case .changeCallbackExpired: "SwiftUI asked for an onChange, onAppear or onDisappear action of an earlier animation group's screen after the engine had released it, which happens only when more than \(intermediateActionBatches) batches ran before SwiftUI updated the screen, or more than \(maximumIntermediateActions) such actions were kept"
