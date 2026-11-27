@@ -10030,5 +10030,47 @@
     "code": "unsupportedSyntax",
     "line": 15,
     "swiftcAccepts": true
+  },
+  {
+    "file": "chart-date-unit-from-a-nested-calendar.swift",
+    "code": "unsupportedSyntax",
+    "line": 12,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-date-unit-from-a-calendar-protocol.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-date-unit-from-a-generic-parameter-named-calendar.swift",
+    "code": "unsupportedType",
+    "line": 17,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-value-of-a-nested-date-type.swift",
+    "code": "unsupportedType",
+    "line": 11,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "date-initializer-of-a-nested-date-type.swift",
+    "code": "wrongArguments",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "json-encoder-of-a-nested-type.swift",
+    "code": "unknownName",
+    "line": 13,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "uuid-of-a-nested-type.swift",
+    "code": "unknownName",
+    "line": 11,
+    "swiftcAccepts": false
   }
 ]

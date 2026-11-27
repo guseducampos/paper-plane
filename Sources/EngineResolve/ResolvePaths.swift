@@ -36,7 +36,7 @@ extension Resolver {
     var pathType: TypeRef { .structure(pathDeclaration) }
 
     func isPathName(_ name: String) -> Bool {
-        importsSwiftUI && name == pathTypeName && structs[name] == nil && enums[name] == nil && lookup(name) == nil
+        name == pathTypeName && isUnshadowedLibraryName(name)
     }
 
     func isPath(_ type: TypeRef) -> Bool {

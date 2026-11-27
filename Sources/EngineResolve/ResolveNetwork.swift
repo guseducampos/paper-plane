@@ -92,7 +92,7 @@ extension Resolver {
     }
 
     func isFoundationNetworkName(_ name: String) -> Bool {
-        importsSwiftUI && networkTypeNames.contains(name) && structs[name] == nil && enums[name] == nil && lookup(name) == nil
+        networkTypeNames.contains(name) && isUnshadowedLibraryName(name)
     }
 
     func foundationNetworkType(named name: String) -> TypeRef? {

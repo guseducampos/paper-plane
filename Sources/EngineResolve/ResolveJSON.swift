@@ -234,7 +234,7 @@ extension Resolver {
     }
 
     func isFoundationJSONName(_ name: String) -> Bool {
-        importsSwiftUI && ["Data", "JSONDecoder", "DecodingError", "JSONEncoder", "EncodingError"].contains(name) && structs[name] == nil && enums[name] == nil && lookup(name) == nil
+        ["Data", "JSONDecoder", "DecodingError", "JSONEncoder", "EncodingError"].contains(name) && isUnshadowedLibraryName(name)
     }
 
     func foundationJSONType(named name: String) -> TypeRef? {

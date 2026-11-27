@@ -995,6 +995,7 @@ private let binnedDatesAgainstExtremeDomains: [String] = chartDateUnitNames.flat
         "Chart { BarMark(x: .value(\"v\", 1), y: .value(\"t\", \(nearDate), unit: .\(unit))) }.chartYScale(domain: \(chartFarPast)...\(chartFarFuture))",
         "Chart { BarMark(x: .value(\"t\", \(chartFarPast), unit: .\(unit)), y: .value(\"v\", 1)); BarMark(x: .value(\"t\", \(chartFarFuture), unit: .\(unit)), y: .value(\"v\", 2)) }.chartXScale(domain: \(nearDate)...\(nearDate).addingTimeInterval(1))",
         "Chart { BarMark(xStart: .value(\"s\", \(chartFarPast), unit: .\(unit)), xEnd: .value(\"e\", \(chartFarFuture), unit: .\(unit)), y: .value(\"v\", \"a\")) }.chartXScale(domain: \(nearDate)...\(nearDate).addingTimeInterval(60))",
+        "Chart { BarMark(x: .value(\"v\", \"a\"), yStart: .value(\"s\", \(chartFarPast), unit: .\(unit)), yEnd: .value(\"e\", \(chartFarFuture), unit: .\(unit))); RuleMark(x: .value(\"v\", 1), yStart: .value(\"s\", \(chartFarPast), unit: .\(unit)), yEnd: .value(\"e\", \(chartFarFuture), unit: .\(unit))); RectangleMark(x: .value(\"v\", \"b\"), yStart: .value(\"s\", \(chartFarPast), unit: .\(unit)), yEnd: .value(\"e\", \(chartFarFuture), unit: .\(unit))) }.chartYScale(domain: \(nearDate)...\(nearDate).addingTimeInterval(60))",
     ]
 }
 

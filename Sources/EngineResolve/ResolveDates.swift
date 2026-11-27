@@ -65,7 +65,7 @@ extension Resolver {
     }
 
     func isFoundationDateName(_ name: String) -> Bool {
-        importsSwiftUI && foundationDateTypeNames.contains(name) && structs[name] == nil && enums[name] == nil && lookup(name) == nil
+        foundationDateTypeNames.contains(name) && isUnshadowedLibraryName(name)
     }
 
     func foundationDateType(named name: String) -> TypeRef? {

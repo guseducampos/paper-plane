@@ -71,7 +71,7 @@ extension Resolver {
     }
 
     func isGeometryName(_ name: String) -> Bool {
-        importsSwiftUI && geometryTypeNames.contains(name) && structs[name] == nil && enums[name] == nil && lookup(name) == nil
+        geometryTypeNames.contains(name) && isUnshadowedLibraryName(name)
     }
 
     func geometryType(named name: String) -> TypeRef? {
@@ -95,7 +95,7 @@ extension Resolver {
     var proxyType: TypeRef { .structure(geometry.proxy) }
 
     func isUnshadowedGeometryName(_ name: String) -> Bool {
-        importsSwiftUI && structs[name] == nil && enums[name] == nil && lookup(name) == nil
+        isUnshadowedLibraryName(name)
     }
 
     private func zeroGetter(for structure: StructDecl) -> FunctionDecl {
