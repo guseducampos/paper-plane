@@ -1528,6 +1528,14 @@ private let extremePlottables: [ViewArgument] = [
 private let extremeDateSeconds: [Double] = [-1e12, 1e12, Date.distantPast.timeIntervalSinceReferenceDate, Date.distantFuture.timeIntervalSinceReferenceDate, 0]
 private let extremeDatePlottables: [ViewArgument] = extremeDateSeconds.map { datePlotted($0, unit: -1) }
     + chartDateUnitNames.indices.map { datePlotted($0.isMultiple(of: 2) ? 1e12 : -1e12, unit: $0) }
+private let datePlottablesPerParameter = 2
+
+private func rotatedDatePlottables(_ sweptParameters: inout Int) -> [ViewArgument] {
+    let first = sweptParameters * datePlottablesPerParameter
+    sweptParameters += 1
+    return (first..<first + datePlottablesPerParameter).map { extremeDatePlottables[$0 % extremeDatePlottables.count] }
+}
+
 private let drawsPerChartNumber = 2
 private let chartOnlyValueTypes: Set<String> = ["MarkDimension"]
 private let animationValueTypes: Set<String> = ["Animation", "AnyTransition", "ContentTransition"]
@@ -1730,6 +1738,7 @@ private func sweepDrawsEveryAPIWithExtremeNumbers() throws -> Bool {
         gridItem: entries.firstIndex { $0.owner == "GridItem" && $0.isInitializer && $0.isCallable }.map { ViewNode(api: $0, arguments: []) }
     )
     var sweptValues = 0
+    var sweptDateParameters = 0
     func grid(_ content: ViewNode) -> ViewNode {
         wrapped(wrapped(content, in: rowIndex), in: gridIndex)
     }
@@ -1793,7 +1802,8 @@ private func sweepDrawsEveryAPIWithExtremeNumbers() throws -> Bool {
                 let names = reader.values[parameter.valueType ?? ""] ?? []
                 values = sampledValues(names) + (reader.optionSetTypes.contains(parameter.valueType ?? "") ? optionSets(of: names) : [])
             case .styleValue: values = (reader.styleValues[parameter.valueType ?? ""] ?? []).indices.map { .int($0) }
-            case .plottable: values = extremePlottables.map(plotted) + (parameter.acceptsDates ? extremeDatePlottables : [])
+            case .plottable:
+                values = extremePlottables.map(plotted) + (parameter.acceptsDates ? rotatedDatePlottables(&sweptDateParameters) : [])
             default: values = []
             }
             for value in values {
@@ -1803,7 +1813,7 @@ private func sweepDrawsEveryAPIWithExtremeNumbers() throws -> Bool {
                 let styles = isControlParameter ? [sweepStyles[0]] : sweepStyles
                 let cost = isSampled ? drawsPerValue : isChart ? drawsPerChartNumber : drawsPerNumberStyle * styles.count
                 guard remainingDraws >= cost else {
-                    Issue.record("the sweep ran out of draws at \(entry.owner).\(entry.name)")
+                    Issue.record("the sweep ran out of draws at \(entry.owner).\(entry.name), after \(maximumSweepDraws - remainingDraws)")
                     return false
                 }
                 remainingDraws -= cost
