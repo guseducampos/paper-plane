@@ -72,6 +72,19 @@ func typedAndErasedShapesOfAModifierChain() throws {
 }
 
 @MainActor
+@Test("Past the limit on distinct typed chains a new chain is drawn erased, and a known chain stays typed")
+func typedChainsPastTheBudgetAreErased() throws {
+    let known = try rootNode("Text(\"a\").padding(1).opacity(0.5)")
+    _ = renderView(known, context(.typed))
+    let saved = TypedChainBudget.limit
+    defer { TypedChainBudget.limit = saved }
+    TypedChainBudget.limit = TypedChainBudget.count
+    let fresh = try rootNode("Text(\"a\").blur(radius: 1).opacity(0.25).padding(3)")
+    #expect(storedType(of: renderView(fresh, context(.typed))) == "ModifiedContent<AnyView, _PaddingLayout>")
+    #expect(storedType(of: renderView(known, context(.typed))) == "ModifiedContent<ModifiedContent<Text, _PaddingLayout>, _OpacityEffect>")
+}
+
+@MainActor
 @Test("A typed modifier chain longer than the limit is cut by an erased slot")
 func longTypedChainsAreCut() throws {
     let node = try rootNode("Text(\"a\")" + String(repeating: ".padding(1)", count: 40))

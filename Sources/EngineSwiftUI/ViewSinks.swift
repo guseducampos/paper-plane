@@ -23,9 +23,43 @@ protocol ViewSink {
 
 final class ChainTokens {
     let tokens: RenderContext
+    private var modifiers: UInt64 = 14_695_981_039_346_656_037
+    private var isTyped: Bool?
 
     init(_ tokens: RenderContext) {
         self.tokens = tokens
+    }
+
+    func add(_ api: Int) {
+        modifiers = (modifiers ^ UInt64(bitPattern: Int64(api))) &* 1_099_511_628_211
+    }
+
+    @MainActor
+    func keepsTypes(above leaf: Any.Type) -> Bool {
+        if let isTyped { return isTyped }
+        let decided = !tokens.erasesEachNode && TypedChainBudget.admits(TypedChainSignature(leaf: ObjectIdentifier(leaf), modifiers: modifiers))
+        isTyped = decided
+        return decided
+    }
+}
+
+struct TypedChainSignature: Hashable {
+    let leaf: ObjectIdentifier
+    let modifiers: UInt64
+}
+
+@MainActor
+enum TypedChainBudget {
+    static var limit = 2048
+    private static var admitted = Set<TypedChainSignature>()
+
+    static var count: Int { admitted.count }
+
+    static func admits(_ signature: TypedChainSignature) -> Bool {
+        if admitted.contains(signature) { return true }
+        guard admitted.count < limit else { return false }
+        admitted.insert(signature)
+        return true
     }
 }
 
@@ -57,6 +91,7 @@ struct ModifierSink<Next: ViewSink>: ViewSink {
     init(node: ViewNode, tokens: RenderContext, next: Next) {
         self.node = node
         chain = next.chainTokens ?? ChainTokens(tokens)
+        chain.add(node.api)
         self.next = next
         chainDepth = next.chainDepth + 1
     }
@@ -65,8 +100,8 @@ struct ModifierSink<Next: ViewSink>: ViewSink {
 
     @MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
     func take<V: View>(_ base: V) -> Next.Result {
-        guard chain.tokens.erasesEachNode else { return applyModifier(base, node, chain.tokens, next) }
-        return applyModifier(AnyView(base), node, chain.tokens, next)
+        guard chain.keepsTypes(above: V.self) else { return applyModifier(AnyView(base), node, chain.tokens, next) }
+        return applyModifier(base, node, chain.tokens, next)
     }
 
     @MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
