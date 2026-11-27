@@ -49,6 +49,9 @@ extension Resolver {
                 throw failure(.wrongArguments, at: at, item: "formatted takes one format style")
             }
             let style = try callArguments.items.first.map { try numberStyle($0.value) } ?? NumberStyle()
+            if !callArguments.items.isEmpty, style.kind != .currency, isGeometryNumber(base) {
+                throw failure(.typeMismatch, at: at, item: "formatted(_:) with a number or percent style on a CGFloat, which Swift finds ambiguous", alternative: "write Double(value).formatted(...)")
+            }
             return formattedNumber(base, style, at: at)
         default:
             throw failure(.unsupportedMember, at: at, item: "\(solver.describe(type)).\(name)")

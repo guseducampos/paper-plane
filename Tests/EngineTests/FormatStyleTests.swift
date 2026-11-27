@@ -61,6 +61,10 @@ func aHugePrecisionTrapsQuicklyInsteadOfBuildingAHugePattern(length: String) {
         print(1.5.formatted(.number.precision(.fractionLength(length))).count, 3.formatted(.percent.precision(.significantDigits(length))).count)
     }
     let ranges = [Int.min...Int.max, Int.min...(-1), 10_000...Int.max, 0...Int.max]
+    let halfOpen = [Int.min..<Int.min, -5..<(-1), 2000..<3000, Int.max..<Int.max, Int.min..<Int.max]
+    for range in halfOpen {
+        print(1.5.formatted(.number.precision(.fractionLength(range))).count, 1234.formatted(.number.precision(.significantDigits(range))).count)
+    }
     for range in ranges {
         print(1.5.formatted(.number.precision(.fractionLength(range))).count, 1234.formatted(.number.precision(.significantDigits(range))).count)
     }
@@ -73,8 +77,8 @@ func aHugePrecisionTrapsQuicklyInsteadOfBuildingAHugePattern(length: String) {
         Issue.record("\(result.outcome)")
         return
     }
-    #expect(result.output.split(separator: "\n").count == 13)
-    #expect(result.output.utf8.count < 200)
+    #expect(result.output.split(separator: "\n").count == 18)
+    #expect(result.output.utf8.count < 300)
     #expect(start.duration(to: .now) < .seconds(2))
 }
 

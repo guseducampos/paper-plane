@@ -81,10 +81,37 @@ struct ContentView: View {
 }
 """
 
+private let formattingShapes = """
+import SwiftUI
+
+struct Labeled: Shape {
+    var seed: Double
+
+    func path(in rect: CGRect) -> Path {
+        var width = 0
+        for _ in 0..<200 {
+            width += seed.formatted(.number.precision(.fractionLength(10_000))).count
+        }
+        return Path(CGRect(x: 0, y: 0, width: min(Double(width), rect.width), height: rect.height))
+    }
+}
+
+struct ContentView: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(0..<400) { index in
+                Labeled(seed: Double(index)).fill(.red)
+            }
+        }
+    }
+}
+"""
+
 @Test("Hostile custom shapes stop the program with a typed failure in bounded time", arguments: [
     (sharedHugeArrays, TrapReason.shapeInputTooLarge),
     (spikyShapes, TrapReason.pathTooLarge),
     (busyShapes, TrapReason.shapesTooSlow),
+    (formattingShapes, TrapReason.stepLimitExceeded),
 ])
 func hostileShapesStopInBoundedTime(source: String, reason: TrapReason) async throws {
     let directory = FileManager.default.temporaryDirectory.appending(path: "dui-shape-\(UUID().uuidString)")

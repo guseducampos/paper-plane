@@ -71,7 +71,7 @@ extension Resolver {
 
     private func fieldPrecisionBounds(_ style: NumberStyle, _ syntax: ExprSyntax) throws -> (lower: Int, upper: Int) {
         let alternative = "a TextField's format takes .number, .percent or .currency(code:) with an optional .precision(.fractionLength(n)) or .precision(.fractionLength(a...b)) written with literals up to \(maximumFieldFractionLength)"
-        let isPlain = style.grouping == .unset && style.sign == .unset && style.notation == .unset
+        let isPlain = style.grouping == .unset && style.sign == .unset && style.notation == .unset && style.replacedPrecisions.isEmpty
         switch style.precisionKind {
         case .automatic where isPlain:
             return (0, 0)

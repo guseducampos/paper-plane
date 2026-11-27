@@ -208,6 +208,13 @@ public enum NumberPrecisionKind: Int, Sendable {
     case significantRange
     case fractionHalfOpenRange
     case significantHalfOpenRange
+
+    public var isRange: Bool {
+        switch self {
+        case .automatic, .fractionLength, .significantDigits: false
+        case .fractionRange, .significantRange, .fractionHalfOpenRange, .significantHalfOpenRange: true
+        }
+    }
 }
 
 public enum NumberGroupingCode: Int, Sendable, CaseIterable {

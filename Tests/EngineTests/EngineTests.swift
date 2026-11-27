@@ -1762,6 +1762,67 @@ struct MainThreadTests {
         #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
+    @Test func aTaskFormattingAtTheLargestPrecisionStillRestsWithinItsSlice() async throws {
+        let running = try #require(session("""
+        import SwiftUI
+
+        struct ContentView: View {
+            @State private var count = 0
+
+            var body: some View {
+                Button("Format") {
+                    Task {
+                        while !Task.isCancelled {
+                            count += 1.5.formatted(.number.precision(.fractionLength(10_000))).count
+                        }
+                    }
+                }
+            }
+        }
+        """, eventSteps: 2_000_000))
+        let id = try #require(actionIDs(running.outcome).first)
+        let gap = await longestMainThreadGap {
+            _ = await running.handle([.action(id)])
+            let deadline = ContinuousClock.now + .seconds(20)
+            while trapReason(running.outcome) == nil, ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+        }
+        #expect(trapReason(running.outcome) == TrapReason.stepLimitExceeded.message)
+        #expect(gap < longGapLimit, "the main thread stalled for \(gap)")
+        #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aBodyFormattingAtTheLargestPrecisionInALoopStopsAtTheStepLimit() throws {
+        func outcome(precision: Int) throws -> (ViewOutcome, Duration) {
+            let start = ContinuousClock.now
+            let running = try #require(session("""
+            import SwiftUI
+
+            struct ContentView: View {
+                var body: some View {
+                    var n = 0
+                    for _ in 0..<50_000 {
+                        n += 1.5.formatted(.number.precision(.fractionLength(\(precision)))).count
+                    }
+                    return Text("\\(n)")
+                }
+            }
+            """, limits: ResourceLimits(maximumSteps: 100_000_000)))
+            let result = (running.outcome, start.duration(to: .now))
+            _ = running.close()
+            return result
+        }
+        let cheap = try outcome(precision: 2)
+        guard case .rendered = cheap.0 else {
+            Issue.record("precision 2 did not render: \(cheap.0)")
+            return
+        }
+        let expensive = try outcome(precision: 10_000)
+        #expect(trapReason(expensive.0) == TrapReason.stepLimitExceeded.message)
+        #expect(expensive.1 < .seconds(3), "50,000 formats at precision 10,000 ran for \(expensive.1)")
+    }
+
     @Test func aCancelledTaskLoopingOnSleepLeavesTheMainThreadFree() async throws {
         let running = try #require(session("""
         import SwiftUI

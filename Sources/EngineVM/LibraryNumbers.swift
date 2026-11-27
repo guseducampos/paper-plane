@@ -133,6 +133,7 @@ extension Machine {
         let text = isInteger
             ? description.format(registers.raw[0], into: FormattedString())
             : description.format(registers.double(0), into: FormattedString())
+        network.sliceCharge += description.patternLength + text.utf8.count
         storeString(text, into: registers.resultRefs)
         return nil
     }

@@ -10176,12 +10176,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "format-modifier-written-twice.swift",
-    "code": "unsupportedSyntax",
-    "line": 2,
-    "swiftcAccepts": true
-  },
-  {
     "file": "format-notation-on-a-percent.swift",
     "code": "unsupportedMember",
     "line": 2,
@@ -10486,5 +10480,59 @@
     "code": "unsupportedMember",
     "line": 9,
     "swiftcAccepts": true
+  },
+  {
+    "file": "format-negative-literal-fraction-length.swift",
+    "code": "wrongArguments",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "format-precision-literal-above-the-limit.swift",
+    "code": "wrongArguments",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "format-reversed-literal-precision-range.swift",
+    "code": "wrongArguments",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "format-reversed-literal-half-open-precision-range.swift",
+    "code": "wrongArguments",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-interpolation-precision-literal-above-the-limit.swift",
+    "code": "wrongArguments",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "cgfloat-geometry-member-formatted.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "cgfloat-rect-member-formatted-as-percent.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "cgfloat-geometry-reader-size-formatted.swift",
+    "code": "typeMismatch",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "cgfloat-size-member-formatted-with-a-sign.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
   }
 ]

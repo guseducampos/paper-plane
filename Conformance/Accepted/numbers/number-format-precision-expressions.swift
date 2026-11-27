@@ -13,3 +13,7 @@ print(1234.5678.formatted(.number.precision(.significantDigits(1..<3))), 1234.56
 let open = 1..<e
 print(9.87654.formatted(.percent.precision(.fractionLength(open))), 42.formatted(.currency(code: "USD").precision(.fractionLength(open))))
 print(1.5.formatted(.number.precision(.fractionLength(Int.min..<Int.max))).count, 1.5.formatted(.number.precision(.fractionLength(998..<Int.max))).count)
+let halfOpenExtremes = [Int.min..<Int.min, -5..<(-1), 2000..<3000, Int.max..<Int.max, 0..<Int.max]
+for range in halfOpenExtremes {
+    print(1.5.formatted(.number.precision(.fractionLength(range))).count, 1234.formatted(.number.precision(.significantDigits(range))).count)
+}

@@ -199,6 +199,17 @@ extension Resolver {
         return false
     }
 
+    func isGeometryNumber(_ value: Expr) -> Bool {
+        switch value.kind {
+        case .field(let owner, _):
+            return [.point, .size, .rect].contains(geometryKind(of: owner.type))
+        case .builtin(.library(.rectNumber), _):
+            return true
+        default:
+            return false
+        }
+    }
+
     func geometryMember(_ name: String, base: Expr, at: Int32) throws -> Expr? {
         guard let kind = geometryKind(of: base.type) else { return nil }
         if case .structure(let structure) = solver.shallow(base.type), structure.fields.contains(where: { $0.name == name }) {

@@ -21,14 +21,12 @@ struct NumberStyle {
     var currencyCode: Expr?
     var precisionKind = NumberPrecisionKind.automatic
     var precision: Expr?
+    var replacedPrecisions: [Expr] = []
     var literalBounds: (lower: Int, upper: Int)?
     var grouping = NumberGroupingCode.unset
     var sign = NumberSignCode.unset
     var notation = NumberNotationCode.unset
 
-    var isRangePrecision: Bool {
-        [.fractionRange, .significantRange, .fractionHalfOpenRange, .significantHalfOpenRange].contains(precisionKind)
-    }
 }
 
 private enum NumberStyleModifier: String {
@@ -47,15 +45,11 @@ extension Resolver {
             current = base
         }
         var style = try numberStyleRoot(current, whole: syntax)
-        var applied: Set<String> = []
         for call in modifiers {
             guard let callee = call.calledExpression.as(MemberAccessExprSyntax.self), callee.declName.argumentNames == nil,
                   call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
                   let modifier = NumberStyleModifier(rawValue: callee.declName.baseName.text) else {
                 throw failure(.unsupportedMember, at: position(of: call), item: "format style modifier \(text(of: call.calledExpression))", alternative: supportedNumberStyles)
-            }
-            guard applied.insert(callee.declName.baseName.text).inserted else {
-                throw failure(.unsupportedSyntax, at: position(of: call), item: "\(callee.declName.baseName.text) written twice in one format style", alternative: "write each modifier once")
             }
             switch modifier {
             case .precision: try applyPrecision(call, to: &style)
@@ -157,18 +151,28 @@ extension Resolver {
         let start = solver.variableCount
         let value = try expression(valueSyntax)
         solver.applyLiteralDefaults(from: start)
+        if let replaced = style.precision {
+            style.replacedPrecisions.append(replaced)
+        }
+        style.literalBounds = nil
         switch solver.shallow(value.type) {
         case .int:
             style.precisionKind = kinds.single
-            style.precision = library(.checkFormatPrecision, [value], .int, at: position(of: valueSyntax))
-            if let length = literalInteger(valueSyntax) { style.literalBounds = (length, length) }
+            style.precision = value
+            if let length = literalInteger(valueSyntax) {
+                guard (0...maximumFormatPrecision).contains(length) else {
+                    throw failure(.wrongArguments, at: position(of: valueSyntax), item: "precision \(length), which Foundation traps on or ignores after building a pattern that long", alternative: "write a precision from 0 to \(maximumFormatPrecision)")
+                }
+                style.literalBounds = (length, length)
+            }
         case .range(closed: true):
             style.precisionKind = kinds.range
             style.precision = value
-            style.literalBounds = try literalRange(valueSyntax)
+            style.literalBounds = try literalRange(valueSyntax, operator: "...")
         case .range(closed: false):
             style.precisionKind = kinds.halfOpenRange
             style.precision = value
+            _ = try literalRange(valueSyntax, operator: "..<")
         default:
             if solver.isPoisoned(value.type) { throw ResolveAbort() }
             throw failure(.typeMismatch, at: position(of: valueSyntax), item: "precision of type \(solver.describe(value.type))", alternative: alternative)
@@ -182,13 +186,22 @@ extension Resolver {
     }
 
     private func literalInteger(_ syntax: ExprSyntax) -> Int? {
+        if let tuple = syntax.as(TupleExprSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first, only.label == nil {
+            return literalInteger(only.expression)
+        }
+        if let prefix = syntax.as(PrefixOperatorExprSyntax.self), prefix.operator.text == "-" {
+            return literalInteger(prefix.expression).map { 0 &- $0 }
+        }
         guard let literal = syntax.as(IntegerLiteralExprSyntax.self) else { return nil }
         return Int(literal.literal.text.filter { $0 != "_" })
     }
 
-    private func literalRange(_ syntax: ExprSyntax) throws -> (lower: Int, upper: Int)? {
-        guard let sequence = syntax.as(SequenceExprSyntax.self), case .binary("...", .leaf(let lower), .leaf(let upper), _) = try fold(sequence),
+    private func literalRange(_ syntax: ExprSyntax, operator name: String) throws -> (lower: Int, upper: Int)? {
+        guard let sequence = syntax.as(SequenceExprSyntax.self), case .binary(name, .leaf(let lower), .leaf(let upper), _) = try fold(sequence),
               let lowerValue = literalInteger(lower), let upperValue = literalInteger(upper) else { return nil }
+        guard lowerValue <= upperValue else {
+            throw failure(.wrongArguments, at: position(of: syntax), item: "precision range \(text(of: syntax)), whose lower bound is above its upper bound, which Swift traps on", alternative: "write the smaller bound first")
+        }
         return (lowerValue, upperValue)
     }
 
@@ -201,21 +214,32 @@ extension Resolver {
 
     func numberFormatting(_ value: Expr, _ style: NumberStyle, at: Int32, build: ([Expr]) -> Expr) -> Expr {
         let code = style.currencyCode ?? Expr(.stringLiteral(""), type: .string, position: at)
-        guard style.isRangePrecision, let range = style.precision else {
-            let bound = style.precision ?? integerConstant(0, at: at)
-            return build(numberFormatArguments(value, code: code, lower: bound, upper: integerConstant(0, at: at), style, at: at))
+        let zero = integerConstant(0, at: at)
+        guard style.precisionKind.isRange || !style.replacedPrecisions.isEmpty, let precision = style.precision else {
+            let bound = style.precision.map { checkedPrecision($0, at: at) } ?? zero
+            return build(numberFormatArguments(value, code: code, lower: bound, upper: zero, style, at: at))
         }
         let locals = LoopLocals(resolver: self, at: at)
         let valueLocal = locals.variable("", value.type, mutable: false)
         let codeLocal = locals.variable("", .string, mutable: false)
-        let rangeLocal = locals.variable("", range.type, mutable: false)
-        let lower = library(.rangeLowerBound, [locals.read(rangeLocal)], .int, at: at)
-        let upper = library(.rangeUpperBound, [locals.read(rangeLocal)], .int, at: at)
-        let built = build(numberFormatArguments(locals.read(valueLocal), code: locals.read(codeLocal), lower: lower, upper: upper, style, at: at))
+        let precisionLocal = locals.variable("", precision.type, mutable: false)
+        var statements: [Stmt] = [.declare(valueLocal, value), .declare(codeLocal, code)]
+        statements += style.replacedPrecisions.map { Stmt.expression($0) }
+        let bounds: (lower: Expr, upper: Expr)
+        if style.precisionKind.isRange {
+            statements.append(.declare(precisionLocal, precision))
+            bounds = (library(.rangeLowerBound, [locals.read(precisionLocal)], .int, at: at), library(.rangeUpperBound, [locals.read(precisionLocal)], .int, at: at))
+        } else {
+            statements.append(.declare(precisionLocal, checkedPrecision(precision, at: at)))
+            bounds = (locals.read(precisionLocal), zero)
+        }
+        let built = build(numberFormatArguments(locals.read(valueLocal), code: locals.read(codeLocal), lower: bounds.lower, upper: bounds.upper, style, at: at))
         let result = locals.variable("", built.type)
-        return locals.value([
-            .declare(valueLocal, value), .declare(codeLocal, code), .declare(rangeLocal, range), locals.assign(result, built),
-        ], result: result)
+        return locals.value(statements + [locals.assign(result, built)], result: result)
+    }
+
+    private func checkedPrecision(_ value: Expr, at: Int32) -> Expr {
+        library(.checkFormatPrecision, [value], .int, at: value.position)
     }
 
     private func numberFormatArguments(_ value: Expr, code: Expr, lower: Expr, upper: Expr, _ style: NumberStyle, at: Int32) -> [Expr] {
