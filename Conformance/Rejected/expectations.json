@@ -5238,18 +5238,6 @@
     "swiftcAccepts": false
   },
   {
-    "file": "localized-description-without-localized-error.swift",
-    "code": "unsupportedMember",
-    "line": 10,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "localized-description-that-can-be-nil.swift",
-    "code": "unsupportedMember",
-    "line": 18,
-    "swiftcAccepts": true
-  },
-  {
     "file": "error-interpolated-into-text.swift",
     "code": "unsupportedType",
     "line": 12,
@@ -10269,6 +10257,36 @@
     "file": "generic-parameter-named-decimal.swift",
     "code": "unsupportedSyntax",
     "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "localized-description-of-a-generic-error.swift",
+    "code": "unsupportedMember",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "localized-description-with-a-failure-reason.swift",
+    "code": "unsupportedMember",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "printing-an-error-rethrown-from-a-decoder.swift",
+    "code": "unsupportedType",
+    "line": 18,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "printing-an-error-past-a-guarded-catch.swift",
+    "code": "unsupportedType",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "printing-a-copied-error-in-a-program-that-decodes.swift",
+    "code": "unsupportedType",
+    "line": 21,
     "swiftcAccepts": true
   }
 ]

@@ -1,3 +1,4 @@
+import EngineBytecode
 import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
@@ -27,6 +28,18 @@ struct ErrorRegisters {
 struct LocalizedDescriptionUse {
     let types: [TypeRef]
     let position: Int32
+    let existential: ExistentialDescriptionUse?
+}
+
+struct ErrorCodeFunction {
+    let enumeration: EnumDecl
+    let function: FunctionDecl
+}
+
+struct ExistentialDescriptionUse {
+    let placeholder: Expr
+    let base: Expr
+    let owner: FunctionDecl
 }
 
 extension Resolver {
@@ -109,9 +122,15 @@ extension Resolver {
             ] + main.body
         }
         for use in localizedDescriptionUses {
-            checkLocalizedDescription(use)
+            if let existential = use.existential {
+                fillExistentialDescription(existential, at: use.position)
+                checkLocalizedDescription(LocalizedDescriptionUse(types: anyError.cases.compactMap { $0.payload.first?.type }, position: use.position, existential: nil))
+            } else {
+                checkLocalizedDescription(use)
+            }
         }
         checkErrorDescriptions()
+        fillErrorCodeFunctions()
     }
 
     private func read(_ variable: Variable, at: Int32) -> Expr {
@@ -278,6 +297,7 @@ extension Resolver {
         for clause in node.catchClauses {
             cases.append(try catchCase(clause))
         }
+        recordCatchOrigins(of: cases, body: body)
         if !exhaustive {
             try requireErrorHandled(at: at)
             cases.append(SwitchCase(patterns: [.wildcard], guardCondition: nil, body: [.throwError(storeError(caughtValue, at: at))]))
@@ -469,23 +489,29 @@ extension Resolver {
             throw failure(.unknownName, at: at, item: "localizedDescription", alternative: "import SwiftUI, which brings Foundation's localizedDescription")
         }
         if isAnyError(base.type) {
-            let types = anyError.cases.compactMap { $0.payload.first?.type }
-            localizedDescriptionUses.append(LocalizedDescriptionUse(types: types, position: at))
             let result = Variable(name: "", isMutable: true, type: .string, owner: currentFunction)
-            let cases = anyError.cases.map { errorCase -> SwitchCase in
-                let payload = Variable(name: "", isMutable: false, type: errorCase.payload[0].type, owner: currentFunction)
-                let description = localizedDescription(of: Expr(.variable(payload), type: payload.type, position: at), at: at)
-                return SwitchCase(
-                    patterns: [.enumCase(errorCase.index, [.binding(payload)])],
-                    guardCondition: nil,
-                    body: [.assign(target: Expr(.variable(result), type: .string, position: at), value: description, position: at)]
-                )
-            }
-            return Expr(.viewStatements([.switchOver(base, cases, target: JumpTarget())], result: result), type: .string, position: at)
+            let placeholder = Expr(.viewStatements([], result: result), type: .string, position: at)
+            let existential = ExistentialDescriptionUse(placeholder: placeholder, base: base, owner: currentFunction)
+            localizedDescriptionUses.append(LocalizedDescriptionUse(types: [], position: at, existential: existential))
+            return placeholder
         }
         guard errorCaseIndex(of: base.type) != nil else { return nil }
-        localizedDescriptionUses.append(LocalizedDescriptionUse(types: [solver.shallow(base.type)], position: at))
+        localizedDescriptionUses.append(LocalizedDescriptionUse(types: [solver.shallow(base.type)], position: at, existential: nil))
         return localizedDescription(of: base, at: at)
+    }
+
+    private func fillExistentialDescription(_ use: ExistentialDescriptionUse, at: Int32) {
+        guard case .viewStatements(_, let result) = use.placeholder.kind else { return }
+        let cases = anyError.cases.map { errorCase -> SwitchCase in
+            let payload = Variable(name: "", isMutable: false, type: errorCase.payload[0].type, owner: use.owner)
+            let description = localizedDescription(of: Expr(.variable(payload), type: payload.type, position: at), at: at)
+            return SwitchCase(
+                patterns: [.enumCase(errorCase.index, [.binding(payload)])],
+                guardCondition: nil,
+                body: [.assign(target: Expr(.variable(result), type: .string, position: at), value: description, position: at)]
+            )
+        }
+        use.placeholder.kind = .viewStatements([.switchOver(use.base, cases, target: JumpTarget())], result: result)
     }
 
     private func localizedDescription(of value: Expr, at: Int32) -> Expr {
@@ -498,10 +524,67 @@ extension Resolver {
         if isURLError(value.type) {
             return Expr(.field(value, 1), type: .string, position: at)
         }
-        let fallback = Expr(.stringLiteral(cancellationErrorDescription), type: .string, position: at)
+        if case .structure(let structure) = solver.shallow(value.type), structure === cancellationErrorDeclaration {
+            return Expr(.stringLiteral(cancellationErrorDescription), type: .string, position: at)
+        }
+        let fallback = foundationFallbackDescription(of: value, at: at)
         guard let getter = errorDescriptionGetter(of: value.type) else { return fallback }
         let description = Expr(.call(getter, [value]), type: getter.result, position: at)
         return Expr(.nilCoalesce(description, fallback), type: .string, position: at)
+    }
+
+    private func foundationFallbackDescription(of value: Expr, at: Int32) -> Expr {
+        let domain = Expr(.stringLiteral("\(programModuleName).\(errorDomainTypeName(of: value.type))"), type: .string, position: at)
+        return library(.errorFallbackDescription, [domain, errorCode(of: value, at: at)], .string, at: at)
+    }
+
+    private func errorDomainTypeName(of type: TypeRef) -> String {
+        switch solver.shallow(type) {
+        case .structure(let structure): structure.printedName ?? structure.name
+        case .enumeration(let enumeration): enumeration.printedName ?? enumeration.name
+        default: solver.describe(type)
+        }
+    }
+
+    private func errorCode(of value: Expr, at: Int32) -> Expr {
+        guard case .enumeration(let enumeration) = solver.shallow(value.type) else { return integerConstant(1, at: at) }
+        let identity = ObjectIdentifier(enumeration)
+        if enumRawTypes[identity].map({ solver.shallow($0) }) == .int, let rawValue = members[identity]?.computed["rawValue"] {
+            return Expr(.call(rawValue, [value]), type: .int, position: at)
+        }
+        guard !enumeration.cases.isEmpty else { return integerConstant(0, at: at) }
+        return Expr(.call(errorCodeFunction(of: enumeration), [value]), type: .int, position: at)
+    }
+
+    private func errorCodeFunction(of enumeration: EnumDecl) -> FunctionDecl {
+        let identity = ObjectIdentifier(enumeration)
+        if let existing = errorCodeFunctions[identity] { return existing.function }
+        let position = enumDeclarations[identity]?.position ?? 0
+        let function = FunctionDecl(name: "errorCode", position: position)
+        function.result = .int
+        function.selfVariable = Variable(name: "self", isMutable: false, type: .enumeration(enumeration), owner: function)
+        allFunctions.append(function)
+        persistentFunctions.insert(ObjectIdentifier(function))
+        errorCodeFunctions[identity] = ErrorCodeFunction(enumeration: enumeration, function: function)
+        return function
+    }
+
+    private func fillErrorCodeFunctions() {
+        for entry in errorCodeFunctions.values {
+            let enumeration = entry.enumeration
+            let function = entry.function
+            guard let selfVariable = function.selfVariable else { continue }
+            let subject = Expr(.variable(selfVariable), type: .enumeration(enumeration), position: function.position)
+            let tagOrder = enumeration.cases.filter { !$0.payload.isEmpty } + enumeration.cases.filter { $0.payload.isEmpty }
+            let cases = tagOrder.enumerated().map { code, enumCase in
+                SwitchCase(
+                    patterns: [.enumCase(enumCase.index, enumCase.payload.map { _ in .wildcard })],
+                    guardCondition: nil,
+                    body: [.returnValue(integerConstant(code, at: function.position), position: function.position)]
+                )
+            }
+            function.body = [.switchOver(subject, cases, target: JumpTarget())]
+        }
     }
 
     private func errorDescriptionGetter(of type: TypeRef) -> FunctionDecl? {
@@ -513,25 +596,51 @@ extension Resolver {
         for type in use.types {
             if case .structure(let structure) = type, structure === cancellationErrorDeclaration { continue }
             if isFoundationJSONError(type) || isURLError(type) { continue }
-            guard let getter = errorDescriptionGetter(of: type) else {
+            let getter = errorDescriptionGetter(of: type)
+            if let getter, solver.shallow(getter.result) == .optional(.string), alwaysReturnsSomeValue(getter.body) { continue }
+            if let reason = unmatchedFallbackReason(of: type) {
                 report(
                     .unsupportedMember,
                     at: use.position,
-                    item: "localizedDescription of \(solver.describe(type)), which Foundation spells with the program's module name",
+                    item: "localizedDescription of \(solver.describe(type)), \(reason)",
                     alternative: "conform \(solver.describe(type)) to LocalizedError and return a String from errorDescription on every path"
                 )
                 continue
             }
-            guard solver.shallow(getter.result) == .optional(.string), alwaysReturnsSomeValue(getter.body) else {
+            if let getter, solver.shallow(getter.result) != .optional(.string) {
                 report(
                     .unsupportedMember,
                     at: use.position,
-                    item: "localizedDescription of \(solver.describe(type)), whose errorDescription can be nil, where Foundation falls back to text with the program's module name",
-                    alternative: "return a String from errorDescription on every path"
+                    item: "localizedDescription of \(solver.describe(type)), whose errorDescription is not a String?",
+                    alternative: "declare var errorDescription: String?"
                 )
-                continue
             }
         }
+    }
+
+    private func unmatchedFallbackReason(of type: TypeRef) -> String? {
+        guard let identity = nominalIdentity(solver.shallow(type)) else { return "which is not a program type" }
+        if isClassType(type) {
+            return "a class, for which Foundation's fallback text is not matched"
+        }
+        if archetypes.contains(identity) || errorDomainTypeName(of: type).contains("<") || isGenericNominal(type) {
+            return "a generic type, which Foundation's fallback text spells with its type arguments"
+        }
+        if localizedErrorTypes.contains(identity), members[identity]?.computed["failureReason"] != nil {
+            return "whose failureReason Foundation shows when errorDescription is nil"
+        }
+        return nil
+    }
+
+    private func isGenericNominal(_ type: TypeRef) -> Bool {
+        let name: String
+        switch solver.shallow(type) {
+        case .structure(let structure): name = structure.name
+        case .enumeration(let enumeration): name = enumeration.name
+        default: return false
+        }
+        let simpleName = name.split(separator: ".").last.map(String.init) ?? name
+        return genericDeclarations[name] != nil || genericDeclarations[simpleName] != nil
     }
 
     private func alwaysReturnsSomeValue(_ body: [Stmt]) -> Bool {

@@ -71,6 +71,8 @@ public struct DescribedCase: Sendable, Equatable {
     }
 }
 
+public let programModuleName = "program"
+
 public indirect enum ValueDescriptor: Sendable, Equatable {
     case int
     case double

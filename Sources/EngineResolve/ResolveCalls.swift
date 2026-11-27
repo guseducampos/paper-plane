@@ -353,7 +353,7 @@ extension Resolver {
                 throw failure(.unsupportedMember, at: argument.position, item: "print argument \(label):")
             }
             let value = try describedGeometry(try expression(argument.value))
-            deferredChecks.append(.describable(value.type, position: argument.position))
+            deferredChecks.append(.describable(value.type, position: argument.position, value: value))
             values.append(value)
         }
         return Expr(.builtin(.print, values), type: .void, position: at)

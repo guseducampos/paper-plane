@@ -157,6 +157,8 @@ public enum LibraryOperation: UInt16, Sendable, CaseIterable {
     case splitCharacterRanges
     case checkSplitCount
     case jsonEncode
+    case errorFallbackDescription
+    case refuseErrorText
 }
 
 public enum CharacterProperty: Int, Sendable, CaseIterable {

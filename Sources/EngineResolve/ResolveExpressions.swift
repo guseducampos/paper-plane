@@ -222,9 +222,9 @@ extension Resolver {
                 let value = try describedGeometry(try expression(element.expression))
                 let isTextInKey = node.id == formattedKeyLiteral && solver.shallow(value.type) == .swiftUIValue(textValueType)
                 if node.id == formattedKeyLiteral, !isTextInKey {
-                    deferredChecks.append(.describableInText(value.type, position: position(of: element)))
+                    deferredChecks.append(.describableInText(value.type, position: position(of: element), value: value))
                 } else if !isTextInKey {
-                    deferredChecks.append(.describable(value.type, position: position(of: element)))
+                    deferredChecks.append(.describable(value.type, position: position(of: element), value: value))
                 }
                 parts.append(value)
             }

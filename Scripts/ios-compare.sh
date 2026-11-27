@@ -18,6 +18,7 @@ note_compare_failure() {
 native_binary_key() {
     {
         cat "$1" "$NATIVE_SHIM" "$NATIVE_DRIVER"
+        echo "module program"
         xcrun swiftc --version 2>&1
         xcrun --sdk iphonesimulator --show-sdk-build-version
         minimum_ios
@@ -46,7 +47,7 @@ build_native_app() {
     local sdk
     sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
     if ! (cd "$staging" && deadline 300 xcrun swiftc -swift-version 6 -target "arm64-apple-ios$(minimum_ios)-simulator" -sdk "$sdk" \
-        -module-name NativeProgram program.swift "$NATIVE_SHIM" "$NATIVE_DRIVER" -o DUINative.app/DUINative > build.log 2>&1); then
+        -module-name program program.swift "$NATIVE_SHIM" "$NATIVE_DRIVER" -o DUINative.app/DUINative > build.log 2>&1); then
         cp "$staging/build.log" "$COMPARE_RESULTS/build-failure-$(basename "$program" .swift).log"
         rm -rf "$staging"
         return 1

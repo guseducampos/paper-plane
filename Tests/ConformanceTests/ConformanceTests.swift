@@ -508,7 +508,7 @@ enum NativeCompiler {
 
         try source.write(to: staging.appending(path: "main.swift"), atomically: true, encoding: .utf8)
         let outputName = emittingSIL ? "program.sil" : "program"
-        var arguments = ["swiftc", "-swift-version", "6"]
+        var arguments = ["swiftc", "-swift-version", "6", "-module-name", programModuleName]
         if emittingSIL {
             arguments.append("-emit-sil")
         }

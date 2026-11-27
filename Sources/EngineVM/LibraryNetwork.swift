@@ -110,6 +110,10 @@ extension Machine {
             let index = registers.raw[0]
             let code = urlErrorCodes.indices.contains(index) ? urlErrorCodes[index].code : -1
             storeString(URLError(URLError.Code(rawValue: code)).localizedDescription, into: registers.resultRefs)
+        case .errorFallbackDescription:
+            storeString(NSError(domain: registers.string(0), code: registers.raw[0]).localizedDescription, into: registers.resultRefs)
+        case .refuseErrorText:
+            return .unmatchedErrorText
         default:
             return nil
         }

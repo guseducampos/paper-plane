@@ -157,6 +157,8 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case splitCharacterRanges
     case checkSplitCount
     case jsonEncode
+    case errorFallbackDescription
+    case refuseErrorText
 }
 
 extension LibraryFunction {
@@ -166,7 +168,7 @@ extension LibraryFunction {
              .dateSinceNow, .dateIntervalSinceNow, .startTask, .cancelTask, .taskIsCancelled, .jsonDecode, .urlParse, .urlHost,
              .urlAppendingPath, .urlAppendingQueryItems, .networkStart, .networkFinish, .urlErrorDescription, .jsonDecodeStart,
              .jsonDecodeFinish, .makeObject, .objectsIdentical, .urlHostEncoded, .urlAppendingPathComponent, .urlComponentsURL,
-             .urlComponentsString, .urlComponentsHost, .settingBox, .calendarIsDateIn, .dateFormattedRelative, .checkScrollOutsideBody, .jsonEncode:
+             .urlComponentsString, .urlComponentsHost, .settingBox, .calendarIsDateIn, .dateFormattedRelative, .checkScrollOutsideBody, .jsonEncode, .refuseErrorText:
             true
         case .parseInt, .parseDouble, .format, .containsText, .containsCharacters, .localizedCaseInsensitiveContains,
              .localizedStandardContains, .capitalized, .trimming, .replacingOccurrences, .components, .split, .prefix, .suffix,
@@ -187,7 +189,7 @@ extension LibraryFunction {
              .stringFromData, .stringDecodingData, .headerSet, .environmentPush, .environmentPop, .environmentRead,
              .checkCurrencyCode, .checkFormatPrecision, .colorsEqual, .checkSliderStep, .durationTime, .rectNumber, .rectIsEmpty, .rectTransform,
              .rectContainsPoint, .rectEqual, .geometryDescription, .pathAppend, .pathAppendLines, .characterCount, .characterProperty,
-             .characterNumber, .splitCharacterRanges, .checkSplitCount:
+             .characterNumber, .splitCharacterRanges, .checkSplitCount, .errorFallbackDescription:
             false
         }
     }

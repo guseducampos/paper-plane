@@ -65,8 +65,8 @@ struct DeferredBody {
 enum DeferredCheck {
     case arithmetic(TypeRef, operatorName: String, position: Int32)
     case comparable(TypeRef, operatorName: String, position: Int32)
-    case describable(TypeRef, position: Int32)
-    case describableInText(TypeRef, position: Int32)
+    case describable(TypeRef, position: Int32, value: Expr)
+    case describableInText(TypeRef, position: Int32, value: Expr)
     case numericArgument(TypeRef, item: String, position: Int32)
     case containable(TypeRef, method: String, position: Int32)
     case equality(Expr, operatorName: String, position: Int32)
@@ -360,7 +360,9 @@ final class Resolver {
     var errorContexts: [ErrorContext] = []
     var localizedErrorTypes: Set<ObjectIdentifier> = []
     var localizedDescriptionUses: [LocalizedDescriptionUse] = []
-    var errorDescriptions: [(type: TypeRef, position: Int32, isInText: Bool)] = []
+    var errorCodeFunctions: [ObjectIdentifier: ErrorCodeFunction] = [:]
+    var errorDescriptions: [ErrorDescriptionUse] = []
+    var catchOrigins: [ObjectIdentifier: CatchOrigin] = [:]
     var resolvedDefaultValues: [Expr] = []
     var navigation: NavigationEnvironment?
     var selection: SelectionEnvironment?
@@ -735,11 +737,11 @@ final class Resolver {
             } else if !isValid && !solver.isPoisoned(type) {
                 report(.typeMismatch, at: position, item: "'\(name)' cannot be applied to \(solver.describe(type))")
             }
-        case .describableInText(let type, let position) where isAnyError(type):
-            errorDescriptions.append((type, position, true))
-        case .describable(let type, let position) where isAnyError(type):
-            errorDescriptions.append((type, position, false))
-        case .describableInText(let type, let position):
+        case .describableInText(let type, let position, let value) where isAnyError(type):
+            errorDescriptions.append(ErrorDescriptionUse(position: position, isInText: true, value: value, owner: currentFunction))
+        case .describable(let type, let position, let value) where isAnyError(type):
+            errorDescriptions.append(ErrorDescriptionUse(position: position, isInText: false, value: value, owner: currentFunction))
+        case .describableInText(let type, let position, _):
             if !isDescribable(type) || isComposite(type), !solver.isPoisoned(type) {
                 report(
                     .unsupportedType,
@@ -748,7 +750,7 @@ final class Resolver {
                     alternative: isAnyError(type) ? "interpolate error.localizedDescription" : printingAlternative(type)
                 )
             }
-        case .describable(let type, let position):
+        case .describable(let type, let position, _):
             if !isDescribable(type) && !solver.isPoisoned(type) {
                 report(
                     .unsupportedType,
@@ -855,7 +857,7 @@ final class Resolver {
         }
     }
 
-    private func printingAlternative(_ type: TypeRef) -> String? {
+    func printingAlternative(_ type: TypeRef) -> String? {
         if isSwiftUIValue(type) { return nil }
         switch solver.shallow(type) {
         case .sequence(.indexSet, _): return "print Array(offsets)"
@@ -866,19 +868,70 @@ final class Resolver {
     }
 
     func checkErrorDescriptions() {
-        for use in errorDescriptions where !solver.isPoisoned(use.type) {
+        guard !errorDescriptions.isEmpty else { return }
+        let flow = ErrorFlow(resolver: self)
+        for use in errorDescriptions {
             if use.isInText {
                 report(.unsupportedType, at: use.position, item: "interpolating an error into Text", alternative: "interpolate error.localizedDescription, or show your own message")
                 continue
             }
-            guard !isDescribable(use.type) || holdsFoundationError(use.type) else { continue }
-            report(.unsupportedType, at: use.position, item: "printing an error", alternative: errorDescriptionAlternative)
+            let (reaching, isCaught) = flow.reachingCases(of: use.value)
+            if let blocked = reaching.sorted().first(where: { !isDescribableErrorCase($0) }) {
+                reportUndescribableError(anyError.cases[blocked].payload[0].type, isCaught: isCaught, at: use.position)
+                continue
+            }
+            let unreachable = anyError.cases.indices.filter { !reaching.contains($0) && !isDescribableErrorCase($0) }
+            if !unreachable.isEmpty {
+                refuseUnreachableErrorText(use, cases: unreachable)
+            }
         }
     }
 
-    private func holdsFoundationError(_ type: TypeRef) -> Bool {
-        guard case .enumeration(let declaration) = solver.shallow(type) else { return false }
-        return declaration.cases.contains { $0.payload.contains { isURLError($0.type) || isFoundationJSONError($0.type) } }
+    func isDescribableErrorCase(_ index: Int) -> Bool {
+        guard let payload = anyError.cases[index].payload.first?.type, !solver.isPoisoned(payload) else { return true }
+        return isDescribableComposite(payload, isExistential: true)
+    }
+
+    private func reportUndescribableError(_ type: TypeRef, isCaught: Bool, at position: Int32) {
+        let name = solver.describe(type)
+        guard isURLError(type) || isFoundationJSONError(type) else {
+            report(.unsupportedType, at: position, item: "printing an error that can be \(name), which the engine cannot describe", alternative: printingAlternative(type))
+            return
+        }
+        let article = name.first.map { "AEIOU".contains($0) } == true ? "an" : "a"
+        guard isCaught else {
+            report(
+                .unsupportedType,
+                at: position,
+                item: "printing an error held outside the catch that caught it, in a program that can throw \(article) \(name), whose text Foundation fills with details the engine cannot match",
+                alternative: "print error itself inside its catch, where the engine can tell which errors arrive, or print error.localizedDescription"
+            )
+            return
+        }
+        report(
+            .unsupportedType,
+            at: position,
+            item: "printing an error that can be \(article) \(name), whose text Foundation fills with details the engine cannot match",
+            alternative: "print error.localizedDescription, or handle \(name) in a catch of its own first, as in catch let error as \(name) { print(error.localizedDescription) }"
+        )
+    }
+
+    private func refuseUnreachableErrorText(_ use: ErrorDescriptionUse, cases: [Int]) {
+        let at = use.position
+        let value = use.value
+        let inner = Expr(value.kind, type: value.type, position: value.position)
+        let held = Variable(name: "", isMutable: false, type: value.type, owner: use.owner)
+        let result = Variable(name: "", isMutable: true, type: value.type, owner: use.owner)
+        let heldRead = Expr(.variable(held), type: held.type, position: at)
+        let refusal = Stmt.expression(library(.refuseErrorText, [], .void, at: at))
+        let refused = cases.map { index in
+            SwitchCase(patterns: [.enumCase(index, [.wildcard])], guardCondition: nil, body: [refusal])
+        }
+        value.kind = .viewStatements([
+            .declare(held, inner),
+            .switchOver(heldRead, refused + [SwitchCase(patterns: [.wildcard], guardCondition: nil, body: [])], target: JumpTarget()),
+            .assign(target: Expr(.variable(result), type: result.type, position: at), value: heldRead, position: at),
+        ], result: result)
     }
 
     private func isDescribable(_ type: TypeRef) -> Bool {
@@ -902,7 +955,7 @@ final class Resolver {
         }
     }
 
-    private func isDescribableComposite(_ type: TypeRef, isExistential: Bool) -> Bool {
+    func isDescribableComposite(_ type: TypeRef, isExistential: Bool) -> Bool {
         switch solver.shallow(type) {
         case .enumeration(let declaration) where declaration.isExistentialError:
             return !isExistential && declaration.cases.allSatisfy { $0.payload.allSatisfy { isDescribableComposite($0.type, isExistential: true) } }
