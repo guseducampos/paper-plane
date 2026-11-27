@@ -554,9 +554,11 @@ public final class ProgramSession {
             machine.allowSteps(eventSteps)
             machine.beginCall(function: function)
             if let trap = await runCode(slice) {
+                machine.applyFinalState()
                 return stop(trap)
             }
             guard let view = machine.takeIntermediateViewResult(), machine.viewTreeProblem == nil else {
+                machine.applyFinalState()
                 finishEvaluation(nil)
                 return outcome
             }
@@ -957,10 +959,12 @@ public final class ProgramSession {
             machine.allowSteps(eventSteps)
             machine.beginCall(function: function)
             if let trap = trapOf(runToEnd()) {
+                machine.applyFinalState()
                 outcome = .trapped(trap)
                 return
             }
             guard let view = machine.takeIntermediateViewResult(), machine.viewTreeProblem == nil else {
+                machine.applyFinalState()
                 finishEvaluation(nil)
                 return
             }

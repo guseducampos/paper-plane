@@ -537,7 +537,7 @@ private func clearedFieldModel() throws -> (ProgramSession, ProgramModel, field:
 }
 
 @MainActor
-private func waitForIdle(_ model: ProgramModel) async throws {
+func waitForIdle(_ model: ProgramModel) async throws {
     let deadline = ContinuousClock.now + mainActorWaitLimit
     while !model.isIdle, ContinuousClock.now < deadline {
         try await Task.sleep(for: .milliseconds(5))

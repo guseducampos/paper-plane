@@ -305,7 +305,7 @@ public final class ProgramModel: ObservableObject {
     private let handleEvents: @MainActor ([ProgramEvent]) async -> ViewNode?
     private let takeTransaction: @MainActor () -> BatchTransaction
     private let takeIntermediateSteps: @MainActor () -> [PublishStep]
-    var display: (@MainActor (DisplayedTree) -> Void)?
+    private var displays: [WeakDisplay] = []
     private let countLiveTasks: @MainActor () -> Int
     private let readFailure: @MainActor () -> ProgramFailure?
     let loadImage: @MainActor (String) async -> LoadedImage?
@@ -587,16 +587,29 @@ public final class ProgramModel: ObservableObject {
         write(binding, value)
     }
 
+    func attach(_ display: TreeDisplay) {
+        displays.removeAll { $0.display == nil }
+        guard !displays.contains(where: { $0.display === display }) else { return }
+        displays.append(WeakDisplay(display: display))
+    }
+
+    private func show(_ node: ViewNode) {
+        let tree = DisplayedTree(owner: ObjectIdentifier(self), node: node)
+        for entry in displays {
+            entry.display?.show?(tree)
+        }
+    }
+
     private func publish(_ updated: ViewNode) {
         guard let node else {
             node = updated
-            display?(DisplayedTree(owner: ObjectIdentifier(self), node: updated))
+            show(updated)
             return
         }
         let (shared, isUnchanged) = updated.sharingUnchangedParts(of: node)
         if !isUnchanged {
             self.node = shared
-            display?(DisplayedTree(owner: ObjectIdentifier(self), node: shared))
+            show(shared)
         }
     }
 
@@ -681,9 +694,19 @@ struct DisplayedTree {
     let node: ViewNode?
 }
 
+@MainActor
+final class TreeDisplay {
+    var show: (@MainActor (DisplayedTree) -> Void)?
+}
+
+struct WeakDisplay {
+    weak var display: TreeDisplay?
+}
+
 public struct ProgramView: View {
     @ObservedObject private var model: ProgramModel
     @State private var displayed: DisplayedTree
+    @State private var display = TreeDisplay()
     private let tokens: DesignTokens
     private let decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
     private let showsNavigationBars: Bool
@@ -753,7 +776,9 @@ public struct ProgramView: View {
     }
 
     private func attachDisplay() {
-        model.display = { shown in displayed = shown }
+        let state = _displayed
+        display.show = { shown in state.wrappedValue = shown }
+        model.attach(display)
     }
 
     @ViewBuilder

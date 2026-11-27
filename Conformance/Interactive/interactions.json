@@ -2042,5 +2042,31 @@
       1,
       2
     ]
+  },
+  {
+    "file": "animated-groups-of-writes-across-user-code.swift",
+    "steps": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  {
+    "file": "animated-groups-remove-and-reinsert-a-view.swift",
+    "steps": [
+      0,
+      1
+    ]
+  },
+  {
+    "file": "animated-groups-of-observable-changes.swift",
+    "animated": true,
+    "steps": [
+      0,
+      1,
+      2
+    ]
   }
 ]

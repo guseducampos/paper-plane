@@ -171,7 +171,7 @@ extension FunctionEmitter {
         case .observed(let plain, let write):
             if case .refused = write.owner { return runsObservers(plain) }
             return true
-        case .member(let base, _, _), .element(let base, _), .unwrapped(let base, _), .tracked(let base, _):
+        case .member(let base, _, _), .element(let base, _), .unwrapped(let base, _), .tracked(let base, _, _):
             return runsObservers(base)
         case .registers, .box, .boxField, .binding, .global:
             return false

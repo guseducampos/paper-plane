@@ -257,6 +257,46 @@ struct AnimationGroupTests {
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
+    @Test(arguments: [
+        "Text(\"x \\([10, 20][a == 1 ? 5 : 0])\")",
+        "Text(\"x \\((0..<(a == 1 ? 10_000_000 : 1)).reduce(0, +))\")",
+    ])
+    func aStopWhileAnEarlierGroupIsDrawnStoresTheFinalSettings(body: String) async throws {
+        guard case .compiled(let compiled) = compileProgram(source: """
+        import SwiftUI
+
+        struct ContentView: View {
+            @AppStorage("level") private var level = 0
+            @State private var a = 0
+
+            var body: some View {
+                VStack {
+                    \(body)
+                    Button("Go") {
+                        withAnimation(.linear(duration: 1)) {
+                            level = 1
+                            a = 1
+                        }
+                        level = 2
+                        a = 2
+                    }
+                }
+            }
+        }
+        """) else {
+            Issue.record("the program was rejected")
+            return
+        }
+        let store = InMemorySettingsStore()
+        let session = ProgramSession(compiled, eventSteps: 1_000_000, settings: store)
+        let ids = actions(in: try #require(rendered(session.outcome)))
+        let outcome = await session.handle([.action(ids[0])])
+        #expect(rendered(outcome) == nil, "the intermediate tree did not stop the program")
+        #expect(store.settings["level"] == .int(2))
+        _ = session.close()
+        #expect(store.settings["level"] == .int(2))
+    }
+
     @Test func tenThousandAnimationsInOneActionPublishABoundedNumberOfTreesWithoutStalling() async throws {
         let session = try #require(groupSession("""
         struct ContentView: View {

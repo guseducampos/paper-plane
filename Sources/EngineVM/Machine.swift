@@ -390,7 +390,7 @@ public final class Machine {
         for binding in pendingBindings.values {
             heap.release(binding.root)
         }
-        sweepViewState()
+        visitedViewPaths = []
         visitedIdentities.removeAll(keepingCapacity: true)
         pendingActions = []
         pendingBindings = [:]
