@@ -383,6 +383,7 @@ final class Resolver {
     var listEditingPendingOffsets: Variable?
     var computedBindingSubstitutes: [SyntaxIdentifier: () -> Expr] = [:]
     var activeComputedCommit: Variable?
+    var activeComputedRead: (() -> Variable)?
     let system: SystemVersion
     let platform: TargetPlatform
 
@@ -436,6 +437,7 @@ final class Resolver {
         finishErrors()
         finishSelection()
         finishPresentations(rootView: rootView)
+        resetNavigationEachRender(rootView: rootView)
         allFunctions += synthesizedEqualities
         rejectBindingsUsedAsValues(in: allFunctions)
         rejectUnobservedGlobalsReachableFromViews(rootViewExists: rootView != nil)

@@ -39,7 +39,6 @@ final class NavigationEnvironment {
     let noClose: Variable
     let notShown: Variable
     let screensThisRender: Variable
-    let openStacks: Variable
     let linkIndex: FunctionDecl
     let presentedIndex: FunctionDecl
     let coveringScreenIndex: FunctionDecl
@@ -67,11 +66,10 @@ final class NavigationEnvironment {
         noClose = Variable(name: "navigation.noClose", isMutable: false, type: .function(parameters: [], result: .void), owner: main)
         notShown = Variable(name: "navigation.notShown", isMutable: false, type: .function(parameters: [], result: .bool), owner: main)
         screensThisRender = Variable(name: "navigation.screensThisRender", isMutable: true, type: .int, owner: main)
-        openStacks = Variable(name: "navigation.openStacks", isMutable: true, type: .int, owner: main)
         linkIndex = FunctionDecl(name: "navigationLinkIndex", position: 0)
         presentedIndex = FunctionDecl(name: "navigationPresentedIndex", position: 0)
         coveringScreenIndex = FunctionDecl(name: "navigationCoveringScreenIndex", position: 0)
-        for variable in [current, screens, screenSerials, claimedSerials, destinationCases, linkCounter, splitDestination, splitHasDestination, noClose, notShown, screensThisRender, openStacks] {
+        for variable in [current, screens, screenSerials, claimedSerials, destinationCases, linkCounter, splitDestination, splitHasDestination, noClose, notShown, screensThisRender] {
             variable.isGlobal = true
             variable.isFileScope = true
         }
@@ -115,6 +113,24 @@ extension Resolver {
         navigation = made
         buildNavigationDefaults(made)
         return made
+    }
+
+    func outsideList(_ expression: Expr, at: Int32) -> Expr {
+        let flag = listFlag
+        let saved = navigationLocal(.bool)
+        let result = navigationLocal(expression.type, isMutable: true)
+        return Expr(.viewStatements([
+            .declare(saved, read(flag, at)),
+            .assign(target: read(flag, at), value: literal(false, at), position: at),
+            .assign(target: read(result, at), value: expression, position: at),
+            .assign(target: read(flag, at), value: read(saved, at), position: at),
+        ], result: result), type: expression.type, position: at)
+    }
+
+    func resetNavigationEachRender(rootView: FunctionDecl?) {
+        guard let navigation, let rootView else { return }
+        let reset = Stmt.assign(target: read(navigation.screensThisRender, 0), value: integer(0, 0), position: 0)
+        rootView.body = [reset] + rootView.body
     }
 
     func finishNavigation() {
@@ -170,7 +186,6 @@ extension Resolver {
                 [.returnValue(self.literal(false, at), position: at)]
             }),
             .declare(navigation.screensThisRender, integer(0, at)),
-            .declare(navigation.openStacks, integer(0, at)),
         ]
         buildLinkIndex(navigation)
         buildPresentedIndex(navigation)
@@ -419,12 +434,7 @@ extension Resolver {
             ]
         } + [
             .assign(target: read(navigation.current, at), value: rootContext, position: at),
-            .ifElse([.boolean(Expr(.comparison(.equal, read(navigation.openStacks, at), integer(0, at)), type: .bool, position: at))], then: [
-                .assign(target: read(navigation.screensThisRender, at), value: integer(0, at), position: at),
-            ], otherwise: []),
-            .compoundAssign(.add, target: read(navigation.openStacks, at), value: integer(1, at), position: at),
-            .declare(rootViews, root),
-            .compoundAssign(.subtract, target: read(navigation.openStacks, at), value: integer(1, at), position: at),
+            .declare(rootViews, outsideList(root, at: at)),
         ] + (path == nil ? [unclaimedPresentedCheck(navigation, entries: entries, serials: serials, at: at)] : []) + [
             .declare(collected, read(navigation.screens, at)),
             .declare(collectedSerials, read(navigation.screenSerials, at)),
@@ -1132,7 +1142,7 @@ extension Resolver {
                 throw failure(.unsupportedSyntax, at: position(of: statement), item: "more than \(maximumToolbarItems) toolbar items", alternative: "group actions in a Menu")
             }
         }
-        let list = Expr(.arrayLiteral(items), type: .array(.view), position: at)
+        let list = outsideList(Expr(.arrayLiteral(items), type: .array(.view), position: at), at: at)
         return Expr(.view(api: toolbarAPI, arguments: [receiver, list]), type: .view, position: at)
     }
 

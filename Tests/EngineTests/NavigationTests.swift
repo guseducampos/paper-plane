@@ -511,7 +511,7 @@ private func buttonAction(titled title: String, in root: ViewNode) -> Int? {
             for argument in node.arguments {
                 guard case .action(let id)? = argument else { continue }
                 let shown = texts(in: node)
-                if shown.contains(title), best.map({ shown.count < $0.size }) ?? true {
+                if shown.contains(title), best.map({ shown.count <= $0.size }) ?? true {
                     best = (id, shown.count)
                 }
             }
@@ -1072,6 +1072,161 @@ struct StateDrivenDestinationTests {
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
+    @Test(arguments: ["Binding(get: { model.shows }, set: { model.shows = $0 })", "$model.shows"])
+    func aComputedFlagClosedWithItsViewDropsTheScreen(binding: String) async throws {
+        let session = try #require(navigationSession("""
+        @Observable
+        final class Model {
+            var shows = false {
+                didSet { print("shows \\(shows)") }
+            }
+        }
+
+        struct Holder: View {
+            @Bindable var model: Model
+
+            var body: some View {
+                Text("Holder")
+                    .navigationDestination(isPresented: \(binding)) { Text("Pushed") }
+            }
+        }
+
+        struct ContentView: View {
+            @State private var model = Model()
+            @State private var item: Int? = 1
+
+            var body: some View {
+                NavigationStack {
+                    VStack {
+                        Button("Show") { model.shows = true }
+                        Button("Close both") {
+                            item = nil
+                            model.shows = false
+                        }
+                        if item != nil {
+                            Holder(model: model)
+                        }
+                    }
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        let show = try #require(buttonAction(titled: "Show", in: node))
+        node = try #require(rendered(await session.handle([.action(show)])))
+        #expect(depth(of: node) == 1)
+        let close = try #require(buttonAction(titled: "Close both", in: node))
+        node = try #require(rendered(await session.handle([.action(close)])))
+        #expect(depth(of: node) == 0)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test(arguments: ["sheet", "popover", "link", "toolbar"])
+    func aWantedPushShownOutsideAListRowPushes(place: String) async throws {
+        let row: String
+        switch place {
+        case "sheet": row = "Button(\"Open\") { open = true }.sheet(isPresented: $open) { NavigationStack { Pusher() } }"
+        case "popover": row = "Button(\"Open\") { open = true }.popover(isPresented: $open) { NavigationStack { Pusher() } }"
+        case "link": row = "NavigationLink(\"Open\") { Pusher() }"
+        default: row = "Text(\"Row\").toolbar { ToolbarItem { Pusher() } }"
+        }
+        let session = try #require(navigationSession("""
+        struct Pusher: View {
+            @State private var more = false
+
+            var body: some View {
+                Button("More") { more = true }
+                    .navigationDestination(isPresented: $more) { Text("Detail") }
+            }
+        }
+
+        struct ContentView: View {
+            @State private var open = false
+
+            var body: some View {
+                NavigationStack {
+                    List { \(row) }
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        if place == "link" {
+            let open = try #require(pushActions(in: node).first)
+            node = try #require(rendered(await session.handle([.action(open)])))
+        } else if place != "toolbar" {
+            let open = try #require(buttonAction(titled: "Open", in: node))
+            node = try #require(rendered(await session.handle([.action(open)])))
+        }
+        let more = try #require(buttonAction(titled: "More", in: node))
+        node = try #require(rendered(await session.handle([.action(more)])))
+        #expect(texts(in: node).contains("Detail"))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func siblingStacksShareTheScreensOfOneRender() throws {
+        let start = ContinuousClock.now
+        let session = try #require(navigationSession("""
+        struct Column: View {
+            @State private var path: [Int] = Array(0..<256)
+
+            var body: some View {
+                NavigationStack(path: $path) {
+                    Text("Root")
+                        .navigationDestination(for: Int.self) { number in Text("\\(number)") }
+                }
+            }
+        }
+
+        struct ContentView: View {
+            var body: some View {
+                VStack {
+                    ForEach(0..<200) { _ in Column() }
+                }
+            }
+        }
+        """))
+        guard case .trapped(let trap) = session.outcome else {
+            Issue.record("expected the pushed screen limit to stop the program")
+            return
+        }
+        #expect(trap.cause == .navigationTooDeep)
+        #expect(ContinuousClock.now - start < .seconds(2))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test(arguments: [true, false])
+    func swappingDestinationsUnderALinkScreenDoesNotDependOnModifierOrder(bFirst: Bool) async throws {
+        let a = ".navigationDestination(isPresented: $a) { NavigationLink(\"Deeper\") { Button(\"Swap\") { a = false; b = true } } }"
+        let b = ".navigationDestination(isPresented: $b) { Text(\"B\") }"
+        let session = try #require(navigationSession("""
+        struct ContentView: View {
+            @State private var a = false
+            @State private var b = false
+
+            var body: some View {
+                NavigationStack {
+                    Button("Show a") { a = true }
+                        \(bFirst ? b : a)
+                        \(bFirst ? a : b)
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        let showA = try #require(buttonAction(titled: "Show a", in: node))
+        node = try #require(rendered(await session.handle([.action(showA)])))
+        let screen = try #require(topScreen(of: node))
+        let deeper = try #require(pushActions(in: screen).first)
+        node = try #require(rendered(await session.handle([.action(deeper)])))
+        #expect(depth(of: node) == 2)
+        let swap = try #require(buttonAction(titled: "Swap", in: node))
+        node = try #require(rendered(await session.handle([.action(swap)])))
+        #expect(depth(of: node) == 1)
+        #expect(texts(in: node).contains("B"))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
     @Test func nestedStacksOfSelfPresentingPagesStopAtTheScreensOfOneRender() throws {
         let start = ContinuousClock.now
         let session = try #require(navigationSession("""
@@ -1105,7 +1260,7 @@ struct StateDrivenDestinationTests {
             Issue.record("expected the pushed screen limit to stop the program")
             return
         }
-        #expect(trap.cause == .navigationTooDeep || trap.cause == .containersNestedTooDeeply)
+        #expect(trap.cause == .navigationTooDeep)
         #expect(ContinuousClock.now - start < .seconds(2))
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }

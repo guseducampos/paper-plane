@@ -10,6 +10,7 @@ let computedBindingAlternative = "pass Binding(get:set:) straight to a control's
 struct ComputedBindingParts {
     let box: Variable
     let commit: Variable
+    let read: () -> Variable
 }
 
 extension Resolver {
@@ -70,8 +71,13 @@ extension Resolver {
         guard let binding = computedBindingArguments(of: call, labels: ["isPresented", "item"]).first else { return try resolve() }
         let built = try withComputedBinding(binding, at: at) { parts in
             let saved = activeComputedCommit
+            let savedRead = activeComputedRead
             activeComputedCommit = parts.commit
-            defer { activeComputedCommit = saved }
+            activeComputedRead = parts.read
+            defer {
+                activeComputedCommit = saved
+                activeComputedRead = savedRead
+            }
             return try resolve()
         }
         guard let built else { return try resolve() }
@@ -111,6 +117,7 @@ extension Resolver {
             prelude: [.declare(getterLocal, getter), .declare(setterLocal, setter)],
             current: Expr(.closureCall(read(getterLocal), []), type: value, position: bindingAt),
             captured: setterLocal,
+            readCaptures: [getterLocal],
             commit: { newValue in .expression(Expr(.closureCall(read(setterLocal), [newValue]), type: .void, position: bindingAt)) },
             bindingAt: bindingAt,
             at: at,
@@ -144,6 +151,7 @@ extension Resolver {
                     prelude: [.declare(baseLocal, base)],
                     current: observed.current,
                     captured: baseLocal,
+                    readCaptures: [baseLocal],
                     commit: { newValue in .assign(target: observed.place, value: newValue, position: bindingAt) },
                     bindingAt: bindingAt,
                     at: at,
@@ -166,6 +174,7 @@ extension Resolver {
             prelude: [.declare(baseLocal, base)],
             current: Expr(.call(getter, [ownerValue()]), type: getter.result, position: bindingAt),
             captured: baseLocal,
+            readCaptures: [baseLocal],
             commit: { newValue in .expression(Expr(.mutatingCall(setter, target: ownerValue(), [newValue]), type: .void, position: bindingAt)) },
             bindingAt: bindingAt,
             at: at,
@@ -179,6 +188,7 @@ extension Resolver {
         prelude: [Stmt],
         current currentValue: Expr,
         captured: Variable,
+        readCaptures: [Variable],
         commit: (Expr) -> Stmt,
         bindingAt: Int32,
         at: Int32,
@@ -199,6 +209,23 @@ extension Resolver {
         commitFunction.body = [commit(boxValue())]
         allFunctions.append(commitFunction)
         let commitLocal = local(commitFunction.functionType)
+        var readDeclaration: Stmt?
+        let readLocal = local(.function(parameters: [], result: value))
+        let makeRead = { () -> Variable in
+            if readDeclaration == nil {
+                let readFunction = FunctionDecl(name: "readBinding", position: bindingAt)
+                readFunction.parent = self.currentFunction
+                readFunction.result = value
+                for variable in readCaptures {
+                    variable.isCaptured = true
+                }
+                readFunction.captures = readCaptures
+                readFunction.body = [.returnValue(currentValue, position: bindingAt)]
+                self.allFunctions.append(readFunction)
+                readDeclaration = .declare(readLocal, Expr(.closure(readFunction), type: readFunction.functionType, position: bindingAt))
+            }
+            return readLocal
+        }
         var statements: [Stmt] = prelude + [
             .declare(current, currentValue),
             .declare(box, Expr(.stateSlot(index: 0, defaultValue: read(current)), type: box.type, position: bindingAt)),
@@ -207,7 +234,10 @@ extension Resolver {
         ]
         computedBindingSubstitutes[id] = { read(box) }
         defer { computedBindingSubstitutes[id] = nil }
-        let inner = try build(ComputedBindingParts(box: box, commit: commitLocal))
+        let inner = try build(ComputedBindingParts(box: box, commit: commitLocal, read: makeRead))
+        if let readDeclaration {
+            statements.append(readDeclaration)
+        }
         let result = Variable(name: "", isMutable: true, type: .view, owner: currentFunction)
         statements.append(.assign(target: Expr(.variable(result), type: .view, position: at), value: inner, position: at))
         nextViewSite += 1

@@ -10750,5 +10750,11 @@
     "code": "unsupportedMember",
     "line": 12,
     "swiftcAccepts": true
+  },
+  {
+    "file": "navigation-destination-in-a-link-label-inside-a-list.swift",
+    "code": "unsupportedMember",
+    "line": 10,
+    "swiftcAccepts": true
   }
 ]

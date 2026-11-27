@@ -1891,5 +1891,48 @@
       0,
       1
     ]
+  },
+  {
+    "file": "navigation-destination-computed-flag-closed-with-its-view.swift",
+    "steps": [
+      0,
+      1
+    ]
+  },
+  {
+    "file": "navigation-destination-observed-flags-swap.swift",
+    "steps": [
+      0,
+      1
+    ]
+  },
+  {
+    "file": "navigation-destination-observed-flag-closed-with-its-view.swift",
+    "steps": [
+      0,
+      1
+    ]
+  },
+  {
+    "file": "navigation-destination-in-a-list-without-a-stack-does-nothing.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "navigation-destination-observed-flags-push-and-pop.swift",
+    "steps": [
+      0,
+      2,
+      0,
+      3,
+      1,
+      2,
+      3,
+      2,
+      4,
+      1,
+      5
+    ]
   }
 ]

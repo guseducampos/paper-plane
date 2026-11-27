@@ -19,7 +19,9 @@ private struct StateDrivenRequest {
 extension Resolver {
     func stateDrivenDestination(receiver: Expr, call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
         let computedCommit = activeComputedCommit
+        let computedRead = activeComputedRead?()
         activeComputedCommit = nil
+        activeComputedRead = nil
         let request = try stateDrivenRequest(call, at: at)
         try checkStateDrivenPlacement(call, owner: request.owner, at: at)
         let binding = try stateDrivenBinding(request)
@@ -39,10 +41,12 @@ extension Resolver {
             let commit = computedCommit.map { commit -> [Stmt] in
                 [.expression(Expr(.closureCall(self.selectionRead(commit, at), []), type: .void, position: at))]
             } ?? []
-            return [.ifElse([.boolean(wanted())], then: [.assign(target: current(), value: closed, position: at)] + commit, otherwise: [])]
+            return [.assign(target: current(), value: closed, position: at)] + commit
         }
-        let stillShown = selectionClosure(named: "isDestinationShown", parameters: [], result: .bool, capturing: [bindingLocal], at: at) { _ in
-            [.returnValue(wanted(), position: at)]
+        let liveValue = { computedRead.map { Expr(.closureCall(self.selectionRead($0, at), []), type: boundType, position: at) } ?? current() }
+        let stillShown = selectionClosure(named: "isDestinationShown", parameters: [], result: .bool, capturing: [bindingLocal] + (computedRead.map { [$0] } ?? []), at: at) { _ in
+            let value = liveValue()
+            return [.returnValue(request.isItem ? Expr(.isNil(value, negated: true), type: .bool, position: at) : value, position: at)]
         }
         let id = selectionLocal(.int)
         let isWanted = selectionLocal(.bool)
@@ -61,10 +65,8 @@ extension Resolver {
         )
         let isShown = Expr(.comparison(.greaterOrEqual, selectionRead(index, at), selectionInteger(0, at)), type: .bool, position: at)
         let liveSerials = Expr(.closureCall(field(.liveSerials), []), type: .array(.int), position: at)
-        let underAList = Expr(.logicalAnd(selectionRead(isWanted, at), selectionRead(listFlag, at)), type: .bool, position: at)
         let active: [Stmt] = [
             .declare(isWanted, wanted()),
-            navigationReorderTrap(when: underAList, at: at),
             .declare(entry, placeholder),
             .ifElse([.boolean(selectionRead(isWanted, at))], then: [
                 .assign(target: selectionRead(entry, at), value: entryOf(closer, stillShown), position: at),
@@ -157,13 +159,23 @@ extension Resolver {
                     return nil
                 }
                 if let name = container.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, isUnshadowedTypeName(name) {
-                    if name == "NavigationLink" { return nil }
+                    if name == "NavigationLink", isDestinationClosure(closure, of: container) { return nil }
                     if lazyContainerNames.contains(name) { return name }
                 }
             }
             current = node.parent
         }
         return nil
+    }
+
+    private func isDestinationClosure(_ closure: ClosureExprSyntax, of link: FunctionCallExprSyntax) -> Bool {
+        if let labeled = closure.parent?.as(LabeledExprSyntax.self) {
+            return labeled.label?.text == "destination"
+        }
+        if let element = closure.parent?.as(MultipleTrailingClosureElementSyntax.self) {
+            return element.label.text == "destination"
+        }
+        return !link.arguments.contains { $0.label?.text == "value" }
     }
 
     private func callTaking(_ closure: ClosureExprSyntax) -> FunctionCallExprSyntax? {
@@ -277,6 +289,7 @@ extension Resolver {
             let counter = Expr(.variable(navigation.linkCounter), type: .int, position: at)
             let lastIndex = Expr(.arithmetic(.subtract, count(), self.selectionInteger(1, at)), type: .int, position: at)
             let push: [Stmt] = [
+                self.navigationReorderTrap(when: self.selectionRead(self.listFlag, at), at: at),
                 .ifElse([.boolean(isPresent)], then: [
                     .assign(target: Expr(.subscriptGet(entries(), read(index)), type: .enumeration(navigation.entry), position: at), value: read(parameters[0]), position: at),
                     .returnValue(read(index), position: at),
@@ -292,13 +305,13 @@ extension Resolver {
             return [
                 .declare(index, Expr(.call(navigation.presentedIndex, [entries(), read(parameters[1])]), type: .int, position: at)),
                 .ifElse([.boolean(read(parameters[3]))], then: push, otherwise: []),
-                .ifElse([.boolean(isPresent)], then: self.removingScreen(at: read(index), entries: entries, serials: serials, at: at), otherwise: []),
+                .ifElse([.boolean(isPresent)], then: self.removingScreen(at: read(index), closing: false, entries: entries, serials: serials, at: at), otherwise: []),
                 .returnValue(self.selectionInteger(-1, at), position: at),
             ]
         }
     }
 
-    func removingScreen(at index: Expr, entries: @escaping () -> Expr, serials: @escaping () -> Expr, at: Int32) -> [Stmt] {
+    func removingScreen(at index: Expr, closing: Bool, entries: @escaping () -> Expr, serials: @escaping () -> Expr, at: Int32) -> [Stmt] {
         let navigation = navigationEnvironment
         let row = selectionLocal(.int, isMutable: true)
         let shown = selectionLocal(.function(parameters: [], result: .bool))
@@ -313,24 +326,38 @@ extension Resolver {
                 ], otherwise: []),
                 .compoundAssign(.add, target: selectionRead(row, at), value: selectionInteger(1, at), position: at),
             ], target: JumpTarget()),
-        ] + truncatingStack(entries: entries, serials: serials, to: index, closingPresented: false, at: at)
+        ] + truncatingStack(entries: entries, serials: serials, to: index, closingPresented: closing, at: at)
     }
 
     func droppingClosedScreens(above depth: Expr, entries: @escaping () -> Expr, serials: @escaping () -> Expr, at: Int32) -> Stmt {
         let navigation = navigationEnvironment
+        let row = selectionLocal(.int, isMutable: true)
+        let firstClosed = selectionLocal(.int, isMutable: true)
+        let blocked = selectionLocal(.bool, isMutable: true)
         let shown = selectionLocal(.function(parameters: [], result: .bool))
-        let count = { Expr(.builtin(.arrayCount, [entries()]), type: .int, position: at) }
-        let last = Expr(.subscriptGet(entries(), Expr(.arithmetic(.subtract, count(), selectionInteger(1, at)), type: .int, position: at)), type: .enumeration(navigation.entry), position: at)
+        let count = Expr(.builtin(.arrayCount, [entries()]), type: .int, position: at)
+        let element = Expr(.subscriptGet(entries(), selectionRead(row, at)), type: .enumeration(navigation.entry), position: at)
         let stillShown = Expr(.closureCall(selectionRead(shown, at), []), type: .bool, position: at)
-        let isClosed: [Condition] = [
-            .boolean(Expr(.comparison(.greater, count(), depth), type: .bool, position: at)),
-            .pattern(.enumCase(presentedEntryCase, [.wildcard, .wildcard, .binding(shown)]), last),
-            .boolean(Expr(.logicalNot(stillShown), type: .bool, position: at)),
+        let hasClosed = Expr(.comparison(.greaterOrEqual, selectionRead(firstClosed, at), selectionInteger(0, at)), type: .bool, position: at)
+        let noneFound = Expr(.comparison(.less, selectionRead(firstClosed, at), selectionInteger(0, at)), type: .bool, position: at)
+        let drops = Expr(.logicalAnd(hasClosed, Expr(.logicalNot(selectionRead(blocked, at)), type: .bool, position: at)), type: .bool, position: at)
+        let statements: [Stmt] = [
+            .declare(row, depth),
+            .declare(firstClosed, selectionInteger(-1, at)),
+            .declare(blocked, selectionFlag(false, at)),
+            .whileLoop([.boolean(Expr(.comparison(.less, selectionRead(row, at), count), type: .bool, position: at))], body: [
+                .ifElse([.pattern(.enumCase(presentedEntryCase, [.wildcard, .wildcard, .binding(shown)]), element)], then: [
+                    .ifElse([.boolean(stillShown)], then: [
+                        .ifElse([.boolean(hasClosed)], then: [.assign(target: selectionRead(blocked, at), value: selectionFlag(true, at), position: at)], otherwise: []),
+                    ], otherwise: [
+                        .ifElse([.boolean(noneFound)], then: [.assign(target: selectionRead(firstClosed, at), value: selectionRead(row, at), position: at)], otherwise: []),
+                    ]),
+                ], otherwise: []),
+                .compoundAssign(.add, target: selectionRead(row, at), value: selectionInteger(1, at), position: at),
+            ], target: JumpTarget()),
+            .ifElse([.boolean(drops)], then: truncatingStack(entries: entries, serials: serials, to: selectionRead(firstClosed, at), closingPresented: true, at: at), otherwise: []),
         ]
-        return .whileLoop(isClosed, body: [
-            .expression(Expr(.builtin(.arrayRemoveLast, [entries()]), type: .enumeration(navigation.entry), position: at)),
-            .expression(Expr(.builtin(.arrayRemoveLast, [serials()]), type: .int, position: at)),
-        ], target: JumpTarget())
+        return .ifElse([.boolean(selectionFlag(true, at))], then: statements, otherwise: [])
     }
 
     func ignoringLiveEntries(_ navigation: NavigationEnvironment, at: Int32) -> Expr {
@@ -377,7 +404,7 @@ extension Resolver {
         let stillShown = Expr(.closureCall(selectionRead(shown, at), []), type: .bool, position: at)
         let loop = JumpTarget()
         let orphan: [Stmt] = [navigationReorderTrap(when: stillShown, at: at)]
-            + removingScreen(at: selectionRead(row, at), entries: entries, serials: serials, at: at)
+            + removingScreen(at: selectionRead(row, at), closing: false, entries: entries, serials: serials, at: at)
             + [.breakTo(loop)]
         return .forRange(
             row,

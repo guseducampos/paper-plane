@@ -1176,5 +1176,63 @@
       },
       0
     ]
+  },
+  {
+    "file": "Conformance/Interactive/navigation-destination-observed-flags-swap.swift",
+    "steps": [
+      {
+        "element": "Show a"
+      },
+      {
+        "element": "Swap"
+      },
+      0
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/navigation-destination-observed-flags-push-and-pop.swift",
+    "steps": [
+      {
+        "element": "Show"
+      },
+      {
+        "element": "Close"
+      },
+      {
+        "element": "Show"
+      },
+      {
+        "element": "Dismiss"
+      },
+      {
+        "element": "Open"
+      },
+      {
+        "element": "Tap"
+      },
+      {
+        "element": "Next"
+      },
+      {
+        "element": "Tap"
+      },
+      {
+        "element": "Clear"
+      },
+      {
+        "element": "Open"
+      },
+      {
+        "element": "Dismiss"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/navigation-destination-in-a-list-without-a-stack-does-nothing.swift",
+    "steps": [
+      {
+        "element": "Show false"
+      }
+    ]
   }
 ]

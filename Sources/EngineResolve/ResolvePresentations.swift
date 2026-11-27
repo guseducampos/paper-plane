@@ -404,6 +404,7 @@ extension Resolver {
     private func presentation(receiver: Expr, request: PresentationRequest, at: Int32) throws -> Expr {
         let computedCommit = activeComputedCommit
         activeComputedCommit = nil
+        activeComputedRead = nil
         let environment = presentationEnvironment
         let navigation = navigationEnvironment
         guard case .stateBox(let boundType) = solver.shallow(request.binding.type) else { throw ResolveAbort() }
@@ -592,7 +593,12 @@ extension Resolver {
         let built = try withPresentedContent {
             try presentedViews(request, binding: binding, boundType: boundType, data: data, content: content, message: message, at: at)
         }
+        let flag = listFlag
+        let savedFlag = selectionLocal(.bool)
+        statements.append(.declare(savedFlag, selectionRead(flag, at)))
+        statements.append(.assign(target: selectionRead(flag, at), value: selectionFlag(false, at), position: at))
         statements += built
+        statements.append(.assign(target: selectionRead(flag, at), value: selectionRead(savedFlag, at), position: at))
         let title: Expr
         if let titleSyntax = request.title {
             title = childrenList([try titleText(titleSyntax, owner: request.kind == .alert ? "alert" : "confirmationDialog", at: position(of: titleSyntax))], at: at)

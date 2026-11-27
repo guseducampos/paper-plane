@@ -1437,6 +1437,23 @@ struct LiveWindowTests {
         try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/on-appear-order-around-a-geometry-reader.swift", steps: [.press(0)]))
     }
 
+    @MainActor
+    @Test(
+        "Each state-driven destination program behaves the same with its bindings written as Binding(get:set:)",
+        arguments: Interaction.all.filter { $0.file.hasPrefix("navigation-destination-") }
+    )
+    func stateDrivenDestinationsWithComputedBindings(interaction: Interaction) async throws {
+        let source = try String(contentsOf: interaction.url, encoding: .utf8)
+        let computed = source.replacing(/navigationDestination\((isPresented|item): \$(\w+)\)/) { match in
+            "navigationDestination(\(match.output.1): Binding(get: { \(match.output.2) }, set: { \(match.output.2) = $0 }))"
+        }
+        guard computed != source else { return }
+        let folder = ConformanceLayout.repositoryRoot.appending(path: ".build/computed-binding-programs")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try computed.write(to: folder.appending(path: interaction.file), atomically: true, encoding: .utf8)
+        try await checkInteractiveProgram(Interaction(file: "../../.build/computed-binding-programs/\(interaction.file)", steps: interaction.steps))
+    }
+
     @Test(
         "onChange in a pushed screen runs after onChange outside the stack, as in a swiftc build",
         .disabled("the contained stack draws pushed screens inside the stack's own hierarchy, where SwiftUI runs their change observers first; see Docs/Pending.md")
@@ -1571,6 +1588,7 @@ func checkInteractiveProgram(_ interaction: Interaction) async throws {
         #expect(expected != nil && image == expected, "image \(index) differs, saved in \(savedInteractiveMismatch(interaction.file, step: index, native: expected, engine: image))")
     }
     #expect(Set(images.compactMap { $0 }).count > 1, "the steps changed nothing")
+    #expect(live.session.failure == nil, "the engine stopped: \(String(describing: live.session.failure))")
     live.closeWindow()
     #expect(await live.waitUntilIdle(limit: mainActorWaitLimit))
     #expect(Data(live.session.takeOutput().utf8) == withoutFrameworkLogs(native.stdout))
