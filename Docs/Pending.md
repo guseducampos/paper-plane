@@ -2,6 +2,22 @@
 
 Known gaps that are deliberately left for later. Remove an entry when it is done.
 
+## Wrong answers seen and not yet fixed
+
+- Seen in round 45, not yet a conformance program: `Text(fix.map { "Latest \($0.coordinate.latitude)" } ?? "No fix yet")` showed `Latest 48.858400` in a `swiftc` build and `Latest 48.8584` in the engine, so `swiftc` typed the closure's string literal as a `LocalizedStringKey`, whose interpolation formats a `Double` with `%lf`, where the engine typed it as a `String`. It needs an interactive or rendered program and a fix.
+
+## Capabilities
+
+Round 45 built the first capability, `Location.current()`, and the pattern in `Docs/Architecture.md`. Left for later:
+
+- Continuous updates, heading, geocoding, region monitoring and maps: `Location.updates`, `Location.heading()` and every other member are rejected, `import MapKit` and `Map` too.
+- A real CoreLocation provider. The engine never links CoreLocation, `dui` grants only a fixed location from `--location` or `DUI_LOCATION`, because a command-line tool has no bundle to ask permission with, and `DUIHost` grants only the conformance fixtures. A host app writes its own `LocationProvider` and owns the prompt.
+- `Scripts/test-ios.sh compare` builds `swiftc` programs without the stub module, so no capability program is in `Scripts/ios-programs/compared.json`; the `accepted` slice runs the capability programs with their fixtures and compares the iOS engine with the macOS engine.
+- Printing or interpolating a whole `Location.Fix` or `Location.Coordinate`, which Swift prints with the module name nested inside, is rejected; print their fields.
+- `.task(id:)` with a `Location.Fix?` id is rejected, as for every struct id; `onChange(of:)` and `animation(_:value:)` take one.
+- A `switch` over an `any Error` with case patterns such as `case Location.Failure.denied:` is rejected ("does not match any Error"), as for the program's own error enums; `catch Location.Failure.denied` and a switch over a `Location.Failure` work.
+- The `execute` path waits on the calling thread for the provider, like a network request there; a provider that answers through `DispatchQueue.global()` can be starved when the caller blocks a cooperative thread, so such a provider should use its own queue. A session never waits.
+
 ## Review findings left from round 25
 
 - `ProgramModel(drawShape:)` defaults to `nil`, so a host that forgets it draws custom shapes blank without any notice.

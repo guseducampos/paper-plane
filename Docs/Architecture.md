@@ -64,8 +64,9 @@ flowchart TD
 | `EngineResolve` | `ResolvedProgram`, with every name and type settled | [README](../Sources/EngineResolve/README.md) |
 | `EngineCompile` | `Program` bytecode from the typed tree | [README](../Sources/EngineCompile/README.md) |
 | `EngineVM` | `Machine`, which runs a `Program` | [README](../Sources/EngineVM/README.md) |
-| `Engine` | Public API over all stages, the network policy and transport, and the image loads behind `AsyncImage` | [README](../Sources/Engine/README.md) |
+| `Engine` | Public API over all stages, the network policy and transport, the capability grants and providers, and the image loads behind `AsyncImage` | [README](../Sources/Engine/README.md) |
 | `EngineSwiftUI` | `InterpretedView`, which turns a `ViewNode` into SwiftUI | [README](../Sources/EngineSwiftUI/README.md) |
+| `Capabilities` | The stub module programs import for host capabilities, real Swift that `swiftc` builds link; the engine never runs it | [README](../Sources/Capabilities/README.md) |
 | `ViewSnapshot` | PNGs of SwiftUI views for tests and `dui render` | [README](../Sources/ViewSnapshot/README.md) |
 | `EngineHarness` | `LiveProgram`, which shows a running program in a live window and times real interactions, for tests, `dui bench` and `dui time` | [README](../Sources/EngineHarness/README.md) |
 | `BindingGenerator` | Reads `.swiftinterface` files and writes the API table and bridge | [README](../Sources/BindingGenerator/README.md) |
@@ -91,6 +92,18 @@ flowchart LR
     node --> bridge
     bridge --> swiftui["Real SwiftUI"]
 ```
+
+## Capabilities
+
+A capability is how a program reaches something outside itself that the host owns, such as the user's location. Each one follows the same shape, set by `Location` in round 45, so a new capability copies it rather than inventing another:
+
+1. **Stub module.** Its public surface goes in `Sources/Capabilities`, the one module every capability shares, so a program writes `import Capabilities` once. The surface is narrow, async and throwing where the host may refuse or wait, with struct initializers left internal so a program cannot make up a result. The stub's implementation answers from a fixture in an environment variable, `DUI_LOCATION_FIXTURE` for location, and is what a `swiftc` build of a program runs.
+2. **Resolver table.** `EngineResolve/ResolveCapabilities.swift` declares the same surface as data, builds the engine's types from it, and lowers each call to a library start, a suspension and a library finish, like a network request. `capabilityInterfaceMatchesTheStub` parses the stub's public declarations with SwiftSyntax and fails when they differ from the table, including each error's English description. The capability's names exist only with `import Capabilities`, a program type of the same name shadows them, and the module-qualified spelling, the frameworks behind the capability (`CoreLocation`, `MapKit`) and every member the table lacks are rejected with a diagnostic naming the supported call.
+3. **Provider and grant.** The host implements a provider protocol, `LocationProvider`, with one async method, and passes it with a grant in `CapabilityAccess` to `ProgramSession(capabilities:)` or `execute(capabilities:)`. The default grants nothing. The session asks the provider off the main actor, at most `maximumConcurrentRequests` at once and `maximumRequestsPerMinute` a minute per session, with a timeout on the session's clock, and delivers the answer as a `resumeTask` event, so the result reaches program state inside a batch. Engine targets never link the system framework: a test fails on a `CoreLocation` or `MapKit` import or a `CL` or `MK` type in them, as one does for AppKit.
+4. **Refusal record.** Without a grant or a provider, or past a limit, the program gets the capability's own failure, `Location.Failure.denied` or `.unavailable`, and the host gets a typed `CapabilityRefusal` through `capabilityRefused` and `capabilityRefusals`, so it can show its own prompt and decide whether to grant and retry. Errors a provider throws reach the program only as those fixed failures, so nothing about the host leaks through error text.
+5. **Harness fixture.** `Conformance/capability-fixtures.json` maps a conformance program to its fixture. The harness builds the stub once into a static library, links it only into programs that import it, sets the fixture in the `swiftc` build's environment and grants the engine a `FixedLocationProvider` with the same fixture; a program not listed is denied in both. Every program a capability accepts is compared that way, and the iOS `accepted` slice passes the same fixtures to `dui run` and `DUIHost`.
+
+Before granting a program both location and network, a host must decide that the user agrees to the program's allowed hosts learning where they are, because the engine cannot stop a granted program from sending a fix to a host its network grant allows. What the engine guarantees is that no location reaches a program without a grant, that grants and limits are per session, that the timestamp is the provider's, and that a host can coarsen what the program sees in its provider, as `CoarseLocationProvider` rounds the coordinate and raises the accuracy.
 
 ## SwiftSyntax frameworks
 

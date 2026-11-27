@@ -17,6 +17,8 @@ The public API. A host app imports only this target, which connects the stages. 
 
 - Networking, in `Network.swift`: `NetworkPolicy` lists the allowed hosts, an exact host or `*.domain` for its subdomains, with `NetworkLimits`; `.none`, the default, grants nothing. `NetworkTransport` is the protocol the engine sends requests through, with `URLSessionTransport` as the default, and `NetworkAccess` pairs a policy with a transport for `ProgramSession(_:network:)`, `execute(_:network:)` and `runProgram(source:network:)`. `ProgramSession.networkRefusals` and `networkRefused`, and `RunResult.networkRefusals`, report each refused request as a `NetworkRefusal` with the URL, its host and a `NetworkRefusalReason`. `CompiledProgram.networkWarnings(for:)` lists every literal `URL(string:)` the policy would refuse, with its line and column.
 
+- Capabilities, in `Capabilities.swift` and `Location.swift`: `CapabilityAccess` holds one access per capability, today `location`, and `.none`, the default, grants nothing. `LocationAccess` pairs a grant with the host's `LocationProvider` and `LocationLimits`, for `ProgramSession(_:capabilities:)`, `execute(_:capabilities:)` and `runProgram(source:capabilities:)`. `ProgramSession.capabilityRefusals` and `capabilityRefused`, and `RunResult.capabilityRefusals`, report each refused call as a `CapabilityRefusal` with the capability and a `CapabilityRefusalReason`. `FixedLocationProvider` answers from a fixture string, for tests, the conformance harness and `dui run --location`, and `CoarseLocationProvider` wraps a provider and rounds what it answers.
+
 It also re-exports `Diagnostic`, `DiagnosticCode`, `SourceMap`, `ResourceLimits`, `ViewNode`, `ViewArgument` and `ProgramEvent`.
 
 ## How it works
@@ -75,12 +77,39 @@ A request is a suspension like `Task.sleep`: the VM records the request and the 
 
 `execute`, which runs top-level code on a virtual clock, sends a request and waits for its answer on the calling thread, because it has no run loop to return to; a session never waits.
 
+## Capabilities
+
+```mermaid
+sequenceDiagram
+    participant Task as Program task
+    participant Session as ProgramSession
+    participant Ledger as CapabilityLedger
+    participant Provider as LocationProvider
+    Task->>Session: suspends at Location.current()
+    Session->>Ledger: grant, provider, calls in flight, calls this minute
+    alt refused
+        Session-->>Task: Location.Failure.denied or .unavailable, and a CapabilityRefusal
+    else admitted
+        Session->>Provider: currentLocation() in a detached task
+        Provider-->>Session: fix or error, on any thread
+        Session-->>Task: resumeTask on the main actor
+    end
+```
+
+`Location.current()` is a suspension like a network request: the VM records the call, the task suspends, and the session asks the provider in a detached task, so the provider runs on the cooperative pool and may answer on any thread; the answer hops to the main actor and resumes the task as a `resumeTask` event, so the fix lands in program state inside a batch. Without a grant the program gets `Location.Failure.denied` and the provider is never asked; with a grant and no provider it is denied too, with the reason `noProvider`. `LocationLimits` allows 4 calls in flight and 10 calls a minute per session, measured on the real clock like the network's; a call past either gets `.unavailable` and a refusal, without asking the provider. A provider that does not answer within `timeout`, 30 seconds on the session's clock, is cancelled and the call gets `.unavailable`. `LocationFailure.denied` from the provider becomes `.denied`, and every other error, including the provider's own `CancellationError`, becomes `.unavailable`, so a provider's error text never reaches the program. A fix whose latitude is not finite within ±90, whose longitude is not within ±180, whose accuracy is negative or not finite, or whose timestamp is not finite within 1e11 seconds of 1970 becomes `.unavailable`, so a bad provider cannot hand the VM a value SwiftUI might crash on. Cancelling the task cancels the provider's task and the program gets `CancellationError`, as a `swiftc` build's stub does; an answer that arrives after the task was cancelled, after the timeout or after the session closed is dropped, and the session holds the provider's task, never the reverse, so a session with a call in flight is still released. A program already cancelled when it calls gets `CancellationError` without asking. The session keeps the first 100 refusals and counts the rest in `refusedCapabilityCount`.
+
+`execute` asks the provider and waits on the calling thread, like a network request there. It runs the provider's task on an executor of its own, a serial dispatch queue, instead of the cooperative pool, because a caller that blocks a pool thread, as concurrent test runs do, could otherwise starve the provider until the timeout. A provider used with `execute` from a pool thread should answer through its own queue rather than `DispatchQueue.global()`, whose threads the blocked pool can starve too.
+
+The engine never calls CoreLocation: the permission prompt, accuracy and any rounding belong to the host's provider. `dui` grants a fixed location only with `--location` or `DUI_LOCATION`, and leaves a real CoreLocation provider to host apps, because a command-line tool has no bundle to ask the user's permission with.
+
 ## Files
 
 - `Engine.swift`: all of the above except the clocks.
 - `Clocks.swift`: the clocks and the virtual scheduler of `execute`.
 - `Timers.swift`: the session's timer connections, their wakes, ticks and budget.
 - `Network.swift`: the policy, limits, refusals, the transport protocol and `URLSessionTransport`.
+- `Capabilities.swift`: `CapabilityAccess`, `CapabilityRefusal` and the per-session ledger of grants, calls in flight and calls per minute.
+- `Location.swift`: `LocationProvider`, `LocationAccess`, `LocationLimits`, the fixed and coarse providers, the check on a provider's fix, the session's calls and their timeout, and the waiting call of `execute`.
 - `ImageLoading.swift`: `ProgramSession.loadImage`, the image loads behind `AsyncImage`.
 - `ShapeDrawing.swift`: `ProgramSession.shapePath(action:fingerprint:in:)`, which runs a custom shape's `path(in:)` in the VM only for a (shape, fingerprint, rect) it has not drawn. The cache holds at most `maximumCachedShapeNumbers`, 1,280,000 numbers, and 4,096 results, and drops the least recently used half when it passes either. All the `path(in:)` calls of one layout pass, one turn of the main run loop, share `maximumShapeStepsPerPass`, 2,000,000 steps, and `maximumDrawnPathNumbers` of results; past either the program stops with `shapesTooSlow` or `pathTooLarge`. Any trap in `path(in:)` stops the program with that trap, as a `swiftc` build would crash: outside a batch at once, inside one when its current slice ends, and `ProgramModel` picks the failure up on the next turn of the main queue and shows its failure notice. A rect SwiftUI chooses that is not finite within ±1e9 draws nothing. Nothing is drawn once the program has stopped. `evaluateRootView(_:drawing:)` keeps the session open while a snapshot draws and reads the output and outcome after drawing.
 

@@ -83,7 +83,7 @@ PLIST
 }
 
 find_device() {
-    DEVICE=$(simctl list devices available | sed -n "/-- $IOS_RUNTIME --/,/^--/p" \
+    DEVICE=$(simctl list devices available | awk -v header="-- $IOS_RUNTIME --" '/^--/ { inside = ($0 == header); next } inside' \
         | grep -F "    $IOS_DEVICE_NAME (" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
     if [ -z "$DEVICE" ]; then
         echo "no $IOS_DEVICE_NAME on $IOS_RUNTIME; this script never creates or downloads one" >&2

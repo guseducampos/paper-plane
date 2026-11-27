@@ -8,7 +8,7 @@ The `dui` executable:
 
 | Command | What it does |
 |---|---|
-| `dui run <file.swift> [--allow-host host]...` | Compiles and runs a program, printing its output. A program with `ContentView` builds its root view once, and a failure prints as `file:line:column: trap: message`, the line and column of the `ProgramFailure` |
+| `dui run <file.swift> [--allow-host host]... [--location lat,lon]` | Compiles and runs a program, printing its output. A program with `ContentView` builds its root view once, and a failure prints as `file:line:column: trap: message`, the line and column of the `ProgramFailure` |
 | `dui check <file.swift> [--allow-host host]... [--platform ios\|macos]` | Compiles only, printing diagnostics, and a `warning: networkNotAllowed` line with the line and column of every literal `URL(string:)` whose host the policy refuses. `--platform` checks the program for another platform than the one `dui` runs on, against the newest version of it the bindings know; only `check` takes it |
 | `dui bench <file.swift>` | Reports median compile time over 50 runs and median run time over 5. For a program with `ContentView`, it also reports building and rebuilding the view, and real UI timings: the first frame, the time from a click on the first button to the drawn frame, and the longest main-thread stall |
 | `dui time <file.swift> <steps.json>` | Shows the program in a window and prints `first <ms>`, then `step <total ms> <stall ms>` for each step. The UI performance test runs it, so the engine is timed in its own process like the `swiftc` build |
@@ -31,6 +31,8 @@ flowchart LR
 ```
 
 `--allow-host` may be repeated; an entry `*.example.com` allows the subdomains of `example.com`. Without it a program has no network. `dui run` sends top-level requests through `URLSessionTransport` and prints each refusal.
+
+`--location 37.33,-122.01`, or the environment variable `DUI_LOCATION`, grants the location capability to `run`, `render` and `show` with a `FixedLocationProvider` that answers that coordinate, optionally followed by an accuracy in meters and a time in seconds since 1970, as in `37.33,-122.01,5,1700000000`; without a time each answer is stamped when it is given. The fixture words `denied`, `unavailable` and `pending` make every call fail or wait. Without either, a program that calls `Location.current()` is denied, and `run` prints each refusal as `file: location refused (reason)`. `dui` never asks CoreLocation.
 
 Diagnostics print as `file:line:column: code: item`, followed by an alternative in parentheses if one exists.
 

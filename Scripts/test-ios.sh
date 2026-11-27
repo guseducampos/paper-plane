@@ -21,6 +21,10 @@ note_failure() {
     failures=$((failures + 1))
 }
 
+location_fixture() {
+    { grep -F "\"$1\":" "$REPO_ROOT/Conformance/capability-fixtures.json" || true; } | sed -E 's/.*": "(.*)",?$/\1/'
+}
+
 macos_reference() {
     deadline 900 swift build --package-path "$REPO_ROOT" -c release --product dui >&2
     mkdir -p "$RESULTS/macos"
@@ -28,7 +32,7 @@ macos_reference() {
     while IFS= read -r file; do
         name=$(flat_name "$file")
         status=0
-        (cd "$REPO_ROOT" && deadline 60 "$DUI" run "$file" > "$RESULTS/macos/$name.out" 2> "$RESULTS/macos/$name.err") || status=$?
+        (cd "$REPO_ROOT" && DUI_LOCATION=$(location_fixture "${file#Conformance/}") deadline 60 "$DUI" run "$file" > "$RESULTS/macos/$name.out" 2> "$RESULTS/macos/$name.err") || status=$?
         echo "$status" > "$RESULTS/macos/$name.status"
     done < "$RESULTS/accepted.txt"
 }
@@ -57,11 +61,13 @@ run_accepted_batch() {
     local data=$1
     rm -rf "$data/Documents/accepted" "$data/Documents/results/accepted"
     mkdir -p "$data/Documents/accepted"
-    local file name
+    local file name fixture
     : > "$data/Documents/accepted/list.txt"
     while IFS= read -r file; do
         name=$(flat_name "$file")
         cp "$REPO_ROOT/$file" "$data/Documents/accepted/$name"
+        fixture=$(location_fixture "${file#Conformance/}")
+        [ -z "$fixture" ] || printf '%s' "$fixture" > "$data/Documents/accepted/$name.location"
         echo "$name" >> "$data/Documents/accepted/list.txt"
     done < "$RESULTS/accepted.txt"
     launch_host batch accepted/list.txt results/accepted

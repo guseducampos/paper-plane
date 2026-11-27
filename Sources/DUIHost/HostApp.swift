@@ -168,7 +168,8 @@ final class HostState: ObservableObject {
                     log.write("unreadable\n", to: "\(name).status")
                     continue
                 }
-                let (output, status) = runToEnd(source)
+                let fixture = try? String(contentsOf: directory.appending(path: "\(name).location"), encoding: .utf8)
+                let (output, status) = runToEnd(source, capabilities: capabilities(fixture: fixture))
                 log.write(output, to: "\(name).out")
                 log.write(status + "\n", to: "\(name).status")
                 await Task.yield()
@@ -177,15 +178,20 @@ final class HostState: ObservableObject {
         }
     }
 
-    private func runToEnd(_ source: String) -> (output: String, status: String) {
+    private func capabilities(fixture: String?) -> CapabilityAccess {
+        guard let fixture, let provider = FixedLocationProvider(fixture: fixture.trimmingCharacters(in: .whitespacesAndNewlines)) else { return .none }
+        return CapabilityAccess(location: .granted(provider))
+    }
+
+    private func runToEnd(_ source: String, capabilities: CapabilityAccess) -> (output: String, status: String) {
         if case .compiled(let compiled) = compileProgram(source: source), compiled.hasRootView {
-            let session = ProgramSession(compiled)
+            let session = ProgramSession(compiled, capabilities: capabilities)
             let output = session.takeOutput()
             let failure = session.failure
             _ = session.close()
             return (output, failure.map { "trap \($0.line):\($0.column): \($0.message)" } ?? "completed")
         }
-        let result = runProgram(source: source)
+        let result = runProgram(source: source, capabilities: capabilities)
         switch result.outcome {
         case .completed: return (result.output, "completed")
         case .trapped(let trap): return (result.output, "trap \(trap.line):\(trap.column): \(trap.reason)")
