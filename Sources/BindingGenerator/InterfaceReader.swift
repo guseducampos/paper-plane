@@ -54,7 +54,13 @@ public struct APIParameter: Sendable, Equatable {
     public var isSupported: Bool {
         kind != .unsupportedConcrete && kind != .unsupportedGeneric && kind != .unsupportedBuilder && kind != .unsupportedRange
     }
+
+    public var acceptsDates: Bool {
+        kind == .plottable && group.map(datePlottableGroups.contains) == true
+    }
 }
+
+private let datePlottableGroups: Set<String> = ["X", "Y"]
 
 public enum APIResult: String, Sendable {
     case text

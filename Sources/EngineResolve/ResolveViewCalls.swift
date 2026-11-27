@@ -561,6 +561,7 @@ extension Resolver {
             try unifyPlotted(groups[group] ?? [], group: group, at: at)
         }
         try rejectTextSectorAngles(api, labeled: zip(api.parameters.map(\.label), arguments.suffix(api.parameters.count)), at: at)
+        try rejectDatesOutsidePositions(api, parameters: zip(api.parameters, arguments.suffix(api.parameters.count)))
         try requireAvailable(api, at: at)
         if !isProbingValues, let ordered = swiftUIOrderedNumberParameters["\(api.owner).\(api.name)"] {
             try requireOrderedLiterals(api, arguments: arguments, receiverCount: receiver == nil ? 0 : 1, ordered: ordered, at: at)
@@ -693,8 +694,25 @@ extension Resolver {
         )
     }
 
+    private func rejectDatesOutsidePositions(_ api: ViewAPI, parameters: some Sequence<(ViewAPIParameter, Expr?)>) throws {
+        for (parameter, value) in parameters where !parameter.acceptsDates {
+            guard let value, let plotted = plottedValue(value), solver.shallow(plotted.type) == .date else { continue }
+            throw failure(
+                .unsupportedType,
+                at: plotted.position,
+                item: "Date plotted as \(parameter.label ?? "the value") of \(api.owner == "ChartContent" ? api.name : api.owner)",
+                alternative: "plot a Date only as a mark's x, y, xStart, xEnd, yStart or yEnd"
+            )
+        }
+    }
+
+    private func plottedValue(_ value: Expr) -> Expr? {
+        guard case .view(let api, let parts) = value.kind, api == plottableAPI || api == datePlottableAPI, parts.count >= 3 else { return nil }
+        return parts[2]
+    }
+
     private func isLiteralArithmetic(_ value: Expr) -> Bool {
-        guard case .view(plottableAPI, let parts) = value.kind, parts.count == 3, let plotted = parts[2] else { return false }
+        guard let plotted = plottedValue(value) else { return false }
         return isBuiltFromLiterals(plotted)
     }
 
@@ -709,7 +727,7 @@ extension Resolver {
     }
 
     private func plottedLiteral(_ value: Expr) -> Expr? {
-        guard case .view(plottableAPI, let parts) = value.kind, parts.count == 3, let plotted = parts[2] else { return nil }
+        guard let plotted = plottedValue(value) else { return nil }
         if case .integerLiteral = plotted.kind { return plotted }
         if case .negate(let operand) = plotted.kind, case .integerLiteral = operand.kind { return plotted }
         return nil
@@ -722,11 +740,10 @@ extension Resolver {
     }
 
     private func plottedType(_ value: Expr) -> TypeRef? {
-        guard case .view(plottableAPI, let parts) = value.kind, parts.count == 3, let plotted = parts[2] else { return nil }
-        return solver.shallow(plotted.type)
+        plottedValue(value).map { solver.shallow($0.type) }
     }
 
-    func plottableArgument(label: ExprSyntax, value: ExprSyntax, at: Int32) throws -> Expr {
+    func plottableArgument(label: ExprSyntax, value: ExprSyntax, unit: ExprSyntax?, calendar: ExprSyntax?, at: Int32) throws -> Expr {
         if case .named(textValueType)? = valueRoot(of: label), label.is(FunctionCallExprSyntax.self) {
             throw failure(.unsupportedSyntax, at: position(of: label), item: "Text as a chart label", alternative: "use a string literal or a String variable")
         }
@@ -751,16 +768,31 @@ extension Resolver {
         if solver.isLiteralVariable(plotted.type) {
             solver.applyLiteralDefaults(from: firstVariable)
         }
+        if let calendar {
+            throw failure(.unsupportedSyntax, at: position(of: calendar), item: "calendar: of a chart date value", alternative: "leave out calendar:, so Charts bins by the current calendar")
+        }
         switch solver.shallow(plotted.type) {
+        case .date:
+            let unitIndex = try unit.map(chartDateUnitIndex) ?? -1
+            let unitValue = Expr(.integerLiteral(unitIndex, Double(unitIndex)), type: .int, position: at)
+            let kind = Expr(.integerLiteral(labelKind, Double(labelKind)), type: .int, position: labelAt)
+            return Expr(.view(api: datePlottableAPI, arguments: [kind, labelValue, plotted, unitValue]), type: .view, position: at)
         case .int, .double, .string:
-            break
+            guard unit == nil else {
+                throw failure(
+                    .typeMismatch,
+                    at: position(of: value),
+                    item: "unit: with a chart value of type \(solver.describe(plotted.type))",
+                    alternative: "pass unit: only with a Date, as in .value(\"Day\", item.date, unit: .day)"
+                )
+            }
         default:
             if solver.isPoisoned(plotted.type) { throw ResolveAbort() }
             throw failure(
                 .unsupportedType,
                 at: position(of: value),
                 item: "chart value of type \(solver.describe(plotted.type))",
-                alternative: "plot an Int, Double or String"
+                alternative: "plot an Int, Double, String or Date"
             )
         }
         if let number = literalNumber(plotted), !(abs(number) <= maximumViewNumber) {

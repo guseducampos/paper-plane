@@ -7,6 +7,7 @@ enum PlottableKind {
     case string
     case int
     case double
+    case date
 }
 
 private let plottableAPI = -6
@@ -21,7 +22,8 @@ extension ViewNode {
     }
 
     func plottableKind(_ index: Int) -> PlottableKind {
-        switch plottableParts(index)?.value {
+        if view(index).api == datePlottableViewAPI { return .date }
+        return switch plottableParts(index)?.value {
         case .string?: .string
         case .int?: .int
         default: .double
@@ -46,6 +48,22 @@ extension ViewNode {
         return plottableValue(parts, value)
     }
 
+    func plottable(_ index: Int, as type: Date.Type) -> PlottableValue<Date> {
+        let part = view(index)
+        guard part.api == datePlottableViewAPI else { return plottableValue(nil, Date(timeIntervalSinceReferenceDate: 0)) }
+        let label = part.string(1) ?? ""
+        let date = Date(timeIntervalSinceReferenceDate: part.double(2) ?? 0)
+        let unitIndex = part.int(3) ?? -1
+        guard chartDateUnits.indices.contains(unitIndex) else {
+            return plottableValue((part.int(0) == 0, label, nil), date)
+        }
+        let unit = chartDateUnits[unitIndex]
+        if part.int(0) == 0 {
+            return .value(isolatedText(LocalizedStringKey(label)), date, unit: unit)
+        }
+        return .value(label, date, unit: unit)
+    }
+
     private func plottableValue<Value: Plottable>(_ parts: (isKey: Bool, label: String, value: ViewArgument?)?, _ value: Value) -> PlottableValue<Value> {
         let label = parts?.label ?? ""
         if parts?.isKey == false {
@@ -54,6 +72,8 @@ extension ViewNode {
         return .value(isolatedText(LocalizedStringKey(label)), value)
     }
 }
+
+let chartDateUnits: [Calendar.Component] = [.second, .minute, .hour, .day, .weekOfYear, .month, .quarter, .year]
 
 struct ChartChildren: ChartContent {
     let nodes: [ViewNode]
@@ -119,6 +139,11 @@ func chartScaleDomain(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     let isY = node.int(1) == 1
     if node.int(2) == 1 {
         let domain = node.intRange(3) ?? 0...1
+        return isY ? AnyView(base.chartYScale(domain: domain)) : AnyView(base.chartXScale(domain: domain))
+    }
+    if node.int(2) == 2 {
+        let seconds = node.doubleRange(3) ?? 0...0
+        let domain = Date(timeIntervalSinceReferenceDate: seconds.lowerBound)...Date(timeIntervalSinceReferenceDate: seconds.upperBound)
         return isY ? AnyView(base.chartYScale(domain: domain)) : AnyView(base.chartXScale(domain: domain))
     }
     let domain = node.doubleRange(3) ?? 0...1

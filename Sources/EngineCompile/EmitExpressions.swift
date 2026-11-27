@@ -465,7 +465,7 @@ extension FunctionEmitter {
             next = next.advanced(by: layout(of: argument))
         }
         if api == closedRangeViewAPI, let lower = arguments.first ?? nil {
-            emitRangeCheck(lower: base.raw, upper: base.raw + 1, isDouble: resolved(lower.type) == .double)
+            emitRangeCheck(lower: base.raw, upper: base.raw + 1, isDouble: resolved(lower.type) == .double || resolved(lower.type) == .date)
         }
         emitOp(.makeView, target, base.raw, base.ref)
         emitOp(.extended, module.viewLayout(api: api, arguments: kinds, position: viewPosition))

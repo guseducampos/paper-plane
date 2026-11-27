@@ -1628,7 +1628,7 @@
   {
     "file": "chart-date-value.swift",
     "code": "unsupportedType",
-    "line": 7,
+    "line": 10,
     "swiftcAccepts": true
   },
   {
@@ -9790,5 +9790,107 @@
     "code": "asyncContext",
     "line": 4,
     "swiftcAccepts": true
+  },
+  {
+    "file": "chart-date-as-a-series.swift",
+    "code": "unsupportedType",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-date-as-a-sector-angle.swift",
+    "code": "unsupportedType",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-optional-date-value.swift",
+    "code": "unsupportedType",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-date-unit-on-a-number.swift",
+    "code": "typeMismatch",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-date-unit-nanosecond.swift",
+    "code": "unsupportedMember",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-date-unit-with-a-calendar.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-date-unit-from-a-property.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-date-range-value.swift",
+    "code": "unsupportedType",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-date-beside-a-number-in-a-range.swift",
+    "code": "typeMismatch",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-float-value.swift",
+    "code": "unsupportedType",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-decimal-value.swift",
+    "code": "unknownName",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-plottable-enum-value.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-axis-marks-with-a-date-stride.swift",
+    "code": "unsupportedMember",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-axis-marks-with-a-month-stride-and-a-date-format.swift",
+    "code": "unsupportedMember",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-x-selection-of-a-date.swift",
+    "code": "unsupportedType",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-date-scale-domain-from-a-stored-range.swift",
+    "code": "unsupportedType",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-date-scale-domain-beside-a-number.swift",
+    "code": "unsupportedType",
+    "line": 11,
+    "swiftcAccepts": false
   }
 ]

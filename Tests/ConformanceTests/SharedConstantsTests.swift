@@ -23,3 +23,8 @@ import Testing
     #expect(scrollAnchorNames.count == scrollAnchors.count)
     #expect(scrollAnchorNames.map { named[$0] } == scrollAnchors.map { Optional($0) })
 }
+
+@Test func chartDateUnitsAreInTheOrderTheBridgeReadsThem() {
+    #expect(datePlottableAPI == datePlottableViewAPI)
+    #expect(chartDateUnits.map { "\($0)" } == chartDateUnitNames)
+}

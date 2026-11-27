@@ -128,7 +128,7 @@ public func writeAPITable(
         var output = ""
         let parameters = entry.parameters.map { parameter in
             let hasDefault = parameter.defaultText != nil
-            return "ViewAPIParameter(label: \(literal(parameter.label)), kind: \(kindCase(parameter.kind)), hasDefault: \(hasDefault), valueType: \(literal(parameter.valueType)), group: \(literal(parameter.group)))"
+            return "ViewAPIParameter(label: \(literal(parameter.label)), kind: \(kindCase(parameter.kind)), hasDefault: \(hasDefault), valueType: \(literal(parameter.valueType)), group: \(literal(parameter.group))\(parameter.acceptsDates ? ", acceptsDates: true" : ""))"
         }
         output += "ViewAPI(id: \(index), owner: \"\(entry.owner)\", name: \"\(entry.name)\", module: \"\(entry.module)\", "
         output += "isCallable: \(entry.isCallable), isText: \(entry.result == .text), isChartContent: \(entry.result == .chartContent), "
@@ -172,6 +172,7 @@ private func entriesTable(_ lines: [String]) -> String {
 
 
 private let plottableTypes = ["String", "Int", "Double"]
+private let datePlottableTypes = plottableTypes + ["Date"]
 
 private func argumentExpression(
     _ parameter: APIParameter,
@@ -498,18 +499,18 @@ private func expression(_ entry: APIEntry, plottables: [String: String] = [:], s
     return "\(receiver(entry)).\(entry.name)\(call(entry, firstIndex: 1, plottables: plottables, style: style))"
 }
 
-private func plottableGroups(_ entry: APIEntry) -> [(group: String, index: Int)] {
+private func plottableGroups(_ entry: APIEntry) -> [(group: String, index: Int, types: [String])] {
     var seen = Set<String>()
     let firstIndex = entry.isInitializer ? 0 : 1
     return entry.parameters.enumerated().compactMap { offset, parameter in
         guard parameter.kind == .plottable, let group = parameter.group, seen.insert(group).inserted else { return nil }
-        return (group, offset + firstIndex)
+        return (group, offset + firstIndex, parameter.acceptsDates ? datePlottableTypes : plottableTypes)
     }
 }
 
-private func combinations(_ count: Int) -> [[String]] {
-    guard count > 0 else { return [[]] }
-    return combinations(count - 1).flatMap { prefix in plottableTypes.map { prefix + [$0] } }
+private func combinations(_ choices: ArraySlice<[String]>) -> [[String]] {
+    guard let last = choices.last else { return [[]] }
+    return combinations(choices.dropLast()).flatMap { prefix in last.map { prefix + [$0] } }
 }
 
 private let unaryContentContainers: Set<String> = ["ScrollView"]
@@ -526,7 +527,7 @@ private func chartContentBody(_ entry: APIEntry) -> String {
     guard !groups.isEmpty else { return "AnyChartContent(\(expression(entry)))" }
     let subject = groups.map { "node.plottableKind(\($0.index))" }
     var output = "switch (\(subject.joined(separator: ", "))) {\n"
-    let all = combinations(groups.count)
+    let all = combinations(ArraySlice(groups.map(\.types)))
     for (offset, types) in all.enumerated() {
         let plottables = Dictionary(uniqueKeysWithValues: zip(groups.map(\.group), types))
         let pattern = types.map { ".\($0.lowercased())" }.joined(separator: ", ")

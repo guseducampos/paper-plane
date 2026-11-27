@@ -34,19 +34,32 @@ extension Resolver {
     }
 
     func chartScaleDomain(receiver base: Expr, call: FunctionCallExprSyntax, name: String, axis: Int, at: Int32) throws -> Expr {
-        let alternative = "write .\(name)(domain: lower...upper) with numbers, as in .\(name)(domain: 0...100)"
+        let alternative = "write .\(name)(domain: lower...upper) with numbers or dates, as in .\(name)(domain: 0...100)"
         guard let argument = call.arguments.first,
               let range = argument.expression.as(SequenceExprSyntax.self) ?? parenthesizedSequence(argument.expression),
               case .binary("...", _, _, _) = try fold(range) else {
             throw failure(.unsupportedMember, at: at, item: "\(name)(domain:) with a domain that is not written as lower...upper", alternative: alternative)
         }
-        let isInteger = probeRange(range, of: .int)
-        guard isInteger || probeRange(range, of: .double) else {
-            throw failure(.unsupportedType, at: position(of: range), item: "\(name) domain \(text(of: range)) that is not a range of Int or Double", alternative: alternative)
+        guard let bound = [ChartDomainBound.int, .double, .date].first(where: { probeRange(range, of: $0.type) }) else {
+            throw failure(.unsupportedType, at: position(of: range), item: "\(name) domain \(text(of: range)) that is not a range of Int, Double or Date", alternative: alternative)
         }
-        let domain = try closedRangeNode(range, of: isInteger ? .int : .double)
+        let domain = try closedRangeNode(range, of: bound.type)
         let integer = { (value: Int) in Expr(.integerLiteral(value, Double(value)), type: .int, position: at) }
-        return Expr(.view(api: chartScaleDomainAPI, arguments: [base, integer(axis), integer(isInteger ? 1 : 0), domain]), type: .view, position: at)
+        return Expr(.view(api: chartScaleDomainAPI, arguments: [base, integer(axis), integer(bound.rawValue), domain]), type: .view, position: at)
+    }
+}
+
+enum ChartDomainBound: Int {
+    case double
+    case int
+    case date
+
+    var type: TypeRef {
+        switch self {
+        case .double: .double
+        case .int: .int
+        case .date: .date
+        }
     }
 }
 

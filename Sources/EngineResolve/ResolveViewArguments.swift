@@ -28,10 +28,8 @@ extension Resolver {
             if callee.declName.baseName.text == "constant", callee.declName.argumentNames == nil {
                 return .constantBinding(syntax)
             }
-            if callee.declName.baseName.text == "value", callee.declName.argumentNames == nil, call.trailingClosure == nil,
-               call.arguments.count == 2, call.arguments.allSatisfy({ $0.label == nil }),
-               let label = call.arguments.first?.expression, let value = call.arguments.last?.expression {
-                return .plottable(label: label, value: value)
+            if callee.declName.baseName.text == "value", callee.declName.argumentNames == nil, let plottable = plottableShape(call) {
+                return plottable
             }
             if staticShapeName(syntax) != nil { return .shapeExpression(syntax) }
             return isValueExpressionShape(syntax) ? .valueExpression(syntax) : .unbridged
@@ -252,8 +250,8 @@ extension Resolver {
             return childrenList(try viewBuilderChildren(closure.statements), at: at)
         case .stringLiteralChoice(let syntax):
             return try stringLiteralChoiceArgument(syntax, kind: kind, at: at)
-        case .plottable(let label, let value):
-            return try plottableArgument(label: label, value: value, at: at)
+        case .plottable(let label, let value, let unit, let calendar):
+            return try plottableArgument(label: label, value: value, unit: unit, calendar: calendar, at: at)
         case .closedRange(let syntax):
             return try closedRangeNode(syntax, of: kind == .intRange ? .int : .double)
         case .axisTuple(let tuple) where kind == .axis:
@@ -569,7 +567,7 @@ enum ViewCallValue {
     case unboundedNumber
     case valueExpression(ExprSyntax)
     case shapeExpression(ExprSyntax)
-    case plottable(label: ExprSyntax, value: ExprSyntax)
+    case plottable(label: ExprSyntax, value: ExprSyntax, unit: ExprSyntax?, calendar: ExprSyntax?)
     case closedRange(SequenceExprSyntax)
     case constantBinding(ExprSyntax)
     case stringLiteralChoice(ExprSyntax)

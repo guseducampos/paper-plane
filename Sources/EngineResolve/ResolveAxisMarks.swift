@@ -56,7 +56,7 @@ extension Resolver {
               call.arguments.count == 1, let only = call.arguments.first, only.label?.text == "desiredCount",
               let literal = only.expression.as(IntegerLiteralExprSyntax.self), let count = Int(literal.literal.text.replacingOccurrences(of: "_", with: "")),
               (0...maximumAxisMarkCount).contains(count) else {
-            throw failure(.unsupportedMember, at: position(of: value), item: "AxisMarks values \(text(of: value))", alternative: "write .automatic or .automatic(desiredCount: 5) with a literal count from 0 to \(maximumAxisMarkCount)")
+            throw failure(.unsupportedMember, at: position(of: value), item: "AxisMarks values \(text(of: value))", alternative: "leave out values: for the automatic axis, which also spaces and labels dates, or write .automatic(desiredCount: 5) with a literal count from 0 to \(maximumAxisMarkCount)")
         }
         return count
     }

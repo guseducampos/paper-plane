@@ -957,7 +957,40 @@ private let extremeViewExpressions: [String] = (hasSystem27_1 ? extremeViewsSinc
     "LazyHGrid(rows: [GridItem(.adaptive(minimum: 1, maximum: 1e9), spacing: 0)]) { Text(\"a\") }.frame(width: 1e9, height: 1e9)",
     "ScrollView(.horizontal) { LazyVGrid(columns: [GridItem(.adaptive(minimum: 1))]) { ForEach(0..<100) { index in Text(\"\\(index)\") } } }",
     String(repeating: "ScrollViewReader { _ in ScrollView { ", count: 40) + "Text(\"deep\")" + String(repeating: " } }", count: 40),
-] + extremeChartScaleDomains
+] + extremeChartScaleDomains + extremeChartDates
+
+private let extremeDateBounds: [(String, String)] = [
+    ("Date(timeIntervalSinceReferenceDate: -1e12)", "Date(timeIntervalSinceReferenceDate: 1e12)"),
+    ("Date.distantPast", "Date.distantFuture"),
+    ("Date(timeIntervalSinceReferenceDate: 0)", "Date(timeIntervalSinceReferenceDate: 0)"),
+    ("Date(timeIntervalSinceReferenceDate: 1e12)", "Date(timeIntervalSinceReferenceDate: 1e12)"),
+]
+
+private func extremeDateChart(from lower: String, to upper: String, unit: String?) -> String {
+    let unitArgument = unit.map { ", unit: .\($0)" } ?? ""
+    let marks = [lower, upper].map { date in
+        let x = ".value(\"d\", \(date)\(unitArgument))"
+        return "BarMark(x: \(x), y: .value(\"v\", 1)); LineMark(x: \(x), y: .value(\"v\", 2)); PointMark(x: \(x), y: .value(\"v\", 3)); "
+            + "AreaMark(x: \(x), y: .value(\"v\", 4)); RuleMark(x: \(x)); RectangleMark(x: \(x), y: .value(\"v\", 5)); PointMark(x: .value(\"v\", 6), y: \(x))"
+    }
+    let span = "BarMark(xStart: .value(\"s\", \(lower)\(unitArgument)), xEnd: .value(\"e\", \(upper)\(unitArgument)), y: .value(\"t\", \"a\"))"
+    return "Chart { \(marks.joined(separator: "; ")); \(span) }.chartLegend(.hidden).frame(width: 300, height: 200)"
+}
+
+private let mismatchedDateCharts: [String] = [
+    "Chart { PointMark(x: .value(\"x\", 3), y: .value(\"y\", 2)) }.chartXScale(domain: Date.distantPast...Date.distantFuture)",
+    "Chart { PointMark(x: .value(\"x\", Date.distantPast), y: .value(\"y\", 2)) }.chartXScale(domain: -1_000_000_000...1_000_000_000)",
+    "Chart { BarMark(x: .value(\"x\", \"k\"), y: .value(\"y\", 2)) }.chartYScale(domain: Date.distantPast...Date.distantFuture)",
+    "Chart { PointMark(x: .value(\"x\", Date.distantFuture), y: .value(\"y\", 2)); PointMark(x: .value(\"x\", 1e9), y: .value(\"y\", 2)); BarMark(x: .value(\"x\", \"k\"), y: .value(\"y\", 2)) }.chartLegend(.hidden)",
+    "Chart { ForEach(0..<4_000, id: \\.self) { index in LineMark(x: .value(\"d\", Date(timeIntervalSinceReferenceDate: Double(index) * 3_600)), y: .value(\"v\", index % 17)) } }.chartLegend(.hidden)",
+]
+
+private let extremeChartDates: [String] = mismatchedDateCharts + extremeDateBounds.flatMap { lower, upper in
+    ([nil] + chartDateUnitNames).map { extremeDateChart(from: lower, to: upper, unit: $0) }
+        + ["chartXScale", "chartYScale"].map { modifier in
+            "Chart { PointMark(x: .value(\"x\", \(lower)), y: .value(\"y\", \(upper))) }.\(modifier)(domain: \(lower)...\(upper)).frame(width: 200, height: 100)"
+        }
+}
 
 private let extremeChartScaleDomains: [String] = [
     "-1_000_000_000...1_000_000_000", "0...0", "1_000_000_000...1_000_000_000", "0.0...1e-300", "-1e9...(-1e9)", "1e9...1e9",
@@ -1064,6 +1097,37 @@ func extremeViewArgumentsDoNotCrash(expression: String) throws {
     _ = snapshotPNG(of: InterpretedView(node: view))
     _ = snapshotPNG(of: InterpretedView(node: view), inFixedSize: CGSize(width: 400, height: 400))
     #expect(ContinuousClock.now - start < extremeDrawLimit, "drawing took too long, so this view may lay out in exponential time")
+}
+
+@MainActor
+@Test("A chart over more dates than the view limit allows stops with a typed failure")
+func aChartOverTenThousandDatesStopsAtTheViewLimit() throws {
+    let source = """
+    import Charts
+    import SwiftUI
+
+    struct ContentView: View {
+        var body: some View {
+            Chart {
+                ForEach(0..<10_000, id: \\.self) { index in
+                    LineMark(x: .value("Day", Date(timeIntervalSince1970: Double(index) * 3_600)), y: .value("Value", index % 17))
+                }
+            }
+        }
+    }
+    """
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("engine rejected the program")
+        return
+    }
+    let start = ContinuousClock.now
+    let result = evaluateRootView(compiled)
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected the view limit to stop the program, got \(result.outcome)")
+        return
+    }
+    #expect(trap.cause == .viewTreeTooLarge)
+    #expect(ContinuousClock.now - start < .seconds(2))
 }
 
 private func extremeReaderSource(_ expression: String) -> String {
@@ -1461,6 +1525,9 @@ private let extremePlottables: [ViewArgument] = [
     .double(-1e9), .double(1e9), .double(1e-300), .double(0), .int(1_000_000_000), .int(-1_000_000_000),
     .string(""), .string(String(repeating: "w", count: 2_000)),
 ]
+private let extremeDateSeconds: [Double] = [-1e12, 1e12, Date.distantPast.timeIntervalSinceReferenceDate, Date.distantFuture.timeIntervalSinceReferenceDate, 0]
+private let extremeDatePlottables: [ViewArgument] = extremeDateSeconds.map { datePlotted($0, unit: -1) }
+    + chartDateUnitNames.indices.map { datePlotted($0.isMultiple(of: 2) ? 1e12 : -1e12, unit: $0) }
 private let drawsPerChartNumber = 2
 private let chartOnlyValueTypes: Set<String> = ["MarkDimension"]
 private let animationValueTypes: Set<String> = ["Animation", "AnyTransition", "ContentTransition"]
@@ -1511,6 +1578,10 @@ private func plotted(_ value: ViewArgument) -> ViewArgument {
     .view(ViewNode(api: -6, arguments: [.int(0), .string("a"), value]))
 }
 
+private func datePlotted(_ seconds: Double, unit: Int) -> ViewArgument {
+    .view(ViewNode(api: datePlottableViewAPI, arguments: [.int(0), .string("a"), .double(seconds), .int(unit)]))
+}
+
 private func argument(for parameter: APIParameter, label: SweepLabels, style: SweepStyle) -> ViewArgument? {
     let isBuilder = parameter.kind == .viewBuilder || parameter.kind == .chartBuilder
     if parameter.defaultText != nil, !style.fillsDefaults, !isBuilder { return nil }
@@ -1550,6 +1621,7 @@ private func node(
     let parameters = entry.parameters.enumerated().map { offset, parameter -> ViewArgument? in
         if offset == target { return value }
         if let sweptGroup, parameter.group == sweptGroup, case .view(let swept)? = value {
+            if swept.api == datePlottableViewAPI { return datePlotted(0, unit: swept.int(3) ?? -1) }
             switch swept.arguments.last ?? nil {
             case .int?: return plotted(.int(1))
             case .string?: return plotted(.string("a"))
@@ -1721,7 +1793,7 @@ private func sweepDrawsEveryAPIWithExtremeNumbers() throws -> Bool {
                 let names = reader.values[parameter.valueType ?? ""] ?? []
                 values = sampledValues(names) + (reader.optionSetTypes.contains(parameter.valueType ?? "") ? optionSets(of: names) : [])
             case .styleValue: values = (reader.styleValues[parameter.valueType ?? ""] ?? []).indices.map { .int($0) }
-            case .plottable: values = extremePlottables.map(plotted)
+            case .plottable: values = extremePlottables.map(plotted) + (parameter.acceptsDates ? extremeDatePlottables : [])
             default: values = []
             }
             for value in values {
@@ -1770,6 +1842,7 @@ private func sweepDrawsEveryAPIWithExtremeNumbers() throws -> Bool {
             }
         }
     }
+    print("the sweep used \(maximumSweepDraws - remainingDraws) of \(maximumSweepDraws) draws")
     return everythingDrew
 }
 
@@ -2319,6 +2392,7 @@ private let paletteKeyPrograms = [
     "BarMark(x: .value(\"N\", \"a\"), y: .value(\"V\", 3)).foregroundStyle(by: .value(\"K\", 1))\nBarMark(x: .value(\"N\", \"b\"), y: .value(\"V\", 5)).foregroundStyle(by: .value(\"K\", 2))",
     "BarMark(x: .value(\"N\", \"a\"), y: .value(\"V\", 3)).foregroundStyle(by: .value(\"K\", 1.5))\nBarMark(x: .value(\"N\", \"b\"), y: .value(\"V\", 5)).foregroundStyle(by: .value(\"K\", 2.5))",
     (0..<5).map { "BarMark(x: .value(\"N\", \"\($0)\"), y: .value(\"V\", \($0 + 1))).foregroundStyle(by: .value(\"K\", \"s\($0)\"))" }.joined(separator: "\n"),
+    (0..<4).map { "BarMark(x: .value(\"D\", Date(timeIntervalSince1970: \($0 / 2) * 86_400), unit: .day), y: .value(\"V\", \($0 + 1))).foregroundStyle(by: .value(\"K\", \"s\($0 % 2)\"))" }.joined(separator: "\n"),
 ]
 
 @MainActor

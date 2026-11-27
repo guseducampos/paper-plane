@@ -37,6 +37,7 @@ struct ViewAPIParameter {
     let hasDefault: Bool
     let valueType: String?
     let group: String?
+    var acceptsDates = false
 }
 
 struct OrderedNumberParameters {
