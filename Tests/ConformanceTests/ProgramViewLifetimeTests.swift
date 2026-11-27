@@ -73,3 +73,43 @@ extension LiveWindowTests {
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 }
+
+private let slowAnimatedAction = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var a = 0
+    @State private var b = 0
+
+    var body: some View {
+        Button("a \\(a) b \\(b)") {
+            var spin = 0
+            for step in 0..<300_000 { spin = (spin + step) % 1_000 }
+            withAnimation(.linear(duration: 0.2)) { a += 1 }
+            b += spin == -1 ? 0 : 1
+        }
+        .onChange(of: a) { old, new in print("a changed", old, new) }
+    }
+}
+"""
+
+extension LiveWindowTests {
+    @MainActor
+    @Test("A click queued behind a batch of several groups keeps that batch's change callbacks")
+    func aQueuedClickKeepsTheChangeCallbacksOfEarlierGroups() async throws {
+        guard case .compiled(let compiled) = compileProgram(source: slowAnimatedAction) else {
+            Issue.record("the program was rejected")
+            return
+        }
+        let live = try #require(LiveProgram(compiled, animates: true))
+        let action = try #require(live.model.node.flatMap { EngineControls.actionID(at: 0, in: $0) })
+        live.model.perform(action)
+        live.model.perform(action)
+        #expect(await live.waitUntilIdle(limit: .seconds(30)))
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(await live.waitUntilIdle(limit: .seconds(30)))
+        #expect(live.session.failure == nil, "\(String(describing: live.session.failure))")
+        #expect(live.session.takeOutput() == "a changed 0 1\na changed 1 2\n")
+        #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+}

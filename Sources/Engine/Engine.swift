@@ -464,6 +464,7 @@ public final class ProgramSession {
         if !events.contains(where: \.isUnattended) {
             machine.releaseRemovedActions()
         }
+        machine.startIntermediateActionBatch()
         machine.beginWriteTracking()
         defer { machine.releaseWriteLog() }
         var previousEventCanAnimateAWrite = false
@@ -474,7 +475,12 @@ public final class ProgramSession {
             previousEventCanAnimateAWrite = !event.isHostWrite
             switch event {
             case .action(let index), .unattendedAction(let index):
-                guard machine.beginAction(index, allowingSteps: eventSteps, afterRemoval: event != .action(index)) else { continue }
+                guard machine.beginAction(index, allowingSteps: eventSteps, afterRemoval: event != .action(index)) else {
+                    if machine.isExpiredChangeCallback(index) {
+                        return stop(RuntimeTrap(reason: TrapReason.changeCallbackExpired.message, line: 0, cause: .changeCallbackExpired))
+                    }
+                    continue
+                }
                 changed = true
                 if let trap = await runCode(slice) {
                     return stop(trap)
@@ -939,6 +945,7 @@ public final class ProgramSession {
     public func perform(action index: Int) -> ViewOutcome {
         guard case .rendered = outcome, !isHandling, !isClosed, machine.beginAction(index, allowingSteps: eventSteps) else { return outcome }
         intermediateSteps = []
+        machine.startIntermediateActionBatch()
         machine.beginWriteTracking()
         defer { machine.releaseWriteLog() }
         if let trap = trapOf(runToEnd()) {
@@ -982,6 +989,7 @@ public final class ProgramSession {
     public func write(binding index: Int, _ value: ViewArgument) -> ViewOutcome {
         guard case .rendered = outcome, !isHandling, !isClosed else { return outcome }
         intermediateSteps = []
+        machine.startIntermediateActionBatch()
         machine.beginWriteTracking()
         defer { machine.releaseWriteLog() }
         switch machine.writeBinding(index, value) {

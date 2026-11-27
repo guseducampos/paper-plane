@@ -94,7 +94,7 @@ public final class Machine {
     private var actions: [RecordedAction] = []
     private var pendingActions: [RecordedAction] = []
     private var removedActions: [RecordedAction] = []
-    private var intermediateActions: [RecordedAction] = []
+    var intermediate = IntermediateActions()
     private var isReadingIntermediateTree = false
     private var readsChangeCallback = false
     var writeTracking = WriteTracking()
@@ -219,6 +219,7 @@ public final class Machine {
     public func releaseAllValues() {
         releaseActions()
         releaseRemovedActions()
+        releaseAllIntermediateActions()
         releaseTasks()
         for reference in viewStates.values {
             heap.release(reference)
@@ -303,6 +304,9 @@ public final class Machine {
         releaseActions()
         sweepViewState()
         actions = pendingActions
+        if hasIntermediateActionsOfThisBatch {
+            dropIntermediateActionsTheTreeKeeps(Set(actions.map(\.identity)))
+        }
         swap(&identities, &visitedIdentities)
         visitedIdentities.removeAll(keepingCapacity: true)
         bindings = pendingBindings
@@ -377,16 +381,15 @@ public final class Machine {
     }
 
     public func releaseRemovedActions() {
-        for action in removedActions + intermediateActions {
+        for action in removedActions {
             heap.release(action.closure)
         }
         removedActions = []
-        intermediateActions = []
     }
 
     @inline(never)
     private func keepIntermediateTables() {
-        intermediateActions += pendingActions
+        keepIntermediateActions(pendingActions)
         for binding in pendingBindings.values {
             heap.release(binding.root)
         }
@@ -860,8 +863,9 @@ public final class Machine {
         identityCount -= count
     }
 
-    private func unusedIdentity() -> Int {
+    private func changeCallbackIdentity() -> Int {
         defer { nextIdentity += 1 }
+        noteChangeCallbackID(nextIdentity)
         return nextIdentity
     }
 
@@ -878,11 +882,11 @@ public final class Machine {
     }
 
     private func removedAction(_ index: Int) -> RecordedAction? {
-        intermediateActions.last(where: { $0.identity == index }) ?? removedActions.last(where: { $0.identity == index })
+        intermediateAction(index) ?? removedActions.last(where: { $0.identity == index })
     }
 
     private func actionID(_ closure: Ref) -> Int {
-        let identity = readsChangeCallback ? unusedIdentity() : currentIdentity()
+        let identity = readsChangeCallback ? changeCallbackIdentity() : currentIdentity()
         retain(closure)
         pendingActions.append(RecordedAction(identity: identity, closure: closure))
         return identity
