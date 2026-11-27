@@ -9892,5 +9892,23 @@
     "code": "unsupportedType",
     "line": 11,
     "swiftcAccepts": false
+  },
+  {
+    "file": "chart-date-unit-from-a-program-calendar.swift",
+    "code": "unsupportedSyntax",
+    "line": 12,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-value-of-a-program-date-type.swift",
+    "code": "unsupportedType",
+    "line": 12,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-date-scale-domain-from-a-function.swift",
+    "code": "unsupportedMember",
+    "line": 12,
+    "swiftcAccepts": true
   }
 ]

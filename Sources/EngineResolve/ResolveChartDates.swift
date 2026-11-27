@@ -25,7 +25,7 @@ extension Resolver {
 
     func chartDateUnitIndex(_ syntax: ExprSyntax) throws -> Int {
         guard let member = syntax.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
-              member.base.map({ text(of: $0) == "Calendar.Component" && lookup("Calendar") == nil && structNamed("Calendar") == nil }) ?? true else {
+              member.base.map({ text(of: $0) == "Calendar.Component" && isFoundationDateName("Calendar") }) ?? true else {
             throw failure(.unsupportedSyntax, at: position(of: syntax), item: "chart date unit \(text(of: syntax))", alternative: chartDateUnitAlternative)
         }
         let name = member.declName.baseName.text

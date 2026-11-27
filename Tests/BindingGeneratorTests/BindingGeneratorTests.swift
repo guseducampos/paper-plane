@@ -1080,3 +1080,16 @@ extension ChartContent where Self : VectorizedChartContent {
     #expect(bridge.contains(".named((node.string(1) ?? \"\"), bundle: programResourceBundle)"))
     #expect(bridge.contains(".titled(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(\"\")))"))
 }
+
+@Test func onlyMarkInitializersTakeDates() throws {
+    for platform in [InterfacePlatform.macOS, .iOS] {
+        var reader = InterfaceReader(platform: platform)
+        reader.read(try interfaces(platform), modules: bindingFrameworks)
+        let takingDates = reader.entries.filter { $0.parameters.contains(where: \.acceptsDates) }
+        let initializers = takingDates.filter { $0.isInitializer }
+        #expect(initializers.count == takingDates.count)
+        #expect(Set(takingDates.map(\.owner)) == ["AreaMark", "BarMark", "LineMark", "PointMark", "RectangleMark", "RuleMark"])
+        let labels = Set(takingDates.flatMap { $0.parameters.filter(\.acceptsDates).compactMap(\.label) })
+        #expect(labels == ["x", "y", "xStart", "xEnd", "yStart", "yEnd"])
+    }
+}

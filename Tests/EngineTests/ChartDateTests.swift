@@ -48,7 +48,8 @@ func aDateDomainBeforeTheReferenceDateDoesNotTrap() {
 ])
 func aPlottedDateBeyondTheLimitTraps(date: String) {
     #expect(trapCause(chartSource(plotting: date)) == .invalidViewArgument)
-    #expect(trapCause(chartSource(plotting: "start", domain: ".chartXScale(domain: start...\(date))")) != nil)
+    let domainTrap = trapCause(chartSource(plotting: "start", domain: ".chartXScale(domain: \(date)...\(date))"))
+    #expect(domainTrap == (date.contains("nan") ? .invalidRange : .invalidViewArgument))
 }
 
 @Test("Plotted dates at the ends of the date limit draw", arguments: [

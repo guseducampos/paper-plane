@@ -985,7 +985,20 @@ private let mismatchedDateCharts: [String] = [
     "Chart { ForEach(0..<4_000, id: \\.self) { index in LineMark(x: .value(\"d\", Date(timeIntervalSinceReferenceDate: Double(index) * 3_600)), y: .value(\"v\", index % 17)) } }.chartLegend(.hidden)",
 ]
 
-private let extremeChartDates: [String] = mismatchedDateCharts + extremeDateBounds.flatMap { lower, upper in
+private let chartFarPast = "Date(timeIntervalSinceReferenceDate: -1e12)"
+private let chartFarFuture = "Date(timeIntervalSinceReferenceDate: 1e12)"
+private let nearDate = "Date(timeIntervalSince1970: 1_700_000_000)"
+
+private let binnedDatesAgainstExtremeDomains: [String] = chartDateUnitNames.flatMap { unit in
+    [
+        "Chart { BarMark(x: .value(\"t\", \(nearDate), unit: .\(unit)), y: .value(\"v\", 1)); LineMark(x: .value(\"t\", \(nearDate), unit: .\(unit)), y: .value(\"v\", 2)) }.chartXScale(domain: \(chartFarPast)...\(chartFarFuture))",
+        "Chart { BarMark(x: .value(\"v\", 1), y: .value(\"t\", \(nearDate), unit: .\(unit))) }.chartYScale(domain: \(chartFarPast)...\(chartFarFuture))",
+        "Chart { BarMark(x: .value(\"t\", \(chartFarPast), unit: .\(unit)), y: .value(\"v\", 1)); BarMark(x: .value(\"t\", \(chartFarFuture), unit: .\(unit)), y: .value(\"v\", 2)) }.chartXScale(domain: \(nearDate)...\(nearDate).addingTimeInterval(1))",
+        "Chart { BarMark(xStart: .value(\"s\", \(chartFarPast), unit: .\(unit)), xEnd: .value(\"e\", \(chartFarFuture), unit: .\(unit)), y: .value(\"v\", \"a\")) }.chartXScale(domain: \(nearDate)...\(nearDate).addingTimeInterval(60))",
+    ]
+}
+
+private let extremeChartDates: [String] = mismatchedDateCharts + binnedDatesAgainstExtremeDomains + extremeDateBounds.flatMap { lower, upper in
     ([nil] + chartDateUnitNames).map { extremeDateChart(from: lower, to: upper, unit: $0) }
         + ["chartXScale", "chartYScale"].map { modifier in
             "Chart { PointMark(x: .value(\"x\", \(lower)), y: .value(\"y\", \(upper))) }.\(modifier)(domain: \(lower)...\(upper)).frame(width: 200, height: 100)"
