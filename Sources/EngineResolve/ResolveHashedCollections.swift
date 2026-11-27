@@ -8,11 +8,11 @@ let hashableKeyTypes = "an Int, a Double, a String, a Character, a Bool, a UUID,
 
 extension Resolver {
     func isSetName(_ name: String) -> Bool {
-        name == setTypeName && nominalType(named: name) == nil
+        name == setTypeName && isUnshadowedTypeName(name)
     }
 
     func isDictionaryName(_ name: String) -> Bool {
-        name == dictionaryTypeName && nominalType(named: name) == nil
+        name == dictionaryTypeName && isUnshadowedTypeName(name)
     }
 
     func setType(of element: TypeRef) -> TypeRef {

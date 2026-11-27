@@ -136,7 +136,7 @@ extension Resolver {
     }
 
     func isTaskName(_ name: String) -> Bool {
-        name == taskHandleName && (structs[taskHandleName] == nil || structs[taskHandleName] === taskHandleDeclaration) && enums[taskHandleName] == nil
+        name == taskHandleName && isUnshadowedTypeName(name)
     }
 
     func taskHandleType(_ node: IdentifierTypeSyntax) throws -> TypeRef? {

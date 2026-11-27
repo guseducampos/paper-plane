@@ -10,6 +10,7 @@ extension Resolver {
         }
         var declaredTypes: Set<String> = []
         collectTypeNames(declarations, into: &declaredTypes)
+        rejectDeclarationsNamedLikeLibraryTypes(tree)
         declaredTypeNames = declaredTypes
         collectProgramProtocols(declarations, declaredTypes: declaredTypes)
         collectExtensionConformances(declarations)

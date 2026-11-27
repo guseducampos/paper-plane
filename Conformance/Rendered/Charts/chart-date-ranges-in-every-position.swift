@@ -12,14 +12,20 @@ struct ContentView: View {
             }
             .frame(height: 110)
             Chart {
-                RuleMark(xStart: .value("Start", first), xEnd: .value("End", first.addingTimeInterval(86_400 * 2)), y: .value("Value", 2))
-                RectangleMark(xStart: .value("Start", first.addingTimeInterval(86_400)), xEnd: .value("End", first.addingTimeInterval(86_400 * 3)), y: .value("Row", "x"))
+                RuleMark(xStart: .value("Start", first), xEnd: .value("End", first.addingTimeInterval(86_400 * 2)), y: .value("Row", "rule"))
+                RectangleMark(xStart: .value("Start", first.addingTimeInterval(86_400)), xEnd: .value("End", first.addingTimeInterval(86_400 * 3)), y: .value("Row", "box"))
                     .foregroundStyle(.orange)
             }
             .frame(height: 110)
             Chart {
-                AreaMark(xStart: .value("Start", first), xEnd: .value("End", first.addingTimeInterval(86_400 * 4)), y: .value("Band", "p"))
+                ForEach(0..<4, id: \.self) { index in
+                    AreaMark(
+                        xStart: .value("Start", first.addingTimeInterval(Double(index) * 21_600)),
+                        xEnd: .value("End", first.addingTimeInterval(Double(index) * 21_600 + 86_400)),
+                        y: .value("Band", Double(index))
+                    )
                     .opacity(0.4)
+                }
             }
             .frame(height: 80)
             Chart {

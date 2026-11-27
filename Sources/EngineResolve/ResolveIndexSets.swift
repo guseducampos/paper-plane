@@ -16,7 +16,7 @@ extension Resolver {
     }
 
     func isIndexSetName(_ name: String) -> Bool {
-        importsSwiftUI && name == indexSetTypeName && nominalType(named: name) == nil
+        name == indexSetTypeName && isUnshadowedLibraryName(name)
     }
 
     func indexSetInitializer(_ callArguments: CallArguments, at: Int32) throws -> Expr {

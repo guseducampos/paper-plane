@@ -16,7 +16,7 @@ extension Resolver {
     func computedBindingSyntax(_ syntax: ExprSyntax) -> FunctionCallExprSyntax? {
         guard importsSwiftUI, let call = syntax.as(FunctionCallExprSyntax.self),
               let callee = call.calledExpression.as(DeclReferenceExprSyntax.self), callee.baseName.text == "Binding",
-              nominalType(named: "Binding") == nil, lookup("Binding") == nil,
+              isUnshadowedTypeName("Binding"),
               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
               call.arguments.map({ $0.label?.text }) == ["get", "set"] else {
             return nil

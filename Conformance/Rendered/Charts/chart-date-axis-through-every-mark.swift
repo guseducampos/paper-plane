@@ -39,7 +39,11 @@ struct ContentView: View {
                 BarMark(xStart: .value("Start", start.addingTimeInterval(5_400)), xEnd: .value("End", start.addingTimeInterval(14_400)), y: .value("Task", "Build"))
                 RuleMark(x: .value("Now", start.addingTimeInterval(6_000)))
                     .foregroundStyle(.orange)
-                AreaMark(x: .value("Time", start), yStart: .value("Low", 0), yEnd: .value("High", 1))
+            }
+            .frame(height: 90)
+            Chart(readings) { reading in
+                AreaMark(x: .value("Time", reading.time), yStart: .value("Low", reading.value - 1), yEnd: .value("High", reading.value + 1))
+                    .opacity(0.4)
             }
             .frame(height: 90)
             Chart(readings) { reading in

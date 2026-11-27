@@ -1009,8 +1009,8 @@
   },
   {
     "file": "value-base-shadowed-by-a-function.swift",
-    "code": "unsupportedMember",
-    "line": 7,
+    "code": "unsupportedSyntax",
+    "line": 3,
     "swiftcAccepts": true
   },
   {
@@ -10108,5 +10108,41 @@
     "code": "unsupportedType",
     "line": 14,
     "swiftcAccepts": true
+  },
+  {
+    "file": "top-level-function-named-like-a-library-type.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "generic-struct-parameter-named-like-a-library-type.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-function-parameter-named-like-a-library-type.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-view-method-parameter-named-calendar-in-a-chart.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-label-parameter-used-as-a-label-view.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-data-parameter-used-as-foundation-data.swift",
+    "code": "unknownName",
+    "line": 7,
+    "swiftcAccepts": false
   }
 ]

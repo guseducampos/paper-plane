@@ -20,7 +20,7 @@ struct ContentView: View {
             }
             .frame(height: 100)
             Chart {
-                RuleMark(x: .value("Step", 1), yStart: .value("Start", at(0)), yEnd: .value("End", at(5)))
+                RuleMark(x: .value("Row", "rule"), yStart: .value("Start", at(0)), yEnd: .value("End", at(5)))
                 RectangleMark(x: .value("Row", "a"), yStart: .value("Start", at(1)), yEnd: .value("End", at(4)), width: .fixed(20))
                     .foregroundStyle(.orange)
             }

@@ -122,16 +122,7 @@ extension Resolver {
     }
 
     private func isReservedProtocolName(_ name: String) -> Bool {
-        if libraryProtocolNames.contains(name) || ["Any", "AnyObject", "Int", "Double", "String", "Bool", "Array", "Optional", "Dictionary", "Set", "Character", "Error", "Never", "Void"].contains(name) {
-            return true
-        }
-        if isFoundationDateName(name) || isGeometryName(name) || isFoundationJSONName(name) || isFoundationNetworkName(name)
-            || isPathName(name) || isIndexSetName(name) || isSetName(name) || isDictionaryName(name) || knownUnsupportedTypes.contains(name)
-            || name == uuidTypeName || name == "Substring" || name == "Float" || name == "CGFloat" || name == "Task" || name == "Binding" {
-            return true
-        }
-        guard importsSwiftUI else { return false }
-        return swiftUIProtocolNames.contains(name) || swiftUIViewNames.contains(name) || firstClassValueTypes.contains(name) || ["UUID", "Date", "URL", "Data", "Color", "Font", "Content", "Configuration"].contains(name)
+        isKnownLibraryTypeName(name) || (importsSwiftUI && ["Content", "Configuration"].contains(name))
     }
 
     func programProtocol(of type: TypeRef) -> ProgramProtocol? {

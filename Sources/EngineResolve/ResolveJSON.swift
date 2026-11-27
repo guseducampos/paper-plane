@@ -234,7 +234,7 @@ extension Resolver {
     }
 
     func isFoundationJSONName(_ name: String) -> Bool {
-        ["Data", "JSONDecoder", "DecodingError", "JSONEncoder", "EncodingError"].contains(name) && isUnshadowedLibraryName(name)
+        foundationJSONTypeNames.contains(name) && isUnshadowedLibraryName(name)
     }
 
     func foundationJSONType(named name: String) -> TypeRef? {

@@ -82,10 +82,6 @@ extension Resolver {
         nominalType(named: name) != nil
     }
 
-    func isUnshadowedLibraryName(_ name: String) -> Bool {
-        importsSwiftUI && nominalType(named: name) == nil && lookup(name) == nil
-    }
-
     func memberScopeParent(of owner: TypeRef?) -> Scope {
         let outers = outerTypeChain(from: owner).dropFirst()
         var parent = mainScope

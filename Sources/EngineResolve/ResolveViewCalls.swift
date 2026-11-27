@@ -91,7 +91,7 @@ extension Resolver {
             try rejectGlobalShadowedByViewMember(name, at: at)
             return (try childView(structure, call, at: at), childViewTypePrefix + name)
         }
-        if lookup(name) != nil || globalFunctions[name] != nil || structNamed(name) != nil || enumNamed(name) != nil {
+        if isShadowedByProgram(name) || globalFunctions[name] != nil {
             throw failure(.unsupportedSyntax, at: at, item: "\(name) used as a view", alternative: "use a SwiftUI view")
         }
         if name == "ForEach" {

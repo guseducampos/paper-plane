@@ -199,10 +199,6 @@ extension Resolver {
         isUnshadowedTypeName(name.split(separator: ".").first.map(String.init) ?? name)
     }
 
-    func isUnshadowedTypeName(_ name: String) -> Bool {
-        lookup(name) == nil && structNamed(name) == nil && enumNamed(name) == nil && globalFunctions[name] == nil
-    }
-
     func isValueExpressionShape(_ syntax: ExprSyntax) -> Bool {
         guard let call = syntax.as(FunctionCallExprSyntax.self), call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
             return false
