@@ -314,6 +314,13 @@ final class Resolver {
     var shapeStructs: [ObjectIdentifier: Int32] = [:]
     var foundationJSON: FoundationJSONTypes?
     var foundationNetwork: FoundationNetworkTypes?
+    var foundationJSONEncoding: FoundationJSONEncodingTypes?
+    var usesJSONEncodeTape = false
+    var encodeFunctions: [ObjectIdentifier: FunctionDecl] = [:]
+    var encodablePlans: [ObjectIdentifier: EncodablePlan] = [:]
+    var encodableStructDeclarations: [(StructDecl, Int32)] = []
+    var encodableEnumDeclarations: [(EnumDecl, Int32)] = []
+    var codingKeyEnumDeclarations: [(EnumDecl, Int32)] = []
     var usesNetwork = false
     var literalURLs: [LiteralURL] = []
     var usesJSONTape = false
@@ -410,6 +417,7 @@ final class Resolver {
         let taskInvoker = makeTaskInvoker()
         finishTasks()
         finishJSON()
+        finishJSONEncoding()
         finishErrors()
         finishSelection()
         finishPresentations(rootView: rootView)
@@ -854,7 +862,7 @@ final class Resolver {
 
     private func holdsFoundationError(_ type: TypeRef) -> Bool {
         guard case .enumeration(let declaration) = solver.shallow(type) else { return false }
-        return declaration.cases.contains { $0.payload.contains { isURLError($0.type) || isDecodingError($0.type) } }
+        return declaration.cases.contains { $0.payload.contains { isURLError($0.type) || isFoundationJSONError($0.type) } }
     }
 
     private func isDescribable(_ type: TypeRef) -> Bool {

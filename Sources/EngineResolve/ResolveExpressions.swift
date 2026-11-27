@@ -514,6 +514,9 @@ extension Resolver {
         if isJSONDecoder(base.type) {
             return try decoderMember(name, base: base, at: at)
         }
+        if isJSONEncoder(base.type) {
+            return try encoderMember(name, base: base, at: at)
+        }
         if let member = try geometryMember(name, base: base, at: at) {
             return member
         }

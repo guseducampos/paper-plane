@@ -176,6 +176,7 @@ public let strokeStyleDashArgument = 4
 public let maximumDashCount = 256
 public let maximumPathNumbers = 80_000
 public let maximumDrawnPathNumbers = 320_000
+public let maximumEncodedNesting = 1024
 public let customButtonStyleViewAPI = -55
 
 public struct ViewLayout: Sendable, Hashable {

@@ -138,6 +138,8 @@ extension Resolver {
 
     private func impurity(of expression: Expr, visited: inout Set<ObjectIdentifier>) -> (item: String, position: Int32)? {
         switch expression.kind {
+        case .variable(let variable) where isJSONTape(variable):
+            return ("JSONDecoder or JSONEncoder", expression.position)
         case .variable(let variable) where (variable.isGlobal || variable.isFileScope) && variable.isMutable && !lazyStaticCells.contains(ObjectIdentifier(variable)):
             return ("the global variable \(variable.name)", expression.position)
         case .builtin(.print, _):

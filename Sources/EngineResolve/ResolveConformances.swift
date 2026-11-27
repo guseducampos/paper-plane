@@ -14,6 +14,7 @@ struct DeclaredConformances {
     var error = false
     var localizedError = false
     var decodable = false
+    var encodable = false
     var codingKey = false
     var style: CustomStyleKind?
     var viewModifier = false
@@ -35,6 +36,10 @@ struct DeclaredConformances {
 
     var decodablePosition: Int32? {
         position(of: "Decodable") ?? position(of: "Codable") ?? position(of: "CodingKey")
+    }
+
+    var encodablePosition: Int32? {
+        position(of: "Encodable") ?? position(of: "Codable")
     }
 
     var equatablePosition: Int32? {
@@ -132,8 +137,11 @@ extension Resolver {
             case "LocalizedError" where importsSwiftUI:
                 found.error = true
                 found.localizedError = true
-            case "Decodable", "Codable": found.decodable = true
-            case "Encodable": break
+            case "Decodable": found.decodable = true
+            case "Encodable": found.encodable = true
+            case "Codable":
+                found.decodable = true
+                found.encodable = true
             case "CodingKey" where isEnum: found.codingKey = true
             case "LabelStyle" where importsSwiftUI && !isEnum && found.style == nil: found.style = .label
             case "ButtonStyle" where importsSwiftUI && !isEnum && found.style == nil: found.style = .button
@@ -216,8 +224,13 @@ extension Resolver {
         }
         enumDeclarations[identifier] = EnumDeclaration(position: position, access: topLevelAccessRank(modifiers))
         registerErrorConformance(conformances, of: .enumeration(enumeration))
-        if conformances.decodable || conformances.codingKey {
+        if conformances.decodable {
             registerDecodableEnum(enumeration, at: conformances.decodablePosition ?? position)
+        } else if conformances.codingKey {
+            registerCodingKeyEnum(enumeration, at: conformances.decodablePosition ?? position)
+        }
+        if conformances.encodable {
+            registerEncodableEnum(enumeration, at: conformances.encodablePosition ?? position)
         }
         if conformances.codingKey {
             codingKeyEnums.insert(identifier)
@@ -249,6 +262,9 @@ extension Resolver {
         registerErrorConformance(conformances, of: .structure(structure))
         if conformances.decodable {
             registerDecodableStruct(structure, at: conformances.decodablePosition ?? position)
+        }
+        if conformances.encodable {
+            registerEncodableStruct(structure, at: conformances.encodablePosition ?? position)
         }
         if conformances.equatable || conformances.hashable || conformances.comparable {
             equatableDeclarations[ObjectIdentifier(structure)] = EquatableDeclaration(position: conformances.equatablePosition ?? position, requiresHashable: conformances.hashable)

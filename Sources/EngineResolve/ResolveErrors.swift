@@ -61,7 +61,7 @@ extension Resolver {
     }
 
     var errorDescriptionAlternative: String {
-        "Foundation describes URLError and DecodingError in its own words, which the engine cannot match; show your own message, as in catch { message = \"Failed to load\" }, or print the program's own error types"
+        "Foundation describes URLError, DecodingError and EncodingError in its own words, which the engine cannot match; show your own message, as in catch { message = \"Failed to load\" }, or print the program's own error types"
     }
 
     func isAnyError(_ type: TypeRef) -> Bool {
@@ -479,6 +479,9 @@ extension Resolver {
         if isDecodingError(value.type) {
             return decodingErrorDescription(value, at: at)
         }
+        if isEncodingError(value.type) {
+            return encodingErrorDescription(value, at: at)
+        }
         if isURLError(value.type) {
             return Expr(.field(value, 1), type: .string, position: at)
         }
@@ -496,7 +499,7 @@ extension Resolver {
     private func checkLocalizedDescription(_ use: LocalizedDescriptionUse) {
         for type in use.types {
             if case .structure(let structure) = type, structure === cancellationErrorDeclaration { continue }
-            if isDecodingError(type) || isURLError(type) { continue }
+            if isFoundationJSONError(type) || isURLError(type) { continue }
             guard let getter = errorDescriptionGetter(of: type) else {
                 report(
                     .unsupportedMember,

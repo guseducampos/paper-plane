@@ -36,7 +36,7 @@ extension Resolver {
         checkIdentifiableConformances()
         checkEnumConformances()
         checkEquatableConformances()
-        checkDecodableConformances()
+        checkCodableConformances()
         checkGenericSendableArguments()
         checkFocusStateTypes()
     }
@@ -69,7 +69,7 @@ extension Resolver {
         var declared: TypeRef?
         let extensions = checksGenerics && registeredName == simpleName ? takeExtensionConformances(of: qualifiedTypeName(simpleName, in: outer)) : []
         if let node = declaration.as(StructDeclSyntax.self) {
-            let conformances = declaredConformances(node.inheritanceClause, extensions: extensions, declaredTypes: declaredTypes, isEnum: false)
+            var conformances = declaredConformances(node.inheritanceClause, extensions: extensions, declaredTypes: declaredTypes, isEnum: false)
             let conformsToView = conformances.view
             let conformsToIdentifiable = conformances.identifiable
             rejectUnsupportedModifiers(node.modifiers, allowing: [])
@@ -83,6 +83,10 @@ extension Resolver {
             rejectDuplicateType(registeredName, in: outer, at: position(of: node))
             if conformances.comparable, !checksGenerics || node.genericParameterClause != nil {
                 report(.unsupportedSyntax, at: position(of: node), item: "Comparable on a generic type", alternative: "declare a Comparable struct for each type it holds, or sort with sorted(by:) and a closure")
+            }
+            if conformances.encodable, !checksGenerics || node.genericParameterClause != nil {
+                report(.unsupportedSyntax, at: conformances.encodablePosition ?? position(of: node), item: "Encodable or Codable on a generic type", alternative: "declare Decodable on the generic type, or declare an Encodable struct for each type it holds")
+                conformances.encodable = false
             }
             let structure = StructDecl(name: qualifiedTypeName(simpleName, in: outer))
             if let erasedParameters {

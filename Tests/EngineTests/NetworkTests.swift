@@ -272,6 +272,58 @@ func headersTheHostOwnsAreRefused(_ header: String) {
     #expect(result.networkRefusals.map(\.reason) == [.bodyTooLarge(1_000_001), .methodNotAllowed("CONNECT")])
 }
 
+@Test func anEncodedBodyReachesTheTransportByteForByte() {
+    let transport = StubTransport { request, _ in json("{\"id\": 7, \"title\": \"Saved\"}", url: request.url.absoluteString) }
+    let result = run("""
+    struct NewPost: Encodable {
+        let title: String
+        let tags: [String]
+        let draft: Bool
+        let rating: Double?
+        let path: String
+    }
+
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
+    encoder.keyEncodingStrategy = .convertToSnakeCase
+    var request = URLRequest(url: URL(string: "https://api.example.com/posts")!)
+    request.httpMethod = "POST"
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.httpBody = try encoder.encode(NewPost(title: "Hello \\"world\\"", tags: ["a", "é"], draft: true, rating: nil, path: "a/b"))
+    let (data, _) = try await URLSession.shared.data(for: request)
+    let saved = try JSONDecoder().decode(Post.self, from: data)
+    print(saved.id, saved.title)
+    """, transport: transport)
+    #expect(result.output == "7 Saved\n", "\(result.outcome)")
+    struct NewPost: Encodable {
+        let title: String
+        let tags: [String]
+        let draft: Bool
+        let rating: Double?
+        let path: String
+    }
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
+    encoder.keyEncodingStrategy = .convertToSnakeCase
+    let expected = try? encoder.encode(NewPost(title: "Hello \"world\"", tags: ["a", "é"], draft: true, rating: nil, path: "a/b"))
+    #expect(transport.seen.first?.body == expected)
+    #expect(transport.seen.first?.headers["Content-Type"] == "application/json")
+}
+
+@Test func anEncodedBodyOverTheLimitIsRefused() {
+    let transport = StubTransport { _, _ in json("[]") }
+    let result = run("""
+    var request = URLRequest(url: URL(string: "https://api.example.com/posts")!)
+    request.httpMethod = "PUT"
+    request.httpBody = try JSONEncoder().encode([String(repeating: "a", count: 999_998)])
+    print(request.httpBody?.count ?? 0)
+    print((try? await URLSession.shared.data(for: request)) == nil)
+    """, transport: transport)
+    #expect(result.output == "1000002\ntrue\n", "\(result.outcome)")
+    #expect(transport.seen.isEmpty)
+    #expect(result.networkRefusals.map(\.reason) == [.bodyTooLarge(1_000_002)])
+}
+
 @Test func aRedirectToAHostThatIsNotAllowedFailsTheRequest() {
     let transport = StubTransport { request, allowsRedirect in
         let target = URL(string: "https://evil.net/steal") ?? request.url

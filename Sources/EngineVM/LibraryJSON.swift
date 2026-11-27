@@ -380,6 +380,8 @@ extension Machine {
             registers.resultRaw[0] = id
         case .jsonDecodeFinish:
             return finishDecode(registers.raw[0], registers)
+        case .jsonEncode:
+            return performJSONEncoding(registers)
         default:
             return nil
         }

@@ -253,6 +253,9 @@ extension Resolver {
         if context.links.isEmpty, let write = try decoderStrategyWrite(place, operatorName: operatorName, value: value, at: at) {
             return write
         }
+        if context.links.isEmpty, let write = try encoderStrategyWrite(place, operatorName: operatorName, value: value, at: at) {
+            return write
+        }
         try checkComponentsSchemeWrite(place, operatorName: operatorName, value: value, at: at)
         if let write = try setterAssignment(operatorName, place: place, value: value, hasOptionalLinks: !context.links.isEmpty, at: at) {
             return write

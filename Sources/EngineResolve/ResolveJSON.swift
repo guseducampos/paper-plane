@@ -71,6 +71,11 @@ struct DecodableEnumPlan {
     let rawValues: [RawValue]
 }
 
+enum CodingDirection {
+    case decoding
+    case encoding
+}
+
 private struct TapeReader {
     let resolver: Resolver
     let types: FoundationJSONTypes
@@ -140,7 +145,7 @@ private struct TapeReader {
                 Expr(.structInit(pair, [text(), value(valueType)]), type: pairType, position: at)
             }
             return relabeled(entries, as: type)
-        case .structure(let structure) where structure === resolver.network.url:
+        case .structure(let structure) where resolver.isURLStructure(structure):
             return Expr(.structInit(structure, [text()]), type: type, position: at)
         case .structure(let structure):
             guard let function = resolver.decodeFunctions[ObjectIdentifier(structure)] else { return integer(0) }
@@ -183,7 +188,7 @@ extension Resolver {
     }
 
     func isFoundationJSONName(_ name: String) -> Bool {
-        importsSwiftUI && ["Data", "JSONDecoder", "DecodingError"].contains(name) && structs[name] == nil && enums[name] == nil && lookup(name) == nil
+        importsSwiftUI && ["Data", "JSONDecoder", "DecodingError", "JSONEncoder", "EncodingError"].contains(name) && structs[name] == nil && enums[name] == nil && lookup(name) == nil
     }
 
     func foundationJSONType(named name: String) -> TypeRef? {
@@ -191,6 +196,8 @@ extension Resolver {
         switch name {
         case "Data": return .structure(json.data)
         case "JSONDecoder": return .structure(json.decoder)
+        case "JSONEncoder": return .structure(jsonEncoding.encoder)
+        case "EncodingError": return .enumeration(jsonEncoding.encodingError)
         default: return .enumeration(json.decodingError)
         }
     }
@@ -228,6 +235,11 @@ extension Resolver {
                 throw failure(.unsupportedMember, at: at, item: "JSONDecoder(\(labelList(callArguments)))", alternative: "write JSONDecoder() and set its strategies")
             }
             return newDecoder(at: at)
+        case "JSONEncoder":
+            return try newEncoder(callArguments, at: at)
+        case "EncodingError":
+            _ = jsonEncoding
+            throw failure(.unsupportedSyntax, at: at, item: "creating an EncodingError", alternative: "throw an error type of your own")
         default:
             throw failure(.unsupportedSyntax, at: at, item: "creating a DecodingError", alternative: "throw an error type of your own")
         }
@@ -439,7 +451,34 @@ extension Resolver {
         throw failure(.unsupportedSyntax, at: position(of: syntax), item: "decoded type \(text(of: syntax))", alternative: "write the type followed by .self, as in [Post].self")
     }
 
+    func isURLStructure(_ structure: StructDecl) -> Bool {
+        foundationNetwork.map { structure === $0.url } == true
+    }
+
     func decodingSchema(_ root: TypeRef) -> String? {
+        codingSchema(root, .decoding)
+    }
+
+    private func structurePlan(_ structure: StructDecl, _ direction: CodingDirection) -> (fields: [(field: Int, key: String)], order: [Int])? {
+        let identity = ObjectIdentifier(structure)
+        switch direction {
+        case .decoding:
+            return decodablePlans[identity].map { ($0.decodedFields, $0.decodeOrder) }
+        case .encoding:
+            return encodablePlans[identity].map { ($0.encodedFields, Array($0.encodedFields.indices)) }
+        }
+    }
+
+    private func enumerationPlan(_ enumeration: EnumDecl, _ direction: CodingDirection) -> DecodableEnumPlan? {
+        let identity = ObjectIdentifier(enumeration)
+        let declared = switch direction {
+        case .decoding: decodableEnumDeclarations.contains { $0.0 === enumeration }
+        case .encoding: encodableEnumDeclarations.contains { $0.0 === enumeration }
+        }
+        return declared ? decodableEnumPlans[identity] : nil
+    }
+
+    func codingSchema(_ root: TypeRef, _ direction: CodingDirection) -> String? {
         var nominals: [ObjectIdentifier: Int] = [:]
         var entries: [[String: Any]] = []
         func reference(_ type: TypeRef) -> String? {
@@ -455,26 +494,26 @@ extension Resolver {
             case .sequence(.dictionary, let pairType):
                 guard case .structure(let pair) = solver.shallow(pairType), pair.fields.count == 2, solver.shallow(pair.fields[0].type) == .string else { return nil }
                 return reference(pair.fields[1].type).map { "m" + $0 }
-            case .structure(let structure) where structure === network.url:
+            case .structure(let structure) where isURLStructure(structure):
                 return "r"
             case .structure(let structure):
                 let identity = ObjectIdentifier(structure)
                 if let index = nominals[identity] { return "n\(index)" }
-                guard let plan = decodablePlans[identity] else { return nil }
+                guard let plan = structurePlan(structure, direction) else { return nil }
                 let index = entries.count
                 nominals[identity] = index
                 entries.append([:])
                 var fields: [[String: Any]] = []
-                for decoded in plan.decodedFields {
-                    guard let fieldReference = reference(structure.fields[decoded.field].type) else { return nil }
-                    fields.append(["key": decoded.key, "type": fieldReference])
+                for coded in plan.fields {
+                    guard let fieldReference = reference(structure.fields[coded.field].type) else { return nil }
+                    fields.append(["key": coded.key, "type": fieldReference])
                 }
-                entries[index] = ["kind": "s", "fields": fields, "order": plan.decodeOrder]
+                entries[index] = ["kind": "s", "fields": fields, "order": plan.order]
                 return "n\(index)"
             case .enumeration(let enumeration):
                 let identity = ObjectIdentifier(enumeration)
                 if let index = nominals[identity] { return "n\(index)" }
-                guard let plan = decodableEnumPlans[identity] else { return nil }
+                guard let plan = enumerationPlan(enumeration, direction) else { return nil }
                 let index = entries.count
                 nominals[identity] = index
                 let strings = plan.rawValues.compactMap { value -> String? in if case .string(let text) = value { return text } else { return nil } }
@@ -496,16 +535,36 @@ extension Resolver {
         decodableStructDeclarations.append((structure, position))
     }
 
+    func registerEncodableStruct(_ structure: StructDecl, at position: Int32) {
+        encodableStructDeclarations.append((structure, position))
+    }
+
     func registerDecodableEnum(_ enumeration: EnumDecl, at position: Int32) {
         decodableEnumDeclarations.append((enumeration, position))
     }
 
-    func checkDecodableConformances() {
-        for (enumeration, at) in decodableEnumDeclarations {
-            checkDecodableEnum(enumeration, at: at)
+    func registerEncodableEnum(_ enumeration: EnumDecl, at position: Int32) {
+        encodableEnumDeclarations.append((enumeration, position))
+    }
+
+    func registerCodingKeyEnum(_ enumeration: EnumDecl, at position: Int32) {
+        codingKeyEnumDeclarations.append((enumeration, position))
+    }
+
+    private func uniqueDeclarations<Declaration: AnyObject>(_ lists: [[(Declaration, Int32)]]) -> [(Declaration, Int32)] {
+        var seen: Set<ObjectIdentifier> = []
+        return lists.joined().filter { seen.insert(ObjectIdentifier($0.0)).inserted }
+    }
+
+    func checkCodableConformances() {
+        for (enumeration, at) in uniqueDeclarations([codingKeyEnumDeclarations, decodableEnumDeclarations, encodableEnumDeclarations]) {
+            checkCodableEnum(enumeration, at: at)
         }
-        for (structure, at) in decodableStructDeclarations {
-            checkDecodableStruct(structure, at: at)
+        let decodable = Set(decodableStructDeclarations.map { ObjectIdentifier($0.0) })
+        let encodable = Set(encodableStructDeclarations.map { ObjectIdentifier($0.0) })
+        for (structure, at) in uniqueDeclarations([decodableStructDeclarations, encodableStructDeclarations]) {
+            let identity = ObjectIdentifier(structure)
+            checkCodableStruct(structure, at: at, decodable: decodable.contains(identity), encodable: encodable.contains(identity))
         }
         for (structure, at) in decodableStructDeclarations where decodablePlans[ObjectIdentifier(structure)] != nil {
             let function = FunctionDecl(name: "decode \(structure.name)", position: at)
@@ -513,14 +572,11 @@ extension Resolver {
             allFunctions.append(function)
             decodeFunctions[ObjectIdentifier(structure)] = function
         }
+        var reported: Set<String> = []
         for (structure, at) in decodableStructDeclarations {
             guard let plan = decodablePlans[ObjectIdentifier(structure)], let function = decodeFunctions[ObjectIdentifier(structure)] else { continue }
             for decoded in plan.decodedFields where decodingSchema(structure.fields[decoded.field].type) == nil {
-                report(
-                    .unsupportedType, at: at,
-                    item: "field \(structure.fields[decoded.field].name) of type \(solver.describe(structure.fields[decoded.field].type)) in a Decodable type",
-                    alternative: "use Int, Double, Bool, String, Date, UUID, optionals, arrays, [String: Value], and Decodable structs and raw value enums"
-                )
+                reportUncodableField(structure, decoded.field, at: at, reported: &reported)
             }
             let reader = TapeReader(resolver: self, types: json, owner: function, at: at)
             let decodedIndexes = Set(plan.decodedFields.map(\.field))
@@ -529,13 +585,32 @@ extension Resolver {
             }
             function.body = [.returnValue(Expr(.structInit(structure, values), type: .structure(structure), position: at), position: at)]
         }
+        for (structure, at) in encodableStructDeclarations {
+            guard let plan = encodablePlans[ObjectIdentifier(structure)] else { continue }
+            for encoded in plan.encodedFields where codingSchema(structure.fields[encoded.field].type, .encoding) == nil {
+                reportUncodableField(structure, encoded.field, at: at, reported: &reported)
+            }
+        }
+        if !encodableStructDeclarations.isEmpty {
+            makeEncodeFunctions()
+        }
     }
 
-    private func checkDecodableEnum(_ enumeration: EnumDecl, at: Int32) {
+    private func reportUncodableField(_ structure: StructDecl, _ index: Int, at: Int32, reported: inout Set<String>) {
+        let field = structure.fields[index]
+        guard reported.insert("\(structure.name) \(index)").inserted else { return }
+        report(
+            .unsupportedType, at: at,
+            item: "field \(field.name) of type \(solver.describe(field.type)) in a Codable type",
+            alternative: "use Int, Double, Bool, String, Date, UUID, URL, optionals, arrays, [String: Value], and Codable structs and raw value enums"
+        )
+    }
+
+    private func checkCodableEnum(_ enumeration: EnumDecl, at: Int32) {
         let identity = ObjectIdentifier(enumeration)
         let isCodingKeys = codingKeyEnums.contains(identity)
         guard let rawType = isCodingKeys && enumRawTypes[identity] != .string ? .string : enumRawTypes[identity], !enumeration.hasPayloads, let syntax = nominalDeclarations[identity]?.as(EnumDeclSyntax.self) else {
-            report(.unsupportedSyntax, at: at, item: "Decodable enum \(enumeration.name) without a String or Int raw type", alternative: codingAlternative)
+            report(.unsupportedSyntax, at: at, item: "Codable enum \(enumeration.name) without a String or Int raw type", alternative: codingAlternative)
             return
         }
         rejectHandWrittenCoding(syntax.memberBlock, name: enumeration.name)
@@ -567,16 +642,18 @@ extension Resolver {
         }
     }
 
-    private func checkDecodableStruct(_ structure: StructDecl, at: Int32) {
+    private func checkCodableStruct(_ structure: StructDecl, at: Int32, decodable: Bool, encodable: Bool) {
         let identity = ObjectIdentifier(structure)
         if archetypes.contains(identity) {
-            decodablePlans[identity] = DecodablePlan(decodedFields: [], decodeOrder: [])
+            if decodable {
+                decodablePlans[identity] = DecodablePlan(decodedFields: [], decodeOrder: [])
+            }
             return
         }
         guard let syntax = nominalDeclarations[identity]?.as(StructDeclSyntax.self) else { return }
         rejectHandWrittenCoding(syntax.memberBlock, name: structure.name)
         if let field = structure.fields.first(where: \.isStateBox) {
-            report(.unsupportedSyntax, at: at, item: "property wrapper on \(field.name) in a Decodable type", alternative: codingAlternative)
+            report(.unsupportedSyntax, at: at, item: "property wrapper on \(field.name) in a Codable type", alternative: codingAlternative)
             return
         }
         var keys: [(name: String, key: String)] = structure.fields.map { ($0.name, unbacktickedCaseName($0.name)) }
@@ -594,18 +671,26 @@ extension Resolver {
                 report(.typeMismatch, at: at, item: "CodingKeys case \(key.name) does not match a stored property of \(structure.name)")
                 return
             }
-            for field in structure.fields where !field.hasDefault && !keys.contains(where: { $0.name == field.name }) {
-                report(.typeMismatch, at: at, item: "stored property \(field.name) of \(structure.name) has no default and is not in CodingKeys, so Swift cannot synthesize Decodable")
-                return
+            if decodable {
+                for field in structure.fields where !field.hasDefault && !keys.contains(where: { $0.name == field.name }) {
+                    report(.typeMismatch, at: at, item: "stored property \(field.name) of \(structure.name) has no default and is not in CodingKeys, so Swift cannot synthesize Decodable")
+                    return
+                }
             }
         }
-        var decoded: [(field: Int, key: String)] = []
-        for (index, field) in structure.fields.enumerated() {
-            guard let key = keys.first(where: { $0.name == field.name })?.key, field.isMutable || !field.hasDefault else { continue }
-            decoded.append((index, key))
+        if decodable {
+            var decoded: [(field: Int, key: String)] = []
+            for (index, field) in structure.fields.enumerated() {
+                guard let key = keys.first(where: { $0.name == field.name })?.key, field.isMutable || !field.hasDefault else { continue }
+                decoded.append((index, key))
+            }
+            let order = keys.compactMap { key in decoded.firstIndex { structure.fields[$0.field].name == key.name } }
+            decodablePlans[identity] = DecodablePlan(decodedFields: decoded, decodeOrder: order)
         }
-        let order = keys.compactMap { key in decoded.firstIndex { structure.fields[$0.field].name == key.name } }
-        decodablePlans[identity] = DecodablePlan(decodedFields: decoded, decodeOrder: order)
+        if encodable {
+            let encoded = keys.compactMap { key in structure.fields.firstIndex { $0.name == key.name }.map { (field: $0, key: key.key) } }
+            encodablePlans[identity] = EncodablePlan(encodedFields: encoded)
+        }
     }
 
     func finishJSON() {

@@ -523,6 +523,9 @@ extension Resolver {
         if isJSONDecoder(base.type) {
             return try decoderMethod(name, base: base, callArguments, at: at)
         }
+        if isJSONEncoder(base.type) {
+            return try encoderMethod(name, base: base, callArguments, at: at)
+        }
         if let call = try networkMethod(name, base: base, callArguments, at: at) {
             return call
         }

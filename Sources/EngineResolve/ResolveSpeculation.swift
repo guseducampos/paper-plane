@@ -39,6 +39,9 @@ struct SpeculationCounts {
     let lateFieldDefaults: Int
     let decodableStructDeclarations: Int
     let decodableEnumDeclarations: Int
+    let encodableStructDeclarations: Int
+    let encodableEnumDeclarations: Int
+    let codingKeyEnumDeclarations: Int
     let genericFunctionSpecializations: Int
     let placeholderFunctionSpecializations: Int
 }
@@ -187,6 +190,9 @@ extension Resolver {
             lateFieldDefaults: lateFieldDefaults.count,
             decodableStructDeclarations: decodableStructDeclarations.count,
             decodableEnumDeclarations: decodableEnumDeclarations.count,
+            encodableStructDeclarations: encodableStructDeclarations.count,
+            encodableEnumDeclarations: encodableEnumDeclarations.count,
+            codingKeyEnumDeclarations: codingKeyEnumDeclarations.count,
             genericFunctionSpecializations: genericFunctionSpecializationCount,
             placeholderFunctionSpecializations: placeholderFunctionSpecializationCount
         )
@@ -260,6 +266,9 @@ extension Resolver {
         lateFieldDefaults.trim(to: counts.lateFieldDefaults)
         decodableStructDeclarations.trim(to: counts.decodableStructDeclarations)
         decodableEnumDeclarations.trim(to: counts.decodableEnumDeclarations)
+        encodableStructDeclarations.trim(to: counts.encodableStructDeclarations)
+        encodableEnumDeclarations.trim(to: counts.encodableEnumDeclarations)
+        codingKeyEnumDeclarations.trim(to: counts.codingKeyEnumDeclarations)
         genericFunctionSpecializationCount = counts.genericFunctionSpecializations
         placeholderFunctionSpecializationCount = counts.placeholderFunctionSpecializations
     }
