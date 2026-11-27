@@ -542,6 +542,9 @@ public final class ProgramSession {
                 }
                 guard let task = machine.makeTask(fromAction: action) else {
                     taskFinished?(token)
+                    if machine.isExpiredChangeCallback(action) {
+                        return stop(RuntimeTrap(reason: TrapReason.changeCallbackExpired.message, line: 0, cause: .changeCallbackExpired))
+                    }
                     continue
                 }
                 tasksByToken[token] = task

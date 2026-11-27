@@ -35,7 +35,11 @@ extension Machine {
             intermediate.kept.append(KeptAction(action: action, batch: intermediate.batch, isChangeCallback: intermediate.changeCallbackIDs.contains(action.identity)))
         }
         intermediate.changeCallbackIDs = []
-        while intermediate.kept.count > maximumIntermediateActions, let first = intermediate.kept.first {
+    }
+
+    func capIntermediateActions() {
+        let current = intermediate.batch
+        while intermediate.kept.count > maximumIntermediateActions, let first = intermediate.kept.first, first.batch < current {
             releaseKeptActions { $0.batch == first.batch }
         }
     }
@@ -66,7 +70,7 @@ extension Machine {
                 continue
             }
             heap.release(entry.action.closure)
-            if markingExpired, entry.isChangeCallback {
+            if markingExpired {
                 intermediate.expiredCallbackIDs.insert(entry.action.identity)
             }
         }

@@ -306,6 +306,7 @@ public final class Machine {
         actions = pendingActions
         if hasIntermediateActionsOfThisBatch {
             dropIntermediateActionsTheTreeKeeps(Set(actions.map(\.identity)))
+            capIntermediateActions()
         }
         swap(&identities, &visitedIdentities)
         visitedIdentities.removeAll(keepingCapacity: true)

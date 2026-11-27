@@ -105,10 +105,80 @@ struct ContentView: View {
 }
 """
 
+private func changeCallbacks(in root: ViewNode) -> [Int] {
+    var found: [Int] = []
+    func visit(_ node: ViewNode) {
+        if node.api == changeObserverViewAPI, case .action(let id)? = node.argumentValue(3) { found.append(id) }
+        for argument in node.arguments {
+            switch argument {
+            case .view(let child)?: visit(child)
+            case .views(let children)?: children.forEach(visit)
+            default: continue
+            }
+        }
+    }
+    visit(root)
+    return found
+}
+
+private func buttons(in root: ViewNode) -> [Int] {
+    var found: [Int] = []
+    func visit(_ node: ViewNode) {
+        for argument in node.arguments {
+            switch argument {
+            case .action(let id)? where node.api != changeObserverViewAPI: found.append(id)
+            case .view(let child)?: visit(child)
+            case .views(let children)?: children.forEach(visit)
+            default: continue
+            }
+        }
+    }
+    visit(root)
+    return found
+}
+
 extension OneAtATimeOnTheMainActor {
 @MainActor
 @Suite(.serialized)
 struct IntermediateActionTests {
+    @Test func aLargeTreeKeepsTheChangeCallbacksOfItsOwnBatch() async throws {
+        guard case .compiled(let compiled) = compileProgram(source: """
+        import SwiftUI
+
+        struct ContentView: View {
+            @State private var a = 0
+            @State private var b = 0
+
+            var body: some View {
+                VStack {
+                    Text("a \\(a) b \\(b)")
+                        .onChange(of: a) { old, new in print("a changed", old, new) }
+                    Button("Go") {
+                        withAnimation(.linear(duration: 0.2)) { a += 1 }
+                        b += 1
+                    }
+                    ForEach(0..<4200, id: \\.self) { i in Button("Row \\(i)") { b = i } }
+                }
+            }
+        }
+        """) else {
+            Issue.record("the program was rejected")
+            return
+        }
+        let session = ProgramSession(compiled)
+        guard case .rendered(let root) = session.outcome, let go = buttons(in: root).first else {
+            Issue.record("no view")
+            return
+        }
+        _ = await session.handle([.action(go)])
+        let steps = session.takeIntermediateSteps()
+        let callback = try #require(steps.first.flatMap { changeCallbacks(in: $0.node).first })
+        _ = await session.handle([.unattendedAction(callback)])
+        #expect(session.failure == nil, "\(String(describing: session.failure))")
+        #expect(session.takeOutput() == "a changed 0 1\n")
+        _ = session.close()
+    }
+
     @Test(arguments: [animatedTaskProgram, animatedTimerProgram])
     func groupsPublishedForeverKeepABoundedNumberOfActions(source: String) async throws {
         let running = try #require(ClockedSession(source))
