@@ -1,4 +1,5 @@
 {
+  "Accepted/capabilities/location-call-with-a-fix-cancelled-during-its-turn.swift": "37.3349,-122.009,5,1700000000",
   "Accepted/capabilities/location-extensions.swift": "37.3349,-122.009,5,1700000000",
   "Accepted/capabilities/location-granted.swift": "37.3349,-122.009,5,1700000000",
   "Accepted/capabilities/location-unavailable.swift": "unavailable",

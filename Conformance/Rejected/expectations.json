@@ -10996,5 +10996,77 @@
     "code": "unsupportedSyntax",
     "line": 7,
     "swiftcAccepts": true
+  },
+  {
+    "file": "title-literal-in-a-nested-map.swift",
+    "code": "unsupportedSyntax",
+    "line": 19,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "title-literal-from-map-values.swift",
+    "code": "unsupportedSyntax",
+    "line": 19,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "title-literal-from-an-if-expression-in-a-map.swift",
+    "code": "unsupportedSyntax",
+    "line": 19,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "title-literal-through-an-array-initializer.swift",
+    "code": "unsupportedSyntax",
+    "line": 19,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "title-literal-through-an-array-literal-first.swift",
+    "code": "unsupportedSyntax",
+    "line": 19,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "title-literal-through-compact-map.swift",
+    "code": "unsupportedSyntax",
+    "line": 19,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "title-literal-through-enumerated.swift",
+    "code": "unsupportedSyntax",
+    "line": 19,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "title-literal-through-flat-map.swift",
+    "code": "unsupportedSyntax",
+    "line": 19,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "title-literal-through-reduce.swift",
+    "code": "unsupportedSyntax",
+    "line": 19,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "title-literal-through-a-second-map.swift",
+    "code": "unsupportedSyntax",
+    "line": 19,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "title-literal-through-dictionary-values.swift",
+    "code": "unsupportedSyntax",
+    "line": 19,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "title-literal-prefix-after-a-forced-map.swift",
+    "code": "unsupportedSyntax",
+    "line": 19,
+    "swiftcAccepts": true
   }
 ]

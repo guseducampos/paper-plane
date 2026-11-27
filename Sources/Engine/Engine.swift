@@ -200,7 +200,7 @@ public func execute(
                 scheduler.enqueue(task)
             } else if let locationRequest {
                 if !machine.isTaskCancelled(task) {
-                    machine.completeLocationRequest(locationRequest, with: answerAndWait(capabilities.location, ledger: &capabilityLedger))
+                    machine.answerLocationRequestAtOnce(locationRequest, with: answerAndWait(capabilities.location, ledger: &capabilityLedger))
                 }
                 scheduler.enqueue(task)
             } else if machine.isTaskCancelled(task), machine.beginTask(task, allowingSteps: machine.remainingSteps) {

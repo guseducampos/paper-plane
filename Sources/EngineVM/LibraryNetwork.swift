@@ -47,6 +47,7 @@ struct NetworkState {
     var pending: NetworkRequestRecord?
     var pendingLocation: Int?
     var locationResults: [Int: LocationResult] = [:]
+    var locationAnswersAtOnce: [Int: LocationResult] = [:]
     var nextID = 1
     var results: [Int: NetworkResult] = [:]
     var pendingDecode: Int?
@@ -96,8 +97,13 @@ extension Machine {
         network.locationResults[id] = result
     }
 
+    public func answerLocationRequestAtOnce(_ id: Int, with result: LocationResult) {
+        network.locationAnswersAtOnce[id] = result
+    }
+
     public func discardLocationRequest(_ id: Int) {
         network.locationResults[id] = nil
+        network.locationAnswersAtOnce[id] = nil
     }
 
     func performNetworkOperation(_ operation: LibraryOperation, _ registers: LibraryRegisters) -> TrapReason? {
@@ -231,7 +237,9 @@ extension Machine {
         for slot in 0..<5 {
             registers.resultRaw[slot] = 0
         }
-        switch network.locationResults.removeValue(forKey: id) {
+        let answeredAtOnce = network.locationAnswersAtOnce.removeValue(forKey: id)
+        let arrived = network.locationResults.removeValue(forKey: id) ?? (cancelled ? nil : answeredAtOnce)
+        switch arrived {
         case .fix(let latitude, let longitude, let accuracy, let seconds)?:
             registers.resultRaw[1] = doubleBits(latitude)
             registers.resultRaw[2] = doubleBits(longitude)

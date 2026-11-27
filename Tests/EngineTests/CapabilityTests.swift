@@ -969,6 +969,20 @@ struct LocationSessionTests {
         #expect(harness.session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
+    @Test(arguments: [true, false])
+    func aCancelDuringTheTurnOfAnAnswerGivenAtOnceThrowsCancellation(granted: Bool) async throws {
+        let access: LocationAccess = granted ? .granted(FixedLocationProvider(.fix(office))) : .none
+        let harness = try #require(LocationHarness(locatingView, location: access))
+        let tokens = await harness.startViewTasks()
+        #expect(harness.session.liveTaskCount == 1)
+        _ = await harness.session.handle([.cancelTask(token: tokens[0])])
+        harness.clock.advance(by: .zero)
+        await harness.deliver()
+        await harness.settle { harness.session.liveTaskCount == 0 }
+        #expect(harness.session.takeOutput() == "cancelled\n")
+        #expect(harness.session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
     @Test func eachSessionHasItsOwnGrantAndRateLimit() async throws {
         let provider = StubLocationProvider(.answer(office))
         let granted = try #require(LocationHarness(locatingView, location: .granted(provider)))

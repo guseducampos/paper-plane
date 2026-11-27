@@ -249,13 +249,13 @@ extension ProgramSession {
         let access = capabilityAccess.location
         if let refusal = capabilityLedger.admitLocation(access, inFlight: locationFlights.count) {
             capabilityRefused?(refusal)
-            machine.completeLocationRequest(id, with: refusedLocation(refusal))
+            machine.answerLocationRequestAtOnce(id, with: refusedLocation(refusal))
             wakeAtOnce(task)
             return
         }
         guard let provider = access.provider else { return }
         if let answer = provider.answerAvailableAtOnce() {
-            machine.completeLocationRequest(id, with: locationResult(of: answer))
+            machine.answerLocationRequestAtOnce(id, with: locationResult(of: answer))
             wakeAtOnce(task)
             return
         }
