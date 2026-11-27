@@ -273,6 +273,42 @@ func time(_ path: String, steps json: String) -> Int32 {
     return 1
 }
 
+@MainActor
+func show(_ path: String, seconds text: String) -> Int32 {
+    guard let source = readSource(path) else { return 2 }
+    guard let seconds = Int(text), (1...600).contains(seconds) else {
+        printError("show takes a number of seconds from 1 to 600")
+        return 2
+    }
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        return check(path, policy: .none)
+    }
+    guard let live = LiveProgram(compiled) else {
+        printError("\(path) has no struct ContentView: View, or it stopped while building")
+        return 1
+    }
+    let before = processorTime()
+    waitFor { try? await Task.sleep(for: .seconds(seconds)) }
+    let used = processorTime() - before
+    print(live.session.takeOutput(), terminator: "")
+    let failure = live.session.failure
+    _ = live.finish()
+    printError("processor time while shown: \(used.formatted(.number.precision(.fractionLength(1)))) ms over \(seconds) s")
+    if let failure {
+        printError("\(path):\(failure.line): trap: \(failure.message)")
+        return 1
+    }
+    return 0
+}
+
+func processorTime() -> Double {
+    var usage = rusage()
+    getrusage(RUSAGE_SELF, &usage)
+    let user = Double(usage.ru_utime.tv_sec) * 1000 + Double(usage.ru_utime.tv_usec) / 1000
+    let system = Double(usage.ru_stime.tv_sec) * 1000 + Double(usage.ru_stime.tv_usec) / 1000
+    return user + system
+}
+
 var allowedHosts: [String] = []
 var renderSize: CGSize?
 var targetPlatform = TargetPlatform.current
@@ -308,11 +344,14 @@ if arguments.count == 5, arguments[1] == "compare-images", let rows = Int(argume
 if arguments.count == 4, arguments[1] == "time" {
     exit(MainActor.assumeIsolated { time(arguments[2], steps: arguments[3]) })
 }
+if arguments.count == 4, arguments[1] == "show" {
+    exit(MainActor.assumeIsolated { show(arguments[2], seconds: arguments[3]) })
+}
 if arguments.count == 4 || (arguments.count == 5 && arguments[4] == "--live"), arguments[1] == "render" {
     exit(MainActor.assumeIsolated { render(arguments[2], to: arguments[3], live: arguments.count == 5, size: renderSize) })
 }
 guard arguments.count == 3 else {
-    printError("usage: dui run|check|bench <file.swift> [--allow-host host]..., dui check <file.swift> --platform ios|macos, dui render <file.swift> <image.png> [--live] [--size 900x600], dui time <file.swift> <steps.json>, or dui compare-images <a.png> <b.png> <ignored top rows>")
+    printError("usage: dui run|check|bench <file.swift> [--allow-host host]..., dui check <file.swift> --platform ios|macos, dui render <file.swift> <image.png> [--live] [--size 900x600], dui time <file.swift> <steps.json>, dui show <file.swift> <seconds>, or dui compare-images <a.png> <b.png> <ignored top rows>")
     exit(2)
 }
 

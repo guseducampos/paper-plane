@@ -341,7 +341,7 @@ public final class ProgramSession {
 
     public var liveTaskCount: Int {
         guard case .rendered = outcome, !isClosed else { return 0 }
-        return machine.liveTaskCount
+        return machine.liveTaskCount + timerHub.connections.count
     }
 
     private func trapOf(_ end: RunEnd) -> RuntimeTrap? {

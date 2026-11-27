@@ -279,6 +279,7 @@ struct TimerTests {
         await harness.advance(.seconds(2))
         #expect(harness.output == "tick 2 at 5.0\ntick 3 at 6.0\n")
         #expect(harness.clock.scheduledCount == 1)
+        #expect(harness.session.liveTaskCount == 1)
     }
 
     @MainActor
@@ -319,6 +320,7 @@ struct TimerTests {
         await harness.advance(.seconds(5))
         #expect(harness.output == "remaining 2\nremaining 1\nremaining 0\nstopped\n")
         #expect(harness.clock.scheduledCount == 0)
+        #expect(harness.session.liveTaskCount == 0)
     }
 
     @MainActor

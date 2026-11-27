@@ -19,3 +19,5 @@ Scripts/ios-programs/extreme/nested-scroll-readers-12.swift	drawn
 Scripts/ios-programs/extreme/adaptive-grid-too-wide.swift	given room for more than
 Scripts/ios-programs/extreme/encoded-struct-chain-600.swift	drawn
 Scripts/ios-programs/extreme/encoded-struct-chain-1100.swift	drawn
+Scripts/ios-programs/extreme/timer-at-the-fastest-interval.swift	drawn
+Scripts/ios-programs/extreme/timers-ticking-too-often.swift	times within one second
