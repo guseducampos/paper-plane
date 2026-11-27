@@ -4,7 +4,7 @@ import SwiftSyntax
 
 let dateTextAPI = -40
 let datePickerAPI = -41
-private let dateTextStyles = ["time", "date", "relative", "offset", "timer"]
+let dateTextStyles = ["time", "date", "relative", "offset", "timer"]
 private let datePickerComponentValues: [String: Int] = ["date": 1, "hourAndMinute": 2]
 private let datePickerAlternative = "write DatePicker(\"Due\", selection: $date), with displayedComponents: .date or [.date, .hourAndMinute] and in: a range of dates"
 

@@ -138,6 +138,7 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case urlComponentsHost
     case settingBox
     case checkCurrencyCode
+    case checkFormatPrecision
     case colorsEqual
     case checkSliderStep
     case durationTime
@@ -184,7 +185,7 @@ extension LibraryFunction {
              .calendarDateFromComponents, .calendarByAddingComponents, .dateFormatted, .dateFormattedStyles, .dateFormattedFields,
              .dateFormattedISO8601, .checkDateRange, .dateRowKey, .durationNanoseconds, .dataFromString,
              .stringFromData, .stringDecodingData, .headerSet, .environmentPush, .environmentPop, .environmentRead,
-             .checkCurrencyCode, .colorsEqual, .checkSliderStep, .durationTime, .rectNumber, .rectIsEmpty, .rectTransform,
+             .checkCurrencyCode, .checkFormatPrecision, .colorsEqual, .checkSliderStep, .durationTime, .rectNumber, .rectIsEmpty, .rectTransform,
              .rectContainsPoint, .rectEqual, .geometryDescription, .pathAppend, .pathAppendLines, .characterCount, .characterProperty,
              .characterNumber, .splitCharacterRanges, .checkSplitCount:
             false

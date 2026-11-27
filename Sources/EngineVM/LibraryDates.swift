@@ -224,40 +224,41 @@ extension Machine {
     }
 
     private func fieldStyle(_ codes: Ref) -> Date.FormatStyle {
-        var style = Date.FormatStyle.dateTime
         let array = arrayPointer(codes)
-        guard let raw = array.pointee.raw else { return style }
-        for index in 0..<array.pointee.count {
-            let code = raw[index * Int(array.pointee.rawStride)]
-            style = applying(code / dateFormatFieldOptions, option: code % dateFormatFieldOptions, to: style)
-        }
-        return style
+        guard let raw = array.pointee.raw else { return dateFieldFormatStyle([]) }
+        return dateFieldFormatStyle((0..<array.pointee.count).map { raw[$0 * Int(array.pointee.rawStride)] })
     }
+}
 
-    private func applying(_ field: Int, option: Int, to style: Date.FormatStyle) -> Date.FormatStyle {
-        switch DateFormatField(rawValue: field) {
-        case .era?:
-            return style.era([.abbreviated, .wide, .narrow][min(option, 2)])
-        case .year?:
-            return style.year([.defaultDigits, .twoDigits][min(option, 1)])
-        case .quarter?:
-            return style.quarter([.abbreviated, .oneDigit, .twoDigits, .wide, .narrow][min(option, 4)])
-        case .month?:
-            return style.month([.abbreviated, .defaultDigits, .twoDigits, .wide, .narrow][min(option, 4)])
-        case .week?:
-            return style.week([.defaultDigits, .twoDigits, .weekOfMonth][min(option, 2)])
-        case .day?:
-            return style.day([.defaultDigits, .twoDigits, .ordinalOfDayInMonth][min(option, 2)])
-        case .weekday?:
-            return style.weekday([.abbreviated, .wide, .narrow, .short, .oneDigit, .twoDigits][min(option, 5)])
-        case .hour?:
-            return style.hour()
-        case .minute?:
-            return style.minute([.defaultDigits, .twoDigits][min(option, 1)])
-        case .second?:
-            return style.second([.defaultDigits, .twoDigits][min(option, 1)])
-        case nil:
-            return style
-        }
+public func dateFieldFormatStyle(_ codes: [Int]) -> Date.FormatStyle {
+    codes.reduce(Date.FormatStyle.dateTime) { style, code in
+        applying(code / dateFormatFieldOptions, option: code % dateFormatFieldOptions, to: style)
+    }
+}
+
+private func applying(_ field: Int, option: Int, to style: Date.FormatStyle) -> Date.FormatStyle {
+    switch DateFormatField(rawValue: field) {
+    case .era?:
+        return style.era([.abbreviated, .wide, .narrow][min(option, 2)])
+    case .year?:
+        return style.year([.defaultDigits, .twoDigits][min(option, 1)])
+    case .quarter?:
+        return style.quarter([.abbreviated, .oneDigit, .twoDigits, .wide, .narrow][min(option, 4)])
+    case .month?:
+        return style.month([.abbreviated, .defaultDigits, .twoDigits, .wide, .narrow][min(option, 4)])
+    case .week?:
+        return style.week([.defaultDigits, .twoDigits, .weekOfMonth][min(option, 2)])
+    case .day?:
+        return style.day([.defaultDigits, .twoDigits, .ordinalOfDayInMonth][min(option, 2)])
+    case .weekday?:
+        return style.weekday([.abbreviated, .wide, .narrow, .short, .oneDigit, .twoDigits][min(option, 5)])
+    case .hour?:
+        return style.hour()
+    case .minute?:
+        return style.minute([.defaultDigits, .twoDigits][min(option, 1)])
+    case .second?:
+        return style.second([.defaultDigits, .twoDigits][min(option, 1)])
+    case nil:
+        return style
     }
 }

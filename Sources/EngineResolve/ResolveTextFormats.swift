@@ -26,7 +26,16 @@ enum FormattedValue {
 extension Resolver {
     func formattedPart(_ interpolation: ExpressionSegmentSyntax) throws -> Expr? {
         let elements = Array(interpolation.expressions)
-        guard elements.count == 2, elements[0].label == nil, elements[1].label?.text == "specifier" else { return nil }
+        guard elements.count == 2, elements[0].label == nil else { return nil }
+        switch elements[1].label?.text {
+        case "specifier": return try specifierPart(interpolation, elements)
+        case "format": return try formatStylePart(interpolation, value: elements[0].expression, format: elements[1].expression)
+        case "style": return try dateStylePart(interpolation, value: elements[0].expression, style: elements[1].expression)
+        default: return nil
+        }
+    }
+
+    private func specifierPart(_ interpolation: ExpressionSegmentSyntax, _ elements: [LabeledExprSyntax]) throws -> Expr {
         let at = position(of: interpolation)
         let start = solver.variableCount
         let value = try expression(elements[0].expression)

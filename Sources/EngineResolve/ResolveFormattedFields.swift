@@ -32,6 +32,7 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: position(of: titleSyntax), item: "TextField with a Text title", alternative: "pass a string as the title")
         }
         let style = try numberStyle(arguments[2].expression)
+        let bounds = try fieldPrecisionBounds(style, arguments[2].expression)
         return try controlWithComputedBinding(call, at: at) {
             let binding = try expression(arguments[1].expression)
             let bound = solver.shallow(binding.type)
@@ -56,15 +57,30 @@ extension Resolver {
                     integer(isKey ? 1 : 0),
                     titleValue,
                     binding,
-                    integer(style.kind),
+                    integer(style.kind.rawValue),
                     style.currencyCode ?? Expr(.stringLiteral(""), type: .string, position: at),
-                    integer(style.precision),
-                    integer(style.minimum),
-                    integer(style.maximum),
+                    integer(style.precisionKind.rawValue),
+                    integer(bounds.lower),
+                    integer(bounds.upper),
                 ]),
                 type: .view,
                 position: at
             )
         }
+    }
+
+    private func fieldPrecisionBounds(_ style: NumberStyle, _ syntax: ExprSyntax) throws -> (lower: Int, upper: Int) {
+        let alternative = "a TextField's format takes .number, .percent or .currency(code:) with an optional .precision(.fractionLength(n)) or .precision(.fractionLength(a...b)) written with literals up to \(maximumFieldFractionLength)"
+        let isPlain = style.grouping == .unset && style.sign == .unset && style.notation == .unset
+        switch style.precisionKind {
+        case .automatic where isPlain:
+            return (0, 0)
+        case .fractionLength where isPlain, .fractionRange where isPlain:
+            guard let bounds = style.literalBounds, bounds.lower >= 0, bounds.lower <= bounds.upper, bounds.upper <= maximumFieldFractionLength else { break }
+            return style.precisionKind == .fractionLength ? (bounds.lower, bounds.lower) : bounds
+        default:
+            break
+        }
+        throw failure(.unsupportedMember, at: position(of: syntax), item: "TextField format \(text(of: syntax))", alternative: alternative)
     }
 }

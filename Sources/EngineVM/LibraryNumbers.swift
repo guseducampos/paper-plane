@@ -10,6 +10,10 @@ extension Machine {
             retain(registers.refs[0])
             heap.release(registers.resultRefs[0])
             registers.resultRefs[0] = registers.refs[0]
+        case .checkFormatPrecision:
+            guard registers.raw[0] >= 0 else { return .negativeFormatPrecision }
+            guard registers.raw[0] <= maximumFormatPrecision else { return .formatPrecisionTooLarge }
+            registers.resultRaw[0] = registers.raw[0]
         case .durationTime:
             let seconds = registers.double(0)
             guard seconds.isFinite, abs(seconds) <= maximumDurationSeconds, let pattern = durationPattern(registers.raw[1]) else { return .invalidNumericConversion }
@@ -82,9 +86,9 @@ extension Machine {
         case .randomBool:
             registers.resultRaw[0] = Bool.random() ? 1 : 0
         case .formatInteger:
-            storeString(formattedInteger(registers), into: registers.resultRefs)
+            return formatNumber(registers, isInteger: true)
         case .formatDouble:
-            storeString(formattedDouble(registers), into: registers.resultRefs)
+            return formatNumber(registers, isInteger: false)
         default:
             return nil
         }
@@ -120,55 +124,17 @@ extension Machine {
         return nil
     }
 
-    private func formattedInteger(_ registers: LibraryRegisters) -> String {
-        let value = registers.raw[0]
-        let precision = fractionPrecision(registers)
-        switch NumberFormatKind(rawValue: registers.raw[1]) {
-        case .percent:
-            let style = IntegerFormatStyle<Int>.Percent()
-            return value.formatted(precision.map { style.precision($0) } ?? style)
-        case .currency:
-            let style = IntegerFormatStyle<Int>.Currency(code: registers.string(0))
-            return value.formatted(precision.map { style.precision($0) } ?? style)
-        case .compactName:
-            let style = IntegerFormatStyle<Int>().notation(.compactName)
-            return value.formatted(precision.map { style.precision($0) } ?? style)
-        case .number, nil:
-            let style = IntegerFormatStyle<Int>()
-            return value.formatted(precision.map { style.precision($0) } ?? style)
-        }
-    }
-
-    private func formattedDouble(_ registers: LibraryRegisters) -> String {
-        let value = registers.double(0)
-        let precision = fractionPrecision(registers)
-        switch NumberFormatKind(rawValue: registers.raw[1]) {
-        case .percent:
-            let style = FloatingPointFormatStyle<Double>.Percent()
-            return value.formatted(precision.map { style.precision($0) } ?? style)
-        case .currency:
-            let style = FloatingPointFormatStyle<Double>.Currency(code: registers.string(0))
-            return value.formatted(precision.map { style.precision($0) } ?? style)
-        case .compactName:
-            let style = FloatingPointFormatStyle<Double>().notation(.compactName)
-            return value.formatted(precision.map { style.precision($0) } ?? style)
-        case .number, nil:
-            let style = FloatingPointFormatStyle<Double>()
-            return value.formatted(precision.map { style.precision($0) } ?? style)
-        }
-    }
-
-    private func fractionPrecision(_ registers: LibraryRegisters) -> NumberFormatStyleConfiguration.Precision? {
-        let minimum = registers.raw[3]
-        let maximum = registers.raw[4]
-        switch FractionPrecision(rawValue: registers.raw[2]) {
-        case .fractionLength:
-            return .fractionLength(minimum)
-        case .fractionRange:
-            return .fractionLength(minimum...maximum)
-        case .automatic, nil:
-            return nil
-        }
+    private func formatNumber(_ registers: LibraryRegisters, isInteger: Bool) -> TrapReason? {
+        guard let description = NumberFormatDescription(
+            kind: registers.raw[1], currencyCode: registers.string(0), precisionKind: registers.raw[2],
+            lowerBound: registers.raw[3], upperBound: registers.raw[4],
+            grouping: registers.raw[5], sign: registers.raw[6], notation: registers.raw[7]
+        ) else { return .invalidRange }
+        let text = isInteger
+            ? description.format(registers.raw[0], into: FormattedString())
+            : description.format(registers.double(0), into: FormattedString())
+        storeString(text, into: registers.resultRefs)
+        return nil
     }
 }
 

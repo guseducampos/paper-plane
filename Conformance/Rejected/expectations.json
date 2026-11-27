@@ -3762,12 +3762,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "formatted-computed-precision.swift",
-    "code": "unsupportedMember",
-    "line": 3,
-    "swiftcAccepts": true
-  },
-  {
     "file": "formatted-without-foundation.swift",
     "code": "unknownName",
     "line": 1,
@@ -3916,12 +3910,6 @@
     "code": "ambiguous",
     "line": 2,
     "swiftcAccepts": false
-  },
-  {
-    "file": "text-with-an-unsupported-format-style.swift",
-    "code": "unsupportedMember",
-    "line": 5,
-    "swiftcAccepts": true
   },
   {
     "file": "text-format-on-a-string.swift",
@@ -9841,7 +9829,7 @@
   },
   {
     "file": "chart-decimal-value.swift",
-    "code": "unknownName",
+    "code": "unsupportedType",
     "line": 9,
     "swiftcAccepts": true
   },
@@ -10150,5 +10138,137 @@
     "code": "unsupportedSyntax",
     "line": 2,
     "swiftcAccepts": false
+  },
+  {
+    "file": "format-style-in-a-string-interpolation.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "format-style-with-a-locale.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "format-style-rounded.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "format-decimal-value.swift",
+    "code": "unsupportedType",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "format-float-value.swift",
+    "code": "unsupportedType",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "format-person-name-components.swift",
+    "code": "unsupportedType",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "format-byte-count.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "custom-format-style-struct.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "format-partial-range-precision.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "format-half-open-range-precision.swift",
+    "code": "typeMismatch",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "format-modifier-written-twice.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "format-notation-on-a-percent.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "format-sign-including-zero.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "format-sign-accounting.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "format-integer-length-precision.swift",
+    "code": "unsupportedMember",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "format-precision-from-a-double.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "text-interpolation-format-on-a-string.swift",
+    "code": "typeMismatch",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "text-interpolation-relative-date-format.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-interpolation-iso8601-date-format.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "localized-resource-interpolating-a-format-style.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-field-compact-name-format.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "text-field-computed-precision.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
   }
 ]

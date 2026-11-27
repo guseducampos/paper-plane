@@ -4,16 +4,6 @@ import EngineIR
 import SwiftSyntax
 
 private let roundingRules: [String: Int] = Dictionary(uniqueKeysWithValues: RoundingRuleCode.allCases.map { ("\($0)", $0.rawValue) })
-private let maximumFractionLength = 15
-private let supportedStyles = "use .number, .number.notation(.compactName), .percent or .currency(code:), optionally with .precision(.fractionLength(...))"
-
-struct NumberStyle {
-    var kind = 0
-    var currencyCode: Expr?
-    var precision = 0
-    var minimum = 0
-    var maximum = 0
-}
 
 extension Resolver {
     func numberMember(_ name: String, base: Expr, at: Int32) throws -> Expr {
@@ -53,7 +43,7 @@ extension Resolver {
         case (_, "formatted"):
             try requireFoundation("\(solver.describe(type)).formatted", at: at)
             if let extra = callArguments.items.first(where: { $0.label != nil }) {
-                throw failure(.unsupportedMember, at: extra.position, item: "formatted(\(extra.label ?? "_"):)", alternative: supportedStyles)
+                throw failure(.unsupportedMember, at: extra.position, item: "formatted(\(extra.label ?? "_"):)", alternative: supportedNumberStyles)
             }
             guard callArguments.items.count <= 1 else {
                 throw failure(.wrongArguments, at: at, item: "formatted takes one format style")
@@ -75,105 +65,6 @@ extension Resolver {
             throw failure(.unsupportedMember, at: at, item: "rounded(\(callArguments.items.map { text(of: $0.value) }.joined(separator: ", ")))", alternative: "write a rule such as .up, .down, .toNearestOrEven or .towardZero")
         }
         return integerConstant(code, at: at)
-    }
-
-    func formattedNumber(_ value: Expr, _ style: NumberStyle, at: Int32) -> Expr {
-        let function: LibraryFunction = solver.shallow(value.type) == .int ? .formatInteger : .formatDouble
-        let arguments = [
-            value,
-            integerConstant(style.kind, at: at),
-            style.currencyCode ?? Expr(.stringLiteral(""), type: .string, position: at),
-            integerConstant(style.precision, at: at),
-            integerConstant(style.minimum, at: at),
-            integerConstant(style.maximum, at: at),
-        ]
-        return library(function, arguments, .string, at: at)
-    }
-
-    func numberStyle(_ syntax: ExprSyntax) throws -> NumberStyle {
-        let at = position(of: syntax)
-        if let member = syntax.as(MemberAccessExprSyntax.self), member.base == nil, member.declName.argumentNames == nil {
-            switch member.declName.baseName.text {
-            case "number": return NumberStyle(kind: 0)
-            case "percent": return NumberStyle(kind: 1)
-            default: break
-            }
-        }
-        if let call = syntax.as(FunctionCallExprSyntax.self), call.trailingClosure == nil,
-           let callee = call.calledExpression.as(MemberAccessExprSyntax.self), callee.declName.argumentNames == nil {
-            let name = callee.declName.baseName.text
-            if callee.base == nil, name == "currency" {
-                return NumberStyle(kind: 2, currencyCode: try currencyCode(call, at: at))
-            }
-            if let base = callee.base, name == "notation", call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
-               let notation = argument.expression.as(MemberAccessExprSyntax.self), notation.base == nil, notation.declName.baseName.text == "compactName" {
-                var style = try numberStyle(base)
-                guard style.kind == 0 else {
-                    throw failure(.unsupportedMember, at: at, item: "format style \(text(of: syntax))", alternative: supportedStyles)
-                }
-                style.kind = 3
-                return style
-            }
-            if let base = callee.base, name == "precision" {
-                var style = try numberStyle(base)
-                try applyPrecision(call, to: &style, at: at)
-                return style
-            }
-        }
-        throw failure(.unsupportedMember, at: at, item: "format style \(text(of: syntax))", alternative: supportedStyles)
-    }
-
-    private func currencyCode(_ call: FunctionCallExprSyntax, at: Int32) throws -> Expr {
-        let alternative = "write .currency(code: \"USD\") with three letters A to Z, or a String holding them"
-        guard call.arguments.count == 1, let argument = call.arguments.first, argument.label?.text == "code" else {
-            throw failure(.unsupportedMember, at: at, item: "currency style \(text(of: call))", alternative: alternative)
-        }
-        let codeAt = position(of: argument.expression)
-        if let literal = argument.expression.as(StringLiteralExprSyntax.self), let code = literal.representedLiteralValue {
-            guard code.unicodeScalars.count == 3, code.unicodeScalars.allSatisfy({ ("A"..."Z").contains($0) }) else {
-                throw failure(.unsupportedMember, at: at, item: "currency style \(text(of: call))", alternative: alternative)
-            }
-            return Expr(.stringLiteral(code), type: .string, position: codeAt)
-        }
-        let code = try coerce(try expression(argument.expression, expected: .string), to: .string, syntax: argument.expression)
-        return library(.checkCurrencyCode, [code], .string, at: codeAt)
-    }
-
-    private func applyPrecision(_ call: FunctionCallExprSyntax, to style: inout NumberStyle, at: Int32) throws {
-        func unsupported() -> ResolveAbort {
-            failure(
-                .unsupportedMember,
-                at: at,
-                item: "precision \(text(of: call.arguments))",
-                alternative: "write .precision(.fractionLength(2)) or .precision(.fractionLength(0...2)) with literals up to \(maximumFractionLength)"
-            )
-        }
-        guard call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
-              let inner = argument.expression.as(FunctionCallExprSyntax.self), inner.trailingClosure == nil,
-              let callee = inner.calledExpression.as(MemberAccessExprSyntax.self), callee.base == nil,
-              callee.declName.baseName.text == "fractionLength", inner.arguments.count == 1,
-              let value = inner.arguments.first, value.label == nil else {
-            throw unsupported()
-        }
-        if let length = fractionLiteral(value.expression) {
-            style.precision = 1
-            style.minimum = length
-            style.maximum = length
-            return
-        }
-        guard let sequence = value.expression.as(SequenceExprSyntax.self), case .binary("...", .leaf(let lower), .leaf(let upper), _) = try fold(sequence),
-              let minimum = fractionLiteral(lower), let maximum = fractionLiteral(upper), minimum <= maximum else {
-            throw unsupported()
-        }
-        style.precision = 2
-        style.minimum = minimum
-        style.maximum = maximum
-    }
-
-    private func fractionLiteral(_ syntax: ExprSyntax) -> Int? {
-        guard let literal = syntax.as(IntegerLiteralExprSyntax.self), let value = Int(literal.literal.text.filter { $0 != "_" }),
-              value <= maximumFractionLength else { return nil }
-        return value
     }
 
     func formatLowering(_ call: FunctionCallExprSyntax, owner: String) throws -> (valueIndex: Int, formatIndex: Int, value: Expr)? {

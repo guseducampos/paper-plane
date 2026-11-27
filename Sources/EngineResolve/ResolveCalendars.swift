@@ -72,7 +72,7 @@ extension Resolver {
         return index
     }
 
-    private func dateTimeCodes(_ syntax: ExprSyntax) throws -> [Int] {
+    func dateTimeCodes(_ syntax: ExprSyntax) throws -> [Int] {
         var calls: [FunctionCallExprSyntax] = []
         var current = syntax
         while let call = current.as(FunctionCallExprSyntax.self), let member = call.calledExpression.as(MemberAccessExprSyntax.self), let base = member.base {

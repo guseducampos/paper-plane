@@ -126,9 +126,37 @@ struct ContentView: View {
 }
 """
 
+private let liveInterpolatedDateTextProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    let started = Date()
+
+    var body: some View {
+        VStack {
+            Text("Running \\(started, style: .timer)")
+            Button("Since \\(started, style: .relative)") {}
+            Label("Offset \\(started, style: .offset)", systemImage: "clock")
+        }
+        .padding()
+        .frame(width: 240, height: 120)
+    }
+}
+"""
+
 @MainActor
 func checkLiveDateTextsTickWithoutBlockingTheMainThread() async throws {
-    guard case .compiled(let compiled) = compileProgram(source: liveDateTextProgram), let live = LiveProgram(compiled) else {
+    try await checkDateTextsTick(liveDateTextProgram)
+}
+
+@MainActor
+func checkInterpolatedLiveDateTextsTickWithoutBlockingTheMainThread() async throws {
+    try await checkDateTextsTick(liveInterpolatedDateTextProgram)
+}
+
+@MainActor
+private func checkDateTextsTick(_ source: String) async throws {
+    guard case .compiled(let compiled) = compileProgram(source: source), let live = LiveProgram(compiled) else {
         Issue.record("engine did not produce a view")
         return
     }

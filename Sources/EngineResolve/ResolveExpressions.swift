@@ -217,7 +217,7 @@ extension Resolver {
                     continue
                 }
                 guard interpolation.expressions.count == 1, let element = interpolation.expressions.first, element.label == nil else {
-                    throw failure(.unsupportedSyntax, at: position(of: interpolation), item: "interpolation arguments")
+                    throw interpolationArgumentsFailure(interpolation)
                 }
                 let value = try describedGeometry(try expression(element.expression))
                 let isTextInKey = node.id == formattedKeyLiteral && solver.shallow(value.type) == .swiftUIValue(textValueType)

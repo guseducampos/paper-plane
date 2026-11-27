@@ -491,11 +491,10 @@ extension Resolver {
             switch part.kind {
             case .stringLiteral:
                 return part
-            case .view(let api, _) where api == formattedTextPartAPI:
-                return part
             default:
                 break
             }
+            if isFormattedPart(part) { return part }
             switch solver.shallow(part.type) {
             case .int, .double:
                 return part

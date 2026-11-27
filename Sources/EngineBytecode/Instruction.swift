@@ -204,6 +204,8 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case tooManyPresentations
     case invalidURLScheme
     case invalidCurrencyCode
+    case negativeFormatPrecision
+    case formatPrecisionTooLarge
     case colorsBuiltDifferently
     case patternOfAnotherType
     case formTooLarge
@@ -254,6 +256,8 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .missingEnvironmentObject: "No Observable object of the requested type found. A View.environment(_:) for it may be missing as an ancestor of this view."
         case .invalidURLScheme: "Attempting to set an invalid URL scheme"
         case .invalidCurrencyCode: "currency code other than three letters A to Z, which the engine does not pass to Foundation"
+        case .formatPrecisionTooLarge: "a fractionLength or significantDigits above \(maximumFormatPrecision), for which Foundation builds a pattern as long as the number before ignoring it"
+        case .negativeFormatPrecision: "Negative count not allowed: a fractionLength or significantDigits below zero, which Foundation traps on"
         case .colorsBuiltDifferently: "comparing two colors built in different ways, other than named colors such as .red, which SwiftUI may find equal"
         case .invalidSliderStep: "a Slider step that is not above zero, is larger than its range, or divides the range into more than \(Int(maximumSliderSteps)) steps, which SwiftUI crashes or stalls on"
         case .formTooLarge: "a Form holds more than \(maximumFormRows) rows, which SwiftUI lays out in time that grows with the square of the rows; show long collections in a List"

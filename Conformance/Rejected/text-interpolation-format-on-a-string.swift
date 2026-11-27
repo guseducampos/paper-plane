@@ -1,7 +1,8 @@
 import SwiftUI
 
 struct ContentView: View {
+    let name = "Ada"
     var body: some View {
-        Text(1500, format: .number.notation(.scientific))
+        Text("Hello \(name, format: .number)")
     }
 }

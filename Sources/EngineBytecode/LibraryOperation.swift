@@ -138,6 +138,7 @@ public enum LibraryOperation: UInt16, Sendable, CaseIterable {
     case urlComponentsHost
     case settingBox
     case checkCurrencyCode
+    case checkFormatPrecision
     case colorsEqual
     case checkSliderStep
     case durationTime
@@ -191,13 +192,36 @@ public enum NumberFormatKind: Int, Sendable {
     case number
     case percent
     case currency
-    case compactName
 }
 
-public enum FractionPrecision: Int, Sendable {
+public let maximumFormatPrecision = 10_000
+
+public enum NumberPrecisionKind: Int, Sendable {
     case automatic
     case fractionLength
     case fractionRange
+    case significantDigits
+    case significantRange
+}
+
+public enum NumberGroupingCode: Int, Sendable, CaseIterable {
+    case unset
+    case automatic
+    case never
+}
+
+public enum NumberSignCode: Int, Sendable, CaseIterable {
+    case unset
+    case automatic
+    case never
+    case always
+}
+
+public enum NumberNotationCode: Int, Sendable, CaseIterable {
+    case unset
+    case automatic
+    case compactName
+    case scientific
 }
 
 public enum RoundingRuleCode: Int, Sendable, CaseIterable {

@@ -1043,6 +1043,12 @@ extension ViewNode {
                 interpolation.appendInterpolation(part.string(0) ?? "")
             case .view(let part)? where part.api == formattedTextPartAPI:
                 part.appendFormatted(to: &interpolation)
+            case .view(let part)? where part.api == formattedNumberPartViewAPI:
+                part.appendFormattedNumber(to: &interpolation)
+            case .view(let part)? where part.api == formattedDatePartViewAPI:
+                part.appendFormattedDate(to: &interpolation)
+            case .view(let part)? where part.api == dateStylePartViewAPI:
+                part.appendDateStyle(to: &interpolation)
             case .view(let part)? where part.api == textPartAPI:
                 interpolation.appendInterpolation(renderText(part.view(0), tokens))
             default:

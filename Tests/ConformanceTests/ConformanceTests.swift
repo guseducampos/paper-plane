@@ -1453,6 +1453,11 @@ struct LiveWindowTests {
         try await checkLiveDateTextsTickWithoutBlockingTheMainThread()
     }
 
+    @Test("Date styles interpolated into titles tick without blocking the main thread")
+    func interpolatedLiveDateTextsTick() async throws {
+        try await checkInterpolatedLiveDateTextsTickWithoutBlockingTheMainThread()
+    }
+
     @Test("A field cleared in the same batch as typing shows the cleared value")
     func aFieldClearedInTheSameBatchShowsTheClearedValue() async throws {
         try await checkFieldClearedInTheSameBatch()

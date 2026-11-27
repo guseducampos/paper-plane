@@ -172,7 +172,7 @@ let knownUnsupportedTypes: Set<String> = [
     "NumberFormatter", "DateFormatter", "ISO8601DateFormatter", "DateComponentsFormatter", "DateIntervalFormatter", "Formatter",
     "Measurement", "Locale", "DateInterval", "NSString", "NSNumber", "NSAttributedString", "MeasurementFormatter",
     "ByteCountFormatter", "PersonNameComponentsFormatter", "ListFormatter", "RelativeDateTimeFormatter",
-    "NSDictionary", "NSMutableDictionary", "NSSet", "NSMutableSet", "NSArray", "NSMutableArray",
+    "NSDictionary", "NSMutableDictionary", "NSSet", "NSMutableSet", "NSArray", "NSMutableArray", "Decimal", "PersonNameComponents",
 ]
 
 let foundationCollectionTypes: Set<String> = ["NSDictionary", "NSMutableDictionary", "NSSet", "NSMutableSet", "NSArray", "NSMutableArray"]
@@ -185,6 +185,8 @@ func unsupportedTypeAlternative(_ name: String) -> String? {
     case "DateFormatter", "ISO8601DateFormatter", "DateComponentsFormatter", "DateIntervalFormatter":
         "use date.formatted(...), as in date.formatted(date: .abbreviated, time: .shortened) or date.formatted(.iso8601)"
     case "Measurement": "keep the number in a Double and format it with formatted()"
+    case "Decimal": "keep the amount in a Double, or in an Int of cents, and format it with formatted(.currency(code:))"
+    case "PersonNameComponents": "keep the name's parts in Strings and join them"
     case "Locale": "format with the host's locale, which formatted() uses"
     case "DateInterval": "keep the start and end as two Dates"
     case "NumberFormatter", "Formatter", "NSString", "NSNumber", "NSAttributedString", "MeasurementFormatter",
