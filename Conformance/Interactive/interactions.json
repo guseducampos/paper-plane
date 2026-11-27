@@ -1847,20 +1847,49 @@
     ]
   },
   {
-    "file": "navigation-destination-is-presented-popped-from-above.swift",
-    "steps": [
-      0,
-      1,
-      2
-    ]
-  },
-  {
     "file": "navigation-destination-item-on-an-observed-property.swift",
     "steps": [
       0,
       2,
       1,
       2
+    ]
+  },
+  {
+    "file": "navigation-destination-for-inside-a-state-driven-screen.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "navigation-destination-is-presented-screen-contents.swift",
+    "steps": [
+      0,
+      1,
+      3,
+      2,
+      3
+    ]
+  },
+  {
+    "file": "navigation-destination-item-cleared-before-dismiss.swift",
+    "steps": [
+      0,
+      1
+    ]
+  },
+  {
+    "file": "navigation-destination-swapped-in-one-action.swift",
+    "steps": [
+      0,
+      1
+    ]
+  },
+  {
+    "file": "navigation-destination-view-and-flag-closed-together.swift",
+    "steps": [
+      0,
+      1
     ]
   }
 ]

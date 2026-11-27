@@ -908,5 +908,219 @@ struct StateDrivenDestinationTests {
         #expect(trap.cause == .containersNestedTooDeeply)
         #expect(pastLimit.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
+
+    @Test func aDestinationForDeclaredInsideAShownScreenDraws() throws {
+        let session = try #require(navigationSession("""
+        struct ContentView: View {
+            var body: some View {
+                NavigationStack {
+                    Text("Root")
+                        .navigationDestination(isPresented: .constant(true)) {
+                            Text("Shown")
+                                .navigationDestination(for: Int.self) { number in Text("\\(number)") }
+                                .navigationDestination(isPresented: .constant(true)) { Text("Inner") }
+                        }
+                }
+            }
+        }
+        """))
+        let node = try #require(rendered(session.outcome))
+        #expect(depth(of: node) == 2)
+        #expect(texts(in: node).contains("Inner"))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aValueLinkInsideAShownScreenWithItsDestinationThereStopsAsAReorder() async throws {
+        let session = try #require(navigationSession("""
+        struct ContentView: View {
+            @State private var showing = false
+
+            var body: some View {
+                NavigationStack {
+                    Button("Show") { showing = true }
+                        .navigationDestination(isPresented: $showing) {
+                            NavigationLink("Number", value: 1)
+                                .navigationDestination(for: Int.self) { number in Text("Number \\(number)") }
+                        }
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        let show = try #require(buttonAction(titled: "Show", in: node))
+        node = try #require(rendered(await session.handle([.action(show)])))
+        let screen = try #require(topScreen(of: node))
+        let link = try #require(pushActions(in: screen).first)
+        #expect(reorderTrap(await session.handle([.action(link)])))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test(arguments: ["root", "inside"])
+    func closingALowerDestinationInCodeWhileAHigherOneIsShownStops(owner: String) async throws {
+        let secondState = owner == "root" ? "" : "@State private var second = false"
+        let rootState = owner == "root" ? "@State private var second = false" : ""
+        let firstArguments = owner == "root" ? "first: $first, second: $second" : "first: $first"
+        let firstFields = owner == "root" ? "@Binding var first: Bool\n    @Binding var second: Bool" : "@Binding var first: Bool"
+        let session = try #require(navigationSession("""
+        struct First: View {
+            \(firstFields)
+            \(secondState)
+
+            var body: some View {
+                Button("Show second") { second = true }
+                    .navigationDestination(isPresented: $second) {
+                        Button("Hide first") { first = false }
+                    }
+            }
+        }
+
+        struct ContentView: View {
+            @State private var first = false
+            \(rootState)
+
+            var body: some View {
+                NavigationStack {
+                    Button("Show first") { first = true }
+                        .navigationDestination(isPresented: $first) { First(\(firstArguments)) }
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        let showFirst = try #require(buttonAction(titled: "Show first", in: node))
+        node = try #require(rendered(await session.handle([.action(showFirst)])))
+        let showSecond = try #require(buttonAction(titled: "Show second", in: node))
+        node = try #require(rendered(await session.handle([.action(showSecond)])))
+        #expect(depth(of: node) == 2)
+        let hide = try #require(buttonAction(titled: "Hide first", in: node))
+        #expect(reorderTrap(await session.handle([.action(hide)])))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test(arguments: ["split", "sheet", "list"])
+    func aStateDrivenPushWithNoStackToTakeItStops(place: String) async throws {
+        let body: String
+        switch place {
+        case "split": body = "NavigationSplitView { Shower() } detail: { Text(\"Empty\") }"
+        case "sheet": body = "NavigationStack { Text(\"Root\").sheet(isPresented: .constant(true)) { Shower() } }"
+        default: body = "NavigationStack { List { Shower() } }"
+        }
+        let session = try #require(navigationSession("""
+        struct Shower: View {
+            @State private var showing = \(place == "sheet")
+
+            var body: some View {
+                Button("Show") { showing = true }
+                    .navigationDestination(isPresented: $showing) { Text("Detail") }
+            }
+        }
+
+        struct ContentView: View {
+            var body: some View {
+                \(body)
+            }
+        }
+        """))
+        if place == "sheet" {
+            #expect(reorderTrap(session.outcome))
+        } else {
+            let node = try #require(rendered(session.outcome))
+            let show = try #require(buttonAction(titled: "Show", in: node))
+            #expect(reorderTrap(await session.handle([.action(show)])))
+        }
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aViewLeavingWithItsDestinationClosedDropsTheScreen() async throws {
+        let session = try #require(navigationSession("""
+        struct Holder: View {
+            @Binding var shows: Bool
+
+            var body: some View {
+                Text("Holder")
+                    .navigationDestination(isPresented: $shows) { Text("Pushed") }
+            }
+        }
+
+        struct ContentView: View {
+            @State private var item: Int? = 1
+            @State private var shows = false
+
+            var body: some View {
+                NavigationStack {
+                    VStack {
+                        Button("Show") { shows = true }
+                        Button("Close both") {
+                            item = nil
+                            shows = false
+                        }
+                        if item != nil {
+                            Holder(shows: $shows)
+                        }
+                    }
+                }
+            }
+        }
+        """))
+        var node = try #require(rendered(session.outcome))
+        let show = try #require(buttonAction(titled: "Show", in: node))
+        node = try #require(rendered(await session.handle([.action(show)])))
+        #expect(depth(of: node) == 1)
+        let close = try #require(buttonAction(titled: "Close both", in: node))
+        node = try #require(rendered(await session.handle([.action(close)])))
+        #expect(depth(of: node) == 0)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func nestedStacksOfSelfPresentingPagesStopAtTheScreensOfOneRender() throws {
+        let start = ContinuousClock.now
+        let session = try #require(navigationSession("""
+        struct Page: View {
+            let level: Int
+            let tier: Int
+            @State private var next = true
+
+            var body: some View {
+                VStack {
+                    Text("Page \\(level) of tier \\(tier)")
+                    if tier < 3 {
+                        NavigationStack { Page(level: 0, tier: tier + 1) }
+                    }
+                }
+                .navigationDestination(isPresented: $next) {
+                    if level < 250 {
+                        Page(level: level + 1, tier: tier)
+                    }
+                }
+            }
+        }
+
+        struct ContentView: View {
+            var body: some View {
+                NavigationStack { Page(level: 0, tier: 1) }
+            }
+        }
+        """))
+        guard case .trapped(let trap) = session.outcome else {
+            Issue.record("expected the pushed screen limit to stop the program")
+            return
+        }
+        #expect(trap.cause == .navigationTooDeep || trap.cause == .containersNestedTooDeeply)
+        #expect(ContinuousClock.now - start < .seconds(2))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
 }
+}
+
+@Test(arguments: [
+    "List { Text(\"a\").sheet(isPresented: .constant(false)) { NavigationStack { Text(\"b\").navigationDestination(isPresented: .constant(false)) { Text(\"c\") } } } }",
+    "List { NavigationLink(\"a\") { Text(\"b\").navigationDestination(isPresented: .constant(false)) { Text(\"c\") } } }",
+    "List { Text(\"a\").navigationDestination(for: Int.self) { _ in Text(\"b\").navigationDestination(isPresented: .constant(false)) { Text(\"c\") } } }",
+])
+func aStateDrivenDestinationShownOutsideAListRowIsAccepted(content: String) {
+    let source = "import SwiftUI\n\nstruct ContentView: View {\n    var body: some View {\n        NavigationStack { \(content) }\n    }\n}\n"
+    guard case .compiled = compileProgram(source: source) else {
+        Issue.record("rejected \(content): \(runProgram(source: source).outcome)")
+        return
+    }
 }

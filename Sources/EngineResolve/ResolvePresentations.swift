@@ -561,8 +561,9 @@ extension Resolver {
                 ignorePush,
                 ignoreTruncate,
                 selectionRead(close, at),
-                ignoringPresent(navigation, at: at),
-                ignoringSerialAt(at: at),
+                stoppingPresent(navigation, at: at),
+                ignoringLiveEntries(navigation, at: at),
+                ignoringLiveSerials(at: at),
             ]),
             type: .structure(navigation.context),
             position: at

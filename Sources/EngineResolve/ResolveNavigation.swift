@@ -20,7 +20,8 @@ enum NavigationContextField: Int, CaseIterable {
     case truncate
     case dismiss
     case present
-    case serialAt
+    case liveEntries
+    case liveSerials
 }
 
 final class NavigationEnvironment {
@@ -35,6 +36,10 @@ final class NavigationEnvironment {
     let linkCounter: Variable
     let splitDestination: Variable
     let splitHasDestination: Variable
+    let noClose: Variable
+    let notShown: Variable
+    let screensThisRender: Variable
+    let openStacks: Variable
     let linkIndex: FunctionDecl
     let presentedIndex: FunctionDecl
     let coveringScreenIndex: FunctionDecl
@@ -48,6 +53,7 @@ final class NavigationEnvironment {
             EnumCaseDecl(name: "presented", index: presentedEntryCase, payload: [
                 EnumPayloadField(label: nil, type: .int),
                 EnumPayloadField(label: nil, type: .function(parameters: [], result: .void)),
+                EnumPayloadField(label: nil, type: .function(parameters: [], result: .bool)),
             ]),
         ]
         current = Variable(name: "navigation.context", isMutable: true, type: .structure(context), owner: main)
@@ -58,10 +64,14 @@ final class NavigationEnvironment {
         linkCounter = Variable(name: "navigation.links", isMutable: true, type: .int, owner: main)
         splitDestination = Variable(name: "navigation.splitDestination", isMutable: true, type: .array(.view), owner: main)
         splitHasDestination = Variable(name: "navigation.splitHasDestination", isMutable: true, type: .bool, owner: main)
+        noClose = Variable(name: "navigation.noClose", isMutable: false, type: .function(parameters: [], result: .void), owner: main)
+        notShown = Variable(name: "navigation.notShown", isMutable: false, type: .function(parameters: [], result: .bool), owner: main)
+        screensThisRender = Variable(name: "navigation.screensThisRender", isMutable: true, type: .int, owner: main)
+        openStacks = Variable(name: "navigation.openStacks", isMutable: true, type: .int, owner: main)
         linkIndex = FunctionDecl(name: "navigationLinkIndex", position: 0)
         presentedIndex = FunctionDecl(name: "navigationPresentedIndex", position: 0)
         coveringScreenIndex = FunctionDecl(name: "navigationCoveringScreenIndex", position: 0)
-        for variable in [current, screens, screenSerials, claimedSerials, destinationCases, linkCounter, splitDestination, splitHasDestination] {
+        for variable in [current, screens, screenSerials, claimedSerials, destinationCases, linkCounter, splitDestination, splitHasDestination, noClose, notShown, screensThisRender, openStacks] {
             variable.isGlobal = true
             variable.isFileScope = true
         }
@@ -75,7 +85,8 @@ final class NavigationEnvironment {
             .truncate: .function(parameters: [.int], result: .void),
             .dismiss: .function(parameters: [], result: .void),
             .present: .function(parameters: [.enumeration(entry), .int, .int, .bool], result: .int),
-            .serialAt: .function(parameters: [.int], result: .int),
+            .liveEntries: .function(parameters: [], result: entries),
+            .liveSerials: .function(parameters: [], result: .array(.int)),
         ]
         context.fields = NavigationContextField.allCases.map { field in
             StructField(name: "\(field)", isMutable: false, type: fieldTypes[field] ?? .void, hasDefault: false)
@@ -123,8 +134,11 @@ extension Resolver {
         let ignorePresent = detachedClosure(named: "ignorePresent", parameters: [.enumeration(navigation.entry), .int, .int, .bool], result: .int, navigation: navigation) { _ in
             [.returnValue(self.integer(-1, at), position: at)]
         }
-        let ignoreSerialAt = detachedClosure(named: "ignoreSerialAt", parameters: [.int], result: .int, navigation: navigation) { _ in
-            [.returnValue(self.integer(0, at), position: at)]
+        let ignoreLiveEntries = detachedClosure(named: "noLiveEntries", parameters: [], result: navigation.entriesType, navigation: navigation) { _ in
+            [.returnValue(Expr(.arrayLiteral([]), type: navigation.entriesType, position: at), position: at)]
+        }
+        let ignoreLiveSerials = detachedClosure(named: "noLiveSerials", parameters: [], result: .array(.int), navigation: navigation) { _ in
+            [.returnValue(Expr(.arrayLiteral([]), type: .array(.int), position: at), position: at)]
         }
         let inactive = Expr(
             .structInit(navigation.context, [
@@ -136,7 +150,8 @@ extension Resolver {
                 ignoreTruncate,
                 ignoreDismiss,
                 ignorePresent,
-                ignoreSerialAt,
+                ignoreLiveEntries,
+                ignoreLiveSerials,
             ]),
             type: .structure(navigation.context),
             position: at
@@ -150,6 +165,12 @@ extension Resolver {
             .declare(navigation.linkCounter, integer(0, at)),
             .declare(navigation.splitDestination, Expr(.arrayLiteral([]), type: .array(.view), position: at)),
             .declare(navigation.splitHasDestination, literal(false, at)),
+            .declare(navigation.noClose, detachedClosure(named: "noClose", parameters: [], navigation: navigation) { _ in [] }),
+            .declare(navigation.notShown, detachedClosure(named: "notShown", parameters: [], result: .bool, navigation: navigation) { _ in
+                [.returnValue(self.literal(false, at), position: at)]
+            }),
+            .declare(navigation.screensThisRender, integer(0, at)),
+            .declare(navigation.openStacks, integer(0, at)),
         ]
         buildLinkIndex(navigation)
         buildPresentedIndex(navigation)
@@ -214,7 +235,7 @@ extension Resolver {
         let found = Variable(name: "found", isMutable: false, type: .int, owner: function)
         let element = Expr(.subscriptGet(read(entries, at), read(index, at)), type: .enumeration(navigation.entry), position: at)
         let matches: [Condition] = [
-            .pattern(.enumCase(presentedEntryCase, [.binding(found), .wildcard]), element),
+            .pattern(.enumCase(presentedEntryCase, [.binding(found), .wildcard, .wildcard]), element),
             .boolean(Expr(.comparison(.equal, read(found, at), read(id, at)), type: .bool, position: at)),
         ]
         let count = Expr(.builtin(.arrayCount, [read(entries, at)]), type: .int, position: at)
@@ -248,7 +269,7 @@ extension Resolver {
             .declare(index, read(from, at)),
             .whileLoop([.boolean(Expr(.comparison(.less, read(index, at), count), type: .bool, position: at))], body: [
                 .ifElse([.pattern(.enumCase(linkEntryCase, [.wildcard]), element)], then: found, otherwise: []),
-                .ifElse([.pattern(.enumCase(presentedEntryCase, [.wildcard, .wildcard]), element)], then: found, otherwise: []),
+                .ifElse([.pattern(.enumCase(presentedEntryCase, [.wildcard, .wildcard, .wildcard]), element)], then: found, otherwise: []),
                 .compoundAssign(.add, target: read(index, at), value: integer(1, at), position: at),
             ], target: JumpTarget()),
             .returnValue(integer(-1, at), position: at),
@@ -340,11 +361,15 @@ extension Resolver {
         let presentClosure = path == nil
             ? stackPresent(navigation, entries: entries, serials: serials, capturing: [box, serialBox], at: at)
             : pathStackPresent(navigation, at: at)
-        let serialAtClosure = navigationClosure(named: "serialAt", parameters: [.int], result: .int, capturing: [serialBox], at: at) { parameters in
-            [.returnValue(Expr(.subscriptGet(serials(), self.read(parameters[0], at)), type: .int, position: at), position: at)]
+        let liveEntriesClosure = navigationClosure(named: "liveEntries", parameters: [], result: navigation.entriesType, capturing: [box], at: at) { _ in
+            [.returnValue(entries(), position: at)]
+        }
+        let liveSerialsClosure = navigationClosure(named: "liveSerials", parameters: [], result: .array(.int), capturing: [serialBox], at: at) { _ in
+            [.returnValue(serials(), position: at)]
         }
         let present = navigationLocal(navigation.type(of: .present))
-        let serialAt = navigationLocal(navigation.type(of: .serialAt))
+        let liveEntries = navigationLocal(navigation.type(of: .liveEntries))
+        let liveSerials = navigationLocal(navigation.type(of: .liveSerials))
         let back = navigationClosure(named: "back", parameters: [], capturing: [truncate, box], at: at) { _ in
             let isPushed = Expr(.comparison(.greater, count(), self.integer(0, at)), type: .bool, position: at)
             let oneLess = Expr(.arithmetic(.subtract, count(), self.integer(1, at)), type: .int, position: at)
@@ -354,7 +379,7 @@ extension Resolver {
         let outerDismiss = Expr(.field(read(saved, at), NavigationContextField.dismiss.rawValue), type: navigation.type(of: .dismiss), position: at)
         let rootContext = Expr(
             .structInit(navigation.context, [
-                literal(true, at), entries(), serials(), integer(0, at), read(push, at), read(truncate, at), outerDismiss, read(present, at), read(serialAt, at),
+                literal(true, at), entries(), serials(), integer(0, at), read(push, at), read(truncate, at), outerDismiss, read(present, at), read(liveEntries, at), read(liveSerials, at),
             ]),
             type: .structure(navigation.context),
             position: at
@@ -384,7 +409,8 @@ extension Resolver {
             .declare(push, pushClosure),
             .declare(truncate, truncateClosure),
             .declare(present, presentClosure),
-            .declare(serialAt, serialAtClosure),
+            .declare(liveEntries, liveEntriesClosure),
+            .declare(liveSerials, liveSerialsClosure),
             .declare(saved, read(navigation.current, at)),
         ] + zip(navigation.navigationGlobalsSavedByEachStack, savedGlobals).flatMap { global, local -> [Stmt] in
             [
@@ -393,7 +419,12 @@ extension Resolver {
             ]
         } + [
             .assign(target: read(navigation.current, at), value: rootContext, position: at),
+            .ifElse([.boolean(Expr(.comparison(.equal, read(navigation.openStacks, at), integer(0, at)), type: .bool, position: at))], then: [
+                .assign(target: read(navigation.screensThisRender, at), value: integer(0, at), position: at),
+            ], otherwise: []),
+            .compoundAssign(.add, target: read(navigation.openStacks, at), value: integer(1, at), position: at),
             .declare(rootViews, root),
+            .compoundAssign(.subtract, target: read(navigation.openStacks, at), value: integer(1, at), position: at),
         ] + (path == nil ? [unclaimedPresentedCheck(navigation, entries: entries, serials: serials, at: at)] : []) + [
             .declare(collected, read(navigation.screens, at)),
             .declare(collectedSerials, read(navigation.screenSerials, at)),
@@ -604,10 +635,16 @@ extension Resolver {
             [.expression(Expr(.closureCall(contextField(.truncate), [self.read(index, at)]), type: .void, position: at))]
         }
         let depth = Expr(.arithmetic(.add, read(index, at), integer(1, at)), type: .int, position: at)
+        let live = { (field: NavigationContextField) in
+            Expr(.closureCall(contextField(field), []), type: navigation.type(of: field == .liveEntries ? .entries : .serials), position: at)
+        }
         let screenContext = Expr(
             .structInit(navigation.context, [
-                literal(true, at), contextField(.entries), contextField(.serials), depth, contextField(.push), contextField(.truncate), dismiss,
-                contextField(.present), contextField(.serialAt),
+                literal(true, at),
+                givenSerial == nil ? contextField(.entries) : live(.liveEntries),
+                givenSerial == nil ? contextField(.serials) : live(.liveSerials),
+                depth, contextField(.push), contextField(.truncate), dismiss,
+                contextField(.present), contextField(.liveEntries), contextField(.liveSerials),
             ]),
             type: .structure(navigation.context),
             position: at
@@ -619,6 +656,8 @@ extension Resolver {
         let flag = listFlag
         let savedFlag = navigationLocal(.bool)
         return [
+            .compoundAssign(.add, target: read(navigation.screensThisRender, at), value: integer(1, at), position: at),
+            navigationDepthTrap(beyond: read(navigation.screensThisRender, at), at: at),
             .expression(Expr(.builtin(.arrayAppend, [read(navigation.claimedSerials, at), serial()]), type: .void, position: at)),
             .declare(saved, read(navigation.current, at)),
             .declare(savedFlag, read(flag, at)),

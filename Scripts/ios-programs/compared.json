@@ -1091,20 +1091,6 @@
     ]
   },
   {
-    "file": "Conformance/Interactive/navigation-destination-is-presented-popped-from-above.swift",
-    "steps": [
-      {
-        "element": "Show first"
-      },
-      {
-        "element": "Show second"
-      },
-      {
-        "element": "Hide first"
-      }
-    ]
-  },
-  {
     "file": "Conformance/Interactive/navigation-destination-item-on-an-observed-property.swift",
     "steps": [
       {
@@ -1128,6 +1114,67 @@
       {
         "element": "Show on stack"
       }
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/navigation-destination-for-inside-a-state-driven-screen.swift",
+    "steps": [
+      {
+        "element": "Show"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/navigation-destination-is-presented-screen-contents.swift",
+    "steps": [
+      {
+        "element": "Show"
+      },
+      {
+        "element": "Inner"
+      },
+      {
+        "element": "Back from inner"
+      },
+      {
+        "element": "Linked"
+      },
+      {
+        "element": "Back from linked"
+      },
+      0
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/navigation-destination-item-cleared-before-dismiss.swift",
+    "steps": [
+      {
+        "element": "Open"
+      },
+      {
+        "element": "Done"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/navigation-destination-swapped-in-one-action.swift",
+    "steps": [
+      {
+        "element": "Show a"
+      },
+      {
+        "element": "Swap"
+      },
+      0
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/navigation-destination-view-and-flag-closed-together.swift",
+    "steps": [
+      {
+        "element": "Show"
+      },
+      0
     ]
   }
 ]
