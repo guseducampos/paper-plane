@@ -306,7 +306,7 @@ public final class Machine {
         sweepViewState()
         actions = pendingActions
         if hasIntermediateActionsOfThisBatch {
-            dropIntermediateActionsTheTreeKeeps(Set(actions.map(\.identity)))
+            removedActions += takeLifecycleActionsOfThisBatch(keepingOnly: Set(actions.map(\.identity)))
             capIntermediateActions()
         }
         swap(&identities, &visitedIdentities)

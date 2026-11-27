@@ -160,3 +160,41 @@ extension LiveWindowTests {
         #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 }
+
+private let fastTimerWithTransitions = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var a = 0
+    @State private var b = 0
+    let timer = Timer.publish(every: 0.01, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        VStack {
+            if a != b {
+                Text("x").transition(.opacity).onDisappear { print("gone") }
+            }
+            Text("a \\(a) b \\(b)")
+        }
+        .onReceive(timer) { _ in
+            withAnimation(.linear(duration: 0.3)) { a += 1 }
+            b += 1
+        }
+    }
+}
+"""
+
+extension LiveWindowTests {
+    @MainActor
+    @Test("A view shown only between two groups of a fast timer's ticks never stops the program when its onDisappear comes late")
+    func lateDisappearancesOfViewsShownBetweenGroupsDoNotStop() async throws {
+        guard case .compiled(let compiled) = compileProgram(source: fastTimerWithTransitions) else {
+            Issue.record("the program was rejected")
+            return
+        }
+        let live = try #require(LiveProgram(compiled, animates: true))
+        try await Task.sleep(for: .seconds(3))
+        #expect(live.session.failure == nil, "\(String(describing: live.session.failure))")
+        #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+}

@@ -48,9 +48,12 @@ extension Machine {
         intermediate.kept.last?.batch == intermediate.batch
     }
 
-    func dropIntermediateActionsTheTreeKeeps(_ identities: Set<Int>) {
+    func takeLifecycleActionsOfThisBatch(keepingOnly identities: Set<Int>) -> [RecordedAction] {
         let batch = intermediate.batch
         releaseKeptActions(markingExpired: false) { $0.batch == batch && !$0.isChangeCallback && identities.contains($0.action.identity) }
+        let lifecycle = intermediate.kept.filter { $0.batch == batch && !$0.isChangeCallback }.map(\.action)
+        intermediate.kept.removeAll { $0.batch == batch && !$0.isChangeCallback }
+        return lifecycle
     }
 
     func intermediateAction(_ index: Int) -> RecordedAction? {
@@ -70,7 +73,7 @@ extension Machine {
                 continue
             }
             heap.release(entry.action.closure)
-            if markingExpired {
+            if markingExpired, entry.isChangeCallback {
                 intermediate.expiredCallbackIDs.insert(entry.action.identity)
             }
         }
