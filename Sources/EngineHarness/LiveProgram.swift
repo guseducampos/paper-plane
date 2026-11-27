@@ -16,10 +16,10 @@ public final class LiveProgram {
 
     public init?(
         _ compiled: CompiledProgram, animates: Bool = false, showsNavigationBars: Bool = true, hostFrame: CGSize? = nil, hostAlignment: Alignment = .center,
-        network: NetworkAccess = .none
+        network: NetworkAccess = .none, capabilities: CapabilityAccess = .none
     ) {
         let buildStart = ContinuousClock.now
-        let session = ProgramSession(compiled, network: network)
+        let session = ProgramSession(compiled, network: network, capabilities: capabilities)
         guard case .rendered(let first) = session.outcome else {
             _ = session.close()
             return nil

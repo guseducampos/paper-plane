@@ -31,8 +31,22 @@ public enum NetworkResult: Sendable, Equatable {
     }
 }
 
+public enum LocationFailureCode: Int, Sendable, Equatable {
+    case denied = 1
+    case unavailable = 2
+}
+
+public enum LocationResult: Sendable, Equatable {
+    case fix(latitude: Double, longitude: Double, horizontalAccuracy: Double, secondsSinceReferenceDate: Double)
+    case failure(LocationFailureCode)
+}
+
+private let cancelledLocationCode = 3
+
 struct NetworkState {
     var pending: NetworkRequestRecord?
+    var pendingLocation: Int?
+    var locationResults: [Int: LocationResult] = [:]
     var nextID = 1
     var results: [Int: NetworkResult] = [:]
     var pendingDecode: Int?
@@ -73,6 +87,19 @@ extension Machine {
         network.results[id] = nil
     }
 
+    public func takePendingLocationRequest() -> Int? {
+        defer { network.pendingLocation = nil }
+        return network.pendingLocation
+    }
+
+    public func completeLocationRequest(_ id: Int, with result: LocationResult) {
+        network.locationResults[id] = result
+    }
+
+    public func discardLocationRequest(_ id: Int) {
+        network.locationResults[id] = nil
+    }
+
     func performNetworkOperation(_ operation: LibraryOperation, _ registers: LibraryRegisters) -> TrapReason? {
         switch operation {
         case .urlParse:
@@ -106,6 +133,13 @@ extension Machine {
             return startRequest(registers)
         case .networkFinish:
             return finishRequest(registers)
+        case .locationStart:
+            let id = network.nextID
+            network.nextID += 1
+            network.pendingLocation = id
+            registers.resultRaw[0] = id
+        case .locationFinish:
+            finishLocationRequest(registers)
         case .urlErrorDescription:
             let index = registers.raw[0]
             let code = urlErrorCodes.indices.contains(index) ? urlErrorCodes[index].code : -1
@@ -186,6 +220,28 @@ extension Machine {
         network.pending = NetworkRequestRecord(id: id, url: url, method: method, headers: headers, body: body)
         registers.resultRaw[0] = id
         return nil
+    }
+
+    private func finishLocationRequest(_ registers: LibraryRegisters) {
+        let id = registers.raw[0]
+        let cancelled = registers.raw[1] != 0
+        if network.pendingLocation == id {
+            network.pendingLocation = nil
+        }
+        for slot in 0..<5 {
+            registers.resultRaw[slot] = 0
+        }
+        switch network.locationResults.removeValue(forKey: id) {
+        case .fix(let latitude, let longitude, let accuracy, let seconds)?:
+            registers.resultRaw[1] = doubleBits(latitude)
+            registers.resultRaw[2] = doubleBits(longitude)
+            registers.resultRaw[3] = doubleBits(accuracy)
+            registers.resultRaw[4] = doubleBits(seconds)
+        case .failure(let code)?:
+            registers.resultRaw[0] = code.rawValue
+        case nil:
+            registers.resultRaw[0] = cancelled ? cancelledLocationCode : LocationFailureCode.unavailable.rawValue
+        }
     }
 
     private func finishRequest(_ registers: LibraryRegisters) -> TrapReason? {

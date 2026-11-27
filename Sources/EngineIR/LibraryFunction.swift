@@ -162,6 +162,8 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case timerFireDate
     case cancelTimer
     case endAnimation
+    case locationStart
+    case locationFinish
 }
 
 extension LibraryFunction {
@@ -171,7 +173,8 @@ extension LibraryFunction {
              .dateSinceNow, .dateIntervalSinceNow, .startTask, .cancelTask, .taskIsCancelled, .jsonDecode, .urlParse, .urlHost,
              .urlAppendingPath, .urlAppendingQueryItems, .networkStart, .networkFinish, .urlErrorDescription, .jsonDecodeStart,
              .jsonDecodeFinish, .makeObject, .objectsIdentical, .urlHostEncoded, .urlAppendingPathComponent, .urlComponentsURL,
-             .urlComponentsString, .urlComponentsHost, .settingBox, .calendarIsDateIn, .dateFormattedRelative, .checkScrollOutsideBody, .jsonEncode, .refuseErrorText, .timerFireDate, .cancelTimer, .endAnimation:
+             .urlComponentsString, .urlComponentsHost, .settingBox, .calendarIsDateIn, .dateFormattedRelative, .checkScrollOutsideBody, .jsonEncode, .refuseErrorText, .timerFireDate, .cancelTimer, .endAnimation,
+             .locationStart, .locationFinish:
             true
         case .parseInt, .parseDouble, .format, .containsText, .containsCharacters, .localizedCaseInsensitiveContains,
              .localizedStandardContains, .capitalized, .trimming, .replacingOccurrences, .components, .split, .prefix, .suffix,

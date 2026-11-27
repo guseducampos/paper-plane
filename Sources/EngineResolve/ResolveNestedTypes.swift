@@ -104,6 +104,10 @@ extension Resolver {
             if let geometry = geometryType(named: name) { return geometry }
             return nil
         }
+        if let member = syntax.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil, let base = member.base,
+           try capabilityNamespace(base) != nil {
+            return capabilities.nested[member.declName.baseName.text]
+        }
         guard let member = syntax.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil, let base = member.base,
               let owner = try typeReference(base) else {
             return nil
@@ -125,6 +129,7 @@ extension Resolver {
         if node.genericArgumentClause != nil {
             throw failure(.unsupportedType, at: at, item: "type \(text(of: node))")
         }
+        if let capability = try capabilityMemberType(node) { return capability }
         let qualified = text(of: node)
         if importsSwiftUI, firstClassValueTypes.contains(qualified), isUnshadowedValueType(qualified) {
             return .swiftUIValue(qualified)

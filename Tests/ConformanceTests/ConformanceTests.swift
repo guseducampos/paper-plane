@@ -78,6 +78,7 @@ enum ConformanceLayout {
         "literals", "arithmetic", "control-flow", "functions", "closures", "structs",
         "enums", "arrays", "optionals", "strings", "value-semantics", "uuid", "equality", "key-paths", "nested-types",
         "numbers", "ranges", "sets", "dictionaries", "dates", "errors", "async", "json", "network", "classes", "geometry", "extensions", "comparable", "protocols",
+        "capabilities",
     ]
 
     static let repositoryRoot: URL = URL(fileURLWithPath: #filePath)
@@ -93,6 +94,17 @@ enum ConformanceLayout {
     static let interactiveDirectory = conformanceRoot.appending(path: "Interactive")
     static let snapshotSource = repositoryRoot.appending(path: "Sources/ViewSnapshot/ViewSnapshot.swift")
     static let expectationsFile = rejectedDirectory.appending(path: "expectations.json")
+    static let capabilityFixturesFile = conformanceRoot.appending(path: "capability-fixtures.json")
+    static let capabilityStubDirectory = repositoryRoot.appending(path: "Sources/Capabilities")
+
+    static let capabilityFixtures: [String: String] = {
+        guard let data = try? Data(contentsOf: capabilityFixturesFile) else { return [:] }
+        return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
+    }()
+
+    static func locationFixture(for relativePath: String) -> String? {
+        capabilityFixtures[relativePath]
+    }
 
     static let acceptedPrograms = programs(under: acceptedDirectory)
     static let trappingPrograms = programs(under: trappingDirectory)
@@ -246,7 +258,7 @@ enum NativeRuns {
         return digest.prefix(8).map { String(format: "%02x", $0) }.joined()
     }()
 
-    static func result(of binary: URL, writing fileName: String?) async throws -> NativeRun {
+    static func result(of binary: URL, writing fileName: String?, environment: [String: String] = [:]) async throws -> NativeRun {
         let kept = URL(fileURLWithPath: binary.path + ".run-on-\(systemBuild)")
         if let stdout = try? Data(contentsOf: kept.appending(path: outputName)) {
             return NativeRun(directory: kept, stdout: stdout, exit: .exited(0))
@@ -254,7 +266,7 @@ enum NativeRuns {
         let fresh = URL(fileURLWithPath: binary.path + ".run-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: fresh, withIntermediateDirectories: true)
         let target = fileName.map { fresh.appending(path: $0).path } ?? fresh.path
-        let output = try await ProcessRunner.run(executable: binary, arguments: [target], timeout: 60)
+        let output = try await ProcessRunner.run(executable: binary, arguments: [target], environment: environment, timeout: 60)
         guard output.exit == .exited(0) else {
             try? FileManager.default.removeItem(at: fresh)
             return NativeRun(directory: fresh, stdout: output.stdout, exit: output.exit)
@@ -287,6 +299,7 @@ enum ProcessRunner {
         executable: URL,
         arguments: [String],
         workingDirectory: URL? = nil,
+        environment: [String: String] = [:],
         timeout: TimeInterval
     ) async throws -> ProcessOutput {
         try await withCheckedThrowingContinuation { continuation in
@@ -296,6 +309,7 @@ enum ProcessRunner {
                         executable: executable,
                         arguments: arguments,
                         workingDirectory: workingDirectory,
+                        environment: environment,
                         timeout: timeout
                     )
                     continuation.resume(returning: output)
@@ -310,6 +324,7 @@ enum ProcessRunner {
         executable: URL,
         arguments: [String],
         workingDirectory: URL? = nil,
+        environment: [String: String] = [:],
         timeout: TimeInterval
     ) throws -> ProcessOutput {
         let fileManager = FileManager.default
@@ -332,6 +347,9 @@ enum ProcessRunner {
         process.executableURL = executable
         process.arguments = arguments
         process.currentDirectoryURL = workingDirectory
+        if !environment.isEmpty {
+            process.environment = ProcessInfo.processInfo.environment.merging(environment) { _, given in given }
+        }
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = stdoutHandle
         process.standardError = stderrHandle
@@ -362,6 +380,76 @@ enum ProcessRunner {
             stderr: try Data(contentsOf: stderrURL),
             exit: exit
         )
+    }
+}
+
+let capabilityModuleNameForSwiftc = "Capabilities"
+
+enum CapabilityStub {
+    static let locationFixtureKey = "DUI_LOCATION_FIXTURE"
+
+    static func isImported(by source: String) -> Bool {
+        source.range(of: #"(?m)^import \#(capabilityModuleNameForSwiftc)\s*$"#, options: .regularExpression) != nil
+    }
+
+    static let sourceFiles: [URL] = {
+        let files = (try? FileManager.default.contentsOfDirectory(at: ConformanceLayout.capabilityStubDirectory, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "swift" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }()
+
+    static let sourceDigest: String = {
+        let joined = sourceFiles.map { (try? String(contentsOf: $0, encoding: .utf8)) ?? "" }.joined(separator: "\n")
+        return SHA256.hash(data: Data(joined.utf8)).map { String(format: "%02x", $0) }.joined()
+    }()
+
+    private static let builder = StubBuilder()
+
+    static func libraryDirectory() async throws -> URL {
+        try await builder.directory()
+    }
+
+    static func environment(fixture: String?) -> [String: String] {
+        [locationFixtureKey: fixture ?? "denied"]
+    }
+
+    static func access(fixture: String?) -> CapabilityAccess {
+        guard let fixture, let provider = FixedLocationProvider(fixture: fixture) else { return .none }
+        return CapabilityAccess(location: .granted(provider))
+    }
+}
+
+actor StubBuilder {
+    private var built: URL?
+
+    func directory() async throws -> URL {
+        if let built { return built }
+        let directory = NativeCompiler.cacheRoot.appending(path: "capabilities-\(CapabilityStub.sourceDigest.prefix(16))")
+        let library = directory.appending(path: "lib\(capabilityModuleNameForSwiftc).a")
+        if !FileManager.default.fileExists(atPath: library.path) {
+            try await build(into: directory)
+        }
+        built = directory
+        return directory
+    }
+
+    private func build(into directory: URL) async throws {
+        let fileManager = FileManager.default
+        try fileManager.createDirectory(at: NativeCompiler.cacheRoot, withIntermediateDirectories: true)
+        let staging = NativeCompiler.cacheRoot.appending(path: ".staging-\(UUID().uuidString)")
+        try fileManager.createDirectory(at: staging, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: staging) }
+        let module = capabilityModuleNameForSwiftc
+        let output = try await ProcessRunner.run(
+            executable: NativeCompiler.swiftcExecutable,
+            arguments: ["swiftc", "-swift-version", "6", "-parse-as-library", "-module-name", module, "-emit-library", "-static",
+                        "-emit-module", "-emit-module-path", "\(module).swiftmodule"] + CapabilityStub.sourceFiles.map(\.path) + ["-o", "lib\(module).a"],
+            workingDirectory: staging,
+            timeout: 300
+        )
+        guard output.exit == .exited(0) else { throw NativeCompilationFailure(diagnostics: output.stderrText) }
+        if (try? fileManager.moveItem(at: staging, to: directory)) == nil, !fileManager.fileExists(atPath: directory.path) {
+            throw NativeCompilationFailure(diagnostics: "could not keep the Capabilities stub in \(directory.path)")
+        }
     }
 }
 
@@ -452,9 +540,10 @@ enum NativeCompiler {
         """
     }
 
-    static func compiledInteractive(source: String, steps: [InteractionStep], animates: Bool = false) async throws -> URL {
+    static func compiledInteractive(source: String, steps: [InteractionStep], animates: Bool = false, fixture: String? = nil) async throws -> URL {
         let links = source.contains("NavigationLink") ? recordingLinks : ""
-        return try await compiledWithSnapshots(source: withRecordingGestures(source) + links + interactiveDriver(steps: steps, animates: animates), flavor: "interactive")
+        let flavor = fixture.map { "interactive with location \($0)" } ?? "interactive"
+        return try await compiledWithSnapshots(source: withRecordingGestures(source) + links + interactiveDriver(steps: steps, animates: animates), flavor: flavor)
     }
 
     private static let recordingLinks = """
@@ -500,7 +589,8 @@ enum NativeCompiler {
     static let compilerArguments = ["-swift-version", "6", "-module-name", programModuleName]
 
     private static func cacheDirectory(flavor: String, source: String) -> URL {
-        let digest = SHA256.hash(data: Data("\(compilerVersion)\n\(compilerArguments.joined(separator: " "))\n\(flavor)\n\(source)".utf8))
+        let stub = CapabilityStub.isImported(by: source) ? "\n\(CapabilityStub.sourceDigest)" : ""
+        let digest = SHA256.hash(data: Data("\(compilerVersion)\n\(compilerArguments.joined(separator: " "))\n\(flavor)\n\(source)\(stub)".utf8))
         let key = digest.map { String(format: "%02x", $0) }.joined()
         return cacheRoot.appending(path: key)
     }
@@ -522,6 +612,10 @@ enum NativeCompiler {
         var arguments = ["swiftc"] + compilerArguments
         if emittingSIL {
             arguments.append("-emit-sil")
+        }
+        if CapabilityStub.isImported(by: source) {
+            let stub = try await CapabilityStub.libraryDirectory()
+            arguments += ["-I", stub.path, "-L", stub.path, "-l\(capabilityModuleNameForSwiftc)"]
         }
         arguments += ["main.swift"] + supportFiles.map(\.path) + ["-o", outputName]
         let output = try await ProcessRunner.run(
@@ -682,11 +776,12 @@ struct ConformanceCatalogTests {
 @Test("Accepted program matches swiftc", arguments: ConformanceLayout.acceptedPrograms)
 func acceptedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
     let source = try program.source()
+    let fixture = ConformanceLayout.locationFixture(for: program.relativePath)
     let binary = try await NativeCompiler.compiledProgram(source: source, trapping: false)
-    let native = try await ProcessRunner.run(executable: binary, arguments: [], timeout: 60)
+    let native = try await ProcessRunner.run(executable: binary, arguments: [], environment: CapabilityStub.environment(fixture: fixture), timeout: 60)
     #expect(native.exit == .exited(0), "swiftc build ended with \(native.exit)")
 
-    let engine = runProgram(source: source)
+    let engine = runProgram(source: source, capabilities: CapabilityStub.access(fixture: fixture))
     #expect(engine.outcome.isCompleted, "engine outcome was \(engine.outcome.summary)")
     let outputsMatch = Data(engine.output.utf8) == native.stdout
     #expect(
@@ -1593,8 +1688,9 @@ struct LiveWindowTests {
 func checkInteractiveProgram(_ interaction: Interaction) async throws {
     let source = try String(contentsOf: interaction.url, encoding: .utf8)
     try ClockReading.refuse(source)
-    let binary = try await NativeCompiler.compiledInteractive(source: source, steps: interaction.steps, animates: interaction.animates)
-    let native = try await NativeRuns.result(of: binary, writing: nil)
+    let fixture = ConformanceLayout.locationFixture(for: "Interactive/\(interaction.file)")
+    let binary = try await NativeCompiler.compiledInteractive(source: source, steps: interaction.steps, animates: interaction.animates, fixture: fixture)
+    let native = try await NativeRuns.result(of: binary, writing: nil, environment: CapabilityStub.environment(fixture: fixture))
     let directory = native.directory
     #expect(native.exit == .exited(0), "swiftc build ended with \(native.exit)")
 
@@ -1602,7 +1698,7 @@ func checkInteractiveProgram(_ interaction: Interaction) async throws {
         Issue.record("engine rejected the program: \(runProgram(source: source).outcome.summary)")
         return
     }
-    guard let live = LiveProgram(compiled, animates: interaction.animates, showsNavigationBars: false) else {
+    guard let live = LiveProgram(compiled, animates: interaction.animates, showsNavigationBars: false, capabilities: CapabilityStub.access(fixture: fixture)) else {
         Issue.record("engine did not produce a view")
         return
     }
@@ -2395,12 +2491,13 @@ func oversizedViewsProduceNoImage(side: String, height: String) throws {
 @Test("Trapping program traps like swiftc", arguments: ConformanceLayout.trappingPrograms)
 func trappingProgramTrapsLikeSwiftc(program: ConformanceProgram) async throws {
     let source = try program.source()
+    let fixture = ConformanceLayout.locationFixture(for: program.relativePath)
     let binary = try await NativeCompiler.compiledProgram(source: source, trapping: true)
-    let native = try await ProcessRunner.run(executable: binary, arguments: [], timeout: 60)
+    let native = try await ProcessRunner.run(executable: binary, arguments: [], environment: CapabilityStub.environment(fixture: fixture), timeout: 60)
     #expect(native.exit.failedAtRuntime, "swiftc build ended with \(native.exit) instead of trapping")
     #expect(!native.stdout.isEmpty, "the program must print before it traps")
 
-    let engine = runProgram(source: source)
+    let engine = runProgram(source: source, capabilities: CapabilityStub.access(fixture: fixture))
     #expect(engine.outcome.trap != nil, "engine outcome was \(engine.outcome.summary)")
     let outputsMatch = Data(engine.output.utf8) == native.stdout
     #expect(

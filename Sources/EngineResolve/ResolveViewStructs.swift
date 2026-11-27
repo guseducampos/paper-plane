@@ -36,6 +36,7 @@ extension Resolver {
         }
         importsSwiftUI = imported.contains("SwiftUI")
         importsCharts = imported.contains(chartsModule)
+        importsCapabilities = imported.contains(capabilityModuleName)
     }
 
     func importedAPIs(_ key: String) -> [ViewAPI] {

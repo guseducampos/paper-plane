@@ -231,6 +231,7 @@ final class Resolver {
     var currentCasePosition: Int32 = 0
     var importsSwiftUI = false
     var importsCharts = false
+    var importsCapabilities = false
     var pendingPatternBindings: [String: Variable] = [:]
     var labelPatternBindings: [String: Variable] = [:]
     var isBuildingChart = false
@@ -316,6 +317,7 @@ final class Resolver {
     var shapeStructs: [ObjectIdentifier: Int32] = [:]
     var foundationJSON: FoundationJSONTypes?
     var foundationNetwork: FoundationNetworkTypes?
+    var capabilityTypes: CapabilityTypes?
     var foundationJSONEncoding: FoundationJSONEncodingTypes?
     var usesJSONEncodeTape = false
     var freshCoderLocals: [ObjectIdentifier: (variable: Variable, scope: Scope)] = [:]
@@ -403,6 +405,9 @@ final class Resolver {
         usesSelection = programUsesSelection
         collectDeclarations(tree)
         _ = anyError
+        if importsCapabilities {
+            _ = capabilities
+        }
         let rootView = makeRootView()
         rootViewExists = rootView != nil
         let actionInvoker = rootView == nil ? nil : makeActionInvoker()
@@ -983,6 +988,7 @@ final class Resolver {
     private func isDescribedByItsFields(_ type: TypeRef) -> Bool {
         guard let identity = nominalIdentity(solver.shallow(type)) else { return false }
         if case .structure(let structure) = solver.shallow(type), structure === cancellationErrorDeclaration { return true }
+        if isCapabilityFailure(type) { return true }
         if isClassType(type) { return false }
         return nominalDeclarations[identity] != nil && viewStructs[identity] == nil && outerTypes[identity] == nil
     }

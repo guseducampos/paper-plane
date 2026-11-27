@@ -2068,5 +2068,24 @@
       1,
       2
     ]
+  },
+  {
+    "file": "location-button-granted.swift",
+    "steps": [
+      0,
+      0
+    ]
+  },
+  {
+    "file": "location-button-denied.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "location-history-with-bindings.swift",
+    "steps": [
+      0
+    ]
   }
 ]

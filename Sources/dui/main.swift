@@ -29,11 +29,14 @@ func run(_ path: String, policy: NetworkPolicy) -> Int32 {
         return runView(compiled, path: path)
     }
     let transport = policy == .none ? nil : URLSessionTransport(limits: policy.limits)
-    let result = runProgram(source: source, network: NetworkAccess(policy: policy, transport: transport))
+    let result = runProgram(source: source, network: NetworkAccess(policy: policy, transport: transport), capabilities: capabilityAccess)
     transport?.invalidate()
     print(result.output, terminator: "")
     for refusal in result.networkRefusals {
         printError("\(path): network refused: \(refusal.url) (\(refusal.reason))")
+    }
+    for refusal in result.capabilityRefusals {
+        printError("\(path): \(refusal.capability.rawValue) refused (\(refusal.reason))")
     }
     switch result.outcome {
     case .completed:
@@ -48,7 +51,7 @@ func run(_ path: String, policy: NetworkPolicy) -> Int32 {
 }
 
 func runView(_ compiled: CompiledProgram, path: String) -> Int32 {
-    let session = ProgramSession(compiled)
+    let session = ProgramSession(compiled, capabilities: capabilityAccess)
     print(session.takeOutput(), terminator: "")
     let failure = session.failure
     _ = session.close()
@@ -232,7 +235,7 @@ let renderSettlingLimit = Duration.seconds(3)
 
 @MainActor
 func renderAfterTasksSettle(_ compiled: CompiledProgram, path: String, to imagePath: String, size: CGSize?) -> Int32 {
-    guard let live = LiveProgram(compiled, hostFrame: size) else {
+    guard let live = LiveProgram(compiled, hostFrame: size, capabilities: capabilityAccess) else {
         printError("\(path) has no struct ContentView: View, or it stopped while building")
         return 1
     }
@@ -283,7 +286,7 @@ func show(_ path: String, seconds text: String) -> Int32 {
     guard case .compiled(let compiled) = compileProgram(source: source) else {
         return check(path, policy: .none)
     }
-    guard let live = LiveProgram(compiled) else {
+    guard let live = LiveProgram(compiled, capabilities: capabilityAccess) else {
         printError("\(path) has no struct ContentView: View, or it stopped while building")
         return 1
     }
@@ -310,6 +313,7 @@ func processorTime() -> Double {
 }
 
 var allowedHosts: [String] = []
+var fixedLocation = ProcessInfo.processInfo.environment["DUI_LOCATION"]
 var renderSize: CGSize?
 var targetPlatform = TargetPlatform.current
 var arguments: [String] = []
@@ -317,6 +321,12 @@ var remaining = CommandLine.arguments[...]
 while let next = remaining.popFirst() {
     if next == "--allow-host", let host = remaining.popFirst() {
         allowedHosts.append(host)
+    } else if next == "--location" {
+        guard let fixture = remaining.popFirst(), FixedLocationProvider(fixture: fixture) != nil else {
+            printError("--location takes a latitude and a longitude, as in 37.33,-122.01, optionally followed by an accuracy in meters and a time in seconds since 1970")
+            exit(2)
+        }
+        fixedLocation = fixture
     } else if next == "--size" {
         guard let size = remaining.popFirst().flatMap(windowSize) else {
             printError("--size takes a width and a height, as in 900x600")
@@ -334,6 +344,7 @@ while let next = remaining.popFirst() {
     }
 }
 let policy = allowedHosts.isEmpty ? NetworkPolicy.none : NetworkPolicy(allowedHosts: allowedHosts)
+let capabilityAccess = CapabilityAccess(location: fixedLocation.flatMap(FixedLocationProvider.init(fixture:)).map { LocationAccess.granted($0) } ?? .none)
 if targetPlatform != .current, arguments.count < 2 || arguments[1] != "check" {
     printError("--platform works only with check, because only the platform the engine runs on can run a program")
     exit(2)
@@ -351,7 +362,7 @@ if arguments.count == 4 || (arguments.count == 5 && arguments[4] == "--live"), a
     exit(MainActor.assumeIsolated { render(arguments[2], to: arguments[3], live: arguments.count == 5, size: renderSize) })
 }
 guard arguments.count == 3 else {
-    printError("usage: dui run|check|bench <file.swift> [--allow-host host]..., dui check <file.swift> --platform ios|macos, dui render <file.swift> <image.png> [--live] [--size 900x600], dui time <file.swift> <steps.json>, dui show <file.swift> <seconds>, or dui compare-images <a.png> <b.png> <ignored top rows>")
+    printError("usage: dui run|check|bench <file.swift> [--allow-host host]... [--location lat,lon], dui check <file.swift> --platform ios|macos, dui render <file.swift> <image.png> [--live] [--size 900x600], dui time <file.swift> <steps.json>, dui show <file.swift> <seconds>, or dui compare-images <a.png> <b.png> <ignored top rows>")
     exit(2)
 }
 

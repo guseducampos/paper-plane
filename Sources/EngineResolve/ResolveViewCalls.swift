@@ -898,7 +898,10 @@ let fileAlternative = "programs have no file access; reading or writing files ne
 let photoAlternative = "programs have no photo library access; choosing photos needs a host capability"
 
 
-let pendingNameAlternatives: [String: String] = [
+let pendingNameAlternatives: [String: String] = Dictionary(uniqueKeysWithValues: coreLocationNames.map { ($0, coreLocationAlternative) } + mapKitNames.map { ($0, mapKitAlternative) })
+    .merging(otherPendingNameAlternatives) { first, _ in first }
+
+private let otherPendingNameAlternatives: [String: String] = [
     "StrokeStyle": "write StrokeStyle(lineWidth:lineCap:lineJoin:miterLimit:dash:dashPhase:) directly in stroke(style:) or stroke(_:style:)",
     "CGLineCap": "write .butt, .round or .square directly in StrokeStyle(lineCap:)",
     "CGLineJoin": "write .miter, .round or .bevel directly in StrokeStyle(lineJoin:)",

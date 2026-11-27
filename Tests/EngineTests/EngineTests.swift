@@ -46,11 +46,23 @@ private func describe(_ outcome: RunOutcome) -> String {
     }
 }
 
+private let capabilityFixtures: [String: String] = {
+    let file = repositoryRoot.appending(path: "Conformance/capability-fixtures.json")
+    guard let data = try? Data(contentsOf: file) else { return [:] }
+    return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
+}()
+
+private func capabilities(for program: URL) -> CapabilityAccess {
+    let relative = program.pathComponents.drop { $0 != "Conformance" }.dropFirst().joined(separator: "/")
+    guard let fixture = capabilityFixtures[relative], let provider = FixedLocationProvider(fixture: fixture) else { return .none }
+    return CapabilityAccess(location: .granted(provider))
+}
+
 @Test(arguments: corpusPrograms("Accepted") + corpusPrograms("Trapping"), [1, 3])
 func pausingDoesNotChangeTheRun(program: URL, stepQuantum: Int) throws {
     let source = try load(program)
-    let whole = runProgram(source: source)
-    let sliced = runProgram(source: source, stepQuantum: stepQuantum)
+    let whole = runProgram(source: source, capabilities: capabilities(for: program))
+    let sliced = runProgram(source: source, stepQuantum: stepQuantum, capabilities: capabilities(for: program))
     #expect(whole.output == sliced.output, "\(program.lastPathComponent)")
     #expect(describe(whole.outcome) == describe(sliced.outcome), "\(program.lastPathComponent)")
 }

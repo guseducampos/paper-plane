@@ -116,6 +116,7 @@ extension Resolver {
             if case .structure(let structure) = type { try rejectBareErasedStruct(name, structure, at: at) }
             return type
         }
+        try rejectCapabilityNamespaceAsType(name, at: at)
         if let existential = try protocolTypeReference(name, specifier: nil, at: at) {
             return existential
         }

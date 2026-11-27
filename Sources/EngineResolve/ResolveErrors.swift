@@ -392,8 +392,10 @@ extension Resolver {
             let type = anyError.cases[index].payload[0].type
             return .enumCase(index, [.binding(try catchBinding(cast.name, type: type, sharing: &shared, at: at))])
         }
-        if let expressionPattern = syntax.as(ExpressionPatternSyntax.self), let typeName = errorTypeName(of: expressionPattern.expression) {
-            guard let type = nominalType(named: typeName) ?? foundationJSONType(named: typeName), let index = errorCaseIndex(of: type) else {
+        if let expressionPattern = syntax.as(ExpressionPatternSyntax.self), let base = errorTypeBase(of: expressionPattern.expression) {
+            let typeName = base.as(DeclReferenceExprSyntax.self)?.baseName.text
+            guard let type = try typeName.flatMap({ nominalType(named: $0) ?? foundationJSONType(named: $0) }) ?? typeReference(base),
+                  let index = errorCaseIndex(of: type) else {
                 throw failure(.typeMismatch, at: at, item: "catch pattern \(text(of: syntax)) on a type that does not conform to Error")
             }
             let (inner, bindings) = try resolveCasePattern(syntax, type: type, sharing: shared)
@@ -441,14 +443,17 @@ extension Resolver {
         return expression.as(DeclReferenceExprSyntax.self)?.baseName.text
     }
 
-    private func errorTypeName(of syntax: ExprSyntax) -> String? {
+    private func errorTypeBase(of syntax: ExprSyntax) -> ExprSyntax? {
         let member: MemberAccessExprSyntax?
         if let call = syntax.as(FunctionCallExprSyntax.self) {
             member = call.calledExpression.as(MemberAccessExprSyntax.self)
         } else {
             member = syntax.as(MemberAccessExprSyntax.self)
         }
-        return member?.base?.as(DeclReferenceExprSyntax.self)?.baseName.text
+        guard let base = member?.base else { return nil }
+        if base.is(DeclReferenceExprSyntax.self) { return base }
+        if let inner = base.as(MemberAccessExprSyntax.self)?.base, inner.is(DeclReferenceExprSyntax.self) { return base }
+        return nil
     }
 
     private func catchBinding(_ name: String, type: TypeRef, sharing shared: inout [String: Variable], at: Int32) throws -> Variable {

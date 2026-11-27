@@ -86,11 +86,11 @@ extension Resolver {
                 throw failure(.unsupportedSyntax, at: position(of: node), item: "nested extension declaration")
             }
         case .importDecl(let node):
-            let isPlainFrameworkImport = isTopLevel && ["SwiftUI", chartsModule].contains(text(of: node.path))
+            let isPlainFrameworkImport = isTopLevel && ["SwiftUI", chartsModule, capabilityModuleName].contains(text(of: node.path))
                 && node.importKindSpecifier == nil && node.attributes.isEmpty && node.modifiers.isEmpty
             if isPlainFrameworkImport { return }
             let module = text(of: node.path)
-            throw failure(.unsupportedSyntax, at: position(of: node), item: "import \(module)", alternative: module == "Combine" ? combineAlternative : nil)
+            throw failure(.unsupportedSyntax, at: position(of: node), item: "import \(module)", alternative: importAlternatives[module])
         default:
             throw failure(.unsupportedSyntax, at: position(of: syntax), item: "declaration \(syntax.kind)")
         }

@@ -10786,5 +10786,167 @@
     "code": "unsupportedMember",
     "line": 10,
     "swiftcAccepts": true
+  },
+  {
+    "file": "import-core-location.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "core-location-manager-without-an-import.swift",
+    "code": "unknownName",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "import-mapkit-for-a-map.swift",
+    "code": "unsupportedSyntax",
+    "line": 2,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "map-without-importing-mapkit.swift",
+    "code": "unsupportedType",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "location-updates.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "location-updates-as-a-value.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "location-heading.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "location-current-without-try.swift",
+    "code": "unhandledError",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "location-current-without-await.swift",
+    "code": "asyncContext",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "location-current-in-a-synchronous-function.swift",
+    "code": "asyncContext",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "location-current-in-a-nonisolated-async-function.swift",
+    "code": "asyncContext",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "location-fix-initializer.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "location-coordinate-implicit-initializer.swift",
+    "code": "unknownName",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "module-qualified-location.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "location-without-importing-capabilities.swift",
+    "code": "unknownName",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "printing-a-location-fix.swift",
+    "code": "unsupportedType",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "location-coordinates-in-a-set.swift",
+    "code": "unsupportedType",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "encoding-a-location-fix.swift",
+    "code": "unsupportedType",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "assigning-a-location-fix-field.swift",
+    "code": "immutableAssignment",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "location-namespace-as-a-type.swift",
+    "code": "unsupportedType",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "location-current-as-a-value.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "comparing-location-fixes-by-order.swift",
+    "code": "typeMismatch",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "location-current-with-an-argument.swift",
+    "code": "wrongArguments",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "interpolating-a-location-fix-into-text.swift",
+    "code": "unsupportedType",
+    "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "location-fixes-in-a-for-each-without-an-id.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "generic-parameter-named-location.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "location-fix-as-a-task-id.swift",
+    "code": "unsupportedType",
+    "line": 9,
+    "swiftcAccepts": true
   }
 ]

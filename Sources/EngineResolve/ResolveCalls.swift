@@ -370,6 +370,7 @@ extension Resolver {
     }
 
     func structInitializer(_ structure: StructDecl, _ callArguments: CallArguments, at: Int32) throws -> Expr {
+        try rejectCapabilityStructureInitializer(structure, at: at)
         if structure === structs["ContentView"], !isMakingRootInstance {
             rootViewCreations.insert(at)
         }
@@ -436,6 +437,9 @@ extension Resolver {
         }
         guard let baseSyntax = node.base else {
             return try implicitMember(name, arguments: callArguments, expected: expected, at: at)
+        }
+        if let namespace = try capabilityNamespace(baseSyntax) {
+            return try capabilityStaticCall(namespace, name, callArguments, at: at)
         }
         if let owner = libraryExtensionStaticOwner(baseSyntax), let call = try staticMethodCall(name, of: owner, callArguments, at: at) {
             return call

@@ -51,6 +51,7 @@ public struct RunResult: Sendable {
     public let outcome: RunOutcome
     public var networkRefusals: [NetworkRefusal] = []
     public var refusedRequestCount = 0
+    public var capabilityRefusals: [CapabilityRefusal] = []
 }
 
 public struct CompiledProgram: Sendable {
@@ -137,21 +138,37 @@ private func compileOnCurrentThread(source: String, system: SystemVersion, platf
     return (.compiled(CompiledProgram(program: program, map: parsed.map, literalURLs: resolution.literalURLs)), timings)
 }
 
-public func runProgram(source: String, limits: ResourceLimits = ResourceLimits(), stepQuantum: Int = .max, network: NetworkAccess = .none) -> RunResult {
+public func runProgram(
+    source: String,
+    limits: ResourceLimits = ResourceLimits(),
+    stepQuantum: Int = .max,
+    network: NetworkAccess = .none,
+    capabilities: CapabilityAccess = .none
+) -> RunResult {
     switch compileProgram(source: source) {
     case .rejected(let diagnostics):
         return RunResult(output: "", outcome: .rejected(diagnostics))
     case .compiled(let compiled):
-        return execute(compiled, limits: limits, stepQuantum: stepQuantum, network: network)
+        return execute(compiled, limits: limits, stepQuantum: stepQuantum, network: network, capabilities: capabilities)
     }
 }
 
-public func execute(_ compiled: CompiledProgram, limits: ResourceLimits = ResourceLimits(), stepQuantum: Int = .max, network: NetworkAccess = .none) -> RunResult {
+public func execute(
+    _ compiled: CompiledProgram,
+    limits: ResourceLimits = ResourceLimits(),
+    stepQuantum: Int = .max,
+    network: NetworkAccess = .none,
+    capabilities: CapabilityAccess = .none
+) -> RunResult {
     let machine = Machine(program: compiled.program, limits: limits)
     var scheduler = VirtualScheduler()
     var ledger = NetworkLedger()
+    var capabilityLedger = CapabilityLedger()
     func finished(_ outcome: RunOutcome) -> RunResult {
-        RunResult(output: machine.takeOutput(), outcome: outcome, networkRefusals: ledger.refusals, refusedRequestCount: ledger.refusedCount)
+        RunResult(
+            output: machine.takeOutput(), outcome: outcome, networkRefusals: ledger.refusals, refusedRequestCount: ledger.refusedCount,
+            capabilityRefusals: capabilityLedger.refusals
+        )
     }
     func trapped(_ trap: MachineTrap) -> RunResult {
         return finished(.trapped(RuntimeTrap(trap.reason, at: compiled.map.position(atUTF8Offset: trap.position), detail: trap.detail)))
@@ -173,10 +190,16 @@ public func execute(_ compiled: CompiledProgram, limits: ResourceLimits = Resour
             }
             let sleep = machine.pendingSleep
             let request = machine.takePendingRequest()
+            let locationRequest = machine.takePendingLocationRequest()
             guard machine.suspendCurrentTask() else { return trapped(MachineTrap(reason: .memoryLimitExceeded, position: 0)) }
             if let request {
                 if !machine.isTaskCancelled(task) {
                     machine.completeRequest(request.id, with: sendAndWait(request, access: network, ledger: &ledger, at: .now))
+                }
+                scheduler.enqueue(task)
+            } else if let locationRequest {
+                if !machine.isTaskCancelled(task) {
+                    machine.completeLocationRequest(locationRequest, with: answerAndWait(capabilities.location, ledger: &capabilityLedger))
                 }
                 scheduler.enqueue(task)
             } else if machine.isTaskCancelled(task), machine.beginTask(task, allowingSteps: machine.remainingSteps) {
@@ -288,6 +311,12 @@ public final class ProgramSession {
     public var refusedRequestCount: Int { ledger.refusedCount }
     private var ledger = NetworkLedger()
     let networkAccess: NetworkAccess
+    public var capabilityRefused: (@MainActor (CapabilityRefusal) -> Void)?
+    public var capabilityRefusals: [CapabilityRefusal] { capabilityLedger.refusals }
+    public var refusedCapabilityCount: Int { capabilityLedger.refusedCount }
+    var capabilityLedger = CapabilityLedger()
+    let capabilityAccess: CapabilityAccess
+    var locationFlights: [Int: LocationFlight] = [:]
     private var imageLoadsInFlight = 0
     private var imageSlotWaiters: [ImageSlotWaiter] = []
     lazy var decodedImageBudget = DecodedImageBudget(limit: networkAccess.policy.limits.maximumDecodedImageBytes)
@@ -306,9 +335,11 @@ public final class ProgramSession {
         stepQuantum: Int = .max,
         eventSteps: Int = defaultEventSteps,
         network: NetworkAccess = .none,
-        settings: (any ProgramSettingsStore)? = nil
+        settings: (any ProgramSettingsStore)? = nil,
+        capabilities: CapabilityAccess = .none
     ) {
         networkAccess = network
+        capabilityAccess = capabilities
         settingsStore = settings
         machine = Machine(program: compiled.program, limits: limits)
         map = compiled.map
@@ -620,12 +651,17 @@ public final class ProgramSession {
                 }
                 let sleep = machine.pendingSleep
                 let request = machine.takePendingRequest()
+                let locationRequest = machine.takePendingLocationRequest()
                 guard machine.suspendCurrentTask() else {
                     finishTask(task)
                     return RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0, cause: .memoryLimitExceeded)
                 }
                 if let request {
                     beginRequest(request, for: task)
+                    return nil
+                }
+                if let locationRequest {
+                    beginLocationRequest(locationRequest, for: task)
                     return nil
                 }
                 let delay: Duration = machine.isTaskCancelled(task) ? .zero : .nanoseconds(sleep)
@@ -670,7 +706,7 @@ public final class ProgramSession {
     }
 
     @MainActor
-    private func wakeAtOnce(_ task: Int) {
+    func wakeAtOnce(_ task: Int) {
         wakes[task] = clock.schedule(after: .zero) { [weak self] in
             self?.deliver(.resumeTask(task))
         }
@@ -811,6 +847,7 @@ public final class ProgramSession {
 
     @MainActor
     private func cancelRequest(of task: Int) {
+        cancelLocationRequest(of: task)
         if let flight = requestsInFlight.removeValue(forKey: task) {
             flight.cancellation.cancel()
             machine.discardRequest(flight.id)
@@ -820,6 +857,7 @@ public final class ProgramSession {
     }
 
     private func cancelAllRequests() {
+        cancelAllLocationRequests()
         for flight in requestsInFlight.values {
             flight.cancellation.cancel()
         }
@@ -843,6 +881,11 @@ public final class ProgramSession {
     var isShowingProgram: Bool {
         guard !isClosed, case .rendered = outcome else { return false }
         return true
+    }
+
+    @MainActor
+    func deliverResume(_ task: Int) {
+        deliver(.resumeTask(task))
     }
 
     @MainActor

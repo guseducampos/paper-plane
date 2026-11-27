@@ -404,6 +404,9 @@ extension Resolver {
         guard let baseSyntax = node.base else {
             return try implicitMember(name, arguments: nil, expected: expected, at: at)
         }
+        if let namespace = try capabilityNamespace(baseSyntax) {
+            return try capabilityStaticMember(namespace, name, at: at)
+        }
         if let owner = libraryExtensionStaticOwner(baseSyntax), let read = try staticPropertyRead(name, of: owner, at: at) {
             return read
         }
