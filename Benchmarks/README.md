@@ -173,3 +173,350 @@ After round 44's second review, against the same `795229c` build, as the middle 
 
 After round 44's third review, against the same `795229c` build, as the middle of five runs alternated at a load average from 2.0 to 2.4: VM 1897 to 1905 ms, `vm-object-properties.swift` 300 to 303 ms, `vm-state-writes.swift` 159.0 to 163.5 ms, `vm-animation-scopes.swift` 4.51 to 2.66 ms, `ui-dashboard.swift` 21.5 to 22.6 ms press and 21.9 to 21.7 ms stall, `ui-animated-toggle.swift` 0.22 to 0.47 ms rebuild, 25.4 to 29.1 ms press and 24.8 to 21.1 ms stall, and view-tree 2.80 to 2.80 ms view, 2.62 to 2.61 ms rebuild, 485 to 482 ms first frame, 128 to 127 ms press and 98 to 97 ms stall. The checks of this review run only in batches with several groups or an open `@Observable` access, and the presentation comparison only for batches with earlier groups.
 
+## Baseline against swiftc -O and web
+
+Measured on 2026-11-27 at commit `d9ac5ed` with the perf tooling added in the same commit as this section (no engine change), on an Apple M1 Pro with 16 GB, macOS 27.2.1 (26B131), macOS SDK 27.2, Swift 6.4.2 (swiftlang-6.4.2.1.9). The load average (1 minute) at the start of each measured run had a median of 2.15, from 1.39 to 2.92; no `swiftpm-testing-helper`, other `dui`, build or booted simulator was running. Every number is the median of 7 runs after 2 warm-up runs, and each run starts a new process. For each program the runs alternate the four sides, rotating which side goes first, so drift falls on all of them. A number marked with a spread varied by more than 15% (maximum minus minimum, over the median) across the 7 runs.
+
+```sh
+Scripts/perf-baseline.sh            # build, measure, print tables (about 25 minutes)
+Scripts/perf-baseline.sh profile    # Time Profiler for the engine on ui-dashboard and ui-rows, and the swiftc -O ui-dashboard
+Scripts/perf-baseline.sh report     # print the tables again from .build/perf/raw/latest
+PERF_ONLY="ui-dashboard ui-rows" PERF_RUNS=5 Scripts/perf-baseline.sh
+```
+
+The script waits until the load average is below 3 (`PERF_MAX_LOAD`) and no stray test, build, `dui` or booted simulator is left. It writes every run's raw output to `.build/perf/raw/<time>/<program>/<side>/<run>.txt`, the tables to `.build/perf/results.md`, and the medians, minimums, maximums and spreads to `.build/perf/results.json` and `.build/perf/results.tsv`, so a later run after engine changes gives the deltas. Profiles go to `.build/perf/profiles/` (the `.trace` bundles, their `time-profile` XML exports and `summary.md`). The profiled processes are started with an empty environment, because a trace records the environment of the process it attaches to.
+
+### The three sides
+
+- **engine:** `dui perf <file> <steps>`, built by `swift build -c release`. It compiles the source, shows `LiveProgram` in an off-screen borderless window, and drives the steps with `LiveProgram.measure`, as `dui time` does.
+- **swiftc -O:** the same source compiled with `swiftc -O -wmo -g -swift-version 6 -target arm64-apple-macos26.0` and the installed SDK, together with `Sources/ViewSnapshot/ViewSnapshot.swift`, `Sources/dui/PerfProbe.swift` and `Scripts/perf/NativePerfDriver.swift`, with `Button`, `Toggle` and `TextField` aliased to the recording controls, as `NativeCompiler.compiledTimed` does but in release. Both binaries record minimum OS 26.0 and SDK 27.2 (`otool -l`, `LC_BUILD_VERSION`). `-g` adds only debug information, so inlined frames such as `LiveSnapshot.fit()` show in profiles. Builds are cached under `.build/perf/native/`.
+- **web:** `Scripts/perf/webhost/main.swift`, compiled with the same `swiftc` flags, puts one `WKWebView` in an off-screen borderless window of the size the `swiftc -O` build fits its content to (`.build/perf/sizes/`), loads `Benchmarks/web/<program>/index.html` (vanilla) or `react.html` (React 18.3.1 production builds from `Benchmarks/web/vendor/`), and drives the same step list. It turns off WebKit's window occlusion detection and hidden-page throttling through private preference keys, so `requestAnimationFrame` runs at 60 Hz off screen: the page measures a median frame interval of 17 ms (1 ms timer resolution) in every run.
+
+`Sources/dui/PerfProbe.swift` holds the measurements all three share: the time since the process started (`sysctl` `KERN_PROC_PID` start time against `gettimeofday`), `proc_pid_rusage` `ri_phys_footprint`, `ri_lifetime_max_phys_footprint` and user plus system time.
+
+The two React files were downloaded once from cdnjs (`https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js` and `.../react-dom/18.3.1/umd/react-dom.production.min.js`), checked for the `@license React` banner and the version string `18.3.1`, and are loaded only by the benchmark pages:
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `react.production.min.js` | 10,751 | `d949f1c3687aedadcedac85261865f29b17cd273997e7f6b2bfc53b2f9d4c4dd` |
+| `react-dom.production.min.js` | 131,835 | `35f4f974f4b2bcd44da73963347f8952e341f83909e4498227d4e26b98f66f0d` |
+
+### What each number is
+
+- **Cold start to first frame:** from the kernel's process start time to the first frame. For the engine and the `swiftc -O` build, the end is the first run-loop entry after `LiveSnapshot`'s first `display()`, caught by a one-shot `CFRunLoopObserver`; it includes dyld, `NSApplication` setup, compiling (engine), building the view, the window and hosting view setup, and the draw. For the web, the end is the host receiving the page's message posted from a `MessageChannel` task queued inside the first `requestAnimationFrame` after the page's initial render (React: from a `useLayoutEffect` of the root), which runs after that frame's style, layout and paint in the WebContent process; it includes launching the WebContent, GPU and Networking processes.
+- **First frame in a running process:** the same end, from just after `NSApplication` setup: compile plus everything after it for the engine, everything from creating the window for the `swiftc -O` build, and web view creation plus load for the web.
+- **Warm first frame:** after the steps, the first instance is closed, 500 ms pass, and a second instance of the same program is shown in the same process: the engine compiles the source again and builds a new `LiveProgram`, the `swiftc -O` build creates a new `LiveSnapshot` of `ContentView()`, and the web host creates a second `WKWebView` with the same configuration and process pool and loads the page again (WebKit hands it a prewarmed WebContent process).
+- **Press to frame:** for the engine and `swiftc -O`, `LiveSnapshot.measure`: from sending the mouse-up (or the first key) to the window, through two quiet 1 ms run-loop ticks, to the end of a forced `fit()` and `display()`. For the web, the host sends the same real `NSEvent` mouse and key events to the window, which WebKit forwards to the WebContent process, and the time runs from sending the mouse-up (or the first key) to the host receiving the page's message posted after the next painted frame (the first `requestAnimationFrame` after the last counted event, then a `MessageChannel` task), so it includes the wait for the next display refresh, up to 16.7 ms, and two process hops. The page also reports the time from its first DOM event of the gesture to a forced synchronous layout after the handlers ran (“page JS+layout”), a lower bound without paint, in whole milliseconds because WebKit coarsens `performance.now()` to 1 ms. Text is typed with real key events into a field that the host first clicks and selects, as `LiveSnapshot` does; toggles are clicks on the checkbox.
+- **Longest stall:** the longest gap between 1 ms run-loop ticks of the host's main thread during the steps. The web host's main thread does almost nothing, so for the web the comparable figure is the page's longest event-loop gap, measured by a `MessageChannel` ping loop that runs from the gesture's first event to the painted frame.
+- **Footprint:** `phys_footprint` after the first frame and after the steps, and the lifetime peak by the end of the steps. For the web it is the sum over the host and every `com.apple.WebKit.*` process that belongs to it (the WebContent process from `WKWebView`'s `_webProcessIdentifier`, the others started after the host, or attributed to it by `responsibility_get_pid_responsible_for_pid`); the peak is the sum of each process's own peak, which need not have happened at the same time. WindowServer memory is counted for no side.
+- **CPU time:** user plus system time of the process (for the web, of all its processes) from launch to the first frame, and during the steps.
+- **empty:** `Scripts/perf/programs/empty.swift` (`Color.clear` at 360×600) and `Benchmarks/web/empty/`, which load `perf.js` and, for React, both libraries and an empty root, give the fixed cost of a window for each side.
+
+### Step lists
+
+| Program | Window | Steps (`dui time` JSON) |
+|---|---|---|
+| `ui-dashboard.swift` | 560×677 | `[0, 1, 0, {"toggle": 0, "to": false}, {"type": 1, "text": "co"}]`: next period, flag the first row, next period, hide the chart, search “co” |
+| `ui-rows.swift` | 360×6593 | `[0, {"type": 0, "text": "hello"}, {"toggle": 1, "to": true}]` |
+| `ui-settings-form.swift` | 480×900 | `[{"type": 0, "text": "Ada"}, 0, {"toggle": 2, "to": true}, 1]` |
+| `ui-editable-rows.swift` | 360×600 | `[0, {"toggle": 0, "to": true}, 0, {"toggle": 2, "to": false}]`: insert, toggle the new row, insert, toggle `Task 0` |
+| `view-tree.swift` | 147×65608 | `[0, 0]` |
+| `ui-animated-toggle.swift` | 360×1760 | `[0, 0, 0]` |
+
+All lists but `ui-editable-rows` are the ones in `UIPerformanceTests.swift`; that file has none for `ui-editable-rows`, and delete and move are not driven, because `LiveSnapshot` has no swipe or drag step.
+
+### Results
+
+#### empty
+
+|  | engine | swiftc -O | web vanilla | web React | engine / swiftc | engine / vanilla | engine / React |
+|---|---|---|---|---|---|---|---|
+| Cold start to first frame, ms | 91.7 | 79.5 | 369.5 | 369.2 | 1.15 | 0.25 | 0.25 |
+| First frame in a running process, ms | 25.9 | 22.2 (spread 19%) | 268.9 | 267.2 | 1.16 | 0.10 | 0.10 |
+| Warm first frame (second instance), ms | 11.2 (spread 88%) | 7.5 (spread 66%) | 74.8 (spread 25%) | 73.2 (spread 23%) | 1.48 | 0.15 | 0.15 |
+| Press to frame, median of all steps of all runs, ms | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| Press to frame, worst step of all runs, ms | n/a | n/a | n/a | n/a |  |  |  |
+| Longest host main-thread stall, ms | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| Longest page event-loop gap, ms | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| Footprint after first frame, MB | 11.5 | 10.0 | 63.7 | 66.7 | 1.15 | 0.18 | 0.17 |
+| Footprint after steps, MB | 11.5 | 10.0 | 63.5 | 66.7 | 1.15 | 0.18 | 0.17 |
+| Peak footprint by the end of the steps, MB | 11.6 | 10.1 | 64.1 | 67.5 | 1.15 | 0.18 | 0.17 |
+| CPU time, launch to first frame, ms | 53.1 | 41.2 | 360.8 | 351.9 | 1.29 | 0.15 | 0.15 |
+| CPU time during the steps, ms | 0.0 (spread 23%) | 0.0 (spread 16%) | 5.2 (spread 162%) | 5.1 (spread 94%) | 1.00 | 0.01 | 0.01 |
+
+#### ui-animated-toggle
+
+|  | engine | swiftc -O | web vanilla | web React | engine / swiftc | engine / vanilla | engine / React |
+|---|---|---|---|---|---|---|---|
+| Cold start to first frame, ms | 130.8 | 104.8 | 374.1 | 371.5 | 1.25 | 0.35 | 0.35 |
+| First frame in a running process, ms | 61.9 | 43.9 | 271.0 | 270.8 | 1.41 | 0.23 | 0.23 |
+| Warm first frame (second instance), ms | 35.2 (spread 53%) | 24.0 (spread 114%) | 78.9 (spread 21%) | 81.7 (spread 24%) | 1.47 | 0.45 | 0.43 |
+| Press to frame, median of all steps of all runs, ms | 26.4 | 20.6 | 6.7 | 7.0 | 1.28 | 3.97 | 3.77 |
+| Press to frame, worst step of all runs, ms | 34.0 | 23.0 | 24.0 | 24.3 |  |  |  |
+| Longest host main-thread stall, ms | 17.5 (spread 17%) | 18.7 | 1.4 (spread 60%) | 1.3 | 0.93 | 12.92 | 13.08 |
+| Longest page event-loop gap, ms | n/a | n/a | 4.0 (spread 75%) | 6.0 (spread 67%) | n/a | n/a | n/a |
+| Footprint after first frame, MB | 23.1 | 17.8 | 79.9 | 87.9 | 1.30 | 0.29 | 0.26 |
+| Footprint after steps, MB | 27.2 | 21.2 | 99.6 | 112.6 | 1.28 | 0.27 | 0.24 |
+| Peak footprint by the end of the steps, MB | 27.2 | 21.2 | 100.0 | 113.3 | 1.28 | 0.27 | 0.24 |
+| CPU time, launch to first frame, ms | 92.8 | 69.7 | 361.7 | 377.5 | 1.33 | 0.26 | 0.25 |
+| CPU time during the steps, ms | 89.6 | 62.2 (spread 17%) | 57.3 (spread 23%) | 77.9 (spread 44%) | 1.44 | 1.56 | 1.15 |
+
+Press to frame per step for ui-animated-toggle, ms:
+
+| Step | engine median / worst | swiftc -O median / worst | web vanilla median / worst | web React median / worst | vanilla page JS+layout | React page JS+layout |
+|---|---|---|---|---|---|---|
+| 0 | 28.3 (spread 25%) / 34.0 | 21.4 / 23.0 | 14.4 (spread 86%) / 24.0 | 14.8 (spread 85%) / 24.3 | 4 (spread 75%) | 6 (spread 67%) |
+| 1 | 18.7 (spread 17%) / 21.0 | 12.3 (spread 18%) / 12.9 | 6.0 (spread 29%) / 6.7 | 6.4 (spread 237%) / 19.1 | 1 (spread 100%) | 3 (spread 67%) |
+| 2 | 26.4 (spread 27%) / 30.9 | 21.2 (spread 24%) / 22.0 | 6.4 (spread 81%) / 8.0 | 7.0 (spread 70%) / 9.8 | 2 (spread 100%) | 2 (spread 50%) |
+
+#### ui-dashboard
+
+|  | engine | swiftc -O | web vanilla | web React | engine / swiftc | engine / vanilla | engine / React |
+|---|---|---|---|---|---|---|---|
+| Cold start to first frame, ms | 320.4 | 273.5 | 369.5 | 375.7 | 1.17 | 0.87 | 0.85 |
+| First frame in a running process, ms | 252.3 | 212.7 | 268.2 | 275.1 | 1.19 | 0.94 | 0.92 |
+| Warm first frame (second instance), ms | 209.4 | 174.8 (spread 17%) | 82.9 (spread 22%) | 88.4 | 1.20 | 2.53 | 2.37 |
+| Press to frame, median of all steps of all runs, ms | 22.1 | 15.4 | 14.5 | 15.9 | 1.43 | 1.53 | 1.39 |
+| Press to frame, worst step of all runs, ms | 63.9 | 58.5 | 22.8 | 24.3 |  |  |  |
+| Longest host main-thread stall, ms | 27.3 (spread 26%) | 29.3 (spread 20%) | 1.6 (spread 96%) | 1.5 (spread 208%) | 0.93 | 16.69 | 18.30 |
+| Longest page event-loop gap, ms | n/a | n/a | 14.0 (spread 29%) | 16.0 (spread 44%) | n/a | n/a | n/a |
+| Footprint after first frame, MB | 77.9 | 67.5 | 86.3 | 100.0 | 1.15 | 0.90 | 0.78 |
+| Footprint after steps, MB | 67.1 | 59.3 | 120.7 | 139.7 | 1.13 | 0.56 | 0.48 |
+| Peak footprint by the end of the steps, MB | 82.3 | 71.6 | 121.2 | 140.5 | 1.15 | 0.68 | 0.59 |
+| CPU time, launch to first frame, ms | 316.0 | 266.1 | 384.2 | 408.3 | 1.19 | 0.82 | 0.77 |
+| CPU time during the steps, ms | 259.0 | 220.6 | 132.4 (spread 22%) | 179.5 | 1.17 | 1.96 | 1.44 |
+
+Press to frame per step for ui-dashboard, ms:
+
+| Step | engine median / worst | swiftc -O median / worst | web vanilla median / worst | web React median / worst | vanilla page JS+layout | React page JS+layout |
+|---|---|---|---|---|---|---|
+| 0 | 24.6 / 25.9 | 29.2 / 30.0 | 14.3 (spread 91%) / 20.9 | 13.9 (spread 56%) / 19.0 | 4 (spread 100%) | 7 (spread 71%) |
+| 1 | 22.1 / 23.1 | 10.2 (spread 25%) / 11.5 | 14.8 (spread 41%) / 19.6 | 19.7 (spread 26%) / 22.3 | 14 (spread 21%) | 15 (spread 53%) |
+| 2 | 18.1 / 19.9 | 15.4 (spread 18%) / 16.5 | 16.1 (spread 72%) / 17.3 | 6.6 (spread 191%) / 15.9 | 1 (spread 100%) | 2 (spread 50%) |
+| 3 | 17.3 / 18.3 | 14.9 (spread 18%) / 15.0 | 6.4 (spread 86%) / 7.8 | 6.6 (spread 32%) / 7.8 | 1 (spread 100%) | 2 (spread 50%) |
+| 4 | 60.3 (spread 41%) / 63.9 | 56.2 (spread 38%) / 58.5 | 21.5 (spread 41%) / 22.8 | 19.7 (spread 37%) / 24.3 | 3 (spread 33%) | 5 (spread 40%) |
+
+#### ui-editable-rows
+
+|  | engine | swiftc -O | web vanilla | web React | engine / swiftc | engine / vanilla | engine / React |
+|---|---|---|---|---|---|---|---|
+| Cold start to first frame, ms | 227.0 | 207.5 | 367.2 | 373.3 | 1.09 | 0.62 | 0.61 |
+| First frame in a running process, ms | 158.9 | 147.7 | 267.3 | 270.0 | 1.08 | 0.59 | 0.59 |
+| Warm first frame (second instance), ms | 125.4 | 125.4 (spread 17%) | 80.9 (spread 22%) | 85.2 (spread 19%) | 1.00 | 1.55 | 1.47 |
+| Press to frame, median of all steps of all runs, ms | 62.8 | 71.9 | 7.2 | 6.8 | 0.87 | 8.73 | 9.29 |
+| Press to frame, worst step of all runs, ms | 80.0 | 77.9 | 25.5 | 27.0 |  |  |  |
+| Longest host main-thread stall, ms | 71.7 | 72.9 | 2.0 (spread 76%) | 1.4 (spread 110%) | 0.98 | 35.97 | 50.32 |
+| Longest page event-loop gap, ms | n/a | n/a | 2.0 (spread 150%) | 5.0 (spread 60%) | n/a | n/a | n/a |
+| Footprint after first frame, MB | 34.5 | 32.3 | 74.5 | 84.1 | 1.07 | 0.46 | 0.41 |
+| Footprint after steps, MB | 36.7 | 34.1 | 87.8 | 106.8 | 1.08 | 0.42 | 0.34 |
+| Peak footprint by the end of the steps, MB | 36.7 | 34.1 | 88.5 | 107.6 | 1.08 | 0.42 | 0.34 |
+| CPU time, launch to first frame, ms | 195.2 | 176.1 | 369.1 | 382.6 | 1.11 | 0.53 | 0.51 |
+| CPU time during the steps, ms | 279.4 | 307.1 | 66.5 (spread 58%) | 102.3 (spread 34%) | 0.91 | 4.20 | 2.73 |
+
+Press to frame per step for ui-editable-rows, ms:
+
+| Step | engine median / worst | swiftc -O median / worst | web vanilla median / worst | web React median / worst | vanilla page JS+layout | React page JS+layout |
+|---|---|---|---|---|---|---|
+| 0 | 75.3 / 80.0 | 76.4 / 77.9 | 19.6 (spread 75%) / 25.5 | 14.9 (spread 113%) / 27.0 | 2 (spread 150%) | 5 (spread 60%) |
+| 1 | 52.0 / 54.0 | 69.2 / 71.7 | 5.9 (spread 243%) / 19.5 | 6.2 (spread 31%) / 6.4 | 1 (spread 300%) | 2 (spread 50%) |
+| 2 | 75.9 / 79.8 | 74.5 / 75.4 | 8.0 (spread 164%) / 20.1 | 7.0 (spread 63%) / 9.8 | 1 (spread 300%) | 2 (spread 50%) |
+| 3 | 50.9 / 51.7 | 70.1 / 71.7 | 5.7 (spread 236%) / 15.6 | 6.2 (spread 272%) / 19.2 | 1 (spread 400%) | 1 (spread 300%) |
+
+#### ui-rows
+
+|  | engine | swiftc -O | web vanilla | web React | engine / swiftc | engine / vanilla | engine / React |
+|---|---|---|---|---|---|---|---|
+| Cold start to first frame, ms | 474.3 | 429.7 | 380.6 | 382.5 | 1.10 | 1.25 | 1.24 |
+| First frame in a running process, ms | 407.6 | 370.1 | 276.6 | 279.4 | 1.10 | 1.47 | 1.46 |
+| Warm first frame (second instance), ms | 383.1 | 346.7 | 84.8 (spread 21%) | 90.2 (spread 21%) | 1.10 | 4.52 | 4.25 |
+| Press to frame, median of all steps of all runs, ms | 70.4 | 49.8 | 13.1 | 14.7 | 1.41 | 5.38 | 4.79 |
+| Press to frame, worst step of all runs, ms | 82.7 | 73.6 | 28.2 | 30.7 |  |  |  |
+| Longest host main-thread stall, ms | 73.4 | 68.2 | 2.2 (spread 121%) | 1.3 (spread 159%) | 1.08 | 33.96 | 55.20 |
+| Longest page event-loop gap, ms | n/a | n/a | 2.0 (spread 200%) | 5.0 (spread 80%) | n/a | n/a | n/a |
+| Footprint after first frame, MB | 103.7 | 94.0 | 147.7 | 163.2 | 1.10 | 0.70 | 0.64 |
+| Footprint after steps, MB | 107.8 | 97.6 | 158.8 | 181.4 | 1.10 | 0.68 | 0.59 |
+| Peak footprint by the end of the steps, MB | 107.8 | 97.6 | 159.2 | 182.6 | 1.10 | 0.68 | 0.59 |
+| CPU time, launch to first frame, ms | 460.9 | 414.4 | 396.1 | 420.5 | 1.11 | 1.16 | 1.10 |
+| CPU time during the steps, ms | 414.7 | 339.6 | 86.3 (spread 16%) | 141.9 (spread 26%) | 1.22 | 4.81 | 2.92 |
+
+Press to frame per step for ui-rows, ms:
+
+| Step | engine median / worst | swiftc -O median / worst | web vanilla median / worst | web React median / worst | vanilla page JS+layout | React page JS+layout |
+|---|---|---|---|---|---|---|
+| 0 | 81.1 / 82.7 | 72.0 / 73.6 | 19.5 (spread 66%) / 24.7 | 16.5 (spread 40%) / 18.7 | 2 (spread 200%) | 7 (spread 43%) |
+| 1 | 70.4 / 71.4 | 49.8 / 51.8 | 14.6 (spread 127%) / 28.2 | 26.1 (spread 61%) / 30.7 | 5 (spread 80%) | 11 (spread 27%) |
+| 2 | 52.2 / 54.8 | 30.2 (spread 16%) / 33.6 | 6.7 (spread 92%) / 8.7 | 6.4 (spread 62%) / 8.9 | 1 (spread 100%) | 1 |
+
+#### ui-settings-form
+
+|  | engine | swiftc -O | web vanilla | web React | engine / swiftc | engine / vanilla | engine / React |
+|---|---|---|---|---|---|---|---|
+| Cold start to first frame, ms | 179.3 | 162.2 | 373.1 | 373.5 | 1.11 | 0.48 | 0.48 |
+| First frame in a running process, ms | 112.3 | 100.8 | 268.5 | 269.0 | 1.11 | 0.42 | 0.42 |
+| Warm first frame (second instance), ms | 78.2 (spread 22%) | 66.1 (spread 39%) | 82.9 (spread 31%) | 87.3 | 1.18 | 0.94 | 0.90 |
+| Press to frame, median of all steps of all runs, ms | 13.3 | 12.9 | 7.1 | 7.5 | 1.03 | 1.87 | 1.76 |
+| Press to frame, worst step of all runs, ms | 43.3 | 36.5 | 26.3 | 28.7 |  |  |  |
+| Longest host main-thread stall, ms | 17.2 (spread 106%) | 15.5 (spread 27%) | 1.3 (spread 121%) | 1.3 | 1.11 | 13.03 | 13.01 |
+| Longest page event-loop gap, ms | n/a | n/a | 1.0 (spread 100%) | 4.0 (spread 25%) | n/a | n/a | n/a |
+| Footprint after first frame, MB | 34.9 | 31.8 | 87.2 | 95.5 | 1.10 | 0.40 | 0.37 |
+| Footprint after steps, MB | 39.6 | 36.3 | 106.3 | 121.4 | 1.09 | 0.37 | 0.33 |
+| Peak footprint by the end of the steps, MB | 39.7 | 36.3 | 106.9 | 122.3 | 1.09 | 0.37 | 0.32 |
+| CPU time, launch to first frame, ms | 153.4 | 133.0 | 370.0 | 391.6 | 1.15 | 0.41 | 0.39 |
+| CPU time during the steps, ms | 153.2 | 137.4 | 84.6 (spread 31%) | 118.9 (spread 22%) | 1.11 | 1.81 | 1.29 |
+
+Press to frame per step for ui-settings-form, ms:
+
+| Step | engine median / worst | swiftc -O median / worst | web vanilla median / worst | web React median / worst | vanilla page JS+layout | React page JS+layout |
+|---|---|---|---|---|---|---|
+| 0 | 36.7 (spread 29%) / 43.3 | 35.1 / 36.5 | 17.1 (spread 90%) / 26.3 | 23.4 (spread 65%) / 28.7 | 3 (spread 33%) | 7 |
+| 1 | 9.9 (spread 37%) / 12.3 | 10.7 (spread 50%) / 14.3 | 6.7 (spread 97%) / 8.8 | 6.4 (spread 32%) / 7.4 | 0 | 1 |
+| 2 | 15.9 (spread 19%) / 17.3 | 13.0 (spread 18%) / 14.7 | 6.5 (spread 39%) / 8.0 | 7.6 (spread 38%) / 8.9 | 1 (spread 300%) | 1 (spread 100%) |
+| 3 | 9.8 / 10.3 | 9.0 (spread 17%) / 9.8 | 6.8 (spread 44%) / 8.8 | 7.4 (spread 70%) / 10.5 | 0 | 1 (spread 100%) |
+
+#### view-tree
+
+|  | engine | swiftc -O | web vanilla | web React | engine / swiftc | engine / vanilla | engine / React |
+|---|---|---|---|---|---|---|---|
+| Cold start to first frame, ms | 1936.3 | 1802.2 | 443.9 | 437.7 | 1.07 | 4.36 | 4.42 |
+| First frame in a running process, ms | 1866.7 | 1743.0 | 341.7 | 336.6 | 1.07 | 5.46 | 5.55 |
+| Warm first frame (second instance), ms | 1945.4 | 1757.6 | 156.3 (spread 36%) | 143.0 | 1.11 | 12.45 | 13.60 |
+| Press to frame, median of all steps of all runs, ms | 129.9 | 119.7 | 7.5 | 9.6 | 1.09 | 17.27 | 13.52 |
+| Press to frame, worst step of all runs, ms | 135.6 | 122.9 | 21.6 | 27.8 |  |  |  |
+| Longest host main-thread stall, ms | 88.0 | 94.5 | 1.3 (spread 19%) | 1.4 (spread 310%) | 0.93 | 65.32 | 64.89 |
+| Longest page event-loop gap, ms | n/a | n/a | 1.0 | 7.0 (spread 114%) | n/a | n/a | n/a |
+| Footprint after first frame, MB | 447.4 | 418.1 | 396.7 | 414.3 | 1.07 | 1.13 | 1.08 |
+| Footprint after steps, MB | 450.2 | 419.0 | 397.9 | 420.5 | 1.07 | 1.13 | 1.07 |
+| Peak footprint by the end of the steps, MB | 455.0 | 425.6 | 428.9 | 447.8 | 1.07 | 1.06 | 1.02 |
+| CPU time, launch to first frame, ms | 2030.0 | 1900.9 | 573.3 | 631.3 | 1.07 | 3.54 | 3.22 |
+| CPU time during the steps, ms | 654.1 | 615.8 | 35.7 (spread 74%) | 78.2 (spread 43%) | 1.06 | 18.31 | 8.36 |
+
+Press to frame per step for view-tree, ms:
+
+| Step | engine median / worst | swiftc -O median / worst | web vanilla median / worst | web React median / worst | vanilla page JS+layout | React page JS+layout |
+|---|---|---|---|---|---|---|
+| 0 | 130.5 / 135.6 | 121.0 / 122.9 | 15.0 (spread 132%) / 21.6 | 17.6 (spread 93%) / 27.8 | 1 | 7 (spread 71%) |
+| 1 | 129.2 / 133.5 | 117.4 / 120.2 | 6.1 (spread 43%) / 8.0 | 6.6 (spread 44%) / 7.9 | 1 (spread 100%) | 3 (spread 33%) |
+
+#### Cold start split, medians in ms
+
+"Hosting setup" is the time from creating the window to the start of the measured draw, in which `NSHostingView` builds the SwiftUI graph; `LiveSnapshot.firstDraw` alone leaves it out.
+
+| Program | engine: to main | app init | compile | build | hosting setup | draw | swiftc: to main | hosting setup | draw | vanilla: to main | web view init | load to paint | React: load to paint |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| empty | 11.3 (spread 30%) | 53.5 (spread 16%) | 2.26 (spread 23%) | 0.05 (spread 20%) | 22.1 | 1.2 | 5.7 (spread 25%) | 20.7 (spread 21%) | 1.2 (spread 36%) | 5.2 (spread 22%) | 30.2 | 238.4 | 236.7 |
+| ui-animated-toggle | 11.3 (spread 24%) | 55.4 | 3.54 (spread 34%) | 0.38 | 52.6 | 5.4 (spread 32%) | 5.8 | 39.6 | 4.2 | 5.0 | 30.9 | 239.6 | 239.6 |
+| ui-dashboard | 13.2 (spread 69%) | 53.9 | 5.71 (spread 35%) | 0.90 | 211.3 | 33.6 | 7.0 | 183.9 | 30.3 | 6.0 (spread 22%) | 30.7 | 237.2 | 245.2 |
+| ui-editable-rows | 11.6 (spread 20%) | 53.5 (spread 22%) | 3.44 (spread 33%) | 0.86 | 104.3 | 49.4 | 6.0 | 98.4 | 48.2 | 5.2 (spread 16%) | 30.5 | 236.9 | 239.8 |
+| ui-rows | 11.0 (spread 24%) | 52.3 | 3.08 (spread 31%) | 1.02 | 297.0 | 105.8 | 5.8 (spread 28%) | 270.2 | 100.6 | 5.1 (spread 26%) | 29.8 (spread 20%) | 246.3 | 247.9 |
+| ui-settings-form | 11.2 | 51.7 | 4.30 | 0.37 (spread 33%) | 93.4 | 14.0 | 5.9 (spread 20%) | 86.4 | 14.4 (spread 26%) | 5.1 | 30.1 | 238.1 | 239.2 |
+| view-tree | 13.4 (spread 28%) | 54.1 | 3.63 (spread 494%) | 2.81 (spread 26%) | 1359.5 | 500.0 | 6.6 (spread 19%) | 1262.4 | 487.1 | 6.0 (spread 24%) | 31.3 (spread 17%) | 310.8 | 305.9 |
+
+#### Web footprint by process, medians in MB
+
+| Program | variant | phase | Host | WebContent | GPU | Networking | sum |
+|---|---|---|---|---|---|---|---|
+| empty | web vanilla | first | 19.8 | 19.9 | 16.1 | 8.0 | 63.7 |
+| empty | web vanilla | steps | 19.8 | 19.9 | 16.0 | 8.0 | 63.5 |
+| empty | web React | first | 19.6 | 22.8 | 16.1 | 8.0 | 66.7 |
+| empty | web React | steps | 19.6 | 22.8 | 15.9 | 8.0 | 66.7 |
+| ui-animated-toggle | web vanilla | first | 19.8 | 34.1 | 18.2 | 7.8 | 79.9 |
+| ui-animated-toggle | web vanilla | steps | 19.9 | 51.7 | 20.4 | 7.6 | 99.6 |
+| ui-animated-toggle | web React | first | 19.8 | 41.8 | 18.2 | 8.1 | 87.9 |
+| ui-animated-toggle | web React | steps | 19.9 | 64.6 | 20.4 | 7.9 | 112.6 |
+| ui-dashboard | web vanilla | first | 19.8 | 38.4 | 20.2 | 7.9 | 86.3 |
+| ui-dashboard | web vanilla | steps | 21.3 | 67.7 (spread 19%) | 24.4 (spread 15%) | 7.5 | 120.7 |
+| ui-dashboard | web React | first | 19.9 | 51.9 | 20.1 | 8.0 | 100.0 |
+| ui-dashboard | web React | steps | 21.3 | 85.5 | 24.2 | 7.7 | 139.7 |
+| ui-editable-rows | web vanilla | first | 19.8 | 28.1 | 18.6 | 8.0 | 74.5 |
+| ui-editable-rows | web vanilla | steps | 19.8 | 39.3 | 20.5 | 7.7 | 87.8 |
+| ui-editable-rows | web React | first | 19.8 | 37.5 | 19.0 | 7.8 | 84.1 |
+| ui-editable-rows | web React | steps | 19.9 | 57.9 | 21.3 | 7.5 | 106.8 |
+| ui-rows | web vanilla | first | 19.9 | 94.8 | 25.2 | 7.7 | 147.7 |
+| ui-rows | web vanilla | steps | 21.3 | 102.7 | 27.2 | 7.5 | 158.8 |
+| ui-rows | web React | first | 19.8 | 110.0 | 25.2 | 8.2 | 163.2 |
+| ui-rows | web React | steps | 21.2 | 125.3 | 27.2 | 8.0 | 181.4 |
+| ui-settings-form | web vanilla | first | 19.7 | 40.5 | 19.0 | 7.9 | 87.2 |
+| ui-settings-form | web vanilla | steps | 21.2 | 56.2 | 21.3 | 7.7 | 106.3 |
+| ui-settings-form | web React | first | 19.8 | 48.7 | 19.1 | 7.9 | 95.5 |
+| ui-settings-form | web React | steps | 21.3 | 71.9 | 20.4 | 7.6 | 121.4 |
+| view-tree | web vanilla | first | 21.9 | 318.8 | 48.2 | 7.7 | 396.7 |
+| view-tree | web vanilla | steps | 21.9 | 320.1 | 48.3 | 7.5 | 397.9 |
+| view-tree | web React | first | 22.0 | 336.0 | 48.2 | 7.9 | 414.3 |
+| view-tree | web React | steps | 22.0 | 342.8 | 48.4 | 7.6 | 420.5 |
+
+### Where the update time goes
+
+`Scripts/perf-baseline.sh profile` runs the step list once, then 200 more times in the same process (`dui perf --repeat 200`; the `swiftc -O` driver takes the count as its second argument), alternating typed text with an empty field, and attaches `xctrace record --template 'Time Profiler'` for 20 s once the repeats start. Only main-thread samples of the measured process count, at 1 ms; samples whose leaf is a kernel wait are idle and left out. Each busy sample goes to the first bucket in this order whose rule matches its stack: the harness's own `LiveSnapshot.fit()` before each click (outside the timed span); Swift Charts (any `Charts` frame); text (the frame nearest the leaf that belongs to a known framework is CoreText or UIFoundation); Core Animation commit and drawing (that nearest frame is QuartzCore, CoreGraphics, RenderBox or Metal; SwiftUI updates that run inside a CA commit handler count as SwiftUI, not here); the bridge's view bodies (`NodeView`, `renderView`, `ChildViews`, `InterpretedView`, `ProgramView` frames in `dui`); the `swiftc -O` program's own `body` getters; layout computation (SwiftUI `sizeThatFits`, `LayoutComputer`, `StackLayout`, placement and AppKit `NSISEngine` frames, which includes attribute updates that layout pulls lazily); the engine's `sharingUnchangedParts`; tree building in the VM (`makeView`, `takeViewResult`, `viewNode`, `viewArgument`); the VM running the action (`Machine.` and `Heap.` frames); publishing (`ProgramModel`, `ProgramSession`); SwiftUI and AttributeGraph update (any other SwiftUI, SwiftUICore or AttributeGraph frame); AppKit and the run loop; everything else. The last column leaves out the harness fit.
+
+The `swiftc -O` build finds controls by the number each recorded control claimed when it appeared, not by position, so after the search filters the list, its `press(1)` finds no control; it skipped 10 of every 100 repeated steps (every other flag press), while the engine performed all of them.
+
+#### engine-ui-dashboard
+
+Main-thread samples at 1 ms: 7345, busy 7247, idle in the run loop 98.
+
+| Bucket | Samples | % of busy | % of busy without the harness fit |
+|---|---|---|---|
+| SwiftUI and AttributeGraph update (AG, ViewGraph, AnyView, _ViewList, ForEach) | 2843 | 39.2 | 42.6 |
+| Layout computation (SwiftUI sizeThatFits and placement, AppKit constraints) | 1996 | 27.5 | 29.9 |
+| Harness: LiveSnapshot fit before each click (outside the timed span) | 570 | 7.9 |  |
+| Core Animation commit and drawing | 470 | 6.5 | 7.0 |
+| Text layout and drawing (CoreText) | 403 | 5.6 | 6.0 |
+| AppKit event handling and run loop | 384 | 5.3 | 5.8 |
+| Swift Charts | 175 | 2.4 | 2.6 |
+| Engine: publishing (ProgramModel, ProgramSession) | 144 | 2.0 | 2.2 |
+| Bridge view bodies (NodeView, renderView, ChildViews) | 116 | 1.6 | 1.7 |
+| Engine: building the tree in the VM (makeView, takeViewResult, viewNode) | 71 | 1.0 | 1.1 |
+| Engine: sharing unchanged subtrees | 36 | 0.5 | 0.5 |
+| Engine: VM running the action (Machine.run, library calls) | 32 | 0.4 | 0.5 |
+| Everything else | 7 | 0.1 | 0.1 |
+
+#### engine-ui-rows
+
+Main-thread samples at 1 ms: 12821, busy 12751, idle in the run loop 70.
+
+| Bucket | Samples | % of busy | % of busy without the harness fit |
+|---|---|---|---|
+| Layout computation (SwiftUI sizeThatFits and placement, AppKit constraints) | 5477 | 43.0 | 45.5 |
+| SwiftUI and AttributeGraph update (AG, ViewGraph, AnyView, _ViewList, ForEach) | 5454 | 42.8 | 45.3 |
+| Harness: LiveSnapshot fit before each click (outside the timed span) | 707 | 5.5 |  |
+| AppKit event handling and run loop | 343 | 2.7 | 2.8 |
+| Core Animation commit and drawing | 317 | 2.5 | 2.6 |
+| Text layout and drawing (CoreText) | 128 | 1.0 | 1.1 |
+| Engine: publishing (ProgramModel, ProgramSession) | 124 | 1.0 | 1.0 |
+| Engine: building the tree in the VM (makeView, takeViewResult, viewNode) | 90 | 0.7 | 0.7 |
+| Engine: sharing unchanged subtrees | 60 | 0.5 | 0.5 |
+| Engine: VM running the action (Machine.run, library calls) | 24 | 0.2 | 0.2 |
+| Bridge view bodies (NodeView, renderView, ChildViews) | 18 | 0.1 | 0.1 |
+| Everything else | 9 | 0.1 | 0.1 |
+
+#### native-ui-dashboard
+
+Main-thread samples at 1 ms: 6932, busy 6837, idle in the run loop 95.
+
+| Bucket | Samples | % of busy | % of busy without the harness fit |
+|---|---|---|---|
+| SwiftUI and AttributeGraph update (AG, ViewGraph, AnyView, _ViewList, ForEach) | 2650 | 38.8 | 42.7 |
+| Layout computation (SwiftUI sizeThatFits and placement, AppKit constraints) | 1953 | 28.6 | 31.5 |
+| Harness: LiveSnapshot fit before each click (outside the timed span) | 632 | 9.2 |  |
+| Core Animation commit and drawing | 520 | 7.6 | 8.4 |
+| Text layout and drawing (CoreText) | 422 | 6.2 | 6.8 |
+| AppKit event handling and run loop | 392 | 5.7 | 6.3 |
+| Swift Charts | 199 | 2.9 | 3.2 |
+| Program's own view bodies (swiftc build) | 64 | 0.9 | 1.0 |
+| Everything else | 5 | 0.1 | 0.1 |
+
+### Caveats
+
+- The web press-to-frame ends after the next display refresh, while the SwiftUI sides end after a forced synchronous draw that waits for no refresh; the SwiftUI sides also wait for two quiet 1 ms ticks first. The Core Animation commit of that draw falls after the timed span on the SwiftUI sides. The page JS+layout column bounds the web from below.
+- On the SwiftUI sides every control carries a `GeometryReader` frame reporter and an `AnyView` (the recording controls on the `swiftc -O` side, `decorateControl` on the engine side) so clicks can find them; the web pages locate controls with `getBoundingClientRect` between steps, outside the timed span.
+- Windows fit the content (`LiveSnapshot` uses `fittingSize`), so `ui-rows`, `ui-animated-toggle` and `view-tree` are far taller than a screen and every row is drawn, on all sides; `view-tree` is 65,608 points tall, which dominates its memory on every side.
+- `LiveSnapshot` turns animations off, so `ui-animated-toggle` draws its final state at once on the SwiftUI sides; the web pages have no transitions either.
+- Differences between the implementations of each screen: SF Symbols become CSS shapes or text glyphs (Σ, ≡, ↑, ★) on the web, and the flag is a CSS shape; the Swift Charts bar and line charts are hand-drawn inline SVG with similar gridlines and labels, not Charts' layout or axis rules; Swift's `"\(double)"` text is matched with `toFixed(6)`; buttons, checkboxes and text fields are WebKit's native controls in the system font at 13 px, with approximated sizes and spacing.
+- `ui-editable-rows` uses a `List`, which AppKit draws lazily; the vanilla page uses `content-visibility: auto` on its rows as the closest web equivalent, while the React page renders all rows plainly, as a typical generated app would. Row deletion (Delete key) and reordering (drag and drop) exist on the web pages but are not measured, as on the SwiftUI sides.
+- The vanilla pages update only what changes (for example one class on the root of `ui-animated-toggle`, `hidden` for the dashboard chart, keyed row elements kept in a `Map`); the React pages re-render from the root on every state change with keyed lists and no memoization.
+- The web cold start includes launching the WebContent, GPU and Networking processes for each host process, about 230 ms from load to first paint even for the empty page; a host that keeps one web view process alive pays this once, which the warm row shows.
+- The engine's cold start includes loading the vendored SwiftSyntax frameworks and compiling the source.
+- The web footprint sums four processes; the WebContent process is the one that grows with the page. A second WebContent process, prewarmed by WebKit, is alive during the warm instance.
+- The first web run on a cold machine was much slower (a 90 ms flag press from the first use of a fallback font for a glyph, and a 1.7 s cold start); the two warm-up runs absorb that, and the flag glyph was replaced by a CSS shape.
+- Spreads over 15% are frequent for single steps and warm frames, because single interactions take a few milliseconds to tens of milliseconds; the web steps vary most, because the end waits for the next 16.7 ms refresh.
+- Not measured: energy; WindowServer's share of memory and CPU; presentation on screen (all windows are off screen); scrolling; and a web page in Safari rather than a `WKWebView`.
