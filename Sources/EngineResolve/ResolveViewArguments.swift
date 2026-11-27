@@ -58,6 +58,14 @@ extension Resolver {
         if hasLocalizedOverload, let key = try localizedKeyChoice(syntax) {
             return .resolved(key)
         }
+        if hasLocalizedOverload, let literal = transformClosureLiteral(in: syntax) {
+            throw failure(
+                .unsupportedSyntax,
+                at: position(of: literal),
+                item: "string literal \(text(of: literal)) returned from a closure whose result goes to the view argument, which Swift may type as a LocalizedStringKey",
+                alternative: "unwrap first, as in if let value { Text(\"Latest \\(value)\") } else { Text(\"None\") }, or build the text with String(...) first"
+            )
+        }
         if hasLocalizedOverload, let literal = contextualStringLiteral(in: syntax) {
             throw failure(
                 .unsupportedSyntax,

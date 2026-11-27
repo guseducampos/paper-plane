@@ -74,16 +74,18 @@ public struct FixedLocationProvider: LocationProvider {
         case "unavailable": answer = .failure(.unavailable)
         case "pending": answer = .never
         default:
-            let numbers = fixture.split(separator: ",").map { Double($0.trimmingCharacters(in: .whitespaces)) }
-            guard (2...4).contains(numbers.count), numbers.allSatisfy({ $0 != nil }) else { return nil }
-            let values = numbers.compactMap { $0 }
-            let accuracy = values.count > 2 ? values[2] : 0
-            if values.count == 4 {
-                answer = .fix(LocationFix(latitude: values[0], longitude: values[1], horizontalAccuracy: accuracy, timestamp: Date(timeIntervalSince1970: values[3])))
-            } else {
-                answer = .fixAtAnswerTime(latitude: values[0], longitude: values[1], horizontalAccuracy: accuracy)
-            }
+            guard let values = plausibleNumbers(fixture, count: 4) else { return nil }
+            answer = .fix(LocationFix(latitude: values[0], longitude: values[1], horizontalAccuracy: values[2], timestamp: Date(timeIntervalSince1970: values[3])))
         }
+    }
+
+    public init?(demoCoordinate text: String) {
+        if let fixed = FixedLocationProvider(fixture: text) {
+            self = fixed
+            return
+        }
+        guard let values = plausibleNumbers(text, count: 2) ?? plausibleNumbers(text, count: 3) else { return nil }
+        answer = .fixAtAnswerTime(latitude: values[0], longitude: values[1], horizontalAccuracy: values.count > 2 ? values[2] : 0)
     }
 
     public func currentLocation() async throws -> LocationFix {
@@ -126,6 +128,18 @@ public struct CoarseLocationProvider: LocationProvider {
 
 private let largestFixSeconds = 1e11
 
+private func plausibleNumbers(_ text: String, count: Int) -> [Double]? {
+    let fields = text.split(separator: ",", omittingEmptySubsequences: false).map { Double($0.trimmingCharacters(in: .whitespaces)) }
+    guard fields.count == count, fields.allSatisfy({ $0 != nil }) else { return nil }
+    let values = fields.compactMap { $0 }
+    let fix = LocationFix(
+        latitude: values[0], longitude: values[1], horizontalAccuracy: count > 2 ? values[2] : 0,
+        timestamp: Date(timeIntervalSince1970: count > 3 ? values[3] : 0)
+    )
+    guard case .fix = locationResult(of: fix) else { return nil }
+    return values
+}
+
 func locationResult(of fix: LocationFix) -> LocationResult {
     let seconds = fix.timestamp.timeIntervalSince1970
     guard fix.latitude.isFinite, abs(fix.latitude) <= 90, fix.longitude.isFinite, abs(fix.longitude) <= 180,
@@ -151,7 +165,7 @@ func askProvider(_ provider: any LocationProvider) async -> LocationResult {
 func refusedLocation(_ refusal: CapabilityRefusal) -> LocationResult {
     switch refusal.reason {
     case .notGranted, .noProvider: .failure(.denied)
-    case .tooManyRequests, .tooManyInFlight: .failure(.unavailable)
+    case .tooManyRequests, .tooManyInFlight, .providerTimedOut: .failure(.unavailable)
     }
 }
 
@@ -190,6 +204,7 @@ func answerAndWait(_ access: LocationAccess, ledger: inout CapabilityLedger) -> 
     }
     if done.wait(timeout: .now() + access.limits.timeoutSeconds) == .timedOut {
         asked.cancel()
+        ledger.locationProviderTimedOut = true
         return .failure(.unavailable)
     }
     return box.result

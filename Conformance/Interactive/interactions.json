@@ -2093,5 +2093,11 @@
     "steps": [
       0
     ]
+  },
+  {
+    "file": "location-call-between-two-state-writes.swift",
+    "steps": [
+      0
+    ]
   }
 ]

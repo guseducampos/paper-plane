@@ -392,7 +392,7 @@ extension Resolver {
         if genericDeclarations[name] != nil {
             throw missingTypeArguments(name, at: at)
         }
-        throw failure(.unknownName, at: at, item: name, alternative: importsSwiftUI ? pendingNameAlternatives[name] : nil)
+        throw failure(.unknownName, at: at, item: name, alternative: unknownNameAlternative(name))
     }
 
     private func memberAccess(_ node: MemberAccessExprSyntax, expected: TypeRef?) throws -> Expr {

@@ -53,6 +53,12 @@ func run(_ path: String, policy: NetworkPolicy) -> Int32 {
 func runView(_ compiled: CompiledProgram, path: String) -> Int32 {
     let session = ProgramSession(compiled, capabilities: capabilityAccess)
     print(session.takeOutput(), terminator: "")
+    for refusal in session.capabilityRefusals {
+        printError("\(path): \(refusal.capability.rawValue) refused (\(refusal.reason))")
+    }
+    for refusal in session.networkRefusals {
+        printError("\(path): network refused: \(refusal.url) (\(refusal.reason))")
+    }
     let failure = session.failure
     _ = session.close()
     guard let failure else { return 0 }
@@ -322,7 +328,7 @@ while let next = remaining.popFirst() {
     if next == "--allow-host", let host = remaining.popFirst() {
         allowedHosts.append(host)
     } else if next == "--location" {
-        guard let fixture = remaining.popFirst(), FixedLocationProvider(fixture: fixture) != nil else {
+        guard let fixture = remaining.popFirst(), FixedLocationProvider(demoCoordinate: fixture) != nil else {
             printError("--location takes a latitude and a longitude, as in 37.33,-122.01, optionally followed by an accuracy in meters and a time in seconds since 1970")
             exit(2)
         }
@@ -344,7 +350,18 @@ while let next = remaining.popFirst() {
     }
 }
 let policy = allowedHosts.isEmpty ? NetworkPolicy.none : NetworkPolicy(allowedHosts: allowedHosts)
-let capabilityAccess = CapabilityAccess(location: fixedLocation.flatMap(FixedLocationProvider.init(fixture:)).map { LocationAccess.granted($0) } ?? .none)
+let toolLocationLimits: LocationLimits = {
+    var limits = LocationLimits()
+    limits.timeout = .seconds(3)
+    return limits
+}()
+if let fixedLocation, FixedLocationProvider(demoCoordinate: fixedLocation) == nil {
+    printError("DUI_LOCATION takes a latitude and a longitude, as in 37.33,-122.01, optionally followed by an accuracy in meters and a time in seconds since 1970, or denied, unavailable or pending; it is \(fixedLocation.debugDescription)")
+    exit(2)
+}
+let capabilityAccess = CapabilityAccess(
+    location: fixedLocation.flatMap(FixedLocationProvider.init(demoCoordinate:)).map { LocationAccess.granted($0, limits: toolLocationLimits) } ?? .none
+)
 if targetPlatform != .current, arguments.count < 2 || arguments[1] != "check" {
     printError("--platform works only with check, because only the platform the engine runs on can run a program")
     exit(2)

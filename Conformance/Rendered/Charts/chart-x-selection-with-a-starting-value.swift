@@ -25,7 +25,11 @@ struct ContentView: View {
             .chartYSelection(value: $selectedLevel)
             .chartXScale(domain: 0...11)
             .frame(width: 260, height: 140)
-            Text(selectedHour.map { "Hour \($0)" } ?? "None")
+            if let selectedHour {
+                Text("Hour \(selectedHour)")
+            } else {
+                Text("None")
+            }
             Text(selectedLevel == nil ? "No level" : "Level")
         }
         .padding()

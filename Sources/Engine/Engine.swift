@@ -52,6 +52,7 @@ public struct RunResult: Sendable {
     public var networkRefusals: [NetworkRefusal] = []
     public var refusedRequestCount = 0
     public var capabilityRefusals: [CapabilityRefusal] = []
+    public var refusedCapabilityCount = 0
 }
 
 public struct CompiledProgram: Sendable {
@@ -167,7 +168,7 @@ public func execute(
     func finished(_ outcome: RunOutcome) -> RunResult {
         RunResult(
             output: machine.takeOutput(), outcome: outcome, networkRefusals: ledger.refusals, refusedRequestCount: ledger.refusedCount,
-            capabilityRefusals: capabilityLedger.refusals
+            capabilityRefusals: capabilityLedger.refusals, refusedCapabilityCount: capabilityLedger.refusedCount
         )
     }
     func trapped(_ trap: MachineTrap) -> RunResult {
@@ -354,6 +355,13 @@ public final class ProgramSession {
             evaluate()
         }
         persistSettings()
+    }
+
+    deinit {
+        cancelAllRequests()
+        for wake in wakes.values {
+            wake.cancel()
+        }
     }
 
     private func persistSettings() {

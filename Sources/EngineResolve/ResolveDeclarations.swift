@@ -848,6 +848,7 @@ extension Resolver {
                 report(.ambiguous, at: at, item: "invalid redeclaration of '\(function.name)'")
             }
             rejectDuplicateSignature(of: function, owner: owner, isStatic: true)
+            rejectOperatorOnACapabilityType(function.name, owner: owner, at: at)
             membersTable(of: owner)?.staticMethods[function.name, default: []].append(function)
         } else {
             rejectDuplicateSignature(of: function, owner: owner)

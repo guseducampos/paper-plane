@@ -2,10 +2,6 @@
 
 Known gaps that are deliberately left for later. Remove an entry when it is done.
 
-## Wrong answers seen and not yet fixed
-
-- Seen in round 45, not yet a conformance program: `Text(fix.map { "Latest \($0.coordinate.latitude)" } ?? "No fix yet")` showed `Latest 48.858400` in a `swiftc` build and `Latest 48.8584` in the engine, so `swiftc` typed the closure's string literal as a `LocalizedStringKey`, whose interpolation formats a `Double` with `%lf`, where the engine typed it as a `String`. It needs an interactive or rendered program and a fix.
-
 ## Capabilities
 
 Round 45 built the first capability, `Location.current()`, and the pattern in `Docs/Architecture.md`. Left for later:
@@ -16,7 +12,9 @@ Round 45 built the first capability, `Location.current()`, and the pattern in `D
 - Printing or interpolating a whole `Location.Fix` or `Location.Coordinate`, which Swift prints with the module name nested inside, is rejected; print their fields.
 - `.task(id:)` with a `Location.Fix?` id is rejected, as for every struct id; `onChange(of:)` and `animation(_:value:)` take one.
 - A `switch` over an `any Error` with case patterns such as `case Location.Failure.denied:` is rejected ("does not match any Error"), as for the program's own error enums; `catch Location.Failure.denied` and a switch over a `Location.Failure` work.
-- The `execute` path waits on the calling thread for the provider, like a network request there; a provider that answers through `DispatchQueue.global()` can be starved when the caller blocks a cooperative thread, so such a provider should use its own queue. A session never waits.
+- The `execute` path waits on the calling thread for the provider, like a network request there; a provider that answers through `DispatchQueue.global()` can be starved when the caller blocks a cooperative thread, so such a provider should use its own queue. A session never waits. After one wait times out, later calls in the same run fail at once, and `dui` gives its fixed provider a 3 second timeout, so `dui run` with `pending` holds the main thread at most 3 seconds; `DUIHost` keeps the 30 second default because its fixtures always answer.
+- A generic parameter or a protocol named `Location` is rejected with `import Capabilities`, by the rule for library type names, although `swiftc` accepts both; a struct, enum, class or variable named `Location` shadows the capability as in Swift.
+- An operator declared in an extension of a capability type is rejected, because Swift uses it only where it is written directly and keeps the stub's `==` everywhere else.
 
 ## Review findings left from round 25
 
@@ -293,7 +291,7 @@ The engine builds for the iOS simulator and runs programs in `DUIHost` (round 14
 - `Set` and `Dictionary` with keys other than `Int`, `Double`, `String`, `Character`, `Substring`, `Bool`, `UUID`, enums without payloads and `Hashable` structs and enums with Swift's synthesized `==`, such as optionals, arrays and tuples; printing or interpolating a `Dictionary`; `==` on dictionaries whose values are not always equal to themselves, such as `Double`, and on their keys or values; `Dictionary(uniqueKeysWithValues:)` and `zip`, which need tuples; `merge`, `reserveCapacity`, `Set(minimumCapacity:)`, `update(with:)`, `isStrictSubset`, `firstIndex`, indexes and slices of a set or dictionary; changing a value through its optional, as in `dict[key]?.append(x)` or `dict[key]! += 1`; a `Set` field inside an `Equatable` or `Hashable` type; `ForEach` and `List` over a set, a dictionary or its keys or values, which SwiftUI also refuses because they are not random-access.
 - `reduce(into:)` takes only a closure literal, which is resolved in place, so a `return`, or a `break` or `continue` outside a loop inside it, is rejected, and so is a function value. A closure or local function inside it that names the accumulator is rejected even when it does not escape, such as `items.filter { acc.contains($0) }`.
 - Reading a `TimeZone`'s `identifier` or other members, even of a zone the program made itself, because the engine cannot tell it from the host's zone.
-- A string literal inside a closure called in place or an array literal, passed where a view takes a `LocalizedStringKey` or a `String`, such as `Text({ "a" }())` or `Text(["a", "b"][0])`, because Swift may infer the literal as a key.
+- A string literal inside a closure called in place or an array literal, passed where a view takes a `LocalizedStringKey` or a `String`, such as `Text({ "a" }())` or `Text(["a", "b"][0])`, because Swift may infer the literal as a key; since round 45 also a literal returned by a closure passed to `map`, `flatMap` or `compactMap` whose call is the argument or the left side of its `??`, such as `Text(value.map { "Latest \($0)" } ?? "None")`, which a `swiftc` build drew as a key (`Latest 48.858400`) and the engine had drawn as a `String` (`Latest 48.8584`). A literal reaching a title through other closures, such as a closure stored in a local and called later, is not yet recognized.
 - `CGFloat` inside another type, such as `[CGFloat]`, `CGFloat?` or a function type, because Swift converts between `CGFloat` and `Double` only as whole values; `CGFloat` is `Double` everywhere else, so a generic call that mixes a `CGFloat` with a `Double` variable, which Swift may refuse, is accepted. `CGFloat` members other than `pi`, `infinity` and `zero`.
 - Foundation types other than `UUID`, `Date`, `Calendar`, `TimeZone`, `DateComponents`, `Data`, `JSONDecoder`, `DecodingError`, `JSONEncoder` and `EncodingError`, and `import Foundation` itself, so a `UUID` or a `Date` needs `import SwiftUI`.
 - `UUID` ordering with `<` and `sorted()`, which recent SDKs define through `Comparable`, `UUID(uuid:)`, `hashValue`, `description` and other members besides `uuidString`, and a `UUID` in a `switch` value pattern.

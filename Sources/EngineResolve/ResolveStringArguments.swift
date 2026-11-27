@@ -5,6 +5,8 @@ import SwiftSyntax
 
 private let genericLibraryCalls: Set<String> = ["Array", "Optional", "max", "min"]
 
+private let transformMethodsTakingAResultClosure: Set<String> = ["map", "flatMap", "compactMap"]
+
 extension Resolver {
     func isStringLiteralChoice(_ syntax: ExprSyntax) throws -> Bool {
         let inner = withoutParentheses(syntax)
@@ -50,12 +52,54 @@ extension Resolver {
         return nil
     }
 
+    func transformClosureLiteral(in syntax: ExprSyntax) -> ExprSyntax? {
+        let bare = withoutParentheses(syntax)
+        if let call = bare.as(FunctionCallExprSyntax.self) {
+            return literalResultOfATransformClosure(call)
+        }
+        guard let sequence = bare.as(SequenceExprSyntax.self) else { return nil }
+        let elements = Array(sequence.elements)
+        guard elements.count == 3, elements[1].as(BinaryOperatorExprSyntax.self)?.operator.text == "??",
+              let call = withoutParentheses(elements[0]).as(FunctionCallExprSyntax.self) else { return nil }
+        return literalResultOfATransformClosure(call)
+    }
+
+    private func literalResultOfATransformClosure(_ call: FunctionCallExprSyntax) -> ExprSyntax? {
+        guard let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+              transformMethodsTakingAResultClosure.contains(member.declName.baseName.text) else { return nil }
+        let closures = [call.trailingClosure].compactMap { $0 } + call.arguments.compactMap { $0.expression.as(ClosureExprSyntax.self) }
+        for closure in closures {
+            guard let last = closure.statements.last?.item else { continue }
+            let result = last.as(ReturnStmtSyntax.self)?.expression ?? last.as(ExprSyntax.self)
+            if let result, (try? isLiteralOrNilResult(.leaf(result))) == true, let literal = firstStringLiteral(in: Syntax(withoutParentheses(result))) {
+                return literal
+            }
+        }
+        return nil
+    }
+
     private func firstStringLiteral(in node: Syntax) -> ExprSyntax? {
         if let literal = node.as(StringLiteralExprSyntax.self) { return ExprSyntax(literal) }
         for child in node.children(viewMode: .sourceAccurate) {
             if let found = firstStringLiteral(in: child) { return found }
         }
         return nil
+    }
+
+    private func isLiteralOrNilResult(_ branch: FoldedExpr) throws -> Bool {
+        switch branch {
+        case .leaf(let syntax):
+            let inner = withoutParentheses(syntax)
+            if inner.is(StringLiteralExprSyntax.self) || inner.is(NilLiteralExprSyntax.self) { return true }
+            guard let sequence = inner.as(SequenceExprSyntax.self), sequence.elements.contains(where: { $0.is(UnresolvedTernaryExprSyntax.self) }) else {
+                return false
+            }
+            return try isLiteralOrNilResult(try fold(sequence))
+        case .ternary(_, let then, let otherwise):
+            return try isLiteralOrNilResult(.leaf(then)) && isLiteralOrNilResult(otherwise)
+        default:
+            return false
+        }
     }
 
     private func isStringLiteralBranch(_ branch: FoldedExpr) throws -> Bool {

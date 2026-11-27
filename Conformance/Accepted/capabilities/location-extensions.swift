@@ -13,12 +13,6 @@ extension Location.Fix {
     }
 }
 
-extension Location.Coordinate {
-    static func == (lhs: Location.Coordinate, rhs: Location.Coordinate) -> Bool {
-        true
-    }
-}
-
 extension Location.Failure {
     var shortName: String {
         self == .denied ? "no access" : "no fix"
@@ -28,5 +22,4 @@ extension Location.Failure {
 let fix = try await Location.current()
 print(fix.summary)
 print(fix.isPrecise(within: Location.Fix.precise), fix.isPrecise(within: 1))
-print(fix.coordinate == fix.coordinate)
 print(Location.Failure.denied.shortName, Location.Failure.unavailable.shortName)

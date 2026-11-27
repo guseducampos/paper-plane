@@ -9,6 +9,7 @@ public enum CapabilityRefusalReason: Sendable, Equatable {
     case noProvider
     case tooManyRequests
     case tooManyInFlight
+    case providerTimedOut
 }
 
 public struct CapabilityRefusal: Sendable, Equatable {
@@ -37,10 +38,12 @@ struct CapabilityLedger {
     private(set) var refusals: [CapabilityRefusal] = []
     private(set) var refusedCount = 0
     private var admittedLocations: [ContinuousClock.Instant] = []
+    var locationProviderTimedOut = false
 
     mutating func admitLocation(_ access: LocationAccess, inFlight: Int, at now: ContinuousClock.Instant = .now) -> CapabilityRefusal? {
         guard access.isGranted else { return refuse(.location, .notGranted) }
         guard access.provider != nil else { return refuse(.location, .noProvider) }
+        guard !locationProviderTimedOut else { return refuse(.location, .providerTimedOut) }
         guard inFlight < access.limits.maximumConcurrentRequests else { return refuse(.location, .tooManyInFlight) }
         admittedLocations.removeAll { now - $0 > .seconds(60) }
         guard admittedLocations.count < access.limits.maximumRequestsPerMinute else { return refuse(.location, .tooManyRequests) }

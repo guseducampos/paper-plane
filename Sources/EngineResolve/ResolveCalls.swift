@@ -341,7 +341,7 @@ extension Resolver {
                let failure = selfMemberInClassInitializer(name, of: storage, at: at) {
                 throw failure
             }
-            throw failure(.unknownName, at: at, item: name, alternative: importsSwiftUI ? pendingNameAlternatives[name] : nil)
+            throw failure(.unknownName, at: at, item: name, alternative: unknownNameAlternative(name))
         }
     }
 

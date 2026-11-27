@@ -1,3 +1,4 @@
+import Foundation
 import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
@@ -88,7 +89,7 @@ public func capabilityInterfaceLines() -> [String] {
 }
 
 let coreLocationAlternative = "import Capabilities and write try await Location.current(); the host asks the user for permission"
-let mapKitAlternative = "maps are not available; import Capabilities and show the coordinate from try await Location.current() with Text"
+let mapKitAlternative = "maps are not available yet; import Capabilities and show the coordinate from try await Location.current() with Text"
 
 let importAlternatives: [String: String] = [
     "Combine": combineAlternative,
@@ -102,6 +103,36 @@ let coreLocationNames = [
 ]
 
 let mapKitNames = ["Map", "MKMapView", "MKCoordinateRegion", "MKMapItem", "MKLocalSearch", "Marker", "MapCameraPosition", "MapMarker", "MapPin", "MapAnnotation"]
+
+extension Resolver {
+    func capabilityNameAlternative(_ name: String) -> String? {
+        if mapKitNames.contains(name) { return mapKitAlternative }
+        if coreLocationNames.contains(name) { return coreLocationAlternative }
+        return nil
+    }
+
+    func rejectOperatorOnACapabilityType(_ name: String, owner: TypeRef, at: Int32) {
+        guard let first = name.unicodeScalars.first, !CharacterSet.letters.contains(first), first != "_", isCapabilityType(owner) else { return }
+        report(
+            .unsupportedSyntax,
+            at: at,
+            item: "operator \(name) declared in an extension of \(typeName(of: owner)), which Swift picks only where the operator is written directly, while !=, contains and onChange keep the module's own ==",
+            alternative: "compare the fields you mean in a function with a name, as in func isNear(_ other: Location.Coordinate) -> Bool"
+        )
+    }
+
+    private func isCapabilityType(_ type: TypeRef) -> Bool {
+        switch solver.shallow(type) {
+        case .structure(let structure): isCapabilityDeclared(structure)
+        case .enumeration: isCapabilityFailure(type)
+        default: false
+        }
+    }
+
+    func unknownNameAlternative(_ name: String) -> String? {
+        capabilityNameAlternative(name) ?? (importsSwiftUI ? pendingNameAlternatives[name] : nil)
+    }
+}
 
 private let locationAlternative = "write try await Location.current(), which returns a Location.Fix with coordinate, horizontalAccuracy and timestamp"
 

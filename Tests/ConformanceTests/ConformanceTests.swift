@@ -413,8 +413,20 @@ enum CapabilityStub {
     }
 
     static func access(fixture: String?) -> CapabilityAccess {
-        guard let fixture, let provider = FixedLocationProvider(fixture: fixture) else { return .none }
+        guard let fixture else { return .none }
+        guard let provider = FixedLocationProvider(fixture: fixture) else {
+            Issue.record("malformed location fixture \(fixture.debugDescription) in Conformance/capability-fixtures.json")
+            return .none
+        }
         return CapabilityAccess(location: .granted(provider))
+    }
+}
+
+@Test func everyCapabilityFixtureIsWellFormedAndNamesAProgram() {
+    #expect(!ConformanceLayout.capabilityFixtures.isEmpty)
+    for (path, fixture) in ConformanceLayout.capabilityFixtures {
+        #expect(FixedLocationProvider(fixture: fixture) != nil, "\(path): \(fixture.debugDescription)")
+        #expect(FileManager.default.fileExists(atPath: ConformanceLayout.conformanceRoot.appending(path: path).path), "\(path) does not exist")
     }
 }
 

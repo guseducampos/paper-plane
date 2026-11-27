@@ -10948,5 +10948,23 @@
     "code": "unsupportedType",
     "line": 9,
     "swiftcAccepts": true
+  },
+  {
+    "file": "text-of-an-optional-map-returning-a-literal.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "button-title-from-an-optional-flat-map-returning-a-literal.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "equality-operator-in-an-extension-of-a-location-coordinate.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

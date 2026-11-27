@@ -82,9 +82,13 @@ write_info_plist() {
 PLIST
 }
 
+select_device() {
+    awk -v header="-- $1 --" '/^--/ { inside = ($0 == header); next } inside' \
+        | { grep -F "    $2 (" || true; } | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/'
+}
+
 find_device() {
-    DEVICE=$(simctl list devices available | awk -v header="-- $IOS_RUNTIME --" '/^--/ { inside = ($0 == header); next } inside' \
-        | grep -F "    $IOS_DEVICE_NAME (" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+    DEVICE=$(simctl list devices available | select_device "$IOS_RUNTIME" "$IOS_DEVICE_NAME")
     if [ -z "$DEVICE" ]; then
         echo "no $IOS_DEVICE_NAME on $IOS_RUNTIME; this script never creates or downloads one" >&2
         return 1

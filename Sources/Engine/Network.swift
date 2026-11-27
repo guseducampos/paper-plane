@@ -45,6 +45,7 @@ struct NetworkLedger {
     private(set) var refusals: [NetworkRefusal] = []
     private(set) var refusedCount = 0
     private var admitted: [ContinuousClock.Instant] = []
+    var transportTimedOut = false
 
     mutating func admit(_ record: NetworkRequestRecord, policy: NetworkPolicy, at now: ContinuousClock.Instant = .now) -> NetworkRefusal? {
         let limit = policy.limits.maximumRequestsPerMinute
@@ -441,6 +442,7 @@ func sendAndWait(_ record: NetworkRequestRecord, access: NetworkAccess, ledger: 
     guard let transport = access.transport, let request = networkRequest(from: record) else {
         return .failure(refusedRequestCode)
     }
+    guard !ledger.transportTimedOut else { return .failure(.timedOut) }
     let box = BlockingResult()
     let done = DispatchSemaphore(value: 0)
     let redirects = RedirectLog()
@@ -454,6 +456,7 @@ func sendAndWait(_ record: NetworkRequestRecord, access: NetworkAccess, ledger: 
     }
     if done.wait(timeout: .now() + policy.limits.timeoutSeconds + 5) == .timedOut {
         cancellation.cancel()
+        ledger.transportTimedOut = true
         return .failure(.timedOut)
     }
     for url in redirects.urls {

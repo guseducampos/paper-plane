@@ -71,7 +71,7 @@ let package = Package(
         .target(name: "Capabilities", exclude: documentation),
         .executableTarget(name: "DUIHost", dependencies: ["Engine", "EngineSwiftUI", "IOSDriver"], exclude: documentation),
         .testTarget(name: "BindingGeneratorTests", dependencies: ["BindingGenerator"], exclude: documentation),
-        .testTarget(name: "EngineTests", dependencies: ["Engine", "EngineBytecode", "EngineVM", "EngineHarness"], exclude: documentation),
+        .testTarget(name: "EngineTests", dependencies: ["Engine", "EngineBytecode", "EngineVM", "EngineHarness", "Capabilities"], exclude: documentation),
         .testTarget(name: "ConformanceTests", dependencies: ["Engine", "EngineSwiftUI", "EngineHarness", "ViewSnapshot", "BindingGenerator", "dui"], exclude: documentation),
     ],
     swiftLanguageModes: [.v6]

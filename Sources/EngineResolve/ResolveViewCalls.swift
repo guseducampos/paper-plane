@@ -184,7 +184,7 @@ extension Resolver {
             if chartsTypeNames.contains(name) {
                 throw failure(.unknownName, at: at, item: name, alternative: "import Charts")
             }
-            throw failure(.unsupportedType, at: at, item: "view \(name)")
+            throw failure(.unsupportedType, at: at, item: "view \(name)", alternative: capabilityNameAlternative(name))
         }
         if name == "Button", isInsideButton {
             throw failure(.unsupportedSyntax, at: at, item: "Button inside a Button", alternative: "put the buttons side by side")
@@ -898,10 +898,7 @@ let fileAlternative = "programs have no file access; reading or writing files ne
 let photoAlternative = "programs have no photo library access; choosing photos needs a host capability"
 
 
-let pendingNameAlternatives: [String: String] = Dictionary(uniqueKeysWithValues: coreLocationNames.map { ($0, coreLocationAlternative) } + mapKitNames.map { ($0, mapKitAlternative) })
-    .merging(otherPendingNameAlternatives) { first, _ in first }
-
-private let otherPendingNameAlternatives: [String: String] = [
+let pendingNameAlternatives: [String: String] = [
     "StrokeStyle": "write StrokeStyle(lineWidth:lineCap:lineJoin:miterLimit:dash:dashPhase:) directly in stroke(style:) or stroke(_:style:)",
     "CGLineCap": "write .butt, .round or .square directly in StrokeStyle(lineCap:)",
     "CGLineJoin": "write .miter, .round or .bevel directly in StrokeStyle(lineJoin:)",

@@ -1,3 +1,4 @@
+@testable import Capabilities
 import Engine
 import EngineIR
 @testable import EngineResolve
@@ -182,6 +183,66 @@ func implausibleFixesFromTheProviderAreUnavailable(_ fix: LocationFix) {
     #expect(result.output == "3\n", "\(result.outcome)")
     #expect(provider.asked == 10)
     #expect(result.capabilityRefusals == Array(repeating: CapabilityRefusal(capability: .location, reason: .tooManyRequests), count: 3))
+    #expect(result.refusedCapabilityCount == 3)
+}
+
+@Test func afterOneTimeoutLaterTopLevelCallsFailAtOnce() {
+    var limits = LocationLimits()
+    limits.timeout = .milliseconds(200)
+    let provider = StubLocationProvider(.wait)
+    let start = ContinuousClock.now
+    let result = run("""
+    for _ in 0..<5 {
+        do {
+            _ = try await Location.current()
+        } catch {
+            print(error.localizedDescription)
+        }
+    }
+    """, location: .granted(provider, limits: limits))
+    #expect(ContinuousClock.now - start < .seconds(2))
+    #expect(result.output == String(repeating: "The location is unavailable.\n", count: 5))
+    #expect(provider.asked == 1)
+    #expect(result.capabilityRefusals == Array(repeating: CapabilityRefusal(capability: .location, reason: .providerTimedOut), count: 4))
+}
+
+@Test func afterOneStuckRequestLaterTopLevelRequestsFailAtOnce() {
+    let transport = StubTransport(delay: .seconds(60)) { _, _ in .failure(.badServerResponse) }
+    var policy = NetworkPolicy(allowedHosts: ["api.example.com"])
+    policy.limits.timeout = .milliseconds(100)
+    let start = ContinuousClock.now
+    let result = runProgram(source: fetchProgram("""
+    for _ in 0..<3 {
+        do {
+            _ = try await URLSession.shared.data(from: URL(string: "https://api.example.com/posts")!)
+        } catch let error as URLError {
+            print(error.code == .timedOut)
+        }
+    }
+    """), network: NetworkAccess(policy: policy, transport: transport))
+    #expect(ContinuousClock.now - start < .seconds(8))
+    #expect(result.output == "true\ntrue\ntrue\n", "\(result.outcome)")
+    #expect(transport.seen.count == 1)
+}
+
+@Test(arguments: [
+    ("import SwiftUI\n\nstruct ContentView: View {\n    var body: some View {\n        Map()\n    }\n}\n", true),
+    ("import SwiftUI\n\nstruct ContentView: View {\n    var body: some View {\n        Marker(\"A\", systemImage: \"pin\")\n    }\n}\n", true),
+    ("import SwiftUI\n\nstruct ContentView: View {\n    var body: some View {\n        MapPin()\n    }\n}\n", true),
+    ("let view = MKMapView()\nprint(view)\n", true),
+    ("let manager = CLLocationManager()\nprint(manager)\n", false),
+    ("import SwiftUI\nlet place: CLLocationCoordinate2D? = nil\nprint(place == nil)\n", false),
+    ("import SwiftUI\nlet geocoder = CLGeocoder()\n", false),
+])
+func mapKitAndCoreLocationNamesPointAtTheCapability(_ source: String, _ isMapKit: Bool) throws {
+    guard case .rejected(let diagnostics) = compileProgram(source: source) else {
+        Issue.record("accepted \(source)")
+        return
+    }
+    let alternative = isMapKit ? mapKitAlternative : coreLocationAlternative
+    #expect(diagnostics.first?.alternative == alternative, "\(diagnostics.map(\.item)) \(diagnostics.map(\.alternative))")
+    #expect(alternative.contains("Location.current()"))
+    #expect(!isMapKit || alternative.contains("maps are not available yet"))
 }
 
 @Test func manyTopLevelRunsAtOnceAnswerWithoutWaitingForTheTimeout() async throws {
@@ -208,10 +269,53 @@ func implausibleFixesFromTheProviderAreUnavailable(_ fix: LocationFix) {
     #expect(FixedLocationProvider(fixture: "unavailable")?.answer == .failure(.unavailable))
     #expect(FixedLocationProvider(fixture: "pending")?.answer == .never)
     #expect(FixedLocationProvider(fixture: "37.3349,-122.009,5,1700000000")?.answer == .fix(office))
-    #expect(FixedLocationProvider(fixture: "1,2")?.answer == .fixAtAnswerTime(latitude: 1, longitude: 2, horizontalAccuracy: 0))
-    #expect(FixedLocationProvider(fixture: "north") == nil)
-    #expect(FixedLocationProvider(fixture: "1,2,3,4,5") == nil)
-    #expect(FixedLocationProvider(fixture: "1") == nil)
+    #expect(FixedLocationProvider(fixture: "1,2") == nil)
+    #expect(FixedLocationProvider(demoCoordinate: "1,2")?.answer == .fixAtAnswerTime(latitude: 1, longitude: 2, horizontalAccuracy: 0))
+    #expect(FixedLocationProvider(demoCoordinate: "1,2,30")?.answer == .fixAtAnswerTime(latitude: 1, longitude: 2, horizontalAccuracy: 30))
+    #expect(FixedLocationProvider(demoCoordinate: "37.3349,-122.009,5,1700000000")?.answer == .fix(office))
+    #expect(FixedLocationProvider(demoCoordinate: "91,2") == nil)
+    #expect(FixedLocationProvider(demoCoordinate: "north") == nil)
+}
+
+private enum FixtureOutcome: Equatable {
+    case denied, unavailable, pending, fix(Double, Double, Double, Double), malformed
+}
+
+private func stubOutcome(_ text: String) -> FixtureOutcome {
+    switch LocationFixture.parse(text) {
+    case .denied?: .denied
+    case .unavailable?: .unavailable
+    case .pending?: .pending
+    case .fix(let latitude, let longitude, let accuracy, let seconds)?: .fix(latitude, longitude, accuracy, seconds)
+    case nil: .malformed
+    }
+}
+
+private func engineOutcome(_ text: String) -> FixtureOutcome {
+    switch FixedLocationProvider(fixture: text)?.answer {
+    case .failure(.denied)?: .denied
+    case .failure(.unavailable)?: .unavailable
+    case .never?: .pending
+    case .fix(let fix)?: .fix(fix.latitude, fix.longitude, fix.horizontalAccuracy, fix.timestamp.timeIntervalSince1970)
+    case .fixAtAnswerTime?: .malformed
+    case nil: .malformed
+    }
+}
+
+@Test(arguments: [
+    "denied", "unavailable", "pending", "37.3349,-122.009,5,1700000000", " 1 , 2 , 3 , 4 ", "-90,180,0,-1e11", "0,0,0,0",
+    "1,2", "1,2,3", "1,2,3,4,5", "1,,3,4", "1,2,3,x", "a,b,c,d", "91,0,5,0", "0,-180.5,5,0", "0,0,-1,0", "0,0,1,1e12",
+    "nan,0,1,0", "0,inf,1,0", "", "north", "Denied", "denied ", "1;2;3;4",
+])
+func theStubAndTheEngineReadEveryFixtureTheSameWay(_ fixture: String) {
+    #expect(stubOutcome(fixture) == engineOutcome(fixture), "\(fixture.debugDescription)")
+}
+
+@Test func malformedFixturesAreMalformedInBoth() {
+    for fixture in ["1,2", "1,2,3,x", "91,0,5,0", "north"] {
+        #expect(stubOutcome(fixture) == .malformed)
+        #expect(engineOutcome(fixture) == .malformed)
+    }
 }
 
 private struct InterfaceReader {
@@ -763,6 +867,64 @@ struct LocationSessionTests {
         try? await Task.sleep(for: .milliseconds(20))
     }
 
+    @Test func anAnswerThatArrivedWinsOverALaterCancel() async throws {
+        let provider = StubLocationProvider(.wait)
+        let harness = try #require(LocationHarness(locatingView, location: .granted(provider)))
+        let tokens = await harness.startViewTasks()
+        await harness.settle { provider.waitingCount == 1 }
+        provider.answerEveryWaitingCall(with: office)
+        let deadline = ContinuousClock.now + .seconds(5)
+        while harness.events.isEmpty, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        let resumes = harness.events
+        harness.events = []
+        #expect(!resumes.isEmpty)
+        _ = await harness.session.handle([.cancelTask(token: tokens[0])] + resumes)
+        await harness.settle { harness.session.liveTaskCount == 0 }
+        #expect(harness.session.takeOutput() == "at 37.3349\n")
+        #expect(harness.session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func releasingASessionWithoutClosingCancelsItsWaitingProvider() async throws {
+        let provider = StubLocationProvider(.wait)
+        weak var weakSession: ProgramSession?
+        do {
+            let harness = try #require(LocationHarness(locatingView, location: .granted(provider)))
+            weakSession = harness.session
+            _ = await harness.startViewTasks()
+            await harness.settle { provider.waitingCount == 1 }
+        }
+        let deadline = ContinuousClock.now + .seconds(2)
+        while provider.cancelled == 0, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(weakSession == nil)
+        #expect(provider.cancelled == 1)
+    }
+
+    @Test func releasingASessionWithoutClosingCancelsItsRequest() async throws {
+        let transport = StubTransport(delay: .seconds(60)) { _, _ in .failure(.badServerResponse) }
+        weak var weakSession: ProgramSession?
+        do {
+            let harness = try #require(NetworkHarness("""
+            struct ContentView: View {
+                var body: some View {
+                    Text("loading")
+                        .task {
+                            _ = try? await URLSession.shared.data(from: URL(string: "https://api.example.com/posts")!)
+                        }
+                }
+            }
+            """, transport: transport))
+            weakSession = harness.session
+            _ = await harness.startViewTasks()
+            await harness.settle { transport.seen.count == 1 }
+        }
+        #expect(weakSession == nil)
+        #expect(transport.cancelled == 1)
+    }
+
     @Test func eachSessionHasItsOwnGrantAndRateLimit() async throws {
         let provider = StubLocationProvider(.answer(office))
         let granted = try #require(LocationHarness(locatingView, location: .granted(provider)))
@@ -778,4 +940,37 @@ struct LocationSessionTests {
         _ = ungranted.session.close()
     }
 }
+}
+
+private func selectedDevice(from listing: String, runtime: String, name: String) throws -> String {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "/bin/bash")
+    process.arguments = ["-c", "source \"$0\"; select_device \"$1\" \"$2\"", capabilityRoot.appending(path: "Scripts/ios-common.sh").path, runtime, name]
+    let input = Pipe()
+    let output = Pipe()
+    process.standardInput = input
+    process.standardOutput = output
+    try process.run()
+    input.fileHandleForWriting.write(Data(listing.utf8))
+    try input.fileHandleForWriting.close()
+    process.waitUntilExit()
+    return String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+@Test func theIOSScriptsFindTheDeviceUnderARepeatedRuntimeHeader() throws {
+    let listing = """
+    == Devices ==
+    -- iOS 26.4 --
+        iPhone 17 (11111111-1111-1111-1111-111111111111) (Shutdown)
+    -- iOS 27.2 --
+        iPhone Duo (22222222-2222-2222-2222-222222222222) (Shutdown)
+    -- iOS 27.2 --
+        iPhone 17 Pro (33333333-3333-3333-3333-333333333333) (Shutdown)
+        iPhone 17 (44444444-4444-4444-4444-444444444444) (Shutdown)
+    -- iOS 27.3 --
+        iPhone 17 (55555555-5555-5555-5555-555555555555) (Shutdown)
+    """
+    #expect(try selectedDevice(from: listing, runtime: "iOS 27.2", name: "iPhone 17") == "44444444-4444-4444-4444-444444444444")
+    #expect(try selectedDevice(from: listing, runtime: "iOS 26.4", name: "iPhone 17") == "11111111-1111-1111-1111-111111111111")
+    #expect(try selectedDevice(from: listing, runtime: "iOS 27.2", name: "iPhone 16").isEmpty)
 }
