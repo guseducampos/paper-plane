@@ -198,6 +198,8 @@ extension Resolver {
         switch value.kind {
         case .call(let function, _), .mutatingCall(let function, _, _), .localCall(_, let function, _):
             function.isThrowing ? function : nil
+        case .viewStatements:
+            heldInoutCall(in: value).flatMap { throwingCallee(of: $0.call) }
         default:
             nil
         }
@@ -208,7 +210,18 @@ extension Resolver {
             throw failure(.unhandledError, at: value.position, item: "call to \(callee.name) can throw but is not marked with try", alternative: "write try before the call")
         }
         try requireErrorHandled(at: value.position)
+        if case .viewStatements(var body, let result) = value.kind, let held = heldInoutCall(in: value) {
+            let checked = Expr(.checkedCall(held.call, failed: thrownFlag(at: held.call.position)), type: held.call.type, position: held.call.position)
+            body[body.count - 1] = .assign(target: held.target, value: checked, position: held.position)
+            return Expr(.viewStatements(body, result: result), type: value.type, position: value.position)
+        }
         return Expr(.checkedCall(value, failed: thrownFlag(at: value.position)), type: value.type, position: value.position)
+    }
+
+    private func heldInoutCall(in value: Expr) -> (call: Expr, target: Expr, position: Int32)? {
+        guard case .viewStatements(let body, let result) = value.kind, case .assign(let target, let call, let position)? = body.last,
+              case .variable(let variable) = target.kind, variable === result, case .mutatingCall = call.kind else { return nil }
+        return (call, target, position)
     }
 
     func tryExpression(_ node: TryExprSyntax, expected: TypeRef?) throws -> Expr {

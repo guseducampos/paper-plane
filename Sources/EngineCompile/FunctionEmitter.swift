@@ -39,7 +39,7 @@ final class FunctionEmitter {
     var errorExits: [ErrorExit] = []
     var checkedCallee: ObjectIdentifier?
     var checkedFailure: Expr?
-    var abandonedChangeFlag: Expr?
+    var abandonedChangeFlag: Int?
     var userCodeAccessDepth = 0
 
     init(module: ModuleCompiler, function: FunctionDecl) {

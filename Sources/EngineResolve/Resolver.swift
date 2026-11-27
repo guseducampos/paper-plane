@@ -431,7 +431,7 @@ final class Resolver {
         rejectUnobservedGlobalsReachableFromViews(rootViewExists: rootView != nil)
         finishInoutFunctions()
         finishPropertyObservers()
-        return ResolvedProgram(main: main, functions: allFunctions + (geometryTypes?.functions ?? []), typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, taskInvoker: taskInvoker, shapeInvoker: shapeInvoker, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]), costlyViewAPIs: Set(swiftUIAPIsByName["Form.init"]?.map(\.id) ?? []), formRowGroupAPIs: formRowGroupAPIs, unavailableViewAPIs: platform == .macOS ? Set(swiftUIAPIsByName["ContentUnavailableView.init"]?.map(\.id) ?? []) : [])
+        return ResolvedProgram(main: main, functions: allFunctions + (geometryTypes?.functions ?? []), typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, taskInvoker: taskInvoker, shapeInvoker: shapeInvoker, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]), costlyViewAPIs: Set(swiftUIAPIsByName["Form.init"]?.map(\.id) ?? []), formRowGroupAPIs: formRowGroupAPIs, unavailableViewAPIs: platform == .macOS ? Set(swiftUIAPIsByName["ContentUnavailableView.init"]?.map(\.id) ?? []) : [], errorRegisters: errorRegisters.map { ($0.flag, $0.value) })
     }
 
     func report(_ code: DiagnosticCode, at position: Int32, item: String, alternative: String? = nil) {

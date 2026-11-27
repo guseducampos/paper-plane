@@ -1,3 +1,4 @@
+import Foundation
 import Engine
 import EngineVM
 import Testing
@@ -127,5 +128,17 @@ func aPauseBetweenWillSetAndDidSetGivesTheSameRun(stepQuantum: Int) {
     let whole = runProgram(source: source)
     let sliced = runProgram(source: source, stepQuantum: stepQuantum)
     #expect(whole.output == "will 0 1\ndid 0 1\nwill 1 2\ndid 1 2\nwill 2 3\ndid 2 3\n")
+    #expect(sliced.output == whole.output)
+}
+
+@Test(arguments: [1, 2, 3])
+func observersRunningWithAnErrorSetAsideGiveTheSameRunWhenPaused(stepQuantum: Int) throws {
+    let url = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Conformance/Accepted/structs/property-observers-with-an-error-pending.swift")
+    let source = try String(contentsOf: url, encoding: .utf8)
+    let whole = runProgram(source: source)
+    let sliced = runProgram(source: source, stepQuantum: stepQuantum)
+    #expect(whole.output.hasPrefix("check passed\ninner caught other true\ncaught 1 true\n"), "\(whole.outcome)")
     #expect(sliced.output == whole.output)
 }

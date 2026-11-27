@@ -125,14 +125,12 @@ extension FunctionEmitter {
         emitObserverCall(willSet, on: receiver, argument: argument, layout: layout)
     }
 
-    private func emitInPlaceDidSet(_ observers: PropertyObservers, on receiver: ObserverReceiver, layout: Layout, unlessFailed failure: Expr?) {
+    private func emitInPlaceDidSet(_ observers: PropertyObservers, on receiver: ObserverReceiver, layout: Layout, unlessFailed failure: Int?) {
         guard let failure, !observers.firesForOwnWrites else {
             emitDidSet(observers, on: receiver, oldValue: nil, layout: layout)
             return
         }
-        let failed = allocate(.rawSlot)
-        emit(failure, into: failed)
-        let abandoned = emitJump(.jumpIfTrue, failed.raw)
+        let abandoned = emitJump(.jumpIfTrue, failure)
         emitDidSet(observers, on: receiver, oldValue: nil, layout: layout)
         patch(abandoned)
     }
@@ -167,4 +165,56 @@ extension FunctionEmitter {
             refTop = window.ref
         }
     }
+
+    func runsObservers(_ place: Place) -> Bool {
+        switch place {
+        case .observed(let plain, let write):
+            if case .refused = write.owner { return runsObservers(plain) }
+            return true
+        case .member(let base, _, _), .element(let base, _), .unwrapped(let base, _):
+            return runsObservers(base)
+        case .registers, .box, .boxField, .binding, .global:
+            return false
+        }
+    }
+
+    func holdPendingError() -> PendingError? {
+        guard let registers = module.resolved.errorRegisters else { return nil }
+        let flag = Variable(name: "", isMutable: true, type: registers.flag.type, owner: function)
+        let value = Variable(name: "", isMutable: true, type: registers.value.type, owner: function)
+        let flagSlots = allocate(layout(ofType: registers.flag.type))
+        bind(flag, to: flagSlots)
+        bind(value, to: allocate(layout(ofType: registers.value.type)))
+        return PendingError(registers: registers, saved: (flag, value), flag: flagSlots.raw)
+    }
+
+    func setAside(_ pending: PendingError) {
+        withTemporaries {
+            emitAssignment(read(pending.saved.flag), read(pending.registers.flag))
+            emitAssignment(read(pending.saved.value), read(pending.registers.value))
+            emitAssignment(read(pending.registers.flag), Expr(.boolLiteral(false), type: pending.registers.flag.type, position: currentPosition))
+            emitAssignment(read(pending.registers.value), Expr(.nilLiteral, type: pending.registers.value.type, position: currentPosition))
+        }
+    }
+
+    func restore(_ pending: PendingError) {
+        withTemporaries {
+            emitAssignment(read(pending.registers.value), read(pending.saved.value))
+            emitAssignment(read(pending.registers.flag), read(pending.saved.flag))
+        }
+    }
+
+    private func read(_ variable: Variable) -> Expr {
+        Expr(.variable(variable), type: variable.type, position: currentPosition)
+    }
+
+    private func layout(ofType type: TypeRef) -> Layout {
+        module.layouts.layout(of: type)
+    }
+}
+
+struct PendingError {
+    let registers: (flag: Variable, value: Variable)
+    let saved: (flag: Variable, value: Variable)
+    let flag: Int
 }

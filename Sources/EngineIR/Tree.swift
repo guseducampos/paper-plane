@@ -258,6 +258,7 @@ public struct ResolvedProgram {
     public let costlyViewAPIs: Set<Int>
     public let formRowGroupAPIs: Set<Int>
     public let unavailableViewAPIs: Set<Int>
+    public let errorRegisters: (flag: Variable, value: Variable)?
 
     public init(
         main: FunctionDecl,
@@ -271,7 +272,8 @@ public struct ResolvedProgram {
         buttonAPIs: Set<Int>,
         costlyViewAPIs: Set<Int> = [],
         formRowGroupAPIs: Set<Int> = [],
-        unavailableViewAPIs: Set<Int> = []
+        unavailableViewAPIs: Set<Int> = [],
+        errorRegisters: (flag: Variable, value: Variable)? = nil
     ) {
         self.main = main
         self.functions = functions
@@ -285,6 +287,7 @@ public struct ResolvedProgram {
         self.costlyViewAPIs = costlyViewAPIs
         self.formRowGroupAPIs = formRowGroupAPIs
         self.unavailableViewAPIs = unavailableViewAPIs
+        self.errorRegisters = errorRegisters
     }
 
     public func resolved(_ type: TypeRef) -> TypeRef {

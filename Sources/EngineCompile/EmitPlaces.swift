@@ -333,7 +333,7 @@ extension FunctionEmitter {
     }
 
     func emitMutatingCall(_ function: FunctionDecl, _ target: Expr, _ arguments: [Expr], into result: Slots) {
-        let failure = checkedCallee == ObjectIdentifier(function) ? checkedFailure : nil
+        let isChecked = checkedCallee == ObjectIdentifier(function) && checkedFailure != nil
         refuseUncheckedThrowingCall(function)
         requireSharedRepresentations([target] + arguments, (function.selfVariable.map { [$0.type] } ?? []) + function.parameters.map(\.variable.type))
         let selfLayout = layout(of: target)
@@ -347,8 +347,9 @@ extension FunctionEmitter {
         }
         let resultLayout = module.layouts.layout(of: function.result)
         let position = currentPosition
+        let pendingError = isChecked && runsObservers(place) ? holdPendingError() : nil
         let outerFlag = abandonedChangeFlag
-        abandonedChangeFlag = failure
+        abandonedChangeFlag = pendingError?.flag
         defer { abandonedChangeFlag = outerFlag }
         withAccess(place, layout: selfLayout, spansUserCode: true) { slots in
             let window = allocate(selfLayout)
@@ -366,7 +367,9 @@ extension FunctionEmitter {
             moveSlots(from: returned, to: result, layout: resultLayout, consuming: true)
             rawTop = window.raw
             refTop = window.ref
+            if let pendingError { setAside(pendingError) }
         }
+        if let pendingError { restore(pendingError) }
     }
 
     func emitBuiltin(_ builtin: Builtin, _ arguments: [Expr], type: TypeRef, into target: Slots) {
