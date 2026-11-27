@@ -310,6 +310,11 @@ extension Resolver {
             equatableDeclarations[identity] = EquatableDeclaration(position: at, requiresHashable: true)
         case "Decodable":
             registerDecodableStruct(structure, at: at)
+        case "Encodable":
+            registerEncodableStruct(structure, at: at)
+        case "Codable":
+            registerDecodableStruct(structure, at: at)
+            registerEncodableStruct(structure, at: at)
         case "Identifiable":
             let identifier = archetype(named: "\(name).ID", constraint: "Hashable", at: at)
             structure.fields = [StructField(name: "id", isMutable: false, type: identifier, hasDefault: false)]
@@ -367,6 +372,8 @@ extension Resolver {
         case "Equatable": isEquatableStorage(type, hashable: false)
         case "Hashable": isEquatableStorage(type, hashable: true)
         case "Decodable": isDecodableArgument(type)
+        case "Encodable": codingSchema(type, .encoding) != nil
+        case "Codable": isDecodableArgument(type) && codingSchema(type, .encoding) != nil
         case "Identifiable": isIdentifiableArgument(type)
         default: conforms(type, to: constraint)
         }

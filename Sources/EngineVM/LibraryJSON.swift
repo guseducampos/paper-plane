@@ -5,6 +5,7 @@ private let decodingStackSize = 1 << 26
 private let maximumDecodedInputBytes = 8_000_000
 private let hostBytesPerDecodedInputByte = 64
 private let decodeSetupSteps = 1_000
+private let decodedBytesPerStep = 256
 private let maximumInlineDecodedBytes = 256
 private let schemaKey = CodingUserInfoKey(rawValue: "dynamic-ui.decoding-schema")
 
@@ -357,16 +358,16 @@ extension Machine {
         switch operation {
         case .dataFromString:
             let bytes = Array(registers.string(0).utf8)
-            chargeWork(bytes: bytes.count)
+            network.sliceCharge += bytes.count / decodedBytesPerStep
             guard bytes.count * MemoryLayout<Int>.size <= remainingBytes() else { return .memoryLimitExceeded }
             storeBytes(bytes, into: registers.resultRefs)
         case .stringFromData:
             let data = bytes(of: registers.refs[0])
-            chargeWork(bytes: data.count)
+            network.sliceCharge += data.count / decodedBytesPerStep
             storeOptionalString(String(data: data, encoding: .utf8), registers: registers)
         case .stringDecodingData:
             let data = bytes(of: registers.refs[0])
-            chargeWork(bytes: data.count)
+            network.sliceCharge += data.count / decodedBytesPerStep
             storeString(String(decoding: data, as: UTF8.self), into: registers.resultRefs)
         case .jsonDecode:
             guard let request = decodingRequest(registers) else { return decodingRequestTrap(registers) }
@@ -468,8 +469,7 @@ extension Machine {
 
     private func decodingRequest(_ registers: LibraryRegisters) -> DecodingRequest? {
         let count = arrayPointer(registers.refs[0]).pointee.count
-        chargeWork(bytes: count)
-        network.sliceCharge += decodeSetupSteps
+        network.sliceCharge += decodeSetupSteps + count / decodedBytesPerStep
         guard count <= maximumDecodedInputBytes, count * hostBytesPerDecodedInputByte <= remainingBytes(), let schema = parseDecodingSchema(registers.string(1)) else { return nil }
         let bytes = widenedBytes(of: registers.refs[0])
         return DecodingRequest(widenedBytes: bytes, root: schema.root, nominals: schema.nominals, keyStrategy: registers.raw[0], dateStrategy: registers.raw[1])
@@ -480,7 +480,7 @@ extension Machine {
     }
 
     private func storeTape(_ tape: DecodingTape, _ registers: LibraryRegisters) -> TrapReason? {
-        guard var built = beginTapeArray(tape) else { return .memoryLimitExceeded }
+        guard var built = beginTapeArray(tape, chargingTheSlice: true) else { return .memoryLimitExceeded }
         fillTapeArray(&built, upTo: tape.raw.count)
         return storeBuiltTape(built, registers)
     }
@@ -494,8 +494,12 @@ extension Machine {
         return nil
     }
 
-    private func beginTapeArray(_ tape: DecodingTape) -> TapeArrayInProgress? {
-        stepsUsed += tape.raw.count
+    private func beginTapeArray(_ tape: DecodingTape, chargingTheSlice: Bool) -> TapeArrayInProgress? {
+        if chargingTheSlice {
+            network.sliceCharge += tape.raw.count
+        } else {
+            stepsUsed += tape.raw.count
+        }
         guard tape.raw.count * 2 * MemoryLayout<Int>.size <= remainingBytes() else { return nil }
         let made = heap.makeArray(rawStride: 1, refStride: 1, capacity: tape.raw.count)
         return TapeArrayInProgress(tape: tape, array: made, empty: heap.makeString(""))
@@ -521,7 +525,7 @@ extension Machine {
     public func prepareDecodedTape(entries: Int) -> Bool {
         guard let id = network.tapeInProgress?.id ?? network.decodeResults.keys.first else { return true }
         if network.tapeInProgress == nil {
-            guard let tape = network.decodeResults[id], let built = beginTapeArray(tape) else { return true }
+            guard let tape = network.decodeResults[id], let built = beginTapeArray(tape, chargingTheSlice: false) else { return true }
             network.decodeResults[id] = nil
             network.tapeInProgress = (id, built)
         }

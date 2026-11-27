@@ -21,8 +21,8 @@ let standardLibraryFunctionNames: Set<String> = [
     "NSLog", "NSStringFromClass", "NSClassFromString", "NSMakeRange", "NSLocalizedString", "NSTemporaryDirectory",
     "NSHomeDirectory", "NSUserName", "NSFullUserName", "CGPointMake", "CGSizeMake", "CGRectMake",
 ]
-private let allowedFunctionConstraints: Set<String> = ["Decodable", "Hashable", "Equatable", "Identifiable", "Sendable"]
-private let genericFunctionAlternative = "give each generic parameter no constraint or one of Decodable, Hashable, Equatable, Identifiable and Sendable, with no where clause"
+private let allowedFunctionConstraints: Set<String> = ["Decodable", "Encodable", "Codable", "Hashable", "Equatable", "Identifiable", "Sendable"]
+private let genericFunctionAlternative = "give each generic parameter no constraint or one of Decodable, Encodable, Codable, Hashable, Equatable, Identifiable and Sendable, with no where clause"
 
 final class GenericFunctionTemplate {
     let node: FunctionDeclSyntax

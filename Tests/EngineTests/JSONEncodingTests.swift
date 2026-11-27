@@ -29,21 +29,7 @@ func chain(_ depth: Int) -> Node {
 
 """
 
-@Test func aMillionElementArrayStopsAtTheMemoryLimitBeforeFoundationEncodesIt() {
-    let source = """
-    import SwiftUI
-
-    let numbers = Array(0..<1_000_000)
-    let data = try JSONEncoder().encode(numbers)
-    print(data.count)
-    """
-    let start = ContinuousClock.now
-    let result = runProgram(source: source, limits: ResourceLimits(maximumHeapBytes: 1 << 26))
-    #expect(trapReason(result) == "memory limit exceeded", "\(result.outcome)")
-    #expect(start.duration(to: .now) < .seconds(10), "took \(start.duration(to: .now))")
-}
-
-@Test func aMillionElementArrayEncodesWithinTheDefaultLimits() {
+@Test func aMillionElementArrayStopsAtTheValueLimitBeforeFoundationEncodesIt() {
     let source = """
     import SwiftUI
 
@@ -53,11 +39,26 @@ func chain(_ depth: Int) -> Node {
     """
     let start = ContinuousClock.now
     let result = runProgram(source: source)
-    #expect(result.output == "6888891\n", "\(result.outcome)")
-    #expect(start.duration(to: .now) < .seconds(20), "took \(start.duration(to: .now))")
+    #expect(trapReason(result)?.contains("more than 5000 values") == true, "\(result.outcome)")
+    #expect(start.duration(to: .now) < .seconds(10), "took \(start.duration(to: .now))")
 }
 
-@Test func elementsThatWriteNothingToTheTapeStillCountTowardTheMemoryLimit() {
+@Test func valuesUpToTheLimitEncodeAndOneMoreStops() {
+    let atTheLimit = runProgram(source: """
+    import SwiftUI
+
+    print(try JSONEncoder().encode(Array(0..<4_999)).count)
+    """)
+    #expect(atTheLimit.output == "23886\n", "\(atTheLimit.outcome)")
+    let pastTheLimit = runProgram(source: """
+    import SwiftUI
+
+    print(try JSONEncoder().encode(Array(0..<5_000)).count)
+    """)
+    #expect(trapReason(pastTheLimit)?.contains("more than 5000 values") == true, "\(pastTheLimit.outcome)")
+}
+
+@Test func elementsThatWriteNothingToTheTapeStillCountTowardTheValueLimit() {
     let source = """
     import SwiftUI
 
@@ -68,9 +69,23 @@ func chain(_ depth: Int) -> Node {
     print(data.count)
     """
     let start = ContinuousClock.now
-    let result = runProgram(source: source, limits: ResourceLimits(maximumHeapBytes: 1 << 27))
-    #expect(trapReason(result) == "memory limit exceeded", "\(result.outcome)")
+    let result = runProgram(source: source)
+    #expect(trapReason(result)?.contains("more than 5000 values") == true, "\(result.outcome)")
     #expect(start.duration(to: .now) < .seconds(10), "took \(start.duration(to: .now))")
+}
+
+@Test func stringsTheHostCopiesCountTowardTheMemoryLimitBeforeFoundationRuns() {
+    let source = """
+    import SwiftUI
+
+    let words = Array(repeating: String(repeating: "a", count: 2_000), count: 2_000)
+    print(words.count)
+    let data = try JSONEncoder().encode(words)
+    print(data.count)
+    """
+    let result = runProgram(source: source, limits: ResourceLimits(maximumHeapBytes: 12_000_000))
+    #expect(result.output == "2000\n", "\(result.outcome)")
+    #expect(trapReason(result) == "memory limit exceeded", "\(result.outcome)")
 }
 
 @Test func encodedBytesCountTowardTheMemoryLimit() {
@@ -91,8 +106,8 @@ func chain(_ depth: Int) -> Node {
     let source = """
     import SwiftUI
 
-    let numbers = Array(0..<50_000)
-    for _ in 0..<1_000 {
+    let numbers = Array(0..<4_000)
+    for _ in 0..<10_000 {
         let data = try JSONEncoder().encode(numbers)
         print(data.count)
     }
@@ -193,4 +208,45 @@ func anEncodePausedMidwayGivesTheSameOutputAndStopsAtTheSameStep(stepQuantum: In
     print(try JSONEncoder().encode(chain(600)).count)
     """
     #expect(measureLeaks(source: source) == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+private func structChain(_ count: Int) -> String {
+    var lines = ["import SwiftUI", "", "struct S\(count): Encodable {}"]
+    for index in stride(from: count - 1, through: 0, by: -1) {
+        lines.append("struct S\(index): Encodable {\n    var next = S\(index + 1)()\n}")
+    }
+    lines.append("do {\n    _ = try JSONEncoder().encode(S0())\n    print(\"ok\")\n} catch {\n    print(\"error\")\n}")
+    return lines.joined(separator: "\n")
+}
+
+@Test func structsNestedInStructsWriteNoTapeEntriesYetEncodeOnTheLargeStack() {
+    let result = runProgram(source: structChain(600))
+    #expect(result.output == "error\n", "\(result.outcome)")
+}
+
+@Test func structsNestedInStructsPastTheEngineLimitStop() {
+    let result = runProgram(source: structChain(1_100))
+    #expect(trapReason(result)?.contains("more than 1024 deep") == true, "\(result.outcome)")
+}
+
+@Test func aCodableGenericStructIsReportedOnceForAllItsSpecializations() {
+    let source = """
+    import SwiftUI
+
+    struct Page<Item: Decodable>: Codable {
+        let items: [Item]
+    }
+
+    struct A: Codable { let x: Int }
+    struct B: Codable { let y: Int }
+
+    let a = try? JSONDecoder().decode(Page<A>.self, from: Data("{}".utf8))
+    let b = try? JSONDecoder().decode(Page<B>.self, from: Data("{}".utf8))
+    print(a == nil, b == nil)
+    """
+    guard case .rejected(let diagnostics) = runProgram(source: source).outcome else {
+        Issue.record("expected a rejection")
+        return
+    }
+    #expect(diagnostics.filter { $0.item == "Encodable or Codable on a generic type" }.count == 1, "\(diagnostics)")
 }

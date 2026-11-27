@@ -1437,6 +1437,36 @@ struct MainThreadTests {
         _ = running.close()
     }
 
+    @Test func encodesAtTheValueLimitInOneActionLeaveTheMainThreadFree() async throws {
+        let source = """
+        import SwiftUI
+        struct ContentView: View {
+            @State private var total = 0
+            var body: some View {
+                Button("Total \\(total)") {
+                    let numbers = Array(0..<4_500)
+                    for _ in 0..<30 {
+                        total += (try? JSONEncoder().encode(numbers))?.count ?? 0
+                    }
+                }
+            }
+        }
+        """
+        let running = try #require(session(source))
+        let id = try #require(actionIDs(running.outcome).first)
+        var outcome = running.outcome
+        let gap = await longestMainThreadGap {
+            outcome = await running.handle([.action(id)])
+        }
+        #expect(gap < longGapLimit)
+        guard case .rendered(let view) = outcome else {
+            Issue.record("expected a view, got \(outcome)")
+            return
+        }
+        #expect(texts(in: view).first == "Total \(30 * 21_391)")
+        #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
     @Test func appendingAHundredThousandElementsToStateInOneActionCompletes() async throws {
         let source = """
         import SwiftUI

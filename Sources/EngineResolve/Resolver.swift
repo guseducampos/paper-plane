@@ -186,6 +186,7 @@ final class Resolver {
     var jumps: [LabeledJump] = []
     var chain: OptionalChainContext?
     var resolvingAssignmentTarget = false
+    var coderSettingTarget: Int32?
     var deferredChecks: [DeferredCheck] = []
     var deferredBodies: [DeferredBody] = []
     var initializerSelf: Variable?
@@ -316,6 +317,8 @@ final class Resolver {
     var foundationNetwork: FoundationNetworkTypes?
     var foundationJSONEncoding: FoundationJSONEncodingTypes?
     var usesJSONEncodeTape = false
+    var freshCoderLocals: [ObjectIdentifier: Variable] = [:]
+    var asyncCoderSettingWrites: [(variable: Variable, position: Int32)] = []
     var encodeFunctions: [ObjectIdentifier: FunctionDecl] = [:]
     var encodablePlans: [ObjectIdentifier: EncodablePlan] = [:]
     var encodableStructDeclarations: [(StructDecl, Int32)] = []
@@ -432,6 +435,12 @@ final class Resolver {
         diagnostics.append(
             Diagnostic(code: code, position: map.position(atUTF8Offset: position), item: item, alternative: alternative)
         )
+    }
+
+    func reportOnce(_ code: DiagnosticCode, at position: Int32, item: String, alternative: String? = nil) {
+        let diagnostic = Diagnostic(code: code, position: map.position(atUTF8Offset: position), item: item, alternative: alternative)
+        guard !diagnostics.contains(diagnostic) else { return }
+        diagnostics.append(diagnostic)
     }
 
     func failure(_ code: DiagnosticCode, at position: Int32, item: String, alternative: String? = nil) -> ResolveAbort {

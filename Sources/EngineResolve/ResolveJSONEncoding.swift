@@ -179,6 +179,41 @@ extension Resolver {
         variable === foundationJSON?.tape || variable === foundationJSON?.cursor || variable === foundationJSONEncoding?.tape
     }
 
+    private func isFreshCoder(_ value: Expr) -> Bool {
+        guard case .viewStatements(let statements, _) = value.kind, case .assign(_, let made, _)? = statements.last,
+              case .structInit(let declaration, _) = made.kind else { return false }
+        return declaration === foundationJSON?.decoder || declaration === foundationJSONEncoding?.encoder
+    }
+
+    func recordFreshCoder(_ variable: Variable, value: Expr) {
+        guard !variable.isMutable, isFreshCoder(value) else { return }
+        freshCoderLocals[ObjectIdentifier(variable)] = variable
+    }
+
+    func requireConfigurableCoder(_ base: Expr, named kind: String, at: Int32) throws {
+        let alternative = "set it right after creating it in the same function, as in let coder = \(kind)() followed by its settings, or create, set and return it in a closure called in place, as in let coder: \(kind) = { let made = \(kind)(); ...; return made }()"
+        guard case .variable(let variable) = base.kind else {
+            throw failure(.unsupportedSyntax, at: at, item: "changing a setting of a \(kind) that is stored or reached through another value", alternative: alternative)
+        }
+        if currentFunction === main, variable.owner === main { return }
+        guard variable.owner === currentFunction, !variable.isGlobal, !variable.isFileScope, freshCoderLocals[ObjectIdentifier(variable)] === variable else {
+            throw failure(.unsupportedSyntax, at: at, item: "changing a setting of the \(kind) \(variable.name), which this function did not create with \(kind)() in a let", alternative: alternative)
+        }
+        if currentFunction.isAsync {
+            asyncCoderSettingWrites.append((variable, at))
+        }
+    }
+
+    func checkAsyncCoderSettingWrites() {
+        for write in asyncCoderSettingWrites where write.variable.isCaptured {
+            report(
+                .unsupportedSyntax, at: write.position,
+                item: "changing a setting of \(write.variable.name) in an async function where a closure captures it",
+                alternative: "finish its settings before the closure is made, in a function that does not await, or create a separate encoder or decoder for the closure"
+            )
+        }
+    }
+
     func isFoundationJSONError(_ type: TypeRef) -> Bool {
         isDecodingError(type) || isEncodingError(type)
     }
@@ -221,7 +256,7 @@ extension Resolver {
         guard let field = fields[name] else {
             throw failure(.unsupportedMember, at: at, item: "JSONEncoder.\(name)", alternative: encoderPropertyAlternative)
         }
-        guard resolvingAssignmentTarget else {
+        guard resolvingAssignmentTarget, coderSettingTarget == at else {
             throw failure(.unsupportedMember, at: at, item: "reading JSONEncoder.\(name)", alternative: encoderPropertyAlternative)
         }
         return encoderSetting(field, of: base, at: at)
@@ -235,6 +270,7 @@ extension Resolver {
         guard operatorName == "=" else {
             throw failure(.unsupportedMember, at: at, item: "'\(operatorName)' on a JSONEncoder setting", alternative: encoderPropertyAlternative)
         }
+        try requireConfigurableCoder(base, named: "JSONEncoder", at: at)
         let newValue: Expr
         if index == encoderFormattingField {
             newValue = formattingValue(try outputFormatting(value), at: at)

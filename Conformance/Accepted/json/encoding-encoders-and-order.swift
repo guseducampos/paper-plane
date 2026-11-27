@@ -6,7 +6,12 @@ struct Point: Codable {
 }
 
 struct Settings {
-    let encoder = JSONEncoder()
+    let encoder: JSONEncoder = {
+        let made = JSONEncoder()
+        made.outputFormatting = .sortedKeys
+        made.keyEncodingStrategy = .convertToSnakeCase
+        return made
+    }()
     var label = "settings"
 }
 
@@ -39,8 +44,6 @@ do {
     print(text(try shared.encode(Point(x: 2, y: 3))))
 
     let settings = Settings()
-    settings.encoder.outputFormatting = .sortedKeys
-    settings.encoder.keyEncodingStrategy = .convertToSnakeCase
     let copy = settings
     print(text(try copy.encoder.encode(["camelCase": 1])))
 

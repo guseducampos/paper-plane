@@ -121,3 +121,33 @@ func inputThatWouldCostTheHostMoreThanTheLimitIsRefusedBeforeDecoding(values: In
     #expect(trap.reason == "memory limit exceeded")
     #expect(start.duration(to: .now) < .seconds(10), "the host decoded before refusing: \(start.duration(to: .now))")
 }
+
+@Test(arguments: [1, 3])
+func aDecodePausedMidwayGivesTheSameOutputAndStopsAtTheSameStep(stepQuantum: Int) {
+    let source = """
+    import SwiftUI
+
+    struct Row: Decodable {
+        let id: Int
+        let tags: [String]
+    }
+
+    let text = "[" + (0..<300).map { "{\\"id\\": \\($0), \\"tags\\": [\\"t\\"]}" }.joined(separator: ",") + "]"
+    for round in 0..<400 {
+        let rows = try JSONDecoder().decode([Row].self, from: Data(text.utf8))
+        print(round, rows.count)
+    }
+    """
+    let limits = ResourceLimits(maximumSteps: 400_000)
+    let whole = runProgram(source: source, limits: limits)
+    let sliced = runProgram(source: source, limits: limits, stepQuantum: stepQuantum)
+    guard case .trapped(let wholeTrap) = whole.outcome, case .trapped(let slicedTrap) = sliced.outcome else {
+        Issue.record("expected both to stop: \(whole.outcome) \(sliced.outcome)")
+        return
+    }
+    #expect(wholeTrap.reason == "step limit exceeded")
+    #expect(whole.output.split(separator: "\n").count == sliced.output.split(separator: "\n").count)
+    #expect(whole.output == sliced.output)
+    #expect(wholeTrap.reason == slicedTrap.reason)
+    #expect(wholeTrap.line == slicedTrap.line)
+}

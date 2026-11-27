@@ -159,6 +159,7 @@ extension Resolver {
                 }
                 deferredChecks.append(.inferred(value.type, item: "'\(name)'", position: at))
                 let variable = Variable(name: name, isMutable: isMutable, type: value.type, owner: currentFunction)
+                recordFreshCoder(variable, value: value)
                 if isBindable {
                     try requireBindableType(value.type, of: name, at: at)
                     bindableLocals.insert(ObjectIdentifier(variable))
@@ -243,7 +244,10 @@ extension Resolver {
         let context = OptionalChainContext(root: root)
         chain = context
         resolvingAssignmentTarget = true
+        let savedSettingTarget = coderSettingTarget
+        coderSettingTarget = operatorName == "=" ? root?.as(MemberAccessExprSyntax.self).map { position(of: $0.declName) } : nil
         let resolvedTarget = Result { try resolveFolded(target, expected: nil) }
+        coderSettingTarget = savedSettingTarget
         resolvingAssignmentTarget = false
         chain = nil
         let place = try resolvedTarget.get()

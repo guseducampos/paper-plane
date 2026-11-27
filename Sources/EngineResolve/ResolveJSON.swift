@@ -344,6 +344,7 @@ extension Resolver {
         guard operatorName == "=" else {
             throw failure(.typeMismatch, at: at, item: "'\(operatorName)' on a decoding strategy")
         }
+        try requireConfigurableCoder(base, named: "JSONDecoder", at: at)
         let strategyType = place.type
         let newValue = try coerceResolved(try resolveFolded(value, expected: strategyType), to: strategyType, at: value.position(using: self))
         let writer = Expr(.field(base, index + 1), type: json.decoder.fields[index + 1].type, position: at)
@@ -647,6 +648,9 @@ extension Resolver {
         if archetypes.contains(identity) {
             if decodable {
                 decodablePlans[identity] = DecodablePlan(decodedFields: [], decodeOrder: [])
+            }
+            if encodable {
+                encodablePlans[identity] = EncodablePlan(encodedFields: [])
             }
             return
         }
