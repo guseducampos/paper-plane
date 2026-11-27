@@ -84,6 +84,13 @@ let uiBudgets = [
         stall: .milliseconds(150)
     ),
     UIBudget(
+        file: "ui-animated-toggle.swift",
+        steps: [.press(0), .press(0), .press(0)],
+        frameRatio: 3,
+        stepRatio: 6,
+        stall: .milliseconds(150)
+    ),
+    UIBudget(
         file: "ui-long-action.swift",
         steps: [.press(0), .press(0)],
         frameRatio: 10,

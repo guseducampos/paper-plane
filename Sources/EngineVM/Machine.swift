@@ -1627,6 +1627,31 @@ public final class Machine {
                 if network.sliceCharge != 0 {
                     budget = takeSliceCharge(from: budget)
                 }
+            case .noteWrite:
+                if writeTracking.isArmed, let reason = noteArmedWrite(refs[a]) {
+                    return trapped(reason, function: function, offset: pc - codeBase - 1)
+                }
+            case .boxLoadRawNotingWrite:
+                if writeTracking.isArmed, let reason = noteArmedWrite(refs[b]) {
+                    return trapped(reason, function: function, offset: pc - codeBase - 1)
+                }
+                let storage = storagePointer(refs[b])
+                if storage.pointee.modifiedSlots & rawSlotAccessBit(c) != 0 {
+                    return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
+                }
+                raw[a] = storage.pointee.raw[c]
+            case .boxTakeRefNotingWrite:
+                if writeTracking.isArmed, let reason = noteArmedWrite(refs[b]) {
+                    return trapped(reason, function: function, offset: pc - codeBase - 1)
+                }
+                let storage = storagePointer(refs[b])
+                if storage.pointee.modifiedSlots & refSlotAccessBit(c) != 0 {
+                    return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
+                }
+                let value = storage.pointee.refs[c]
+                storage.pointee.refs[c] = nil
+                heap.release(refs[a])
+                refs[a] = value
             case .suspend:
                 stepsUsed += initialBudget &- budget
                 savedOffset = pc - codeBase

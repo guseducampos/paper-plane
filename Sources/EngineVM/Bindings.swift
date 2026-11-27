@@ -131,9 +131,6 @@ extension Machine {
             return storeBinding(refs[c], raw: raw + a, refs: refs + b, rawCount: Int(extended.b), refCount: Int(extended.c))
         case .beginAccess, .endAccess:
             return markAccess(refs[c], isBeginning: extended.a == BindingOperation.beginAccess.rawValue)
-        case .noteWrite:
-            noteWrite(refs[c])
-            return nil
         case nil:
             return .invalidViewArgument
         }
@@ -285,7 +282,9 @@ extension Machine {
         guard let root = state.root, Self.matches(state.kind, value) else { return .ignored }
         let storage = storagePointer(root)
         guard !storage.pointee.isBeingModified else { return .ignored }
-        noteWrite(root)
+        if let reason = noteWrite(root) {
+            return .trapped(MachineTrap(reason: reason, position: state.position))
+        }
         let leaf: BindingLeaf
         let lookup = state.path.withUnsafeBufferPointer { path in
             locateLeaf(BindingTarget(root: root, path: path, position: state.position), unique: true)

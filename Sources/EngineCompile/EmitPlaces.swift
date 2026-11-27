@@ -117,16 +117,29 @@ extension FunctionEmitter {
         }
     }
 
+    private func isBoxAccess(_ place: Place, storage: Int) -> Bool {
+        switch place {
+        case .box(let box, _), .boxField(let box, _, _, _): box == storage
+        default: false
+        }
+    }
+
+    private func loadOpcode(_ op: Opcode, box: Int) -> Opcode {
+        guard storageNotedByItsFirstLoad == box else { return op }
+        storageNotedByItsFirstLoad = nil
+        return op == .boxLoadRaw ? .boxLoadRawNotingWrite : .boxTakeRefNotingWrite
+    }
+
     private func trackedIfObserved(_ place: Place, _ structure: StructDecl, _ reference: Int) -> Place {
         structure.tracksWrites ? .tracked(place, storage: reference, setsAfterUserCode: false) : place
     }
 
     func loadBoxField(_ box: Int, offset: Layout, into target: Slots, layout: Layout, taking: Bool) {
         for index in 0..<layout.raw {
-            emitOp(.boxLoadRaw, target.raw + index, box, offset.raw + index)
+            emitOp(loadOpcode(.boxLoadRaw, box: box), target.raw + index, box, offset.raw + index)
         }
         for index in 0..<layout.ref {
-            emitOp(taking ? .boxTakeRef : .boxLoadRef, target.ref + index, box, offset.ref + index)
+            emitOp(taking ? loadOpcode(.boxTakeRef, box: box) : .boxLoadRef, target.ref + index, box, offset.ref + index)
         }
     }
 
@@ -241,10 +254,10 @@ extension FunctionEmitter {
             let copiesForUserCode = spansUserCode && isState
             let temporary = allocate(layout)
             for offset in 0..<layout.raw {
-                emitOp(.boxLoadRaw, temporary.raw + offset, box, offset)
+                emitOp(loadOpcode(.boxLoadRaw, box: box), temporary.raw + offset, box, offset)
             }
             for offset in 0..<layout.ref {
-                emitOp(copiesForUserCode ? .boxLoadRef : .boxTakeRef, temporary.ref + offset, box, offset)
+                emitOp(copiesForUserCode ? .boxLoadRef : loadOpcode(.boxTakeRef, box: box), temporary.ref + offset, box, offset)
             }
             if spansUserCode && !copiesForUserCode {
                 emitOp(.boxBeginAccess, box, SlotAccess.whole.raw, SlotAccess.whole.ref)
@@ -269,12 +282,12 @@ extension FunctionEmitter {
         case .binding(let binding):
             let temporary = allocate(layout)
             if !spansUserCode {
-                emitBinding(.noteWrite, 0, 0, binding)
+                emitOp(.noteWrite, binding)
             }
             emitBinding(spansUserCode ? .read : .take, temporary.raw, temporary.ref, binding, layout.raw, layout.ref)
             body(temporary)
             if spansUserCode {
-                emitBinding(.noteWrite, 0, 0, binding)
+                emitOp(.noteWrite, binding)
             }
             emitBinding(.store, temporary.raw, temporary.ref, binding, layout.raw, layout.ref)
         case .global(let variable):
@@ -305,10 +318,13 @@ extension FunctionEmitter {
         case .tracked(let plain, let storage, let setsAfterUserCode) where spansUserCode && setsAfterUserCode:
             withAccess(plain, layout: layout, spansUserCode: true) { slots in
                 body(slots)
-                emitBinding(.noteWrite, 0, 0, storage)
+                emitOp(.noteWrite, storage)
             }
+        case .tracked(let plain, let storage, _) where !spansUserCode && layout.total > 0 && isBoxAccess(plain, storage: storage):
+            storageNotedByItsFirstLoad = storage
+            withAccess(plain, layout: layout, spansUserCode: false, body)
         case .tracked(let plain, let storage, _):
-            emitBinding(.noteWrite, 0, 0, storage)
+            emitOp(.noteWrite, storage)
             withAccess(plain, layout: layout, spansUserCode: spansUserCode, body)
         }
     }

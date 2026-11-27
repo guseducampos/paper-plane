@@ -297,6 +297,46 @@ struct AnimationGroupTests {
         #expect(store.settings["level"] == .int(2))
     }
 
+    @Test func savedStateOfManyObjectsAfterTheFirstGroupStopsAtItsLimit() async throws {
+        let session = try #require(groupSession("""
+        @Observable
+        final class Cell {
+            var a = 0
+            var b = 0
+            var c = 0
+            var d = 0
+            var e = 0
+            var f = 0
+            var g = 0
+        }
+
+        struct ContentView: View {
+            @State private var cells: [Cell] = []
+            @State private var flag = false
+
+            var body: some View {
+                VStack {
+                    Text("cells \\(cells.count)")
+                    Button("Fill") {
+                        var made: [Cell] = []
+                        for _ in 0..<140_000 { made.append(Cell()) }
+                        cells = made
+                    }
+                    Button("Touch") {
+                        withAnimation(.linear(duration: 1)) { flag.toggle() }
+                        for cell in cells { cell.a += 1 }
+                    }
+                }
+            }
+        }
+        """))
+        let ids = actions(in: try #require(rendered(session.outcome)))
+        _ = await session.handle([.action(ids[0])])
+        let outcome = await session.handle([.action(ids[1])])
+        #expect(session.failure?.reason == .animationSnapshotsTooLarge, "\(outcome)")
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
     @Test func tenThousandAnimationsInOneActionPublishABoundedNumberOfTreesWithoutStalling() async throws {
         let session = try #require(groupSession("""
         struct ContentView: View {

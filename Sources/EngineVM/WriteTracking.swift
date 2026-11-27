@@ -23,6 +23,8 @@ struct WriteTracking {
     var groups: [Int] = []
     var storageIndexes: [ObjectPointer: Int] = [:]
     var storages: [WrittenStorage] = []
+    var savedWords = 0
+    var lastAnimation: (object: ObjectPointer, index: Int)?
 
     var opensANewGroup: Bool {
         guard let last = groups.last else { return true }
@@ -87,13 +89,58 @@ extension Machine {
             storage.final?.refs.forEach { heap.release($0) }
             heap.release(storage.object)
         }
+        heap.release(writeTracking.lastAnimation?.object)
         writeTracking = WriteTracking()
     }
 
     func beginAnimationScope(_ transaction: BatchTransaction) {
+        enterScope(writeTracking.index(of: transaction))
+    }
+
+    func beginAnimationScope(animation object: ObjectPointer) -> TrapReason? {
+        if let last = writeTracking.lastAnimation, isSameValue(object, last.object, depth: 0) {
+            enterScope(last.index)
+            return nil
+        }
+        guard let animation = valueNode(object) else { return viewTreeProblem ?? .invalidViewArgument }
+        let index = writeTracking.index(of: .animation(animation))
+        retain(object)
+        heap.release(writeTracking.lastAnimation?.object)
+        writeTracking.lastAnimation = (object, index)
+        enterScope(index)
+        return nil
+    }
+
+    private func enterScope(_ index: Int) {
         writeTracking.outerScopes.append(writeTracking.current)
-        writeTracking.current = writeTracking.index(of: transaction)
+        writeTracking.current = index
         writeTracking.rearm()
+    }
+
+    private func isSameValue(_ first: ObjectPointer, _ second: ObjectPointer, depth: Int) -> Bool {
+        if first == second { return true }
+        guard depth < 32, first.pointee.kind == second.pointee.kind else { return false }
+        switch first.pointee.kind {
+        case .string:
+            return stringValue(first) == stringValue(second)
+        case .array:
+            return false
+        case .storage:
+            let a = storagePointer(first).pointee
+            let b = storagePointer(second).pointee
+            guard a.function == b.function, a.rawCount == b.rawCount, a.refCount == b.refCount else { return false }
+            for offset in 0..<Int(a.rawCount) where a.raw[offset] != b.raw[offset] {
+                return false
+            }
+            for offset in 0..<Int(a.refCount) {
+                switch (a.refs[offset], b.refs[offset]) {
+                case (nil, nil): continue
+                case (let left?, let right?) where isSameValue(left, right, depth: depth + 1): continue
+                default: return false
+                }
+            }
+            return true
+        }
     }
 
     func endAnimationScope() {
@@ -101,14 +148,14 @@ extension Machine {
         writeTracking.rearm()
     }
 
-    func noteWrite(_ reference: Ref) {
-        guard writeTracking.isArmed else { return }
-        noteArmedWrite(reference)
+    func noteWrite(_ reference: Ref) -> TrapReason? {
+        guard writeTracking.isArmed else { return nil }
+        return noteArmedWrite(reference)
     }
 
     @inline(never)
-    private func noteArmedWrite(_ reference: Ref) {
-        guard let object = writtenStorage(reference) else { return }
+    func noteArmedWrite(_ reference: Ref) -> TrapReason? {
+        guard let object = writtenStorage(reference) else { return nil }
         if writeTracking.opensANewGroup {
             writeTracking.groups.append(writeTracking.current)
         }
@@ -116,6 +163,7 @@ extension Machine {
             recordContentsBeforeTheWrite(object, group: writeTracking.groups.count - 1)
         }
         writeTracking.rearm()
+        return writeTracking.savedWords > maximumAnimationSnapshotWords ? .animationSnapshotsTooLarge : nil
     }
 
     private func writtenStorage(_ reference: Ref) -> ObjectPointer? {
@@ -146,6 +194,7 @@ extension Machine {
 
     private func snapshot(_ object: ObjectPointer) -> StorageSnapshot {
         let storage = storagePointer(object)
+        writeTracking.savedWords += Int(storage.pointee.rawCount) + Int(storage.pointee.refCount) + 1
         let raw = Array(UnsafeBufferPointer(start: storage.pointee.raw, count: Int(storage.pointee.rawCount)))
         let refs = Array(UnsafeBufferPointer(start: storage.pointee.refs, count: Int(storage.pointee.refCount)))
         refs.forEach { retain($0) }

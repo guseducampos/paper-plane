@@ -41,6 +41,7 @@ final class FunctionEmitter {
     var checkedFailure: Expr?
     var abandonedChangeFlag: Int?
     var userCodeAccessDepth = 0
+    var storageNotedByItsFirstLoad: Int?
 
     init(module: ModuleCompiler, function: FunctionDecl) {
         self.module = module

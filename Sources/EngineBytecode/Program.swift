@@ -136,6 +136,7 @@ public let textPartViewAPI = -12
 public let changeObserverViewAPI = -15
 public let intermediateActionBatches = 8
 public let maximumIntermediateActions = 4096
+public let maximumAnimationSnapshotWords = 1_048_576
 public let axisViewAPI = -18
 public let navigationContainerViewAPI = -19
 public let navigationScreenViewAPI = -20
