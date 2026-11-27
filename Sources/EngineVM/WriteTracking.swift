@@ -182,7 +182,8 @@ extension Machine {
     func noteArmedWrite(_ reference: Ref) -> TrapReason? {
         guard let object = writtenStorage(reference) else { return nil }
         if writeTracking.opensANewGroup {
-            if !writeTracking.groups.isEmpty, writeTracking.observableAccesses.contains(where: { storagePointer($0).pointee.modifiedSlots != 0 }) {
+            if !writeTracking.groups.isEmpty, storagePointer(object).pointee.function == objectStorageFunction,
+               writeTracking.observableAccesses.contains(where: { storagePointer($0).pointee.modifiedSlots != 0 }) {
                 return .observableChangedDuringAnimation
             }
             writeTracking.groups.append(writeTracking.current)
