@@ -76,6 +76,7 @@ private struct EncodingTapeReader {
     let count: Int
     let nominals: [DecodingNominal]
     let hostByteBudget: Int
+    let prettyPrinted: Bool
     var cursor = 0
     var nodes = 0
     var textBytes = 0
@@ -100,7 +101,11 @@ private struct EncodingTapeReader {
     }
 
     private mutating func count(textOf text: String) throws {
-        textBytes += text.utf8.count
+        try count(bytes: text.utf8.count)
+    }
+
+    private mutating func count(bytes: Int) throws {
+        textBytes += bytes
         guard textBytes <= maximumEncodedTextBytes else { throw TapeFailure.tooMuchText }
     }
 
@@ -116,6 +121,9 @@ private struct EncodingTapeReader {
     mutating func node(_ shape: DecodingShape, depth: Int) throws -> EncodableNode {
         nodes += 1
         guard nodes <= maximumEncodedValues else { throw TapeFailure.tooMany }
+        if prettyPrinted {
+            try count(bytes: 2 * depth + 2)
+        }
         guard hostBytes <= hostByteBudget else { throw TapeFailure.tooLarge }
         switch shape {
         case .int: return .int(try nextRaw())
@@ -305,7 +313,7 @@ extension Machine {
         let reader = EncodingTapeReader(
             raw: tape.pointee.raw, refs: tape.pointee.refs,
             rawStride: Int(tape.pointee.rawStride), refStride: Int(tape.pointee.refStride), count: entries,
-            nominals: schema.nominals, hostByteBudget: room
+            nominals: schema.nominals, hostByteBudget: room, prettyPrinted: registers.raw[2] & 1 != 0
         )
         let job = EncodingJob(reader: reader, root: schema.root, keyStrategy: registers.raw[0], dateStrategy: registers.raw[1], formatting: registers.raw[2])
         let isSmall = entries <= maximumInlineEncodedEntries && schema.nesting <= maximumInlineEncodedNesting

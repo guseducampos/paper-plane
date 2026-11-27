@@ -187,15 +187,11 @@ extension Resolver {
 
     func recordFreshCoder(_ variable: Variable, value: Expr) {
         guard !variable.isMutable, isFreshCoder(value) else { return }
-        freshCoderLocals[ObjectIdentifier(variable)] = (variable, enclosingLoops)
-    }
-
-    private var enclosingLoops: Int {
-        jumps.filter(\.isLoop).count
+        freshCoderLocals[ObjectIdentifier(variable)] = (variable, scope)
     }
 
     func requireConfigurableCoder(_ base: Expr, named kind: String, at: Int32) throws {
-        let alternative = "set every setting right after creating it with let coder = \(kind)(), before the first encode, decode or other use, outside any loop the coder was not made in, or create, set and return it in a closure called in place, as in let coder: \(kind) = { let made = \(kind)(); ...; return made }()"
+        let alternative = "set every setting with a plain statement right after let coder = \(kind)(), in the same block and before the first encode, decode or other use, to a value written out such as .convertToSnakeCase, or create, set and return it in a closure called in place, as in let coder: \(kind) = { let made = \(kind)(); ...; return made }()"
         guard case .variable(let variable) = base.kind else {
             throw failure(.unsupportedSyntax, at: at, item: "changing a setting of a \(kind) that is stored or reached through another value", alternative: alternative)
         }
@@ -203,13 +199,19 @@ extension Resolver {
         guard let fresh = freshCoderLocals[identity], fresh.variable === variable, variable.owner === currentFunction else {
             throw failure(.unsupportedSyntax, at: at, item: "changing a setting of the \(kind) \(variable.name), which this function did not create with \(kind)() in a let", alternative: alternative)
         }
+        guard fresh.scope === scope else {
+            throw failure(.unsupportedSyntax, at: at, item: "changing a setting of \(variable.name) inside a block, branch, loop or defer it was not made in", alternative: alternative)
+        }
         guard !coderLocalsUsedBeforeTarget.contains(identity) else {
             throw failure(.unsupportedSyntax, at: at, item: "changing a setting of \(variable.name) after it was used", alternative: alternative)
         }
-        guard fresh.loops == enclosingLoops else {
-            throw failure(.unsupportedSyntax, at: at, item: "changing a setting of \(variable.name) inside a loop it was not made in", alternative: alternative)
-        }
         usedCoderLocals = coderLocalsUsedBeforeTarget
+    }
+
+    func requireWrittenOutSetting(_ value: FoldedExpr, named kind: String) throws {
+        guard case .leaf(let syntax) = value, let member = syntax.as(MemberAccessExprSyntax.self), member.base == nil, member.declName.argumentNames == nil else {
+            throw failure(.unsupportedSyntax, at: value.position(using: self), item: "a \(kind) setting that is not written out", alternative: "write the value itself, such as .convertToSnakeCase or .iso8601")
+        }
     }
 
     func isFoundationJSONError(_ type: TypeRef) -> Bool {
@@ -273,6 +275,7 @@ extension Resolver {
         if index == encoderFormattingField {
             newValue = formattingValue(try outputFormatting(value), at: at)
         } else {
+            try requireWrittenOutSetting(value, named: "JSONEncoder")
             newValue = try coerceResolved(try resolveFolded(value, expected: place.type), to: place.type, at: value.position(using: self))
         }
         let writer = Expr(.field(base, index + 1), type: jsonEncoding.encoder.fields[index + 1].type, position: at)

@@ -5,4 +5,5 @@ enum Kind: Encodable {
     case large
 }
 
-print("made")
+let data = try? JSONEncoder().encode([Kind.small])
+print(data?.count ?? 0)

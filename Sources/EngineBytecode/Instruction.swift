@@ -269,7 +269,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .scrollWhileTheBodyRuns: "ScrollViewProxy.scrollTo was called while a view's body was being built; call it from an action, onAppear, onChange or a task"
         case .negativeSplits: "Must take zero or more splits"
         case .encodedValueTooLarge: "a value passed to JSONEncoder holds more than \(maximumEncodedValues) values, numbers, strings, arrays, dictionaries and structs together, which Foundation would encode on the main thread for longer than a frame; encode smaller parts"
-        case .encodedTextTooLarge: "a value passed to JSONEncoder holds more than \(maximumEncodedTextBytes) bytes of strings and keys, which Foundation would encode on the main thread for longer than a frame; encode smaller parts"
+        case .encodedTextTooLarge: "a value passed to JSONEncoder holds more than \(maximumEncodedTextBytes) bytes of strings, keys and pretty-printed indentation, which Foundation would encode on the main thread for longer than a frame; encode smaller parts"
         case .convertedTextTooLarge: "a String or Data of more than \(maximumConvertedBytes) bytes was converted between String and Data, which would hold the main thread for longer than a frame"
         case .adaptiveGridTooLarge: "a LazyVGrid or LazyHGrid with adaptive columns or rows was given room for more than \(maximumAdaptiveGridTracks) of them"
         case .containersNestedTooDeeply: "navigation stacks, split views, tab views, pickers, geometry readers or presentations are nested more than \(maximumCostlyContainerNesting) deep"

@@ -5,4 +5,5 @@ enum Shape: Encodable {
     case square(Double)
 }
 
-print("made")
+let data = try? JSONEncoder().encode([Shape.circle(1)])
+print(data?.count ?? 0)

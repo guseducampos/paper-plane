@@ -9391,14 +9391,14 @@
   },
   {
     "file": "encodable-enum-with-payloads.swift",
-    "code": "unsupportedSyntax",
-    "line": 3,
+    "code": "unsupportedType",
+    "line": 8,
     "swiftcAccepts": true
   },
   {
     "file": "encodable-enum-without-a-raw-type.swift",
-    "code": "unsupportedSyntax",
-    "line": 3,
+    "code": "unsupportedType",
+    "line": 8,
     "swiftcAccepts": true
   },
   {
@@ -9434,7 +9434,7 @@
   {
     "file": "encodable-with-a-data-field.swift",
     "code": "unsupportedType",
-    "line": 3,
+    "line": 7,
     "swiftcAccepts": true
   },
   {
@@ -9451,7 +9451,7 @@
   },
   {
     "file": "json-encoder-custom-date-strategy.swift",
-    "code": "unknownName",
+    "code": "unsupportedSyntax",
     "line": 4,
     "swiftcAccepts": true
   },
@@ -9463,7 +9463,7 @@
   },
   {
     "file": "json-encoder-custom-key-strategy.swift",
-    "code": "unknownName",
+    "code": "unsupportedSyntax",
     "line": 4,
     "swiftcAccepts": true
   },
@@ -9717,6 +9717,78 @@
     "file": "json-encoder-setting-changed-on-an-observable-property.swift",
     "code": "unsupportedSyntax",
     "line": 9,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-encoder-setting-changed-in-a-defer.swift",
+    "code": "unsupportedSyntax",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-encoder-setting-value-that-uses-the-encoder.swift",
+    "code": "unsupportedSyntax",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-encoder-setting-changed-in-a-closure-called-later.swift",
+    "code": "unsupportedSyntax",
+    "line": 5,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-encoder-setting-changed-in-a-local-function.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-encoder-setting-changed-inside-a-while-loop.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-encoder-setting-changed-inside-a-repeat-loop.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-encoder-setting-changed-in-a-guard-else.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-encoder-setting-changed-in-a-catch-after-a-use-in-do.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-encoder-setting-changed-through-a-force-unwrap.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-encoder-setting-changed-on-a-returned-encoder.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-encoder-setting-changed-inside-a-task.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "json-encoder-setting-changed-after-a-top-level-await-in-a-program-with-content-view.swift",
+    "code": "asyncContext",
+    "line": 4,
     "swiftcAccepts": true
   }
 ]

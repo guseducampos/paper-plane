@@ -1494,6 +1494,38 @@ struct MainThreadTests {
         return (gap, outcome)
     }
 
+    @Test func prettyPrintingADeepValueLeavesTheMainThreadFree() async throws {
+        let source = """
+        import SwiftUI
+        struct Node: Encodable {
+            let children: [Node]
+        }
+        struct ContentView: View {
+            @State private var size = 0
+            var body: some View {
+                Button("Size \\(size)") {
+                    var leaves: [Node] = []
+                    for _ in 0..<2_000 { leaves.append(Node(children: [])) }
+                    var node = Node(children: leaves)
+                    for _ in 0..<250 { node = Node(children: [node]) }
+                    let encoder = JSONEncoder()
+                    encoder.outputFormatting = .prettyPrinted
+                    size = (try? encoder.encode(node))?.count ?? -1
+                }
+            }
+        }
+        """
+        let running = try #require(session(source))
+        let id = try #require(actionIDs(running.outcome).first)
+        var outcome = running.outcome
+        let gap = await longestMainThreadGap {
+            outcome = await running.handle([.action(id)])
+        }
+        #expect(gap < longGapLimit)
+        _ = outcome
+        _ = running.close()
+    }
+
     @Test func encodingAHugeStringLeavesTheMainThreadFree() async throws {
         let (gap, _) = try await gapOfSecondAction("size = (try? JSONEncoder().encode([text]))?.count ?? -1")
         #expect(gap < longGapLimit)

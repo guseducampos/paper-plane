@@ -317,7 +317,7 @@ final class Resolver {
     var foundationNetwork: FoundationNetworkTypes?
     var foundationJSONEncoding: FoundationJSONEncodingTypes?
     var usesJSONEncodeTape = false
-    var freshCoderLocals: [ObjectIdentifier: (variable: Variable, loops: Int)] = [:]
+    var freshCoderLocals: [ObjectIdentifier: (variable: Variable, scope: Scope)] = [:]
     var usedCoderLocals: Set<ObjectIdentifier> = []
     var coderLocalsUsedBeforeTarget: Set<ObjectIdentifier> = []
     var encodeFunctions: [ObjectIdentifier: FunctionDecl] = [:]

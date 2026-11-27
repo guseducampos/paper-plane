@@ -334,3 +334,25 @@ private func wideAndDeepTypes(levels: Int, width: Int) -> String {
     #expect(result.output == "\(20 * 7 + 19 + 2 + 10 * 1)\n", "\(result.outcome)")
     #expect(start.duration(to: .now) < .seconds(5), "took \(start.duration(to: .now))")
 }
+
+@Test func aTrapInTheEncodingCallLeavesNothingAllocated() {
+    let source = """
+    import SwiftUI
+
+    print(try JSONEncoder().encode(Array(0..<6_000)).count)
+    """
+    #expect(measureLeaks(source: source) == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(trapReason(runProgram(source: source))?.contains("more than 5000 values") == true)
+}
+
+@Test func checkingFiveHundredCodableStructsTakesLinearTime() {
+    var lines = ["import SwiftUI", "", "struct C500: Codable {\n    let value: Int\n}"]
+    for index in stride(from: 499, through: 0, by: -1) {
+        lines.append("struct C\(index): Codable {\n    let name: String\n    let next: C\(index + 1)?\n    let items: [C\(index + 1)]\n}")
+    }
+    lines.append("print(\"ok\")")
+    let start = ContinuousClock.now
+    let result = runProgram(source: lines.joined(separator: "\n"))
+    #expect(result.output == "ok\n", "\(result.outcome)")
+    #expect(start.duration(to: .now) < .seconds(5), "took \(start.duration(to: .now))")
+}

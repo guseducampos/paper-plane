@@ -76,6 +76,52 @@ enum CodingDirection {
     case encoding
 }
 
+final class CodableFieldChecks {
+    private unowned let resolver: Resolver
+    private var known: [ObjectIdentifier: Bool] = [:]
+    private var knownForEncoding: [ObjectIdentifier: Bool] = [:]
+    private var visiting: Set<ObjectIdentifier> = []
+
+    init(resolver: Resolver) {
+        self.resolver = resolver
+    }
+
+    func isCodable(_ type: TypeRef, _ direction: CodingDirection) -> Bool {
+        switch resolver.solver.shallow(type) {
+        case .int, .double, .bool, .string, .date, .uuid:
+            return true
+        case .optional(let wrapped), .array(let wrapped):
+            return isCodable(wrapped, direction)
+        case .sequence(.dictionary, let pairType):
+            guard case .structure(let pair) = resolver.solver.shallow(pairType), pair.fields.count == 2,
+                  resolver.solver.shallow(pair.fields[0].type) == .string else { return false }
+            return isCodable(pair.fields[1].type, direction)
+        case .structure(let structure) where resolver.isURLStructure(structure):
+            return true
+        case .structure(let structure):
+            return isCodable(structure, direction)
+        case .enumeration(let enumeration):
+            return resolver.codingSchema(.enumeration(enumeration), direction) != nil
+        default:
+            return false
+        }
+    }
+
+    private func isCodable(_ structure: StructDecl, _ direction: CodingDirection) -> Bool {
+        let identity = ObjectIdentifier(structure)
+        if let answer = direction == .decoding ? known[identity] : knownForEncoding[identity] { return answer }
+        guard visiting.insert(identity).inserted else { return true }
+        defer { visiting.remove(identity) }
+        let fields: [Int]? = switch direction {
+        case .decoding: resolver.decodablePlans[identity]?.decodedFields.map(\.field)
+        case .encoding: resolver.encodablePlans[identity]?.encodedFields.map(\.field)
+        }
+        let answer = fields.map { $0.allSatisfy { isCodable(structure.fields[$0].type, direction) } } ?? false
+        if direction == .decoding { known[identity] = answer } else { knownForEncoding[identity] = answer }
+        return answer
+    }
+}
+
 private struct TapeReader {
     let resolver: Resolver
     let types: FoundationJSONTypes
@@ -353,6 +399,7 @@ extension Resolver {
             throw failure(.typeMismatch, at: at, item: "'\(operatorName)' on a decoding strategy")
         }
         try requireConfigurableCoder(base, named: "JSONDecoder", at: at)
+        try requireWrittenOutSetting(value, named: "JSONDecoder")
         let strategyType = place.type
         let newValue = try coerceResolved(try resolveFolded(value, expected: strategyType), to: strategyType, at: value.position(using: self))
         let writer = Expr(.field(base, index + 1), type: json.decoder.fields[index + 1].type, position: at)
@@ -640,9 +687,10 @@ extension Resolver {
             decodeFunctions[ObjectIdentifier(structure)] = function
         }
         var reported: Set<String> = []
+        let fieldChecks = CodableFieldChecks(resolver: self)
         for (structure, at) in decodableStructDeclarations {
             guard let plan = decodablePlans[ObjectIdentifier(structure)], let function = decodeFunctions[ObjectIdentifier(structure)] else { continue }
-            for decoded in plan.decodedFields where decodingSchema(structure.fields[decoded.field].type) == nil {
+            for decoded in plan.decodedFields where !fieldChecks.isCodable(structure.fields[decoded.field].type, .decoding) {
                 reportUncodableField(structure, decoded.field, at: at, reported: &reported)
             }
             let reader = TapeReader(resolver: self, types: json, owner: function, at: at)
@@ -654,12 +702,33 @@ extension Resolver {
         }
         for (structure, at) in encodableStructDeclarations {
             guard let plan = encodablePlans[ObjectIdentifier(structure)] else { continue }
-            for encoded in plan.encodedFields where codingSchema(structure.fields[encoded.field].type, .encoding) == nil {
+            let isOnlyEncodable = !decodableStructDeclarations.contains { $0.0 === structure }
+            for encoded in plan.encodedFields where !fieldChecks.isCodable(structure.fields[encoded.field].type, .encoding) {
+                let type = structure.fields[encoded.field].type
+                if isOnlyEncodable, swiftEncodes(type) { continue }
                 reportUncodableField(structure, encoded.field, at: at, reported: &reported)
             }
         }
         if !encodableStructDeclarations.isEmpty {
             makeEncodeFunctions()
+        }
+    }
+
+    func swiftEncodes(_ type: TypeRef) -> Bool {
+        switch solver.shallow(type) {
+        case .int, .double, .bool, .string, .date, .uuid:
+            return true
+        case .optional(let wrapped), .array(let wrapped):
+            return swiftEncodes(wrapped)
+        case .sequence(.dictionary, let pairType):
+            guard case .structure(let pair) = solver.shallow(pairType), pair.fields.count == 2 else { return false }
+            return swiftEncodes(pair.fields[0].type) && swiftEncodes(pair.fields[1].type)
+        case .structure(let structure):
+            return isURLStructure(structure) || isData(type) || encodableStructDeclarations.contains { $0.0 === structure }
+        case .enumeration(let enumeration):
+            return encodableEnumDeclarations.contains { $0.0 === enumeration }
+        default:
+            return false
         }
     }
 
@@ -677,6 +746,8 @@ extension Resolver {
         let identity = ObjectIdentifier(enumeration)
         let isCodingKeys = codingKeyEnums.contains(identity)
         guard let rawType = isCodingKeys && enumRawTypes[identity] != .string ? .string : enumRawTypes[identity], !enumeration.hasPayloads, let syntax = nominalDeclarations[identity]?.as(EnumDeclSyntax.self) else {
+            let isOnlyEncodable = !isCodingKeys && !decodableEnumDeclarations.contains { $0.0 === enumeration }
+            if isOnlyEncodable { return }
             report(.unsupportedSyntax, at: at, item: "Codable enum \(enumeration.name) without a String or Int raw type", alternative: codingAlternative)
             return
         }
