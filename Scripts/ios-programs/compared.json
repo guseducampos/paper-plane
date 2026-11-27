@@ -988,5 +988,13 @@
       0,
       1
     ]
+  },
+  {
+    "file": "Conformance/Rendered/Charts/chart-dates-binned-by-calendar-unit.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/Charts/chart-date-axis-through-every-mark.swift",
+    "steps": []
   }
 ]

@@ -689,6 +689,9 @@ extension ChartContent where Self : VectorizedChartContent {
     let byValue = try #require(found.first { $0.owner == "ChartContent" && $0.name == "foregroundStyle" })
     #expect(byValue.result == .chartContent)
     #expect(byValue.parameters.first?.group == "D")
+    #expect(range.parameters.map(\.acceptsDates) == [true, true, true])
+    #expect(opaque.parameters.first?.acceptsDates == false)
+    #expect(byValue.parameters.first?.acceptsDates == false)
     #expect(!found.contains { $0.owner == "BarPlot" })
     #expect(!found.contains { $0.name == "opacity" || $0.name == "symbolSize" })
 }
@@ -699,7 +702,11 @@ extension ChartContent where Self : VectorizedChartContent {
     let bridge = writeBridge(reader.entries)
     #expect(bridge.hasPrefix("import Charts\n"))
     let rangeFunction = bridge.components(separatedBy: "\n}\n").first { $0.contains("BarMark(xStart:") } ?? ""
-    #expect(rangeFunction.components(separatedBy: "return AnyChartContent(").count - 1 == 9)
+    #expect(rangeFunction.components(separatedBy: "return AnyChartContent(").count - 1 == 16)
+    #expect(rangeFunction.contains("case (.date, .double): return AnyChartContent(BarMark(xStart: node.plottable(0, as: Date.self), xEnd: node.plottable(1, as: Date.self), y: node.plottable(2, as: Double.self)"))
+    let byValueFunction = bridge.components(separatedBy: "\n}\n").first { $0.contains(".foregroundStyle(by:") } ?? ""
+    #expect(byValueFunction.components(separatedBy: "return AnyChartContent(").count - 1 == 3)
+    #expect(!byValueFunction.contains("Date.self"))
     #expect(rangeFunction.contains("xStart: node.plottable(0, as: Int.self), xEnd: node.plottable(1, as: Int.self), y: node.plottable(2, as: Double.self)"))
     #expect(!rangeFunction.contains("xStart: node.plottable(0, as: Int.self), xEnd: node.plottable(1, as: Double.self)"))
     #expect(bridge.contains("{ ChartChildren(nodes: node.views(0), tokens: tokens) }"))

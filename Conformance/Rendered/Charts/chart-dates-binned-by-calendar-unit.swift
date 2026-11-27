@@ -9,6 +9,7 @@ struct Sale: Identifiable {
 
 struct ContentView: View {
     let start = Date(timeIntervalSince1970: 1_700_000_000)
+    let dayLabel = "Day"
 
     func sales(every seconds: Double, count: Int) -> [Sale] {
         (0..<count).map { Sale(id: $0, day: start.addingTimeInterval(Double($0) * seconds), amount: Double(($0 * 5) % 7) + 2) }
@@ -43,7 +44,7 @@ struct ContentView: View {
             }
             .frame(height: 70)
             Chart(sales(every: 86_400, count: 6)) { sale in
-                BarMark(x: .value("Amount", sale.amount), y: .value("Day", sale.day, unit: .day))
+                BarMark(x: .value("Amount", sale.amount), y: .value(dayLabel, sale.day, unit: Calendar.Component.day))
             }
             .frame(height: 90)
         }
