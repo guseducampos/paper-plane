@@ -105,6 +105,7 @@ final class HostState: ObservableObject {
                     return nil
                 },
                 transaction: { session.takeTransaction() },
+                intermediateSteps: { session.takeIntermediateSteps() },
                 liveTasks: { session.liveTaskCount },
                 failure: { session.failure },
                 loadImage: { await session.loadImage($0) },

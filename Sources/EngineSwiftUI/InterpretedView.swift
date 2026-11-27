@@ -33,7 +33,7 @@ struct RenderContext: Equatable {
     var performInOrder: (@MainActor ([Int]) -> Void)?
     var performUnattended: @MainActor (Int) -> Void = { _ in }
     var write: @MainActor (Int, ViewArgument) -> Void
-    var writeThenPerform: (@MainActor (Int, ViewArgument, Int) -> Void)?
+    var writeThenPerform: (@MainActor (Int, ViewArgument, Int, Bool) -> Void)?
     var pendingValue: @MainActor (Int) -> ViewArgument? = { _ in nil }
     var startTask: @MainActor (Int) async -> Void = { _ in }
     var decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
@@ -233,7 +233,7 @@ public struct InterpretedView: View {
         performInOrder: (@MainActor ([Int]) -> Void)? = nil,
         performUnattended: (@MainActor (Int) -> Void)? = nil,
         write: @escaping @MainActor (Int, ViewArgument) -> Void,
-        writeThenPerform: (@MainActor (Int, ViewArgument, Int) -> Void)? = nil,
+        writeThenPerform: (@MainActor (Int, ViewArgument, Int, Bool) -> Void)? = nil,
         pendingValue: @escaping @MainActor (Int) -> ViewArgument?,
         startTask: (@MainActor (Int) async -> Void)? = nil,
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?,
@@ -298,6 +298,8 @@ public final class ProgramModel: ObservableObject {
     public private(set) var isIdle = true
     private let handleEvents: @MainActor ([ProgramEvent]) async -> ViewNode?
     private let takeTransaction: @MainActor () -> BatchTransaction
+    private let takeIntermediateSteps: @MainActor () -> [PublishStep]
+    var display: (@MainActor (DisplayedTree) -> Void)?
     private let countLiveTasks: @MainActor () -> Int
     private let readFailure: @MainActor () -> ProgramFailure?
     let loadImage: @MainActor (String) async -> LoadedImage?
@@ -335,6 +337,7 @@ public final class ProgramModel: ObservableObject {
         node: ViewNode?,
         handle: @escaping @MainActor ([ProgramEvent]) async -> ViewNode?,
         transaction: @escaping @MainActor () -> BatchTransaction = { .plain },
+        intermediateSteps: @escaping @MainActor () -> [PublishStep] = { [] },
         liveTasks: @escaping @MainActor () -> Int = { 0 },
         failure: @escaping @MainActor () -> ProgramFailure? = { nil },
         loadImage: @escaping @MainActor (String) async -> LoadedImage? = { _ in nil },
@@ -345,6 +348,7 @@ public final class ProgramModel: ObservableObject {
         hostDrawShape = drawShape
         handleEvents = handle
         takeTransaction = transaction
+        takeIntermediateSteps = intermediateSteps
         countLiveTasks = liveTasks
         readFailure = failure
         self.failure = failure()
@@ -546,14 +550,23 @@ public final class ProgramModel: ObservableObject {
         pendingEvents.append(.action(action))
     }
 
+    public func write(_ binding: Int, _ value: ViewArgument, committing action: Int, first commitsFirst: Bool) {
+        guard commitsFirst else { return write(binding, value, thenPerforming: action) }
+        guard bridgeFailure == nil else { return }
+        pendingEvents.append(.action(action))
+        write(binding, value)
+    }
+
     private func publish(_ updated: ViewNode) {
         guard let node else {
             node = updated
+            display?(DisplayedTree(owner: ObjectIdentifier(self), node: updated))
             return
         }
         let (shared, isUnchanged) = updated.sharingUnchangedParts(of: node)
         if !isUnchanged {
             self.node = shared
+            display?(DisplayedTree(owner: ObjectIdentifier(self), node: shared))
         }
     }
 
@@ -602,11 +615,15 @@ public final class ProgramModel: ObservableObject {
             let lastSequenceInBatch = writeSequence
             pendingEvents = []
             let updated = await handleEvents(batch)
+            let steps = takeIntermediateSteps()
             let transaction = takeTransaction()
             let settled = pendingWrites.filter { $0.value.sequence <= lastSequenceInBatch }
             pendingWrites = pendingWrites.filter { $0.value.sequence > lastSequenceInBatch }
             let previous = node
             if let updated {
+                for step in steps {
+                    publish(step.node, in: step.transaction)
+                }
                 publish(updated, in: transaction)
             } else {
                 finishAllTasks()
@@ -626,8 +643,14 @@ public enum FailureNotice {
     case custom(@MainActor (ProgramFailure) -> AnyView)
 }
 
+struct DisplayedTree {
+    let owner: ObjectIdentifier
+    let node: ViewNode?
+}
+
 public struct ProgramView: View {
     @ObservedObject private var model: ProgramModel
+    @State private var displayed: DisplayedTree
     private let tokens: DesignTokens
     private let decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
     private let showsNavigationBars: Bool
@@ -646,6 +669,7 @@ public struct ProgramView: View {
         self.chrome = chrome
         model.hostOpenURL = openURL
         self.model = model
+        _displayed = State(initialValue: DisplayedTree(owner: ObjectIdentifier(model), node: model.node))
         self.tokens = tokens
         self.decorateControl = decorateControl
         self.showsNavigationBars = showsNavigationBars
@@ -660,9 +684,14 @@ public struct ProgramView: View {
         }
     }
 
+    private var shownNode: ViewNode? {
+        displayed.owner == ObjectIdentifier(model) ? displayed.node : model.node
+    }
+
     @ViewBuilder
     private var programContent: some View {
-        if let node = model.node {
+        let _ = attachDisplay()
+        if let node = shownNode {
             InterpretedView(
                     node: node,
                     owner: model,
@@ -672,7 +701,7 @@ public struct ProgramView: View {
                     performInOrder: { model.perform(contentsOf: $0) },
                     performUnattended: { model.performUnattended($0) },
                     write: { model.write($0, $1) },
-                    writeThenPerform: { model.write($0, $1, thenPerforming: $2) },
+                    writeThenPerform: { model.write($0, $1, committing: $2, first: $3) },
                     pendingValue: { model.pendingValue($0) },
                 startTask: { await model.runTask($0) },
                 decorateControl: decorateControl,
@@ -686,6 +715,10 @@ public struct ProgramView: View {
                 stopForLayout: { model.stopForLayout($0) }
             )
         }
+    }
+
+    private func attachDisplay() {
+        model.display = { shown in displayed = shown }
     }
 
     @ViewBuilder
@@ -799,20 +832,16 @@ func specialView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
         observers.append(observed)
         observed = observed.view(0)
     }
-    observers.reverse()
-    let counts = observers.map { $0.int(1) ?? 0 }
-    let hasInitial = observers.contains { $0.bool(2) == true }
-    return AnyView(
-        renderView(observed, tokens).onChange(of: counts, initial: hasInitial) { old, new in
-            for (index, observer) in observers.enumerated() {
-                let isInitial = old == new && observer.bool(2) == true
-                let hasChanged = old.count == new.count && old[index] != new[index]
-                if isInitial || hasChanged {
-                    tokens.performUnattended(observer.action(3))
-                }
-            }
-        }
-    )
+    return observing(renderView(observed, tokens), observers[...], tokens)
+}
+
+@MainActor
+private func observing(_ content: AnyView, _ observers: ArraySlice<ViewNode>, _ tokens: RenderContext) -> AnyView {
+    guard let observer = observers.first else { return content }
+    let observed = content.onChange(of: observer.int(1) ?? 0, initial: observer.bool(2) ?? false) {
+        tokens.performUnattended(observer.action(3))
+    }
+    return observing(AnyView(observed), observers.dropFirst(), tokens)
 }
 
 struct SpecialView: View {

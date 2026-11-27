@@ -62,6 +62,7 @@ extension Resolver {
         allFunctions.append(animate)
         let commit = Expr(.closure(animate), type: animate.functionType, position: bindingAt)
         let argumentIndex = Expr(.integerLiteral(index, Double(index)), type: .int, position: at)
-        return Expr(.view(api: computedBindingAPI, arguments: [control, commit, argumentIndex]), type: .view, position: at)
+        let commitsBeforeTheWrite = Expr(.boolLiteral(true), type: .bool, position: at)
+        return Expr(.view(api: computedBindingAPI, arguments: [control, commit, argumentIndex, commitsBeforeTheWrite]), type: .view, position: at)
     }
 }

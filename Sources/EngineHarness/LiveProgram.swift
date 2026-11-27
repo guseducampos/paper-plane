@@ -33,6 +33,7 @@ public final class LiveProgram {
                 return nil
             },
             transaction: { session.takeTransaction() },
+            intermediateSteps: { session.takeIntermediateSteps() },
             liveTasks: { session.liveTaskCount },
             failure: { session.failure },
             loadImage: { await session.loadImage($0) },
@@ -118,6 +119,24 @@ public final class LiveProgram {
             settledChecks = model.isSettled ? settledChecks + 1 : 0
         }
         return model.isSettled
+    }
+
+    public func performTimed(_ step: InteractionStep) -> ContinuousClock.Instant? {
+        live.performTimed(step)
+    }
+
+    public func imageNow() -> Data? {
+        live.imageNow()
+    }
+
+    public func animationSamples(after clicked: ContinuousClock.Instant) async -> [Data?] {
+        var samples: [Data?] = []
+        for seconds in animationSampleSeconds {
+            try? await Task.sleep(until: clicked + .milliseconds(Int(seconds * 1000)), clock: .continuous)
+            samples.append(live.imageNow())
+        }
+        try? await Task.sleep(until: clicked + .milliseconds(Int(animationSettleSeconds * 1000)), clock: .continuous)
+        return samples
     }
 
     public func measure(_ step: InteractionStep, limit: Duration = .seconds(30)) async -> InteractionTiming? {

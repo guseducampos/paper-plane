@@ -123,6 +123,7 @@ public final class StructDecl: Hashable {
     public var classStorage: StructDecl?
     public var isObjectStorage = false
     public var isObservable = false
+    public var tracksWrites = false
     public var isMainActor = false
     public var environmentKey = 0
 

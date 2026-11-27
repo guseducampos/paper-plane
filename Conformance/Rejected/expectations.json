@@ -10756,5 +10756,29 @@
     "code": "unsupportedMember",
     "line": 10,
     "swiftcAccepts": true
+  },
+  {
+    "file": "transaction-modifier.swift",
+    "code": "unsupportedMember",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "transaction-value.swift",
+    "code": "unknownName",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "with-animation-completion-criteria.swift",
+    "code": "unsupportedMember",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "symbol-effect-without-a-value.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

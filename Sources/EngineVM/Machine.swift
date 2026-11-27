@@ -94,7 +94,10 @@ public final class Machine {
     private var actions: [RecordedAction] = []
     private var pendingActions: [RecordedAction] = []
     private var removedActions: [RecordedAction] = []
-    var requestedTransaction: BatchTransaction?
+    private var intermediateActions: [RecordedAction] = []
+    private var isReadingIntermediateTree = false
+    private var readsChangeCallback = false
+    var writeTracking = WriteTracking()
     var shapeInputWords = 0
     private var geometryReaderCount = 0
     private let maximumRemovedActions = 4096
@@ -264,6 +267,12 @@ public final class Machine {
         ensureStack(raw: functions[function].rawSlots, ref: functions[function].refSlots)
     }
 
+    public func takeIntermediateViewResult() -> ViewNode? {
+        isReadingIntermediateTree = true
+        defer { isReadingIntermediateTree = false }
+        return takeViewResult()
+    }
+
     public func takeViewResult() -> ViewNode? {
         let result = refStack[0]
         refStack[0] = nil
@@ -286,6 +295,10 @@ public final class Machine {
         timers.pendingReceivers = []
         let node = viewNode(result, depth: 0, nesting: .none)
         publishTimerReceivers()
+        if isReadingIntermediateTree {
+            keepIntermediateTables()
+            return node
+        }
         keepRemovedActions()
         releaseActions()
         sweepViewState()
@@ -364,10 +377,24 @@ public final class Machine {
     }
 
     public func releaseRemovedActions() {
-        for action in removedActions {
+        for action in removedActions + intermediateActions {
             heap.release(action.closure)
         }
         removedActions = []
+        intermediateActions = []
+    }
+
+    @inline(never)
+    private func keepIntermediateTables() {
+        intermediateActions += pendingActions
+        for binding in pendingBindings.values {
+            heap.release(binding.root)
+        }
+        sweepViewState()
+        visitedIdentities.removeAll(keepingCapacity: true)
+        pendingActions = []
+        pendingBindings = [:]
+        pendingBindingIDs = [:]
     }
 
     @inline(never)
@@ -402,7 +429,7 @@ public final class Machine {
     }
 
     public func beginAction(_ index: Int, allowingSteps steps: Int, afterRemoval: Bool = false) -> Bool {
-        let recorded = actions.first(where: { $0.identity == index }) ?? (afterRemoval ? removedActions.last(where: { $0.identity == index }) : nil)
+        let recorded = actions.first(where: { $0.identity == index }) ?? (afterRemoval ? removedAction(index) : nil)
         guard let invoker = program.actionInvoker, recorded?.isShape == false, let action = recorded?.closure else {
             return false
         }
@@ -540,6 +567,8 @@ public final class Machine {
             }
             let entered = canHoldAction(kind) && enterIdentity(position)
             defer { if entered { leaveIdentity(1) } }
+            readsChangeCallback = isReadingIntermediateTree && kind == .action && layout.api == changeObserverViewAPI
+            defer { readsChangeCallback = false }
             return viewArgument(kind, reference: storage.pointee.refs[nextRef], depth: depth + 1, nesting: childNesting, keyedRows: keyedRows)
         }
         if let styleNesting, !finishStyleNesting(styleNesting) {
@@ -831,6 +860,11 @@ public final class Machine {
         identityCount -= count
     }
 
+    private func unusedIdentity() -> Int {
+        defer { nextIdentity += 1 }
+        return nextIdentity
+    }
+
     private func currentIdentity() -> Int {
         let key = Int(bitPattern: UInt(identityCount > 0 ? identityPath[identityCount - 1] : identitySeed))
         guard visitedIdentities[key] == nil else {
@@ -843,8 +877,12 @@ public final class Machine {
         return identity
     }
 
+    private func removedAction(_ index: Int) -> RecordedAction? {
+        intermediateActions.last(where: { $0.identity == index }) ?? removedActions.last(where: { $0.identity == index })
+    }
+
     private func actionID(_ closure: Ref) -> Int {
-        let identity = currentIdentity()
+        let identity = readsChangeCallback ? unusedIdentity() : currentIdentity()
         retain(closure)
         pendingActions.append(RecordedAction(identity: identity, closure: closure))
         return identity
@@ -1665,7 +1703,7 @@ public final class Machine {
     }
 
     func recordedClosure(_ index: Int, isShape: Bool) -> Ref? {
-        let recorded = actions.first(where: { $0.identity == index }) ?? removedActions.last(where: { $0.identity == index })
+        let recorded = actions.first(where: { $0.identity == index }) ?? removedAction(index)
         guard recorded?.isShape == isShape else { return nil }
         return recorded?.closure
     }

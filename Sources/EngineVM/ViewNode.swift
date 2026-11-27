@@ -193,11 +193,26 @@ public enum ProgramEvent: Sendable, Equatable {
     case cancelTask(token: Int)
     case timerTick(key: Int)
 
+    public var isHostWrite: Bool {
+        if case .write = self { return true }
+        return false
+    }
+
     public var isUnattended: Bool {
         switch self {
         case .unattendedAction, .startTask, .resumeTask, .cancelTask, .timerTick: true
         default: false
         }
+    }
+}
+
+public struct PublishStep: Sendable {
+    public let node: ViewNode
+    public let transaction: BatchTransaction
+
+    public init(node: ViewNode, transaction: BatchTransaction) {
+        self.node = node
+        self.transaction = transaction
     }
 }
 

@@ -4,7 +4,7 @@ Hosts a running program in a live window for tests and `dui`, the way a host app
 
 ## What it builds
 
-- `LiveProgram`: a `ProgramSession` behind a `ProgramModel` and `ProgramView`, shown in a `LiveSnapshot` window. Each control reports its frame under its engine id, so a step clicks or types into the same control a host user would. The model takes each batch's transaction from the session, so `withAnimation` reaches SwiftUI. Animations are disabled unless it is made with `animates: true`, as in `LiveSnapshot`.
+- `LiveProgram`: a `ProgramSession` behind a `ProgramModel` and `ProgramView`, shown in a `LiveSnapshot` window. Each control reports its frame under its engine id, so a step clicks or types into the same control a host user would. The model takes each batch's transaction from the session, so `withAnimation` reaches SwiftUI. Animations are disabled unless it is made with `animates: true`, as in `LiveSnapshot`; then `performTimed` and `animationSamples(after:)` take the same samples a `swiftc` build's `writeInteractiveSnapshots` takes.
 - `LiveProgram(_:animates:showsNavigationBars:)`: hiding navigation bars is how comparisons with `swiftc` draw a program.
 - `LiveProgram.perform(_:onControl:)` and `frame(ofControl:isAction:)`: a step on a control named by its engine id, such as a toolbar item or the back button, which interactive numbering leaves out; `windowTitle`, `windowHasToolbar` and `windowHasSheetOrChild` show whether a program reached its window.
 - `LiveProgram.click(at:)`: a real click at a point in the window, for a control whose parts a step cannot name, such as one segment of a `Picker`.

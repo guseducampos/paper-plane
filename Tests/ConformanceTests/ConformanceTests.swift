@@ -37,8 +37,17 @@ extension InteractionStep {
 struct Interaction: Decodable, Sendable, CustomTestStringConvertible {
     let file: String
     let steps: [InteractionStep]
+    let animated: Bool?
+
+    init(file: String, steps: [InteractionStep], animated: Bool? = nil) {
+        self.file = file
+        self.steps = steps
+        self.animated = animated
+    }
 
     var testDescription: String { file }
+
+    var animates: Bool { animated ?? false }
 
     var url: URL {
         ConformanceLayout.interactiveDirectory.appending(path: file)
@@ -419,9 +428,9 @@ enum NativeCompiler {
         return binary
     }
 
-    static func interactiveDriver(steps: [InteractionStep]) -> String {
+    static func interactiveDriver(steps: [InteractionStep], animates: Bool) -> String {
         recordingControls(steps: steps) + """
-        exit(writeInteractiveSnapshots(of: ContentView(), steps: steps, toDirectory: CommandLine.arguments[1]) ? 0 : 1)
+        exit(writeInteractiveSnapshots(of: ContentView(), steps: steps, \(animates ? "animates: true, " : "")toDirectory: CommandLine.arguments[1]) ? 0 : 1)
         """
     }
 
@@ -443,9 +452,9 @@ enum NativeCompiler {
         """
     }
 
-    static func compiledInteractive(source: String, steps: [InteractionStep]) async throws -> URL {
+    static func compiledInteractive(source: String, steps: [InteractionStep], animates: Bool = false) async throws -> URL {
         let links = source.contains("NavigationLink") ? recordingLinks : ""
-        return try await compiledWithSnapshots(source: withRecordingGestures(source) + links + interactiveDriver(steps: steps), flavor: "interactive")
+        return try await compiledWithSnapshots(source: withRecordingGestures(source) + links + interactiveDriver(steps: steps, animates: animates), flavor: "interactive")
     }
 
     private static let recordingLinks = """
@@ -773,6 +782,34 @@ private func savedMismatch(_ program: ConformanceProgram, native: Data, engine: 
     try? native.write(to: folder.appending(path: "\(name)-swiftc.png"))
     try? engine.write(to: folder.appending(path: "\(name)-engine.png"))
     return folder.path
+}
+
+enum AnimatedRows {
+    static func differing(_ sample: Data?, from settled: Data?) -> [Int]? {
+        guard let sample, let settled, let first = NSBitmapImageRep(data: sample), let second = NSBitmapImageRep(data: settled),
+              first.pixelsWide == second.pixelsWide, first.pixelsHigh == second.pixelsHigh,
+              let firstBytes = first.bitmapData, let secondBytes = second.bitmapData,
+              first.bytesPerRow == second.bytesPerRow else { return nil }
+        let rowBytes = first.bytesPerRow
+        return (0..<first.pixelsHigh).filter { row in
+            memcmp(firstBytes + row * rowBytes, secondBytes + row * rowBytes, rowBytes) != 0
+        }
+    }
+
+    static func describe(_ rows: [Int]?) -> String {
+        guard let rows else { return "(no image)" }
+        var runs: [String] = []
+        var start: Int?
+        var previous = -2
+        for row in rows + [Int.min] {
+            if row != previous + 1 {
+                if let start { runs.append(start == previous ? "\(start)" : "\(start)-\(previous)") }
+                start = row
+            }
+            previous = row
+        }
+        return runs.isEmpty ? "none" : runs.joined(separator: ", ")
+    }
 }
 
 private func savedInteractiveMismatch(_ file: String, step: Int, native: Data?, engine: Data?) -> String {
@@ -1556,7 +1593,7 @@ struct LiveWindowTests {
 func checkInteractiveProgram(_ interaction: Interaction) async throws {
     let source = try String(contentsOf: interaction.url, encoding: .utf8)
     try ClockReading.refuse(source)
-    let binary = try await NativeCompiler.compiledInteractive(source: source, steps: interaction.steps)
+    let binary = try await NativeCompiler.compiledInteractive(source: source, steps: interaction.steps, animates: interaction.animates)
     let native = try await NativeRuns.result(of: binary, writing: nil)
     let directory = native.directory
     #expect(native.exit == .exited(0), "swiftc build ended with \(native.exit)")
@@ -1565,18 +1602,27 @@ func checkInteractiveProgram(_ interaction: Interaction) async throws {
         Issue.record("engine rejected the program: \(runProgram(source: source).outcome.summary)")
         return
     }
-    guard let live = LiveProgram(compiled, showsNavigationBars: false) else {
+    guard let live = LiveProgram(compiled, animates: interaction.animates, showsNavigationBars: false) else {
         Issue.record("engine did not produce a view")
         return
     }
     let model = live.model
     #expect(await live.waitUntilIdle(limit: mainActorWaitLimit))
     var images = [live.image()]
+    var samples: [[Data?]] = []
     for step in interaction.steps {
         if case .toggle(_, let value) = step, let before = model.node.flatMap({ boundValue(after: step, in: $0) }) {
             #expect(!before, "step \(step) already had the value \(value)")
         }
-        #expect(live.perform(step), "step \(step) found no control")
+        if interaction.animates {
+            guard let clicked = live.performTimed(step) else {
+                Issue.record("step \(step) found no control")
+                break
+            }
+            samples.append(await live.animationSamples(after: clicked))
+        } else {
+            #expect(live.perform(step), "step \(step) found no control")
+        }
         #expect(await live.waitUntilIdle(limit: mainActorWaitLimit))
         if let reached = model.node.flatMap({ boundValue(after: step, in: $0) }) {
             #expect(reached, "step \(step) did not reach its value")
@@ -1588,10 +1634,24 @@ func checkInteractiveProgram(_ interaction: Interaction) async throws {
         #expect(expected != nil && image == expected, "image \(index) differs, saved in \(savedInteractiveMismatch(interaction.file, step: index, native: expected, engine: image))")
     }
     #expect(Set(images.compactMap { $0 }).count > 1, "the steps changed nothing")
+    var sawMotion = samples.isEmpty
+    for (step, stepSamples) in samples.enumerated() {
+        for (sample, image) in stepSamples.enumerated() {
+            let expected = try? Data(contentsOf: directory.appending(path: "\(step + 1)-sample\(sample).png"))
+            let settled = images.indices.contains(step + 1) ? images[step + 1] : nil
+            let engineRows = AnimatedRows.differing(image, from: settled)
+            let nativeRows = AnimatedRows.differing(expected, from: try? Data(contentsOf: directory.appending(path: "\(step + 1).png")))
+            #expect(engineRows == nativeRows, "after step \(step + 1), sample \(sample) at \(animationSampleSeconds[sample]) s: engine rows still moving \(AnimatedRows.describe(engineRows)), swiftc rows \(AnimatedRows.describe(nativeRows))")
+            sawMotion = sawMotion || nativeRows?.isEmpty == false
+        }
+    }
+    #expect(sawMotion, "no sample of the swiftc build caught an animation in progress")
     #expect(live.session.failure == nil, "the engine stopped: \(String(describing: live.session.failure))")
     live.closeWindow()
     #expect(await live.waitUntilIdle(limit: mainActorWaitLimit))
-    #expect(Data(live.session.takeOutput().utf8) == withoutFrameworkLogs(native.stdout))
+    let engineOutput = live.session.takeOutput()
+    let nativeOutput = withoutFrameworkLogs(native.stdout)
+    #expect(Data(engineOutput.utf8) == nativeOutput, "engine printed:\n\(engineOutput)\nswiftc printed:\n\(String(decoding: nativeOutput, as: UTF8.self))")
     #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 

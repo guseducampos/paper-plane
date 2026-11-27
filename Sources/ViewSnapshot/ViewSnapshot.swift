@@ -407,6 +407,8 @@ public struct InteractionTiming: Sendable {
 }
 
 private let settledTicks = 2
+public let animationSettleSeconds = 2.6
+public let animationSampleSeconds = [0.2, 0.9]
 private let toggleBoxInset: CGFloat = 7
 private let deleteKeyCode: UInt16 = 51
 private let returnKeyCode: UInt16 = 36
@@ -647,6 +649,24 @@ public final class LiveSnapshot {
         return bitmap.representation(using: .png, properties: [:])
     }
 
+    public func performTimed(_ step: InteractionStep) -> ContinuousClock.Instant? {
+        guard let start = begin(step) else { return nil }
+        endEditing()
+        return start
+    }
+
+    public func wait(until instant: ContinuousClock.Instant) {
+        let remaining = ContinuousClock.now.duration(to: instant)
+        guard remaining > .zero else { return }
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: Double(remaining.components.attoseconds) / 1e18 + Double(remaining.components.seconds)))
+    }
+
+    public func imageNow() -> Data? {
+        guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return nil }
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        return bitmap.representation(using: .png, properties: [:])
+    }
+
     private func settle() {
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
         fit()
@@ -673,15 +693,26 @@ public final class LiveSnapshot {
 }
 
 @MainActor
-public func writeInteractiveSnapshots(of view: some View, steps: [InteractionStep], toDirectory path: String) -> Bool {
-    let live = LiveSnapshot(view)
+public func writeInteractiveSnapshots(of view: some View, steps: [InteractionStep], animates: Bool = false, toDirectory path: String) -> Bool {
+    let live = LiveSnapshot(view, animates: animates)
     defer { live.finish() }
-    let images = [live.image()] + steps.map { step -> Data? in
-        guard live.perform(step) else { return nil }
+    var samples: [String: Data?] = [:]
+    let images = [live.image()] + steps.enumerated().map { index, step -> Data? in
+        guard animates else {
+            guard live.perform(step) else { return nil }
+            return live.image()
+        }
+        guard let clicked = live.performTimed(step) else { return nil }
+        for (sample, seconds) in animationSampleSeconds.enumerated() {
+            live.wait(until: clicked + .milliseconds(Int(seconds * 1000)))
+            samples["\(index + 1)-sample\(sample)"] = live.imageNow()
+        }
+        live.wait(until: clicked + .milliseconds(Int(animationSettleSeconds * 1000)))
         return live.image()
     }
-    for (index, image) in images.enumerated() {
-        guard let image, FileManager.default.createFile(atPath: "\(path)/\(index).png", contents: image) else {
+    let named = images.enumerated().map { ("\($0.offset)", $0.element) } + samples.map { ($0.key, $0.value) }
+    for (name, image) in named {
+        guard let image, FileManager.default.createFile(atPath: "\(path)/\(name).png", contents: image) else {
             return false
         }
     }

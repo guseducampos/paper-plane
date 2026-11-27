@@ -271,6 +271,8 @@ public final class ProgramSession {
     public private(set) var outcome: ViewOutcome = .noRootView
     private var isHandling = false
     private var isClosed = false
+    private var publishedTransaction = BatchTransaction.plain
+    private var intermediateSteps: [PublishStep] = []
     private var sliceStart = ContinuousClock.now
     private let idleAfterBatch = MainThreadIdle()
     private var hostClock: ProgramClock?
@@ -457,11 +459,19 @@ public final class ProgramSession {
         restartSliceAfterIdleTime()
         defer { finishHandling() }
         var changed = false
-        _ = machine.takeTransaction()
+        publishedTransaction = .plain
+        intermediateSteps = []
         if !events.contains(where: \.isUnattended) {
             machine.releaseRemovedActions()
         }
+        machine.beginWriteTracking()
+        defer { machine.releaseWriteLog() }
+        var previousEventCanAnimateAWrite = false
         for event in events {
+            if !(event.isHostWrite && previousEventCanAnimateAWrite) {
+                machine.resetTransactionScope()
+            }
+            previousEventCanAnimateAWrite = !event.isHostWrite
             switch event {
             case .action(let index), .unattendedAction(let index):
                 guard machine.beginAction(index, allowingSteps: eventSteps, afterRemoval: event != .action(index)) else { continue }
@@ -537,7 +547,25 @@ public final class ProgramSession {
         if let stopped = interruption {
             return stop(stopped)
         }
+        let groups = machine.finishWriteTracking()
         guard changed, let function = machine.rootViewFunction else { return outcome }
+        for group in groups.indices.dropLast() {
+            machine.applyState(afterGroup: group)
+            machine.allowSteps(eventSteps)
+            machine.beginCall(function: function)
+            if let trap = await runCode(slice) {
+                return stop(trap)
+            }
+            guard let view = machine.takeIntermediateViewResult(), machine.viewTreeProblem == nil else {
+                finishEvaluation(nil)
+                return outcome
+            }
+            intermediateSteps.append(PublishStep(node: view, transaction: groups[group]))
+        }
+        if groups.count > 1 {
+            machine.applyFinalState()
+        }
+        publishedTransaction = groups.last ?? .plain
         machine.allowSteps(eventSteps)
         machine.beginCall(function: function)
         finishEvaluation(await runCode(slice))
@@ -864,7 +892,13 @@ public final class ProgramSession {
     }
 
     public func takeTransaction() -> BatchTransaction {
-        machine.takeTransaction()
+        defer { publishedTransaction = .plain }
+        return publishedTransaction
+    }
+
+    public func takeIntermediateSteps() -> [PublishStep] {
+        defer { intermediateSteps = [] }
+        return intermediateSteps
     }
 
     @MainActor
@@ -902,18 +936,50 @@ public final class ProgramSession {
     @discardableResult
     public func perform(action index: Int) -> ViewOutcome {
         guard case .rendered = outcome, !isHandling, !isClosed, machine.beginAction(index, allowingSteps: eventSteps) else { return outcome }
+        intermediateSteps = []
+        machine.beginWriteTracking()
+        defer { machine.releaseWriteLog() }
         if let trap = trapOf(runToEnd()) {
             outcome = .trapped(trap)
         } else {
-            machine.allowSteps(eventSteps)
-            evaluate()
+            evaluateEachGroup(machine.finishWriteTracking())
         }
         return outcome
+    }
+
+    private func evaluateEachGroup(_ groups: [BatchTransaction]) {
+        guard let function = machine.rootViewFunction else {
+            outcome = .noRootView
+            return
+        }
+        for group in groups.indices.dropLast() {
+            machine.applyState(afterGroup: group)
+            machine.allowSteps(eventSteps)
+            machine.beginCall(function: function)
+            if let trap = trapOf(runToEnd()) {
+                outcome = .trapped(trap)
+                return
+            }
+            guard let view = machine.takeIntermediateViewResult(), machine.viewTreeProblem == nil else {
+                finishEvaluation(nil)
+                return
+            }
+            intermediateSteps.append(PublishStep(node: view, transaction: groups[group]))
+        }
+        if groups.count > 1 {
+            machine.applyFinalState()
+        }
+        publishedTransaction = groups.last ?? .plain
+        machine.allowSteps(eventSteps)
+        evaluate()
     }
 
     @discardableResult
     public func write(binding index: Int, _ value: ViewArgument) -> ViewOutcome {
         guard case .rendered = outcome, !isHandling, !isClosed else { return outcome }
+        intermediateSteps = []
+        machine.beginWriteTracking()
+        defer { machine.releaseWriteLog() }
         switch machine.writeBinding(index, value) {
         case .ignored:
             return outcome
@@ -922,8 +988,7 @@ public final class ProgramSession {
         case .trapped(let trap):
             outcome = .trapped(runtimeTrap(trap))
         case .written:
-            machine.allowSteps(eventSteps)
-            evaluate()
+            evaluateEachGroup(machine.finishWriteTracking())
         }
         return outcome
     }

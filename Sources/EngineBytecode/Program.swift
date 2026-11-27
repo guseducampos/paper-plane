@@ -133,6 +133,7 @@ public let unboundedNumberViewAPI = -8
 public let closedRangeViewAPI = -10
 public let staticValueViewAPI = -11
 public let textPartViewAPI = -12
+public let changeObserverViewAPI = -15
 public let axisViewAPI = -18
 public let navigationContainerViewAPI = -19
 public let navigationScreenViewAPI = -20

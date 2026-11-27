@@ -7,6 +7,7 @@ extension RenderContext {
     func committing(_ node: ViewNode) -> RenderContext {
         guard let index = node.int(2), let bound = node.view(0).argumentValue(index)?.bindingID else { return self }
         let commit = node.action(1)
+        let commitsFirst = node.bool(3) == true
         let write = write
         let perform = perform
         let writeThenPerform = writeThenPerform
@@ -14,7 +15,10 @@ extension RenderContext {
         committing.write = { id, value in
             guard id == bound else { return write(id, value) }
             if let writeThenPerform {
-                writeThenPerform(id, value, commit)
+                writeThenPerform(id, value, commit, commitsFirst)
+            } else if commitsFirst {
+                perform(commit)
+                write(id, value)
             } else {
                 write(id, value)
                 perform(commit)

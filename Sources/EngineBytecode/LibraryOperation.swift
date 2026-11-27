@@ -161,6 +161,7 @@ public enum LibraryOperation: UInt16, Sendable, CaseIterable {
     case refuseErrorText
     case timerFireDate
     case cancelTimer
+    case endAnimation
 }
 
 public enum CharacterProperty: Int, Sendable, CaseIterable {

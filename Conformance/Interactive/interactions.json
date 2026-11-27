@@ -1934,5 +1934,76 @@
       1,
       5
     ]
+  },
+  {
+    "file": "animated-changes-inside-and-outside-with-animation.swift",
+    "animated": true,
+    "steps": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ]
+  },
+  {
+    "file": "animated-change-observers-see-each-transaction.swift",
+    "steps": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ]
+  },
+  {
+    "file": "animated-change-observers-across-nested-transactions.swift",
+    "steps": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ]
+  },
+  {
+    "file": "animated-implicit-transitions-and-observers.swift",
+    "animated": true,
+    "steps": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ]
+  },
+  {
+    "file": "animated-bindings-of-toggles.swift",
+    "animated": true,
+    "steps": [
+      {
+        "toggle": 0,
+        "to": true
+      },
+      {
+        "toggle": 1,
+        "to": true
+      },
+      {
+        "toggle": 0,
+        "to": false
+      }
+    ]
   }
 ]

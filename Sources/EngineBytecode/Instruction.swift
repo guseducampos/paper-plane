@@ -132,6 +132,7 @@ public enum BindingOperation: UInt16, Sendable {
     case beginAccess
     case endAccess
     case makeConstant
+    case noteWrite
 }
 
 @frozen

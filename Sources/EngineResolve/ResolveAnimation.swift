@@ -31,6 +31,7 @@ extension Resolver {
         let statements: [Stmt] = [
             .expression(request),
             .assign(target: Expr(.variable(result), type: resultType, position: at), value: Expr(.closureCall(body, []), type: resultType, position: at), position: at),
+            .expression(library(.endAnimation, [], .void, at: at)),
         ]
         return Expr(.viewStatements(statements, result: result), type: resultType, position: at)
     }

@@ -11,6 +11,7 @@ indirect enum Place {
     case element(Place, index: Int)
     case unwrapped(Place, base: Layout)
     case observed(Place, ObservedWrite)
+    case tracked(Place, storage: Int)
 }
 
 struct SlotAccess {
@@ -74,17 +75,18 @@ extension FunctionEmitter {
                 let offset = module.layouts.fieldOffset(structure, index)
                 let reference = operand(box).ref
                 guard structure.isObjectStorage else {
-                    return observedPlace(.boxField(reference, offset: offset, access: .whole, isState: true), firing) {
+                    return .tracked(observedPlace(.boxField(reference, offset: offset, access: .whole, isState: true), firing) {
                         .value(.box(reference, isState: true), layout: layout(of: base), offset: offset)
-                    }
+                    }, storage: reference)
                 }
                 let access = SlotAccess.field(at: offset, size: layout(of: expression), in: module.layouts.storageSize(structure))
-                return observedObjectField(reference: reference, offset: offset, access: access, firing: firing)
+                return trackedIfObserved(observedObjectField(reference: reference, offset: offset, access: access, firing: firing), structure, reference)
             }
             if structure.isClass {
                 let offset = module.layouts.fieldOffset(structure, index)
                 let access = SlotAccess.field(at: offset, size: layout(of: expression), in: module.layouts.storageSize(structure))
-                return observedObjectField(reference: operand(base).ref, offset: offset, access: access, firing: firing)
+                let reference = operand(base).ref
+                return trackedIfObserved(observedObjectField(reference: reference, offset: offset, access: access, firing: firing), structure, reference)
             }
             let owner = preparePlace(base, stableIndices: stableIndices)
             let offset = module.layouts.fieldOffset(structure, index)
@@ -94,7 +96,8 @@ extension FunctionEmitter {
         case .forceUnwrap(let value):
             return .unwrapped(preparePlace(value, stableIndices: stableIndices), base: layout(of: value))
         case .stateValue(let box):
-            return .box(operand(box).ref, isState: true)
+            let reference = operand(box).ref
+            return .tracked(.box(reference, isState: true), storage: reference)
         case .bindingValue(let binding):
             return .binding(operand(binding).ref)
         case .subscriptGet(let base, let index):
@@ -108,6 +111,10 @@ extension FunctionEmitter {
         default:
             return .registers(operand(expression))
         }
+    }
+
+    private func trackedIfObserved(_ place: Place, _ structure: StructDecl, _ reference: Int) -> Place {
+        structure.tracksWrites ? .tracked(place, storage: reference) : place
     }
 
     func loadBoxField(_ box: Int, offset: Layout, into target: Slots, layout: Layout, taking: Bool) {
@@ -208,7 +215,7 @@ extension FunctionEmitter {
                 emitArrayRead(array: array.ref, index: index, into: element, layout: layout, taking: false)
                 body(element)
             }
-        case .observed(let plain, _):
+        case .observed(let plain, _), .tracked(let plain, _):
             withRead(plain, layout: layout, body)
         }
     }
@@ -257,6 +264,7 @@ extension FunctionEmitter {
             storeBoxField(box, offset: offset, from: temporary, layout: layout)
         case .binding(let binding):
             let temporary = allocate(layout)
+            emitBinding(.noteWrite, 0, 0, binding)
             emitBinding(spansUserCode ? .read : .take, temporary.raw, temporary.ref, binding, layout.raw, layout.ref)
             body(temporary)
             emitBinding(.store, temporary.raw, temporary.ref, binding, layout.raw, layout.ref)
@@ -285,6 +293,9 @@ extension FunctionEmitter {
             }
         case .observed(let plain, let write):
             withObservedAccess(plain, write, layout: layout, spansUserCode: spansUserCode, body)
+        case .tracked(let plain, let storage):
+            emitBinding(.noteWrite, 0, 0, storage)
+            withAccess(plain, layout: layout, spansUserCode: spansUserCode, body)
         }
     }
 
