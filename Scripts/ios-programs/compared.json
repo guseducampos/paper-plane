@@ -384,7 +384,7 @@
     "file": "Conformance/iOS/Apps/weather.swift",
     "steps": [
       {
-        "element": "\u00b0F"
+        "element": "°F"
       }
     ]
   },
@@ -995,6 +995,14 @@
   },
   {
     "file": "Conformance/Rendered/Charts/chart-date-axis-through-every-mark.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/text-interpolations-with-format-styles.swift",
+    "steps": []
+  },
+  {
+    "file": "Conformance/Rendered/Navigation/stack-title-with-a-formatted-value.swift",
     "steps": []
   }
 ]
