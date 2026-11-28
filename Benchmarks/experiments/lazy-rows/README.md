@@ -118,3 +118,103 @@ A scratch probe (not committed) timed the stages separately, median of 30 rebuil
 | Toggle row | 1.09 µs | 1.9 µs | 2.4 µs | about 54,000 / 26,000 |
 
 Building only the keys of 100,000 rows in a VM loop (`for item in items { keys.append(item.id) }`) cost 14 ns per row. A re-entrant call into the machine through the custom shape path mechanism, with a one-rectangle path, took 1.0 to 1.3 µs when the machine was idle and 1.0 µs with an action parked between slices. Building `sharingRows`' key table only when a row moved saved 3% to 11% of sharing.
+
+## iOS 27.2 simulator
+
+`semantics-ios.swift` is `semantics.swift` as an iOS app, with the same rows, phases and output, run on the iPhone 17 simulator (iOS 27.2) from a `swiftc -O` build:
+
+```sh
+Benchmarks/experiments/lazy-rows/run-ios.sh <container> <data> <rows> [vary] [nodata] [cost] [long settle=ms steps=n by=points]
+```
+
+The script builds the app into `.build/ios/lazy-rows/LazyRows.app` (rebuilt only when the source or toolchain changes), installs it on the existing iPhone 17, launches it with the arguments, prints its stdout and waits for `done`. It follows `Scripts/ios-common.sh`: it boots the device only if nothing is booted and shuts it down only if it booted it, so boot it first when running many cases. Containers are those of the macOS program except `table`. The program scrolls by setting `contentOffset` on the largest `UIScrollView` in the window (`HostingScrollView` for `ScrollView`, the collection view for `List` and `Form`), and drives phases from an async task on the main actor that sleeps between steps. Rows are 30 points high, but `List` and `Form` add their own insets, so their rows are about 52 points and 8 or 9 fill the 500-point viewport. `cost` adds the median main-thread CPU of 12 counter updates.
+
+Two checks were added for the lease question. The `@State` box logs its release when its serial was ever seen in a `body`, and every `body` logs the box and lease serials together. At the end, `verdict` counts four disagreements over the whole run: a `body` showing a kept box after that row's lease was released, a `body` showing a fresh box while the previous lease is still alive, a box seen with two leases or a lease with two boxes, and a box and lease that were not released in the same run-loop turn (or only one of them was released). The `@State` box here is created in `init` with `State(initialValue:)`, so "boxes made" counts every initializer call, where the macOS program's property default counts one per new row.
+
+Load average 2 to 6 for the numbers below (the first matrix ran while the simulator's boot pushed it to 100; every count matched except a few phases of `LazyHStack` where an update landed one phase later). Simulator CPU timings are indicative only.
+
+### Lease and state lifetime
+
+Disagreements in every run, of every kind above: **0**. Leases made and released, and box releases, per run:
+
+| Container | Range, 1,000 / 10,000 | `Identifiable`, 1,000 / 10,000 | Varying heights | Long scrolling, 120 steps of 500 points, 10,000 rows |
+|---|---|---|---|---|
+| `LazyVStack` | 112 made, 35 released, 0 disagree (both N) | 148 / 71, 0 (both N); `id: \.self` 148 / 71, 0 | 101 / 55, 0 | 2,034 / 1,716, 0; also 0 with steps of 250 and 2,000, settle 10 and 200 ms, and varying heights (1,272 / 1,073) |
+| `LazyHStack` | 37 / 13, 0 | 49 / 25, 0 | – | 677 / 572, 0 |
+| `LazyVGrid` | 342 / 139, 0 | 411 / 209, 0 | 198 / 101, 0 | 6,102 / 5,148, 0 |
+| `List` | 68 / 28, 0 | 81 / 41, 0; `id: \.self` 81 / 41, 0 | 68 / 40, 0 | 1,014 / 952, 0; also 0 with steps of 2,000 and settle 200 ms |
+| `List { Section }` | 67 / 25, 0 | 80 / 40, 0 | – | 1,014 / 952, 0 |
+| `Form` | 67 / 25, 0 | 80 / 40, 0 | – | 1,014 / 952, 0 |
+
+Every lease release came in the same run-loop turn as its box's release, at most one event apart, and every row that came back after its lease was released showed a fresh serial and a new lease. So on iOS too, a `@StateObject` at a row's root lives exactly as long as the row's `@State`.
+
+### Which rows SwiftUI builds
+
+| Container | First frame (1,000 and 10,000 alike) | Scrolling 250 points | Prefetch | Jump with `scrollTo` to index 500 | Data change |
+|---|---|---|---|---|---|
+| `LazyVStack` | rows 0 to 16, the visible ones | newly visible rows only | none | reads ids to 500, builds the 18 rows there | insert at 0: 1 body for the new row, the content closure for all 50 built rows |
+| `LazyHStack` | rows 0 to 4 | newly visible only | none | builds 6 | 1 body |
+| `LazyVGrid` | cells 0 to 50 | newly visible grid rows | none | reads 567 ids, builds 54 cells | 1 body |
+| `List` | rows 0 to 8: the 8 visible and one more | newly visible rows and one more | exactly one row past the bottom, built without `onAppear` | builds 11 rows there, nothing between | 1 body |
+| `List { Section }` | rows 0 to 9 | same as `List` | one row | builds 11 | 1 body |
+| `Form` | rows 0 to 9, lazy like `List { Section }` | same | one row | builds 11 | 1 body |
+
+The content closure runs twice per new row in every container, as on macOS. With varying heights, `LazyVStack` built rows 498 to 510 for a jump to index 500, at 23,352 points where the real offset is 24,000, and built 994 to 1,009 for the last row in one pass, with no rows built and dropped on the way; `List` built 9 and 11 rows. A jump never built rows between the start and the target in any container.
+
+### How long a row keeps its state
+
+| Container | Scrolled out and back, a few steps | After long scrolling (10,000 rows, 120 steps) | Offscreen kept rows when shared state changes |
+|---|---|---|---|
+| `LazyVStack` | kept | the rows of about the last 20 layout passes: 167 kept after steps of 250 points, 317 after 500, 335 after 2,000, 198 with varying heights. The same with 10 or 200 ms between steps, so not time-based | `body` and `onChange` for every kept row (50 of 50; 317 after long scrolling) |
+| `LazyHStack` | kept | 106 rows, about 19 passes | every kept row |
+| `LazyVGrid` | kept | 951 cells, about 19 passes | every kept cell |
+| `List`, `List { Section }`, `Form` | kept while scrolling | about the last 6 or 7 passes: 60 rows after steps of 500, 80 after 2,000, plus a few scattered early rows (2, 4, 6, 8, 10). Same with 200 ms between steps | every kept row (26 of 26; 65 after long scrolling) |
+
+`List`, `List { Section }` and `Form` also drop offscreen rows' state on a data change: after scrolling 1,000 points and back, inserting at index 0 released rows 9 to 13 and removing row 0 released row 25, and replacing every id released the old rows in the same update. In the lazy stacks and grids, rows whose ids left the data kept their state until the next update (released when a later, unrelated insert ran), and no data change released a row that was still in the data.
+
+### Lifecycle
+
+| Container | `onAppear` / `onDisappear` | `.task` | After a data change |
+|---|---|---|---|
+| Lazy stacks and grids | exactly the rows entering and leaving the visible area, in the same update that builds them | starts on appear, cancelled on disappear, starts again on reappear while the state is kept (no `body` runs) | insert at 0: the new row appears, the row pushed off the bottom disappears; replace all ids: 17 old rows disappear, 17 new appear, 34 bodies |
+| `List`, `List { Section }`, `Form` | visible rows only; the prefetched row appears when it scrolls in | same | same, 9 bodies for replace all |
+
+### Id evaluations
+
+Ids read on the first frame, per parent update with unchanged data, and per data change, at 1,000 rows (10,000 where it differs). Range rows use `id: \.countedSelf`.
+
+| Container | First frame | Parent update, range / `Identifiable` | Insert at 0 | Remove at 0 | Range append or remove last |
+|---|---|---|---|---|---|
+| `LazyVStack` | 89 at both N | 0 / 34 | 122 | N + 69 | 86 |
+| `LazyVStack`, `id: \.self` | 523 `hash`, 567 `==` at both N | 136 hashes | – | – | – |
+| `LazyHStack` | 29 | 0 / 10 | 40 | N + 21 | 28 |
+| `LazyVGrid` | 267 | 0 / 102 | 358 | N + 205 | 254 |
+| `List` | N + 80 | 0 / N + 11 | N + 84 | 2 N + 48 | N + 74 |
+| `List { Section }`, `Form` | N + 83 | 0 / N + 11 | N + 84 | 2 N + 48 | N + 74 |
+
+A parent update over an unchanged range reads no ids in any container, on iOS and on macOS (checked again on macOS 27.2: 0 for range, 34 for `Identifiable` in `LazyVStack`); the macOS table above is for `Identifiable`.
+
+### Cost per update
+
+Main-thread CPU in the simulator, ms, median of 12 counter updates / one scroll step of 250 points. Indicative only.
+
+| Container | 1,000 rows | 10,000 rows |
+|---|---|---|
+| `LazyVStack`, range | 2.8 / 3.0 | 5.3 / 3.0 |
+| `LazyVStack`, `Identifiable` | 3.2 / 3.0 | 4.5 / 3.0 |
+| `List`, range | 5.2 / 10 | 5.1 / 11 |
+| `List`, `Identifiable` | 2.8 / 10 | 1.2 / 10 |
+
+The program starts measuring after the first frame, so first-frame cost was not measured.
+
+### Where iOS differs from macOS
+
+- `List` is lazy and bounded by the screen: 9 rows at the first frame at any N, where macOS builds 301 (the first 200 and the last 101) and every row between the window and a `scrollTo` target. A jump builds only the rows at the target.
+- `Form` is lazy, like `List { Section }`, where macOS builds and appears all N rows.
+- `List` prefetches exactly one row below the visible ones, built without `onAppear`; lazy stacks and grids prefetch nothing on either platform.
+- `List` keeps far fewer offscreen rows: about 60 to 80 (6 or 7 passes) plus a few scattered early ones, where macOS kept about 350.
+- `List`, `List { Section }` and `Form` drop offscreen rows' state on data changes too, not only while scrolling, and release removed rows in the same update; lazy stacks release removed rows one update later.
+- `List` reads N + 80 ids at the first frame (macOS N + 324) and N + 11 per parent update with `Identifiable` data (macOS N + 323).
+- `List` rows are about 52 points for a 30-point row, because of the platform's row insets.
+- A jump to the last row with varying heights landed in one pass in `LazyVStack`, where macOS built rows 951 to 963 first and corrected.
+- Everything else matched macOS: lazy stack and grid first frames, prefetch, id counts, the 20-pass cache of `LazyVStack` and its independence from time, lifecycle timing, re-running kept offscreen rows on shared state changes, and the lease following row state exactly.
