@@ -31,3 +31,5 @@ Scripts/ios-programs/extreme/path-of-a-hundred-thousand-values.swift	pushed scre
 Scripts/ios-programs/extreme/modifier-chains-127.swift	drawn
 Scripts/ios-programs/extreme/nested-overlays-93.swift	drawn
 Scripts/ios-programs/extreme/typed-regions-at-the-caps.swift	drawn
+Scripts/ios-programs/extreme/regions-around-overlays-45.swift	drawn
+Scripts/ios-programs/extreme/view-structs-of-regions-60.swift	drawn
