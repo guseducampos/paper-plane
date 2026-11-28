@@ -18,6 +18,15 @@ limits=(
     '_$s8EngineVM7MachineC27performTransactionOperationy0A8Bytecode10TrapReasonOSgAE07LibraryF0O_AA0J9RegistersVtF' 0
     '_$s8EngineVM7MachineC15rearmWriteNotesyyF' 0
     '_$s8EngineVM7MachineC15takeSliceCharge4fromS2i_tF' 0
+    '_$s8EngineVM7MachineC9enterView33_DF3859143ABF9CEE92E971AEF39C1707LL4siteSbSi_tF' 0
+    '_$s8EngineVM7MachineC12enterElement33_DF3859143ABF9CEE92E971AEF39C1707LL6isText8register3raw4refsS2b_SiSpySiGSpySpyAA12ObjectHeaderVGSgGtF' 0
+    '_$s8EngineVM7MachineC8exitView33_DF3859143ABF9CEE92E971AEF39C1707LLyyF' 0
+    '_$s8EngineVM7MachineC13loadViewState33_DF3859143ABF9CEE92E971AEF39C1707LL5index6targetSbSi_SpySpyAA12ObjectHeaderVGSgGtF' 0
+    '_$s8EngineVM7MachineC14storeViewState33_DF3859143ABF9CEE92E971AEF39C1707LL5index_ySi_SpyAA12ObjectHeaderVGSgtF' 0
+    '_$s8EngineVM7MachineC15currentIdentity33_DF3859143ABF9CEE92E971AEF39C1707LLSiyF' 0
+    '_$s8EngineVM7MachineC13enterIdentity33_DF3859143ABF9CEE92E971AEF39C1707LLySbSiF' 0
+    '_$s8EngineVM7MachineC9bindingID33_DF3859143ABF9CEE92E971AEF39C1707LL_4kind5placeSiAA13BindingTargetV_0A8Bytecode16ViewArgumentKindOs6UInt64VtF' 0
+    '_$s8EngineVM7MachineC8viewNode33_DF3859143ABF9CEE92E971AEF39C1707LL_5depth7nestingAA04ViewE0VSgSpyAA12ObjectHeaderVGSg_SiAA14ControlNestingOtF' 1
 )
 
 failed=0

@@ -73,8 +73,8 @@ public final class Machine {
     var heap: Heap
     var writeTracking = WriteTracking()
 #else
-    private let heapStorage: UnsafeMutablePointer<Heap>
-    private let writeTrackingStorage: UnsafeMutablePointer<WriteTracking>
+    private let heapStorage: UncheckedStorage<Heap>
+    private let writeTrackingStorage = UncheckedStorage(WriteTracking())
 #endif
 
     private let functions: UnsafeMutablePointer<LoadedFunction>
@@ -98,25 +98,44 @@ public final class Machine {
     var stepsUsed = 0
     private var outputBytes = 0
     private var actions: [RecordedAction] = []
-    private var pendingActions: [RecordedAction] = []
     private var removedActions: [RecordedAction] = []
     var intermediate = IntermediateActions()
     private var isReadingIntermediateTree = false
     private var readsChangeCallback = false
+#if DEBUG
+    private var pendingActions: [RecordedAction] = []
+    private var identities: [Int: Int] = [:]
+    private var visitedIdentities: [Int: Int] = [:]
+    private var pendingBindings: [Int: BoundState] = [:]
+    private var bindingIDs: [BindingKey: Int] = [:]
+    private var pendingBindingIDs: [BindingKey: Int] = [:]
+    private var viewPaths: [ViewPathKey: Int] = [:]
+    private var elementPaths: [ElementPathKey: Int] = [:]
+    private var viewStates: [ViewStateKey: Ref] = [:]
+    private var visitedViewPaths: Set<Int> = []
+    var viewPathStack: [Int] = []
+#else
+    private let pendingActionsStorage = UncheckedStorage<[RecordedAction]>([])
+    private let identitiesStorage = UncheckedStorage<[Int: Int]>([:])
+    private let visitedIdentitiesStorage = UncheckedStorage<[Int: Int]>([:])
+    private let pendingBindingsStorage = UncheckedStorage<[Int: BoundState]>([:])
+    private let bindingIDsStorage = UncheckedStorage<[BindingKey: Int]>([:])
+    private let pendingBindingIDsStorage = UncheckedStorage<[BindingKey: Int]>([:])
+    private let viewPathsStorage = UncheckedStorage<[ViewPathKey: Int]>([:])
+    private let elementPathsStorage = UncheckedStorage<[ElementPathKey: Int]>([:])
+    private let viewStatesStorage = UncheckedStorage<[ViewStateKey: Ref]>([:])
+    private let visitedViewPathsStorage = UncheckedStorage<Set<Int>>([])
+    private let viewPathStackStorage = UncheckedStorage<[Int]>([])
+#endif
     var writeNotesAreArmed = false
     var sliceCharge = 0
     var shapeInputWords = 0
     private var geometryReaderCount = 0
     private let maximumRemovedActions = 4096
-    private var identities: [Int: Int] = [:]
-    private var visitedIdentities: [Int: Int] = [:]
     private var nextIdentity = 1
     private let identityPath = UnsafeMutablePointer<UInt64>.allocate(capacity: maximumIdentityLevels)
     private var identityCount = 0
     private var bindings: [Int: BoundState] = [:]
-    private var pendingBindings: [Int: BoundState] = [:]
-    private var bindingIDs: [BindingKey: Int] = [:]
-    private var pendingBindingIDs: [BindingKey: Int] = [:]
     private var nextBindingID = 0
     private var viewNodeCount = 0
     private var costlyContainerNesting = 0
@@ -126,16 +145,11 @@ public final class Machine {
     private var unavailableViewPeak = 0
     private var formRows = -1
     private var isFormRowPosition = false
-    private var viewPaths: [ViewPathKey: Int] = [:]
-    private var elementPaths: [ElementPathKey: Int] = [:]
-    private var viewStates: [ViewStateKey: Ref] = [:]
-    private var visitedViewPaths: Set<Int> = []
-    var viewPathStack: [Int] = []
     var isBuildingRootView = false
     var currentViewPath = 0
     private var nextViewPath = 1
-    public private(set) var viewTreeProblem: TrapReason?
-    public private(set) var viewTreeProblemPosition: Int32 = 0
+    private var treeProblem: TrapReason?
+    private var treeProblemPosition: Int32 = 0
     private var readingViewPosition: Int32 = 0
     var tasks: [Int: TaskRecord] = [:]
     var nextTaskID = 1
@@ -180,10 +194,7 @@ public final class Machine {
 #if DEBUG
         heap = startingHeap
 #else
-        heapStorage = .allocate(capacity: 1)
-        heapStorage.initialize(to: startingHeap)
-        writeTrackingStorage = .allocate(capacity: 1)
-        writeTrackingStorage.initialize(to: WriteTracking())
+        heapStorage = UncheckedStorage(startingHeap)
 #endif
 
         globalCount = (program.globalRawSlots, program.globalRefSlots)
@@ -225,25 +236,82 @@ public final class Machine {
         rawStack.deallocate()
         refStack.deallocate()
         frames.deallocate()
-#if !DEBUG
-        heapStorage.deinitialize(count: 1)
-        heapStorage.deallocate()
-        writeTrackingStorage.deinitialize(count: 1)
-        writeTrackingStorage.deallocate()
-#endif
     }
 
 #if !DEBUG
     var heap: Heap {
-        unsafeAddress { UnsafePointer(heapStorage) }
-        unsafeMutableAddress { heapStorage }
+        unsafeAddress { UnsafePointer(heapStorage.pointer) }
+        unsafeMutableAddress { heapStorage.pointer }
     }
 
     var writeTracking: WriteTracking {
-        unsafeAddress { UnsafePointer(writeTrackingStorage) }
-        unsafeMutableAddress { writeTrackingStorage }
+        unsafeAddress { UnsafePointer(writeTrackingStorage.pointer) }
+        unsafeMutableAddress { writeTrackingStorage.pointer }
+    }
+
+    private var pendingActions: [RecordedAction] {
+        unsafeAddress { UnsafePointer(pendingActionsStorage.pointer) }
+        unsafeMutableAddress { pendingActionsStorage.pointer }
+    }
+
+    private var identities: [Int: Int] {
+        unsafeAddress { UnsafePointer(identitiesStorage.pointer) }
+        unsafeMutableAddress { identitiesStorage.pointer }
+    }
+
+    private var visitedIdentities: [Int: Int] {
+        unsafeAddress { UnsafePointer(visitedIdentitiesStorage.pointer) }
+        unsafeMutableAddress { visitedIdentitiesStorage.pointer }
+    }
+
+    private var pendingBindings: [Int: BoundState] {
+        unsafeAddress { UnsafePointer(pendingBindingsStorage.pointer) }
+        unsafeMutableAddress { pendingBindingsStorage.pointer }
+    }
+
+    private var bindingIDs: [BindingKey: Int] {
+        unsafeAddress { UnsafePointer(bindingIDsStorage.pointer) }
+        unsafeMutableAddress { bindingIDsStorage.pointer }
+    }
+
+    private var pendingBindingIDs: [BindingKey: Int] {
+        unsafeAddress { UnsafePointer(pendingBindingIDsStorage.pointer) }
+        unsafeMutableAddress { pendingBindingIDsStorage.pointer }
+    }
+
+    private var viewPaths: [ViewPathKey: Int] {
+        unsafeAddress { UnsafePointer(viewPathsStorage.pointer) }
+        unsafeMutableAddress { viewPathsStorage.pointer }
+    }
+
+    private var elementPaths: [ElementPathKey: Int] {
+        unsafeAddress { UnsafePointer(elementPathsStorage.pointer) }
+        unsafeMutableAddress { elementPathsStorage.pointer }
+    }
+
+    private var viewStates: [ViewStateKey: Ref] {
+        unsafeAddress { UnsafePointer(viewStatesStorage.pointer) }
+        unsafeMutableAddress { viewStatesStorage.pointer }
+    }
+
+    private var visitedViewPaths: Set<Int> {
+        unsafeAddress { UnsafePointer(visitedViewPathsStorage.pointer) }
+        unsafeMutableAddress { visitedViewPathsStorage.pointer }
+    }
+
+    var viewPathStack: [Int] {
+        unsafeAddress { UnsafePointer(viewPathStackStorage.pointer) }
+        unsafeMutableAddress { viewPathStackStorage.pointer }
     }
 #endif
+
+    public var viewTreeProblem: TrapReason? {
+        treeProblem
+    }
+
+    public var viewTreeProblemPosition: Int32 {
+        treeProblemPosition
+    }
 
     public var heapStatistics: HeapStatistics {
         heap.statistics
@@ -353,12 +421,13 @@ public final class Machine {
     }
 
     private func sweepViewState() {
-        for (key, reference) in viewStates where key.path != 0 && !visitedViewPaths.contains(key.path) {
+        let visited = visitedViewPaths
+        for (key, reference) in viewStates where key.path != 0 && !visited.contains(key.path) {
             heap.release(reference)
             viewStates[key] = nil
         }
-        viewPaths = viewPaths.filter { visitedViewPaths.contains($0.value) }
-        elementPaths = elementPaths.filter { visitedViewPaths.contains($0.value) }
+        viewPaths = viewPaths.filter { visited.contains($0.value) }
+        elementPaths = elementPaths.filter { visited.contains($0.value) }
         visitedViewPaths = []
     }
 
@@ -532,7 +601,7 @@ public final class Machine {
     }
 
     private func viewNode(_ reference: Ref, depth: Int, nesting: ControlNesting) -> ViewNode? {
-        guard reference != nil, viewTreeProblem == nil else { return nil }
+        guard reference != nil, treeProblem == nil else { return nil }
         viewNodeCount += 1
         guard depth < maximumViewDepth, viewNodeCount <= maximumViewNodes else {
             setViewTreeProblem(.viewTreeTooLarge)
@@ -626,7 +695,7 @@ public final class Machine {
 
     @inline(never)
     private func hasDrawableDash(_ arguments: [ViewArgument?]) -> Bool {
-        guard viewTreeProblem == nil else { return false }
+        guard treeProblem == nil else { return false }
         guard arguments.indices.contains(strokeStyleDashArgument), case .numbers(let dash)? = arguments[strokeStyleDashArgument],
               dash.count <= maximumDashCount else {
             setViewTreeProblem(.pathTooLarge)
@@ -831,8 +900,8 @@ public final class Machine {
     }
 
     func setViewTreeProblem(_ reason: TrapReason) {
-        viewTreeProblem = reason
-        viewTreeProblemPosition = readingViewPosition
+        treeProblem = reason
+        treeProblemPosition = readingViewPosition
     }
 
     private func viewTreeFailure(_ reason: TrapReason) -> ViewArgument? {
