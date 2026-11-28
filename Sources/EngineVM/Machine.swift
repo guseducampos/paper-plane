@@ -73,8 +73,8 @@ public final class Machine {
     var heap: Heap
     var writeTracking = WriteTracking()
 #else
-    private let heapStorage: UncheckedStorage<Heap>
-    private let writeTrackingStorage = UncheckedStorage(WriteTracking())
+    private let heapPointer: UnsafeMutablePointer<Heap>
+    private let writeTrackingPointer: UnsafeMutablePointer<WriteTracking>
 #endif
 
     private let functions: UnsafeMutablePointer<LoadedFunction>
@@ -194,7 +194,10 @@ public final class Machine {
 #if DEBUG
         heap = startingHeap
 #else
-        heapStorage = UncheckedStorage(startingHeap)
+        heapPointer = .allocate(capacity: 1)
+        heapPointer.initialize(to: startingHeap)
+        writeTrackingPointer = .allocate(capacity: 1)
+        writeTrackingPointer.initialize(to: WriteTracking())
 #endif
 
         globalCount = (program.globalRawSlots, program.globalRefSlots)
@@ -236,17 +239,23 @@ public final class Machine {
         rawStack.deallocate()
         refStack.deallocate()
         frames.deallocate()
+#if !DEBUG
+        heapPointer.deinitialize(count: 1)
+        heapPointer.deallocate()
+        writeTrackingPointer.deinitialize(count: 1)
+        writeTrackingPointer.deallocate()
+#endif
     }
 
 #if !DEBUG
     var heap: Heap {
-        unsafeAddress { UnsafePointer(heapStorage.pointer) }
-        unsafeMutableAddress { heapStorage.pointer }
+        unsafeAddress { UnsafePointer(heapPointer) }
+        unsafeMutableAddress { heapPointer }
     }
 
     var writeTracking: WriteTracking {
-        unsafeAddress { UnsafePointer(writeTrackingStorage.pointer) }
-        unsafeMutableAddress { writeTrackingStorage.pointer }
+        unsafeAddress { UnsafePointer(writeTrackingPointer) }
+        unsafeMutableAddress { writeTrackingPointer }
     }
 
     private var pendingActions: [RecordedAction] {
