@@ -314,6 +314,46 @@ func fusedFormsTrapWhereTheUnfusedOnesDid(name: String, stepQuantum: Int) throws
     #expect(output == "\(expected) \(skipped)\n")
 }
 
+private func whileLoop(condition: String) -> String {
+    """
+    var index = 0
+    var limit = 40
+    var total = 0
+    while \(condition) {
+        index += 1
+        if index == 20 {
+            limit -= 5
+            continue
+        }
+        total += index
+        print(total)
+    }
+    var down = 30
+    let floor = 3
+    while down > floor {
+        down -= 4
+    }
+    print(index, total, down)
+    """
+}
+
+@Test(arguments: [3, 25, 35, 36, 1_000], [1, 3, Int.max])
+func aWhileOverTwoLocalsStepsAndStopsAsTheUnfusedLoopDoes(maximumSteps: Int, stepQuantum: Int) {
+    let fused = runProgram(source: whileLoop(condition: "index < limit"), limits: ResourceLimits(maximumSteps: maximumSteps), stepQuantum: stepQuantum)
+    let unfused = runProgram(source: whileLoop(condition: "index < limit && true"), limits: ResourceLimits(maximumSteps: maximumSteps), stepQuantum: stepQuantum)
+    #expect(fused.output == unfused.output)
+    switch (fused.outcome, unfused.outcome) {
+    case (.trapped(let first), .trapped(let second)):
+        #expect(first.reason == second.reason)
+        #expect(first.line == second.line)
+        #expect(first.column == second.column)
+    case (.completed, .completed):
+        break
+    default:
+        Issue.record("fused \(fused.outcome), unfused \(unfused.outcome)")
+    }
+}
+
 @Test(arguments: [1, 3, Int.max])
 func anArrayLoopStoppedAtItsLastElementStopsAtItsTop(stepQuantum: Int) throws {
     let source = """

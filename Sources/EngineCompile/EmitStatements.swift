@@ -265,6 +265,10 @@ extension FunctionEmitter {
     }
 
     private func emitWhile(_ conditions: [Condition], body: [Stmt], target: JumpTarget) {
+        if conditions.count == 1, case .boolean(let value) = conditions[0], let registers = orderedLocals(value) {
+            emitCountedWhile(value, registers, body: body, target: target)
+            return
+        }
         let rawMark = rawTop
         let refMark = refTop
         let start = code.count
@@ -282,6 +286,41 @@ extension FunctionEmitter {
         }
         emitJumpBack(.jump, to: start)
         failures.forEach(patch)
+        scope.breaks.forEach(patch)
+        release(rawMark: rawMark, refMark: refMark)
+    }
+
+    private func orderedLocals(_ value: Expr) -> (less: Int, greater: Int, position: Int32)? {
+        guard let (left, right, isGreater) = integerOrdering(value), let lhs = localRegister(left), let rhs = localRegister(right) else { return nil }
+        return isGreater ? (rhs, lhs, right.position) : (lhs, rhs, right.position)
+    }
+
+    private func localRegister(_ expression: Expr) -> Int? {
+        guard case .variable(let variable) = expression.kind, !variable.isGlobal, case .slots(let slots)? = locals[ObjectIdentifier(variable)] else { return nil }
+        return slots.raw
+    }
+
+    private func emitCountedWhile(_ value: Expr, _ registers: (less: Int, greater: Int, position: Int32), body: [Stmt], target: JumpTarget) {
+        let rawMark = rawTop
+        let refMark = refTop
+        currentPosition = registers.position
+        let test = code.count
+        let exit = emitJumpIfNotLess(registers.less, registers.greater)
+        let start = code.count
+        jumpScopes.append(JumpScope(target: target, refTop: refMark))
+        emitBlock(body)
+        let scope = jumpScopes.removeLast()
+        scope.continues.forEach(patch)
+        let bindingRefs = refTop - refMark
+        if bindingRefs > 0 {
+            emitOp(.clearRefRange, refMark, bindingRefs)
+        }
+        if let short = Int16(exactly: start - code.count - 1) {
+            append(Instruction(.chargedJumpIfLessInt, a: register(registers.less), b: register(registers.greater), c: UInt16(bitPattern: short)))
+        } else {
+            emitJumpBack(.jump, to: test)
+        }
+        patch(exit)
         scope.breaks.forEach(patch)
         release(rawMark: rawMark, refMark: refMark)
     }
