@@ -266,7 +266,7 @@ extension FunctionEmitter {
 
     private func emitWhile(_ conditions: [Condition], body: [Stmt], target: JumpTarget) {
         if conditions.count == 1, case .boolean(let value) = conditions[0], let registers = orderedLocals(value) {
-            emitCountedWhile(value, registers, body: body, target: target)
+            emitCountedWhile(registers, body: body, target: target)
             return
         }
         let rawMark = rawTop
@@ -300,7 +300,7 @@ extension FunctionEmitter {
         return slots.raw
     }
 
-    private func emitCountedWhile(_ value: Expr, _ registers: (less: Int, greater: Int, position: Int32), body: [Stmt], target: JumpTarget) {
+    private func emitCountedWhile(_ registers: (less: Int, greater: Int, position: Int32), body: [Stmt], target: JumpTarget) {
         let rawMark = rawTop
         let refMark = refTop
         currentPosition = registers.position
@@ -315,14 +315,18 @@ extension FunctionEmitter {
         if bindingRefs > 0 {
             emitOp(.clearRefRange, refMark, bindingRefs)
         }
-        if let short = Int16(exactly: start - code.count - 1) {
-            append(Instruction(.chargedJumpIfLessInt, a: register(registers.less), b: register(registers.greater), c: UInt16(bitPattern: short)))
-        } else {
-            emitJumpBack(.jump, to: test)
-        }
+        emitLoopEnd(less: registers.less, greater: registers.greater, start: start, test: test)
         patch(exit)
         scope.breaks.forEach(patch)
         release(rawMark: rawMark, refMark: refMark)
+    }
+
+    private func emitLoopEnd(less: Int, greater: Int, start: Int, test: Int) {
+        if fusesOrderedBranches, let short = Int16(exactly: start - code.count - 1) {
+            append(Instruction(.chargedJumpIfLessInt, a: register(less), b: register(greater), c: UInt16(bitPattern: short)))
+        } else {
+            emitJumpBack(.jump, to: test)
+        }
     }
 
     private func emitRepeat(body: [Stmt], condition: Expr, target: JumpTarget) {
@@ -424,11 +428,7 @@ extension FunctionEmitter {
         let scope = jumpScopes.removeLast()
         scope.continues.forEach(patch)
         append(Instruction(.addIntImmediate, a: register(index), b: register(index), c: 1))
-        if fusesOrderedBranches, let short = Int16(exactly: start - code.count - 1) {
-            append(Instruction(.chargedJumpIfLessInt, a: register(index), b: register(count), c: UInt16(bitPattern: short)))
-        } else {
-            emitJumpBack(.jump, to: test)
-        }
+        emitLoopEnd(less: index, greater: count, start: start, test: test)
         patch(exit)
         scope.breaks.forEach(patch)
         release(rawMark: rawMark, refMark: refMark)

@@ -87,11 +87,13 @@ final class ModuleCompiler {
     private func compileFunction(_ function: FunctionDecl) -> FunctionCode {
         let diagnosticCount = diagnostics.count
         let expressionCount = emittedExpressions
+        let captureLayoutCount = captureLayouts.count
         let emitter = FunctionEmitter(module: self, function: function)
         let code = emitter.compile()
         guard emitter.hasFarOrderedBranch else { return code }
         diagnostics.removeSubrange(diagnosticCount...)
         emittedExpressions = expressionCount
+        captureLayouts.removeSubrange(captureLayoutCount...)
         return FunctionEmitter(module: self, function: function, fusesOrderedBranches: false).compile()
     }
 

@@ -693,7 +693,9 @@ extension FunctionEmitter {
         guard case .integerLiteral(let value?, _) = right.kind else { return nil }
         switch name {
         case .add: return Int16(exactly: value)
-        case .subtract: return Int16(exactly: -value)
+        case .subtract:
+            let negated = 0.subtractingReportingOverflow(value)
+            return negated.overflow ? nil : Int16(exactly: negated.partialValue)
         default: return nil
         }
     }

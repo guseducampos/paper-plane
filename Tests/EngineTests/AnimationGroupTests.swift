@@ -386,3 +386,53 @@ struct AnimationGroupTests {
     }
 }
 }
+
+private let compoundImmediateProgram = """
+@Observable
+final class Model {
+    var total = 10
+}
+
+struct ContentView: View {
+    @State private var count = 0
+    @State private var model = Model()
+
+    var body: some View {
+        VStack {
+            Text("count \\(count) total \\(model.total)")
+            Button("Count in an animation, total outside") {
+                withAnimation(.linear(duration: 1)) { count += 1 }
+                model.total -= 3
+            }
+            Button("Total in an animation, count outside") {
+                withAnimation(.linear(duration: 1)) { model.total += 32767 }
+                count -= 32768
+            }
+        }
+    }
+}
+"""
+
+extension OneAtATimeOnTheMainActor {
+@MainActor
+@Suite(.serialized)
+struct CompoundImmediateWriteTests {
+    @Test func compoundImmediatesOnStateAndObservableFieldsAreNotedInTheirGroups() async throws {
+        let session = try #require(groupSession(compoundImmediateProgram))
+        let ids = actions(in: try #require(rendered(session.outcome)))
+        var outcome = await session.handle([.action(ids[0])])
+        var steps = session.takeIntermediateSteps()
+        #expect(steps.map { texts(in: $0.node).first } == ["count 1 total 10"])
+        #expect(steps.count == 1 && isAnimated(steps[0].transaction))
+        #expect(session.takeTransaction() == .plain)
+        #expect(texts(in: try #require(rendered(outcome))).first == "count 1 total 7")
+        outcome = await session.handle([.action(ids[1])])
+        steps = session.takeIntermediateSteps()
+        #expect(steps.map { texts(in: $0.node).first } == ["count 1 total 32774"])
+        #expect(steps.count == 1 && isAnimated(steps[0].transaction))
+        #expect(session.takeTransaction() == .plain)
+        #expect(texts(in: try #require(rendered(outcome))).first == "count -32767 total 32774")
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+}
+}

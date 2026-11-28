@@ -295,6 +295,10 @@ func fusedFormsTrapWhereTheUnfusedOnesDid(name: String, stepQuantum: Int) throws
         }
     }
     print(total, skipped)
+    func bonus(_ value: Int) -> Int {
+        value > 8 ? 100 : 1
+    }
+    print(bonus(9), bonus(8))
     """
     let (_, output) = try #require(stepsUsed(by: source))
     var expected = 0
@@ -311,7 +315,26 @@ func fusedFormsTrapWhereTheUnfusedOnesDid(name: String, stepQuantum: Int) throws
             expected -= 1
         }
     }
-    #expect(output == "\(expected) \(skipped)\n")
+    #expect(output == "\(expected) \(skipped)\n100 1\n")
+}
+
+@Test func aFunctionEmittedAgainWithoutFusionReportsEachDiagnosticOnce() throws {
+    let body = String(repeating: "        total = (total + value * 3 - 1) % 1000003\n", count: 12_000)
+    let source = """
+    var total = 0
+    for value in [4, 9, 2] {
+        if value < 5 {
+    \(body)    }
+    }
+    let tooLarge: Int = 99999999999999999999
+    print(total, tooLarge)
+    """
+    guard case .rejected(let diagnostics) = compileProgram(source: source) else {
+        Issue.record("the program compiled")
+        return
+    }
+    #expect(diagnostics.count == 1)
+    #expect(diagnostics.first?.item == "integer literal overflows Int")
 }
 
 private func whileLoop(condition: String) -> String {

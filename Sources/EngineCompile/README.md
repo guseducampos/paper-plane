@@ -78,9 +78,9 @@ A `trapIfContainersNestTooDeeply` builtin, which the resolver emits before a pre
 
 The emitter picks the instructions that do several steps at once, without changing what a program does, where it traps or how many steps it takes (`StepAccountingTests` holds the steps, step-limit stops and overflow positions recorded before round 49):
 
-- A compound assignment of an integer literal that fits in 16 bits, such as `x += 1` or `x -= 1000`, becomes one `addIntImmediate` on the place, inside the same access and at the same position as the `addInt` it replaces.
+- A compound assignment of an integer literal that fits in 16 bits after negation for `-=` (computed with an overflow-reporting subtraction, so `x -= -9223372036854775808` keeps the general form), such as `x += 1` or `x -= 1000`, becomes one `addIntImmediate` on the place, inside the same access and at the same position as the `addInt` it replaces.
 - An `if`, `guard` or `while` condition jumps on the register its value already lives in, and `!x` jumps with `jumpIfTrue` on `x`.
-- A condition, or a ternary's, that orders two `Int`s with `<` or `>` becomes one `jumpIfGreaterEqualInt`, operands swapped for `>`. Its offset has 16 bits and is only known when the jump is patched, so a function in which one would not fit is emitted a second time with the fusion off, its diagnostics and expression count rolled back first.
+- A condition, or a ternary's, that orders two `Int`s with `<` or `>` becomes one `jumpIfGreaterEqualInt`, operands swapped for `>`. Its offset has 16 bits and is only known when the jump is patched, so a function in which one would not fit is emitted a second time with the fusion off, its diagnostics, expression count and capture layouts rolled back first.
 - A loop over an array, and a `while` whose condition orders two plain local `Int`s, test once on entry with `jumpIfGreaterEqualInt` and end with `chargedJumpIfLessInt` back to the first instruction of the body. A body too long for the 16-bit offset ends with the old jump back to the entry test. A `while` over anything else keeps the test at the top, because testing it at the bottom would evaluate it once more before the step limit stops.
 
 ### View rows

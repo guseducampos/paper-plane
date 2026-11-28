@@ -1725,7 +1725,9 @@ struct LiveWindowTests {
     @MainActor
     @Test("A step that stays busy past its limit has no timing")
     func aStepThatStaysBusyHasNoTiming() async throws {
-        let source = try String(contentsOf: ConformanceLayout.repositoryRoot.appending(path: "Benchmarks/ui-long-action.swift"), encoding: .utf8)
+        let benchmark = try String(contentsOf: ConformanceLayout.repositoryRoot.appending(path: "Benchmarks/ui-long-action.swift"), encoding: .utf8)
+        let source = benchmark.replacingOccurrences(of: "spin(3_000_000)", with: "spin(30_000_000)")
+        #expect(source != benchmark)
         guard case .compiled(let compiled) = compileProgram(source: source), let live = LiveProgram(compiled) else {
             Issue.record("engine did not produce a view")
             return
