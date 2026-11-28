@@ -1156,11 +1156,11 @@ public final class Machine {
                 }
                 pc += distance
             case .jumpIfTrue:
-                if raw[a] != 0 { pc += Int(instruction.wide) }
+                if _slowPath(raw[a] != 0) { pc += Int(instruction.wide) }
             case .jumpIfFalse:
-                if raw[a] == 0 { pc += Int(instruction.wide) }
+                if _slowPath(raw[a] == 0) { pc += Int(instruction.wide) }
             case .jumpIfGreaterEqualInt:
-                if raw[a] >= raw[b] { pc += Int(Int16(bitPattern: instruction.c)) }
+                if _slowPath(raw[a] >= raw[b]) { pc += Int(Int16(bitPattern: instruction.c)) }
             case .jumpIfLessInt:
                 if raw[a] < raw[b] {
                     budget &-= 1
