@@ -2,6 +2,17 @@
 
 Known gaps that are deliberately left for later. Remove an entry when it is done.
 
+## Typed bridge
+
+Round 46 drew each slot as one typed SwiftUI value, with children of generated containers, `if` branches and `ForEach` rows as fixed groups of up to 10 slots. Left for later:
+
+- A fully typed tree, with one erasure per row or conditional instead of one per child, measured fastest in `Benchmarks/experiments/typed-bridge` (26 / 37 / 70 ms against 29–31 / 40 / 76 ms for the round's shape), but it would make every container's type depend on its children's types, so the metadata per distinct screen would grow far past the 3.4 KB per chain `dui chains` measured, and a count change anywhere would change a whole slot's type.
+- Hand-written containers, `NavigationContainer`, `TabViewContainer`, pickers, presentations, list editing rows and the rest, still place their children with `ChildViews`; each would need its own check that it does not rely on the `ForEach`'s implicit `Int` tags or index identity.
+- The six fixed UI benchmarks moved within noise except `ui-dashboard`; their controls carry the harness's `GeometryReader` frame reporters, which cost both sides the same and hide part of the gain. A press benchmark that drives controls without decorating them would measure what a real host sees.
+- `ModifierSink.take` copies the chain's `RenderContext` out of its `ChainTokens` box on every modifier, retaining about 15 closures; passing a borrowed context would remove that.
+- The typed chain budget's signature leaves out style and shape arguments that change a modifier's type, so the 2,048 cap is approximate.
+- `SlotRootTypeChanges` is a debug-only check; only the interactive conformance programs assert it, because a rendered program draws each slot once.
+
 ## Capabilities
 
 Round 45 built the first capability, `Location.current()`, and the pattern in `Docs/Architecture.md`. Left for later:
