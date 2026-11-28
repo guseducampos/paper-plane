@@ -1320,13 +1320,6 @@
     ]
   },
   {
-    "file": "Conformance/Interactive/lazy-rows-scroll-to-a-far-row-with-varying-heights.swift",
-    "steps": [
-      0,
-      2
-    ]
-  },
-  {
     "file": "Conformance/Rendered/LazyRows/identifiable-strings-in-a-grid-and-sections.swift",
     "steps": []
   },
