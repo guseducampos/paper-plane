@@ -143,12 +143,7 @@ extension FunctionEmitter {
             switch condition {
             case .boolean(let value):
                 currentPosition = value.position
-                let flag: Int = withTemporaries {
-                    let slot = allocate(.rawSlot)
-                    emit(value, into: slot)
-                    return slot.raw
-                }
-                failures.append(emitJump(.jumpIfFalse, flag))
+                failures.append(emitFailureJump(value))
             case .optionalBinding(let variable, let value):
                 currentPosition = value.position
                 let layout = module.layouts.layout(of: variable.type)
@@ -172,6 +167,15 @@ extension FunctionEmitter {
                 emitPatternCondition(pattern, subject, failures: &failures)
             }
         }
+    }
+
+    private func emitFailureJump(_ value: Expr) -> Int {
+        if case .logicalNot(let negated) = value.kind {
+            let flag: Int = withTemporaries { operand(negated).raw }
+            return emitJump(.jumpIfTrue, flag)
+        }
+        let flag: Int = withTemporaries { operand(value).raw }
+        return emitJump(.jumpIfFalse, flag)
     }
 
     private func emitPatternCondition(_ pattern: Pattern, _ subject: Expr, failures: inout [Int]) {
