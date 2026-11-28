@@ -2848,8 +2848,8 @@ func renderImage(_ node: ViewNode, _ tokens: RenderContext) -> Image {
     }
 }
 
-@MainActor @_semantics("optimize.sil.specialize.generic.never")
-func build<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+func buildLeaf<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     switch node.api {
     case 260: return sink.take(image260(node, tokens))
     case 261: return sink.take(image261(node, tokens))
@@ -3110,439 +3110,446 @@ func build<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) ->
     case 614: return view614(node, tokens, sink)
     case 616: return view616(node, tokens, sink)
     case 619: return view619(node, tokens, sink)
-    case 620: return chained(node, tokens, sink)
-    case 621: return chained(node, tokens, sink)
-    case 622: return chained(node, tokens, sink)
-    case 623: return chained(node, tokens, sink)
-    case 624: return chained(node, tokens, sink)
-    case 625: return chained(node, tokens, sink)
-    case 626: return chained(node, tokens, sink)
-    case 627: return chained(node, tokens, sink)
-    case 628: return chained(node, tokens, sink)
-    case 629: return chained(node, tokens, sink)
-    case 630: return chained(node, tokens, sink)
-    case 631: return chained(node, tokens, sink)
-    case 632: return chained(node, tokens, sink)
-    case 633: return chained(node, tokens, sink)
-    case 636: return chained(node, tokens, sink)
-    case 637: return chained(node, tokens, sink)
-    case 638: return chained(node, tokens, sink)
-    case 639: return chained(node, tokens, sink)
-    case 640: return chained(node, tokens, sink)
-    case 641: return chained(node, tokens, sink)
-    case 642: return chained(node, tokens, sink)
-    case 646: return chained(node, tokens, sink)
-    case 647: return chained(node, tokens, sink)
-    case 648: return chained(node, tokens, sink)
-    case 649: return chained(node, tokens, sink)
-    case 650: return chained(node, tokens, sink)
-    case 651: return chained(node, tokens, sink)
-    case 652: return chained(node, tokens, sink)
-    case 653: return chained(node, tokens, sink)
-    case 654: return chained(node, tokens, sink)
-    case 657: return chained(node, tokens, sink)
-    case 658: return chained(node, tokens, sink)
-    case 659: return chained(node, tokens, sink)
-#if os(macOS)
-    case 660: return chained(node, tokens, sink)
-#endif
-    case 661: return chained(node, tokens, sink)
-    case 664: return chained(node, tokens, sink)
-    case 667: return chained(node, tokens, sink)
-    case 668: return chained(node, tokens, sink)
-    case 669: return chained(node, tokens, sink)
-    case 670: return chained(node, tokens, sink)
-    case 671: return chained(node, tokens, sink)
-    case 672: return chained(node, tokens, sink)
-    case 673: return chained(node, tokens, sink)
-    case 674: return chained(node, tokens, sink)
-    case 675: return chained(node, tokens, sink)
-    case 676: return chained(node, tokens, sink)
-    case 677: return chained(node, tokens, sink)
-    case 678: return chained(node, tokens, sink)
-    case 679: return chained(node, tokens, sink)
-    case 680: return chained(node, tokens, sink)
-    case 681: return chained(node, tokens, sink)
-    case 682: return chained(node, tokens, sink)
-    case 683: return chained(node, tokens, sink)
-    case 685: return chained(node, tokens, sink)
-    case 686: return chained(node, tokens, sink)
-    case 687: return chained(node, tokens, sink)
-    case 688: return chained(node, tokens, sink)
-    case 689: return chained(node, tokens, sink)
-    case 690: return chained(node, tokens, sink)
-    case 691: return chained(node, tokens, sink)
-    case 692: return chained(node, tokens, sink)
-    case 693: return chained(node, tokens, sink)
-    case 694: return chained(node, tokens, sink)
-    case 695: return chained(node, tokens, sink)
-    case 696: return chained(node, tokens, sink)
-    case 698: return chained(node, tokens, sink)
-    case 699: return chained(node, tokens, sink)
-    case 700: return chained(node, tokens, sink)
-    case 701: return chained(node, tokens, sink)
-    case 702: return chained(node, tokens, sink)
-    case 703: return chained(node, tokens, sink)
-    case 705: return chained(node, tokens, sink)
-    case 706: return chained(node, tokens, sink)
-    case 707: return chained(node, tokens, sink)
-    case 708: return chained(node, tokens, sink)
-    case 709: return chained(node, tokens, sink)
-    case 711: return chained(node, tokens, sink)
-    case 712: return chained(node, tokens, sink)
-    case 713: return chained(node, tokens, sink)
-    case 714: return chained(node, tokens, sink)
-    case 715: return chained(node, tokens, sink)
-    case 717: return chained(node, tokens, sink)
-    case 718: return chained(node, tokens, sink)
-    case 719: return chained(node, tokens, sink)
-    case 720: return chained(node, tokens, sink)
-    case 721: return chained(node, tokens, sink)
-    case 722: return chained(node, tokens, sink)
-    case 723: return chained(node, tokens, sink)
-    case 724: return chained(node, tokens, sink)
-    case 725: return chained(node, tokens, sink)
-    case 726: return chained(node, tokens, sink)
-    case 727: return chained(node, tokens, sink)
-    case 728: if #available(macOS 27.1, iOS 27.1, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
-    case 729: return chained(node, tokens, sink)
-    case 730: return chained(node, tokens, sink)
-#if os(iOS)
-    case 732: return chained(node, tokens, sink)
-#endif
-    case 733: return chained(node, tokens, sink)
-    case 736: return chained(node, tokens, sink)
-    case 737: return chained(node, tokens, sink)
-    case 738: return chained(node, tokens, sink)
-    case 739: return chained(node, tokens, sink)
-    case 741: return chained(node, tokens, sink)
-    case 742: return chained(node, tokens, sink)
-    case 743: return chained(node, tokens, sink)
-#if os(iOS)
-    case 744: return chained(node, tokens, sink)
-#endif
-#if os(iOS)
-    case 746: return chained(node, tokens, sink)
-#endif
-    case 747: return chained(node, tokens, sink)
-    case 748: return chained(node, tokens, sink)
-#if os(iOS)
-    case 749: return chained(node, tokens, sink)
-#endif
-    case 750: return chained(node, tokens, sink)
-#if os(macOS)
-    case 751: return chained(node, tokens, sink)
-#endif
-    case 752: return chained(node, tokens, sink)
-    case 753: return chained(node, tokens, sink)
-    case 754: return chained(node, tokens, sink)
-#if os(iOS)
-    case 755: if #available(iOS 27.0, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
-#endif
-#if os(iOS)
-    case 756: if #available(iOS 27.0, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
-#endif
-#if os(iOS)
-    case 757: if #available(iOS 27.0, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
-#endif
-#if os(iOS)
-    case 759: if #available(iOS 27.0, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
-#endif
-#if os(iOS)
-    case 760: if #available(iOS 27.0, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
-#endif
-#if os(iOS)
-    case 761: if #available(iOS 27.0, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
-#endif
-#if os(macOS)
-    case 763: return chained(node, tokens, sink)
-#endif
-    case 764: return chained(node, tokens, sink)
-#if os(macOS)
-    case 765: return chained(node, tokens, sink)
-#endif
-    case 767: return chained(node, tokens, sink)
-    case 768: return chained(node, tokens, sink)
-    case 769: return chained(node, tokens, sink)
-    case 770: return chained(node, tokens, sink)
-    case 771: return chained(node, tokens, sink)
-    case 772: return chained(node, tokens, sink)
-    case 774: return chained(node, tokens, sink)
-    case 775: return chained(node, tokens, sink)
-    case 776: return chained(node, tokens, sink)
-    case 777: return chained(node, tokens, sink)
-    case 778: return chained(node, tokens, sink)
-    case 780: return chained(node, tokens, sink)
-    case 781: return chained(node, tokens, sink)
-    case 782: return chained(node, tokens, sink)
-    case 784: return chained(node, tokens, sink)
-    case 785: return chained(node, tokens, sink)
-    case 786: return chained(node, tokens, sink)
-    case 787: return chained(node, tokens, sink)
-    case 788: return chained(node, tokens, sink)
-#if os(macOS)
-    case 789: return chained(node, tokens, sink)
-#endif
-    case 790: return chained(node, tokens, sink)
-    case 791: return chained(node, tokens, sink)
-    case 792: return chained(node, tokens, sink)
-    case 793: return chained(node, tokens, sink)
-    case 794: return chained(node, tokens, sink)
-    case 795: return chained(node, tokens, sink)
-    case 796: return chained(node, tokens, sink)
-    case 797: return chained(node, tokens, sink)
-    case 798: return chained(node, tokens, sink)
-    case 799: return chained(node, tokens, sink)
-    case 800: return chained(node, tokens, sink)
-    case 801: return chained(node, tokens, sink)
-    case 802: return chained(node, tokens, sink)
-    case 803: return chained(node, tokens, sink)
-    case 804: return chained(node, tokens, sink)
-    case 805: return chained(node, tokens, sink)
-    case 806: return chained(node, tokens, sink)
-    case 807: return chained(node, tokens, sink)
-    case 808: return chained(node, tokens, sink)
-    case 809: return chained(node, tokens, sink)
-    case 810: return chained(node, tokens, sink)
-    case 811: return chained(node, tokens, sink)
-    case 812: return chained(node, tokens, sink)
-    case 813: return chained(node, tokens, sink)
-    case 814: return chained(node, tokens, sink)
-    case 815: return chained(node, tokens, sink)
-    case 817: return chained(node, tokens, sink)
-#if os(macOS)
-    case 818: return chained(node, tokens, sink)
-#endif
-#if os(iOS)
-    case 819: return chained(node, tokens, sink)
-#endif
-#if os(iOS)
-    case 820: return chained(node, tokens, sink)
-#endif
-#if os(iOS)
-    case 821: return chained(node, tokens, sink)
-#endif
-#if os(iOS)
-    case 822: return chained(node, tokens, sink)
-#endif
-    case 823: return chained(node, tokens, sink)
-    case 824: return chained(node, tokens, sink)
-    case 825: if #available(macOS 27.0, iOS 27.0, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
-    case 826: return chained(node, tokens, sink)
-#if os(iOS)
-    case 827: return chained(node, tokens, sink)
-#endif
-    case 828: return chained(node, tokens, sink)
-    case 829: return chained(node, tokens, sink)
-    case 830: return chained(node, tokens, sink)
-#if os(iOS)
-    case 831: return tokens.ownsPresentation ? chained(node, tokens, sink) : build(node.view(0), tokens, sink)
-#endif
-    case 832: return chained(node, tokens, sink)
-    case 833: return chained(node, tokens, sink)
-    case 834: return chained(node, tokens, sink)
-    case 835: return chained(node, tokens, sink)
-    case 836: return chained(node, tokens, sink)
-    case 837: return chained(node, tokens, sink)
-    case 838: return chained(node, tokens, sink)
-    case 839: return chained(node, tokens, sink)
-    case 840: return chained(node, tokens, sink)
-    case 841: return chained(node, tokens, sink)
-    case 842: return chained(node, tokens, sink)
-    case 843: return chained(node, tokens, sink)
-    case 844: return chained(node, tokens, sink)
-    case 845: return chained(node, tokens, sink)
-    case 847: return chained(node, tokens, sink)
-    case 848: return chained(node, tokens, sink)
-    case 849: return chained(node, tokens, sink)
-    case 850: return chained(node, tokens, sink)
-    case 851: return chained(node, tokens, sink)
-    case 852: return chained(node, tokens, sink)
-    case 853: return chained(node, tokens, sink)
-    case 854: return chained(node, tokens, sink)
-#if os(iOS)
-    case 855: return chained(node, tokens, sink)
-#endif
-#if os(iOS)
-    case 856: return chained(node, tokens, sink)
-#endif
-#if os(iOS)
-    case 857: return chained(node, tokens, sink)
-#endif
-    case 858: return chained(node, tokens, sink)
-    case 859: return chained(node, tokens, sink)
-#if os(iOS)
-    case 860: return chained(node, tokens, sink)
-#endif
-#if os(iOS)
-    case 861: return chained(node, tokens, sink)
-#endif
-    case 862: return chained(node, tokens, sink)
-    case 863: return chained(node, tokens, sink)
-    case 864: return chained(node, tokens, sink)
-    case 865: return chained(node, tokens, sink)
-    case 866: return chained(node, tokens, sink)
-    case 867: return chained(node, tokens, sink)
-    case 868: return chained(node, tokens, sink)
-    case 869: return chained(node, tokens, sink)
-    case 870: return chained(node, tokens, sink)
-    case 871: return chained(node, tokens, sink)
-#if os(macOS)
-    case 872: return chained(node, tokens, sink)
-#endif
-    case 873: return chained(node, tokens, sink)
-    case 874: return chained(node, tokens, sink)
-    case 875: return chained(node, tokens, sink)
-    case 876: return chained(node, tokens, sink)
-    case 877: return chained(node, tokens, sink)
-#if os(iOS)
-    case 878: return tokens.ownsNavigationStack ? chained(node, tokens, sink) : build(node.view(0), tokens, sink)
-#endif
-#if os(iOS)
-    case 879: return tokens.ownsNavigationStack ? chained(node, tokens, sink) : build(node.view(0), tokens, sink)
-#endif
-    case 880: return chained(node, tokens, sink)
-    case 882: return chained(node, tokens, sink)
-    case 883: return chained(node, tokens, sink)
-    case 884: return chained(node, tokens, sink)
-    case 885: if #available(macOS 27.0, iOS 27.0, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
-    case 886: return chained(node, tokens, sink)
-    case 887: return chained(node, tokens, sink)
-    case 888: return chained(node, tokens, sink)
-    case 892: return chained(node, tokens, sink)
-    case 893: return chained(node, tokens, sink)
-    case 894: return chained(node, tokens, sink)
-    case 895: return chained(node, tokens, sink)
-    case 896: return chained(node, tokens, sink)
-    case 897: return chained(node, tokens, sink)
-    case 898: if #available(macOS 27.1, iOS 27.1, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
-    case 899: if #available(macOS 27.1, iOS 27.1, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
-    case 900: return chained(node, tokens, sink)
-    case 901: return chained(node, tokens, sink)
-    case 902: return chained(node, tokens, sink)
-    case 903: return chained(node, tokens, sink)
-    case 904: return chained(node, tokens, sink)
-#if os(macOS)
-    case 905: return chained(node, tokens, sink)
-#endif
-    case 907: return chained(node, tokens, sink)
-#if os(iOS)
-    case 908: return tokens.ownsPresentation ? chained(node, tokens, sink) : build(node.view(0), tokens, sink)
-#endif
-#if os(iOS)
-    case 909: return tokens.ownsPresentation ? chained(node, tokens, sink) : build(node.view(0), tokens, sink)
-#endif
-#if os(iOS)
-    case 911: return tokens.ownsPresentation ? chained(node, tokens, sink) : build(node.view(0), tokens, sink)
-#endif
-    case 912: return chained(node, tokens, sink)
-    case 913: return chained(node, tokens, sink)
-    case 914: return chained(node, tokens, sink)
-    case 915: return chained(node, tokens, sink)
-    case 916: return chained(node, tokens, sink)
-    case 917: return chained(node, tokens, sink)
-    case 918: return chained(node, tokens, sink)
-    case 919: return chained(node, tokens, sink)
-    case 920: return chained(node, tokens, sink)
-    case 921: return chained(node, tokens, sink)
-    case 922: return chained(node, tokens, sink)
-    case 923: return chained(node, tokens, sink)
-    case 924: return chained(node, tokens, sink)
-    case 926: return chained(node, tokens, sink)
-    case 927: return chained(node, tokens, sink)
-    case 928: return chained(node, tokens, sink)
-    case 929: return chained(node, tokens, sink)
-    case 930: return chained(node, tokens, sink)
-    case 931: return chained(node, tokens, sink)
-    case 932: return chained(node, tokens, sink)
-    case 933: return chained(node, tokens, sink)
-    case 934: return chained(node, tokens, sink)
-    case 935: return chained(node, tokens, sink)
-    case 936: return chained(node, tokens, sink)
-    case 937: return chained(node, tokens, sink)
-    case 938: return chained(node, tokens, sink)
-    case 939: return chained(node, tokens, sink)
-    case 941: return chained(node, tokens, sink)
-    case 942: return chained(node, tokens, sink)
-#if os(iOS)
-    case 944: return chained(node, tokens, sink)
-#endif
-    case 945: return chained(node, tokens, sink)
-    case 946: return chained(node, tokens, sink)
-    case 948: return chained(node, tokens, sink)
-    case 949: return chained(node, tokens, sink)
-    case 950: return chained(node, tokens, sink)
-    case 951: return chained(node, tokens, sink)
-    case 952: return chained(node, tokens, sink)
-    case 953: return chained(node, tokens, sink)
-    case 954: return chained(node, tokens, sink)
-    case 955: if #available(macOS 27.1, iOS 27.1, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
-    case 956: if #available(macOS 27.1, iOS 27.1, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
-    case 957: if #available(macOS 27.1, iOS 27.1, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
-    case 958: if #available(macOS 27.1, iOS 27.1, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
-    case 959: return chained(node, tokens, sink)
-#if os(iOS)
-    case 960: return chained(node, tokens, sink)
-#endif
-#if os(iOS)
-    case 961: return chained(node, tokens, sink)
-#endif
-    case 962: return chained(node, tokens, sink)
-    case 963: return chained(node, tokens, sink)
-    case 964: return chained(node, tokens, sink)
-    case 966: return chained(node, tokens, sink)
-    case 967: if #available(macOS 27.0, iOS 27.0, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
-    case 968: return chained(node, tokens, sink)
-    case 969: return chained(node, tokens, sink)
-    case 970: return chained(node, tokens, sink)
-    case 971: return chained(node, tokens, sink)
-    case 972: return chained(node, tokens, sink)
-    case 973: return chained(node, tokens, sink)
-#if os(iOS)
-    case 974: return chained(node, tokens, sink)
-#endif
-#if os(iOS)
-    case 975: if #available(iOS 26.1, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
-#endif
-#if os(iOS)
-    case 976: return chained(node, tokens, sink)
-#endif
-    case 977: return chained(node, tokens, sink)
-    case 978: return chained(node, tokens, sink)
-    case 979: return chained(node, tokens, sink)
-    case 980: return chained(node, tokens, sink)
-#if os(iOS)
-    case 981: return chained(node, tokens, sink)
-#endif
-    case 982: if #available(macOS 27.0, iOS 27.0, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }
-#if os(macOS)
-    case 983: return chained(node, tokens, sink)
-#endif
-    case 984: return chained(node, tokens, sink)
-#if os(macOS)
-    case 987: return chained(node, tokens, sink)
-#endif
-    case 988: return chained(node, tokens, sink)
-    case 989: return chained(node, tokens, sink)
-    case 990: return chained(node, tokens, sink)
-    case 991: return chained(node, tokens, sink)
-    case 992: return chained(node, tokens, sink)
-    case 993: return chained(node, tokens, sink)
-    case 995: return chained(node, tokens, sink)
-    case 996: return chained(node, tokens, sink)
-    case 997: return chained(node, tokens, sink)
-    case 998: return chained(node, tokens, sink)
-    case 999: return chained(node, tokens, sink)
-    case 1002: return chained(node, tokens, sink)
-    case 1003: return chained(node, tokens, sink)
-    case 1004: return chained(node, tokens, sink)
-    case 1005: return chained(node, tokens, sink)
-    case 1006: return chained(node, tokens, sink)
-    case 1007: return chained(node, tokens, sink)
-    case 1008: return chained(node, tokens, sink)
+    case 672: return sink.takeErased(view672(node, tokens))
+    case 850: return sink.takeErased(view850(node, tokens))
+    case 864: return sink.takeErased(view864(node, tokens))
+    case 896: return sink.takeErased(view896(node, tokens))
     case 1009: return view1009(node, tokens, sink)
     case 1010: return view1010(node, tokens, sink)
     default: return specialBuild(node, tokens, sink)
+    }
+}
+
+@MainActor
+func chainStep(_ node: ViewNode, _ tokens: RenderContext) -> ChainStep {
+    switch node.api {
+    case 620: return .chain
+    case 621: return .chain
+    case 622: return .chain
+    case 623: return .chain
+    case 624: return .chain
+    case 625: return .chain
+    case 626: return .chain
+    case 627: return .chain
+    case 628: return .chain
+    case 629: return .chain
+    case 630: return .chain
+    case 631: return .chain
+    case 632: return .chain
+    case 633: return .chain
+    case 636: return .chain
+    case 637: return .chain
+    case 638: return .chain
+    case 639: return .chain
+    case 640: return .chain
+    case 641: return .chain
+    case 642: return .chain
+    case 646: return .chain
+    case 647: return .chain
+    case 648: return .chain
+    case 649: return .chain
+    case 650: return .chain
+    case 651: return .chain
+    case 652: return .chain
+    case 653: return .chain
+    case 654: return .chain
+    case 657: return .chain
+    case 658: return .chain
+    case 659: return .chain
+#if os(macOS)
+    case 660: return .chain
+#endif
+    case 661: return .chain
+    case 664: return .chain
+    case 667: return .chain
+    case 668: return .chain
+    case 669: return .chain
+    case 670: return .chain
+    case 671: return .chain
+    case 673: return .chain
+    case 674: return .chain
+    case 675: return .chain
+    case 676: return .chain
+    case 677: return .chain
+    case 678: return .chain
+    case 679: return .chain
+    case 680: return .chain
+    case 681: return .chain
+    case 682: return .chain
+    case 683: return .chain
+    case 685: return .chain
+    case 686: return .chain
+    case 687: return .chain
+    case 688: return .chain
+    case 689: return .chain
+    case 690: return .chain
+    case 691: return .chain
+    case 692: return .chain
+    case 693: return .chain
+    case 694: return .chain
+    case 695: return .chain
+    case 696: return .chain
+    case 698: return .chain
+    case 699: return .chain
+    case 700: return .chain
+    case 701: return .chain
+    case 702: return .chain
+    case 703: return .chain
+    case 705: return .chain
+    case 706: return .chain
+    case 707: return .chain
+    case 708: return .chain
+    case 709: return .chain
+    case 711: return .chain
+    case 712: return .chain
+    case 713: return .chain
+    case 714: return .chain
+    case 715: return .chain
+    case 717: return .chain
+    case 718: return .chain
+    case 719: return .chain
+    case 720: return .chain
+    case 721: return .chain
+    case 722: return .chain
+    case 723: return .chain
+    case 724: return .chain
+    case 725: return .chain
+    case 726: return .chain
+    case 727: return .chain
+    case 728: if #available(macOS 27.1, iOS 27.1, *) { return .chain } else { return .unavailable }
+    case 729: return .chain
+    case 730: return .chain
+#if os(iOS)
+    case 732: return .chain
+#endif
+    case 733: return .chain
+    case 736: return .chain
+    case 737: return .chain
+    case 738: return .chain
+    case 739: return .chain
+    case 741: return .chain
+    case 742: return .chain
+    case 743: return .chain
+#if os(iOS)
+    case 744: return .chain
+#endif
+#if os(iOS)
+    case 746: return .chain
+#endif
+    case 747: return .chain
+    case 748: return .chain
+#if os(iOS)
+    case 749: return .chain
+#endif
+    case 750: return .chain
+#if os(macOS)
+    case 751: return .chain
+#endif
+    case 752: return .chain
+    case 753: return .chain
+    case 754: return .chain
+#if os(iOS)
+    case 755: if #available(iOS 27.0, *) { return .chain } else { return .unavailable }
+#endif
+#if os(iOS)
+    case 756: if #available(iOS 27.0, *) { return .chain } else { return .unavailable }
+#endif
+#if os(iOS)
+    case 757: if #available(iOS 27.0, *) { return .chain } else { return .unavailable }
+#endif
+#if os(iOS)
+    case 759: if #available(iOS 27.0, *) { return .chain } else { return .unavailable }
+#endif
+#if os(iOS)
+    case 760: if #available(iOS 27.0, *) { return .chain } else { return .unavailable }
+#endif
+#if os(iOS)
+    case 761: if #available(iOS 27.0, *) { return .chain } else { return .unavailable }
+#endif
+#if os(macOS)
+    case 763: return .chain
+#endif
+    case 764: return .chain
+#if os(macOS)
+    case 765: return .chain
+#endif
+    case 767: return .chain
+    case 768: return .chain
+    case 769: return .chain
+    case 770: return .chain
+    case 771: return .chain
+    case 772: return .chain
+    case 774: return .chain
+    case 775: return .chain
+    case 776: return .chain
+    case 777: return .chain
+    case 778: return .chain
+    case 780: return .chain
+    case 781: return .chain
+    case 782: return .chain
+    case 784: return .chain
+    case 785: return .chain
+    case 786: return .chain
+    case 787: return .chain
+    case 788: return .chain
+#if os(macOS)
+    case 789: return .chain
+#endif
+    case 790: return .chain
+    case 791: return .chain
+    case 792: return .chain
+    case 793: return .chain
+    case 794: return .chain
+    case 795: return .chain
+    case 796: return .chain
+    case 797: return .chain
+    case 798: return .chain
+    case 799: return .chain
+    case 800: return .chain
+    case 801: return .chain
+    case 802: return .chain
+    case 803: return .chain
+    case 804: return .chain
+    case 805: return .chain
+    case 806: return .chain
+    case 807: return .chain
+    case 808: return .chain
+    case 809: return .chain
+    case 810: return .chain
+    case 811: return .chain
+    case 812: return .chain
+    case 813: return .chain
+    case 814: return .chain
+    case 815: return .chain
+    case 817: return .chain
+#if os(macOS)
+    case 818: return .chain
+#endif
+#if os(iOS)
+    case 819: return .chain
+#endif
+#if os(iOS)
+    case 820: return .chain
+#endif
+#if os(iOS)
+    case 821: return .chain
+#endif
+#if os(iOS)
+    case 822: return .chain
+#endif
+    case 823: return .chain
+    case 824: return .chain
+    case 825: if #available(macOS 27.0, iOS 27.0, *) { return .chain } else { return .unavailable }
+    case 826: return .chain
+#if os(iOS)
+    case 827: return .chain
+#endif
+    case 828: return .chain
+    case 829: return .chain
+    case 830: return .chain
+#if os(iOS)
+    case 831: return tokens.ownsPresentation ? .chain : .receiverOnly
+#endif
+    case 832: return .chain
+    case 833: return .chain
+    case 834: return .chain
+    case 835: return .chain
+    case 836: return .chain
+    case 837: return .chain
+    case 838: return .chain
+    case 839: return .chain
+    case 840: return .chain
+    case 841: return .chain
+    case 842: return .chain
+    case 843: return .chain
+    case 844: return .chain
+    case 845: return .chain
+    case 847: return .chain
+    case 848: return .chain
+    case 849: return .chain
+    case 851: return .chain
+    case 852: return .chain
+    case 853: return .chain
+    case 854: return .chain
+#if os(iOS)
+    case 855: return .chain
+#endif
+#if os(iOS)
+    case 856: return .chain
+#endif
+#if os(iOS)
+    case 857: return .chain
+#endif
+    case 858: return .chain
+    case 859: return .chain
+#if os(iOS)
+    case 860: return .chain
+#endif
+#if os(iOS)
+    case 861: return .chain
+#endif
+    case 862: return .chain
+    case 863: return .chain
+    case 865: return .chain
+    case 866: return .chain
+    case 867: return .chain
+    case 868: return .chain
+    case 869: return .chain
+    case 870: return .chain
+    case 871: return .chain
+#if os(macOS)
+    case 872: return .chain
+#endif
+    case 873: return .chain
+    case 874: return .chain
+    case 875: return .chain
+    case 876: return .chain
+    case 877: return .chain
+#if os(iOS)
+    case 878: return tokens.ownsNavigationStack ? .chain : .receiverOnly
+#endif
+#if os(iOS)
+    case 879: return tokens.ownsNavigationStack ? .chain : .receiverOnly
+#endif
+    case 880: return .chain
+    case 882: return .chain
+    case 883: return .chain
+    case 884: return .chain
+    case 885: if #available(macOS 27.0, iOS 27.0, *) { return .chain } else { return .unavailable }
+    case 886: return .chain
+    case 887: return .chain
+    case 888: return .chain
+    case 892: return .chain
+    case 893: return .chain
+    case 894: return .chain
+    case 895: return .chain
+    case 897: return .chain
+    case 898: if #available(macOS 27.1, iOS 27.1, *) { return .chain } else { return .unavailable }
+    case 899: if #available(macOS 27.1, iOS 27.1, *) { return .chain } else { return .unavailable }
+    case 900: return .chain
+    case 901: return .chain
+    case 902: return .chain
+    case 903: return .chain
+    case 904: return .chain
+#if os(macOS)
+    case 905: return .chain
+#endif
+    case 907: return .chain
+#if os(iOS)
+    case 908: return tokens.ownsPresentation ? .chain : .receiverOnly
+#endif
+#if os(iOS)
+    case 909: return tokens.ownsPresentation ? .chain : .receiverOnly
+#endif
+#if os(iOS)
+    case 911: return tokens.ownsPresentation ? .chain : .receiverOnly
+#endif
+    case 912: return .chain
+    case 913: return .chain
+    case 914: return .chain
+    case 915: return .chain
+    case 916: return .chain
+    case 917: return .chain
+    case 918: return .chain
+    case 919: return .chain
+    case 920: return .chain
+    case 921: return .chain
+    case 922: return .chain
+    case 923: return .chain
+    case 924: return .chain
+    case 926: return .chain
+    case 927: return .chain
+    case 928: return .chain
+    case 929: return .chain
+    case 930: return .chain
+    case 931: return .chain
+    case 932: return .chain
+    case 933: return .chain
+    case 934: return .chain
+    case 935: return .chain
+    case 936: return .chain
+    case 937: return .chain
+    case 938: return .chain
+    case 939: return .chain
+    case 941: return .chain
+    case 942: return .chain
+#if os(iOS)
+    case 944: return .chain
+#endif
+    case 945: return .chain
+    case 946: return .chain
+    case 948: return .chain
+    case 949: return .chain
+    case 950: return .chain
+    case 951: return .chain
+    case 952: return .chain
+    case 953: return .chain
+    case 954: return .chain
+    case 955: if #available(macOS 27.1, iOS 27.1, *) { return .chain } else { return .unavailable }
+    case 956: if #available(macOS 27.1, iOS 27.1, *) { return .chain } else { return .unavailable }
+    case 957: if #available(macOS 27.1, iOS 27.1, *) { return .chain } else { return .unavailable }
+    case 958: if #available(macOS 27.1, iOS 27.1, *) { return .chain } else { return .unavailable }
+    case 959: return .chain
+#if os(iOS)
+    case 960: return .chain
+#endif
+#if os(iOS)
+    case 961: return .chain
+#endif
+    case 962: return .chain
+    case 963: return .chain
+    case 964: return .chain
+    case 966: return .chain
+    case 967: if #available(macOS 27.0, iOS 27.0, *) { return .chain } else { return .unavailable }
+    case 968: return .chain
+    case 969: return .chain
+    case 970: return .chain
+    case 971: return .chain
+    case 972: return .chain
+    case 973: return .chain
+#if os(iOS)
+    case 974: return .chain
+#endif
+#if os(iOS)
+    case 975: if #available(iOS 26.1, *) { return .chain } else { return .unavailable }
+#endif
+#if os(iOS)
+    case 976: return .chain
+#endif
+    case 977: return .chain
+    case 978: return .chain
+    case 979: return .chain
+    case 980: return .chain
+#if os(iOS)
+    case 981: return .chain
+#endif
+    case 982: if #available(macOS 27.0, iOS 27.0, *) { return .chain } else { return .unavailable }
+#if os(macOS)
+    case 983: return .chain
+#endif
+    case 984: return .chain
+#if os(macOS)
+    case 987: return .chain
+#endif
+    case 988: return .chain
+    case 989: return .chain
+    case 990: return .chain
+    case 991: return .chain
+    case 992: return .chain
+    case 993: return .chain
+    case 995: return .chain
+    case 996: return .chain
+    case 997: return .chain
+    case 998: return .chain
+    case 999: return .chain
+    case 1002: return .chain
+    case 1003: return .chain
+    case 1004: return .chain
+    case 1005: return .chain
+    case 1006: return .chain
+    case 1007: return .chain
+    case 1008: return .chain
+    default: return .leaf
     }
 }
 
@@ -3592,7 +3599,6 @@ func applyModifier<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: 
     case 669: return view669(base, node, tokens, sink)
     case 670: return view670(base, node, tokens, sink)
     case 671: return view671(base, node, tokens, sink)
-    case 672: return view672(base, node, tokens, sink)
     case 673: return view673(base, node, tokens, sink)
     case 674: return view674(base, node, tokens, sink)
     case 675: return view675(base, node, tokens, sink)
@@ -3794,7 +3800,6 @@ func applyModifier<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: 
     case 847: return view847(base, node, tokens, sink)
     case 848: return view848(base, node, tokens, sink)
     case 849: return view849(base, node, tokens, sink)
-    case 850: return view850(base, node, tokens, sink)
     case 851: return view851(base, node, tokens, sink)
     case 852: return view852(base, node, tokens, sink)
     case 853: return view853(base, node, tokens, sink)
@@ -3818,7 +3823,6 @@ func applyModifier<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: 
 #endif
     case 862: return view862(base, node, tokens, sink)
     case 863: return view863(base, node, tokens, sink)
-    case 864: return view864(base, node, tokens, sink)
     case 865: return view865(base, node, tokens, sink)
     case 866: return view866(base, node, tokens, sink)
     case 867: return view867(base, node, tokens, sink)
@@ -3852,7 +3856,6 @@ func applyModifier<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: 
     case 893: return view893(base, node, tokens, sink)
     case 894: return view894(base, node, tokens, sink)
     case 895: return view895(base, node, tokens, sink)
-    case 896: return view896(base, node, tokens, sink)
     case 897: return view897(base, node, tokens, sink)
     case 898: if #available(macOS 27.1, iOS 27.1, *) { return view898(base, node, tokens, sink) } else { return sink.take(EmptyView()) }
     case 899: if #available(macOS 27.1, iOS 27.1, *) { return view899(base, node, tokens, sink) } else { return sink.take(EmptyView()) }
@@ -3979,7 +3982,50 @@ func applyModifier<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: 
     case 1006: return view1006(base, node, tokens, sink)
     case 1007: return view1007(base, node, tokens, sink)
     case 1008: return view1008(base, node, tokens, sink)
-    default: return sink.take(base)
+    default: return sink.takeErased(unbridgedModifier(node))
+    }
+}
+
+@MainActor
+func erasedModifier(_ node: ViewNode, _ tokens: RenderContext) -> AnyView? {
+    switch node.api {
+    case 672: return view672(node, tokens)
+    case 850: return view850(node, tokens)
+    case 864: return view864(node, tokens)
+    case 896: return view896(node, tokens)
+    default: return nil
+    }
+}
+
+@MainActor
+func modifierTypeVariant(_ node: ViewNode) -> Int {
+    switch node.api {
+    case 670: return node.view(2).api
+    case 675: return node.view(1).api
+    case 695: return (node.int(1) ?? 0)
+    case 724: return node.view(1).api
+    case 739: return (node.int(1) ?? 0)
+    case 743: return (node.int(1) ?? 0)
+    case 754: return (node.int(1) ?? 0)
+    case 800: return (node.int(1) ?? 0)
+    case 803: return (node.int(1) ?? 0)
+    case 811: return (node.int(1) ?? 0)
+#if os(iOS)
+    case 827: return (node.int(1) ?? 0)
+#endif
+    case 837: return (node.int(1) ?? 0)
+    case 838: return (node.int(1) ?? 0)
+    case 862: return (node.int(1) ?? 0)
+    case 870: return (node.int(1) ?? 0)
+    case 904: return (node.int(1) ?? 0)
+    case 913: return (node.int(1) ?? 0)
+#if os(iOS)
+    case 976: return (node.int(1) ?? 0)
+#endif
+    case 978: return (node.int(1) ?? 0)
+    case 980: return (node.int(1) ?? 0)
+    case 992: return (node.int(1) ?? 0)
+    default: return 0
     }
 }
 
@@ -7444,9 +7490,9 @@ private func view671<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens
     sink.take(base.background((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: shapeArgument(node.view(2), tokens)))
 }
 
-@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
-private func view672<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
-    sink.take(base.background(renderView(node.view(1), tokens), alignment: (valueArgument_Alignment(node.argumentValue(2), tokens) ?? .center)))
+@MainActor @inline(never)
+private func view672(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).background(renderView(node.view(1), tokens), alignment: (valueArgument_Alignment(node.argumentValue(2), tokens) ?? .center)))
 }
 
 @MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
@@ -8465,9 +8511,9 @@ private func view849<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens
     sink.take(base.listItemTint(valueArgument_ListItemTint(node.argumentValue(1), tokens)))
 }
 
-@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
-private func view850<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
-    sink.take(base.listRowBackground(renderView(node.view(1), tokens)))
+@MainActor @inline(never)
+private func view850(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).listRowBackground(renderView(node.view(1), tokens)))
 }
 
 @MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
@@ -8559,9 +8605,9 @@ private func view863<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens
     sink.take(base.luminanceToAlpha())
 }
 
-@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
-private func view864<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
-    sink.take(base.mask(renderView(node.view(1), tokens)))
+@MainActor @inline(never)
+private func view864(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).mask(renderView(node.view(1), tokens)))
 }
 
 @MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
@@ -8713,9 +8759,9 @@ private func view895<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens
     sink.take(base.overlay((valueArgument_AnyShapeStyleValue(node.argumentValue(1), tokens) ?? value_AnyShapeStyleValue(0, tokens)), in: shapeArgument(node.view(2), tokens)))
 }
 
-@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
-private func view896<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
-    sink.take(base.overlay(renderView(node.view(1), tokens), alignment: (valueArgument_Alignment(node.argumentValue(2), tokens) ?? .center)))
+@MainActor @inline(never)
+private func view896(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(renderView(node.view(0), tokens).overlay(renderView(node.view(1), tokens), alignment: (valueArgument_Alignment(node.argumentValue(2), tokens) ?? .center)))
 }
 
 @MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")

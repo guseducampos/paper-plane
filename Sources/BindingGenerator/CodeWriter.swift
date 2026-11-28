@@ -475,8 +475,30 @@ private func constructor(_ entry: APIEntry) -> String {
     return "\(entry.owner)\(call(entry, firstIndex: 0))"
 }
 
+private func insettableShapeArgument(_ entry: APIEntry) -> Int? {
+    entry.parameters.firstIndex { $0.kind == .insettableShape }.map { $0 + (entry.isInitializer ? 0 : 1) }
+}
+
+private func styleArgument(_ entry: APIEntry) -> Int? {
+    entry.parameters.firstIndex { $0.kind == .styleValue }.map { $0 + (entry.isInitializer ? 0 : 1) }
+}
+
+private func styleIndexExpression(_ argument: Int) -> String {
+    "node.int(\(argument)) ?? 0"
+}
+
+private func shapeNodeExpression(_ argument: Int) -> String {
+    "node.view(\(argument))"
+}
+
+private func typeVariantExpression(_ entry: APIEntry) -> String? {
+    let parts = [styleArgument(entry).map { "(\(styleIndexExpression($0)))" }, insettableShapeArgument(entry).map { "\(shapeNodeExpression($0)).api" }].compactMap { $0 }
+    guard !parts.isEmpty else { return nil }
+    return parts.joined(separator: " &* 1_031 &+ ")
+}
+
 private func insettableShapeSwitch(_ entry: APIEntry, index: Int, shapes: [(offset: Int, element: APIEntry)], body: String, empty: String) -> String {
-    var output = "let shape = node.view(\(index))\n    switch shape.api {\n"
+    var output = "let shape = \(shapeNodeExpression(index))\n    switch shape.api {\n"
     for (shapeIndex, shape) in shapes {
         let checks = versionChecks(shape.availability, within: entry.availability)
         var block = "    case \(shapeIndex):\n"
@@ -547,7 +569,7 @@ private func styleSwitch(_ entry: APIEntry, styleValues: [String: [String]], val
     let versions = entry.parameters[position].valueType.flatMap { valueAvailability[$0] } ?? [:]
     func styled(_ name: String) -> String { shape.wrap(expression(entry, style: name, isTyped: shape.isModifier)) }
     let fallback = names.first { isUsable(versions[$0] ?? .everywhere, within: entry.availability) }.map(styled) ?? shape.empty
-    var output = "switch node.int(\(position + firstIndex)) ?? 0 {\n"
+    var output = "switch \(styleIndexExpression(position + firstIndex)) {\n"
     output += switchBody(names.map { (styled($0), versions[$0] ?? .everywhere) }, within: entry.availability, fallback: fallback)
     return String(output.dropLast())
 }
@@ -647,6 +669,8 @@ public func writeBridge(
     output += "    default: return \(emptyImage)\n    }\n}\n\n"
     output += buildFunction(callable)
     output += applyModifierFunction(callable)
+    output += erasedModifierFunction(callable)
+    output += typeVariantFunction(callable)
     output += "@MainActor\nfunc renderChartContent(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {\n    switch node.api {\n"
     for (index, entry) in callable where entry.result == .chartContent {
         output += caseLine("\(index)", "chart\(index)(node, tokens)", since: entry.availability, otherwise: "specialChartContent(node, tokens)")
@@ -686,8 +710,7 @@ public func writeBridge(
                     }
                 }
                 bodyText = cases + "    default: return \(shape.empty)\n    }"
-            } else if let offset = entry.parameters.firstIndex(where: { $0.kind == .insettableShape }) {
-                let shapeIndex = offset + (entry.isInitializer ? 0 : 1)
+            } else if let shapeIndex = insettableShapeArgument(entry) {
                 bodyText = insettableShapeSwitch(entry, index: shapeIndex, shapes: insettableInits, body: shape.wrap(expression(entry, isTyped: shape.isModifier)), empty: shape.empty)
             } else if entry.parameters.contains(where: { $0.kind == .styleValue }) {
                 bodyText = styleSwitch(entry, styleValues: styleValues, valueAvailability: valueAvailability, shape)
@@ -729,6 +752,22 @@ private func isViewModifier(_ entry: APIEntry) -> Bool {
     entry.result == .view && !entry.isInitializer && !entry.isStaticMember && !shapeProtocols.contains(entry.owner)
 }
 
+private func takesViewValue(_ entry: APIEntry) -> Bool {
+    entry.parameters.contains { $0.kind == .viewValue && $0.isSupported }
+}
+
+private func isTypedModifier(_ entry: APIEntry) -> Bool {
+    isViewModifier(entry) && !takesViewValue(entry)
+}
+
+private func isErasedModifier(_ entry: APIEntry) -> Bool {
+    isViewModifier(entry) && takesViewValue(entry)
+}
+
+private func typedModifiers(_ callable: [(offset: Int, element: APIEntry)]) -> [(offset: Int, element: APIEntry)] {
+    callable.filter { isTypedModifier($0.element) }
+}
+
 private enum FunctionKind {
     case erased
     case typedView
@@ -741,9 +780,9 @@ private struct FunctionShape {
 
     init(_ entry: APIEntry) {
         isControl = isControlEntry(entry)
-        if isViewModifier(entry) {
+        if isTypedModifier(entry) {
             kind = .modifier
-        } else if isChartContainer(entry) || adaptiveGridAxis(entry) != nil {
+        } else if isChartContainer(entry) || adaptiveGridAxis(entry) != nil || isErasedModifier(entry) {
             kind = .erased
         } else {
             kind = .typedView
@@ -754,6 +793,7 @@ private struct FunctionShape {
 
     func wrap(_ view: String) -> String {
         switch kind {
+        case .erased where isControl: "tokens.control(AnyView(\(view)), node)"
         case .erased: "AnyView(\(view))"
         case _ where isControl: "tokens.control(\(view), node, sink)"
         default: "sink.take(\(view))"
@@ -781,7 +821,7 @@ private let neverSpecialized = "@_semantics(\"optimize.sil.specialize.generic.ne
 private let emptyTaken = "sink.take(EmptyView())"
 
 private func buildFunction(_ callable: [(offset: Int, element: APIEntry)]) -> String {
-    var output = "@MainActor \(neverSpecialized)\nfunc build<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {\n    switch node.api {\n"
+    var output = "@MainActor @inline(never) \(neverSpecialized)\nfunc buildLeaf<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {\n    switch node.api {\n"
     for (index, entry) in callable where entry.result == .image {
         output += caseLine("\(index)", "sink.take(image\(index)(node, tokens))", since: entry.availability, otherwise: emptyTaken)
     }
@@ -789,31 +829,61 @@ private func buildFunction(_ callable: [(offset: Int, element: APIEntry)]) -> St
         let special = "sink.takeErased(specialView(node, tokens))"
         output += caseLine("\(index)", "tokens.erasesEachNode ? \(special) : sink.take(text\(index)(node, tokens))", since: entry.availability, otherwise: special)
     }
-    for (index, entry) in callable where entry.result == .view {
+    for (index, entry) in callable where entry.result == .view && !isTypedModifier(entry) {
         output += caseLine("\(index)", buildDispatch(index, entry), since: entry.availability, otherwise: emptyTaken)
     }
     output += "    default: return specialBuild(node, tokens, sink)\n    }\n}\n\n"
+    return output + chainStepFunction(callable)
+}
+
+private func chainStepFunction(_ callable: [(offset: Int, element: APIEntry)]) -> String {
+    var output = "@MainActor\nfunc chainStep(_ node: ViewNode, _ tokens: RenderContext) -> ChainStep {\n    switch node.api {\n"
+    for (index, entry) in typedModifiers(callable) {
+        output += caseLine("\(index)", ownedChromeCall(entry, ".chain", receiverOnly: ".receiverOnly"), since: entry.availability, otherwise: ".unavailable")
+    }
+    output += "    default: return .leaf\n    }\n}\n\n"
+    return output
+}
+
+private func erasedModifierFunction(_ callable: [(offset: Int, element: APIEntry)]) -> String {
+    var output = "@MainActor\nfunc erasedModifier(_ node: ViewNode, _ tokens: RenderContext) -> AnyView? {\n    switch node.api {\n"
+    for (index, entry) in callable where isErasedModifier(entry) {
+        output += caseLine("\(index)", ownedChromeCall(entry, "view\(index)(node, tokens)", receiverOnly: "nil"), since: entry.availability, otherwise: "nil")
+    }
+    output += "    default: return nil\n    }\n}\n\n"
+    return output
+}
+
+private func typeVariantFunction(_ callable: [(offset: Int, element: APIEntry)]) -> String {
+    var output = "@MainActor\nfunc modifierTypeVariant(_ node: ViewNode) -> Int {\n    switch node.api {\n"
+    for (index, entry) in typedModifiers(callable) {
+        guard let variant = typeVariantExpression(entry) else { continue }
+        output += platformGuard("    case \(index): return \(variant)\n", entry.availability)
+    }
+    output += "    default: return 0\n    }\n}\n\n"
     return output
 }
 
 private func buildDispatch(_ index: Int, _ entry: APIEntry) -> String {
     let function = "view\(index)"
+    if isErasedModifier(entry) {
+        return ownedChromeCall(entry, "sink.takeErased(\(function)(node, tokens))", receiverOnly: "build(node.view(0), tokens, sink)")
+    }
     if let axis = adaptiveGridAxis(entry) {
         return "sink.takeErased(boundedAdaptiveGrid(node, tokens, along: .\(axis), \(function)(node, tokens)))"
     }
     if isChartContainer(entry) {
         return "sink.takeErased(tokens.chart(\(function)(node, tokens)))"
     }
-    guard isViewModifier(entry) else { return "\(function)(node, tokens, sink)" }
-    return ownedChromeCall(entry, "chained(node, tokens, sink)", receiverOnly: "build(node.view(0), tokens, sink)")
+    return "\(function)(node, tokens, sink)"
 }
 
 private func applyModifierFunction(_ callable: [(offset: Int, element: APIEntry)]) -> String {
     var output = "@MainActor \(neverSpecialized)\nfunc applyModifier<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {\n    switch node.api {\n"
-    for (index, entry) in callable where isViewModifier(entry) {
+    for (index, entry) in typedModifiers(callable) {
         output += caseLine("\(index)", "view\(index)(base, node, tokens, sink)", since: entry.availability, otherwise: emptyTaken)
     }
-    output += "    default: return sink.take(base)\n    }\n}\n\n"
+    output += "    default: return sink.takeErased(unbridgedModifier(node))\n    }\n}\n\n"
     return output
 }
 

@@ -28,10 +28,19 @@ final class ChainTokens {
 
     init(_ tokens: RenderContext) {
         self.tokens = tokens
+        if tokens.decorateControl != nil {
+            mix(-1)
+        }
     }
 
-    func add(_ api: Int) {
-        modifiers = (modifiers ^ UInt64(bitPattern: Int64(api))) &* 1_099_511_628_211
+    @MainActor
+    func add(_ node: ViewNode) {
+        mix(node.api)
+        mix(modifierTypeVariant(node))
+    }
+
+    private func mix(_ value: Int) {
+        modifiers = (modifiers ^ UInt64(bitPattern: Int64(value))) &* 1_099_511_628_211
     }
 
     @MainActor
@@ -48,10 +57,22 @@ struct TypedChainSignature: Hashable {
     let modifiers: UInt64
 }
 
+let typedChainLimitInReleaseBuilds = 2048
+
+private func defaultTypedChainLimit() -> Int {
+    if let written = ProcessInfo.processInfo.environment["DUI_TYPED_CHAIN_LIMIT"].flatMap(Int.init) { return written }
+    #if DEBUG
+    return .max
+    #else
+    return typedChainLimitInReleaseBuilds
+    #endif
+}
+
 @MainActor
 enum TypedChainBudget {
-    static var limit = 2048
+    static var limit = defaultTypedChainLimit()
     private static var admitted = Set<TypedChainSignature>()
+    private static let reportPath = ProcessInfo.processInfo.environment["DUI_TYPED_CHAIN_REPORT"]
 
     static var count: Int { admitted.count }
 
@@ -59,6 +80,9 @@ enum TypedChainBudget {
         if admitted.contains(signature) { return true }
         guard admitted.count < limit else { return false }
         admitted.insert(signature)
+        if let reportPath {
+            try? "\(admitted.count)\n".write(toFile: reportPath, atomically: true, encoding: .utf8)
+        }
         return true
     }
 }
@@ -88,10 +112,11 @@ struct ModifierSink<Next: ViewSink>: ViewSink {
     let next: Next
     let chainDepth: Int
 
+    @MainActor
     init(node: ViewNode, tokens: RenderContext, next: Next) {
         self.node = node
         chain = next.chainTokens ?? ChainTokens(tokens)
-        chain.add(node.api)
+        chain.add(node)
         self.next = next
         chainDepth = next.chainDepth + 1
     }
@@ -110,6 +135,23 @@ struct ModifierSink<Next: ViewSink>: ViewSink {
     }
 }
 
+enum ChainStep {
+    case chain
+    case receiverOnly
+    case unavailable
+    case leaf
+}
+
+@MainActor @_semantics("optimize.sil.specialize.generic.never")
+func build<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    switch chainStep(node, tokens) {
+    case .chain: return chained(node, tokens, sink)
+    case .receiverOnly: return build(node.view(0), tokens, sink)
+    case .unavailable: return sink.take(EmptyView())
+    case .leaf: return buildLeaf(node, tokens, sink)
+    }
+}
+
 @MainActor @inline(__always)
 func chained<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     guard sink.chainDepth < maximumTypedModifierChain else { return sink.takeErased(renderView(node, tokens)) }
@@ -118,7 +160,12 @@ func chained<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) 
 
 @MainActor @inline(never)
 func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    build(node, tokens, ErasingSink())
+    erasedModifier(node, tokens) ?? build(node, tokens, ErasingSink())
+}
+
+@MainActor @inline(never)
+func unbridgedModifier(_ node: ViewNode) -> AnyView {
+    AnyView(Text(verbatim: "unbridged modifier \(node.api)").foregroundStyle(Color.red))
 }
 
 @MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
@@ -246,9 +293,8 @@ enum StackProbe {
     }
 }
 
-final class SlotRootTypeRecord {
-    var lastType: ObjectIdentifier?
-    var lastName = ""
+final class SlotRootTypeRecord: ObservableObject {
+    var lastType: Any.Type?
 }
 
 struct SlotRootRecordingSink: ViewSink {
@@ -273,14 +319,9 @@ struct SlotRootRecordingSink: ViewSink {
     @MainActor
     private func note(_ type: Any.Type) {
         StackProbe.note()
-        let identifier = ObjectIdentifier(type)
-        defer {
-            record.lastType = identifier
-            record.lastName = String(describing: type)
-        }
-        guard let last = record.lastType, last != identifier else { return }
-        let change = "\(record.lastName) became \(String(describing: type))"
-        SlotRootTypeChanges.note(change, owner: tokens.owner)
+        defer { record.lastType = type }
+        guard let last = record.lastType, ObjectIdentifier(last) != ObjectIdentifier(type) else { return }
+        SlotRootTypeChanges.note("\(String(describing: last)) became \(String(describing: type))", owner: tokens.owner)
     }
 }
 

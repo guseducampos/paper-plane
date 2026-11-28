@@ -16,7 +16,7 @@ public final class LiveProgram {
 
     public init?(
         _ compiled: CompiledProgram, animates: Bool = false, showsNavigationBars: Bool = true, hostFrame: CGSize? = nil, hostAlignment: Alignment = .center,
-        network: NetworkAccess = .none, capabilities: CapabilityAccess = .none
+        network: NetworkAccess = .none, capabilities: CapabilityAccess = .none, bridgeShape: BridgeShape = .processDefault
     ) {
         let buildStart = ContinuousClock.now
         let session = ProgramSession(compiled, network: network, capabilities: capabilities)
@@ -44,7 +44,7 @@ public final class LiveProgram {
         let view = ProgramView(model: model, decorateControl: { control, identity in
             let kind: ControlKind = identity.isAction ? .action : .binding
             return AnyView(control.background(FrameReporter(ControlKey(kind: kind, number: identity.id))))
-        }, showsNavigationBars: showsNavigationBars)
+        }, showsNavigationBars: showsNavigationBars, bridgeShape: bridgeShape)
         self.session = session
         self.model = model
         var located: (() -> ControlKey?)?

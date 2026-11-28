@@ -888,7 +888,7 @@ struct NodeView: View, Equatable {
     let node: ViewNode
     let tokens: RenderContext
     #if DEBUG
-    @State private var rootType = SlotRootTypeRecord()
+    @StateObject private var rootType = SlotRootTypeRecord()
     #endif
 
     var body: some View {

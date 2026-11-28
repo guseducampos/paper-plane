@@ -10,7 +10,8 @@ Round 46 drew each slot as one typed SwiftUI value, with children of generated c
 - Hand-written containers, `NavigationContainer`, `TabViewContainer`, pickers, presentations, list editing rows and the rest, still place their children with `ChildViews`; each would need its own check that it does not rely on the `ForEach`'s implicit `Int` tags or index identity.
 - The six fixed UI benchmarks moved within noise except `ui-dashboard`; their controls carry the harness's `GeometryReader` frame reporters, which cost both sides the same and hide part of the gain. A press benchmark that drives controls without decorating them would measure what a real host sees.
 - `ModifierSink.take` copies the chain's `RenderContext` out of its `ChainTokens` box on every modifier, retaining about 15 closures; passing a borrowed context would remove that.
-- The typed chain budget's signature leaves out style and shape arguments that change a modifier's type, so the 2,048 cap is approximate.
+- Modifiers with a view-valued argument, `overlay(_:)`, `background(_:)`, `mask(_:)` and the like, stay erased so nested view arguments keep a small stack; typing them would need the argument built before the chain descends.
+- The chain budget is unlimited in debug builds so the suite draws every program typed; the release limit is exercised only by `typedChainsPastTheBudgetAreErased`, which lowers it.
 - `SlotRootTypeChanges` is a debug-only check; only the interactive conformance programs assert it, because a rendered program draws each slot once.
 
 ## Capabilities

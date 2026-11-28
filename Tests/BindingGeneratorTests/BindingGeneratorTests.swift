@@ -481,7 +481,7 @@ func availableDeclarationsAreKept(attribute: String) {
     """])
     let bridge = writeBridge(BindingModel(reader))
     #expect(bridge.contains("if #available(macOS 27.0, iOS 27.0, *) { return Side.modern } else { return Side.left }"))
-    #expect(bridge.contains("if #available(macOS 27.1, iOS 27.1, *) { return chained(node, tokens, sink) } else { return sink.take(EmptyView()) }"))
+    #expect(bridge.contains("if #available(macOS 27.1, iOS 27.1, *) { return .chain } else { return .unavailable }"))
     #expect(bridge.contains("if #available(macOS 27.1, iOS 27.1, *) { return view0(base, node, tokens, sink) } else { return sink.take(EmptyView()) }"))
     #expect(bridge.contains("@available(macOS 27.1, iOS 27.1, *)\n@MainActor @inline(never) @_semantics(\"optimize.sil.specialize.generic.never\")\nprivate func view0<V: View, S: ViewSink>(_ base: V,"))
     let table = writeAPITable(BindingModel(reader))
@@ -507,8 +507,8 @@ func availableDeclarationsAreKept(attribute: String) {
     #expect(found.entries[desk].availability == Availability(macOS: .always, iOS: .unavailable))
     #expect(found.entries[phone].availability == Availability(macOS: .unavailable, iOS: .always))
     let bridge = writeBridge(found)
-    #expect(bridge.contains("#if os(macOS)\n    case \(desk): return chained(node, tokens, sink)\n#endif\n"))
-    #expect(bridge.contains("#if os(iOS)\n    case \(phone): return chained(node, tokens, sink)\n#endif\n"))
+    #expect(bridge.contains("#if os(macOS)\n    case \(desk): return .chain\n#endif\n"))
+    #expect(bridge.contains("#if os(iOS)\n    case \(phone): return .chain\n#endif\n"))
     #expect(bridge.contains("#if os(macOS)\n    case \(desk): return view\(desk)(base, node, tokens, sink)\n#endif\n"))
     #expect(bridge.contains("#if os(macOS)\n@MainActor @inline(never) @_semantics(\"optimize.sil.specialize.generic.never\")\nprivate func view\(desk)<"))
     #expect(bridge.contains("#if os(iOS)\n@MainActor @inline(never) @_semantics(\"optimize.sil.specialize.generic.never\")\nprivate func view\(phone)<"))
@@ -633,13 +633,13 @@ func availableDeclarationsAreKept(attribute: String) {
       public func opacity(_ value: Double) -> some ChartContent
     }
     """))
-    let dispatchers = bridge.components(separatedBy: "\n}\n").filter { $0.contains("func render") || $0.contains("func build<") || $0.contains("func applyModifier<") }
-    #expect(dispatchers.count == 5)
+    let dispatchers = bridge.components(separatedBy: "\n}\n").filter { $0.contains("func render") || $0.contains("func buildLeaf<") || $0.contains("func applyModifier<") || $0.contains("func chainStep(") }
+    #expect(dispatchers.count == 6)
     for dispatcher in dispatchers {
         let cases = dispatcher.split(separator: "\n").filter { $0.contains("case ") }
         #expect(!cases.isEmpty)
         #expect(cases.allSatisfy {
-            $0.contains("return view") || $0.contains("return text") || $0.contains("return chained(node, tokens, sink)")
+            $0.contains("return view") || $0.contains("return text") || $0.contains("return .chain")
                 || $0.contains("return chart") || $0.contains("return sink.takeErased(tokens.chart(view")
                 || $0.contains("return image") || $0.contains("return sink.take(image")
                 || $0.contains("return tokens.erasesEachNode ? sink.takeErased(specialView(node, tokens)) : sink.take(text")
@@ -1019,9 +1019,9 @@ extension ChartContent where Self : VectorizedChartContent {
     """])
     let bridge = writeBridge(reader.entries)
     let index = { (name: String) in reader.entries.firstIndex { $0.name == name } ?? -1 }
-    #expect(bridge.contains("case \(index("interactiveDismissDisabled")): return tokens.ownsPresentation ? chained(node, tokens, sink) : build(node.view(0), tokens, sink)"))
-    #expect(bridge.contains("case \(index("navigationBarBackButtonHidden")): return tokens.ownsNavigationStack ? chained(node, tokens, sink) : build(node.view(0), tokens, sink)"))
-    #expect(bridge.contains("case \(index("opacity")): return chained(node, tokens, sink)"))
+    #expect(bridge.contains("case \(index("interactiveDismissDisabled")): return tokens.ownsPresentation ? .chain : .receiverOnly"))
+    #expect(bridge.contains("case \(index("navigationBarBackButtonHidden")): return tokens.ownsNavigationStack ? .chain : .receiverOnly"))
+    #expect(bridge.contains("case \(index("opacity")): return .chain"))
     #expect(bridge.contains("case \(index("opacity")): return view\(index("opacity"))(base, node, tokens, sink)"))
     #expect(modifiersActingOnTheNearestStack.union(modifiersActingOnTheNearestPresentation).isSubset(of: nativeModifiersOnIOS))
 }
@@ -1096,5 +1096,54 @@ extension ChartContent where Self : VectorizedChartContent {
         #expect(Set(takingDates.map(\.owner)) == ["AreaMark", "BarMark", "LineMark", "PointMark", "RectangleMark", "RuleMark"])
         let labels = Set(takingDates.flatMap { $0.parameters.filter(\.acceptsDates).compactMap(\.label) })
         #expect(labels == ["x", "y", "xStart", "xEnd", "yStart", "yEnd"])
+    }
+}
+
+private func generatedBridge() throws -> String {
+    try String(contentsOf: repositoryRoot.appending(path: "Sources/EngineSwiftUI/Generated/SwiftUIBridge.swift"), encoding: .utf8)
+}
+
+private func generatedFunction(_ name: String, in bridge: String) -> String {
+    guard let start = bridge.range(of: "\nfunc \(name)") else { return "" }
+    let rest = bridge[start.lowerBound...]
+    guard let end = rest.range(of: "\n}\n") else { return "" }
+    return String(rest[..<end.upperBound])
+}
+
+private func casesWithGuards(_ function: String) -> [String] {
+    var guardLine = ""
+    var cases: [String] = []
+    for line in function.split(separator: "\n", omittingEmptySubsequences: false) {
+        if line.hasPrefix("#if ") { guardLine = String(line) }
+        if line.hasPrefix("#endif") { guardLine = "" }
+        guard line.hasPrefix("    case "), let colon = line.firstIndex(of: ":") else { continue }
+        cases.append("\(guardLine) \(line[..<colon])")
+    }
+    return cases
+}
+
+@Test func everyChainedModifierHasAnApplyCaseUnderTheSameGuards() throws {
+    let bridge = try generatedBridge()
+    let chained = casesWithGuards(generatedFunction("chainStep(", in: bridge))
+    let applied = casesWithGuards(generatedFunction("applyModifier<", in: bridge))
+    #expect(!chained.isEmpty)
+    #expect(chained == applied)
+    #expect(!generatedFunction("applyModifier<", in: bridge).contains("default: return sink.take(base)"))
+    #expect(generatedFunction("applyModifier<", in: bridge).contains("default: return sink.takeErased(unbridgedModifier(node))"))
+}
+
+@Test func everyModifierThatCanBuildSeveralTypesFoldsAVariantIntoItsChainSignature() throws {
+    let bridge = try generatedBridge()
+    let variants = Set(casesWithGuards(generatedFunction("modifierTypeVariant(", in: bridge)).map { $0.split(separator: " ").last.map(String.init) ?? "" })
+    let functions = bridge.components(separatedBy: "\nprivate func view").dropFirst()
+    var branching: [String] = []
+    for function in functions where function.contains("<V: View, S: ViewSink>(_ base: V,") {
+        let body = function.components(separatedBy: "\n}\n").first ?? ""
+        guard body.contains("switch ") else { continue }
+        branching.append(String(body.prefix { $0.isNumber }))
+    }
+    #expect(branching.count > 10)
+    for index in branching {
+        #expect(variants.contains(index), "view\(index) switches between types but folds no variant into its chain signature")
     }
 }

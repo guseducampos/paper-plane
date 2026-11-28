@@ -85,6 +85,62 @@ func typedChainsPastTheBudgetAreErased() throws {
 }
 
 @MainActor
+private func admittedSignatures(drawing bodies: [String]) throws -> (types: Set<String>, admitted: Int) {
+    let saved = TypedChainBudget.limit
+    defer { TypedChainBudget.limit = saved }
+    TypedChainBudget.limit = .max
+    let nodes = try bodies.map(rootNode)
+    let before = TypedChainBudget.count
+    let types = Set(nodes.map { storedType(of: renderView($0, context(.typed))) })
+    return (types, TypedChainBudget.count - before)
+}
+
+@MainActor
+@Test("Every distinct type a chain can build counts as its own signature: styles, shapes and leaves")
+func chainSignaturesCountEveryType() throws {
+    let styles = ["bordered", "borderless", "plain", "borderedProminent", "link"]
+    var triples: [String] = []
+    for first in styles {
+        for second in styles where triples.count < 20 {
+            triples.append("Button(\"b\") { }.buttonStyle(.\(first)).buttonStyle(.\(second)).buttonStyle(.\(styles[(styles.firstIndex(of: first)! + styles.firstIndex(of: second)!) % styles.count]))")
+        }
+    }
+    let styled = try admittedSignatures(drawing: triples)
+    #expect(styled.types.count == 20)
+    #expect(styled.admitted == 20, "\(styled.admitted) signatures for 20 types")
+    let shapes = ["Capsule()", "Circle()", "Rectangle()", "RoundedRectangle(cornerRadius: 3)"].map { "Text(\"s\").background(Color.red, in: \($0)).padding(1)" }
+    let shaped = try admittedSignatures(drawing: shapes)
+    #expect(shaped.types.count == 4)
+    #expect(shaped.admitted == 4, "\(shaped.admitted) signatures for 4 types")
+    let leaves = ["Text(\"l\").padding(2)", "Image(systemName: \"star\").padding(2)", "Color.red.padding(2)", "Circle().padding(2)"]
+    let leafed = try admittedSignatures(drawing: leaves)
+    #expect(leafed.types.count == 4)
+    #expect(leafed.admitted == 4, "\(leafed.admitted) signatures for 4 leaves")
+}
+
+@MainActor
+@Test("A control reaches the sink typed without a decorator, and erased and decorated with one, under typed modifiers either way")
+func controlsWithAndWithoutADecorator() throws {
+    var decorated = context(.typed)
+    decorated.decorateControl = { control, _ in AnyView(control.padding(7)) }
+    let button = try rootNode("Button(\"b\") { }")
+    #expect(storedType(of: renderView(button, context(.typed))).hasPrefix("Button<"))
+    #expect(storedType(of: renderView(button, decorated)) == "ModifiedContent<AnyView, _PaddingLayout>")
+    let faded = try rootNode("Button(\"b\") { }.opacity(0.5)")
+    let plain = storedType(of: renderView(faded, context(.typed)))
+    #expect(plain.hasPrefix("ModifiedContent<Button<") && plain.hasSuffix(", _OpacityEffect>"), "\(plain)")
+    #expect(storedType(of: renderView(faded, decorated)) == "ModifiedContent<AnyView, _OpacityEffect>")
+}
+
+@MainActor
+@Test("Debug builds admit every typed chain unless DUI_TYPED_CHAIN_LIMIT says otherwise, so the suite draws every program typed")
+func debugBuildsLiftTheChainBudget() {
+    guard ProcessInfo.processInfo.environment["DUI_TYPED_CHAIN_LIMIT"] == nil else { return }
+    #expect(TypedChainBudget.limit == .max)
+    #expect(typedChainLimitInReleaseBuilds == 2048)
+}
+
+@MainActor
 @Test("A typed modifier chain longer than the limit is cut by an erased slot")
 func longTypedChainsAreCut() throws {
     let node = try rootNode("Text(\"a\")" + String(repeating: ".padding(1)", count: 40))
@@ -126,13 +182,33 @@ private func stackDepth(building node: ViewNode, _ shape: BridgeShape) -> UInt {
 func longestChainStackDepth() throws {
     let longest = try rootNode("Text(\"a\")" + String(repeating: ".padding(1)", count: 127))
     let styled = try rootNode("Button(\"b\") { }" + String(repeating: ".buttonStyle(.bordered)", count: 127))
-    let budget: UInt = 1024 * 1024
+    let budget = 127 * maximumDebugStackPerModifier
     for node in [longest, styled] {
         let typed = stackDepth(building: node, .typed)
         let erased = stackDepth(building: node, .erased)
         print("stack depth for 127 modifiers: typed \(typed) bytes, erased \(erased) bytes")
         #expect(erased > 0 && erased < budget, "erased \(erased) bytes")
+        #expect(typed < budget, "typed \(typed) bytes")
         #expect(typed > 0 && typed < erased + erased / 4, "typed \(typed) bytes against erased \(erased) bytes")
+    }
+}
+
+private let maximumDebugStackPerNestedViewArgument: UInt = 1_000
+private let maximumDebugStackPerModifier: UInt = 2_500
+
+private func nestedOverlays(_ depth: Int) -> String {
+    (0..<depth).reduce("Text(\"x\")") { inner, _ in "Text(\"x\").overlay(\(inner))" }
+}
+
+@MainActor
+@Test("Nested view arguments stay within an absolute stack budget per level in both shapes")
+func nestedViewArgumentStackDepth() throws {
+    let levels = 93
+    let node = try rootNode(nestedOverlays(levels))
+    for shape in [BridgeShape.typed, .erased] {
+        let depth = stackDepth(building: node, shape)
+        print("stack depth for \(levels) nested overlays, \(shape): \(depth) bytes, \(depth / UInt(levels)) per level")
+        #expect(depth > 0 && depth < UInt(levels) * maximumDebugStackPerNestedViewArgument, "\(shape) \(depth) bytes")
     }
 }
 

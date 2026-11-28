@@ -847,6 +847,23 @@ func programsThatReadTheClockAreRefused() {
 @MainActor
 @Test("Rendered program matches swiftc pixel for pixel", arguments: ConformanceLayout.renderedPrograms)
 func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
+    try await checkRenderedProgram(program, shape: .processDefault)
+}
+
+let erasedShapeRenderedPrograms = ConformanceLayout.renderedPrograms.filter { program in
+    ["Rendered/stacks-of-ten-eleven-and-twelve-children.swift", "Rendered/button-styles.swift", "Rendered/Lists/section-header-and-footer-views.swift",
+     "Rendered/chart-bars-with-a-rule.swift", "Rendered/accessibility-modifiers-leave-the-drawing-alone.swift", "Rendered/binding-get-set-through-controls.swift"]
+        .contains { program.relativePath.hasSuffix($0) }
+}
+
+@MainActor
+@Test("A handful of rendered programs also match swiftc in the erased bridge shape", arguments: erasedShapeRenderedPrograms)
+func renderedProgramMatchesSwiftcErased(program: ConformanceProgram) async throws {
+    try await checkRenderedProgram(program, shape: .erased)
+}
+
+@MainActor
+func checkRenderedProgram(_ program: ConformanceProgram, shape: BridgeShape) async throws {
     let source = try program.source()
     try ClockReading.refuse(source)
     let binary = try await NativeCompiler.compiledRenderer(source: source)
@@ -861,7 +878,7 @@ func renderedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
     let (result, drawn) = evaluateRootView(compiled) { _, session -> (image: Data?, shapeFailure: RuntimeTrap?, settled: Bool, layoutStop: TrapReason?) in
         let drawShape: @MainActor (Int, Int, CGRect) -> [Double] = { session.shapePath(action: $0, fingerprint: $1, in: $2) }
         let settled = drawSettled(session) { view, report, stop in
-            snapshotPNG(of: InterpretedView(node: view, showsNavigationBars: false, drawShape: drawShape, reportGeometry: report, recordLayoutStop: stop))
+            snapshotPNG(of: InterpretedView(node: view, showsNavigationBars: false, bridgeShape: shape, drawShape: drawShape, reportGeometry: report, recordLayoutStop: stop))
         }
         return (settled?.drawn, session.shapeFailure, settled?.isSettled ?? false, settled?.layoutStop)
     }
@@ -1453,6 +1470,15 @@ struct LiveWindowTests {
         try await checkInteractiveProgram(interaction)
     }
 
+    @MainActor
+    @Test("A handful of interactive programs also match swiftc in the erased bridge shape", arguments: Interaction.all.filter {
+        ["counter.swift", "foreach-rows-keep-their-state.swift", "if-toggled-by-state.swift", "picker-selection-follows-state.swift",
+         "transitions-insert-and-remove-views.swift", "state-in-stacks-of-ten-and-eleven-children.swift"].contains($0.file)
+    })
+    func interactiveProgramMatchesSwiftcErased(interaction: Interaction) async throws {
+        try await checkInteractiveProgram(interaction, shape: .erased)
+    }
+
     @Test("UI stays within its time budget", arguments: uiBudgets)
     func uiStaysWithinItsTimeBudget(budget: UIBudget) async throws {
         try await checkUIBudget(budget)
@@ -1697,7 +1723,7 @@ struct LiveWindowTests {
 }
 
 @MainActor
-func checkInteractiveProgram(_ interaction: Interaction) async throws {
+func checkInteractiveProgram(_ interaction: Interaction, shape: BridgeShape = .processDefault) async throws {
     let source = try String(contentsOf: interaction.url, encoding: .utf8)
     try ClockReading.refuse(source)
     let fixture = ConformanceLayout.locationFixture(for: "Interactive/\(interaction.file)")
@@ -1710,7 +1736,7 @@ func checkInteractiveProgram(_ interaction: Interaction) async throws {
         Issue.record("engine rejected the program: \(runProgram(source: source).outcome.summary)")
         return
     }
-    guard let live = LiveProgram(compiled, animates: interaction.animates, showsNavigationBars: false, capabilities: CapabilityStub.access(fixture: fixture)) else {
+    guard let live = LiveProgram(compiled, animates: interaction.animates, showsNavigationBars: false, capabilities: CapabilityStub.access(fixture: fixture), bridgeShape: shape) else {
         Issue.record("engine did not produce a view")
         return
     }

@@ -22,6 +22,9 @@ private let chainModifiers = [
     ".multilineTextAlignment(.center)", ".help(\"h\")", ".accessibilityLabel(\"a\")", ".saturation(0.5)", ".brightness(0.1)",
     ".contrast(1.1)", ".grayscale(0.2)", ".hueRotation(.degrees(10))", ".colorMultiply(.yellow)", ".clipped()",
     ".mask(Rectangle())", ".labelsHidden()", ".controlSize(.small)", ".textCase(.uppercase)", ".background(.thinMaterial)",
+    ".buttonStyle(.bordered)", ".buttonStyle(.plain)", ".buttonStyle(.borderless)", ".toggleStyle(.switch)", ".toggleStyle(.checkbox)",
+    ".labelStyle(.iconOnly)", ".labelStyle(.titleOnly)", ".background(Color.red, in: Capsule())", ".background(Color.red, in: Circle())",
+    ".background(Color.red, in: RoundedRectangle(cornerRadius: 4))", ".clipShape(Circle())", ".contentShape(Capsule())",
 ]
 
 private struct ChainRandom {
