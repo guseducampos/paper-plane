@@ -104,8 +104,9 @@ extension Machine {
         let outerViewPathStack = viewPathStack
         let outerIsBuildingRootView = isBuildingRootView
         let outerTracking = writeTracking
+        let outerNotesAreArmed = writeNotesAreArmed
         writeTracking.isTracking = false
-        writeTracking.isArmed = false
+        writeNotesAreArmed = false
         let outerSuspension = suspension
         allowSteps(allowance)
         let firstStep = stepsUsed
@@ -137,6 +138,7 @@ extension Machine {
         viewPathStack = outerViewPathStack
         isBuildingRootView = outerIsBuildingRootView
         writeTracking = outerTracking
+        writeNotesAreArmed = outerNotesAreArmed
         suspension = outerSuspension
         return (result, spent)
     }

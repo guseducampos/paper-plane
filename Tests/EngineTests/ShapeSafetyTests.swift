@@ -177,6 +177,55 @@ struct ContentView: View {
 }
 """
 
+private let pausedWriteBeforeAShape = """
+import SwiftUI
+
+struct Plain: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path(rect)
+    }
+}
+
+struct ContentView: View {
+    @State private var count = 0
+
+    var body: some View {
+        VStack {
+            Button("Count") {
+                var total = 0
+                for step in 0..<400 {
+                    total += step
+                }
+                count += total
+            }
+            Plain().fill(.red)
+        }
+    }
+}
+"""
+
+@Test(arguments: [1, 3])
+func aShapeDrawnWhileAnActionIsPausedLeavesItsWritesNoted(stepQuantum: Int) throws {
+    guard case .compiled(let compiled) = compileProgram(source: pausedWriteBeforeAShape) else {
+        Issue.record("the program did not compile")
+        return
+    }
+    let (machine, node) = try #require(startedMachine(compiled))
+    defer { machine.releaseAllValues() }
+    let shape = try #require(customShapeActions(in: node).first)
+    machine.beginWriteTracking()
+    #expect(machine.beginAction(try #require(firstShapeButton(in: node)), allowingSteps: 1_000_000))
+    #expect(machine.run(stepQuantum: stepQuantum) == .paused)
+    guard case .drawn = machine.shapePath(action: shape, in: rect) else {
+        Issue.record("the shape did not draw")
+        return
+    }
+    var status = machine.run(stepQuantum: stepQuantum)
+    while status == .paused { status = machine.run(stepQuantum: stepQuantum) }
+    #expect(status == .completed)
+    #expect(machine.finishWriteTracking() == [.plain])
+}
+
 @Test func aShapeDrawnNearTheMemoryLimitNeverCutsAPausedActionShort() throws {
     guard case .compiled(let compiled) = compileProgram(source: pausedActionWithAShape) else {
         Issue.record("the program did not compile")

@@ -16,7 +16,6 @@ struct WrittenStorage {
 
 struct WriteTracking {
     var isTracking = false
-    var isArmed = false
     var transactions: [BatchTransaction] = [.plain]
     var outerScopes: [Int] = []
     var current = 0
@@ -32,8 +31,8 @@ struct WriteTracking {
         return current != last && groups.count < maximumAnimationGroups
     }
 
-    mutating func rearm() {
-        isArmed = isTracking && (opensANewGroup || groups.count > 1 || !observableAccesses.isEmpty)
+    var armsWriteNotes: Bool {
+        isTracking && (opensANewGroup || groups.count > 1 || !observableAccesses.isEmpty)
     }
 
     mutating func index(of transaction: BatchTransaction) -> Int {
@@ -48,18 +47,18 @@ extension Machine {
     public func beginWriteTracking() {
         releaseWriteLog()
         writeTracking.isTracking = true
-        writeTracking.rearm()
+        rearmWriteNotes()
     }
 
     public func resetTransactionScope() {
         writeTracking.outerScopes = []
         writeTracking.current = 0
-        writeTracking.rearm()
+        rearmWriteNotes()
     }
 
     public func finishWriteTracking() -> [BatchTransaction] {
         writeTracking.isTracking = false
-        writeTracking.isArmed = false
+        writeNotesAreArmed = false
         writeTracking.outerScopes = []
         writeTracking.current = 0
         for index in writeTracking.storages.indices {
@@ -93,6 +92,11 @@ extension Machine {
         heap.release(writeTracking.lastAnimation?.object)
         writeTracking.observableAccesses.forEach { heap.release($0) }
         writeTracking = WriteTracking()
+        writeNotesAreArmed = false
+    }
+
+    func rearmWriteNotes() {
+        writeNotesAreArmed = writeTracking.armsWriteNotes
     }
 
     func beginAnimationScope(_ transaction: BatchTransaction) {
@@ -120,7 +124,7 @@ extension Machine {
     private func enterScope(_ index: Int) {
         writeTracking.outerScopes.append(writeTracking.current)
         writeTracking.current = index
-        writeTracking.rearm()
+        rearmWriteNotes()
     }
 
     private func isSameValue(_ first: ObjectPointer, _ second: ObjectPointer, depth: Int) -> Bool {
@@ -151,7 +155,7 @@ extension Machine {
 
     func endAnimationScope() {
         writeTracking.current = writeTracking.outerScopes.popLast() ?? 0
-        writeTracking.rearm()
+        rearmWriteNotes()
     }
 
     @inline(never)
@@ -168,7 +172,7 @@ extension Machine {
         retain(object)
         open.append(object)
         writeTracking.observableAccesses = open
-        writeTracking.rearm()
+        rearmWriteNotes()
     }
 
     private var anObservableAccessIsOpen: Bool {
@@ -176,7 +180,7 @@ extension Machine {
     }
 
     func noteWrite(_ reference: Ref) -> TrapReason? {
-        guard writeTracking.isArmed else { return nil }
+        guard writeNotesAreArmed else { return nil }
         return noteArmedWrite(reference)
     }
 
@@ -193,7 +197,7 @@ extension Machine {
             guard storagePointer(object).pointee.modifiedSlots == 0 else { return .observableChangedDuringAnotherChange }
             recordContentsBeforeTheWrite(object, group: writeTracking.groups.count - 1)
         }
-        writeTracking.rearm()
+        rearmWriteNotes()
         return writeTracking.savedWords > maximumAnimationSnapshotWords ? .animationSnapshotsTooLarge : nil
     }
 

@@ -54,15 +54,14 @@ struct NetworkState {
     var decodeRequests: [Int: DecodingRequest] = [:]
     var decodeResults: [Int: DecodingTape] = [:]
     var tapeInProgress: (id: Int, built: TapeArrayInProgress)?
-    var sliceCharge = 0
     var encodingSchemas: [String: EncodingSchema] = [:]
 }
 
 extension Machine {
     @inline(never)
     func takeSliceCharge(from budget: Int) -> Int {
-        let charge = network.sliceCharge
-        network.sliceCharge = 0
+        let charge = sliceCharge
+        sliceCharge = 0
         let excess = charge &- (budget &- 1)
         if excess > 0 {
             stepsUsed += excess
@@ -71,8 +70,8 @@ extension Machine {
     }
 
     func flushSliceCharge() {
-        stepsUsed += network.sliceCharge
-        network.sliceCharge = 0
+        stepsUsed += sliceCharge
+        sliceCharge = 0
     }
 
     public func takePendingRequest() -> NetworkRequestRecord? {

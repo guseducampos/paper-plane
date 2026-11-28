@@ -108,14 +108,14 @@ extension Machine {
         _ extended: Instruction,
         raw: UnsafeMutablePointer<Int>,
         refs: UnsafeMutablePointer<Ref>,
-        position: @autoclosure () -> Int32
+        offset: Int
     ) -> TrapReason? {
         let a = Int(instruction.a)
         let b = Int(instruction.b)
         let c = Int(instruction.c)
         switch BindingOperation(rawValue: extended.a) {
         case .project:
-            return project(into: refs + a, base: refs[b], path: raw + c, count: Int(extended.b), position: position())
+            return project(into: refs + a, base: refs[b], path: raw + c, count: Int(extended.b), position: positionFor(function: runningFunction, offset: offset))
         case .makeConstant:
             return makeConstant(into: refs + a, raw: raw + b, refs: refs + c, rawCount: Int(extended.b), refCount: Int(extended.c))
         case .read, .take:

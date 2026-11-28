@@ -318,7 +318,7 @@ extension Machine {
         let job = EncodingJob(reader: reader, root: schema.root, keyStrategy: registers.raw[0], dateStrategy: registers.raw[1], formatting: registers.raw[2])
         let isSmall = entries <= maximumInlineEncodedEntries && schema.nesting <= maximumInlineEncodedNesting
         let outcome = readAndEncode(job, onItsOwnThread: !isSmall)
-        network.sliceCharge += encodeSetupSteps + outcome.nodes + (outcome.textBytes + outcome.outputBytes) / bytesPerEncodedStep
+        sliceCharge += encodeSetupSteps + outcome.nodes + (outcome.textBytes + outcome.outputBytes) / bytesPerEncodedStep
         return storeEncoding(outcome.result, registers)
     }
 

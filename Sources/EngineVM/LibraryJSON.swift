@@ -359,18 +359,18 @@ extension Machine {
         case .dataFromString:
             guard registers.string(0).utf8.count <= maximumConvertedBytes else { return .convertedTextTooLarge }
             let bytes = Array(registers.string(0).utf8)
-            network.sliceCharge += bytes.count / decodedBytesPerStep
+            sliceCharge += bytes.count / decodedBytesPerStep
             guard bytes.count * MemoryLayout<Int>.size <= remainingBytes() else { return .memoryLimitExceeded }
             storeBytes(bytes, into: registers.resultRefs)
         case .stringFromData:
             guard arrayPointer(registers.refs[0]).pointee.count <= maximumConvertedBytes else { return .convertedTextTooLarge }
             let data = bytes(of: registers.refs[0])
-            network.sliceCharge += data.count / decodedBytesPerStep
+            sliceCharge += data.count / decodedBytesPerStep
             storeOptionalString(String(data: data, encoding: .utf8), registers: registers)
         case .stringDecodingData:
             guard arrayPointer(registers.refs[0]).pointee.count <= maximumConvertedBytes else { return .convertedTextTooLarge }
             let data = bytes(of: registers.refs[0])
-            network.sliceCharge += data.count / decodedBytesPerStep
+            sliceCharge += data.count / decodedBytesPerStep
             storeString(String(decoding: data, as: UTF8.self), into: registers.resultRefs)
         case .jsonDecode:
             guard let request = decodingRequest(registers) else { return decodingRequestTrap(registers) }
@@ -479,7 +479,7 @@ extension Machine {
 
     private func decodingRequest(_ registers: LibraryRegisters) -> DecodingRequest? {
         let count = arrayPointer(registers.refs[0]).pointee.count
-        network.sliceCharge += decodeSetupSteps + count / decodedBytesPerStep
+        sliceCharge += decodeSetupSteps + count / decodedBytesPerStep
         guard count <= maximumDecodedInputBytes, count * hostBytesPerDecodedInputByte <= remainingBytes(), let schema = parseDecodingSchema(registers.string(1)) else { return nil }
         let bytes = widenedBytes(of: registers.refs[0])
         return DecodingRequest(widenedBytes: bytes, root: schema.root, nominals: schema.nominals, keyStrategy: registers.raw[0], dateStrategy: registers.raw[1])
@@ -506,7 +506,7 @@ extension Machine {
 
     private func beginTapeArray(_ tape: DecodingTape, chargingTheSlice: Bool) -> TapeArrayInProgress? {
         if chargingTheSlice {
-            network.sliceCharge += tape.raw.count
+            sliceCharge += tape.raw.count
         } else {
             stepsUsed += tape.raw.count
         }

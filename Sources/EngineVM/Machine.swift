@@ -69,7 +69,13 @@ struct LoadedFunction {
 public final class Machine {
     let program: Program
     let limits: ResourceLimits
+#if DEBUG
     var heap: Heap
+    var writeTracking = WriteTracking()
+#else
+    private let heapStorage: UnsafeMutablePointer<Heap>
+    private let writeTrackingStorage: UnsafeMutablePointer<WriteTracking>
+#endif
 
     private let functions: UnsafeMutablePointer<LoadedFunction>
     private let rawConstants: UnsafeMutablePointer<Int>
@@ -97,7 +103,8 @@ public final class Machine {
     var intermediate = IntermediateActions()
     private var isReadingIntermediateTree = false
     private var readsChangeCallback = false
-    var writeTracking = WriteTracking()
+    var writeNotesAreArmed = false
+    var sliceCharge = 0
     var shapeInputWords = 0
     private var geometryReaderCount = 0
     private let maximumRemovedActions = 4096
@@ -145,7 +152,7 @@ public final class Machine {
     public init(program: Program, limits: ResourceLimits = ResourceLimits()) {
         self.program = program
         self.limits = limits
-        self.heap = Heap(maximumBytes: limits.maximumHeapBytes)
+        var startingHeap = Heap(maximumBytes: limits.maximumHeapBytes)
 
         functions = .allocate(capacity: max(program.functions.count, 1))
         for (index, function) in program.functions.enumerated() {
@@ -168,8 +175,16 @@ public final class Machine {
 
         stringConstants = .allocate(capacity: max(program.strings.count, 1))
         for (index, string) in program.strings.enumerated() {
-            (stringConstants + index).initialize(to: heap.makeString(string))
+            (stringConstants + index).initialize(to: startingHeap.makeString(string))
         }
+#if DEBUG
+        heap = startingHeap
+#else
+        heapStorage = .allocate(capacity: 1)
+        heapStorage.initialize(to: startingHeap)
+        writeTrackingStorage = .allocate(capacity: 1)
+        writeTrackingStorage.initialize(to: WriteTracking())
+#endif
 
         globalCount = (program.globalRawSlots, program.globalRefSlots)
         globalRaw = .allocate(capacity: max(program.globalRawSlots, 1))
@@ -210,7 +225,25 @@ public final class Machine {
         rawStack.deallocate()
         refStack.deallocate()
         frames.deallocate()
+#if !DEBUG
+        heapStorage.deinitialize(count: 1)
+        heapStorage.deallocate()
+        writeTrackingStorage.deinitialize(count: 1)
+        writeTrackingStorage.deallocate()
+#endif
     }
+
+#if !DEBUG
+    var heap: Heap {
+        unsafeAddress { UnsafePointer(heapStorage) }
+        unsafeMutableAddress { heapStorage }
+    }
+
+    var writeTracking: WriteTracking {
+        unsafeAddress { UnsafePointer(writeTrackingStorage) }
+        unsafeMutableAddress { writeTrackingStorage }
+    }
+#endif
 
     public var heapStatistics: HeapStatistics {
         heap.statistics
@@ -937,15 +970,20 @@ public final class Machine {
         frameCapacity = capacity
     }
 
+    var runningFunction: Int {
+        Int(frames[depth].function)
+    }
+
     func positionFor(function: Int, offset: Int) -> Int32 {
         let positions = program.functions[function].positions
         guard !positions.isEmpty else { return 0 }
         return positions[min(max(offset, 0), positions.count - 1)]
     }
 
-    private func trapped(_ reason: TrapReason, function: Int, offset: Int) -> MachineStatus {
+    @inline(never)
+    private func trapped(_ reason: TrapReason, offset: Int) -> MachineStatus {
         finished = true
-        return .trapped(MachineTrap(reason: reason, position: positionFor(function: function, offset: offset), detail: trapDetail(for: reason)))
+        return .trapped(MachineTrap(reason: reason, position: positionFor(function: runningFunction, offset: offset), detail: trapDetail(for: reason)))
     }
 
     @inline(never)
@@ -953,44 +991,35 @@ public final class Machine {
         min(max(stepQuantum, 1), limits.maximumSteps - stepsUsed)
     }
 
+    @inline(always)
+    private func pushFrame(callee: Int, rawBase: Int, refBase: Int, returnOffset: Int32) -> TrapReason? {
+        let target = functions[callee]
+        frames[depth].returnOffset = returnOffset
+        if depth + 1 >= limits.maximumCallDepth {
+            return .callDepthExceeded
+        }
+        if depth + 2 >= frameCapacity {
+            growFrames()
+        }
+        ensureStack(raw: rawBase + target.rawSlots, ref: refBase + target.refSlots)
+        if heap.isOverLimit {
+            return .memoryLimitExceeded
+        }
+        depth += 1
+        (frames + depth).initialize(to: CallFrame(function: Int32(callee), returnOffset: 0, rawBase: rawBase, refBase: refBase))
+        return nil
+    }
+
     public func run(stepQuantum: Int = .max) -> MachineStatus {
         guard !finished else { return .completed }
 
-        var frame = frames[depth]
-        var function = Int(frame.function)
-        var codeBase = UnsafePointer(functions[function].code)
+        let entryFrame = frames[depth]
+        var codeBase = UnsafePointer(functions[Int(entryFrame.function)].code)
         var pc = codeBase + savedOffset
-        var raw = rawStack + frame.rawBase
-        var refs = refStack + frame.refBase
+        var raw = rawStack + entryFrame.rawBase
+        var refs = refStack + entryFrame.refBase
         var budget = startingBudget(stepQuantum: stepQuantum)
         let initialBudget = budget
-
-        @inline(__always)
-        func enterCall(_ callee: Int, _ rawWindow: Int, _ refWindow: Int) -> TrapReason? {
-            let rawBase = frame.rawBase + rawWindow
-            let refBase = frame.refBase + refWindow
-            let target = functions[callee]
-            frames[depth].returnOffset = Int32(pc - codeBase)
-            if depth + 1 >= limits.maximumCallDepth {
-                return .callDepthExceeded
-            }
-            if depth + 2 >= frameCapacity {
-                growFrames()
-            }
-            ensureStack(raw: rawBase + target.rawSlots, ref: refBase + target.refSlots)
-            if heap.isOverLimit {
-                return .memoryLimitExceeded
-            }
-            depth += 1
-            frame = CallFrame(function: Int32(callee), returnOffset: 0, rawBase: rawBase, refBase: refBase)
-            (frames + depth).initialize(to: frame)
-            function = callee
-            codeBase = UnsafePointer(target.code)
-            pc = codeBase
-            raw = rawStack + rawBase
-            refs = refStack + refBase
-            return nil
-        }
 
         while true {
             let instruction = pc.pointee
@@ -1025,75 +1054,44 @@ public final class Machine {
                 heap.release(refs[a])
                 refs[a] = value
             case .moveRefRange:
-                if a <= b {
-                    for offset in 0..<c {
-                        let value = refs[b + offset]
-                        retain(value)
-                        heap.release(refs[a + offset])
-                        refs[a + offset] = value
-                    }
-                } else {
-                    for offset in (0..<c).reversed() {
-                        let value = refs[b + offset]
-                        retain(value)
-                        heap.release(refs[a + offset])
-                        refs[a + offset] = value
-                    }
-                }
+                moveReferenceRange(refs, to: a, from: b, count: c)
             case .takeRefRange:
-                if a <= b {
-                    for offset in 0..<c where a + offset != b + offset {
-                        let value = refs[b + offset]
-                        refs[b + offset] = nil
-                        heap.release(refs[a + offset])
-                        refs[a + offset] = value
-                    }
-                } else {
-                    for offset in (0..<c).reversed() {
-                        let value = refs[b + offset]
-                        refs[b + offset] = nil
-                        heap.release(refs[a + offset])
-                        refs[a + offset] = value
-                    }
-                }
+                takeReferenceRange(refs, to: a, from: b, count: c)
             case .clearRef:
                 heap.release(refs[a])
                 refs[a] = nil
             case .clearRefRange:
-                for index in a..<(a + b) {
-                    heap.release(refs[index])
-                    refs[index] = nil
-                }
+                clearReferenceRange(refs, from: a, count: b)
 
             case .addInt:
                 let (value, overflow) = raw[b].addingReportingOverflow(raw[c])
-                if overflow { return trapped(.arithmeticOverflow, function: function, offset: pc - codeBase - 1) }
+                if overflow { return trapped(.arithmeticOverflow, offset: pc - codeBase - 1) }
                 raw[a] = value
             case .subInt:
                 let (value, overflow) = raw[b].subtractingReportingOverflow(raw[c])
-                if overflow { return trapped(.arithmeticOverflow, function: function, offset: pc - codeBase - 1) }
+                if overflow { return trapped(.arithmeticOverflow, offset: pc - codeBase - 1) }
                 raw[a] = value
             case .mulInt:
                 let (value, overflow) = raw[b].multipliedReportingOverflow(by: raw[c])
-                if overflow { return trapped(.arithmeticOverflow, function: function, offset: pc - codeBase - 1) }
+                if overflow { return trapped(.arithmeticOverflow, offset: pc - codeBase - 1) }
                 raw[a] = value
             case .divInt:
-                if raw[c] == 0 { return trapped(.divisionByZero, function: function, offset: pc - codeBase - 1) }
+                if raw[c] == 0 { return trapped(.divisionByZero, offset: pc - codeBase - 1) }
                 let (value, overflow) = raw[b].dividedReportingOverflow(by: raw[c])
-                if overflow { return trapped(.arithmeticOverflow, function: function, offset: pc - codeBase - 1) }
+                if overflow { return trapped(.arithmeticOverflow, offset: pc - codeBase - 1) }
                 raw[a] = value
             case .remInt:
-                if raw[c] == 0 { return trapped(.divisionByZero, function: function, offset: pc - codeBase - 1) }
+                if raw[c] == 0 { return trapped(.divisionByZero, offset: pc - codeBase - 1) }
                 let (value, overflow) = raw[b].remainderReportingOverflow(dividingBy: raw[c])
-                if overflow { return trapped(.arithmeticOverflow, function: function, offset: pc - codeBase - 1) }
+                if overflow { return trapped(.arithmeticOverflow, offset: pc - codeBase - 1) }
                 raw[a] = value
             case .negInt:
                 let (value, overflow) = 0.subtractingReportingOverflow(raw[b])
-                if overflow { return trapped(.arithmeticOverflow, function: function, offset: pc - codeBase - 1) }
+                if overflow { return trapped(.arithmeticOverflow, offset: pc - codeBase - 1) }
                 raw[a] = value
             case .addIntImmediate:
                 let (value, overflow) = raw[b].addingReportingOverflow(Int(Int16(bitPattern: instruction.c)))
-                if overflow { return trapped(.arithmeticOverflow, function: function, offset: pc - codeBase - 1) }
+                if overflow { return trapped(.arithmeticOverflow, offset: pc - codeBase - 1) }
                 raw[a] = value
             case .eqInt:
                 raw[a] = raw[b] == raw[c] ? 1 : 0
@@ -1134,14 +1132,14 @@ public final class Machine {
             case .maxInt:
                 raw[a] = max(raw[b], raw[c])
             case .absInt:
-                if raw[b] == .min { return trapped(.arithmeticOverflow, function: function, offset: pc - codeBase - 1) }
+                if raw[b] == .min { return trapped(.arithmeticOverflow, offset: pc - codeBase - 1) }
                 raw[a] = abs(raw[b])
 
             case .intToDouble:
                 raw[a] = bits(Double(raw[b]))
             case .doubleToInt:
                 guard let value = Int(exactly: double(raw[b]).rounded(.towardZero)) else {
-                    return trapped(.invalidNumericConversion, function: function, offset: pc - codeBase - 1)
+                    return trapped(.invalidNumericConversion, offset: pc - codeBase - 1)
                 }
                 raw[a] = value
             case .notBool:
@@ -1153,7 +1151,7 @@ public final class Machine {
                     budget &-= 1
                     if budget <= 0 {
                         pc += distance
-                        return pauseOrTrap(stepsSpent: initialBudget &- budget, offset: pc - codeBase, function: function, stepQuantum: stepQuantum)
+                        return pauseOrTrap(stepsSpent: initialBudget &- budget, offset: pc - codeBase, stepQuantum: stepQuantum)
                     }
                 }
                 pc += distance
@@ -1168,7 +1166,7 @@ public final class Machine {
                     budget &-= 1
                     if budget <= 0 {
                         pc += Int(Int16(bitPattern: instruction.c))
-                        return pauseOrTrap(stepsSpent: initialBudget &- budget, offset: pc - codeBase, function: function, stepQuantum: stepQuantum)
+                        return pauseOrTrap(stepsSpent: initialBudget &- budget, offset: pc - codeBase, stepQuantum: stepQuantum)
                     }
                     pc += Int(Int16(bitPattern: instruction.c))
                 }
@@ -1177,23 +1175,35 @@ public final class Machine {
                 budget &-= 1
                 if budget < 0 {
                     pc -= 1
-                    return pauseOrTrap(stepsSpent: initialBudget, offset: pc - codeBase, function: function, stepQuantum: stepQuantum)
+                    return pauseOrTrap(stepsSpent: initialBudget, offset: pc - codeBase, stepQuantum: stepQuantum)
                 }
-                if let reason = enterCall(a, b, c) {
-                    return trapped(reason, function: function, offset: pc - codeBase - 1)
+                let rawBase = frames[depth].rawBase + b
+                let refBase = frames[depth].refBase + c
+                if let reason = pushFrame(callee: a, rawBase: rawBase, refBase: refBase, returnOffset: Int32(pc - codeBase)) {
+                    return trapped(reason, offset: pc - codeBase - 1)
                 }
+                codeBase = UnsafePointer(functions[a].code)
+                pc = codeBase
+                raw = rawStack + rawBase
+                refs = refStack + refBase
             case .callClosure:
                 budget &-= 1
                 if budget < 0 {
                     pc -= 1
-                    return pauseOrTrap(stepsSpent: initialBudget, offset: pc - codeBase, function: function, stepQuantum: stepQuantum)
+                    return pauseOrTrap(stepsSpent: initialBudget, offset: pc - codeBase, stepQuantum: stepQuantum)
                 }
                 let closure = storagePointer(refs[a])
                 let callee = Int(closure.pointee.function)
-                if let reason = enterCall(callee, b, c) {
-                    return trapped(reason, function: function, offset: pc - codeBase - 1)
+                let rawBase = frames[depth].rawBase + b
+                let refBase = frames[depth].refBase + c
+                if let reason = pushFrame(callee: callee, rawBase: rawBase, refBase: refBase, returnOffset: Int32(pc - codeBase)) {
+                    return trapped(reason, offset: pc - codeBase - 1)
                 }
                 let target = functions[callee]
+                codeBase = UnsafePointer(target.code)
+                pc = codeBase
+                raw = rawStack + rawBase
+                refs = refStack + refBase
                 let rawCaptures = Int(closure.pointee.rawCount)
                 let refCaptures = Int(closure.pointee.refCount)
                 for index in 0..<rawCaptures {
@@ -1212,7 +1222,7 @@ public final class Machine {
                     refs[slot] = value
                 }
             case .ret:
-                let refSlots = functions[function].refSlots
+                let refSlots = functions[Int(frames[depth].function)].refSlots
                 if a < refSlots {
                     for index in a..<refSlots {
                         heap.release(refs[index])
@@ -1226,56 +1236,44 @@ public final class Machine {
                     return .completed
                 }
                 depth -= 1
-                frame = frames[depth]
-                function = Int(frame.function)
-                codeBase = UnsafePointer(functions[function].code)
+                let frame = frames[depth]
+                codeBase = UnsafePointer(functions[Int(frame.function)].code)
                 pc = codeBase + Int(frame.returnOffset)
                 raw = rawStack + frame.rawBase
                 refs = refStack + frame.refBase
             case .trap:
-                return trapped(TrapReason(rawValue: instruction.a) ?? .nilUnwrap, function: function, offset: pc - codeBase - 1)
+                return trapped(TrapReason(rawValue: instruction.a) ?? .nilUnwrap, offset: pc - codeBase - 1)
 
             case .makeClosure:
-                let layout = program.captureLayouts[c]
-                let closure = heap.makeStorage(function: Int32(b), rawCount: layout.rawSources.count, refCount: layout.refSources.count)
-                let storage = storagePointer(closure)
-                for (index, source) in layout.rawSources.enumerated() {
-                    storage.pointee.raw[index] = raw[Int(source)]
+                if !makeClosure(into: refs + a, function: b, layout: c, raw: raw, refs: refs) {
+                    return trapped(.memoryLimitExceeded, offset: pc - codeBase - 1)
                 }
-                for (index, source) in layout.refSources.enumerated() {
-                    let value = refs[Int(source)]
-                    retain(value)
-                    storage.pointee.refs[index] = value
-                }
-                heap.release(refs[a])
-                refs[a] = closure
-                if heap.isOverLimit { return trapped(.memoryLimitExceeded, function: function, offset: pc - codeBase - 1) }
             case .makeView:
                 let isValid = makeView(layoutIndex: Int(pc.pointee.a), target: refs + a, raw: raw + b, refs: refs + c)
                 pc += 1
-                if !isValid { return trapped(.invalidViewArgument, function: function, offset: pc - codeBase - 2) }
-                if heap.isOverLimit { return trapped(.memoryLimitExceeded, function: function, offset: pc - codeBase - 1) }
+                if !isValid { return trapped(.invalidViewArgument, offset: pc - codeBase - 2) }
+                if heap.isOverLimit { return trapped(.memoryLimitExceeded, offset: pc - codeBase - 1) }
             case .newBox:
                 let box = heap.makeStorage(function: -1, rawCount: b, refCount: c)
                 heap.release(refs[a])
                 refs[a] = box
-                if heap.isOverLimit { return trapped(.memoryLimitExceeded, function: function, offset: pc - codeBase - 1) }
+                if heap.isOverLimit { return trapped(.memoryLimitExceeded, offset: pc - codeBase - 1) }
             case .boxLoadRaw:
                 let storage = storagePointer(refs[b])
                 if storage.pointee.modifiedSlots & rawSlotAccessBit(c) != 0 {
-                    return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
+                    return trapped(.overlappingAccess, offset: pc - codeBase - 1)
                 }
                 raw[a] = storage.pointee.raw[c]
             case .boxStoreRaw:
                 let storage = storagePointer(refs[a])
                 if storage.pointee.modifiedSlots & rawSlotAccessBit(c) != 0 {
-                    return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
+                    return trapped(.overlappingAccess, offset: pc - codeBase - 1)
                 }
                 storage.pointee.raw[c] = raw[b]
             case .boxLoadRef:
                 let storage = storagePointer(refs[b])
                 if storage.pointee.modifiedSlots & refSlotAccessBit(c) != 0 {
-                    return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
+                    return trapped(.overlappingAccess, offset: pc - codeBase - 1)
                 }
                 let value = storage.pointee.refs[c]
                 retain(value)
@@ -1284,7 +1282,7 @@ public final class Machine {
             case .boxTakeRef:
                 let storage = storagePointer(refs[b])
                 if storage.pointee.modifiedSlots & refSlotAccessBit(c) != 0 {
-                    return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
+                    return trapped(.overlappingAccess, offset: pc - codeBase - 1)
                 }
                 let value = storage.pointee.refs[c]
                 storage.pointee.refs[c] = nil
@@ -1293,7 +1291,7 @@ public final class Machine {
             case .boxStoreRef:
                 let storage = storagePointer(refs[a])
                 if storage.pointee.modifiedSlots & refSlotAccessBit(c) != 0 {
-                    return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
+                    return trapped(.overlappingAccess, offset: pc - codeBase - 1)
                 }
                 let value = refs[b]
                 retain(value)
@@ -1303,7 +1301,7 @@ public final class Machine {
                 let storage = storagePointer(refs[a])
                 let slots = UInt32(instruction.b) | UInt32(instruction.c) << 16
                 if storage.pointee.modifiedSlots & slots != 0 {
-                    return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
+                    return trapped(.overlappingAccess, offset: pc - codeBase - 1)
                 }
                 storage.pointee.modifiedSlots |= slots
             case .boxEndAccess:
@@ -1316,7 +1314,7 @@ public final class Machine {
             case .globalLoadRef:
                 let value = globalRefs[Int(instruction.wide)]
                 guard value != nil else {
-                    return trapped(.uninitializedGlobal, function: function, offset: pc - codeBase - 1)
+                    return trapped(.uninitializedGlobal, offset: pc - codeBase - 1)
                 }
                 retain(value)
                 heap.release(refs[a])
@@ -1328,11 +1326,11 @@ public final class Machine {
                 refs[a] = value
             case .viewEnter:
                 if !enterView(site: Int(instruction.wide)) {
-                    return trapped(.viewTreeTooLarge, function: function, offset: pc - codeBase - 1)
+                    return trapped(.viewTreeTooLarge, offset: pc - codeBase - 1)
                 }
             case .viewEnterKey:
                 if !enterElement(isText: b != 0, register: a, raw: raw, refs: refs) {
-                    return trapped(.viewTreeTooLarge, function: function, offset: pc - codeBase - 1)
+                    return trapped(.viewTreeTooLarge, offset: pc - codeBase - 1)
                 }
             case .viewExit:
                 exitView()
@@ -1344,7 +1342,7 @@ public final class Machine {
                 globalInitialized[Int(instruction.wide)] = true
             case .globalRequireInitialized:
                 if !globalInitialized[Int(instruction.wide)] {
-                    return trapped(.uninitializedGlobal, function: function, offset: pc - codeBase - 1)
+                    return trapped(.uninitializedGlobal, offset: pc - codeBase - 1)
                 }
             case .globalStoreRef:
                 let value = refs[a]
@@ -1361,12 +1359,12 @@ public final class Machine {
                 refs[a] = value
             case .globalCheckAccess:
                 if globalAccess[Int(instruction.wide)] {
-                    return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
+                    return trapped(.overlappingAccess, offset: pc - codeBase - 1)
                 }
             case .globalBeginAccess:
                 let index = Int(instruction.wide)
                 if globalAccess[index] {
-                    return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
+                    return trapped(.overlappingAccess, offset: pc - codeBase - 1)
                 }
                 globalAccess[index] = true
             case .globalEndAccess:
@@ -1386,7 +1384,7 @@ public final class Machine {
                 let count = array.pointee.count
                 if count == array.pointee.capacity {
                     heap.reserve(array, capacity: max(count * 2, 4))
-                    if heap.isOverLimit { return trapped(.memoryLimitExceeded, function: function, offset: pc - codeBase - 1) }
+                    if heap.isOverLimit { return trapped(.memoryLimitExceeded, offset: pc - codeBase - 1) }
                 }
                 let rawStride = Int(array.pointee.rawStride)
                 let refStride = Int(array.pointee.refStride)
@@ -1404,14 +1402,14 @@ public final class Machine {
                 let array = arrayPointer(refs[b])
                 let index = raw[c]
                 guard index >= 0, index < array.pointee.count else {
-                    return trapped(.indexOutOfRange, function: function, offset: pc - codeBase - 1)
+                    return trapped(.indexOutOfRange, offset: pc - codeBase - 1)
                 }
                 raw[a] = array.pointee.raw.unsafelyUnwrapped[index]
             case .arrayGetRef:
                 let array = arrayPointer(refs[b])
                 let index = raw[c]
                 guard index >= 0, index < array.pointee.count else {
-                    return trapped(.indexOutOfRange, function: function, offset: pc - codeBase - 1)
+                    return trapped(.indexOutOfRange, offset: pc - codeBase - 1)
                 }
                 let value = array.pointee.refs.unsafelyUnwrapped[index]
                 retain(value)
@@ -1420,7 +1418,7 @@ public final class Machine {
             case .arraySetRaw:
                 let index = raw[b]
                 guard index >= 0, index < arrayPointer(refs[a]).pointee.count else {
-                    return trapped(.indexOutOfRange, function: function, offset: pc - codeBase - 1)
+                    return trapped(.indexOutOfRange, offset: pc - codeBase - 1)
                 }
                 if ensureUnique(refs + a, additional: 0) {
                     budget = takeSliceCharge(from: budget)
@@ -1429,7 +1427,7 @@ public final class Machine {
             case .arraySetRef:
                 let index = raw[b]
                 guard index >= 0, index < arrayPointer(refs[a]).pointee.count else {
-                    return trapped(.indexOutOfRange, function: function, offset: pc - codeBase - 1)
+                    return trapped(.indexOutOfRange, offset: pc - codeBase - 1)
                 }
                 if ensureUnique(refs + a, additional: 0) {
                     budget = takeSliceCharge(from: budget)
@@ -1445,7 +1443,7 @@ public final class Machine {
                 let isTake = instruction.op == .arrayTake
                 let index = raw[c]
                 guard index >= 0, index < arrayPointer(refs[b]).pointee.count else {
-                    return trapped(.indexOutOfRange, function: function, offset: pc - codeBase - 2)
+                    return trapped(.indexOutOfRange, offset: pc - codeBase - 2)
                 }
                 if isTake {
                     if ensureUnique(refs + b, additional: 0) {
@@ -1477,7 +1475,7 @@ public final class Machine {
                 pc += 1
                 let index = raw[b]
                 guard index >= 0, index < arrayPointer(refs[a]).pointee.count else {
-                    return trapped(.indexOutOfRange, function: function, offset: pc - codeBase - 2)
+                    return trapped(.indexOutOfRange, offset: pc - codeBase - 2)
                 }
                 if ensureUnique(refs + a, additional: 0) {
                     budget = takeSliceCharge(from: budget)
@@ -1500,21 +1498,21 @@ public final class Machine {
                 }
             case .arrayInsert:
                 if let trap = insertIntoArray(refs + a, raw: raw + b, refs: refs + c) {
-                    return trapped(trap, function: function, offset: pc - codeBase - 1)
+                    return trapped(trap, offset: pc - codeBase - 1)
                 }
-                if network.sliceCharge != 0 {
+                if sliceCharge != 0 {
                     budget = takeSliceCharge(from: budget)
                 }
             case .arrayRemoveAt:
                 if let trap = removeFromArray(refs + a, raw: raw + b, refs: refs + c) {
-                    return trapped(trap, function: function, offset: pc - codeBase - 1)
+                    return trapped(trap, offset: pc - codeBase - 1)
                 }
-                if network.sliceCharge != 0 {
+                if sliceCharge != 0 {
                     budget = takeSliceCharge(from: budget)
                 }
             case .arrayRemoveLast:
                 if arrayPointer(refs[a]).pointee.count == 0 {
-                    return trapped(.emptyCollection, function: function, offset: pc - codeBase - 1)
+                    return trapped(.emptyCollection, offset: pc - codeBase - 1)
                 }
                 if ensureUnique(refs + a, additional: 0) {
                     budget = takeSliceCharge(from: budget)
@@ -1556,64 +1554,41 @@ public final class Machine {
                 }
                 raw[a] = found
             case .arrayContainsString:
-                let array = arrayPointer(refs[b])
-                var found = 0
-                if let elements = array.pointee.refs {
-                    let needle = stringValue(refs[c])
-                    for index in 0..<array.pointee.count where stringValue(elements[index]) == needle {
-                        found = 1
-                        break
-                    }
-                }
-                raw[a] = found
+                raw[a] = arrayContainsString(refs[b], refs[c])
             case .extended:
                 break
 
             case .concat:
-                var joined = ""
-                for index in b..<(b + c) {
-                    joined += stringValue(refs[index])
+                if !concatenate(into: refs + a, refs + b, count: c) {
+                    return trapped(.memoryLimitExceeded, offset: pc - codeBase - 1)
                 }
-                let value = heap.makeString(joined)
-                heap.release(refs[a])
-                refs[a] = value
-                if heap.isOverLimit { return trapped(.memoryLimitExceeded, function: function, offset: pc - codeBase - 1) }
             case .stringEqual:
-                raw[a] = stringValue(refs[b]) == stringValue(refs[c]) ? 1 : 0
+                raw[a] = stringsEqual(refs[b], refs[c])
             case .stringLess:
-                raw[a] = stringValue(refs[b]) < stringValue(refs[c]) ? 1 : 0
+                raw[a] = stringIsLess(refs[b], refs[c])
             case .stringCount:
-                raw[a] = stringValue(refs[b]).count
+                raw[a] = characterCount(of: refs[b])
             case .stringIsEmpty:
-                raw[a] = stringValue(refs[b]).isEmpty ? 1 : 0
+                raw[a] = stringIsEmpty(refs[b])
             case .stringUppercased:
-                let value = heap.makeString(stringValue(refs[b]).uppercased())
-                heap.release(refs[a])
-                refs[a] = value
+                storeUppercased(refs[b], into: refs + a)
             case .stringLowercased:
-                let value = heap.makeString(stringValue(refs[b]).lowercased())
-                heap.release(refs[a])
-                refs[a] = value
+                storeLowercased(refs[b], into: refs + a)
             case .stringHasPrefix:
-                raw[a] = stringValue(refs[b]).hasPrefix(stringValue(refs[c])) ? 1 : 0
+                raw[a] = string(refs[b], hasPrefix: refs[c])
             case .stringHasSuffix:
-                raw[a] = stringValue(refs[b]).hasSuffix(stringValue(refs[c])) ? 1 : 0
+                raw[a] = string(refs[b], hasSuffix: refs[c])
             case .describe:
                 let extended = pc.pointee
                 pc += 1
-                let descriptor = program.descriptors[Int(extended.a)]
-                var text = ""
-                appendDescription(of: descriptor, raw: raw + b, refs: refs + c, debug: false, to: &text)
-                let value = heap.makeString(text)
-                heap.release(refs[a])
-                refs[a] = value
+                describe(Int(extended.a), into: refs + a, raw: raw + b, refs: refs + c)
             case .binding:
                 let extended = pc.pointee
                 pc += 1
-                if let reason = performBinding(instruction, extended, raw: raw, refs: refs, position: positionFor(function: function, offset: pc - codeBase - 2)) {
-                    return trapped(reason, function: function, offset: pc - codeBase - 2)
+                if let reason = performBinding(instruction, extended, raw: raw, refs: refs, offset: pc - codeBase - 2) {
+                    return trapped(reason, offset: pc - codeBase - 2)
                 }
-                if network.sliceCharge != 0 {
+                if sliceCharge != 0 {
                     budget = takeSliceCharge(from: budget)
                 }
             case .uuid:
@@ -1624,34 +1599,34 @@ public final class Machine {
                 let extended = pc.pointee
                 pc += 1
                 if let reason = performLibrary(instruction, extended, raw: raw, refs: refs) {
-                    return trapped(reason, function: function, offset: pc - codeBase - 2)
+                    return trapped(reason, offset: pc - codeBase - 2)
                 }
-                if network.sliceCharge != 0 {
+                if sliceCharge != 0 {
                     budget = takeSliceCharge(from: budget)
                 }
             case .noteWrite:
                 if b != 0 {
                     noteOpenObservableAccess(refs[a])
                 }
-                if writeTracking.isArmed, let reason = noteArmedWrite(refs[a]) {
-                    return trapped(reason, function: function, offset: pc - codeBase - 1)
+                if writeNotesAreArmed, let reason = noteArmedWrite(refs[a]) {
+                    return trapped(reason, offset: pc - codeBase - 1)
                 }
             case .boxLoadRawNotingWrite:
-                if writeTracking.isArmed, let reason = noteArmedWrite(refs[b]) {
-                    return trapped(reason, function: function, offset: pc - codeBase - 1)
+                if writeNotesAreArmed, let reason = noteArmedWrite(refs[b]) {
+                    return trapped(reason, offset: pc - codeBase - 1)
                 }
                 let storage = storagePointer(refs[b])
                 if storage.pointee.modifiedSlots & rawSlotAccessBit(c) != 0 {
-                    return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
+                    return trapped(.overlappingAccess, offset: pc - codeBase - 1)
                 }
                 raw[a] = storage.pointee.raw[c]
             case .boxTakeRefNotingWrite:
-                if writeTracking.isArmed, let reason = noteArmedWrite(refs[b]) {
-                    return trapped(reason, function: function, offset: pc - codeBase - 1)
+                if writeNotesAreArmed, let reason = noteArmedWrite(refs[b]) {
+                    return trapped(reason, offset: pc - codeBase - 1)
                 }
                 let storage = storagePointer(refs[b])
                 if storage.pointee.modifiedSlots & refSlotAccessBit(c) != 0 {
-                    return trapped(.overlappingAccess, function: function, offset: pc - codeBase - 1)
+                    return trapped(.overlappingAccess, offset: pc - codeBase - 1)
                 }
                 let value = storage.pointee.refs[c]
                 storage.pointee.refs[c] = nil
@@ -1660,16 +1635,21 @@ public final class Machine {
             case .suspend:
                 stepsUsed += initialBudget &- budget
                 savedOffset = pc - codeBase
-                return suspend(nanoseconds: raw[b], resultRegister: frame.rawBase + a)
+                return suspend(nanoseconds: raw[b], resultRegister: frames[depth].rawBase + a)
             case .emit:
-                let line = stringValue(refs[a])
-                output += line
-                output += "\n"
-                outputBytes += line.utf8.count + 1
-                heap.chargedBytes = (rawCapacity + refCapacity) * MemoryLayout<Int>.size + outputBytes
-                if heap.isOverLimit { return trapped(.memoryLimitExceeded, function: function, offset: pc - codeBase - 1) }
+                if !emitLine(refs[a]) { return trapped(.memoryLimitExceeded, offset: pc - codeBase - 1) }
             }
         }
+    }
+
+    @inline(never)
+    private func emitLine(_ reference: Ref) -> Bool {
+        let line = stringValue(reference)
+        output += line
+        output += "\n"
+        outputBytes += line.utf8.count + 1
+        heap.chargedBytes = (rawCapacity + refCapacity) * MemoryLayout<Int>.size + outputBytes
+        return !heap.isOverLimit
     }
 
     @inline(never)
@@ -1769,10 +1749,10 @@ public final class Machine {
         rawStack[register] = value
     }
 
-    private func pauseOrTrap(stepsSpent: Int, offset: Int, function: Int, stepQuantum: Int) -> MachineStatus {
+    private func pauseOrTrap(stepsSpent: Int, offset: Int, stepQuantum: Int) -> MachineStatus {
         stepsUsed += stepsSpent
         if stepsUsed >= limits.maximumSteps {
-            return trapped(.stepLimitExceeded, function: function, offset: offset)
+            return trapped(.stepLimitExceeded, offset: offset)
         }
         savedOffset = offset
         return .paused
