@@ -3110,10 +3110,6 @@ func buildLeaf<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S
     case 614: return view614(node, tokens, sink)
     case 616: return view616(node, tokens, sink)
     case 619: return view619(node, tokens, sink)
-    case 672: return sink.takeErased(view672(node, tokens))
-    case 850: return sink.takeErased(view850(node, tokens))
-    case 864: return sink.takeErased(view864(node, tokens))
-    case 896: return sink.takeErased(view896(node, tokens))
     case 1009: return view1009(node, tokens, sink)
     case 1010: return view1010(node, tokens, sink)
     default: return specialBuild(node, tokens, sink)
@@ -3549,6 +3545,10 @@ func chainStep(_ node: ViewNode, _ tokens: RenderContext) -> ChainStep {
     case 1006: return .chain
     case 1007: return .chain
     case 1008: return .chain
+    case 672: return .erased
+    case 850: return .erased
+    case 864: return .erased
+    case 896: return .erased
     default: return .leaf
     }
 }

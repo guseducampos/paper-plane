@@ -4,6 +4,7 @@ import Engine
 import EngineVM
 import SwiftUI
 import Testing
+import TestBootstrap
 import ViewSnapshot
 
 private func program(_ body: String) -> String {
@@ -78,7 +79,7 @@ func typedChainsPastTheBudgetAreErased() throws {
     _ = renderView(known, context(.typed))
     let saved = TypedChainBudget.limit
     defer { TypedChainBudget.limit = saved }
-    TypedChainBudget.limit = TypedChainBudget.count
+    TypedChainBudget.limit = TypedChainBudget.spent
     let fresh = try rootNode("Text(\"a\").blur(radius: 1).opacity(0.25).padding(3)")
     #expect(storedType(of: renderView(fresh, context(.typed))) == "ModifiedContent<AnyView, _PaddingLayout>")
     #expect(storedType(of: renderView(known, context(.typed))) == "ModifiedContent<ModifiedContent<Text, _PaddingLayout>, _OpacityEffect>")
@@ -133,11 +134,11 @@ func controlsWithAndWithoutADecorator() throws {
 }
 
 @MainActor
-@Test("Debug builds admit every typed chain unless DUI_TYPED_CHAIN_LIMIT says otherwise, so the suite draws every program typed")
-func debugBuildsLiftTheChainBudget() {
-    guard ProcessInfo.processInfo.environment["DUI_TYPED_CHAIN_LIMIT"] == nil else { return }
-    #expect(TypedChainBudget.limit == .max)
-    #expect(typedChainLimitInReleaseBuilds == 2048)
+@Test("The test process lifts the typed chain budget before any test draws, while hosts keep the cap")
+func testProcessesLiftTheChainBudget() {
+    #expect(ProcessInfo.processInfo.environment["DUI_TYPED_CHAIN_LIMIT"] == String(testTypedChainLimit()))
+    #expect(TypedChainBudget.limit == testTypedChainLimit())
+    #expect(typedChainBudgetUnits == 10_500)
 }
 
 @MainActor
@@ -195,20 +196,32 @@ func longestChainStackDepth() throws {
 
 private let maximumDebugStackPerNestedViewArgument: UInt = 1_000
 private let maximumDebugStackPerModifier: UInt = 2_500
+private let maximumDebugStackPerWrappedViewArgument: UInt = 2_000
 
 private func nestedOverlays(_ depth: Int) -> String {
     (0..<depth).reduce("Text(\"x\")") { inner, _ in "Text(\"x\").overlay(\(inner))" }
 }
 
+private func wrappedOverlays(_ depth: Int) -> String {
+    (0..<depth).reduce("Text(\"x\")") { inner, _ in "Text(\"x\").overlay(\(inner)).padding(1)" }
+}
+
+private func nestedSectionHeaders(_ depth: Int) -> String {
+    "List { " + (0..<depth).reduce("Text(\"x\")") { inner, _ in "Section(header: \(inner)) { Text(\"r\") }" } + " }"
+}
+
 @MainActor
-@Test("Nested view arguments stay within an absolute stack budget per level in both shapes")
-func nestedViewArgumentStackDepth() throws {
-    let levels = 93
-    let node = try rootNode(nestedOverlays(levels))
+@Test("Nested view arguments stay within an absolute stack budget per level in both shapes", arguments: [
+    ("nested overlays", nestedOverlays(93), 93, maximumDebugStackPerNestedViewArgument),
+    ("overlays wrapped by a padding", wrappedOverlays(63), 63, maximumDebugStackPerWrappedViewArgument),
+    ("section headers in a list", nestedSectionHeaders(92), 92, maximumDebugStackPerNestedViewArgument),
+])
+func nestedViewArgumentStackDepth(name: String, body: String, levels: Int, perLevel: UInt) throws {
+    let node = try rootNode(body)
     for shape in [BridgeShape.typed, .erased] {
         let depth = stackDepth(building: node, shape)
-        print("stack depth for \(levels) nested overlays, \(shape): \(depth) bytes, \(depth / UInt(levels)) per level")
-        #expect(depth > 0 && depth < UInt(levels) * maximumDebugStackPerNestedViewArgument, "\(shape) \(depth) bytes")
+        print("stack depth for \(levels) \(name), \(shape): \(depth) bytes, \(depth / UInt(levels)) per level")
+        #expect(depth > 0 && depth < UInt(levels) * perLevel, "\(name), \(shape): \(depth) bytes")
     }
 }
 

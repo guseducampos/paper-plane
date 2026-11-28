@@ -11,7 +11,9 @@ Round 46 drew each slot as one typed SwiftUI value, with children of generated c
 - The six fixed UI benchmarks moved within noise except `ui-dashboard`; their controls carry the harness's `GeometryReader` frame reporters, which cost both sides the same and hide part of the gain. A press benchmark that drives controls without decorating them would measure what a real host sees.
 - `ModifierSink.take` copies the chain's `RenderContext` out of its `ChainTokens` box on every modifier, retaining about 15 closures; passing a borrowed context would remove that.
 - Modifiers with a view-valued argument, `overlay(_:)`, `background(_:)`, `mask(_:)` and the like, stay erased so nested view arguments keep a small stack; typing them would need the argument built before the chain descends.
-- The chain budget is unlimited in debug builds so the suite draws every program typed; the release limit is exercised only by `typedChainsPastTheBudgetAreErased`, which lowers it.
+- The chain budget's cost per chain, 7 units plus one per modifier level, is a linear fit to two `dui chains` runs; chain shapes outside them may cost a little more or less per unit.
+- Two full typed runs with `DUI_TYPED_CHAIN_REPORT` set each failed one fast-timer leak check in `ProgramViewLifetimeTests` (309 objects alive at `finish()`, a different test each time), while the same tests passed five times alone, the conformance target alone passed, and full runs without the variable passed in both shapes; `3d0e4ad` passed its one full run. The cause, a batch still in flight when the session closes under load, is not found.
+- The undecorated live test, `undecoratedControlsTakeRealEvents`, finds a `TextField` by its `NSTextField` and a `Toggle` and a `Button` by SwiftUI's `_FocusRingView` subviews, because SwiftUI builds no accessibility children in a process no assistive client has asked: the hosting view reported only its own group. A SwiftUI release that drops those focus ring views would break the lookup, not the bridge.
 - `SlotRootTypeChanges` is a debug-only check; only the interactive conformance programs assert it, because a rendered program draws each slot once.
 
 ## VM speed

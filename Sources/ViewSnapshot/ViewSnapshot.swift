@@ -506,6 +506,24 @@ public final class LiveSnapshot {
         return [String(describing: type(of: target))] + (menu?.items.map(\.title) ?? [])
     }
 
+    public var isEditingText: Bool {
+        window.firstResponder is NSTextView
+    }
+
+    public func textFieldFrames() -> [CGRect] {
+        settle()
+        return descendants(of: host).filter { $0 is NSTextField }.map { host.convert($0.bounds, from: $0) }
+    }
+
+    public func focusRingFrames() -> [CGRect] {
+        settle()
+        return descendants(of: host).filter { String(describing: type(of: $0)).hasSuffix("FocusRingView") }.map { host.convert($0.bounds, from: $0) }
+    }
+
+    private func descendants(of view: NSView) -> [NSView] {
+        view.subviews.flatMap { [$0] + descendants(of: $0) }
+    }
+
     public func click(at point: CGPoint) {
         settle()
         click(at: point, count: 1)

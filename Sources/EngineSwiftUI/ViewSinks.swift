@@ -24,6 +24,7 @@ protocol ViewSink {
 final class ChainTokens {
     let tokens: RenderContext
     private var modifiers: UInt64 = 14_695_981_039_346_656_037
+    private var levels = 0
     private var isTyped: Bool?
 
     init(_ tokens: RenderContext) {
@@ -35,6 +36,7 @@ final class ChainTokens {
 
     @MainActor
     func add(_ node: ViewNode) {
+        levels += 1
         mix(node.api)
         mix(modifierTypeVariant(node))
     }
@@ -46,7 +48,7 @@ final class ChainTokens {
     @MainActor
     func keepsTypes(above leaf: Any.Type) -> Bool {
         if let isTyped { return isTyped }
-        let decided = !tokens.erasesEachNode && TypedChainBudget.admits(TypedChainSignature(leaf: ObjectIdentifier(leaf), modifiers: modifiers))
+        let decided = !tokens.erasesEachNode && TypedChainBudget.admits(TypedChainSignature(leaf: ObjectIdentifier(leaf), modifiers: modifiers), levels: levels)
         isTyped = decided
         return decided
     }
@@ -57,32 +59,28 @@ struct TypedChainSignature: Hashable {
     let modifiers: UInt64
 }
 
-let typedChainLimitInReleaseBuilds = 2048
+let typedChainBudgetUnits = 10_500
+let typedChainBaseCost = 1
 
 private func defaultTypedChainLimit() -> Int {
-    if let written = ProcessInfo.processInfo.environment["DUI_TYPED_CHAIN_LIMIT"].flatMap(Int.init) { return written }
-    #if DEBUG
-    return .max
-    #else
-    return typedChainLimitInReleaseBuilds
-    #endif
+    ProcessInfo.processInfo.environment["DUI_TYPED_CHAIN_LIMIT"].flatMap(Int.init) ?? typedChainBudgetUnits
 }
 
 @MainActor
-enum TypedChainBudget {
-    static var limit = defaultTypedChainLimit()
+public enum TypedChainBudget {
+    public internal(set) static var limit = defaultTypedChainLimit()
     private static var admitted = Set<TypedChainSignature>()
-    private static let reportPath = ProcessInfo.processInfo.environment["DUI_TYPED_CHAIN_REPORT"]
 
-    static var count: Int { admitted.count }
+    public private(set) static var spent = 0
 
-    static func admits(_ signature: TypedChainSignature) -> Bool {
+    public static var count: Int { admitted.count }
+
+    static func admits(_ signature: TypedChainSignature, levels: Int) -> Bool {
         if admitted.contains(signature) { return true }
-        guard admitted.count < limit else { return false }
+        let cost = typedChainBaseCost + levels
+        guard spent + cost <= limit else { return false }
         admitted.insert(signature)
-        if let reportPath {
-            try? "\(admitted.count)\n".write(toFile: reportPath, atomically: true, encoding: .utf8)
-        }
+        spent += cost
         return true
     }
 }
@@ -137,6 +135,7 @@ struct ModifierSink<Next: ViewSink>: ViewSink {
 
 enum ChainStep {
     case chain
+    case erased
     case receiverOnly
     case unavailable
     case leaf
@@ -146,6 +145,7 @@ enum ChainStep {
 func build<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
     switch chainStep(node, tokens) {
     case .chain: return chained(node, tokens, sink)
+    case .erased: return sink.takeErased(erasedModifier(node, tokens) ?? unbridgedModifier(node))
     case .receiverOnly: return build(node.view(0), tokens, sink)
     case .unavailable: return sink.take(EmptyView())
     case .leaf: return buildLeaf(node, tokens, sink)

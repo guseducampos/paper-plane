@@ -37,3 +37,5 @@ The conformance harness compiles this same file into each `swiftc` program, so b
 ## Files
 
 - `ViewSnapshot.swift`: all of the above.
+
+`LiveSnapshot.textFieldFrames()` and `focusRingFrames()` find controls a host drew without a decorator, by their `NSTextField` and SwiftUI's focus ring subviews, because SwiftUI builds no accessibility children in a process no assistive client has asked; `isEditingText` says whether a text field holds focus.

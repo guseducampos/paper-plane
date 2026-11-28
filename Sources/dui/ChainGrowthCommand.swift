@@ -36,12 +36,12 @@ private struct ChainRandom {
     }
 }
 
-private func distinctChains(_ count: Int, seed: UInt64) -> [String] {
+private func distinctChains(_ count: Int, length fixedLength: Int?, seed: UInt64) -> [String] {
     var random = ChainRandom(state: seed)
     var seen = Set<String>()
     var chains: [String] = []
     while chains.count < count {
-        let length = 1 + random.next(8)
+        let length = fixedLength ?? 1 + random.next(8)
         let chain = chainBases[random.next(chainBases.count)] + (0..<length).map { _ in chainModifiers[random.next(chainModifiers.count)] }.joined()
         if seen.insert(chain).inserted {
             chains.append(chain)
@@ -89,9 +89,13 @@ private func chainMedian(_ values: [Double]) -> Double {
 }
 
 @MainActor
-func chainGrowth(count: Int) -> Int32 {
+func chainGrowth(count: Int, length: Int?) -> Int32 {
     perfStartApplication()
-    let nodes = distinctChains(count, seed: 46).compactMap { chain in chainNode(chain).map { (chain, $0) } }
+    let nodes = distinctChains(count, length: length, seed: 46).compactMap { chain in chainNode(chain).map { (chain, $0) } }
+    guard nodes.count > 2 else {
+        printError("dui chains needs more than two programs that compile; \(nodes.count) of \(count) did")
+        return 2
+    }
     let host = ChainHost()
     _ = host.draw(nodes[0].1)
     _ = host.draw(nodes[1].1)
@@ -108,7 +112,7 @@ func chainGrowth(count: Int) -> Int32 {
     let afterSeen = perfOwnUsage().footprint
     let measured = Double(first.count)
     print("shape \(BridgeShape.processDefault == .typed ? "typed" : "erased")")
-    print("chains \(first.count) of \(count) accepted")
+    print("chains \(first.count) of \(count) accepted, typed chain signatures admitted \(TypedChainBudget.count) for \(TypedChainBudget.spent) budget units")
     let growth = (Double(afterFirst) - Double(before)) / 1024
     print(String(format: "footprint growth over first draws: %.1f KB in all, %.2f KB per chain", growth, growth / measured))
     print(String(format: "footprint growth over second draws: %.1f KB", (Double(afterSeen) - Double(afterFirst)) / 1024))

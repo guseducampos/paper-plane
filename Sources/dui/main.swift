@@ -382,6 +382,9 @@ if arguments.count == 4, arguments[1] == "time" {
 if arguments.count == 4, arguments[1] == "perf" {
     exit(MainActor.assumeIsolated { perf(arguments[2], steps: arguments[3], repeats: perfRepeats) })
 }
+if arguments.count == 4, arguments[1] == "chains" {
+    exit(MainActor.assumeIsolated { chainGrowth(count: Int(arguments[2]) ?? 2000, length: Int(arguments[3]).map { max(1, $0) }) })
+}
 if arguments.count == 4, arguments[1] == "show" {
     exit(MainActor.assumeIsolated { show(arguments[2], seconds: arguments[3]) })
 }
@@ -389,7 +392,7 @@ if arguments.count == 4 || (arguments.count == 5 && arguments[4] == "--live"), a
     exit(MainActor.assumeIsolated { render(arguments[2], to: arguments[3], live: arguments.count == 5, size: renderSize) })
 }
 guard arguments.count == 3 else {
-    printError("usage: dui run|check|bench <file.swift> [--allow-host host]... [--location lat,lon], dui check <file.swift> --platform ios|macos, dui render <file.swift> <image.png> [--live] [--size 900x600], dui time <file.swift> <steps.json>, dui perf <file.swift> <steps.json> [--repeat N], dui show <file.swift> <seconds>, dui chains <count>, or dui compare-images <a.png> <b.png> <ignored top rows>")
+    printError("usage: dui run|check|bench <file.swift> [--allow-host host]... [--location lat,lon], dui check <file.swift> --platform ios|macos, dui render <file.swift> <image.png> [--live] [--size 900x600], dui time <file.swift> <steps.json>, dui perf <file.swift> <steps.json> [--repeat N], dui show <file.swift> <seconds>, dui chains <count> [length], or dui compare-images <a.png> <b.png> <ignored top rows>")
     exit(2)
 }
 
@@ -401,7 +404,7 @@ case "check":
 case "bench":
     exit(benchmark(arguments[2]))
 case "chains":
-    exit(MainActor.assumeIsolated { chainGrowth(count: Int(arguments[2]) ?? 2000) })
+    exit(MainActor.assumeIsolated { chainGrowth(count: Int(arguments[2]) ?? 2000, length: nil) })
 default:
     printError("unknown command \(arguments[1])")
     exit(2)

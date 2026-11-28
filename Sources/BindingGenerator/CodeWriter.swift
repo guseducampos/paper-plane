@@ -829,7 +829,7 @@ private func buildFunction(_ callable: [(offset: Int, element: APIEntry)]) -> St
         let special = "sink.takeErased(specialView(node, tokens))"
         output += caseLine("\(index)", "tokens.erasesEachNode ? \(special) : sink.take(text\(index)(node, tokens))", since: entry.availability, otherwise: special)
     }
-    for (index, entry) in callable where entry.result == .view && !isTypedModifier(entry) {
+    for (index, entry) in callable where entry.result == .view && !isViewModifier(entry) {
         output += caseLine("\(index)", buildDispatch(index, entry), since: entry.availability, otherwise: emptyTaken)
     }
     output += "    default: return specialBuild(node, tokens, sink)\n    }\n}\n\n"
@@ -840,6 +840,9 @@ private func chainStepFunction(_ callable: [(offset: Int, element: APIEntry)]) -
     var output = "@MainActor\nfunc chainStep(_ node: ViewNode, _ tokens: RenderContext) -> ChainStep {\n    switch node.api {\n"
     for (index, entry) in typedModifiers(callable) {
         output += caseLine("\(index)", ownedChromeCall(entry, ".chain", receiverOnly: ".receiverOnly"), since: entry.availability, otherwise: ".unavailable")
+    }
+    for (index, entry) in callable where isErasedModifier(entry) {
+        output += caseLine("\(index)", ownedChromeCall(entry, ".erased", receiverOnly: ".receiverOnly"), since: entry.availability, otherwise: ".unavailable")
     }
     output += "    default: return .leaf\n    }\n}\n\n"
     return output
@@ -866,9 +869,6 @@ private func typeVariantFunction(_ callable: [(offset: Int, element: APIEntry)])
 
 private func buildDispatch(_ index: Int, _ entry: APIEntry) -> String {
     let function = "view\(index)"
-    if isErasedModifier(entry) {
-        return ownedChromeCall(entry, "sink.takeErased(\(function)(node, tokens))", receiverOnly: "build(node.view(0), tokens, sink)")
-    }
     if let axis = adaptiveGridAxis(entry) {
         return "sink.takeErased(boundedAdaptiveGrid(node, tokens, along: .\(axis), \(function)(node, tokens)))"
     }

@@ -856,6 +856,18 @@ let erasedShapeRenderedPrograms = ConformanceLayout.renderedPrograms.filter { pr
         .contains { program.relativePath.hasSuffix($0) }
 }
 
+let erasedShapeInteractions = Interaction.all.filter {
+    ["counter.swift", "foreach-rows-keep-their-state.swift", "if-toggled-by-state.swift", "picker-selection-follows-state.swift",
+     "transitions-insert-and-remove-views.swift", "state-in-stacks-of-ten-and-eleven-children.swift"].contains($0.file)
+}
+
+@Test("The erased-shape subsets keep all six programs each, so a renamed file cannot shrink them")
+func erasedShapeSubsetsKeepTheirPrograms() {
+    guard ProcessInfo.processInfo.environment["DUI_ONLY"] == nil else { return }
+    #expect(erasedShapeRenderedPrograms.count == 6)
+    #expect(erasedShapeInteractions.count == 6)
+}
+
 @MainActor
 @Test("A handful of rendered programs also match swiftc in the erased bridge shape", arguments: erasedShapeRenderedPrograms)
 func renderedProgramMatchesSwiftcErased(program: ConformanceProgram) async throws {
@@ -895,6 +907,7 @@ func checkRenderedProgram(_ program: ConformanceProgram, shape: BridgeShape) asy
     let engineImage = try #require(drawn.image)
     #expect(!nativeImage.isEmpty)
     #expect(program.relativePath.hasSuffix("vstack-empty.swift") || showsInk(nativeImage), "the swiftc image is blank")
+    expectTypedChainCountUnderTheTestLimit()
     #expect(engineImage == nativeImage, "images differ: swiftc \(nativeImage.count) bytes, engine \(engineImage.count) bytes, saved in \(savedMismatch(program, native: nativeImage, engine: engineImage))")
 }
 
@@ -1471,10 +1484,7 @@ struct LiveWindowTests {
     }
 
     @MainActor
-    @Test("A handful of interactive programs also match swiftc in the erased bridge shape", arguments: Interaction.all.filter {
-        ["counter.swift", "foreach-rows-keep-their-state.swift", "if-toggled-by-state.swift", "picker-selection-follows-state.swift",
-         "transitions-insert-and-remove-views.swift", "state-in-stacks-of-ten-and-eleven-children.swift"].contains($0.file)
-    })
+    @Test("A handful of interactive programs also match swiftc in the erased bridge shape", arguments: erasedShapeInteractions)
     func interactiveProgramMatchesSwiftcErased(interaction: Interaction) async throws {
         try await checkInteractiveProgram(interaction, shape: .erased)
     }
@@ -1781,6 +1791,7 @@ func checkInteractiveProgram(_ interaction: Interaction, shape: BridgeShape = .p
     }
     #expect(sawMotion, "no sample of the swiftc build caught an animation in progress")
     #expect(live.session.failure == nil, "the engine stopped: \(String(describing: live.session.failure))")
+    expectTypedChainCountUnderTheTestLimit()
     #if DEBUG
     #expect(model.slotRootTypeChanges.isEmpty, "a slot's root type changed between renders: \(model.slotRootTypeChanges)")
     #endif
