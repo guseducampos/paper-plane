@@ -67,7 +67,7 @@ final class ChainTokens {
     @MainActor
     func keepsTypes(above leaf: Any.Type) -> Bool {
         if let isTyped { return isTyped }
-        let decided = !tokens.erasesEachNode && TypedChainBudget.admits(TypedChainSignature(leaf: ObjectIdentifier(leaf), modifiers: modifiers), levels: levels)
+        let decided = !tokens.erasesEachNode && (tokens.typedChainLedger ?? .shared).admits(TypedChainSignature(leaf: ObjectIdentifier(leaf), modifiers: modifiers), levels: levels)
         isTyped = decided
         return decided
     }
@@ -85,28 +85,58 @@ private func defaultTypedChainLimit() -> Int {
     ProcessInfo.processInfo.environment["DUI_TYPED_CHAIN_LIMIT"].flatMap(Int.init) ?? typedChainBudgetUnits
 }
 
+let maximumRecordedChainRefusals = 4096
+
 @MainActor
-public enum TypedChainBudget {
-    public static var limit = defaultTypedChainLimit()
-    private static var admitted = Set<TypedChainSignature>()
-    private static var refused = Set<TypedChainSignature>()
+public final class TypedChainLedger {
+    public static let shared = TypedChainLedger(limit: defaultTypedChainLimit())
 
-    public private(set) static var spent = 0
+    public var limit: Int
+    private var admitted = Set<TypedChainSignature>()
+    private var refused = Set<TypedChainSignature>()
+    private var isClosed = false
+    public private(set) var spent = 0
 
-    public static var count: Int { admitted.count }
+    public init(limit: Int) {
+        self.limit = limit
+    }
 
-    static func admits(_ signature: TypedChainSignature, levels: Int) -> Bool {
+    public var count: Int { admitted.count }
+    public var refusedCount: Int { refused.count }
+
+    func admits(_ signature: TypedChainSignature, levels: Int) -> Bool {
         if admitted.contains(signature) { return true }
-        if refused.contains(signature) { return false }
+        if isClosed || refused.contains(signature) { return false }
         let cost = typedChainBaseCost + levels
         guard spent + cost <= limit else {
-            refused.insert(signature)
+            refuse(signature)
             return false
         }
         admitted.insert(signature)
         spent += cost
         return true
     }
+
+    private func refuse(_ signature: TypedChainSignature) {
+        guard refused.count < maximumRecordedChainRefusals else {
+            isClosed = true
+            return
+        }
+        refused.insert(signature)
+    }
+}
+
+@MainActor
+public enum TypedChainBudget {
+    public static var limit: Int {
+        get { TypedChainLedger.shared.limit }
+        set { TypedChainLedger.shared.limit = newValue }
+    }
+
+    public static var spent: Int { TypedChainLedger.shared.spent }
+    public static var count: Int { TypedChainLedger.shared.count }
+    public static var refusedCount: Int { TypedChainLedger.shared.refusedCount }
+    public static var maximumRegionNodes: Int { maximumTypedRegionNodes }
 }
 
 struct ErasingSink: ViewSink {
@@ -163,6 +193,8 @@ enum ChainStep {
 
 @MainActor @_semantics("optimize.sil.specialize.generic.never")
 func build<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    EagerBuild.depth += 1
+    defer { EagerBuild.depth -= 1 }
     if tokens.typesChildren, typedContentArgument(node) != nil {
         return buildContainer(node, tokens, sink)
     }
@@ -183,8 +215,25 @@ func chained<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) 
 
 @MainActor @inline(never)
 func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    guard tokens.typedRegionLevel == 0 else { return renderViewOutsideRegion(node, tokens) }
+    StackProbe.noteIfRecording()
+    guard tokens.typedRegionLevel == 0, EagerBuild.depth < maximumEagerBuildDepth else { return renderViewOutsideRegion(node, tokens) }
+    EagerBuild.depth += 1
+    defer { EagerBuild.depth -= 1 }
     return erasedModifier(node, tokens) ?? build(node, tokens, ErasingSink())
+}
+
+@MainActor
+func renderSlot<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    let tokens = tokens.outsideTypedRegion
+    if let erased = erasedModifier(node, tokens) { return sink.takeErased(erased) }
+    return build(node, tokens, sink)
+}
+
+let maximumEagerBuildDepth = 64
+let maximumRegionStartDepth = 16
+
+enum EagerBuild {
+    nonisolated(unsafe) static var depth = 0
 }
 
 @MainActor @inline(never)
@@ -250,6 +299,7 @@ enum StackProbe {
 func typedChildTokens(_ node: ViewNode, _ children: [ViewNode], _ tokens: RenderContext) -> RenderContext? {
     guard children.count <= maximumFixedSlots, tokens.typedRegionLevel < maximumTypedRegionDepth else { return nil }
     if tokens.typedRegionLevel == 0 {
+        guard EagerBuild.depth <= maximumRegionStartDepth else { return nil }
         var plan = TypedRegionPlan()
         plan.mix(tokens.decorateControl == nil ? 0 : 1)
         plan.mixNode(node)
@@ -259,7 +309,7 @@ func typedChildTokens(_ node: ViewNode, _ children: [ViewNode], _ tokens: Render
             guard planTypedRegion(child, tokens, level: 1, &plan) else { return nil }
         }
         let signature = TypedChainSignature(leaf: ObjectIdentifier(TypedRegionMarker.self), modifiers: plan.signature)
-        guard TypedChainBudget.admits(signature, levels: plan.cost) else { return nil }
+        guard (tokens.typedChainLedger ?? .shared).admits(signature, levels: plan.cost) else { return nil }
     }
     var inside = tokens
     inside.typedRegionLevel += 1

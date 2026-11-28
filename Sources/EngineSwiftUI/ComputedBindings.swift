@@ -12,6 +12,7 @@ extension RenderContext {
         let perform = perform
         let writeThenPerform = writeThenPerform
         var committing = self
+        committing.commitKey = CommitKey(binding: bound, action: commit, commitsFirst: commitsFirst)
         committing.write = { id, value in
             guard id == bound else { return write(id, value) }
             if let writeThenPerform {
@@ -26,6 +27,12 @@ extension RenderContext {
         }
         return committing
     }
+}
+
+struct CommitKey: Equatable {
+    let binding: Int
+    let action: Int
+    let commitsFirst: Bool
 }
 
 extension ViewArgument {

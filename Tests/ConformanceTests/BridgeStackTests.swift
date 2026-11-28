@@ -58,6 +58,8 @@ private func nested(_ depth: Int, _ wrap: (String) -> String) -> String {
 
 private let widestRegionOfControls = "VStack { " + Array(repeating: "HStack { " + Array(repeating: "Button(\"b\") { }", count: 7).joined(separator: "; ") + " }", count: 2).joined(separator: "; ") + " }"
 
+private let regionOfChainedControls = "VStack { " + Array(repeating: "HStack { " + Array(repeating: "Button(\"b\") { }.buttonStyle(.bordered).padding(1)", count: 2).joined(separator: "; ") + " }", count: 2).joined(separator: "; ") + " }"
+
 private let worstPrograms: [(name: String, body: String)] = [
     ("127 paddings", "Text(\"a\")" + String(repeating: ".padding(1)", count: 127)),
     ("127 bordered button styles", "Button(\"b\") { }" + String(repeating: ".buttonStyle(.bordered)", count: 127)),
@@ -72,6 +74,12 @@ private let worstPrograms: [(name: String, body: String)] = [
     ("45 regions around backgrounds", nested(45) { "VStack { \(filler); Text(\"a\").background(\($0)) }" }),
     ("45 regions around masks", nested(45) { "VStack { \(filler); Text(\"a\").mask(\($0)) }" }),
     ("45 regions around section headers", nested(45) { "VStack { \(filler); Section(header: \($0)) { Text(\"r\") } }" }),
+    ("125 bordered styles around the widest region", widestRegionOfControls + String(repeating: ".buttonStyle(.bordered)", count: 125)),
+    ("120 bordered styles around a region of chained controls", regionOfChainedControls + String(repeating: ".buttonStyle(.bordered)", count: 120)),
+    ("127 full frames", "Text(\"a\")" + String(repeating: ".frame(minWidth: 1, idealWidth: 2, maxWidth: 3, minHeight: 1, idealHeight: 2, maxHeight: 3, alignment: .center)", count: 127)),
+    ("127 shadows", "Text(\"a\")" + String(repeating: ".shadow(color: .red, radius: 1, x: 1, y: 1)", count: 127)),
+    ("127 capsule backgrounds", "Text(\"a\")" + String(repeating: ".background(.red, in: Capsule())", count: 127)),
+    ("40 chained overlays", nested(40) { "Text(\"x\").overlay(\($0)).buttonStyle(.bordered).padding(1)" }),
     ("6 regions under cut chains", nested(6) { "VStack { \(filler); \($0)" + String(repeating: ".padding(1)", count: 17) + " }" }),
 ]
 
@@ -81,9 +89,9 @@ private let levelStructs: String = (0..<60).map { index in
 }.joined(separator: "\n")
 
 #if DEBUG
-private let maximumWholeStack: UInt = 400_000
+private let maximumWholeStack: UInt = 250_000
 #else
-private let maximumWholeStack: UInt = 260_000
+private let maximumWholeStack: UInt = 180_000
 #endif
 
 @MainActor
@@ -109,8 +117,30 @@ func sixtyViewStructsOfRegionsDraw() throws {
         #expect(depth > 0 && depth < maximumWholeStack, "\(shape): \(depth) bytes")
         #expect(snapshotPNG(of: InterpretedView(node: node, bridgeShape: shape)) != nil)
     }
+    let worst = try stackRoot(widestRegionOfControls + String(repeating: ".buttonStyle(.bordered)", count: 125))
+    for shape in [BridgeShape.typed, .erased, .typedChildren] {
+        #expect(snapshotPNG(of: InterpretedView(node: worst, bridgeShape: shape)) != nil)
+    }
     let deep = try stackRoot(nested(45) { "VStack { \(filler); Text(\"a\").overlay(\($0)) }" })
     for shape in [BridgeShape.typed, .erased, .typedChildren] {
         #expect(snapshotPNG(of: InterpretedView(node: deep, bridgeShape: shape)) != nil)
     }
+}
+
+private func slotBodyType(_ view: some View) -> String {
+    guard let erased = (view as Any) as? AnyView,
+          let storage = Mirror(reflecting: erased).children.first(where: { $0.label == "storage" })?.value else { return "not an AnyView" }
+    let name = String(describing: type(of: storage))
+    return name.hasPrefix("AnyViewStorage<") ? String(name.dropFirst("AnyViewStorage<".count).dropLast()) : name
+}
+
+@MainActor
+@Test("A NodeView made with tokens inside a typed region builds its node directly, the same in debug and release")
+func nodeViewsStartOutsideARegion() throws {
+    let text = try stackRoot("Text(\"r\")")
+    var inside = stackContext(.typedChildren)
+    inside.typedRegionLevel = 1
+    #expect(slotBodyType(NodeView(node: text, tokens: inside).body) == "Text")
+    let row = try stackRoot("VStack { ForEach(0..<2, id: \\.self) { index in Text(\"\\(index)\") } }")
+    #expect(slotBodyType(NodeView(node: row, tokens: inside).body).hasPrefix("VStack<"))
 }

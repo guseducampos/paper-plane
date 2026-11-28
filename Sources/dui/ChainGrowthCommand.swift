@@ -140,7 +140,7 @@ func programFootprint(listPath: String) -> Int32 {
         let spentBefore = TypedChainBudget.spent
         _ = host.draw(node)
         drawn += 1
-        if exhaustedAt == nil, TypedChainBudget.spent + 32 > TypedChainBudget.limit, TypedChainBudget.spent >= spentBefore {
+        if exhaustedAt == nil, TypedChainBudget.spent + TypedChainBudget.maximumRegionNodes > TypedChainBudget.limit, TypedChainBudget.spent >= spentBefore {
             exhaustedAt = drawn
         }
     }

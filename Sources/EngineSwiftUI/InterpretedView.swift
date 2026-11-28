@@ -43,6 +43,8 @@ struct RenderContext: Equatable {
     var erasesEachNode = false
     var typesChildren = false
     var typedRegionLevel = 0
+    var typedChainLedger: TypedChainLedger?
+    var commitKey: CommitKey?
     var usesNativeChrome = false
     var ownsNavigationStack = false
     var ownsPresentation = false
@@ -189,7 +191,7 @@ struct RenderContext: Equatable {
 
     static func == (lhs: RenderContext, rhs: RenderContext) -> Bool {
         lhs.owner === rhs.owner && lhs.epoch == rhs.epoch && lhs.design == rhs.design && lhs.showsNavigationBars == rhs.showsNavigationBars
-            && lhs.erasesEachNode == rhs.erasesEachNode && lhs.typesChildren == rhs.typesChildren
+            && lhs.erasesEachNode == rhs.erasesEachNode && lhs.typesChildren == rhs.typesChildren && lhs.commitKey == rhs.commitKey
             && lhs.usesNativeChrome == rhs.usesNativeChrome && lhs.ownsNavigationStack == rhs.ownsNavigationStack
             && lhs.ownsPresentation == rhs.ownsPresentation && lhs.loadedImageID == rhs.loadedImageID
     }
@@ -217,6 +219,7 @@ public struct InterpretedView: View {
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil,
         showsNavigationBars: Bool = true,
         bridgeShape: BridgeShape = .processDefault,
+        typedChainLedger: TypedChainLedger? = nil,
         drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil,
         reportGeometry: (@MainActor (Int, ViewArgument) -> Void)? = nil,
         recordLayoutStop: (@MainActor (TrapReason) -> Void)? = nil
@@ -231,6 +234,7 @@ public struct InterpretedView: View {
             decorateControl: decorateControl,
             showsNavigationBars: showsNavigationBars,
             bridgeShape: bridgeShape,
+            typedChainLedger: typedChainLedger,
             drawShape: drawShape,
             reportGeometry: reportGeometry,
             stopForLayout: recordLayoutStop,
@@ -255,6 +259,7 @@ public struct InterpretedView: View {
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?,
         showsNavigationBars: Bool = true,
         bridgeShape: BridgeShape = .processDefault,
+        typedChainLedger: TypedChainLedger? = nil,
         chrome: ProgramChrome = .contained,
         presentationGate: PresentationGate? = nil,
         openURL: OpenURLAction? = nil,
@@ -286,6 +291,7 @@ public struct InterpretedView: View {
         }
         context.erasesEachNode = bridgeShape == .erased
         context.typesChildren = bridgeShape == .typedChildren
+        context.typedChainLedger = typedChainLedger
         context.usesNativeChrome = chrome.drawsNatively
         context.presentationGate = presentationGate
         context.sandboxOpenURL = openURL
@@ -735,6 +741,7 @@ public struct ProgramView: View {
     private let decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
     private let showsNavigationBars: Bool
     private let bridgeShape: BridgeShape
+    private let typedChainLedger: TypedChainLedger?
     private let failureNotice: FailureNotice
     private let chrome: ProgramChrome
 
@@ -744,6 +751,7 @@ public struct ProgramView: View {
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil,
         showsNavigationBars: Bool = true,
         bridgeShape: BridgeShape = .processDefault,
+        typedChainLedger: TypedChainLedger? = nil,
         failureNotice: FailureNotice = .standard,
         chrome: ProgramChrome = ProgramChrome.platformDefault,
         openURL: (@MainActor (URL) -> Void)? = nil
@@ -756,6 +764,7 @@ public struct ProgramView: View {
         self.decorateControl = decorateControl
         self.showsNavigationBars = showsNavigationBars
         self.bridgeShape = bridgeShape
+        self.typedChainLedger = typedChainLedger
         self.failureNotice = failureNotice
     }
 
@@ -792,6 +801,7 @@ public struct ProgramView: View {
                 decorateControl: decorateControl,
                 showsNavigationBars: showsNavigationBars,
                 bridgeShape: bridgeShape,
+                typedChainLedger: typedChainLedger,
                 chrome: chrome,
                 presentationGate: model.presentationGate,
                 openURL: model.sandboxOpenURL,
@@ -896,9 +906,9 @@ struct NodeView: View, Equatable {
 
     var body: some View {
         #if DEBUG
-        build(node, tokens.outsideTypedRegion, SlotRootRecordingSink(record: rootType, tokens: tokens))
+        renderSlot(node, tokens, SlotRootRecordingSink(record: rootType, tokens: tokens))
         #else
-        renderView(node, tokens)
+        renderSlot(node, tokens, ErasingSink())
         #endif
     }
 

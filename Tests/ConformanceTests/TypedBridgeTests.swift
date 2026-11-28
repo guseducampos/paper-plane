@@ -36,8 +36,9 @@ private enum TypedBridgeTestFailure: Error {
 }
 
 @MainActor
-private func context(_ shape: BridgeShape) -> RenderContext {
+private func context(_ shape: BridgeShape, ledger: TypedChainLedger? = nil) -> RenderContext {
     var context = RenderContext(design: DesignTokens(), owner: RenderOwner(), perform: { _ in }, write: { _, _ in })
+    context.typedChainLedger = ledger
     context.erasesEachNode = shape == .erased
     context.typesChildren = shape == .typedChildren
     return context
@@ -76,25 +77,24 @@ func typedAndErasedShapesOfAModifierChain() throws {
 @MainActor
 @Test("Past the limit on distinct typed chains a new chain is drawn erased, and a known chain stays typed")
 func typedChainsPastTheBudgetAreErased() throws {
+    let ledger = TypedChainLedger(limit: .max)
     let known = try rootNode("Text(\"a\").padding(1).opacity(0.5)")
-    _ = renderView(known, context(.typed))
-    let saved = TypedChainBudget.limit
-    defer { TypedChainBudget.limit = saved }
-    TypedChainBudget.limit = TypedChainBudget.spent
+    _ = renderView(known, context(.typed, ledger: ledger))
+    ledger.limit = ledger.spent
     let fresh = try rootNode("Text(\"a\").blur(radius: 1).opacity(0.25).padding(3)")
-    #expect(storedType(of: renderView(fresh, context(.typed))) == "ModifiedContent<AnyView, _PaddingLayout>")
-    #expect(storedType(of: renderView(known, context(.typed))) == "ModifiedContent<ModifiedContent<Text, _PaddingLayout>, _OpacityEffect>")
+    #expect(storedType(of: renderView(fresh, context(.typed, ledger: ledger))) == "ModifiedContent<AnyView, _PaddingLayout>")
+    #expect(storedType(of: renderView(known, context(.typed, ledger: ledger))) == "ModifiedContent<ModifiedContent<Text, _PaddingLayout>, _OpacityEffect>")
+    #expect(ledger.refusedCount == 1)
+    ledger.limit = .max
+    #expect(storedType(of: renderView(fresh, context(.typed, ledger: ledger))) == "ModifiedContent<AnyView, _PaddingLayout>")
 }
 
 @MainActor
 private func admittedSignatures(drawing bodies: [String]) throws -> (types: Set<String>, admitted: Int) {
-    let saved = TypedChainBudget.limit
-    defer { TypedChainBudget.limit = saved }
-    TypedChainBudget.limit = .max
+    let ledger = TypedChainLedger(limit: .max)
     let nodes = try bodies.map(rootNode)
-    let before = TypedChainBudget.count
-    let types = Set(nodes.map { storedType(of: renderView($0, context(.typed))) })
-    return (types, TypedChainBudget.count - before)
+    let types = Set(nodes.map { storedType(of: renderView($0, context(.typed, ledger: ledger))) })
+    return (types, ledger.count)
 }
 
 @MainActor
@@ -171,15 +171,12 @@ func typedChildrenBuildOneTypedGroup() throws {
 @MainActor
 @Test("A region's signature tells its root container apart, so VStack and HStack of the same children are two")
 func regionSignaturesIncludeTheRootContainer() throws {
-    let saved = TypedChainBudget.limit
-    defer { TypedChainBudget.limit = saved }
-    TypedChainBudget.limit = .max
+    let ledger = TypedChainLedger(limit: .max)
     let vertical = try rootNode("VStack { Text(\"sig\"); Image(systemName: \"cloud.sun\") }")
     let horizontal = try rootNode("HStack { Text(\"sig\"); Image(systemName: \"cloud.sun\") }")
-    let before = TypedChainBudget.count
-    _ = renderView(vertical, context(.typedChildren))
-    _ = renderView(horizontal, context(.typedChildren))
-    #expect(TypedChainBudget.count - before == 2)
+    _ = renderView(vertical, context(.typedChildren, ledger: ledger))
+    _ = renderView(horizontal, context(.typedChildren, ledger: ledger))
+    #expect(ledger.count == 2)
 }
 
 @MainActor
@@ -195,11 +192,24 @@ func typedChildrenFallBackToSlots() throws {
     #expect(occurrences(of: "VStack<", in: deep) == maximumTypedRegionDepth + 1, "\(deep)")
     #expect(deep.contains("VStack<SlotChildren>"))
     #expect(deep.contains("SlotChildren"))
-    let saved = TypedChainBudget.limit
-    defer { TypedChainBudget.limit = saved }
-    TypedChainBudget.limit = TypedChainBudget.spent
+    let closed = TypedChainLedger(limit: 0)
     let fresh = try rootNode("VStack { Text(\"q\").italic(); Image(systemName: \"moon\"); Divider() }")
-    #expect(storedType(of: renderView(fresh, context(.typedChildren))) == "VStack<SlotChildren>")
+    #expect(storedType(of: renderView(fresh, context(.typedChildren, ledger: closed))) == "VStack<SlotChildren>")
+}
+
+@MainActor
+@Test("Once its refusal record is full, a ledger refuses every new signature, so nothing refused is admitted later")
+func fullRefusalRecordsCloseTheLedger() throws {
+    let ledger = TypedChainLedger(limit: 0)
+    for index in 0..<maximumRecordedChainRefusals {
+        _ = ledger.admits(TypedChainSignature(leaf: ObjectIdentifier(Int.self), modifiers: UInt64(index)), levels: 1)
+    }
+    #expect(ledger.refusedCount == maximumRecordedChainRefusals)
+    let late = TypedChainSignature(leaf: ObjectIdentifier(Int.self), modifiers: UInt64(maximumRecordedChainRefusals))
+    #expect(!ledger.admits(late, levels: 1))
+    ledger.limit = .max
+    #expect(!ledger.admits(late, levels: 1))
+    #expect(ledger.refusedCount == maximumRecordedChainRefusals)
 }
 
 @MainActor
@@ -247,19 +257,76 @@ private func rootTypeChanges(from first: ViewNode, to second: ViewNode, _ shape:
     return model.slotRootTypeChanges
 }
 
+@MainActor
+private final class EventLog {
+    var actions: [Int] = []
+}
+
+@MainActor
+private func committedField(_ action: Int) throws -> ViewNode {
+    guard case .compiled(let compiled) = compileProgram(source: """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var name = ""
+
+        var body: some View {
+            VStack {
+                Text("Name")
+                TextField("t", text: $name)
+            }
+        }
+    }
+    """), case .rendered(let stack) = evaluateRootView(compiled).outcome, let content = typedContentArgument(stack) else {
+        throw TypedBridgeTestFailure.rejected("committed field")
+    }
+    let children = stack.views(content)
+    let field = children[1]
+    let binding = try #require(field.arguments.indices.first { field.argumentValue($0)?.bindingID != nil })
+    let committed = ViewNode(api: computedBindingAPI, arguments: [.view(field), .action(action), .int(binding), .bool(false)])
+    var arguments = stack.arguments
+    arguments[content] = .views([children[0], committed])
+    return ViewNode(api: stack.api, arguments: arguments)
+}
+
 extension LiveWindowTests {
+    @MainActor
+    @Test("A computed binding inside a typed region runs its new commit action after the action changes while the field does not")
+    func changedCommitActionsReachLazySlots() async throws {
+        let first = try committedField(70_001)
+        let second = try committedField(70_002)
+        let log = EventLog()
+        var swapped = false
+        let model = ProgramModel(node: first, handle: { events in
+            for case .action(let action) in events { log.actions.append(action) }
+            swapped = true
+            return second
+        })
+        var located: ((InteractionStep) -> CGRect?)?
+        let shown = LiveSnapshot(ProgramView(model: model, bridgeShape: .typedChildren)) { step, _ in located?(step) }
+        located = { _ in shown.textFieldFrames().first }
+        model.perform(0)
+        try await waitForIdle(model)
+        #expect(swapped)
+        log.actions = []
+        #expect(shown.perform(.type(0, text: "z")))
+        try await waitForIdle(model)
+        shown.finish()
+        #expect(log.actions.contains(70_002), "\(log.actions)")
+        #expect(!log.actions.contains(70_001), "\(log.actions)")
+    }
+
     @MainActor
     @Test("A region the budget refused stays refused after the host raises the limit, so the slot's root type never changes")
     func refusedRegionsStayRefused() async throws {
         let first = try rootNode("VStack { Text(\"refused 1\"); Image(systemName: \"tortoise\"); Text(\"r\").italic() }")
         let second = try rootNode("VStack { Text(\"refused 2\"); Image(systemName: \"tortoise\"); Text(\"s\").italic() }")
-        let saved = TypedChainBudget.limit
-        defer { TypedChainBudget.limit = saved }
-        TypedChainBudget.limit = TypedChainBudget.spent
+        let ledger = TypedChainLedger(limit: 0)
         let model = swappingModel(from: first, to: second)
-        let shown = LiveSnapshot(ProgramView(model: model, bridgeShape: .typedChildren))
+        let shown = LiveSnapshot(ProgramView(model: model, bridgeShape: .typedChildren, typedChainLedger: ledger))
         _ = shown.image()
-        TypedChainBudget.limit = .max
+        #expect(ledger.refusedCount > 0)
+        ledger.limit = .max
         model.perform(0)
         try await waitForIdle(model)
         _ = shown.image()
