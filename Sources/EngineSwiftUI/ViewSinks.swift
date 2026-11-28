@@ -12,8 +12,8 @@ public enum BridgeShape: Sendable, Equatable {
 
     static func shape(in environment: [String: String]) -> BridgeShape {
         if environment["DUI_ERASED_BRIDGE"] == "1" { return .erased }
-        if environment["DUI_TYPED_CHILDREN"] == "1" { return .typedChildren }
-        return .typed
+        if environment["DUI_TYPED_SLOTS"] == "1" { return .typed }
+        return .typedChildren
     }
 }
 

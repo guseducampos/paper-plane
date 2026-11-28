@@ -30,3 +30,4 @@ Scripts/ios-programs/extreme/path-at-the-pushed-screen-limit.swift	drawn
 Scripts/ios-programs/extreme/path-of-a-hundred-thousand-values.swift	pushed screens
 Scripts/ios-programs/extreme/modifier-chains-127.swift	drawn
 Scripts/ios-programs/extreme/nested-overlays-93.swift	drawn
+Scripts/ios-programs/extreme/typed-regions-at-the-caps.swift	drawn

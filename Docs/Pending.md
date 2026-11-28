@@ -23,7 +23,14 @@ Round 47 removed the runtime exclusivity checks from the dispatch loop. Left for
 - `EngineVM` still holds 104 runtime exclusivity check call sites (426 at the base), in code that runs once per tree, per task or per library family, such as `takeViewResult`'s tables of actions; with the view tree tables moved, `view-tree`, `ui-text-rows` and `ui-dashboard` built their trees within 1.5% of the round's source built with `-enforce-exclusivity=unchecked`.
 - `Scripts/check-vm-access-checks.sh` needs a release build, so it is not part of `swift test`.
 
-## Capabilities
+## Typed children
+
+Round 48 added `BridgeShape.typedChildren`. Left for later:
+
+- A program's own view structs are inlined into the tree with no node of their own, so they cannot be slot boundaries; a typed region can span several view structs, and SwiftUI then compares their parts inside one slot rather than skipping an unchanged child view by equality.
+- Containers with more than one view builder, such as `Section(content:header:footer:)` closures or `Label(title:icon:)`, and containers that switch on a style or a shape keep `SlotChildren`.
+- The region caps, 32 nodes and 4 levels, were chosen by stack bytes in a debug build; release frames are smaller, and a larger region would type more of a screen.
+
 
 Round 45 built the first capability, `Location.current()`, and the pattern in `Docs/Architecture.md`. Left for later:
 

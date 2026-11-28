@@ -875,6 +875,12 @@ func renderedProgramMatchesSwiftcErased(program: ConformanceProgram) async throw
 }
 
 @MainActor
+@Test("A handful of rendered programs also match swiftc in the round 46 typed slot shape", arguments: erasedShapeRenderedPrograms)
+func renderedProgramMatchesSwiftcInTypedSlots(program: ConformanceProgram) async throws {
+    try await checkRenderedProgram(program, shape: .typed)
+}
+
+@MainActor
 func checkRenderedProgram(_ program: ConformanceProgram, shape: BridgeShape) async throws {
     let source = try program.source()
     try ClockReading.refuse(source)
@@ -1487,6 +1493,12 @@ struct LiveWindowTests {
     @Test("A handful of interactive programs also match swiftc in the erased bridge shape", arguments: erasedShapeInteractions)
     func interactiveProgramMatchesSwiftcErased(interaction: Interaction) async throws {
         try await checkInteractiveProgram(interaction, shape: .erased)
+    }
+
+    @MainActor
+    @Test("A handful of interactive programs also match swiftc in the round 46 typed slot shape", arguments: erasedShapeInteractions)
+    func interactiveProgramMatchesSwiftcInTypedSlots(interaction: Interaction) async throws {
+        try await checkInteractiveProgram(interaction, shape: .typed)
     }
 
     @Test("UI stays within its time budget", arguments: uiBudgets)

@@ -150,6 +150,14 @@ private func nestedStacks(_ depth: Int) -> String {
     (0..<depth).reduce("Text(\"x\")") { inner, _ in "VStack { Text(\"a\"); \(inner) }" }
 }
 
+@Test("Typed children are the default shape, DUI_TYPED_SLOTS selects the round 46 shape and DUI_ERASED_BRIDGE the erased one")
+func bridgeShapeFromTheEnvironment() {
+    #expect(BridgeShape.shape(in: [:]) == .typedChildren)
+    #expect(BridgeShape.shape(in: ["DUI_TYPED_SLOTS": "1"]) == .typed)
+    #expect(BridgeShape.shape(in: ["DUI_ERASED_BRIDGE": "1"]) == .erased)
+    #expect(BridgeShape.shape(in: ["DUI_ERASED_BRIDGE": "1", "DUI_TYPED_SLOTS": "1"]) == .erased)
+}
+
 @MainActor
 @Test("Typed children build a container's content as one typed group of nested tuples")
 func typedChildrenBuildOneTypedGroup() throws {
