@@ -87,6 +87,7 @@ Performance is a primary design constraint. Measure in release builds on the ben
 - Each streamed chunk is processed within one 16 ms frame, using incremental parsing.
 - VM hot paths avoid existentials, `Any` and per-instruction allocation, because type erasure and indirection dominate interpreter overhead.
 - A performance claim in a commit or report includes its benchmark result.
+- Follow the `high-performance-swift` skill in `.claude/skills/high-performance-swift` before changing a hot path or a build setting for speed or memory. It records what was measured, and what Swift 6.4 does and does not offer here.
 - `swift test` times real clicks and typing in the UI benchmarks against `swiftc` builds of the same programs, and fails on a large slowdown or a main-thread stall over its cap. It times debug builds, so it catches large regressions only; release numbers come from `dui bench`. Most of a UI update's time is in SwiftUI and the bridge, which the engine benchmarks do not see.
 
 ## Streaming
