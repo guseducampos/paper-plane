@@ -181,6 +181,7 @@ private func argumentExpression(
     style: String? = nil,
     isUnattended: Bool = false,
     isUnaryContent: Bool = false,
+    isTypedContent: Bool = false,
     takesBundle: Bool = false
 ) -> String? {
     if parameter.isResourceBundle { return programResourceBundle }
@@ -213,6 +214,7 @@ private func argumentExpression(
     case .intRange: accessor = "node.intRange(\(index))"
     case .doubleRange: accessor = "node.doubleRange(\(index))"
     case .axis: accessor = "node.axis(\(index))"
+    case .viewBuilder where isTypedContent: return "{ content }"
     case .viewBuilder where isUnaryContent: return "{ NodeView(node: node.views(\(index))[0], tokens: tokens) }"
     case .viewBuilder: return "{ SlotChildren(nodes: node.views(\(index)), tokens: tokens) }"
     case .viewValue: return "renderView(node.view(\(index)), tokens)"
@@ -416,7 +418,7 @@ private struct IsolatedTitle {
     }
 }
 
-private func call(_ entry: APIEntry, firstIndex: Int, plottables: [String: String] = [:], style: String? = nil, isUnaryContent: Bool = false) -> String {
+private func call(_ entry: APIEntry, firstIndex: Int, plottables: [String: String] = [:], style: String? = nil, isUnaryContent: Bool = false, isTypedContent: Bool = false) -> String {
     let takesBundle = entry.parameters.contains { $0.isResourceBundle }
     func written(_ offset: Int) -> String? {
         let parameter = entry.parameters[offset]
@@ -429,6 +431,7 @@ private func call(_ entry: APIEntry, firstIndex: Int, plottables: [String: Strin
             style: style,
             isUnattended: entry.runsItsActionWithoutAUser,
             isUnaryContent: isUnaryContent,
+            isTypedContent: isTypedContent,
             takesBundle: takesBundle
         ) ?? keptDefault
     }
@@ -512,12 +515,12 @@ private func insettableShapeSwitch(_ entry: APIEntry, index: Int, shapes: [(offs
     return output
 }
 
-private func expression(_ entry: APIEntry, plottables: [String: String] = [:], style: String? = nil, isUnaryContent: Bool = false, isTyped: Bool = false) -> String {
+private func expression(_ entry: APIEntry, plottables: [String: String] = [:], style: String? = nil, isUnaryContent: Bool = false, isTyped: Bool = false, isTypedContent: Bool = false) -> String {
     if entry.isStaticMember {
         return constructor(entry)
     }
     if entry.isInitializer {
-        return "\(entry.owner)\(call(entry, firstIndex: 0, plottables: plottables, style: style, isUnaryContent: isUnaryContent))"
+        return "\(entry.owner)\(call(entry, firstIndex: 0, plottables: plottables, style: style, isUnaryContent: isUnaryContent, isTypedContent: isTypedContent))"
     }
     return "\(receiver(entry, isTyped: isTyped)).\(entry.name)\(call(entry, firstIndex: 1, plottables: plottables, style: style))"
 }
@@ -671,6 +674,7 @@ public func writeBridge(
     output += applyModifierFunction(callable)
     output += erasedModifierFunction(callable)
     output += typeVariantFunction(callable)
+    output += typedContainerFunctions(callable)
     output += "@MainActor\nfunc renderChartContent(_ node: ViewNode, _ tokens: RenderContext) -> AnyChartContent {\n    switch node.api {\n"
     for (index, entry) in callable where entry.result == .chartContent {
         output += caseLine("\(index)", "chart\(index)(node, tokens)", since: entry.availability, otherwise: "specialChartContent(node, tokens)")
@@ -761,7 +765,8 @@ private func isTypedModifier(_ entry: APIEntry) -> Bool {
 }
 
 private func isErasedModifier(_ entry: APIEntry) -> Bool {
-    isViewModifier(entry) && takesViewValue(entry)
+    entry.result == .view && !entry.isStaticMember && !shapeProtocols.contains(entry.owner) && takesViewValue(entry)
+        && !isChartContainer(entry) && adaptiveGridAxis(entry) == nil && !(entry.parameters.contains { $0.kind == .styleValue || $0.kind == .insettableShape })
 }
 
 private func typedModifiers(_ callable: [(offset: Int, element: APIEntry)]) -> [(offset: Int, element: APIEntry)] {
@@ -829,7 +834,7 @@ private func buildFunction(_ callable: [(offset: Int, element: APIEntry)]) -> St
         let special = "sink.takeErased(specialView(node, tokens))"
         output += caseLine("\(index)", "tokens.erasesEachNode ? \(special) : sink.take(text\(index)(node, tokens))", since: entry.availability, otherwise: special)
     }
-    for (index, entry) in callable where entry.result == .view && !isViewModifier(entry) {
+    for (index, entry) in callable where entry.result == .view && !isViewModifier(entry) && !isErasedModifier(entry) {
         output += caseLine("\(index)", buildDispatch(index, entry), since: entry.availability, otherwise: emptyTaken)
     }
     output += "    default: return specialBuild(node, tokens, sink)\n    }\n}\n\n"
@@ -857,14 +862,53 @@ private func erasedModifierFunction(_ callable: [(offset: Int, element: APIEntry
     return output
 }
 
+private func leafTypeVariantExpression(_ entry: APIEntry) -> String? {
+    if shapeProtocols.contains(entry.owner) { return "node.view(0).api" }
+    if unaryContentContainers.contains(entry.owner), entry.isInitializer,
+       let content = entry.parameters.firstIndex(where: { $0.kind == .viewBuilder }) {
+        return "(node.views(\(content)).count == 1 ? 1 : 0)"
+    }
+    return typeVariantExpression(entry)
+}
+
 private func typeVariantFunction(_ callable: [(offset: Int, element: APIEntry)]) -> String {
-    var output = "@MainActor\nfunc modifierTypeVariant(_ node: ViewNode) -> Int {\n    switch node.api {\n"
-    for (index, entry) in typedModifiers(callable) {
-        guard let variant = typeVariantExpression(entry) else { continue }
+    var output = "@MainActor\nfunc typeVariant(_ node: ViewNode) -> Int {\n    switch node.api {\n"
+    for (index, entry) in callable where entry.result == .view {
+        let variant = isTypedModifier(entry) ? typeVariantExpression(entry) : FunctionShape(entry).kind == .typedView ? leafTypeVariantExpression(entry) : nil
+        guard let variant else { continue }
         output += platformGuard("    case \(index): return \(variant)\n", entry.availability)
     }
     output += "    default: return 0\n    }\n}\n\n"
     return output
+}
+
+private func typedContentArgument(_ entry: APIEntry) -> Int? {
+    guard entry.result == .view, entry.isInitializer, !entry.isStaticMember, FunctionShape(entry).kind == .typedView,
+          !unaryContentContainers.contains(entry.owner), !shapeProtocols.contains(entry.owner), leafTypeVariantExpression(entry) == nil,
+          !takesViewValue(entry) else { return nil }
+    let builders = entry.parameters.indices.filter { entry.parameters[$0].kind == .viewBuilder }
+    guard builders.count == 1, let builder = builders.first else { return nil }
+    return builder
+}
+
+private func typedContainers(_ callable: [(offset: Int, element: APIEntry)]) -> [(offset: Int, element: APIEntry)] {
+    callable.filter { typedContentArgument($0.element) != nil }
+}
+
+private func typedContainerFunctions(_ callable: [(offset: Int, element: APIEntry)]) -> String {
+    var builders = "@MainActor\nfunc typedContentArgument(_ node: ViewNode) -> Int? {\n    switch node.api {\n"
+    var apply = "@MainActor \(neverSpecialized)\nfunc applyContainer<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {\n    switch node.api {\n"
+    var functions = ""
+    for (index, entry) in typedContainers(callable) {
+        guard let builder = typedContentArgument(entry) else { continue }
+        builders += caseLine("\(index)", "\(builder)", since: entry.availability, otherwise: "nil")
+        apply += caseLine("\(index)", "container\(index)(content, node, tokens, sink)", since: entry.availability, otherwise: emptyTaken)
+        let shape = FunctionShape(entry)
+        functions += "\n" + platformGuard("\(availabilityAttribute(entry.availability))@MainActor @inline(never) \(neverSpecialized)\nprivate func container\(index)<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {\n    \(shape.wrap(expression(entry, isTypedContent: true)))\n}\n", entry.availability)
+    }
+    builders += "    default: return nil\n    }\n}\n\n"
+    apply += "    default: return sink.takeErased(unbridgedModifier(node))\n    }\n}\n"
+    return builders + apply + functions + "\n"
 }
 
 private func buildDispatch(_ index: Int, _ entry: APIEntry) -> String {

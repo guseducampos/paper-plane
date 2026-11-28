@@ -3053,9 +3053,6 @@ func buildLeaf<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S
     case 446: return view446(node, tokens, sink)
     case 447: return view447(node, tokens, sink)
     case 448: return view448(node, tokens, sink)
-    case 449: return view449(node, tokens, sink)
-    case 450: return view450(node, tokens, sink)
-    case 451: return view451(node, tokens, sink)
     case 454: return view454(node, tokens, sink)
     case 455: return view455(node, tokens, sink)
     case 456: return view456(node, tokens, sink)
@@ -3545,6 +3542,9 @@ func chainStep(_ node: ViewNode, _ tokens: RenderContext) -> ChainStep {
     case 1006: return .chain
     case 1007: return .chain
     case 1008: return .chain
+    case 449: return .erased
+    case 450: return .erased
+    case 451: return .erased
     case 672: return .erased
     case 850: return .erased
     case 864: return .erased
@@ -3989,6 +3989,9 @@ func applyModifier<V: View, S: ViewSink>(_ base: V, _ node: ViewNode, _ tokens: 
 @MainActor
 func erasedModifier(_ node: ViewNode, _ tokens: RenderContext) -> AnyView? {
     switch node.api {
+    case 449: return view449(node, tokens)
+    case 450: return view450(node, tokens)
+    case 451: return view451(node, tokens)
     case 672: return view672(node, tokens)
     case 850: return view850(node, tokens)
     case 864: return view864(node, tokens)
@@ -3998,8 +4001,18 @@ func erasedModifier(_ node: ViewNode, _ tokens: RenderContext) -> AnyView? {
 }
 
 @MainActor
-func modifierTypeVariant(_ node: ViewNode) -> Int {
+func typeVariant(_ node: ViewNode) -> Int {
     switch node.api {
+    case 284: return node.view(0).api
+    case 286: return node.view(0).api
+    case 288: return node.view(0).api
+    case 437: return (node.views(1).count == 1 ? 1 : 0)
+    case 438: return (node.views(2).count == 1 ? 1 : 0)
+    case 454: return node.view(0).api
+    case 455: return node.view(0).api
+    case 456: return node.view(0).api
+    case 457: return node.view(0).api
+    case 458: return node.view(0).api
     case 670: return node.view(2).api
     case 675: return node.view(1).api
     case 695: return (node.int(1) ?? 0)
@@ -4027,6 +4040,459 @@ func modifierTypeVariant(_ node: ViewNode) -> Int {
     case 992: return (node.int(1) ?? 0)
     default: return 0
     }
+}
+
+@MainActor
+func typedContentArgument(_ node: ViewNode) -> Int? {
+    switch node.api {
+    case 82: return 1
+    case 84: return 2
+    case 176: return 1
+    case 178: return 2
+    case 179: return 1
+    case 181: return 2
+    case 182: return 1
+    case 184: return 2
+    case 186: return 0
+    case 189: return 1
+    case 191: return 1
+    case 193: return 1
+    case 234: return 0
+    case 235: return 2
+    case 240: return 1
+    case 243: return 3
+    case 248: return 1
+    case 249: return 0
+    case 252: return 1
+    case 253: return 1
+    case 254: return 1
+    case 256: return 0
+    case 259: return 2
+    case 301: return 1
+    case 304: return 1
+    case 307: return 1
+    case 313: return 3
+    case 315: return 3
+    case 353: return 0
+    case 361: return 1
+    case 365: return 2
+    case 367: return 1
+    case 371: return 2
+    case 373: return 1
+    case 376: return 2
+#if os(macOS)
+    case 380: return 1
+#endif
+#if os(macOS)
+    case 381: return 1
+#endif
+    case 401: return 0
+    case 406: return 2
+    case 439: return 1
+    case 441: return 1
+    case 443: return 1
+    case 445: return 0
+    case 462: return 3
+    case 464: return 4
+    case 467: return 2
+    case 469: return 3
+    case 495: return 3
+    case 496: return 4
+    case 497: return 2
+    case 498: return 3
+    case 499: return 3
+    case 500: return 4
+    case 501: return 2
+    case 502: return 3
+    case 586: return 3
+    case 587: return 2
+    case 611: return 1
+    case 619: return 2
+    case 1009: return 1
+    case 1010: return 1
+    default: return nil
+    }
+}
+
+@MainActor @_semantics("optimize.sil.specialize.generic.never")
+func applyContainer<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    switch node.api {
+    case 82: return container82(content, node, tokens, sink)
+    case 84: return container84(content, node, tokens, sink)
+    case 176: return container176(content, node, tokens, sink)
+    case 178: return container178(content, node, tokens, sink)
+    case 179: return container179(content, node, tokens, sink)
+    case 181: return container181(content, node, tokens, sink)
+    case 182: return container182(content, node, tokens, sink)
+    case 184: return container184(content, node, tokens, sink)
+    case 186: return container186(content, node, tokens, sink)
+    case 189: return container189(content, node, tokens, sink)
+    case 191: return container191(content, node, tokens, sink)
+    case 193: return container193(content, node, tokens, sink)
+    case 234: return container234(content, node, tokens, sink)
+    case 235: return container235(content, node, tokens, sink)
+    case 240: return container240(content, node, tokens, sink)
+    case 243: return container243(content, node, tokens, sink)
+    case 248: return container248(content, node, tokens, sink)
+    case 249: return container249(content, node, tokens, sink)
+    case 252: return container252(content, node, tokens, sink)
+    case 253: return container253(content, node, tokens, sink)
+    case 254: return container254(content, node, tokens, sink)
+    case 256: return container256(content, node, tokens, sink)
+    case 259: return container259(content, node, tokens, sink)
+    case 301: return container301(content, node, tokens, sink)
+    case 304: return container304(content, node, tokens, sink)
+    case 307: return container307(content, node, tokens, sink)
+    case 313: return container313(content, node, tokens, sink)
+    case 315: return container315(content, node, tokens, sink)
+    case 353: return container353(content, node, tokens, sink)
+    case 361: return container361(content, node, tokens, sink)
+    case 365: return container365(content, node, tokens, sink)
+    case 367: return container367(content, node, tokens, sink)
+    case 371: return container371(content, node, tokens, sink)
+    case 373: return container373(content, node, tokens, sink)
+    case 376: return container376(content, node, tokens, sink)
+#if os(macOS)
+    case 380: return container380(content, node, tokens, sink)
+#endif
+#if os(macOS)
+    case 381: return container381(content, node, tokens, sink)
+#endif
+    case 401: return container401(content, node, tokens, sink)
+    case 406: return container406(content, node, tokens, sink)
+    case 439: return container439(content, node, tokens, sink)
+    case 441: return container441(content, node, tokens, sink)
+    case 443: return container443(content, node, tokens, sink)
+    case 445: return container445(content, node, tokens, sink)
+    case 462: return container462(content, node, tokens, sink)
+    case 464: return container464(content, node, tokens, sink)
+    case 467: return container467(content, node, tokens, sink)
+    case 469: return container469(content, node, tokens, sink)
+    case 495: return container495(content, node, tokens, sink)
+    case 496: return container496(content, node, tokens, sink)
+    case 497: return container497(content, node, tokens, sink)
+    case 498: return container498(content, node, tokens, sink)
+    case 499: return container499(content, node, tokens, sink)
+    case 500: return container500(content, node, tokens, sink)
+    case 501: return container501(content, node, tokens, sink)
+    case 502: return container502(content, node, tokens, sink)
+    case 586: return container586(content, node, tokens, sink)
+    case 587: return container587(content, node, tokens, sink)
+    case 611: return container611(content, node, tokens, sink)
+    case 619: return container619(content, node, tokens, sink)
+    case 1009: return container1009(content, node, tokens, sink)
+    case 1010: return container1010(content, node, tokens, sink)
+    default: return sink.takeErased(unbridgedModifier(node))
+    }
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container82<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Button(action: { tokens.perform(node.action(0)) }, label: { content }), node, sink)
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container84<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Button(role: valueArgument_ButtonRole(node.argumentValue(0), tokens), action: { tokens.perform(node.action(1)) }, label: { content }), node, sink)
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container176<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ControlGroup(content: { content }, label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container178<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ControlGroup(content: { content }, label: { Label(title: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }, icon: { Image(systemName: (node.string(1) ?? "")) }) }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container179<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ControlGroup((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container181<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ControlGroup((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), systemImage: (node.string(1) ?? ""), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container182<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ControlGroup((node.string(0) ?? ""), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container184<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ControlGroup((node.string(0) ?? ""), systemImage: (node.string(1) ?? ""), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container186<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ControlGroup(content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container189<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(DisclosureGroup(content: { content }, label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container191<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(DisclosureGroup((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container193<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(DisclosureGroup((node.string(0) ?? ""), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container234<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Form(content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container235<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Gauge(value: (node.double(0) ?? 0), in: (node.doubleRange(1) ?? 0...1), label: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container240<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(GlassEffectContainer(spacing: node.cgFloat(0), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container243<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Grid(alignment: (valueArgument_Alignment(node.argumentValue(0), tokens) ?? .center), horizontalSpacing: node.cgFloat(1), verticalSpacing: node.cgFloat(2), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container248<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(GridRow(alignment: valueArgument_VerticalAlignment(node.argumentValue(0), tokens), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container249<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Group(content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container252<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(GroupBox(content: { content }, label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container253<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(GroupBox((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container254<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(GroupBox((node.string(0) ?? ""), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container256<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(GroupBox(content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container259<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(HStack(alignment: (valueArgument_VerticalAlignment(node.argumentValue(0), tokens) ?? .center), spacing: node.cgFloat(1), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container301<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(LabeledContent(content: { content }, label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container304<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(LabeledContent((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container307<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(LabeledContent((node.string(0) ?? ""), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container313<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(LazyHStack(alignment: (valueArgument_VerticalAlignment(node.argumentValue(0), tokens) ?? .center), spacing: node.cgFloat(1), pinnedViews: (valueArgument_PinnedScrollableViews(node.argumentValue(2), tokens) ?? .init()), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container315<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(LazyVStack(alignment: (valueArgument_HorizontalAlignment(node.argumentValue(0), tokens) ?? .center), spacing: node.cgFloat(1), pinnedViews: (valueArgument_PinnedScrollableViews(node.argumentValue(2), tokens) ?? .init()), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container353<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(List(content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container361<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Menu(content: { content }, label: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container365<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Menu(content: { content }, label: { Label(title: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }, icon: { Image(systemName: (node.string(1) ?? "")) }) }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container367<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Menu((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container371<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Menu((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), systemImage: (node.string(1) ?? ""), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container373<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Menu((node.string(0) ?? ""), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container376<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Menu((node.string(0) ?? ""), systemImage: (node.string(1) ?? ""), content: { content }))
+}
+
+#if os(macOS)
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container380<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(MenuButton(label: isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")), content: { content }))
+}
+#endif
+
+#if os(macOS)
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container381<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(MenuButton((node.string(0) ?? ""), content: { content }))
+}
+#endif
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container401<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ProgressView(label: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container406<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ProgressView(value: node.double(0), total: (node.double(1) ?? 1.0), label: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container439<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Section(content: { content }, header: { isolatedText(node.key(0, tokens) ?? LocalizedStringKey("")) }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container441<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Section((node.resource(0) ?? LocalizedStringResource(stringLiteral: "")), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container443<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Section((node.string(0) ?? ""), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container445<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(Section(content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container462<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: safeSliderRange((node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1)), step: safeSliderStep((node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1)), label: { content }), node, sink)
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container464<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: safeSliderRange((node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1)), step: safeSliderStep((node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1)), label: { content }), node, sink)
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container467<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0...1), label: { content }), node, sink)
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container469<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Slider(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0...1), label: { content }), node, sink)
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container495<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1), label: { content }), node, sink)
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container496<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), in: (node.doubleRange(1) ?? 0.0...1.0), step: (node.double(2) ?? 1), label: { content }), node, sink)
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container497<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), step: (node.double(1) ?? 1), label: { content }), node, sink)
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container498<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper(value: (tokens.doubleBinding(node, 0) ?? Binding.constant(0.0)), step: (node.double(1) ?? 1), label: { content }), node, sink)
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container499<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper(value: (tokens.intBinding(node, 0) ?? Binding.constant(0)), in: (node.intRange(1) ?? 0...1), step: (node.int(2) ?? 1), label: { content }), node, sink)
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container500<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper(value: (tokens.intBinding(node, 0) ?? Binding.constant(0)), in: (node.intRange(1) ?? 0...1), step: (node.int(2) ?? 1), label: { content }), node, sink)
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container501<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper(value: (tokens.intBinding(node, 0) ?? Binding.constant(0)), step: (node.int(1) ?? 1), label: { content }), node, sink)
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container502<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Stepper(value: (tokens.intBinding(node, 0) ?? Binding.constant(0)), step: (node.int(1) ?? 1), label: { content }), node, sink)
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container586<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(TextField(text: (tokens.stringBinding(node, 0) ?? Binding.constant("")), axis: (valueArgument_Axis(node.argumentValue(2), tokens) ?? value_Axis(0, tokens)), label: { content }), node, sink)
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container587<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(TextField(text: (tokens.stringBinding(node, 0) ?? Binding.constant("")), label: { content }), node, sink)
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container611<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    tokens.control(Toggle(isOn: (tokens.boolBinding(node, 0) ?? Binding.constant(false)), label: { content }), node, sink)
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container619<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(VStack(alignment: (valueArgument_HorizontalAlignment(node.argumentValue(0), tokens) ?? .center), spacing: node.cgFloat(1), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container1009<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ViewThatFits(in: (valueArgument_Axis_Set(node.argumentValue(0), tokens) ?? [.horizontal, .vertical]), content: { content }))
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+private func container1010<C: View, S: ViewSink>(_ content: C, _ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    sink.take(ZStack(alignment: (valueArgument_Alignment(node.argumentValue(0), tokens) ?? .center), content: { content }))
 }
 
 @MainActor
@@ -6538,19 +7004,19 @@ private func view448<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ s
     sink.take(Section(content: { SlotChildren(nodes: node.views(0), tokens: tokens) }, header: { SlotChildren(nodes: node.views(1), tokens: tokens) }, footer: { SlotChildren(nodes: node.views(2), tokens: tokens) }))
 }
 
-@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
-private func view449<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
-    sink.take(Section(footer: renderView(node.view(0), tokens), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never)
+private func view449(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Section(footer: renderView(node.view(0), tokens), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
-private func view450<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
-    sink.take(Section(header: renderView(node.view(0), tokens), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
+@MainActor @inline(never)
+private func view450(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Section(header: renderView(node.view(0), tokens), content: { SlotChildren(nodes: node.views(1), tokens: tokens) }))
 }
 
-@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
-private func view451<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
-    sink.take(Section(header: renderView(node.view(0), tokens), footer: renderView(node.view(1), tokens), content: { SlotChildren(nodes: node.views(2), tokens: tokens) }))
+@MainActor @inline(never)
+private func view451(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    AnyView(Section(header: renderView(node.view(0), tokens), footer: renderView(node.view(1), tokens), content: { SlotChildren(nodes: node.views(2), tokens: tokens) }))
 }
 
 @MainActor @inline(never)

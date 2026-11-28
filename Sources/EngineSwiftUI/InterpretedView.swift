@@ -41,6 +41,8 @@ struct RenderContext: Equatable {
     var decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
     var showsNavigationBars = true
     var erasesEachNode = false
+    var typesChildren = false
+    var typedRegionLevel = 0
     var usesNativeChrome = false
     var ownsNavigationStack = false
     var ownsPresentation = false
@@ -187,7 +189,7 @@ struct RenderContext: Equatable {
 
     static func == (lhs: RenderContext, rhs: RenderContext) -> Bool {
         lhs.owner === rhs.owner && lhs.epoch == rhs.epoch && lhs.design == rhs.design && lhs.showsNavigationBars == rhs.showsNavigationBars
-            && lhs.erasesEachNode == rhs.erasesEachNode
+            && lhs.erasesEachNode == rhs.erasesEachNode && lhs.typesChildren == rhs.typesChildren
             && lhs.usesNativeChrome == rhs.usesNativeChrome && lhs.ownsNavigationStack == rhs.ownsNavigationStack
             && lhs.ownsPresentation == rhs.ownsPresentation && lhs.loadedImageID == rhs.loadedImageID
     }
@@ -283,6 +285,7 @@ public struct InterpretedView: View {
             context.startTask = startTask
         }
         context.erasesEachNode = bridgeShape == .erased
+        context.typesChildren = bridgeShape == .typedChildren
         context.usesNativeChrome = chrome.drawsNatively
         context.presentationGate = presentationGate
         context.sandboxOpenURL = openURL
@@ -893,7 +896,7 @@ struct NodeView: View, Equatable {
 
     var body: some View {
         #if DEBUG
-        build(node, tokens, SlotRootRecordingSink(record: rootType, tokens: tokens))
+        build(node, tokens.outsideTypedRegion, SlotRootRecordingSink(record: rootType, tokens: tokens))
         #else
         renderView(node, tokens)
         #endif

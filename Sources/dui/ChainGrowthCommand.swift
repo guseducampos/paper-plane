@@ -121,3 +121,33 @@ func chainGrowth(count: Int, length: Int?) -> Int32 {
     host.window.close()
     return 0
 }
+
+@MainActor
+func programFootprint(listPath: String) -> Int32 {
+    perfStartApplication()
+    guard let list = try? String(contentsOfFile: listPath, encoding: .utf8) else {
+        printError("cannot read \(listPath)")
+        return 2
+    }
+    let host = ChainHost()
+    let start = perfOwnUsage().footprint
+    var drawn = 0
+    var exhaustedAt: Int?
+    for path in list.split(separator: "\n").map(String.init) where !path.isEmpty {
+        guard let source = try? String(contentsOfFile: path, encoding: .utf8),
+              case .compiled(let compiled) = compileProgram(source: source),
+              case .rendered(let node) = evaluateRootView(compiled).outcome else { continue }
+        let spentBefore = TypedChainBudget.spent
+        _ = host.draw(node)
+        drawn += 1
+        if exhaustedAt == nil, TypedChainBudget.spent + 32 > TypedChainBudget.limit, TypedChainBudget.spent >= spentBefore {
+            exhaustedAt = drawn
+        }
+    }
+    host.window.close()
+    let growth = (Double(perfOwnUsage().footprint) - Double(start)) / 1024
+    print("shape \(BridgeShape.processDefault)")
+    print(String(format: "programs drawn %d, footprint growth %.1f KB in all, %.1f KB per program", drawn, growth, growth / Double(max(drawn, 1))))
+    print("typed signatures \(TypedChainBudget.count), budget units \(TypedChainBudget.spent) of \(TypedChainBudget.limit), budget nearly spent after program \(exhaustedAt.map(String.init) ?? "none")")
+    return 0
+}

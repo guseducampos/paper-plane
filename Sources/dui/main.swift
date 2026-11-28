@@ -392,7 +392,7 @@ if arguments.count == 4 || (arguments.count == 5 && arguments[4] == "--live"), a
     exit(MainActor.assumeIsolated { render(arguments[2], to: arguments[3], live: arguments.count == 5, size: renderSize) })
 }
 guard arguments.count == 3 else {
-    printError("usage: dui run|check|bench <file.swift> [--allow-host host]... [--location lat,lon], dui check <file.swift> --platform ios|macos, dui render <file.swift> <image.png> [--live] [--size 900x600], dui time <file.swift> <steps.json>, dui perf <file.swift> <steps.json> [--repeat N], dui show <file.swift> <seconds>, dui chains <count> [length], or dui compare-images <a.png> <b.png> <ignored top rows>")
+    printError("usage: dui run|check|bench <file.swift> [--allow-host host]... [--location lat,lon], dui check <file.swift> --platform ios|macos, dui render <file.swift> <image.png> [--live] [--size 900x600], dui time <file.swift> <steps.json>, dui perf <file.swift> <steps.json> [--repeat N], dui show <file.swift> <seconds>, dui chains <count> [length], dui footprint <list.txt>, or dui compare-images <a.png> <b.png> <ignored top rows>")
     exit(2)
 }
 
@@ -403,6 +403,8 @@ case "check":
     exit(check(arguments[2], policy: policy, platform: targetPlatform))
 case "bench":
     exit(benchmark(arguments[2]))
+case "footprint":
+    exit(MainActor.assumeIsolated { programFootprint(listPath: arguments[2]) })
 case "chains":
     exit(MainActor.assumeIsolated { chainGrowth(count: Int(arguments[2]) ?? 2000, length: nil) })
 default:

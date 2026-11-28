@@ -39,6 +39,7 @@ private enum TypedBridgeTestFailure: Error {
 private func context(_ shape: BridgeShape) -> RenderContext {
     var context = RenderContext(design: DesignTokens(), owner: RenderOwner(), perform: { _ in }, write: { _, _ in })
     context.erasesEachNode = shape == .erased
+    context.typesChildren = shape == .typedChildren
     return context
 }
 
@@ -141,6 +142,53 @@ func testProcessesLiftTheChainBudget() {
     #expect(typedChainBudgetUnits == 10_500)
 }
 
+private func wideRegion(_ rows: Int, _ columns: Int) -> String {
+    "VStack { " + Array(repeating: "HStack { " + Array(repeating: "Text(\"a\")", count: columns).joined(separator: "; ") + " }", count: rows).joined(separator: "; ") + " }"
+}
+
+private func nestedStacks(_ depth: Int) -> String {
+    (0..<depth).reduce("Text(\"x\")") { inner, _ in "VStack { Text(\"a\"); \(inner) }" }
+}
+
+@MainActor
+@Test("Typed children build a container's content as one typed group of nested tuples")
+func typedChildrenBuildOneTypedGroup() throws {
+    let node = try rootNode("VStack { Text(\"a\"); Text(\"b\").bold(); Image(systemName: \"star\") }.padding(1)")
+    #expect(storedType(of: renderView(node, context(.typedChildren))) == "ModifiedContent<VStack<TupleView<(Text, TupleView<(Text, Image)>)>>, _PaddingLayout>")
+    #expect(storedType(of: renderView(node, context(.typed))) == "ModifiedContent<VStack<SlotChildren>, _PaddingLayout>")
+    let branched = try rootNode("VStack { Text(\"a\"); if Bool.random() { Text(\"b\") } }")
+    #expect(storedType(of: renderView(branched, context(.typedChildren))) == "VStack<TupleView<(Text, ConditionalBranches)>>")
+}
+
+@MainActor
+@Test("A region past the node cap, the depth cap, ten children or the budget falls back to slots")
+func typedChildrenFallBackToSlots() throws {
+    let wide = try rootNode(wideRegion(5, 7))
+    #expect(storedType(of: renderView(wide, context(.typedChildren))) == "VStack<SlotChildren>", "\(5 + 5 * 7) nodes")
+    let fitting = try rootNode(wideRegion(4, 6))
+    #expect(storedType(of: renderView(fitting, context(.typedChildren))).hasPrefix("VStack<TupleView<(HStack<TupleView<"))
+    let eleven = try rootNode("VStack { " + Array(repeating: "Text(\"a\")", count: 11).joined(separator: "; ") + " }")
+    #expect(storedType(of: renderView(eleven, context(.typedChildren))) == "VStack<SlotChildren>")
+    let deep = storedType(of: renderView(try rootNode(nestedStacks(6)), context(.typedChildren)))
+    #expect(occurrences(of: "VStack<", in: deep) == maximumTypedRegionDepth + 1, "\(deep)")
+    #expect(deep.contains("VStack<SlotChildren>"))
+    #expect(deep.contains("SlotChildren"))
+    let saved = TypedChainBudget.limit
+    defer { TypedChainBudget.limit = saved }
+    TypedChainBudget.limit = TypedChainBudget.spent
+    let fresh = try rootNode("VStack { Text(\"q\").italic(); Image(systemName: \"moon\"); Divider() }")
+    #expect(storedType(of: renderView(fresh, context(.typedChildren))) == "VStack<SlotChildren>")
+}
+
+@MainActor
+@Test("The widest typed region stays within an absolute stack budget")
+func widestTypedRegionStackDepth() throws {
+    let node = try rootNode(wideRegion(4, 6))
+    let depth = stackDepth(building: node, .typedChildren)
+    print("stack depth for a typed region of \(maximumTypedRegionNodes) nodes: \(depth) bytes")
+    #expect(depth > 0 && depth < maximumDebugStackPerTypedRegion, "\(depth) bytes")
+}
+
 @MainActor
 @Test("A typed modifier chain longer than the limit is cut by an erased slot")
 func longTypedChainsAreCut() throws {
@@ -187,7 +235,9 @@ func longestChainStackDepth() throws {
     for node in [longest, styled] {
         let typed = stackDepth(building: node, .typed)
         let erased = stackDepth(building: node, .erased)
-        print("stack depth for 127 modifiers: typed \(typed) bytes, erased \(erased) bytes")
+        let children = stackDepth(building: node, .typedChildren)
+        print("stack depth for 127 modifiers: typed \(typed) bytes, erased \(erased) bytes, typed children \(children) bytes")
+        #expect(children > 0 && children < budget, "typed children \(children) bytes")
         #expect(erased > 0 && erased < budget, "erased \(erased) bytes")
         #expect(typed < budget, "typed \(typed) bytes")
         #expect(typed > 0 && typed < erased + erased / 4, "typed \(typed) bytes against erased \(erased) bytes")
@@ -197,6 +247,7 @@ func longestChainStackDepth() throws {
 private let maximumDebugStackPerNestedViewArgument: UInt = 1_000
 private let maximumDebugStackPerModifier: UInt = 2_500
 private let maximumDebugStackPerWrappedViewArgument: UInt = 2_000
+private let maximumDebugStackPerTypedRegion: UInt = 250_000
 
 private func nestedOverlays(_ depth: Int) -> String {
     (0..<depth).reduce("Text(\"x\")") { inner, _ in "Text(\"x\").overlay(\(inner))" }
@@ -207,18 +258,19 @@ private func wrappedOverlays(_ depth: Int) -> String {
 }
 
 private func nestedSectionHeaders(_ depth: Int) -> String {
-    "List { " + (0..<depth).reduce("Text(\"x\")") { inner, _ in "Section(header: \(inner)) { Text(\"r\") }" } + " }"
+    (0..<depth).reduce("Text(\"x\")") { inner, _ in "Section(header: \(inner)) { Text(\"r\") }" }
 }
 
 @MainActor
 @Test("Nested view arguments stay within an absolute stack budget per level in both shapes", arguments: [
     ("nested overlays", nestedOverlays(93), 93, maximumDebugStackPerNestedViewArgument),
     ("overlays wrapped by a padding", wrappedOverlays(63), 63, maximumDebugStackPerWrappedViewArgument),
-    ("section headers in a list", nestedSectionHeaders(92), 92, maximumDebugStackPerNestedViewArgument),
+    ("section headers", nestedSectionHeaders(92), 92, maximumDebugStackPerNestedViewArgument),
+    ("nested stacks", nestedStacks(60), 60, maximumDebugStackPerModifier),
 ])
 func nestedViewArgumentStackDepth(name: String, body: String, levels: Int, perLevel: UInt) throws {
     let node = try rootNode(body)
-    for shape in [BridgeShape.typed, .erased] {
+    for shape in [BridgeShape.typed, .erased, .typedChildren] {
         let depth = stackDepth(building: node, shape)
         print("stack depth for \(levels) \(name), \(shape): \(depth) bytes, \(depth / UInt(levels)) per level")
         #expect(depth > 0 && depth < UInt(levels) * perLevel, "\(name), \(shape): \(depth) bytes")

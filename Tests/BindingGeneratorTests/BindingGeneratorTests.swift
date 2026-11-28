@@ -1134,7 +1134,7 @@ private func casesWithGuards(_ function: String) -> [String] {
 
 @Test func everyModifierThatCanBuildSeveralTypesFoldsAVariantIntoItsChainSignature() throws {
     let bridge = try generatedBridge()
-    let variants = Set(casesWithGuards(generatedFunction("modifierTypeVariant(", in: bridge)).map { $0.split(separator: " ").last.map(String.init) ?? "" })
+    let variants = Set(casesWithGuards(generatedFunction("typeVariant(", in: bridge)).map { $0.split(separator: " ").last.map(String.init) ?? "" })
     let functions = bridge.components(separatedBy: "\nprivate func view").dropFirst()
     var branching: [String] = []
     for function in functions where function.contains("<V: View, S: ViewSink>(_ base: V,") {

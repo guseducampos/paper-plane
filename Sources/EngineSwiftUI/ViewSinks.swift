@@ -6,8 +6,27 @@ import SwiftUI
 public enum BridgeShape: Sendable, Equatable {
     case typed
     case erased
+    case typedChildren
 
-    public static let processDefault: BridgeShape = ProcessInfo.processInfo.environment["DUI_ERASED_BRIDGE"] == "1" ? .erased : .typed
+    public static let processDefault: BridgeShape = shape(in: ProcessInfo.processInfo.environment)
+
+    static func shape(in environment: [String: String]) -> BridgeShape {
+        if environment["DUI_ERASED_BRIDGE"] == "1" { return .erased }
+        if environment["DUI_TYPED_CHILDREN"] == "1" { return .typedChildren }
+        return .typed
+    }
+}
+
+let maximumTypedRegionNodes = 32
+let maximumTypedRegionDepth = 4
+
+extension RenderContext {
+    var outsideTypedRegion: RenderContext {
+        guard typedRegionLevel != 0 else { return self }
+        var outside = self
+        outside.typedRegionLevel = 0
+        return outside
+    }
 }
 
 let maximumTypedModifierChain = 16
@@ -38,7 +57,7 @@ final class ChainTokens {
     func add(_ node: ViewNode) {
         levels += 1
         mix(node.api)
-        mix(modifierTypeVariant(node))
+        mix(typeVariant(node))
     }
 
     private func mix(_ value: Int) {
@@ -68,7 +87,7 @@ private func defaultTypedChainLimit() -> Int {
 
 @MainActor
 public enum TypedChainBudget {
-    public internal(set) static var limit = defaultTypedChainLimit()
+    public static var limit = defaultTypedChainLimit()
     private static var admitted = Set<TypedChainSignature>()
 
     public private(set) static var spent = 0
@@ -143,6 +162,9 @@ enum ChainStep {
 
 @MainActor @_semantics("optimize.sil.specialize.generic.never")
 func build<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    if tokens.typesChildren, typedContentArgument(node) != nil {
+        return buildContainer(node, tokens, sink)
+    }
     switch chainStep(node, tokens) {
     case .chain: return chained(node, tokens, sink)
     case .erased: return sink.takeErased(erasedModifier(node, tokens) ?? unbridgedModifier(node))
@@ -160,7 +182,13 @@ func chained<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) 
 
 @MainActor @inline(never)
 func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    erasedModifier(node, tokens) ?? build(node, tokens, ErasingSink())
+    guard tokens.typedRegionLevel == 0 else { return renderViewOutsideRegion(node, tokens) }
+    return erasedModifier(node, tokens) ?? build(node, tokens, ErasingSink())
+}
+
+@MainActor @inline(never)
+private func renderViewOutsideRegion(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
+    renderView(node, tokens.outsideTypedRegion)
 }
 
 @MainActor @inline(never)
@@ -176,6 +204,129 @@ func specialBuild<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink
     case forEachViewAPI: return sink.take(ForEachRows(node: node, tokens: tokens))
     case colorViewAPI: return sink.take(valueArgument_Color(node.argumentValue(0), tokens) ?? Color.clear)
     default: return sink.takeErased(specialView(node, tokens))
+    }
+}
+
+enum TypedRegionMarker {}
+
+struct TypedRegionPlan {
+    var signature: UInt64 = 14_695_981_039_346_656_037
+    var cost = 1
+    var nodes = 0
+
+    mutating func mix(_ value: Int) {
+        signature = (signature ^ UInt64(bitPattern: Int64(value))) &* 1_099_511_628_211
+    }
+}
+
+@MainActor
+func typedChildTokens(_ children: [ViewNode], _ tokens: RenderContext) -> RenderContext? {
+    guard children.count <= maximumFixedSlots, tokens.typedRegionLevel < maximumTypedRegionDepth else { return nil }
+    if tokens.typedRegionLevel == 0 {
+        var plan = TypedRegionPlan()
+        plan.mix(tokens.decorateControl == nil ? 0 : 1)
+        plan.mix(children.count)
+        plan.cost += children.count
+        for child in children {
+            guard planTypedRegion(child, tokens, level: 1, &plan) else { return nil }
+        }
+        let signature = TypedChainSignature(leaf: ObjectIdentifier(TypedRegionMarker.self), modifiers: plan.signature)
+        guard TypedChainBudget.admits(signature, levels: plan.cost) else { return nil }
+    }
+    var inside = tokens
+    inside.typedRegionLevel += 1
+    return inside
+}
+
+@MainActor
+private func planTypedRegion(_ node: ViewNode, _ tokens: RenderContext, level: Int, _ plan: inout TypedRegionPlan) -> Bool {
+    plan.nodes += 1
+    guard plan.nodes <= maximumTypedRegionNodes else { return false }
+    plan.mix(node.api)
+    plan.mix(typeVariant(node))
+    if let content = typedContentArgument(node), node.views(content).count <= maximumFixedSlots, level < maximumTypedRegionDepth {
+        let children = node.views(content)
+        plan.mix(children.count)
+        plan.cost += children.count + 1
+        return children.allSatisfy { planTypedRegion($0, tokens, level: level + 1, &plan) }
+    }
+    switch chainStep(node, tokens) {
+    case .chain, .receiverOnly:
+        return planTypedRegion(node.view(0), tokens, level: level, &plan)
+    default:
+        plan.cost += 1
+        return true
+    }
+}
+
+@MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+func buildContainer<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
+    guard let content = typedContentArgument(node), let inside = typedChildTokens(node.views(content), tokens) else {
+        return buildLeaf(node, tokens, sink)
+    }
+    return typedChildren(node.views(content)[...], ChainTokens(inside), ContainerSink(node: node, box: ChainTokens(tokens), next: sink))
+}
+
+@MainActor @_semantics("optimize.sil.specialize.generic.never")
+func typedChildren<S: ViewSink>(_ nodes: ArraySlice<ViewNode>, _ box: ChainTokens, _ sink: S) -> S.Result {
+    guard let first = nodes.first else { return sink.take(EmptyView()) }
+    guard nodes.count > 1 else { return build(first, box.tokens, sink) }
+    return build(first, box.tokens, HeadSink(rest: nodes.dropFirst(), box: box, next: sink))
+}
+
+struct ContainerSink<Next: ViewSink>: ViewSink {
+    let node: ViewNode
+    let box: ChainTokens
+    let next: Next
+
+    var chainDepth: Int { 0 }
+    var chainTokens: ChainTokens? { nil }
+
+    @MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+    func take<V: View>(_ content: V) -> Next.Result {
+        applyContainer(content, node, box.tokens, next)
+    }
+
+    @MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+    func takeErased(_ content: AnyView) -> Next.Result {
+        applyContainer(content, node, box.tokens, next)
+    }
+}
+
+struct HeadSink<Next: ViewSink>: ViewSink {
+    let rest: ArraySlice<ViewNode>
+    let box: ChainTokens
+    let next: Next
+
+    var chainDepth: Int { 0 }
+    var chainTokens: ChainTokens? { nil }
+
+    @MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+    func take<V: View>(_ head: V) -> Next.Result {
+        typedChildren(rest, box, TailSink(head: head, next: next))
+    }
+
+    @MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+    func takeErased(_ head: AnyView) -> Next.Result {
+        typedChildren(rest, box, TailSink(head: head, next: next))
+    }
+}
+
+struct TailSink<Head: View, Next: ViewSink>: ViewSink {
+    let head: Head
+    let next: Next
+
+    var chainDepth: Int { 0 }
+    var chainTokens: ChainTokens? { nil }
+
+    @MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+    func take<V: View>(_ tail: V) -> Next.Result {
+        next.take(TupleView((head, tail)))
+    }
+
+    @MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+    func takeErased(_ tail: AnyView) -> Next.Result {
+        next.take(TupleView((head, tail)))
     }
 }
 
