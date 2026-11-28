@@ -55,16 +55,20 @@ fi
 
 run_symbol='_$s8EngineVM7MachineC3run11stepQuantumAA0C6StatusOSi_tF'
 selects=$(xcrun llvm-objdump -d --no-show-raw-insn --disassemble-symbols="$run_symbol" "$object" | /usr/bin/awk '
-    /\tcs(el|inc|inv|neg)\t/ {
+    function number(register) {
+        sub(/^[xw]/, "", register)
+        return register
+    }
+    /\t(csel|csinc|csinv|csneg|cinc|cinv|cneg|cset|csetm)\t/ {
         split($0, fields, "\t")
         split(fields[length(fields)], operands, ",")
-        target = operands[1]
+        target = number(operands[1])
         window = 3
         next
     }
     window > 0 {
         window--
-        if ($0 ~ /\tadd\t/ && $0 ~ ("[, ]" target ", (lsl|sxtw) #3")) { print }
+        if ($0 ~ /\tadd\t/ && $0 ~ ("[, ][xw]" target ", (lsl|sxtw|uxtw) #3")) { print }
     }
 ')
 if [[ -n "$selects" ]]; then

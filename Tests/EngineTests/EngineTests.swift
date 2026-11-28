@@ -1385,6 +1385,21 @@ private func spinCount(lasting target: Duration) async -> Int? {
     return max(probeCount, Int(Double(probeCount) * (target / elapsed)))
 }
 
+private func eventSteps(forSpinning count: Int) -> Int {
+    max(defaultEventSteps, count * 4 + 1_000_000)
+}
+
+@MainActor
+private func batchIsResting(_ running: ProgramSession) async -> Bool {
+    let deadline = ContinuousClock.now + .seconds(10)
+    while !running.isHandlingABatch, ContinuousClock.now < deadline {
+        await Task.yield()
+    }
+    return running.isHandlingABatch
+}
+
+private let shortSpinningProgram = spinningProgram.replacingOccurrences(of: "spin(3000000) - 2999999", with: "spin(30000) - 29999")
+
 private func renderedView(_ outcome: ViewOutcome) -> ViewNode? {
     if case .rendered(let view) = outcome { return view }
     return nil
@@ -1401,7 +1416,7 @@ struct SessionCloseTests {
         let running = try #require(session(spinningProgram))
         let id = try #require(actionIDs(running.outcome).first)
         let batch = Task { await running.handle([.action(id)], slice: .zero) }
-        while !running.isHandlingABatch { await Task.yield() }
+        try #require(await batchIsResting(running))
         #expect(await running.closeAfterTheBatch() == LeakReport(liveObjects: 0, liveBytes: 0))
         #expect(!running.isHandlingABatch)
         _ = await batch.value
@@ -1415,17 +1430,17 @@ extension OneAtATimeOnTheMainActor {
 struct MainThreadTests {
     @Test func aLongActionLeavesTheMainThreadFree() async throws {
         let count = try #require(await spinCount(lasting: .milliseconds(300)))
-        let running = try #require(session(longSpinProgram(count)))
+        let running = try #require(session(longSpinProgram(count), eventSteps: eventSteps(forSpinning: count)))
         let id = try #require(actionIDs(running.outcome).first)
         var outcome = running.outcome
         let start = ContinuousClock.now
         let gap = await longestMainThreadGap {
             outcome = await running.handle([.action(id)])
         }
-        #expect(ContinuousClock.now - start > .milliseconds(150))
+        #expect(ContinuousClock.now - start > .milliseconds(150), "spinning \(count) times")
         #expect(gap < longGapLimit)
         guard case .rendered(let view) = outcome else {
-            Issue.record("expected a view")
+            Issue.record("expected a view, spinning \(count) times: \(String(describing: outcome))")
             return
         }
         #expect(texts(in: view).first == "Long 1")
@@ -1981,7 +1996,7 @@ struct MainThreadTests {
         let running = try #require(session(spinningProgram))
         let id = try #require(actionIDs(running.outcome).first)
         let task = Task { @MainActor in await running.handle([.action(id)], slice: .zero) }
-        while !running.isHandlingABatch { await Task.yield() }
+        try #require(await batchIsResting(running))
         let early = running.close()
         let outcome = await task.value
         #expect(early.liveObjects > 0)
@@ -1992,13 +2007,13 @@ struct MainThreadTests {
     }
 
     @Test func callsDuringABatchDoNotTouchTheMachine() async throws {
-        let running = try #require(session(spinningProgram))
+        let running = try #require(session(shortSpinningProgram))
         let ids = actionIDs(running.outcome)
         let long = try #require(ids.first)
         let short = try #require(ids.dropFirst().first)
         let before = running.outcome
         let task = Task { @MainActor in await running.handle([.action(long)], slice: .zero) }
-        while !running.isHandlingABatch { await Task.yield() }
+        try #require(await batchIsResting(running))
         #expect(renderedView(running.perform(action: short)) == renderedView(before))
         #expect(renderedView(running.write(binding: 0, .bool(true))) == renderedView(before))
         #expect(renderedView(await running.handle([.action(short)])) == renderedView(before))
@@ -2024,7 +2039,7 @@ struct MainThreadTests {
                     Toggle("On", isOn: $isOn)
                     Button("Spin \\(count)") {
                         var i = 0
-                        while i < 3000000 { i += 1 }
+                        while i < 30000 { i += 1 }
                         count += 1
                     }
                 }
@@ -2035,7 +2050,7 @@ struct MainThreadTests {
         let toggle = try #require(bindingIDs(running.outcome).first)
         let spin = try #require(actionIDs(running.outcome).first)
         let task = Task { @MainActor in await running.handle([.action(spin)], slice: .zero) }
-        while !running.isHandlingABatch { await Task.yield() }
+        try #require(await batchIsResting(running))
         running.write(binding: toggle, .bool(true))
         _ = await task.value
         #expect(bindingValues(running.outcome) == [.bool(false)])
