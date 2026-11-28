@@ -293,8 +293,8 @@ public final class ProgramSession {
     private let eventSteps: Int
     private let stepQuantum: Int
     public private(set) var outcome: ViewOutcome = .noRootView
-    private var isHandling = false
-    private var isClosed = false
+    private(set) var isHandling = false
+    private(set) var isClosed = false
     private var batchEndWaiters: [CheckedContinuation<Void, Never>] = []
     private var publishedTransaction = BatchTransaction.plain
     private var intermediateSteps: [PublishStep] = []
@@ -327,6 +327,7 @@ public final class ProgramSession {
     private var waitingRequests: [(task: Int, request: NetworkRequestRecord)] = []
     private let settingsStore: (any ProgramSettingsStore)?
     let shapePaths = ShapePathCache()
+    let lazyRowLedger = LazyRowLedger()
     private var settingsLedger = SettingsLedger()
     let timerHub = TimerHub()
     public var settingsFailures: [SettingsFailure] { settingsLedger.failures }
@@ -572,6 +573,8 @@ public final class ProgramSession {
             case .cancelTask(let token):
                 guard let task = tasksByToken[token] else { continue }
                 machine.cancelTask(task)
+            case .refreshLazyRows:
+                changed = true
             case .timerTick(let key):
                 switch beginTimerTick(key) {
                 case .skip:
@@ -986,6 +989,7 @@ public final class ProgramSession {
 
     @MainActor
     private func finishHandling() {
+        lazyRowLedger.completedBatches += 1
         updateTimers()
         persistSettings()
         idleAfterBatch.awaitNext()

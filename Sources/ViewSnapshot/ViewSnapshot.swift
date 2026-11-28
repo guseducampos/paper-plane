@@ -140,10 +140,11 @@ public enum InteractionStep: Sendable, Equatable {
     case toggle(Int, to: Bool)
     case type(Int, text: String)
     case submit(Int)
+    case scroll(to: Double)
 
     public var controlKind: ControlKind {
         switch self {
-        case .press, .doubleClick, .hold: .action
+        case .press, .doubleClick, .hold, .scroll: .action
         case .toggle, .type, .submit: .binding
         }
     }
@@ -153,6 +154,8 @@ public enum InteractionStep: Sendable, Equatable {
         case .press(let number), .doubleClick(let number), .hold(let number, _), .toggle(let number, _), .type(let number, _),
              .submit(let number):
             number
+        case .scroll:
+            -1
         }
     }
 }
@@ -539,6 +542,9 @@ public final class LiveSnapshot {
 
     public func begin(_ step: InteractionStep) -> ContinuousClock.Instant? {
         settle()
+        if case .scroll(let offset) = step {
+            return scroll(to: offset)
+        }
         guard let frame = locate(step, frames) else { return nil }
         let center = CGPoint(x: frame.midX, y: frame.midY)
         switch step {
@@ -558,6 +564,8 @@ public final class LiveSnapshot {
             let start = ContinuousClock.now
             press(key: "\r", code: returnKeyCode)
             return start
+        case .scroll:
+            return nil
         case .type(_, let text):
             click(at: center)
             settle()
@@ -578,6 +586,20 @@ public final class LiveSnapshot {
             }
             return start
         }
+    }
+
+    private func scroll(to offset: Double) -> ContinuousClock.Instant? {
+        let scrollViews = descendants(of: host).compactMap { $0 as? NSScrollView }
+        guard let scrollView = scrollViews.max(by: { scrolledArea($0) < scrolledArea($1) }) else { return nil }
+        let start = ContinuousClock.now
+        scrollView.contentView.scroll(to: NSPoint(x: scrollView.contentView.bounds.origin.x, y: offset))
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+        return start
+    }
+
+    private func scrolledArea(_ scrollView: NSScrollView) -> CGFloat {
+        guard let document = scrollView.documentView else { return 0 }
+        return document.frame.width * document.frame.height
     }
 
     private func endEditing() {

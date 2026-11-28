@@ -1,3 +1,4 @@
+import EngineBytecode
 import EngineVM
 
 private let forEachAPI = -4
@@ -21,7 +22,7 @@ extension ViewNode {
         var merged = arguments
         var isUnchanged = true
         for index in arguments.indices {
-            let (argument, same) = Self.sharing(arguments[index], with: old.arguments[index], keyedRows: api == forEachAPI)
+            let (argument, same) = Self.sharing(arguments[index], with: old.arguments[index], keyedRows: api == forEachAPI || api == lazyRowsViewAPI)
             merged[index] = argument
             isUnchanged = isUnchanged && same
         }

@@ -25,6 +25,7 @@ public func drawSettled<Drawn>(
         var reported: [Int: ViewArgument] = [:]
         let drawn = draw(node, { binding, value in reported[binding] = value }, stop)
         session.finishShapePass()
+        session.finishLazyRowTurn()
         guard !reported.isEmpty else { return SettledDrawing(drawn: drawn, isSettled: true, layoutStop: stops.first) }
         for (binding, value) in reported.sorted(by: { $0.key < $1.key }) {
             session.write(binding: binding, value)

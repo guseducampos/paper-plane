@@ -158,6 +158,8 @@ public indirect enum ExprKind {
     case viewScope(site: Int, Expr)
     case keyedViewScope(key: Expr, Expr)
     case forEachViews(element: Variable, source: ForEachSource, id: Expr, idKind: Int, body: [Expr])
+    case lazyForEachViews(LazyRows)
+    case lazyRow(LazyRows)
     case viewStatements([Stmt], result: Variable)
     case checkedCall(Expr, failed: Expr)
     case optionalTry(Expr, recover: Stmt)
@@ -167,6 +169,30 @@ public indirect enum ExprKind {
 public enum ProjectionStep {
     case field(Int)
     case index(Expr)
+}
+
+public final class LazyRows {
+    public let element: Variable
+    public let source: ForEachSource
+    public let id: Expr
+    public let idKind: Int
+    public let body: [Expr]
+    public let site: Int
+    public let held: Variable
+    public let builder: FunctionDecl
+    public let index: Variable
+
+    public init(element: Variable, source: ForEachSource, id: Expr, idKind: Int, body: [Expr], site: Int, held: Variable, builder: FunctionDecl, index: Variable) {
+        self.element = element
+        self.source = source
+        self.id = id
+        self.idKind = idKind
+        self.body = body
+        self.site = site
+        self.held = held
+        self.builder = builder
+        self.index = index
+    }
 }
 
 public enum ForEachSource {
@@ -257,6 +283,7 @@ public struct ResolvedProgram {
     public let rootSetup: FunctionDecl?
     public let taskInvoker: FunctionDecl?
     public let shapeInvoker: FunctionDecl?
+    public let lazyRowInvoker: FunctionDecl?
     public let buttonAPIs: Set<Int>
     public let costlyViewAPIs: Set<Int>
     public let formRowGroupAPIs: Set<Int>
@@ -272,6 +299,7 @@ public struct ResolvedProgram {
         rootSetup: FunctionDecl?,
         taskInvoker: FunctionDecl? = nil,
         shapeInvoker: FunctionDecl? = nil,
+        lazyRowInvoker: FunctionDecl? = nil,
         buttonAPIs: Set<Int>,
         costlyViewAPIs: Set<Int> = [],
         formRowGroupAPIs: Set<Int> = [],
@@ -286,6 +314,7 @@ public struct ResolvedProgram {
         self.rootSetup = rootSetup
         self.taskInvoker = taskInvoker
         self.shapeInvoker = shapeInvoker
+        self.lazyRowInvoker = lazyRowInvoker
         self.buttonAPIs = buttonAPIs
         self.costlyViewAPIs = costlyViewAPIs
         self.formRowGroupAPIs = formRowGroupAPIs

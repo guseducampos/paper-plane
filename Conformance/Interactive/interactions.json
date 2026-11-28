@@ -2116,5 +2116,137 @@
       2,
       0
     ]
+  },
+  {
+    "file": "lazy-rows-appear-and-state-while-scrolling.swift",
+    "steps": [
+      {
+        "toggle": 0,
+        "to": true
+      },
+      {
+        "scroll": 300.0
+      },
+      {
+        "scroll": 0.0
+      },
+      {
+        "scroll": 2000.0
+      },
+      {
+        "scroll": 4000.0
+      },
+      {
+        "scroll": 6000.0
+      },
+      {
+        "scroll": 8000.0
+      },
+      {
+        "scroll": 10000.0
+      },
+      {
+        "scroll": 12000.0
+      },
+      {
+        "scroll": 14000.0
+      },
+      {
+        "scroll": 16000.0
+      },
+      {
+        "scroll": 18000.0
+      },
+      {
+        "scroll": 20000.0
+      },
+      {
+        "scroll": 22000.0
+      },
+      {
+        "scroll": 24000.0
+      },
+      {
+        "scroll": 26000.0
+      },
+      {
+        "scroll": 28000.0
+      },
+      {
+        "scroll": 30000.0
+      },
+      {
+        "scroll": 32000.0
+      },
+      {
+        "scroll": 34000.0
+      },
+      {
+        "scroll": 36000.0
+      },
+      {
+        "scroll": 38000.0
+      },
+      {
+        "scroll": 40000.0
+      },
+      {
+        "scroll": 42000.0
+      },
+      {
+        "scroll": 44000.0
+      },
+      {
+        "scroll": 46000.0
+      },
+      {
+        "scroll": 48000.0
+      },
+      {
+        "scroll": 50000.0
+      },
+      {
+        "scroll": 52000.0
+      },
+      {
+        "scroll": 0.0
+      }
+    ]
+  },
+  {
+    "file": "lazy-rows-data-changes-while-scrolled.swift",
+    "steps": [
+      {
+        "scroll": 600.0
+      },
+      0,
+      1,
+      2,
+      3,
+      {
+        "scroll": 0.0
+      }
+    ]
+  },
+  {
+    "file": "lazy-rows-scroll-to-a-far-row-with-varying-heights.swift",
+    "steps": [
+      0,
+      2
+    ]
+  },
+  {
+    "file": "lazy-rows-carousels-in-a-lazy-list.swift",
+    "steps": [
+      {
+        "scroll": 700.0
+      },
+      {
+        "scroll": 3000.0
+      },
+      {
+        "scroll": 0.0
+      }
+    ]
   }
 ]

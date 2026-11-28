@@ -36,7 +36,8 @@ public final class LiveProgram {
             liveTasks: { session.liveTaskCount },
             failure: { session.failure },
             loadImage: { await session.loadImage($0) },
-            drawShape: { session.shapePath(action: $0, fingerprint: $1, in: $2) }
+            drawShape: { session.shapePath(action: $0, fingerprint: $1, in: $2) },
+            lazyRows: session.lazyRowHandlers
         )
         session.taskReady = { [weak model] event in model?.deliver(event) }
         session.taskFinished = { [weak model] token in model?.finishTask(token) }
@@ -166,6 +167,8 @@ public enum EngineControls {
         case .type(let position, _), .submit(let position):
             guard let binding = binding(at: position, in: node), !binding.isBool, binding.isUnique else { return nil }
             return ControlKey(kind: .binding, number: binding.id)
+        case .scroll:
+            return nil
         }
     }
 
@@ -246,6 +249,7 @@ extension InteractionStep: Decodable {
         case hold
         case seconds
         case submit
+        case scroll
     }
 
     public init(from decoder: any Decoder) throws {
@@ -262,6 +266,8 @@ extension InteractionStep: Decodable {
             self = .hold(index, seconds: try container.decode(Double.self, forKey: .seconds))
         } else if let index = try container.decodeIfPresent(Int.self, forKey: .submit) {
             self = .submit(index)
+        } else if let offset = try container.decodeIfPresent(Double.self, forKey: .scroll) {
+            self = .scroll(to: offset)
         } else {
             self = .type(try container.decode(Int.self, forKey: .type), text: try container.decode(String.self, forKey: .text))
         }

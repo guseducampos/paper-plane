@@ -252,6 +252,7 @@ func specialBuild<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink
     switch node.api {
     case conditionalViewAPI: return sink.take(ConditionalBranches(node: node, tokens: tokens))
     case forEachViewAPI: return sink.take(ForEachRows(node: node, tokens: tokens))
+    case lazyRowsViewAPI: return sink.take(LazyRowsView(node: node, tokens: tokens))
     case colorViewAPI: return sink.take(valueArgument_Color(node.argumentValue(0), tokens) ?? Color.clear)
     default: return sink.takeErased(specialView(node, tokens))
     }

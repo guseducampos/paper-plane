@@ -117,6 +117,7 @@ A function may use at most 65,535 registers in each bank. A single value may use
 - `Compiler.swift`: `compile`, `ModuleCompiler`, constant pools, budgets.
 - `Layout.swift`: `Layout`, `Slots`, `LayoutTable`.
 - `FunctionEmitter.swift`: frames, register allocation, jumps.
+- `EmitLazyRows.swift`: a lazy `ForEach`: its site's view scope, the bounds or the data and its keys, the row closure, the leased rows built in a loop of closure calls, and the lazy rows node; and the row closure's body, which reads its element by index and emits the same row node as the eager path, with the row's index and lease generation added.
 - `EmitStatements.swift`: control flow, loops, `switch`, patterns.
 - `EmitExpressions.swift`: expressions and calls.
 - `EmitPlaces.swift`: places, assignment, mutating calls, builtins.

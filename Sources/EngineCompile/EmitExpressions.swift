@@ -220,6 +220,10 @@ extension FunctionEmitter {
             emitKeyedViewScope(key, inner, into: target)
         case .forEachViews(let element, let source, let id, let idKind, let body):
             emitForEachViews(element, source, id: id, idKind: idKind, body: body, into: target.ref)
+        case .lazyForEachViews(let rows):
+            emitLazyForEachViews(rows, into: target.ref)
+        case .lazyRow(let rows):
+            emitLazyRow(rows, into: target.ref)
         case .viewStatements(let body, let result):
             bind(result, to: target)
             emitBlock(body)
@@ -553,21 +557,30 @@ extension FunctionEmitter {
         emitForEachLoop(element, source) {
             let rowRawMark = rawTop
             let rowRefMark = refTop
-            let base = allocate(isText ? Layout(raw: 1, ref: 2) : Layout(raw: 2, ref: 1))
-            emit(id, into: base)
-            emitWide(.loadInt, isText ? base.raw : base.raw + 1, idKind)
-            emitOp(.viewEnterKey, isText ? base.ref : base.raw, isText ? 1 : 0)
-            emitRowViews(body, into: isText ? base.ref + 1 : base.ref)
-            emitOp(.viewExit)
-            let row = allocate(.refSlot)
-            emitOp(.makeView, row.ref, base.raw, base.ref)
-            emitOp(.extended, rowLayout)
+            let row = emitRow(id: id, idKind: idKind, body: body, isText: isText, layout: rowLayout, extraRaw: [])
             emitOp(.arrayAppend, rows, row.raw, row.ref)
             release(rawMark: rowRawMark, refMark: rowRefMark)
         }
         emitOp(.makeView, target, rawTop, rows)
         emitOp(.extended, module.viewLayout(api: forEachViewAPI, arguments: [.views]))
         release(rawMark: rawMark, refMark: refMark)
+    }
+
+    func emitRow(id: Expr, idKind: Int, body: [Expr], isText: Bool, layout rowLayout: Int, extraRaw: [Int]) -> Slots {
+        let keyRaw = isText ? 0 : 1
+        let base = allocate(Layout(raw: keyRaw + 1 + extraRaw.count, ref: isText ? 2 : 1))
+        emit(id, into: base)
+        emitWide(.loadInt, base.raw + keyRaw, idKind)
+        for (offset, source) in extraRaw.enumerated() {
+            emitOp(.moveRaw, base.raw + keyRaw + 1 + offset, source)
+        }
+        emitOp(.viewEnterKey, isText ? base.ref : base.raw, isText ? 1 : 0)
+        emitRowViews(body, into: isText ? base.ref + 1 : base.ref)
+        emitOp(.viewExit)
+        let row = allocate(.refSlot)
+        emitOp(.makeView, row.ref, base.raw, base.ref)
+        emitOp(.extended, rowLayout)
+        return row
     }
 
     private func emitKeyedViewScope(_ key: Expr, _ inner: Expr, into target: Slots) {

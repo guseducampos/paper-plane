@@ -1,4 +1,5 @@
-import Engine
+@testable import Engine
+import EngineBytecode
 @testable import EngineSwiftUI
 import EngineVM
 import SwiftUI
@@ -143,4 +144,85 @@ func nodeViewsStartOutsideARegion() throws {
     #expect(slotBodyType(NodeView(node: text, tokens: inside).body) == "Text")
     let row = try stackRoot("VStack { ForEach(0..<2, id: \\.self) { index in Text(\"\\(index)\") } }")
     #expect(slotBodyType(NodeView(node: row, tokens: inside).body).hasPrefix("VStack<"))
+}
+
+private let worstLazyRow = "VStack { Text(\"r\\(number)\")" + String(repeating: ".padding(1)", count: 110) + " }"
+
+private let worstLazyProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    var body: some View {
+        ScrollView {
+            LazyVStack {
+                ForEach(0..<5000, id: \\.self) { number in
+                    \(nested(4) { "VStack { Text(\"a\"); \($0) }" }.replacingOccurrences(of: "Text(\"x\")", with: worstLazyRow))
+                }
+            }
+        }
+        .frame(width: 300, height: 300)
+    }
+}
+"""
+
+private let lazyRowStackBytes = 512 * 1024
+
+private final class LazyRowBuildOnASmallStack: @unchecked Sendable {
+    let machine: Machine
+    let request: LazyRowRequest
+    var built = false
+    private let done = DispatchSemaphore(value: 0)
+
+    init(machine: Machine, request: LazyRowRequest) {
+        self.machine = machine
+        self.request = request
+    }
+
+    func run() -> Bool {
+        let thread = Thread { [self] in
+            if case .built = machine.buildLazyRow(request, allowingSteps: maximumLazyRowSteps) {
+                built = true
+            }
+            done.signal()
+        }
+        thread.stackSize = lazyRowStackBytes
+        thread.start()
+        done.wait()
+        return built
+    }
+}
+
+@MainActor
+@Test("The deepest row a lazy stack allows builds on demand within a 512 KiB stack, as much as a thread other than the main one has, and its eager part stays within the whole-stack budget")
+func theDeepestLazyRowBuildsWithinASmallStack() throws {
+    guard case .compiled(let compiled) = compileProgram(source: worstLazyProgram) else {
+        Issue.record("the worst lazy program was rejected")
+        return
+    }
+    let session = ProgramSession(compiled)
+    guard case .rendered(let root) = session.outcome else {
+        Issue.record("the worst lazy program did not render: \(session.outcome)")
+        return
+    }
+    for shape in [BridgeShape.typed, .erased, .typedChildren] {
+        let depth = wholeStack(building: root, shape)
+        #expect(depth > 0 && depth < maximumWholeStack, "\(shape): \(depth) bytes")
+    }
+    let site = try #require(lazySiteOf(root))
+    let generation = session.leaseLazyRow(site: site, key: .number(3), index: 3)
+    let build = LazyRowBuildOnASmallStack(machine: session.machine, request: LazyRowRequest(site: site, index: 3, key: .number(3), generation: generation))
+    #expect(build.run())
+    _ = session.close()
+}
+
+private func lazySiteOf(_ node: ViewNode) -> Int? {
+    if node.api == lazyRowsViewAPI { return node.int(3) }
+    for argument in node.arguments {
+        switch argument {
+        case .view(let child)?: if let found = lazySiteOf(child) { return found }
+        case .views(let children)?: for child in children { if let found = lazySiteOf(child) { return found } }
+        default: break
+        }
+    }
+    return nil
 }

@@ -50,6 +50,10 @@ extension Expr {
             return [base, body]
         case .forEachViews(_, let source, let id, _, let body):
             return source.expressions + [id] + body
+        case .lazyForEachViews(let rows):
+            return rows.source.expressions + [rows.id] + rows.body
+        case .lazyRow:
+            return []
         case .viewStatements(let body, _):
             return body.flatMap(\.expressions)
         case .checkedCall(let call, let failed):

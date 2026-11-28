@@ -160,6 +160,8 @@ public final class Machine {
     var network = NetworkState()
     var objects = ObjectState()
     var timers = TimerState()
+    var lazyRows = LazyRowState()
+    var pendingRowGeneration = 0
 
     public private(set) var output = ""
 
@@ -332,6 +334,7 @@ public final class Machine {
         releaseAllIntermediateActions()
         releaseWriteLog()
         releaseTasks()
+        releaseLazySites()
         for reference in viewStates.values {
             heap.release(reference)
         }
@@ -405,12 +408,14 @@ public final class Machine {
         formRows = -1
         isFormRowPosition = false
         timers.pendingReceivers = []
+        pendingRowGeneration = 0
         let node = viewNode(result, depth: 0, nesting: .none)
         publishTimerReceivers()
         if isReadingIntermediateTree {
             keepIntermediateTables()
             return node
         }
+        lazyRows.nodesSinceRender = viewNodeCount
         keepRemovedActions()
         releaseActions()
         sweepViewState()
@@ -438,7 +443,96 @@ public final class Machine {
         viewStates = viewStates.filter { isKept($0.key) }
         viewPaths = viewPaths.filter { visited.contains($0.value) }
         elementPaths = elementPaths.filter { visited.contains($0.value) }
+        sweepLazySites(keeping: visited)
         visitedViewPaths = []
+    }
+
+    @inline(never)
+    private func lazyRowsNode(_ storage: UnsafeMutablePointer<StorageObject>, depth: Int, nesting: ControlNesting) -> ViewNode? {
+        let raw = storage.pointee.raw
+        let refs = storage.pointee.refs
+        let lower = raw[0]
+        let count = raw[1]
+        let site = raw[3]
+        guard count >= 0, count <= maximumLazyRows else {
+            setViewTreeProblem(.tooManyLazyRows)
+            return nil
+        }
+        guard let rowsReference = refs[3], rowsReference.pointee.kind == .array, refs[1]?.pointee.kind == .storage else {
+            setViewTreeProblem(.invalidViewArgument)
+            return nil
+        }
+        let keys = lazyRowKeys(refs[0], count: count)
+        guard enterIdentity(lazyRowsArgument) else { return nil }
+        let place = identityPath[identityCount - 1]
+        let array = arrayPointer(rowsReference)
+        let rows = (0..<array.pointee.count).compactMap { viewNode(array.pointee.refs?[$0], depth: depth + 1, nesting: nesting) }
+        leaveIdentity(1)
+        guard treeProblem == nil else { return nil }
+        recordLazySite(site, LazySite(
+            lower: lower, count: count, keys: keys, place: place, depth: depth + 1, nesting: nesting,
+            costlyNesting: costlyContainerNesting, unavailableNesting: unavailableViewNesting,
+            builder: refs[1], environment: refs[2]
+        ))
+        let keyArgument: ViewArgument? = keys.map { $0.isText ? .texts($0.texts) : .integers($0.numbers) }
+        return ViewNode(api: lazyRowsViewAPI, arguments: [.int(lower), .int(count), .int(raw[2]), .int(site), keyArgument, .views(rows)])
+    }
+
+    @inline(never)
+    func readOnDemandLazyRow(_ reference: Ref, site: LazySite) -> ViewNode? {
+        pendingActions = []
+        pendingBindings = [:]
+        pendingBindingIDs = [:]
+        visitedIdentities.removeAll(keepingCapacity: true)
+        identityPath.initialize(to: site.place)
+        identityCount = 1
+        viewNodeCount = lazyRows.nodesSinceRender
+        costlyContainerNesting = site.costlyNesting
+        unavailableViewNesting = site.unavailableNesting
+        costlyContainerPeak = site.costlyNesting
+        unavailableViewPeak = site.unavailableNesting
+        formRows = -1
+        isFormRowPosition = false
+        let node = viewNode(reference, depth: site.depth, nesting: site.nesting)
+        identityCount = 0
+        costlyContainerNesting = 0
+        unavailableViewNesting = 0
+        lazyRows.nodesSinceRender = viewNodeCount
+        visitedViewPaths.removeAll()
+        guard let node, treeProblem == nil else {
+            for action in pendingActions { heap.release(action.closure) }
+            for binding in pendingBindings.values { heap.release(binding.root) }
+            pendingActions = []
+            pendingBindings = [:]
+            pendingBindingIDs = [:]
+            visitedIdentities.removeAll(keepingCapacity: true)
+            return nil
+        }
+        mergeOnDemandTables()
+        return node
+    }
+
+    private func mergeOnDemandTables() {
+        let fresh = Set(pendingActions.map(\.identity))
+        if !fresh.isEmpty, actions.contains(where: { fresh.contains($0.identity) }) {
+            removedActions += actions.filter { fresh.contains($0.identity) }
+            actions.removeAll { fresh.contains($0.identity) }
+        }
+        actions += pendingActions
+        for (id, binding) in pendingBindings {
+            if let replaced = bindings[id] { heap.release(replaced.root) }
+            bindings[id] = binding
+        }
+        for (key, id) in pendingBindingIDs {
+            bindingIDs[key] = id
+        }
+        for (key, identity) in visitedIdentities {
+            identities[key] = identity
+        }
+        pendingActions = []
+        pendingBindings = [:]
+        pendingBindingIDs = [:]
+        visitedIdentities.removeAll(keepingCapacity: true)
     }
 
     @inline(never)
@@ -462,7 +556,8 @@ public final class Machine {
         guard visitedViewPaths.count < maximumViewNodes else { return false }
         let element: ElementKey = isText ? .text(stringValue(refs[register])) : .number(raw[register])
         viewPathStack.append(currentViewPath)
-        let key = ElementPathKey(parent: currentViewPath, element: element)
+        let key = ElementPathKey(parent: currentViewPath, element: element, generation: pendingRowGeneration)
+        pendingRowGeneration = 0
         if let path = elementPaths[key] {
             currentViewPath = path
         } else {
@@ -667,6 +762,9 @@ public final class Machine {
         }
         let keyedRows = layout.api == forEachViewAPI
         defer { leaveIdentity(entered) }
+        if layout.api == lazyRowsViewAPI {
+            return lazyRowsNode(storage, depth: depth, nesting: childNesting)
+        }
         var styleNesting = layout.api == customLabelStyleViewAPI || layout.api == customButtonStyleViewAPI ? beginStyleNesting() : nil
         var nextRaw = 0
         var nextRef = 0
@@ -2001,6 +2099,7 @@ struct RecordedAction {
 }
 
 private let maximumIdentityLevels = maximumViewDepth * 4 + 4
+private let lazyRowsArgument = 7
 private let identitySeed: UInt64 = 0x2545_F491_4F6C_DD1D
 
 enum ElementKey: Hashable {
@@ -2011,4 +2110,5 @@ enum ElementKey: Hashable {
 struct ElementPathKey: Hashable {
     let parent: Int
     let element: ElementKey
+    let generation: Int
 }

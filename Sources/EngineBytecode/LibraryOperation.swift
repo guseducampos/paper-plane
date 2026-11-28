@@ -164,6 +164,9 @@ public enum LibraryOperation: UInt16, Sendable, CaseIterable {
     case endAnimation
     case locationStart
     case locationFinish
+    case lazyRowSite
+    case lazyRowLeases
+    case lazyRowGeneration
 }
 
 public enum CharacterProperty: Int, Sendable, CaseIterable {

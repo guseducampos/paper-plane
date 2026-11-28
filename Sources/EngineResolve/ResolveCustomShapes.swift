@@ -148,7 +148,7 @@ extension Resolver {
             return ("a call with side effects", expression.position)
         case .builtin(.library(let function), _) where function.hasSideEffect:
             return ("a call with side effects", expression.position)
-        case .stateValue, .bindingValue, .stateSlot, .projection, .view, .viewScope, .keyedViewScope, .forEachViews:
+        case .stateValue, .bindingValue, .stateSlot, .projection, .view, .viewScope, .keyedViewScope, .forEachViews, .lazyForEachViews, .lazyRow:
             return ("view state", expression.position)
         case .call(let function, _), .mutatingCall(let function, _, _), .localCall(_, let function, _), .closure(let function), .functionReference(let function):
             if let problem = impurity(of: function, visited: &visited) { return problem }

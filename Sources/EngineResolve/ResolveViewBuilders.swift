@@ -430,7 +430,11 @@ extension Resolver {
             }
             let body = try escapingRowContent(at: position(of: content)) { try viewBuilderChildren(content.statements) }
             let rows = taggedID.map { implicitlyTagged(body, id: $0, at: at) } ?? body
-            return Expr(.forEachViews(element: element, source: source, id: id, idKind: idKind, body: rows), type: .view, position: at)
+            let views = Expr(.forEachViews(element: element, source: source, id: id, idKind: idKind, body: rows), type: .view, position: at)
+            if name == "ForEach", ignored == nil {
+                noteLazyRowCandidate(views, call: call)
+            }
+            return views
         }
     }
 

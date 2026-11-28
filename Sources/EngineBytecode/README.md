@@ -48,5 +48,5 @@ Operands index one of two register banks, chosen by the opcode:
 ## Files
 
 - `Instruction.swift`: `Opcode`, `Instruction`, `TrapReason`, `BindingOperation`, `UUIDOperation`.
-- `Program.swift`: `FunctionCode`, `CaptureLayout`, `ValueDescriptor`, `Program`, including `shapeInvoker`, the drawing node numbers and limits, and `PathSegmentLayout`, the operand count of each path command, which the VM and the bridge share.
+- `Program.swift`: `FunctionCode`, `CaptureLayout`, `ValueDescriptor`, `Program`, including `shapeInvoker` and `lazyRowInvoker`, the drawing node numbers and limits, the lazy rows node number and its limits (`maximumLazyRows`, `maximumLazyRowSteps`, `maximumLazyRowStepsPerTurn`), and `PathSegmentLayout`, the operand count of each path command, which the VM and the bridge share.
 - `LibraryOperation.swift`: `LibraryOperation` and the code tables of its arguments.

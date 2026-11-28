@@ -15,6 +15,8 @@ public enum ViewArgument: Sendable, Equatable {
     case optionalIntBinding(Int, Int?)
     case optionalDoubleBinding(Int, Double?)
     case numbers([Double])
+    case integers([Int])
+    case texts([String])
 
     public static func == (lhs: ViewArgument, rhs: ViewArgument) -> Bool {
         switch lhs {
@@ -60,6 +62,12 @@ public enum ViewArgument: Sendable, Equatable {
         case .numbers(let left):
             guard case .numbers(let right) = rhs else { return false }
             return left.count == right.count && zip(left, right).allSatisfy { $0.bitPattern == $1.bitPattern }
+        case .integers(let left):
+            guard case .integers(let right) = rhs else { return false }
+            return left == right
+        case .texts(let left):
+            guard case .texts(let right) = rhs else { return false }
+            return left.count == right.count && zip(left, right).allSatisfy { $0.utf8.elementsEqual($1.utf8) }
         }
     }
 
@@ -174,6 +182,16 @@ public struct ViewNode: Sendable, Equatable {
         if case .views(let value)? = argument(index) { return value }
         return []
     }
+
+    public func integers(_ index: Int) -> [Int]? {
+        if case .integers(let value)? = argument(index) { return value }
+        return nil
+    }
+
+    public func texts(_ index: Int) -> [String]? {
+        if case .texts(let value)? = argument(index) { return value }
+        return nil
+    }
 }
 
 public enum BindingWrite: Sendable, Equatable {
@@ -192,6 +210,7 @@ public enum ProgramEvent: Sendable, Equatable {
     case resumeTask(Int)
     case cancelTask(token: Int)
     case timerTick(key: Int)
+    case refreshLazyRows
 
     public var isHostWrite: Bool {
         if case .write = self { return true }
@@ -200,7 +219,7 @@ public enum ProgramEvent: Sendable, Equatable {
 
     public var isUnattended: Bool {
         switch self {
-        case .unattendedAction, .startTask, .resumeTask, .cancelTask, .timerTick: true
+        case .unattendedAction, .startTask, .resumeTask, .cancelTask, .timerTick, .refreshLazyRows: true
         default: false
         }
     }

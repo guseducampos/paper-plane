@@ -170,6 +170,10 @@ public let formattedNumberPartViewAPI = -74
 public let formattedDatePartViewAPI = -75
 public let dateStylePartViewAPI = -76
 public let timerReceiverViewAPI = -77
+public let lazyRowsViewAPI = -79
+public let maximumLazyRows = 100_000
+public let maximumLazyRowSteps = 1_000_000
+public let maximumLazyRowStepsPerTurn = 2_000_000
 public let smallestTimerInterval = 0.01
 public let largestTimerInterval = 86_400.0
 public let maximumTimerTicksPerSecond = 250
@@ -226,6 +230,7 @@ public struct Program: Sendable {
     public var rootSetup: Int?
     public var taskInvoker: Int?
     public var shapeInvoker: Int?
+    public var lazyRowInvoker: Int?
     public var viewLayouts: [ViewLayout]
     public var buttonAPIs: Set<Int>
     public var costlyViewAPIs: Set<Int>
@@ -247,6 +252,7 @@ public struct Program: Sendable {
         rootSetup: Int? = nil,
         taskInvoker: Int? = nil,
         shapeInvoker: Int? = nil,
+        lazyRowInvoker: Int? = nil,
         viewLayouts: [ViewLayout] = [],
         buttonAPIs: Set<Int> = [],
         costlyViewAPIs: Set<Int> = [],
@@ -267,6 +273,7 @@ public struct Program: Sendable {
         self.rootSetup = rootSetup
         self.taskInvoker = taskInvoker
         self.shapeInvoker = shapeInvoker
+        self.lazyRowInvoker = lazyRowInvoker
         self.viewLayouts = viewLayouts
         self.buttonAPIs = buttonAPIs
         self.costlyViewAPIs = costlyContainerAPIs.union(costlyViewAPIs)

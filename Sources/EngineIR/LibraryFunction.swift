@@ -164,6 +164,9 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case endAnimation
     case locationStart
     case locationFinish
+    case lazyRowSite
+    case lazyRowLeases
+    case lazyRowGeneration
 }
 
 extension LibraryFunction {
@@ -174,7 +177,7 @@ extension LibraryFunction {
              .urlAppendingPath, .urlAppendingQueryItems, .networkStart, .networkFinish, .urlErrorDescription, .jsonDecodeStart,
              .jsonDecodeFinish, .makeObject, .objectsIdentical, .urlHostEncoded, .urlAppendingPathComponent, .urlComponentsURL,
              .urlComponentsString, .urlComponentsHost, .settingBox, .calendarIsDateIn, .dateFormattedRelative, .checkScrollOutsideBody, .jsonEncode, .refuseErrorText, .timerFireDate, .cancelTimer, .endAnimation,
-             .locationStart, .locationFinish:
+             .locationStart, .locationFinish, .lazyRowSite, .lazyRowLeases, .lazyRowGeneration:
             true
         case .parseInt, .parseDouble, .format, .containsText, .containsCharacters, .localizedCaseInsensitiveContains,
              .localizedStandardContains, .capitalized, .trimming, .replacingOccurrences, .components, .split, .prefix, .suffix,

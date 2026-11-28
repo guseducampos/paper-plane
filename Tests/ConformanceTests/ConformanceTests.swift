@@ -30,6 +30,7 @@ extension InteractionStep {
         case .submit(let index): ".submit(\(index))"
         case .toggle(let index, let value): ".toggle(\(index), to: \(value))"
         case .type(let index, let text): ".type(\(index), text: \(text.debugDescription))"
+        case .scroll(let offset): ".scroll(to: \(offset))"
         }
     }
 }
@@ -906,7 +907,7 @@ func checkRenderedProgram(_ program: ConformanceProgram, shape: BridgeShape) asy
     let (result, drawn) = evaluateRootView(compiled) { _, session -> (image: Data?, shapeFailure: RuntimeTrap?, settled: Bool, layoutStop: TrapReason?) in
         let drawShape: @MainActor (Int, Int, CGRect) -> [Double] = { session.shapePath(action: $0, fingerprint: $1, in: $2) }
         let settled = drawSettled(session) { view, report, stop in
-            snapshotPNG(of: InterpretedView(node: view, showsNavigationBars: false, bridgeShape: shape, drawShape: drawShape, reportGeometry: report, recordLayoutStop: stop))
+            snapshotPNG(of: InterpretedView(node: view, showsNavigationBars: false, bridgeShape: shape, drawShape: drawShape, reportGeometry: report, recordLayoutStop: stop, lazyRows: session.lazyRowHandlers))
         }
         return (settled?.drawn, session.shapeFailure, settled?.isSettled ?? false, settled?.layoutStop)
     }
@@ -1476,7 +1477,7 @@ private func waitUntilIdle(_ model: ProgramModel) async -> Bool {
 private func boundValue(after step: InteractionStep, in root: ViewNode) -> Bool? {
     let arguments = EngineControls.bindings(in: root)
     switch step {
-    case .press, .doubleClick, .hold, .submit:
+    case .press, .doubleClick, .hold, .submit, .scroll:
         return nil
     case .toggle(let position, let value):
         guard arguments.indices.contains(position), case .boolBinding(_, let current) = arguments[position] else { return false }
@@ -1561,6 +1562,16 @@ struct LiveWindowTests {
     @Test("The SwiftUI tasks of a program that stops all end")
     func tasksEndWhenTheProgramStops() async throws {
         try await checkTasksEndWhenTheProgramStops()
+    }
+
+    @Test("A lazy row's task starts when SwiftUI shows the row, is cancelled when it scrolls out and starts again when it comes back")
+    func lazyRowTasksFollowScrolling() async throws {
+        try await checkLazyRowTasksFollowScrolling()
+    }
+
+    @Test("A trap in a lazy row stops the program only when scrolling reaches the row")
+    func aTrapInALazyRowStopsOnlyWhenReached() async throws {
+        try await checkATrapInARowReachedOnlyByScrolling()
     }
 
     @Test("A task modifier starts with its view, ticks on the host clock and is cancelled when its view leaves")

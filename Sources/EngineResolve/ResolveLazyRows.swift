@@ -1,0 +1,384 @@
+import EngineBytecode
+import EngineIR
+import SwiftSyntax
+
+private let lazyContainerNames: Set<String> = ["LazyVStack", "LazyHStack", "LazyVGrid", "LazyHGrid"]
+private let lazyContentGroupNames: Set<String> = ["Group", "Section"]
+
+private let lazyRowSpecialAPIs: Set<Int> = [
+    -1, -2, -3, -4, -5, -6, -7, -8, -9, -10, -11, -12, -13, -14, -15, -17, -18,
+    -38, -39, -40, -41, -42, -44, -45, -46, -47, -48, -50, -51, -57, -65, -73, -74, -75, -76, lazyRowsViewAPI,
+]
+
+private let negativeModifierAPIs: Set<Int> = [-15, -17, -38, -42, -50]
+private let swiftUIAPIsByID = Dictionary(swiftUIEntries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
+struct LazyRowCandidate {
+    let expression: Expr
+    let owner: FunctionDecl
+}
+
+extension Resolver {
+    func noteLazyRowCandidate(_ expression: Expr, call: FunctionCallExprSyntax) {
+        guard isDirectLazyContent(Syntax(call)) else { return }
+        lazyRowCandidates.append(LazyRowCandidate(expression: expression, owner: currentFunction))
+    }
+
+    private func isDirectLazyContent(_ node: Syntax) -> Bool {
+        guard let item = node.parent, item.is(CodeBlockItemSyntax.self),
+              let list = item.parent, list.is(CodeBlockItemListSyntax.self),
+              let closure = list.parent?.as(ClosureExprSyntax.self),
+              let call = contentCall(of: closure),
+              let name = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text,
+              nominalType(named: name) == nil else {
+            return false
+        }
+        if lazyContainerNames.contains(name) { return true }
+        guard lazyContentGroupNames.contains(name) else { return false }
+        return isDirectLazyContent(Syntax(call))
+    }
+
+    private func contentCall(of closure: ClosureExprSyntax) -> FunctionCallExprSyntax? {
+        if let call = closure.parent?.as(FunctionCallExprSyntax.self), call.trailingClosure?.id == closure.id {
+            return call
+        }
+        guard let argument = closure.parent?.as(LabeledExprSyntax.self), argument.label?.text == "content",
+              let call = argument.parent?.parent?.as(FunctionCallExprSyntax.self) else {
+            return nil
+        }
+        return call
+    }
+
+    func makeLazyRows() -> FunctionDecl? {
+        var made = false
+        for candidate in lazyRowCandidates where makeLazyRow(candidate) {
+            made = true
+        }
+        guard made else { return nil }
+        let function = FunctionDecl(name: "invokeLazyRow", position: 0)
+        let closureType = TypeRef.function(parameters: [.int], result: .view)
+        let closure = Variable(name: "row", isMutable: false, type: closureType, owner: function)
+        let index = Variable(name: "index", isMutable: false, type: .int, owner: function)
+        function.parameters = [Parameter(label: nil, variable: closure, defaultValue: nil), Parameter(label: nil, variable: index, defaultValue: nil)]
+        function.result = .view
+        let call = Expr(.closureCall(Expr(.variable(closure), type: closureType, position: 0), [Expr(.variable(index), type: .int, position: 0)]), type: .view, position: 0)
+        function.body = [.returnValue(call, position: 0)]
+        allFunctions.append(function)
+        return function
+    }
+
+    private func makeLazyRow(_ candidate: LazyRowCandidate) -> Bool {
+        let expression = candidate.expression
+        guard case .forEachViews(let element, let source, let id, let idKind, let body) = expression.kind else { return false }
+        var reached: Set<ObjectIdentifier> = []
+        guard body.count == 1, isSingleView(body[0], reached: &reached) else { return false }
+        var visited: Set<ObjectIdentifier> = []
+        var declared: Set<ObjectIdentifier> = [ObjectIdentifier(element)]
+        for value in [id] + body {
+            collectDeclarations(in: value, into: &declared)
+        }
+        for value in [id] + body where lazyRowObstacle(in: value, locals: declared, visited: &visited) {
+            return false
+        }
+        var free: [Variable] = []
+        for value in [id] + body {
+            collectFreeVariables(in: value, declared: declared, into: &free)
+        }
+        guard free.allSatisfy({ !$0.isMutable || $0.isBoxed }), free.allSatisfy({ $0.localFunction == nil }) else { return false }
+        let heldType: TypeRef
+        switch source {
+        case .array(let array): heldType = array.type
+        case .range: heldType = .int
+        }
+        let held = Variable(name: "$lazyRows", isMutable: false, type: heldType, owner: candidate.owner)
+        let builder = FunctionDecl(name: "lazyRow", position: expression.position)
+        let index = Variable(name: "$lazyIndex", isMutable: false, type: .int, owner: builder)
+        builder.parameters = [Parameter(label: nil, variable: index, defaultValue: nil)]
+        builder.result = .view
+        builder.parent = candidate.owner
+        nextViewSite += 1
+        let rows = LazyRows(element: element, source: source, id: id, idKind: idKind, body: body, site: nextViewSite, held: held, builder: builder, index: index)
+        builder.body = [.returnValue(Expr(.lazyRow(rows), type: .view, position: expression.position), position: expression.position)]
+        builder.captures = [held] + free
+        held.isCaptured = true
+        for variable in free {
+            variable.isCaptured = true
+        }
+        allFunctions.append(builder)
+        expression.kind = .lazyForEachViews(rows)
+        return true
+    }
+
+    private func isSingleView(_ expression: Expr, reached: inout Set<ObjectIdentifier>) -> Bool {
+        switch expression.kind {
+        case .view(let api, let arguments):
+            guard api >= 0 || lazyRowSpecialAPIs.contains(api), !multipleViewAPIs.contains(api) else { return false }
+            let isModifier = api >= 0 ? swiftUIAPIsByID[api]?.hasReceiver == true : negativeModifierAPIs.contains(api)
+            guard isModifier else { return true }
+            guard let receiver = arguments.first ?? nil else { return false }
+            return isSingleView(receiver, reached: &reached)
+        case .viewScope(_, let inner), .keyedViewScope(_, let inner):
+            return isSingleView(inner, reached: &reached)
+        case .call(let function, _):
+            guard reached.insert(ObjectIdentifier(function)).inserted, function.body.count == 1,
+                  case .returnValue(let root?, _) = function.body[0] else { return false }
+            return isSingleView(root, reached: &reached)
+        default:
+            return false
+        }
+    }
+
+    private var multipleViewAPIs: Set<Int> {
+        let names = ["Group.init", "Section.init", "EmptyView.init", "ForEach.init", "TupleView.init"]
+        return Set(names.flatMap { swiftUIAPIsByName[$0]?.map(\.id) ?? [] }).union([-1, -2, -3, -4, -5, -12, lazyRowsViewAPI])
+    }
+
+    private func collectDeclarations(in expression: Expr, into declared: inout Set<ObjectIdentifier>) {
+        switch expression.kind {
+        case .viewStatements(let statements, let result):
+            declared.insert(ObjectIdentifier(result))
+            for statement in statements {
+                collectDeclarations(in: statement, into: &declared)
+            }
+        case .optionalChain(_, let binding, _):
+            declared.insert(ObjectIdentifier(binding))
+        case .forEachViews(let element, _, _, _, _):
+            declared.insert(ObjectIdentifier(element))
+        case .lazyForEachViews(let rows):
+            declared.insert(ObjectIdentifier(rows.held))
+            for value in rows.source.expressions + [rows.id] {
+                collectDeclarations(in: value, into: &declared)
+            }
+            return
+        case .optionalTry(let value, let recover):
+            collectDeclarations(in: value, into: &declared)
+            collectDeclarations(in: recover, into: &declared)
+            return
+        default:
+            break
+        }
+        for child in expression.children {
+            collectDeclarations(in: child, into: &declared)
+        }
+    }
+
+    private func collectDeclarations(in statement: Stmt, into declared: inout Set<ObjectIdentifier>) {
+        switch statement {
+        case .declare(let variable, _), .localFunction(let variable, _):
+            declared.insert(ObjectIdentifier(variable))
+        case .forRange(let variable, _, _, _, let body, _, _), .forArray(let variable, _, let body, _):
+            declared.insert(ObjectIdentifier(variable))
+            for inner in body { collectDeclarations(in: inner, into: &declared) }
+        case .optionalChained(_, let binding, let body):
+            declared.insert(ObjectIdentifier(binding))
+            for inner in body { collectDeclarations(in: inner, into: &declared) }
+        case .ifElse(let conditions, let then, let otherwise):
+            declareBound(conditions, into: &declared)
+            for inner in then + otherwise { collectDeclarations(in: inner, into: &declared) }
+        case .guardElse(let conditions, let otherwise):
+            declareBound(conditions, into: &declared)
+            for inner in otherwise { collectDeclarations(in: inner, into: &declared) }
+        case .whileLoop(let conditions, let body, _):
+            declareBound(conditions, into: &declared)
+            for inner in body { collectDeclarations(in: inner, into: &declared) }
+        case .repeatWhile(let body, _, _), .block(let body):
+            for inner in body { collectDeclarations(in: inner, into: &declared) }
+        case .switchOver(_, let cases, _):
+            for switchCase in cases {
+                for pattern in switchCase.patterns {
+                    for variable in pattern.boundVariables { declared.insert(ObjectIdentifier(variable)) }
+                }
+                for inner in switchCase.body { collectDeclarations(in: inner, into: &declared) }
+            }
+        case .doCatch(let body, let dispatch):
+            for inner in body + dispatch { collectDeclarations(in: inner, into: &declared) }
+        case .throwError(let inner):
+            collectDeclarations(in: inner, into: &declared)
+        default:
+            break
+        }
+        for value in statement.expressions {
+            collectDeclarations(in: value, into: &declared)
+        }
+    }
+
+    private func declareBound(_ conditions: [Condition], into declared: inout Set<ObjectIdentifier>) {
+        for condition in conditions {
+            for variable in condition.boundVariables { declared.insert(ObjectIdentifier(variable)) }
+        }
+    }
+
+    private func collectFreeVariables(in expression: Expr, declared: Set<ObjectIdentifier>, into free: inout [Variable]) {
+        func add(_ variable: Variable) {
+            guard !variable.isGlobal, !variable.isFileScope, !declared.contains(ObjectIdentifier(variable)),
+                  !free.contains(where: { $0 === variable }) else { return }
+            free.append(variable)
+        }
+        switch expression.kind {
+        case .variable(let variable):
+            add(variable)
+        case .localCall(let variable, let function, _):
+            add(variable)
+            function.captures.forEach(add)
+        case .closure(let function), .functionReference(let function):
+            function.captures.filter { $0 !== function.selfReference }.forEach(add)
+        case .lazyForEachViews(let rows):
+            rows.builder.captures.filter { $0 !== rows.held }.forEach(add)
+            for value in rows.source.expressions + [rows.id] {
+                collectFreeVariables(in: value, declared: declared, into: &free)
+            }
+            return
+        case .viewStatements(let statements, _):
+            for statement in statements {
+                collectFreeVariables(in: statement, declared: declared, into: &free)
+            }
+            return
+        case .optionalTry(let value, let recover):
+            collectFreeVariables(in: value, declared: declared, into: &free)
+            collectFreeVariables(in: recover, declared: declared, into: &free)
+            return
+        default:
+            break
+        }
+        for child in expression.children {
+            collectFreeVariables(in: child, declared: declared, into: &free)
+        }
+    }
+
+    private func collectFreeVariables(in statement: Stmt, declared: Set<ObjectIdentifier>, into free: inout [Variable]) {
+        switch statement {
+        case .forRange(_, _, _, _, let body, _, _), .forArray(_, _, let body, _), .optionalChained(_, _, let body),
+             .whileLoop(_, let body, _), .repeatWhile(let body, _, _), .block(let body):
+            for inner in body { collectFreeVariables(in: inner, declared: declared, into: &free) }
+        case .ifElse(let conditions, let then, let otherwise):
+            for value in conditions.flatMap(\.expressions) { collectFreeVariables(in: value, declared: declared, into: &free) }
+            for inner in then + otherwise { collectFreeVariables(in: inner, declared: declared, into: &free) }
+        case .guardElse(let conditions, let otherwise):
+            for value in conditions.flatMap(\.expressions) { collectFreeVariables(in: value, declared: declared, into: &free) }
+            for inner in otherwise { collectFreeVariables(in: inner, declared: declared, into: &free) }
+        case .switchOver(_, let cases, _):
+            for switchCase in cases {
+                for value in switchCase.patterns.flatMap(\.expressions) + (switchCase.guardCondition.map { [$0] } ?? []) {
+                    collectFreeVariables(in: value, declared: declared, into: &free)
+                }
+                for inner in switchCase.body { collectFreeVariables(in: inner, declared: declared, into: &free) }
+            }
+        case .doCatch(let body, let dispatch):
+            for inner in body + dispatch { collectFreeVariables(in: inner, declared: declared, into: &free) }
+        case .throwError(let inner):
+            collectFreeVariables(in: inner, declared: declared, into: &free)
+        case .localFunction(_, let function):
+            function.captures.forEach { variable in
+                guard !variable.isGlobal, !variable.isFileScope, !declared.contains(ObjectIdentifier(variable)),
+                      !free.contains(where: { $0 === variable }) else { return }
+                free.append(variable)
+            }
+        default:
+            break
+        }
+        for value in statement.expressions {
+            collectFreeVariables(in: value, declared: declared, into: &free)
+        }
+    }
+
+    private func lazyRowObstacle(in expression: Expr, locals: Set<ObjectIdentifier>, visited: inout Set<ObjectIdentifier>) -> Bool {
+        switch expression.kind {
+        case .variable(let variable) where isJSONTape(variable):
+            return true
+        case .variable(let variable) where (variable.isGlobal || variable.isFileScope) && variable.isMutable && !lazyStaticCells.contains(ObjectIdentifier(variable)):
+            return true
+        case .builtin(.print, _), .builtin(.uuidRandom, _), .builtin(.taskSleep, _), .closureCall:
+            return true
+        case .builtin(.library(let function), let arguments):
+            if function.hasSideEffect { return true }
+            if function.mutatesFirstArgument, let target = arguments.first, !isLocalTarget(target, locals) { return true }
+        case .builtin(.arrayAppend, let arguments), .builtin(.arrayRemoveLast, let arguments), .builtin(.boolToggle, let arguments),
+             .builtin(.arrayInsert, let arguments), .builtin(.arrayRemoveAt, let arguments), .builtin(.arrayRemoveAll, let arguments):
+            if let target = arguments.first, !isLocalTarget(target, locals) { return true }
+        case .builtin(.trapIfNavigationWouldReorder, _), .builtin(.trapIfNavigationTooDeep, _), .builtin(.trapIfNavigationDidNotSettle, _):
+            return true
+        case .mutatingCall(let function, let target, _):
+            if !isLocalTarget(target, locals) || functionHasLazyRowObstacle(function, visited: &visited) { return true }
+        case .call(let function, _), .localCall(_, let function, _), .functionReference(let function), .closure(let function):
+            if functionHasLazyRowObstacle(function, visited: &visited) { return true }
+        case .view(let api, let arguments):
+            guard api >= 0 || lazyRowSpecialAPIs.contains(api) else { return true }
+            for argument in arguments.compactMap({ $0 }) {
+                if case .closure = argument.kind { continue }
+                if lazyRowObstacle(in: argument, locals: locals, visited: &visited) { return true }
+            }
+            return false
+        case .viewStatements(let statements, _):
+            return statements.contains { lazyRowObstacle(in: $0, locals: locals, visited: &visited) }
+        case .lazyForEachViews(let rows):
+            return (rows.source.expressions + [rows.id]).contains { lazyRowObstacle(in: $0, locals: locals, visited: &visited) }
+        case .defaultArgument(let value):
+            if lazyRowObstacle(in: value, locals: locals, visited: &visited) { return true }
+        case .fieldDefault(let field):
+            if let value = field.defaultValue, lazyRowObstacle(in: value, locals: locals, visited: &visited) { return true }
+        case .optionalTry(let value, let recover):
+            return lazyRowObstacle(in: value, locals: locals, visited: &visited) || lazyRowObstacle(in: recover, locals: locals, visited: &visited)
+        default:
+            break
+        }
+        return expression.children.contains { lazyRowObstacle(in: $0, locals: locals, visited: &visited) }
+    }
+
+    private func lazyRowObstacle(in statement: Stmt, locals: Set<ObjectIdentifier>, visited: inout Set<ObjectIdentifier>) -> Bool {
+        switch statement {
+        case .assign(let target, _, _), .compoundAssign(_, let target, _, _), .delegateInitialization(let target, _, _):
+            if !isLocalTarget(target, locals) { return true }
+        default:
+            break
+        }
+        let nested: [Stmt]
+        switch statement {
+        case .ifElse(_, let then, let otherwise): nested = then + otherwise
+        case .guardElse(_, let otherwise): nested = otherwise
+        case .whileLoop(_, let body, _), .repeatWhile(let body, _, _), .forRange(_, _, _, _, let body, _, _), .forArray(_, _, let body, _),
+             .block(let body), .optionalChained(_, _, let body):
+            nested = body
+        case .switchOver(_, let cases, _): nested = cases.flatMap(\.body)
+        case .doCatch(let body, let dispatch): nested = body + dispatch
+        case .throwError(let inner): nested = [inner]
+        case .localFunction: return true
+        default: nested = []
+        }
+        var expressions = statement.expressions
+        switch statement {
+        case .ifElse(let conditions, _, _), .guardElse(let conditions, _), .whileLoop(let conditions, _, _):
+            expressions += conditions.flatMap(\.expressions)
+        case .switchOver(_, let cases, _):
+            expressions += cases.compactMap(\.guardCondition) + cases.flatMap { $0.patterns.flatMap(\.expressions) }
+        default:
+            break
+        }
+        if expressions.contains(where: { lazyRowObstacle(in: $0, locals: locals, visited: &visited) }) { return true }
+        return nested.contains { lazyRowObstacle(in: $0, locals: locals, visited: &visited) }
+    }
+
+    private func functionHasLazyRowObstacle(_ function: FunctionDecl, visited: inout Set<ObjectIdentifier>) -> Bool {
+        guard visited.insert(ObjectIdentifier(function)).inserted else { return false }
+        if function.isAsync { return true }
+        var locals: Set<ObjectIdentifier> = Set(function.parameters.map { ObjectIdentifier($0.variable) })
+        if let selfVariable = function.selfVariable, function.isMutating { locals.insert(ObjectIdentifier(selfVariable)) }
+        for statement in function.body {
+            collectDeclarations(in: statement, into: &locals)
+        }
+        return function.body.contains { lazyRowObstacle(in: $0, locals: locals, visited: &visited) }
+    }
+
+    private func isLocalTarget(_ target: Expr, _ locals: Set<ObjectIdentifier>) -> Bool {
+        switch target.kind {
+        case .variable(let variable):
+            return locals.contains(ObjectIdentifier(variable)) && !variable.isGlobal && !variable.isFileScope
+        case .field(let base, _):
+            if case .structure(let structure) = solver.shallow(base.type), structure.isClass { return false }
+            return isLocalTarget(base, locals)
+        case .subscriptGet(let base, _), .forceUnwrap(let base):
+            return isLocalTarget(base, locals)
+        default:
+            return false
+        }
+    }
+}

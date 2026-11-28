@@ -133,6 +133,7 @@ func stepsJSON(_ steps: [InteractionStep]) -> String {
         case .doubleClick(let index): "{\"doubleClick\": \(index)}"
         case .hold(let index, let seconds): "{\"hold\": \(index), \"seconds\": \(seconds)}"
         case .submit(let index): "{\"submit\": \(index)}"
+        case .scroll(let offset): "{\"scroll\": \(offset)}"
         }
     }.joined(separator: ", ") + "]"
 }

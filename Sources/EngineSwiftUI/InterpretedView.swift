@@ -57,6 +57,10 @@ struct RenderContext: Equatable {
     var recordsLayoutStops = false
     var loadedImage: Image?
     var loadedImageID = 0
+    var lazyRows: LazyRowHandlers?
+    var lazyRetry: LazyRowRetry?
+    var lazyRowAnswered: @MainActor () -> Void = {}
+    var lazyRowReleased: (@MainActor () -> Void)?
 
     @MainActor @inline(never)
     func control(_ view: AnyView, _ node: ViewNode) -> AnyView {
@@ -222,7 +226,8 @@ public struct InterpretedView: View {
         typedChainLedger: TypedChainLedger? = nil,
         drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil,
         reportGeometry: (@MainActor (Int, ViewArgument) -> Void)? = nil,
-        recordLayoutStop: (@MainActor (TrapReason) -> Void)? = nil
+        recordLayoutStop: (@MainActor (TrapReason) -> Void)? = nil,
+        lazyRows: LazyRowHandlers? = nil
     ) {
         self.init(
             node: node,
@@ -238,7 +243,8 @@ public struct InterpretedView: View {
             drawShape: drawShape,
             reportGeometry: reportGeometry,
             stopForLayout: recordLayoutStop,
-            recordsLayoutStops: recordLayoutStop != nil
+            recordsLayoutStops: recordLayoutStop != nil,
+            lazyRows: lazyRows
         )
     }
 
@@ -267,7 +273,11 @@ public struct InterpretedView: View {
         drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil,
         reportGeometry: (@MainActor (Int, ViewArgument) -> Void)? = nil,
         stopForLayout: (@MainActor (TrapReason) -> Void)? = nil,
-        recordsLayoutStops: Bool = false
+        recordsLayoutStops: Bool = false,
+        lazyRows: LazyRowHandlers? = nil,
+        lazyRetry: LazyRowRetry? = nil,
+        lazyRowAnswered: (@MainActor () -> Void)? = nil,
+        lazyRowReleased: (@MainActor () -> Void)? = nil
     ) {
         self.node = node
         self.openURL = openURL
@@ -300,6 +310,12 @@ public struct InterpretedView: View {
         context.reportGeometry = reportGeometry
         context.stopForLayout = stopForLayout
         context.recordsLayoutStops = recordsLayoutStops
+        context.lazyRows = lazyRows
+        context.lazyRetry = lazyRetry
+        if let lazyRowAnswered {
+            context.lazyRowAnswered = lazyRowAnswered
+        }
+        context.lazyRowReleased = lazyRowReleased
         self.tokens = context
     }
 
@@ -309,6 +325,7 @@ public struct InterpretedView: View {
 }
 
 public let geometryFlushInterval = Duration.seconds(1) / 120
+let lazyRowReleasesBeforeARefresh = 64
 
 private extension Duration {
     var timeInterval: TimeInterval {
@@ -340,6 +357,10 @@ public final class ProgramModel: ObservableObject {
     private var repeatedGeometryReports = 0
     private var isFlushingGeometry = false
     private var lastGeometryFlush: ContinuousClock.Instant?
+    let lazyRows: LazyRowHandlers?
+    let lazyRetry = LazyRowRetry()
+    private var isLazyRefreshScheduled = false
+    private var lazyRowsReleasedSinceRefresh = 0
     var drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? {
         guard hostDrawShape != nil else { return nil }
         return { [weak self] action, fingerprint, rect in
@@ -376,8 +397,10 @@ public final class ProgramModel: ObservableObject {
         liveTasks: @escaping @MainActor () -> Int = { 0 },
         failure: @escaping @MainActor () -> ProgramFailure? = { nil },
         loadImage: @escaping @MainActor (String) async -> LoadedImage? = { _ in nil },
-        drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil
+        drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil,
+        lazyRows: LazyRowHandlers? = nil
     ) {
+        self.lazyRows = lazyRows
         self.node = node
         self.loadImage = loadImage
         hostDrawShape = drawShape
@@ -395,6 +418,32 @@ public final class ProgramModel: ObservableObject {
         pendingEvents = []
         self.failure = readFailure() ?? failure
         finishAllTasks()
+    }
+
+    func lazyRowAnswered() {
+        noticeFailureAfterDrawing()
+        scheduleLazyRefresh()
+    }
+
+    func lazyRowReleased() {
+        lazyRowsReleasedSinceRefresh += 1
+        guard lazyRowsReleasedSinceRefresh >= lazyRowReleasesBeforeARefresh else { return }
+        scheduleLazyRefresh()
+    }
+
+    private func scheduleLazyRefresh() {
+        guard !isLazyRefreshScheduled, bridgeFailure == nil, failure == nil else { return }
+        isLazyRefreshScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            self?.refreshLazyRows()
+        }
+    }
+
+    private func refreshLazyRows() {
+        isLazyRefreshScheduled = false
+        lazyRowsReleasedSinceRefresh = 0
+        guard bridgeFailure == nil, failure == nil, readFailure() == nil else { return }
+        enqueue(.refreshLazyRows)
     }
 
     func stopForLayout(_ reason: TrapReason) {
@@ -492,7 +541,7 @@ public final class ProgramModel: ObservableObject {
     }
 
     public var isSettled: Bool {
-        isIdle && countLiveTasks() == 0 && !isGeometryFlushScheduled && unattendedAfterThisUpdate.isEmpty
+        isIdle && countLiveTasks() == 0 && !isGeometryFlushScheduled && !isLazyRefreshScheduled && unattendedAfterThisUpdate.isEmpty
     }
 
     public func runTask(_ action: Int) async {
@@ -707,6 +756,9 @@ public final class ProgramModel: ObservableObject {
             if settled.contains(where: { isStale($0.key, written: $0.value.value, before: previous) }) {
                 epoch += 1
             }
+            if lazyRows?.takeDeferredDuringABatch() == true {
+                lazyRetry.bump()
+            }
             refreshFailure()
         }
         isIdle = true
@@ -808,7 +860,11 @@ public struct ProgramView: View {
                 loadImage: model.loadImage,
                 drawShape: model.drawShape,
                 reportGeometry: { model.reportGeometry($0, $1) },
-                stopForLayout: { model.stopForLayout($0) }
+                stopForLayout: { model.stopForLayout($0) },
+                lazyRows: model.lazyRows,
+                lazyRetry: model.lazyRetry,
+                lazyRowAnswered: { model.lazyRowAnswered() },
+                lazyRowReleased: { model.lazyRowReleased() }
             )
         }
     }
@@ -964,6 +1020,8 @@ struct SpecialView: View {
             ForEach(node.views(0), id: \.elementID) { row in
                 ChildViews(nodes: row.views(1), tokens: tokens)
             }
+        } else if node.api == lazyRowsViewAPI {
+            LazyRowsView(node: node, tokens: tokens)
         } else if node.api == textSelectionAPI {
             TextSelectionModifier(node: node, tokens: tokens)
         } else if node.api == asyncImageAPI {

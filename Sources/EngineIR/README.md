@@ -51,6 +51,6 @@ One expression holds statements: `.viewStatements(body, result:)` runs statement
 ## Files
 
 - `Types.swift`: `TypeRef` and user type declarations.
-- `Tree.swift`: functions, variables, expressions, statements, `ResolvedProgram`.
+- `Tree.swift`: functions, variables, expressions, statements, `ResolvedProgram`, and `LazyRows`, a lazy `ForEach` with its synthesized row closure.
 - `Traversal.swift`: shared tree queries.
 - `LibraryFunction.swift`: the library calls a `.library` builtin names, and which of them change their first argument in place.
