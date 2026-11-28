@@ -218,3 +218,20 @@ The program starts measuring after the first frame, so first-frame cost was not 
 - `List` rows are about 52 points for a 30-point row, because of the platform's row insets.
 - A jump to the last row with varying heights landed in one pass in `LazyVStack`, where macOS built rows 951 to 963 first and corrected.
 - Everything else matched macOS: lazy stack and grid first frames, prefetch, id counts, the 20-pass cache of `LazyVStack` and its independence from time, lifecycle timing, re-running kept offscreen rows on shared state changes, and the lease following row state exactly.
+
+## Where SwiftUI's own id reads pass a frame
+
+`cap.swift` draws a `LazyVStack` whose `ForEach` runs over a collection like the bridge's (an index and an `Int` key per element, computed from a range or read from an `[Int]`), and times main-thread CPU for the first frame, an update, `scrollTo` the last row and back, and removing the first row. Release build, M1 Pro, load average about 1.5, ms:
+
+| Rows | Data | First frame | Update | `scrollTo` last | Back | Remove first |
+|---|---|---|---|---|---|---|
+| 100,000 | range | 11.7 | 5.0 | 40.4 | 12.6 | 7.0 |
+| 100,000 | keys | 10.2 | 7.7 | 41.5 | 5.3 | 29.5 |
+| 300,000 | range | 10.9 | 6.4 | 69.0 | 3.8 | 25.8 |
+| 300,000 | keys | 10.7 | 6.5 | 62.6 | 4.6 | 66.3 |
+| 1,000,000 | range | 10.9 | 6.3 | 150.6 | 6.5 | 59.0 |
+| 1,000,000 | keys | 9.9 | 6.8 | 161.4 | 6.0 | 223.2 |
+
+A jump to the end reads every id before it, and removing a row reads them all, so both grow with the row count in compiled SwiftUI itself: past about 40,000 rows they take more than a frame. The engine caps a lazy `ForEach` at 100,000 rows (`maximumLazyRows`), where they take 30 to 40 ms, about what a compiled 1,000-row eager `VStack` takes for one update; at 1,000,000 a removal would hold the main thread for a fifth of a second.
+
+`unary` (not committed, in the round's notes) showed why the bridge draws each row inside `_UnaryViewAdaptor`: with 4,000 rows, `scrollTo` row 2,500 built 8 row bodies for plain rows and for rows wrapped as `_UnaryViewAdaptor(AnyView(...))` or `VStack { AnyView(...) }`, but 2,500 for rows drawn as an `AnyView`, because SwiftUI has to build an element whose view count its type does not tell, to count it.

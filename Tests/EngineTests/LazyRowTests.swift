@@ -467,7 +467,7 @@ struct LazyRowSessionTests {
         let extra = """
         func busyLabel(_ number: Int) -> String {
             var sum = 0
-            for index in 0..<200_000 {
+            for index in 0..<30_000 {
                 sum = (sum + index) % 7
             }
             return "Row \\(number) \\(sum)"

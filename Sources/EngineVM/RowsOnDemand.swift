@@ -64,6 +64,7 @@ struct LazyRowState {
 }
 
 private let lazyEnvironmentFunction: Int32 = -7
+private let lazyRowsArgument = 7
 
 extension Machine {
     func performLazyRowOperation(_ operation: LibraryOperation, _ registers: LibraryRegisters) -> TrapReason? {
@@ -344,5 +345,95 @@ public struct LazyRowHandlers {
         self.build = build
         self.completedBatches = completedBatches
         self.takeDeferredDuringABatch = takeDeferredDuringABatch
+    }
+}
+
+extension Machine {
+    @inline(never)
+    func lazyRowsNode(_ storage: UnsafeMutablePointer<StorageObject>, depth: Int, nesting: ControlNesting) -> ViewNode? {
+        let raw = storage.pointee.raw
+        let refs = storage.pointee.refs
+        let lower = raw[0]
+        let count = raw[1]
+        let site = raw[3]
+        guard count >= 0, count <= maximumLazyRows else {
+            setViewTreeProblem(.tooManyLazyRows)
+            return nil
+        }
+        guard let rowsReference = refs[3], rowsReference.pointee.kind == .array, refs[1]?.pointee.kind == .storage else {
+            setViewTreeProblem(.invalidViewArgument)
+            return nil
+        }
+        let keys = lazyRowKeys(refs[0], count: count)
+        guard enterIdentity(lazyRowsArgument) else { return nil }
+        let place = identityPath[identityCount - 1]
+        let array = arrayPointer(rowsReference)
+        let rows = (0..<array.pointee.count).compactMap { viewNode(array.pointee.refs?[$0], depth: depth + 1, nesting: nesting) }
+        leaveIdentity(1)
+        guard treeProblem == nil else { return nil }
+        recordLazySite(site, LazySite(
+            lower: lower, count: count, keys: keys, place: place, depth: depth + 1, nesting: nesting,
+            costlyNesting: costlyContainerNesting, unavailableNesting: unavailableViewNesting,
+            builder: refs[1], environment: refs[2]
+        ))
+        let keyArgument: ViewArgument? = keys.map { $0.isText ? .texts($0.texts) : .integers($0.numbers) }
+        return ViewNode(api: lazyRowsViewAPI, arguments: [.int(lower), .int(count), .int(raw[2]), .int(site), keyArgument, .views(rows)])
+    }
+
+    @inline(never)
+    func readOnDemandLazyRow(_ reference: Ref, site: LazySite) -> ViewNode? {
+        pendingActions = []
+        pendingBindings = [:]
+        pendingBindingIDs = [:]
+        visitedIdentities.removeAll(keepingCapacity: true)
+        identityPath.initialize(to: site.place)
+        identityCount = 1
+        viewNodeCount = lazyRows.nodesSinceRender
+        costlyContainerNesting = site.costlyNesting
+        unavailableViewNesting = site.unavailableNesting
+        costlyContainerPeak = site.costlyNesting
+        unavailableViewPeak = site.unavailableNesting
+        formRows = -1
+        isFormRowPosition = false
+        let node = viewNode(reference, depth: site.depth, nesting: site.nesting)
+        identityCount = 0
+        costlyContainerNesting = 0
+        unavailableViewNesting = 0
+        lazyRows.nodesSinceRender = viewNodeCount
+        visitedViewPaths.removeAll()
+        guard let node, treeProblem == nil else {
+            for action in pendingActions { heap.release(action.closure) }
+            for binding in pendingBindings.values { heap.release(binding.root) }
+            pendingActions = []
+            pendingBindings = [:]
+            pendingBindingIDs = [:]
+            visitedIdentities.removeAll(keepingCapacity: true)
+            return nil
+        }
+        mergeOnDemandTables()
+        return node
+    }
+
+    private func mergeOnDemandTables() {
+        let fresh = Set(pendingActions.map(\.identity))
+        if !fresh.isEmpty, actions.contains(where: { fresh.contains($0.identity) }) {
+            removedActions += actions.filter { fresh.contains($0.identity) }
+            actions.removeAll { fresh.contains($0.identity) }
+        }
+        actions += pendingActions
+        for (id, binding) in pendingBindings {
+            if let replaced = bindings[id] { heap.release(replaced.root) }
+            bindings[id] = binding
+        }
+        for (key, id) in pendingBindingIDs {
+            bindingIDs[key] = id
+        }
+        for (key, identity) in visitedIdentities {
+            identities[key] = identity
+        }
+        pendingActions = []
+        pendingBindings = [:]
+        pendingBindingIDs = [:]
+        visitedIdentities.removeAll(keepingCapacity: true)
     }
 }

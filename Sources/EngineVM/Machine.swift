@@ -97,22 +97,22 @@ public final class Machine {
     var finished = false
     var stepsUsed = 0
     private var outputBytes = 0
-    private var actions: [RecordedAction] = []
-    private var removedActions: [RecordedAction] = []
+    var actions: [RecordedAction] = []
+    var removedActions: [RecordedAction] = []
     var intermediate = IntermediateActions()
     private var isReadingIntermediateTree = false
     private var readsChangeCallback = false
 #if DEBUG
-    private var pendingActions: [RecordedAction] = []
-    private var identities: [Int: Int] = [:]
-    private var visitedIdentities: [Int: Int] = [:]
-    private var pendingBindings: [Int: BoundState] = [:]
-    private var bindingIDs: [BindingKey: Int] = [:]
-    private var pendingBindingIDs: [BindingKey: Int] = [:]
+    var pendingActions: [RecordedAction] = []
+    var identities: [Int: Int] = [:]
+    var visitedIdentities: [Int: Int] = [:]
+    var pendingBindings: [Int: BoundState] = [:]
+    var bindingIDs: [BindingKey: Int] = [:]
+    var pendingBindingIDs: [BindingKey: Int] = [:]
     private var viewPaths: [ViewPathKey: Int] = [:]
     private var elementPaths: [ElementPathKey: Int] = [:]
     private var viewStates: [ViewStateKey: Ref] = [:]
-    private var visitedViewPaths: Set<Int> = []
+    var visitedViewPaths: Set<Int> = []
     var viewPathStack: [Int] = []
 #else
     private let pendingActionsStorage = UncheckedStorage<[RecordedAction]>([])
@@ -133,22 +133,22 @@ public final class Machine {
     private var geometryReaderCount = 0
     private let maximumRemovedActions = 4096
     private var nextIdentity = 1
-    private let identityPath = UnsafeMutablePointer<UInt64>.allocate(capacity: maximumIdentityLevels)
-    private var identityCount = 0
-    private var bindings: [Int: BoundState] = [:]
+    let identityPath = UnsafeMutablePointer<UInt64>.allocate(capacity: maximumIdentityLevels)
+    var identityCount = 0
+    var bindings: [Int: BoundState] = [:]
     private var nextBindingID = 0
-    private var viewNodeCount = 0
-    private var costlyContainerNesting = 0
-    private var unavailableViewNesting = 0
-    private var costlyContainerPeak = 0
+    var viewNodeCount = 0
+    var costlyContainerNesting = 0
+    var unavailableViewNesting = 0
+    var costlyContainerPeak = 0
     private var drawnPathNumbers = 0
-    private var unavailableViewPeak = 0
-    private var formRows = -1
-    private var isFormRowPosition = false
+    var unavailableViewPeak = 0
+    var formRows = -1
+    var isFormRowPosition = false
     var isBuildingRootView = false
     var currentViewPath = 0
     private var nextViewPath = 1
-    private var treeProblem: TrapReason?
+    var treeProblem: TrapReason?
     private var treeProblemPosition: Int32 = 0
     private var readingViewPosition: Int32 = 0
     var tasks: [Int: TaskRecord] = [:]
@@ -260,32 +260,32 @@ public final class Machine {
         unsafeMutableAddress { writeTrackingPointer }
     }
 
-    private var pendingActions: [RecordedAction] {
+    var pendingActions: [RecordedAction] {
         unsafeAddress { UnsafePointer(pendingActionsStorage.pointer) }
         unsafeMutableAddress { pendingActionsStorage.pointer }
     }
 
-    private var identities: [Int: Int] {
+    var identities: [Int: Int] {
         unsafeAddress { UnsafePointer(identitiesStorage.pointer) }
         unsafeMutableAddress { identitiesStorage.pointer }
     }
 
-    private var visitedIdentities: [Int: Int] {
+    var visitedIdentities: [Int: Int] {
         unsafeAddress { UnsafePointer(visitedIdentitiesStorage.pointer) }
         unsafeMutableAddress { visitedIdentitiesStorage.pointer }
     }
 
-    private var pendingBindings: [Int: BoundState] {
+    var pendingBindings: [Int: BoundState] {
         unsafeAddress { UnsafePointer(pendingBindingsStorage.pointer) }
         unsafeMutableAddress { pendingBindingsStorage.pointer }
     }
 
-    private var bindingIDs: [BindingKey: Int] {
+    var bindingIDs: [BindingKey: Int] {
         unsafeAddress { UnsafePointer(bindingIDsStorage.pointer) }
         unsafeMutableAddress { bindingIDsStorage.pointer }
     }
 
-    private var pendingBindingIDs: [BindingKey: Int] {
+    var pendingBindingIDs: [BindingKey: Int] {
         unsafeAddress { UnsafePointer(pendingBindingIDsStorage.pointer) }
         unsafeMutableAddress { pendingBindingIDsStorage.pointer }
     }
@@ -305,7 +305,7 @@ public final class Machine {
         unsafeMutableAddress { viewStatesStorage.pointer }
     }
 
-    private var visitedViewPaths: Set<Int> {
+    var visitedViewPaths: Set<Int> {
         unsafeAddress { UnsafePointer(visitedViewPathsStorage.pointer) }
         unsafeMutableAddress { visitedViewPathsStorage.pointer }
     }
@@ -445,94 +445,6 @@ public final class Machine {
         elementPaths = elementPaths.filter { visited.contains($0.value) }
         sweepLazySites(keeping: visited)
         visitedViewPaths = []
-    }
-
-    @inline(never)
-    private func lazyRowsNode(_ storage: UnsafeMutablePointer<StorageObject>, depth: Int, nesting: ControlNesting) -> ViewNode? {
-        let raw = storage.pointee.raw
-        let refs = storage.pointee.refs
-        let lower = raw[0]
-        let count = raw[1]
-        let site = raw[3]
-        guard count >= 0, count <= maximumLazyRows else {
-            setViewTreeProblem(.tooManyLazyRows)
-            return nil
-        }
-        guard let rowsReference = refs[3], rowsReference.pointee.kind == .array, refs[1]?.pointee.kind == .storage else {
-            setViewTreeProblem(.invalidViewArgument)
-            return nil
-        }
-        let keys = lazyRowKeys(refs[0], count: count)
-        guard enterIdentity(lazyRowsArgument) else { return nil }
-        let place = identityPath[identityCount - 1]
-        let array = arrayPointer(rowsReference)
-        let rows = (0..<array.pointee.count).compactMap { viewNode(array.pointee.refs?[$0], depth: depth + 1, nesting: nesting) }
-        leaveIdentity(1)
-        guard treeProblem == nil else { return nil }
-        recordLazySite(site, LazySite(
-            lower: lower, count: count, keys: keys, place: place, depth: depth + 1, nesting: nesting,
-            costlyNesting: costlyContainerNesting, unavailableNesting: unavailableViewNesting,
-            builder: refs[1], environment: refs[2]
-        ))
-        let keyArgument: ViewArgument? = keys.map { $0.isText ? .texts($0.texts) : .integers($0.numbers) }
-        return ViewNode(api: lazyRowsViewAPI, arguments: [.int(lower), .int(count), .int(raw[2]), .int(site), keyArgument, .views(rows)])
-    }
-
-    @inline(never)
-    func readOnDemandLazyRow(_ reference: Ref, site: LazySite) -> ViewNode? {
-        pendingActions = []
-        pendingBindings = [:]
-        pendingBindingIDs = [:]
-        visitedIdentities.removeAll(keepingCapacity: true)
-        identityPath.initialize(to: site.place)
-        identityCount = 1
-        viewNodeCount = lazyRows.nodesSinceRender
-        costlyContainerNesting = site.costlyNesting
-        unavailableViewNesting = site.unavailableNesting
-        costlyContainerPeak = site.costlyNesting
-        unavailableViewPeak = site.unavailableNesting
-        formRows = -1
-        isFormRowPosition = false
-        let node = viewNode(reference, depth: site.depth, nesting: site.nesting)
-        identityCount = 0
-        costlyContainerNesting = 0
-        unavailableViewNesting = 0
-        lazyRows.nodesSinceRender = viewNodeCount
-        visitedViewPaths.removeAll()
-        guard let node, treeProblem == nil else {
-            for action in pendingActions { heap.release(action.closure) }
-            for binding in pendingBindings.values { heap.release(binding.root) }
-            pendingActions = []
-            pendingBindings = [:]
-            pendingBindingIDs = [:]
-            visitedIdentities.removeAll(keepingCapacity: true)
-            return nil
-        }
-        mergeOnDemandTables()
-        return node
-    }
-
-    private func mergeOnDemandTables() {
-        let fresh = Set(pendingActions.map(\.identity))
-        if !fresh.isEmpty, actions.contains(where: { fresh.contains($0.identity) }) {
-            removedActions += actions.filter { fresh.contains($0.identity) }
-            actions.removeAll { fresh.contains($0.identity) }
-        }
-        actions += pendingActions
-        for (id, binding) in pendingBindings {
-            if let replaced = bindings[id] { heap.release(replaced.root) }
-            bindings[id] = binding
-        }
-        for (key, id) in pendingBindingIDs {
-            bindingIDs[key] = id
-        }
-        for (key, identity) in visitedIdentities {
-            identities[key] = identity
-        }
-        pendingActions = []
-        pendingBindings = [:]
-        pendingBindingIDs = [:]
-        visitedIdentities.removeAll(keepingCapacity: true)
     }
 
     @inline(never)
@@ -705,7 +617,7 @@ public final class Machine {
         return isValid
     }
 
-    private func viewNode(_ reference: Ref, depth: Int, nesting: ControlNesting) -> ViewNode? {
+    func viewNode(_ reference: Ref, depth: Int, nesting: ControlNesting) -> ViewNode? {
         guard reference != nil, treeProblem == nil else { return nil }
         viewNodeCount += 1
         guard depth < maximumViewDepth, viewNodeCount <= maximumViewNodes else {
@@ -1060,7 +972,7 @@ public final class Machine {
         kind == .view || kind == .views || kind == .action
     }
 
-    private func enterIdentity(_ step: Int) -> Bool {
+    func enterIdentity(_ step: Int) -> Bool {
         guard identityCount < maximumIdentityLevels else {
             setViewTreeProblem(.viewTreeTooLarge)
             return false
@@ -1071,7 +983,7 @@ public final class Machine {
         return true
     }
 
-    private func leaveIdentity(_ count: Int) {
+    func leaveIdentity(_ count: Int) {
         identityCount -= count
     }
 
@@ -2099,7 +2011,6 @@ struct RecordedAction {
 }
 
 private let maximumIdentityLevels = maximumViewDepth * 4 + 4
-private let lazyRowsArgument = 7
 private let identitySeed: UInt64 = 0x2545_F491_4F6C_DD1D
 
 enum ElementKey: Hashable {

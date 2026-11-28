@@ -34,3 +34,6 @@ Scripts/ios-programs/extreme/typed-regions-at-the-caps.swift	drawn
 Scripts/ios-programs/extreme/regions-around-overlays-45.swift	drawn
 Scripts/ios-programs/extreme/view-structs-of-regions-60.swift	drawn
 Scripts/ios-programs/extreme/worst-whole-stack.swift	drawn
+Scripts/ios-programs/extreme/lazy-rows-at-the-cap.swift	drawn
+Scripts/ios-programs/extreme/lazy-rows-past-the-cap.swift	holds more than 100000 rows
+Scripts/ios-programs/extreme/lazy-rows-scrolled-fast.swift	drawn
