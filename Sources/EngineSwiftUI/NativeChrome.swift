@@ -83,12 +83,43 @@ enum NativeEntry: Hashable {
     case link(Int)
 }
 
+struct NativeStackWrites {
+    let pushLink: @MainActor (Int) -> Void
+    let pop: @MainActor (Int) -> Void
+}
+
 @MainActor
-final class NativeStackKeys {
+final class NativeStackKeys: ObservableObject {
     var keys: [Int: NativeEntry] = [:]
     var pending: NativeEntry?
     private var shownViews: [NativeEntry: [ViewNode]] = [:]
     private var poppedViews: [NativeEntry: [ViewNode]] = [:]
+    private var writes: NativeStackWrites?
+    private var isShowing = false
+
+    var path: [NativeEntry] = [] {
+        didSet {
+            guard !isShowing else { return }
+            answer(path, over: oldValue)
+        }
+    }
+
+    func show(_ current: [NativeEntry], answering writes: NativeStackWrites) {
+        self.writes = writes
+        guard path != current else { return }
+        isShowing = true
+        path = current
+        isShowing = false
+    }
+
+    private func answer(_ written: [NativeEntry], over shown: [NativeEntry]) {
+        if written.count == shown.count + 1, Array(written.dropLast()) == shown, case .link(let push)? = written.last {
+            pending = .link(push)
+            writes?.pushLink(push)
+        } else if written.count < shown.count, Array(shown.prefix(written.count)) == written {
+            writes?.pop(shown.count - written.count)
+        }
+    }
 
     func views(for path: [NativeEntry], _ levels: [[ViewNode]]) -> [NativeEntry: [ViewNode]] {
         let current = Dictionary(zip(path, levels), uniquingKeysWith: { first, _ in first })
@@ -139,15 +170,16 @@ extension RenderContext {
 struct NativeNavigationStack: View {
     let node: ViewNode
     let tokens: RenderContext
-    @State private var registry = NativeStackKeys()
+    @StateObject private var registry = NativeStackKeys()
 
     var body: some View {
         let levels = node.navigationLevels
         let pushed = Array(levels.dropFirst())
         let path = registry.entries(for: pushed)
         let byEntry = registry.views(for: path, pushed.map(\.views))
+        let _ = registry.show(path, answering: writes)
         let tokens = tokens.insideProgramStack
-        NavigationStack(path: pathBinding(path)) {
+        NavigationStack(path: $registry.path) {
             ChildViews(nodes: levels[0].views, tokens: tokens)
                 .navigationDestination(for: NativeEntry.self) { entry in
                     SandboxedChildViews(nodes: byEntry[entry] ?? [], tokens: tokens)
@@ -156,22 +188,12 @@ struct NativeNavigationStack: View {
         .writingBackDroppedScreens(node, tokens)
     }
 
-    private func pathBinding(_ current: [NativeEntry]) -> Binding<[NativeEntry]> {
-        let registry = registry
+    private var writes: NativeStackWrites {
         let tokens = tokens
         let back = node.action(3)
-        return Binding(
-            get: { current },
-            set: { new in
-                MainActor.assumeIsolated {
-                    if new.count == current.count + 1, Array(new.dropLast()) == current, case .link(let push)? = new.last {
-                        registry.pending = .link(push)
-                        tokens.perform(push)
-                    } else if new.count < current.count, Array(current.prefix(new.count)) == new {
-                        tokens.performAll(Array(repeating: back, count: current.count - new.count))
-                    }
-                }
-            }
+        return NativeStackWrites(
+            pushLink: { tokens.perform($0) },
+            pop: { levels in tokens.performAll(Array(repeating: back, count: levels)) }
         )
     }
 }

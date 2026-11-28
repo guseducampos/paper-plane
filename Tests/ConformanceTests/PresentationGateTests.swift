@@ -99,6 +99,27 @@ struct PresentationGateTests {
 }
 
 @MainActor
+@Test func aNativeStackAnswersOnlyThePathWritesSwiftUIMakes() {
+    let keys = NativeStackKeys()
+    var pushedLinks: [Int] = []
+    var poppedLevels: [Int] = []
+    let writes = NativeStackWrites(pushLink: { pushedLinks.append($0) }, pop: { poppedLevels.append($0) })
+    keys.show([.screen(1), .screen(2)], answering: writes)
+    #expect(keys.path == [.screen(1), .screen(2)])
+    #expect(pushedLinks.isEmpty && poppedLevels.isEmpty)
+    keys.path = []
+    #expect(poppedLevels == [2])
+    keys.show([.screen(1)], answering: writes)
+    keys.path = [.screen(1), .link(7)]
+    #expect(pushedLinks == [7])
+    #expect(keys.pending == .link(7))
+    keys.show([], answering: writes)
+    keys.path = [.screen(9)]
+    #expect(pushedLinks == [7])
+    #expect(poppedLevels == [2])
+}
+
+@MainActor
 @Test func aPoppedNativeScreenKeepsItsContentUntilTheNextPush() {
     let keys = NativeStackKeys()
     let first = [ViewNode(api: 1, arguments: [.string("first")])]

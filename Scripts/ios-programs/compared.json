@@ -76,6 +76,24 @@
     ]
   },
   {
+    "file": "Conformance/iOS/Interactive/navigation-path-popped-in-code.swift",
+    "steps": [
+      {
+        "element": "Show"
+      },
+      {
+        "element": "Close"
+      },
+      {
+        "element": "Show"
+      },
+      0,
+      {
+        "element": "Show"
+      }
+    ]
+  },
+  {
     "file": "Conformance/iOS/Interactive/sheet-alert-and-dialog.swift",
     "steps": [
       0,
