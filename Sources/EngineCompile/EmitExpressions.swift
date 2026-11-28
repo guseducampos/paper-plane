@@ -674,7 +674,7 @@ extension FunctionEmitter {
         emitOp(arithmeticOpcode(name, isDouble: operandType == .double), target.raw, lhs.raw, rhs.raw)
     }
 
-    private func smallImmediate(_ name: ArithmeticOperator, _ right: Expr) -> Int16? {
+    func smallImmediate(_ name: ArithmeticOperator, _ right: Expr) -> Int16? {
         guard case .integerLiteral(let value?, _) = right.kind else { return nil }
         switch name {
         case .add: return Int16(exactly: value)

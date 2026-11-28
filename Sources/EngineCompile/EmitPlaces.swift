@@ -354,6 +354,13 @@ extension FunctionEmitter {
         let size = layout(of: target)
         let type = resolved(target.type)
         let place = preparePlace(target, stableIndices: true)
+        if type == .int, let immediate = smallImmediate(name, value) {
+            currentPosition = target.position
+            withAccess(place, layout: size) { slots in
+                append(Instruction(.addIntImmediate, a: register(slots.raw), b: register(slots.raw), c: UInt16(bitPattern: immediate)))
+            }
+            return
+        }
         let source = allocate(size)
         emit(value, into: source)
         currentPosition = target.position
