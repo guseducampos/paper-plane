@@ -1137,8 +1137,14 @@ private func casesWithGuards(_ function: String) -> [String] {
     let variants = Set(casesWithGuards(generatedFunction("typeVariant(", in: bridge)).map { $0.split(separator: " ").last.map(String.init) ?? "" })
     let functions = bridge.components(separatedBy: "\nprivate func view").dropFirst()
     var branching: [String] = []
-    for function in functions where function.contains("<V: View, S: ViewSink>(_ base: V,") {
+    for function in functions where function.contains("<V: View, S: ViewSink>(_ base: V,") || function.contains("<S: ViewSink>(_ node: ViewNode,") {
         let body = function.components(separatedBy: "\n}\n").first ?? ""
+        guard body.contains("switch ") else { continue }
+        branching.append(String(body.prefix { $0.isNumber }))
+    }
+    let containers = bridge.components(separatedBy: "\nprivate func container").dropFirst()
+    for container in containers {
+        let body = container.components(separatedBy: "\n}\n").first ?? ""
         guard body.contains("switch ") else { continue }
         branching.append(String(body.prefix { $0.isNumber }))
     }

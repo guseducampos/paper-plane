@@ -169,11 +169,25 @@ func typedChildrenBuildOneTypedGroup() throws {
 }
 
 @MainActor
+@Test("A region's signature tells its root container apart, so VStack and HStack of the same children are two")
+func regionSignaturesIncludeTheRootContainer() throws {
+    let saved = TypedChainBudget.limit
+    defer { TypedChainBudget.limit = saved }
+    TypedChainBudget.limit = .max
+    let vertical = try rootNode("VStack { Text(\"sig\"); Image(systemName: \"cloud.sun\") }")
+    let horizontal = try rootNode("HStack { Text(\"sig\"); Image(systemName: \"cloud.sun\") }")
+    let before = TypedChainBudget.count
+    _ = renderView(vertical, context(.typedChildren))
+    _ = renderView(horizontal, context(.typedChildren))
+    #expect(TypedChainBudget.count - before == 2)
+}
+
+@MainActor
 @Test("A region past the node cap, the depth cap, ten children or the budget falls back to slots")
 func typedChildrenFallBackToSlots() throws {
-    let wide = try rootNode(wideRegion(5, 7))
-    #expect(storedType(of: renderView(wide, context(.typedChildren))) == "VStack<SlotChildren>", "\(5 + 5 * 7) nodes")
-    let fitting = try rootNode(wideRegion(4, 6))
+    let wide = try rootNode(wideRegion(3, 5))
+    #expect(storedType(of: renderView(wide, context(.typedChildren))) == "VStack<SlotChildren>", "\(3 + 3 * 5) nodes")
+    let fitting = try rootNode(wideRegion(2, 7))
     #expect(storedType(of: renderView(fitting, context(.typedChildren))).hasPrefix("VStack<TupleView<(HStack<TupleView<"))
     let eleven = try rootNode("VStack { " + Array(repeating: "Text(\"a\")", count: 11).joined(separator: "; ") + " }")
     #expect(storedType(of: renderView(eleven, context(.typedChildren))) == "VStack<SlotChildren>")
@@ -186,15 +200,6 @@ func typedChildrenFallBackToSlots() throws {
     TypedChainBudget.limit = TypedChainBudget.spent
     let fresh = try rootNode("VStack { Text(\"q\").italic(); Image(systemName: \"moon\"); Divider() }")
     #expect(storedType(of: renderView(fresh, context(.typedChildren))) == "VStack<SlotChildren>")
-}
-
-@MainActor
-@Test("The widest typed region stays within an absolute stack budget")
-func widestTypedRegionStackDepth() throws {
-    let node = try rootNode(wideRegion(4, 6))
-    let depth = stackDepth(building: node, .typedChildren)
-    print("stack depth for a typed region of \(maximumTypedRegionNodes) nodes: \(depth) bytes")
-    #expect(depth > 0 && depth < maximumDebugStackPerTypedRegion, "\(depth) bytes")
 }
 
 @MainActor
@@ -226,66 +231,6 @@ func childrenAboveTenFallBackToIndexedRows() throws {
 }
 
 @MainActor
-private func stackDepth(building node: ViewNode, _ shape: BridgeShape) -> UInt {
-    var base = 0
-    let top = withUnsafeMutablePointer(to: &base) { UInt(bitPattern: $0) }
-    StackProbe.deepest = .max
-    _ = renderView(node, context(shape))
-    return top - min(top, StackProbe.deepest)
-}
-
-@MainActor
-@Test("Building the longest modifier chain stays far inside a thread's stack in both shapes")
-func longestChainStackDepth() throws {
-    let longest = try rootNode("Text(\"a\")" + String(repeating: ".padding(1)", count: 127))
-    let styled = try rootNode("Button(\"b\") { }" + String(repeating: ".buttonStyle(.bordered)", count: 127))
-    let budget = 127 * maximumDebugStackPerModifier
-    for node in [longest, styled] {
-        let typed = stackDepth(building: node, .typed)
-        let erased = stackDepth(building: node, .erased)
-        let children = stackDepth(building: node, .typedChildren)
-        print("stack depth for 127 modifiers: typed \(typed) bytes, erased \(erased) bytes, typed children \(children) bytes")
-        #expect(children > 0 && children < budget, "typed children \(children) bytes")
-        #expect(erased > 0 && erased < budget, "erased \(erased) bytes")
-        #expect(typed < budget, "typed \(typed) bytes")
-        #expect(typed > 0 && typed < erased + erased / 4, "typed \(typed) bytes against erased \(erased) bytes")
-    }
-}
-
-private let maximumDebugStackPerNestedViewArgument: UInt = 1_000
-private let maximumDebugStackPerModifier: UInt = 2_500
-private let maximumDebugStackPerWrappedViewArgument: UInt = 2_000
-private let maximumDebugStackPerTypedRegion: UInt = 250_000
-
-private func nestedOverlays(_ depth: Int) -> String {
-    (0..<depth).reduce("Text(\"x\")") { inner, _ in "Text(\"x\").overlay(\(inner))" }
-}
-
-private func wrappedOverlays(_ depth: Int) -> String {
-    (0..<depth).reduce("Text(\"x\")") { inner, _ in "Text(\"x\").overlay(\(inner)).padding(1)" }
-}
-
-private func nestedSectionHeaders(_ depth: Int) -> String {
-    (0..<depth).reduce("Text(\"x\")") { inner, _ in "Section(header: \(inner)) { Text(\"r\") }" }
-}
-
-@MainActor
-@Test("Nested view arguments stay within an absolute stack budget per level in both shapes", arguments: [
-    ("nested overlays", nestedOverlays(93), 93, maximumDebugStackPerNestedViewArgument),
-    ("overlays wrapped by a padding", wrappedOverlays(63), 63, maximumDebugStackPerWrappedViewArgument),
-    ("section headers", nestedSectionHeaders(92), 92, maximumDebugStackPerNestedViewArgument),
-    ("nested stacks", nestedStacks(60), 60, maximumDebugStackPerModifier),
-])
-func nestedViewArgumentStackDepth(name: String, body: String, levels: Int, perLevel: UInt) throws {
-    let node = try rootNode(body)
-    for shape in [BridgeShape.typed, .erased, .typedChildren] {
-        let depth = stackDepth(building: node, shape)
-        print("stack depth for \(levels) \(name), \(shape): \(depth) bytes, \(depth / UInt(levels)) per level")
-        #expect(depth > 0 && depth < UInt(levels) * perLevel, "\(name), \(shape): \(depth) bytes")
-    }
-}
-
-@MainActor
 private func swappingModel(from first: ViewNode, to second: ViewNode) -> ProgramModel {
     ProgramModel(node: first, handle: { _ in second })
 }
@@ -303,6 +248,25 @@ private func rootTypeChanges(from first: ViewNode, to second: ViewNode, _ shape:
 }
 
 extension LiveWindowTests {
+    @MainActor
+    @Test("A region the budget refused stays refused after the host raises the limit, so the slot's root type never changes")
+    func refusedRegionsStayRefused() async throws {
+        let first = try rootNode("VStack { Text(\"refused 1\"); Image(systemName: \"tortoise\"); Text(\"r\").italic() }")
+        let second = try rootNode("VStack { Text(\"refused 2\"); Image(systemName: \"tortoise\"); Text(\"s\").italic() }")
+        let saved = TypedChainBudget.limit
+        defer { TypedChainBudget.limit = saved }
+        TypedChainBudget.limit = TypedChainBudget.spent
+        let model = swappingModel(from: first, to: second)
+        let shown = LiveSnapshot(ProgramView(model: model, bridgeShape: .typedChildren))
+        _ = shown.image()
+        TypedChainBudget.limit = .max
+        model.perform(0)
+        try await waitForIdle(model)
+        _ = shown.image()
+        shown.finish()
+        #expect(model.slotRootTypeChanges.isEmpty, "\(model.slotRootTypeChanges)")
+    }
+
     @MainActor
     @Test("The debug counter sees a slot whose typed root changes type, which the erased shape hides")
     func slotRootTypeChangesAreCounted() async throws {

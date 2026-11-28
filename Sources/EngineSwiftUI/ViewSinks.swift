@@ -17,7 +17,7 @@ public enum BridgeShape: Sendable, Equatable {
     }
 }
 
-let maximumTypedRegionNodes = 32
+let maximumTypedRegionNodes = 16
 let maximumTypedRegionDepth = 4
 
 extension RenderContext {
@@ -89,6 +89,7 @@ private func defaultTypedChainLimit() -> Int {
 public enum TypedChainBudget {
     public static var limit = defaultTypedChainLimit()
     private static var admitted = Set<TypedChainSignature>()
+    private static var refused = Set<TypedChainSignature>()
 
     public private(set) static var spent = 0
 
@@ -96,8 +97,12 @@ public enum TypedChainBudget {
 
     static func admits(_ signature: TypedChainSignature, levels: Int) -> Bool {
         if admitted.contains(signature) { return true }
+        if refused.contains(signature) { return false }
         let cost = typedChainBaseCost + levels
-        guard spent + cost <= limit else { return false }
+        guard spent + cost <= limit else {
+            refused.insert(signature)
+            return false
+        }
         admitted.insert(signature)
         spent += cost
         return true
@@ -109,16 +114,12 @@ struct ErasingSink: ViewSink {
     var chainTokens: ChainTokens? { nil }
 
     func take<V: View>(_ view: V) -> AnyView {
-        #if DEBUG
-        StackProbe.note()
-        #endif
+        StackProbe.noteIfRecording()
         return AnyView(view)
     }
 
     func takeErased(_ view: AnyView) -> AnyView {
-        #if DEBUG
-        StackProbe.note()
-        #endif
+        StackProbe.noteIfRecording()
         return view
     }
 }
@@ -188,7 +189,7 @@ func renderView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 @MainActor @inline(never)
 private func renderViewOutsideRegion(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
-    renderView(node, tokens.outsideTypedRegion)
+    AnyView(NodeView(node: node, tokens: tokens.outsideTypedRegion))
 }
 
 @MainActor @inline(never)
@@ -217,14 +218,41 @@ struct TypedRegionPlan {
     mutating func mix(_ value: Int) {
         signature = (signature ^ UInt64(bitPattern: Int64(value))) &* 1_099_511_628_211
     }
+
+    @MainActor
+    mutating func mixNode(_ node: ViewNode) {
+        mix(node.api)
+        mix(typeVariant(node))
+        mix(node.controlIdentity == nil ? 0 : 1)
+    }
+}
+
+let slotContainerMarker = -2
+
+enum StackProbe {
+    nonisolated(unsafe) static var isRecording = false
+    nonisolated(unsafe) static var deepest = UInt.max
+
+    @inline(__always)
+    static func noteIfRecording() {
+        guard isRecording else { return }
+        note()
+    }
+
+    @inline(never)
+    static func note() {
+        var marker = 0
+        withUnsafeMutablePointer(to: &marker) { deepest = min(deepest, UInt(bitPattern: $0)) }
+    }
 }
 
 @MainActor
-func typedChildTokens(_ children: [ViewNode], _ tokens: RenderContext) -> RenderContext? {
+func typedChildTokens(_ node: ViewNode, _ children: [ViewNode], _ tokens: RenderContext) -> RenderContext? {
     guard children.count <= maximumFixedSlots, tokens.typedRegionLevel < maximumTypedRegionDepth else { return nil }
     if tokens.typedRegionLevel == 0 {
         var plan = TypedRegionPlan()
         plan.mix(tokens.decorateControl == nil ? 0 : 1)
+        plan.mixNode(node)
         plan.mix(children.count)
         plan.cost += children.count
         for child in children {
@@ -242,10 +270,14 @@ func typedChildTokens(_ children: [ViewNode], _ tokens: RenderContext) -> Render
 private func planTypedRegion(_ node: ViewNode, _ tokens: RenderContext, level: Int, _ plan: inout TypedRegionPlan) -> Bool {
     plan.nodes += 1
     guard plan.nodes <= maximumTypedRegionNodes else { return false }
-    plan.mix(node.api)
-    plan.mix(typeVariant(node))
-    if let content = typedContentArgument(node), node.views(content).count <= maximumFixedSlots, level < maximumTypedRegionDepth {
+    plan.mixNode(node)
+    if let content = typedContentArgument(node) {
         let children = node.views(content)
+        guard children.count <= maximumFixedSlots, level < maximumTypedRegionDepth else {
+            plan.mix(slotContainerMarker)
+            plan.cost += 1
+            return true
+        }
         plan.mix(children.count)
         plan.cost += children.count + 1
         return children.allSatisfy { planTypedRegion($0, tokens, level: level + 1, &plan) }
@@ -261,22 +293,33 @@ private func planTypedRegion(_ node: ViewNode, _ tokens: RenderContext, level: I
 
 @MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
 func buildContainer<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
-    guard let content = typedContentArgument(node), let inside = typedChildTokens(node.views(content), tokens) else {
+    guard let content = typedContentArgument(node), let inside = typedChildTokens(node, node.views(content), tokens) else {
         return buildLeaf(node, tokens, sink)
     }
-    return typedChildren(node.views(content)[...], ChainTokens(inside), ContainerSink(node: node, box: ChainTokens(tokens), next: sink))
+    let box = RegionTokens(outside: tokens, inside: inside)
+    return typedChildren(node.views(content)[...], box, ContainerSink(node: node, box: box, next: sink))
 }
 
 @MainActor @_semantics("optimize.sil.specialize.generic.never")
-func typedChildren<S: ViewSink>(_ nodes: ArraySlice<ViewNode>, _ box: ChainTokens, _ sink: S) -> S.Result {
+func typedChildren<S: ViewSink>(_ nodes: ArraySlice<ViewNode>, _ box: RegionTokens, _ sink: S) -> S.Result {
     guard let first = nodes.first else { return sink.take(EmptyView()) }
-    guard nodes.count > 1 else { return build(first, box.tokens, sink) }
-    return build(first, box.tokens, HeadSink(rest: nodes.dropFirst(), box: box, next: sink))
+    guard nodes.count > 1 else { return build(first, box.inside, sink) }
+    return build(first, box.inside, HeadSink(rest: nodes.dropFirst(), box: box, next: sink))
+}
+
+final class RegionTokens {
+    let outside: RenderContext
+    let inside: RenderContext
+
+    init(outside: RenderContext, inside: RenderContext) {
+        self.outside = outside
+        self.inside = inside
+    }
 }
 
 struct ContainerSink<Next: ViewSink>: ViewSink {
     let node: ViewNode
-    let box: ChainTokens
+    let box: RegionTokens
     let next: Next
 
     var chainDepth: Int { 0 }
@@ -284,18 +327,18 @@ struct ContainerSink<Next: ViewSink>: ViewSink {
 
     @MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
     func take<V: View>(_ content: V) -> Next.Result {
-        applyContainer(content, node, box.tokens, next)
+        applyContainer(content, node, box.outside, next)
     }
 
     @MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
     func takeErased(_ content: AnyView) -> Next.Result {
-        applyContainer(content, node, box.tokens, next)
+        applyContainer(content, node, box.outside, next)
     }
 }
 
 struct HeadSink<Next: ViewSink>: ViewSink {
     let rest: ArraySlice<ViewNode>
-    let box: ChainTokens
+    let box: RegionTokens
     let next: Next
 
     var chainDepth: Int { 0 }
@@ -434,16 +477,6 @@ struct SlotChildren: View {
 }
 
 #if DEBUG
-enum StackProbe {
-    nonisolated(unsafe) static var deepest = UInt.max
-
-    @inline(never)
-    static func note() {
-        var marker = 0
-        withUnsafeMutablePointer(to: &marker) { deepest = min(deepest, UInt(bitPattern: $0)) }
-    }
-}
-
 final class SlotRootTypeRecord: ObservableObject {
     var lastType: Any.Type?
 }
@@ -469,7 +502,7 @@ struct SlotRootRecordingSink: ViewSink {
 
     @MainActor
     private func note(_ type: Any.Type) {
-        StackProbe.note()
+        StackProbe.noteIfRecording()
         defer { record.lastType = type }
         guard let last = record.lastType, ObjectIdentifier(last) != ObjectIdentifier(type) else { return }
         SlotRootTypeChanges.note("\(String(describing: last)) became \(String(describing: type))", owner: tokens.owner)
