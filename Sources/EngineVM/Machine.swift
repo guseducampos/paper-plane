@@ -1249,6 +1249,16 @@ public final class Machine {
                     }
                     pc += Int(Int16(bitPattern: instruction.c))
                 }
+            case .chargedJumpIfLessInt:
+                budget &-= 1
+                if _fastPath(raw[a] < raw[b]) {
+                    pc += Int(Int16(bitPattern: instruction.c))
+                    if budget <= 0 {
+                        return pauseOrTrap(stepsSpent: initialBudget &- budget, offset: pc - codeBase, stepQuantum: stepQuantum)
+                    }
+                } else if budget <= 0 {
+                    return pauseOrTrap(stepsSpent: initialBudget &- budget, offset: pc - codeBase, stepQuantum: stepQuantum)
+                }
 
             case .call:
                 budget &-= 1

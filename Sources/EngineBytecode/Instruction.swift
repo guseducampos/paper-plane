@@ -119,6 +119,7 @@ public enum Opcode: UInt16, Sendable {
     case noteWrite
     case boxLoadRawNotingWrite
     case boxTakeRefNotingWrite
+    case chargedJumpIfLessInt
 }
 
 public enum UUIDOperation: UInt16, Sendable {

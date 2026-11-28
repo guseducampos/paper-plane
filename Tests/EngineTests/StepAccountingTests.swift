@@ -265,3 +265,17 @@ func fusedFormsTrapWhereTheUnfusedOnesDid(name: String, stepQuantum: Int) throws
     #expect(trap.column == recorded.column)
     #expect(result.output == recorded.output)
 }
+
+@Test func anArrayLoopTooLongForAShortBranchChargesTheSameSteps() throws {
+    let body = String(repeating: "    total = (total + value * 3 - 1) % 1000003\n", count: 12_000)
+    let source = "var total = 0\nfor value in [4, 5, 6] {\n\(body)}\nprint(total)\n"
+    let (steps, output) = try #require(stepsUsed(by: source))
+    #expect(steps == 3)
+    var expected = 0
+    for value in [4, 5, 6] {
+        for _ in 0..<12_000 {
+            expected = (expected + value * 3 - 1) % 1000003
+        }
+    }
+    #expect(output == "\(expected)\n")
+}
