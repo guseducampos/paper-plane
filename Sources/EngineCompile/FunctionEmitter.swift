@@ -22,6 +22,8 @@ struct JumpScope {
 final class FunctionEmitter {
     let module: ModuleCompiler
     let function: FunctionDecl
+    let fusesOrderedBranches: Bool
+    private(set) var hasFarOrderedBranch = false
 
     var code: [Instruction] = []
     var positions: [Int32] = []
@@ -43,9 +45,10 @@ final class FunctionEmitter {
     var userCodeAccessDepth = 0
     var storageNotedByItsFirstLoad: Int?
 
-    init(module: ModuleCompiler, function: FunctionDecl) {
+    init(module: ModuleCompiler, function: FunctionDecl, fusesOrderedBranches: Bool = true) {
         self.module = module
         self.function = function
+        self.fusesOrderedBranches = fusesOrderedBranches
         currentPosition = function.position
     }
 
@@ -199,7 +202,20 @@ final class FunctionEmitter {
     }
 
     func patch(_ index: Int) {
-        code[index].wide = Int32(code.count - index - 1)
+        let distance = code.count - index - 1
+        guard code[index].op == .jumpIfGreaterEqualInt else {
+            code[index].wide = Int32(distance)
+            return
+        }
+        if let short = Int16(exactly: distance) {
+            code[index].c = UInt16(bitPattern: short)
+        } else {
+            hasFarOrderedBranch = true
+        }
+    }
+
+    func emitJumpIfNotLess(_ left: Int, _ right: Int) -> Int {
+        append(Instruction(.jumpIfGreaterEqualInt, a: register(left), b: register(right)))
     }
 
     func emitJumpBack(_ op: Opcode, to target: Int, _ condition: Int = 0) {

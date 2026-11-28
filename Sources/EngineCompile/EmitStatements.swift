@@ -170,6 +170,13 @@ extension FunctionEmitter {
     }
 
     private func emitFailureJump(_ value: Expr) -> Int {
+        if let (left, right, isGreater) = integerOrdering(value) {
+            let (lhs, rhs): (Int, Int) = withTemporaries {
+                let lhs = stableOperand(left, before: [right]).raw
+                return (lhs, operand(right).raw)
+            }
+            return isGreater ? emitJumpIfNotLess(rhs, lhs) : emitJumpIfNotLess(lhs, rhs)
+        }
         if case .logicalNot(let negated) = value.kind {
             let flag: Int = withTemporaries { operand(negated).raw }
             return emitJump(.jumpIfTrue, flag)

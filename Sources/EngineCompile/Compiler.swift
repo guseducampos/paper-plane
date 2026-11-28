@@ -47,7 +47,7 @@ final class ModuleCompiler {
         for (index, function) in resolved.functions.enumerated() {
             functionIndices[ObjectIdentifier(function)] = index
         }
-        let compiled = resolved.functions.map { FunctionEmitter(module: self, function: $0).compile() }
+        let compiled = resolved.functions.map(compileFunction)
         if layouts.oversizedType != nil {
             report(.unsupportedType, at: 0, item: "a value in this program is too large")
         } else if isOverExpressionBudget {
@@ -82,6 +82,17 @@ final class ModuleCompiler {
 
     var shouldAbandonEmission: Bool {
         isOverExpressionBudget || layouts.oversizedType != nil
+    }
+
+    private func compileFunction(_ function: FunctionDecl) -> FunctionCode {
+        let diagnosticCount = diagnostics.count
+        let expressionCount = emittedExpressions
+        let emitter = FunctionEmitter(module: self, function: function)
+        let code = emitter.compile()
+        guard emitter.hasFarOrderedBranch else { return code }
+        diagnostics.removeSubrange(diagnosticCount...)
+        emittedExpressions = expressionCount
+        return FunctionEmitter(module: self, function: function, fusesOrderedBranches: false).compile()
     }
 
     func countEmittedExpression() {

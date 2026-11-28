@@ -152,8 +152,14 @@ extension FunctionEmitter {
             emit(right, into: target)
             patch(shortCircuit)
         case .ternary(let condition, let then, let otherwise):
-            let flag = operand(condition).raw
-            let elseBranch = emitJump(.jumpIfFalse, flag)
+            let elseBranch: Int
+            if let (left, right, isGreater) = integerOrdering(condition) {
+                let lhs = stableOperand(left, before: [right]).raw
+                let rhs = operand(right).raw
+                elseBranch = isGreater ? emitJumpIfNotLess(rhs, lhs) : emitJumpIfNotLess(lhs, rhs)
+            } else {
+                elseBranch = emitJump(.jumpIfFalse, operand(condition).raw)
+            }
             emit(then, into: target)
             let end = emitJump(.jump)
             patch(elseBranch)
@@ -672,6 +678,15 @@ extension FunctionEmitter {
         let lhs = stableOperand(left, before: [right])
         let rhs = operand(right)
         emitOp(arithmeticOpcode(name, isDouble: operandType == .double), target.raw, lhs.raw, rhs.raw)
+    }
+
+    func integerOrdering(_ condition: Expr) -> (left: Expr, right: Expr, isGreater: Bool)? {
+        guard fusesOrderedBranches, case .comparison(let name, let left, let right) = condition.kind, resolved(left.type) == .int else { return nil }
+        switch name {
+        case .less: return (left, right, false)
+        case .greater: return (left, right, true)
+        default: return nil
+        }
     }
 
     func smallImmediate(_ name: ArithmeticOperator, _ right: Expr) -> Int16? {

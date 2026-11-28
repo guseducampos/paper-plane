@@ -279,3 +279,37 @@ func fusedFormsTrapWhereTheUnfusedOnesDid(name: String, stepQuantum: Int) throws
     }
     #expect(output == "\(expected)\n")
 }
+
+@Test func orderedConditionsJumpOverLongBodies() throws {
+    let body = String(repeating: "        total = (total + value * 3 - 1) % 1000003\n", count: 12_000)
+    let source = """
+    var total = 0
+    var skipped = 0
+    for value in [4, 9, 2] {
+        if value < 5 {
+    \(body)    } else {
+            skipped += value > 8 ? 100 : 1
+        }
+        while total > 1_000_000 {
+            total -= 1
+        }
+    }
+    print(total, skipped)
+    """
+    let (_, output) = try #require(stepsUsed(by: source))
+    var expected = 0
+    var skipped = 0
+    for value in [4, 9, 2] {
+        if value < 5 {
+            for _ in 0..<12_000 {
+                expected = (expected + value * 3 - 1) % 1000003
+            }
+        } else {
+            skipped += value > 8 ? 100 : 1
+        }
+        while expected > 1_000_000 {
+            expected -= 1
+        }
+    }
+    #expect(output == "\(expected) \(skipped)\n")
+}
