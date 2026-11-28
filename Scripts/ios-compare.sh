@@ -163,7 +163,11 @@ native_frames() {
 
 is_complete_capture() {
     local results=$1
-    [ "$(cat "$results/frames" 2>/dev/null || echo 0)" != 0 ] && ! grep -qi 'fatal error\|crash' "$results/stderr.txt" 2>/dev/null
+    [ "$(cat "$results/frames" 2>/dev/null || echo 0)" != 0 ] && ! reports_a_crash "$results/stderr.txt"
+}
+
+reports_a_crash() {
+    awk '!/^objc\[[0-9]+\]: Class .* is implemented in both / && tolower($0) ~ /fatal error|crash/ { found = 1 } END { exit !found }' "$1" 2>/dev/null
 }
 
 engine_frames() {
