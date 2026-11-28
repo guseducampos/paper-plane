@@ -78,7 +78,7 @@ func checkPickerClicks() async throws {
     live.click(at: CGPoint(x: radios.minX + 8, y: radios.minY + radios.height * 5 / 6))
     #expect(await live.waitUntilIdle())
     #expect(live.session.takeOutput() == "size 2\nsize 0\nmode third\n")
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 private let presentationLayerAPI = -32
@@ -230,7 +230,7 @@ func checkPresentationsInsideTheProgram() async throws {
     #expect(live.windowTitle.isEmpty)
     #expect(!live.windowHasToolbar)
     #expect(!live.windowHasSheetOrChild)
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 private let selectionListAPI = -34
@@ -273,7 +273,7 @@ func checkListSelectionClicks() async throws {
     live.click(at: CGPoint(x: frame.midX, y: frame.minY + 12 + 24 * 2))
     #expect(await live.waitUntilIdle())
     #expect(live.session.takeOutput() == "selected 10\nselected 30\n")
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 private let smallRootProgram = """
@@ -314,7 +314,7 @@ func checkPresentationCoversTheWholeProgram() async throws {
     live.click(at: CGPoint(x: bounds.minX + 4, y: bounds.maxY - 4))
     #expect(await live.waitUntilIdle())
     #expect(live.session.takeOutput() == "inside\npeeking false\n")
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 private let topLeadingRootProgram = """
@@ -350,7 +350,7 @@ func checkOpeningAPresentationLeavesTheRootInPlace() async throws {
     #expect(action(labeled: "Close", in: opened) != nil, "the sheet did not open")
     let after = try #require(live.frame(ofControl: show, isAction: true))
     #expect(before == after, "the root view moved from \(before) to \(after) when the sheet opened")
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 private let severalRowsProgram = """
@@ -391,5 +391,5 @@ func checkListOfSeveralRowsClicks() async throws {
     live.click(at: CGPoint(x: frame.midX, y: frame.minY + 12 + 24 * 2))
     #expect(await live.waitUntilIdle())
     #expect(live.session.takeOutput() == "selected [10]\nselected [30]\n")
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }

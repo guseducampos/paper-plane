@@ -1723,7 +1723,7 @@ struct LiveWindowTests {
         #expect(timing == nil)
         #expect(await live.waitUntilIdle(limit: mainActorWaitLimit))
         #expect(live.image() != before, "the press never ran")
-        #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+        #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
     @Test("dui time fails on a step that changes nothing")
@@ -1800,7 +1800,7 @@ func checkInteractiveProgram(_ interaction: Interaction, shape: BridgeShape = .p
     let engineOutput = live.session.takeOutput()
     let nativeOutput = withoutFrameworkLogs(native.stdout)
     #expect(Data(engineOutput.utf8) == nativeOutput, "engine printed:\n\(engineOutput)\nswiftc printed:\n\(String(decoding: nativeOutput, as: UTF8.self))")
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 private func xcrunSDKPath() throws -> String {

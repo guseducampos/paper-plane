@@ -40,6 +40,7 @@ Change only what the plan needs. If the plan turns out to be wrong, update it an
 | Compile stages or VM | Release benchmarks from `Benchmarks/README.md`, compared with its baseline |
 | A rule of Swift behavior | Break the rule on purpose, see a test fail, and restore the code |
 | `Package.swift` or `Scripts/` | Also build with `DYNAMIC_UI_SWIFTSYNTAX_FROM_SOURCE=1` |
+| Code under `#if !DEBUG` or release-only storage | `swift test -c release`, then rebuild `dui` cleanly before benchmarking |
 | `.claude/` or other tooling | Run the new path end to end once, the way it will really be used |
 | A target's behavior, limits or files | Update the docs, as `AGENTS.md` Conventions says |
 

@@ -102,7 +102,7 @@ func measureUI(_ compiled: CompiledProgram) async -> UISamples {
     for _ in 0..<5 {
         guard let live = LiveProgram(compiled) else { return samples }
         samples.firstFrames.append(milliseconds(live.firstFrame))
-        _ = live.finish()
+        _ = await live.finish()
         try? await Task.sleep(for: teardownPause)
     }
     guard let live = LiveProgram(compiled) else { return samples }
@@ -111,7 +111,7 @@ func measureUI(_ compiled: CompiledProgram) async -> UISamples {
         samples.presses.append(milliseconds(timing.total))
         samples.longestStall = max(samples.longestStall, milliseconds(timing.longestStall))
     }
-    _ = live.finish()
+    _ = await live.finish()
     return samples
 }
 
@@ -249,7 +249,7 @@ func renderAfterTasksSettle(_ compiled: CompiledProgram, path: String, to imageP
     print(live.session.takeOutput(), terminator: "")
     let image = live.image()
     let failure = live.session.failure
-    _ = live.finish()
+    _ = waitFor { await live.finish() }
     if let failure {
         printError("\(path):\(failure.line): trap: \(failure.message)")
         return 1
@@ -301,7 +301,7 @@ func show(_ path: String, seconds text: String) -> Int32 {
     let used = processorTime() - before
     print(live.session.takeOutput(), terminator: "")
     let failure = live.session.failure
-    _ = live.finish()
+    _ = waitFor { await live.finish() }
     printError("processor time while shown: \(used.formatted(.number.precision(.fractionLength(1)))) ms over \(seconds) s")
     if let failure {
         printError("\(path):\(failure.line): trap: \(failure.message)")

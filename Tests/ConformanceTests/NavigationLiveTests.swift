@@ -111,7 +111,7 @@ func checkCrowdedNavigationBar() async throws {
     #expect(live.windowTitle.isEmpty)
     #expect(!live.windowHasToolbar)
     #expect(live.session.takeOutput() == "added\ncancelled\n")
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 
@@ -169,7 +169,7 @@ func checkTabSwitchingKeepsState() async throws {
         #expect(await live.waitUntilIdle())
     }
     #expect(live.session.takeOutput() == tabSelectionOutputOfSwiftc)
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 private let searchProgram = """
@@ -241,5 +241,5 @@ func checkSearchFieldFilters() async throws {
     #expect(!live.windowHasToolbar)
     let output = live.session.takeOutput()
     #expect(output.hasSuffix("ch: 1\n"), "the search printed \(output)")
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }

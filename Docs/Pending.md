@@ -12,7 +12,6 @@ Round 46 drew each slot as one typed SwiftUI value, with children of generated c
 - `ModifierSink.take` copies the chain's `RenderContext` out of its `ChainTokens` box on every modifier, retaining about 15 closures; passing a borrowed context would remove that.
 - Modifiers with a view-valued argument, `overlay(_:)`, `background(_:)`, `mask(_:)` and the like, stay erased so nested view arguments keep a small stack; typing them would need the argument built before the chain descends.
 - The chain budget's cost per chain, 7 units plus one per modifier level, is a linear fit to two `dui chains` runs; chain shapes outside them may cost a little more or less per unit.
-- Two full typed runs with `DUI_TYPED_CHAIN_REPORT` set each failed one fast-timer leak check in `ProgramViewLifetimeTests` (309 objects alive at `finish()`, a different test each time), while the same tests passed five times alone, the conformance target alone passed, and full runs without the variable passed in both shapes; `3d0e4ad` passed its one full run. The cause, a batch still in flight when the session closes under load, is not found.
 - The undecorated live test, `undecoratedControlsTakeRealEvents`, finds a `TextField` by its `NSTextField` and a `Toggle` and a `Button` by SwiftUI's `_FocusRingView` subviews, because SwiftUI builds no accessibility children in a process no assistive client has asked: the hosting view reported only its own group. A SwiftUI release that drops those focus ring views would break the lookup, not the bridge.
 - `SlotRootTypeChanges` is a debug-only check; only the interactive conformance programs assert it, because a rendered program draws each slot once.
 
@@ -158,7 +157,6 @@ Round 45 built the first capability, `Location.current()`, and the pattern in `D
 - Merging a new tree with the old one allocates an argument array for every node it visits, even unchanged ones, on the main thread and outside the slices.
 - The UI budgets in `UIPerformanceTests.swift` match today's speed, so they catch large slowdowns and freezes, not the gap above.
 - A batch of queued presses runs against the closures of the tree before the batch, and `body` runs once at the end. Whether compiled SwiftUI evaluates `body` between two clicks that arrive during a busy main thread is unchecked.
-- Small edits to `Machine.swift` can change VM speed by about 20%, and the cause is unknown.
 - The ±1e9 view number limit is defined in both `EngineResolve` and `EngineVM`.
 - The interpolation bridge has two `default: break` cases, for a part and for a formatted value, that the resolver makes unreachable.
 - A bridged `Binding` returns the value from the node it was built from, not a live read.
@@ -253,7 +251,7 @@ The engine builds for the iOS simulator and runs programs in `DUIHost` (round 14
 
 ## Tests
 
-- `aLongActionLeavesTheMainThreadFree` expects the action to take over 150 ms, which holds only in a debug build: in `swift test -c release` the action finishes in under 50 ms, at round 46's base as at round 47's head, and the test fails there. The other 559 engine tests pass in release.
+- Two full runs at `d381a89` with `DUI_TYPED_CHAIN_REPORT` set each failed one fast-timer leak check in `ProgramViewLifetimeTests` with 309 objects alive at `finish()`, a different test each time, while full runs without the variable passed. The only way a closed session keeps objects is `close()` arriving while a batch rests between slices, which leaves the release to the end of that batch; `LiveProgram.finish()` now waits for the batch with `ProgramSession.closeAfterTheBatch()`, and `closingASessionWhileItsBatchRestsReleasesEverythingOnceTheBatchEnds` pins it. A probe in `finish()` saw no close during a batch in 350 finishes of one full debug run, 350 of one full release run and 12 of six runs of the two timer tests under extra load, so the failure was not reproduced and the commit that made it likelier was not found.
 
 - `aSlowAndAFiveMegabyteResponseLeaveTheMainThreadFree` measured a 42 ms gap against its 40 ms cap once in a full `EngineTests` run at a load average of 2.2, and passed three times alone.
 

@@ -39,7 +39,7 @@ func checkOversizedAdaptiveGridStops(_ grid: String) async throws {
     }
     #expect(live.model.failure?.reason == .adaptiveGridTooLarge, "\(String(describing: live.model.failure))")
     #expect(start.duration(to: .now) < .seconds(3), "the grid took \(start.duration(to: .now)) to stop")
-    _ = live.finish()
+    _ = await live.finish()
 }
 
 @MainActor
@@ -52,7 +52,7 @@ func checkAdaptiveGridWithinTheLimitKeepsRunning() async throws {
     #expect(await live.waitUntilIdle())
     try await Task.sleep(for: .milliseconds(200))
     #expect(live.model.failure == nil, "\(String(describing: live.model.failure))")
-    _ = live.finish()
+    _ = await live.finish()
 }
 
 @MainActor

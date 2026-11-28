@@ -109,7 +109,7 @@ extension LiveWindowTests {
         #expect(await live.waitUntilIdle(limit: .seconds(30)))
         #expect(live.session.failure == nil, "\(String(describing: live.session.failure))")
         #expect(live.session.takeOutput() == "a changed 0 1\na changed 1 2\n")
-        #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+        #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 }
 
@@ -157,7 +157,7 @@ extension LiveWindowTests {
         let live = try #require(LiveProgram(compiled, animates: true))
         try await Task.sleep(for: .seconds(3))
         #expect(live.session.failure == nil, "\(String(describing: live.session.failure))")
-        #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+        #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 }
 
@@ -195,7 +195,7 @@ extension LiveWindowTests {
         let live = try #require(LiveProgram(compiled, animates: true))
         try await Task.sleep(for: .seconds(3))
         #expect(live.session.failure == nil, "\(String(describing: live.session.failure))")
-        #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+        #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 }
 

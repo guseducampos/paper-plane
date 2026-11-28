@@ -295,6 +295,7 @@ public final class ProgramSession {
     public private(set) var outcome: ViewOutcome = .noRootView
     private var isHandling = false
     private var isClosed = false
+    private var batchEndWaiters: [CheckedContinuation<Void, Never>] = []
     private var publishedTransaction = BatchTransaction.plain
     private var intermediateSteps: [PublishStep] = []
     private var sliceStart = ContinuousClock.now
@@ -992,6 +993,9 @@ public final class ProgramSession {
         if isClosed {
             machine.releaseAllValues()
         }
+        let waiters = batchEndWaiters
+        batchEndWaiters = []
+        waiters.forEach { $0.resume() }
     }
 
     private func evaluate() {
@@ -1102,6 +1106,19 @@ public final class ProgramSession {
         if !isHandling {
             machine.releaseAllValues()
         }
+        let statistics = machine.heapStatistics
+        return LeakReport(liveObjects: statistics.liveObjects, liveBytes: statistics.liveBytes)
+    }
+
+    public var isHandlingABatch: Bool {
+        isHandling
+    }
+
+    @MainActor
+    public func closeAfterTheBatch() async -> LeakReport {
+        let report = close()
+        guard isHandling else { return report }
+        await withCheckedContinuation { batchEndWaiters.append($0) }
         let statistics = machine.heapStatistics
         return LeakReport(liveObjects: statistics.liveObjects, liveBytes: statistics.liveBytes)
     }

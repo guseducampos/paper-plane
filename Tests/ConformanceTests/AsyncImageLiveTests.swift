@@ -103,5 +103,5 @@ func checkAsyncImageLoadsThroughTheProgramsPolicy() async throws {
     #expect((bottomPixel?.blue ?? 0) > 200 && (bottomPixel?.red ?? 255) < 120, "the refused image did not keep its placeholder: \(String(describing: bottomPixel))")
     #expect(transport.urls == ["https://images.example.com/red.png"])
     #expect(live.session.networkRefusals.map(\.url) == ["https://elsewhere.example.com/red.png"])
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }

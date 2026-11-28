@@ -1352,6 +1352,39 @@ struct ContentView: View {
 }
 """
 
+private func longSpinProgram(_ count: Int) -> String {
+    """
+    import SwiftUI
+
+    func spin(_ count: Int) -> Int {
+        var i = 0
+        while i < count { i += 1 }
+        return i
+    }
+
+    struct ContentView: View {
+        @State private var count = 0
+
+        var body: some View {
+            Button("Long \\(count)") {
+                count += spin(\(count)) - \(count - 1)
+            }
+        }
+    }
+    """
+}
+
+@MainActor
+private func spinCount(lasting target: Duration) async -> Int? {
+    let probeCount = 300_000
+    guard let probe = session(longSpinProgram(probeCount)), let id = actionIDs(probe.outcome).first else { return nil }
+    let start = ContinuousClock.now
+    _ = await probe.handle([.action(id)])
+    let elapsed = max(ContinuousClock.now - start, .microseconds(1))
+    _ = probe.close()
+    return max(probeCount, Int(Double(probeCount) * (target / elapsed)))
+}
+
 private func renderedView(_ outcome: ViewOutcome) -> ViewNode? {
     if case .rendered(let view) = outcome { return view }
     return nil
@@ -1363,9 +1396,26 @@ enum OneAtATimeOnTheMainActor {}
 extension OneAtATimeOnTheMainActor {
 @MainActor
 @Suite(.serialized)
+struct SessionCloseTests {
+    @Test func closingASessionWhileItsBatchRestsReleasesEverythingOnceTheBatchEnds() async throws {
+        let running = try #require(session(spinningProgram))
+        let id = try #require(actionIDs(running.outcome).first)
+        let batch = Task { await running.handle([.action(id)], slice: .zero) }
+        while !running.isHandlingABatch { await Task.yield() }
+        #expect(await running.closeAfterTheBatch() == LeakReport(liveObjects: 0, liveBytes: 0))
+        #expect(!running.isHandlingABatch)
+        _ = await batch.value
+    }
+}
+}
+
+extension OneAtATimeOnTheMainActor {
+@MainActor
+@Suite(.serialized)
 struct MainThreadTests {
     @Test func aLongActionLeavesTheMainThreadFree() async throws {
-        let running = try #require(session(spinningProgram))
+        let count = try #require(await spinCount(lasting: .milliseconds(300)))
+        let running = try #require(session(longSpinProgram(count)))
         let id = try #require(actionIDs(running.outcome).first)
         var outcome = running.outcome
         let start = ContinuousClock.now
@@ -1930,8 +1980,8 @@ struct MainThreadTests {
     @Test func closingDuringAnActionStopsItSafely() async throws {
         let running = try #require(session(spinningProgram))
         let id = try #require(actionIDs(running.outcome).first)
-        let task = Task { @MainActor in await running.handle([.action(id)]) }
-        try await Task.sleep(for: .milliseconds(20))
+        let task = Task { @MainActor in await running.handle([.action(id)], slice: .zero) }
+        while !running.isHandlingABatch { await Task.yield() }
         let early = running.close()
         let outcome = await task.value
         #expect(early.liveObjects > 0)
@@ -1947,8 +1997,8 @@ struct MainThreadTests {
         let long = try #require(ids.first)
         let short = try #require(ids.dropFirst().first)
         let before = running.outcome
-        let task = Task { @MainActor in await running.handle([.action(long)]) }
-        try await Task.sleep(for: .milliseconds(20))
+        let task = Task { @MainActor in await running.handle([.action(long)], slice: .zero) }
+        while !running.isHandlingABatch { await Task.yield() }
         #expect(renderedView(running.perform(action: short)) == renderedView(before))
         #expect(renderedView(running.write(binding: 0, .bool(true))) == renderedView(before))
         #expect(renderedView(await running.handle([.action(short)])) == renderedView(before))
@@ -1984,8 +2034,8 @@ struct MainThreadTests {
         let running = try #require(session(program))
         let toggle = try #require(bindingIDs(running.outcome).first)
         let spin = try #require(actionIDs(running.outcome).first)
-        let task = Task { @MainActor in await running.handle([.action(spin)]) }
-        try await Task.sleep(for: .milliseconds(20))
+        let task = Task { @MainActor in await running.handle([.action(spin)], slice: .zero) }
+        while !running.isHandlingABatch { await Task.yield() }
         running.write(binding: toggle, .bool(true))
         _ = await task.value
         #expect(bindingValues(running.outcome) == [.bool(false)])
@@ -2875,6 +2925,29 @@ private func nestedErasedViews(_ depth: Int, placedTwice: Bool) -> String {
     }
     #expect(trap.reason == "call depth limit exceeded")
     #expect(trap.line == 1)
+}
+
+@Test func aCallPastTheDepthLimitIsReportedAtTheCallersLine() {
+    let source = """
+    func down(_ n: Int) -> Int {
+        let next = n + 1
+        return across(next) + 1
+    }
+
+    func across(_ n: Int) -> Int {
+        let next = n + 1
+        let deeper = down(next)
+        return deeper + 1
+    }
+    print(down(0))
+    """
+    let result = runProgram(source: source, limits: ResourceLimits(maximumCallDepth: 500))
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("expected a trap, got \(result.outcome)")
+        return
+    }
+    #expect(trap.reason == "call depth limit exceeded")
+    #expect(trap.line == 3)
 }
 
 @Test func errorsThrownThroughDeepRecursionStopAtTheCallDepthLimitOrUnwindEveryFrame() {

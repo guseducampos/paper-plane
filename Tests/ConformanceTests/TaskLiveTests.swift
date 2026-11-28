@@ -78,7 +78,7 @@ func checkTaskModifierFollowsItsView() async throws {
     #expect(!live.model.hasLiveTasks)
     #expect(live.model.node.flatMap(tickCount) == nil)
     #expect(live.session.takeOutput() == "started\nstopped\n")
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 private let trappingProgram = """
@@ -122,7 +122,7 @@ func checkAStoppedProgramShowsItsFailure() async throws {
     #expect(before != nil && after != nil && before != after, "the failure notice was not drawn")
     #expect(!live.windowHasSheetOrChild)
     #expect(live.windowTitle.isEmpty)
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 private let siblingTasksProgram = """
@@ -154,5 +154,5 @@ func checkTasksEndWhenTheProgramStops() async throws {
     }
     #expect(live.model.failure?.reason == .indexOutOfRange)
     #expect(!live.model.hasLiveTasks, "SwiftUI tasks still wait on a stopped program")
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }

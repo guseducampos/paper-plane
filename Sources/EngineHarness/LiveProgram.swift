@@ -149,9 +149,9 @@ public final class LiveProgram {
         live.finish()
     }
 
-    public func finish() -> LeakReport {
+    public func finish() async -> LeakReport {
         live.finish()
-        return session.close()
+        return await session.closeAfterTheBatch()
     }
 }
 
@@ -307,7 +307,7 @@ public func timeSteps(
         }
         report(timingLine(step: timing))
     }
-    let leftover = live.finish()
+    let leftover = await live.finish()
     if failure == nil, leftover != LeakReport(liveObjects: 0, liveBytes: 0) {
         failure = .leaked(leftover)
     }

@@ -7,7 +7,7 @@ if [[ "${1:-}" != "--no-build" ]]; then
     swift build -c release --product dui > /dev/null 2>&1 || { echo "release build failed" >&2; exit 2; }
 fi
 
-object=.build/release/EngineVM.o
+object=${VM_OBJECT:-.build/release/EngineVM.o}
 [[ -f "$object" ]] || { echo "missing $object: build in release first" >&2; exit 2; }
 
 typeset -A limits
@@ -45,5 +45,34 @@ for symbol in ${(k)limits}; do
         failed=1
     fi
 done
+
+if nm "$object" | grep -q 'MachineC9pushFrame'; then
+    echo "pushFrame is compiled as a function of its own, so calls in Machine.run pay for it" >&2
+    failed=1
+else
+    echo "pushFrame: inlined into Machine.run"
+fi
+
+run_symbol='_$s8EngineVM7MachineC3run11stepQuantumAA0C6StatusOSi_tF'
+selects=$(xcrun llvm-objdump -d --no-show-raw-insn --disassemble-symbols="$run_symbol" "$object" | /usr/bin/awk '
+    /\tcs(el|inc|inv|neg)\t/ {
+        split($0, fields, "\t")
+        split(fields[length(fields)], operands, ",")
+        target = operands[1]
+        window = 3
+        next
+    }
+    window > 0 {
+        window--
+        if ($0 ~ /\tadd\t/ && $0 ~ ("[, ]" target ", (lsl|sxtw) #3")) { print }
+    }
+')
+if [[ -n "$selects" ]]; then
+    echo "a conditional select feeds an instruction pointer in Machine.run:" >&2
+    print -r -- "$selects" >&2
+    failed=1
+else
+    echo "Machine.run: no conditional select feeds an instruction pointer"
+fi
 
 exit $failed

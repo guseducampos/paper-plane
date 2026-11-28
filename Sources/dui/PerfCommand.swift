@@ -67,7 +67,7 @@ private func perfSession(source: String, steps: [InteractionStep], repeats: Int)
         print("repeat_end")
         fflush(stdout)
     }
-    let leftover = live.finish()
+    let leftover = await live.finish()
     guard leftover == LeakReport(liveObjects: 0, liveBytes: 0) else { return "the session leaked \(leftover.liveObjects) objects" }
     try? await Task.sleep(for: perfTeardownPause)
     let warmStart = perfMillisecondsSinceProcessStart()
@@ -76,7 +76,7 @@ private func perfSession(source: String, steps: [InteractionStep], repeats: Int)
     guard let warm = perfShow(warmCompiled, prefix: "warm_") else { return "the program produced no view" }
     perfLine("warm_total", perfTakeRunLoopEntryStamp(warmEntry) - warmStart)
     perfUsageLines("warm", perfOwnUsage())
-    _ = warm.finish()
+    _ = await warm.finish()
     return nil
 }
 

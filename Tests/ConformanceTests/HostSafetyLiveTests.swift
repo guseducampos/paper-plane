@@ -32,7 +32,7 @@ func checkSelectableTextOffersNoLinkItems() async throws {
     #expect(menus.contains { $0.contains("Copy") }, "no context menu reached the selectable text: \(menus)")
     let linkItems = menus.flatMap { $0 }.filter { $0.localizedCaseInsensitiveContains("link") || $0.localizedCaseInsensitiveContains("open") }
     #expect(linkItems.isEmpty, "selectable text offers \(linkItems)")
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 private func groupedFormProgram(rows: Int, container: String = "Form", style: String = ".formStyle(.grouped)") -> String {
@@ -62,7 +62,7 @@ func checkGroupedFormsStayWithinTheStallCap() async throws {
     }
     #expect(await live.waitUntilIdle())
     #expect(start.duration(to: .now) < .seconds(2), "a grouped form of \(maximumFormRows) rows took \(start.duration(to: .now)) to draw")
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
     for rows in [maximumFormRows + 1, 5000] {
         guard case .compiled(let compiled) = compileProgram(source: groupedFormProgram(rows: rows)) else {
             Issue.record("engine rejected a grouped form of \(rows) rows")

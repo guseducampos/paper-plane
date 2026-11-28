@@ -514,14 +514,14 @@ func checkFieldClearedInTheSameBatch() async throws {
         return
     }
     let expected = reference.image()
-    _ = reference.finish()
+    _ = await reference.finish()
     #expect(live.perform(.type(0, text: "abc")))
     #expect(live.perform(.press(0)))
     #expect(await live.waitUntilIdle(limit: mainActorWaitLimit))
     #expect(live.model.pendingValue(EngineControls.binding(at: 0, in: first(live))?.id ?? -1) == nil)
     #expect(live.model.epoch == 1, "the typing and the clear did not land in one batch")
     #expect(live.image() == expected, "the field still shows the typed text")
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 @MainActor
@@ -689,7 +689,7 @@ func checkSelfFeedingCallbacks(_ source: String = selfFeedingCallbacksProgram, a
     #expect(live.image() != nil)
     live.closeWindow()
     _ = await live.waitUntilIdle(limit: .seconds(2))
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 private func animationProgram(_ change: String, modifier: String = "") -> String {
@@ -725,7 +725,7 @@ private func imageAfterPress(_ source: String) async throws -> Data? {
     let image = live.image()
     live.closeWindow()
     _ = await live.waitUntilIdle(limit: .seconds(2))
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
     return image
 }
 

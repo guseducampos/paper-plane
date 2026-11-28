@@ -636,5 +636,5 @@ func checkTimersTickInALiveWindow() async throws {
     try await Task.sleep(for: .milliseconds(200))
     #expect(live.model.node.map(timerTexts)?.contains("Ticks 10") == true, "the timer ticked after it was cancelled")
     #expect(live.session.clock.now > .zero)
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }

@@ -81,7 +81,7 @@ func checkDatePickerStaysInsideTheProgram() async throws {
         #expect(await live.waitUntilIdle())
         #expect(live.childWindowClassNames.isEmpty, "\(style) left \(live.childWindowClassNames) open after a click outside it")
         #expect(live.windowTitle.isEmpty && !live.windowHasToolbar)
-        #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+        #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
     guard case .compiled(let compiled) = compileProgram(source: compactPickerProgram), let live = LiveProgram(compiled) else {
         Issue.record("engine did not produce a view")
@@ -105,7 +105,7 @@ func checkDatePickerStaysInsideTheProgram() async throws {
     }
     #expect(datePickers(in: written).first?.doubleBinding(1)?.value == later)
     #expect(texts(in: written).contains("2023-11-15T22:13:20Z"))
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 private let liveDateTextProgram = """
@@ -171,5 +171,5 @@ private func checkDateTextsTick(_ source: String) async throws {
         changed = live.image() != first
     }
     #expect(changed, "a timer text did not tick")
-    #expect(live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }

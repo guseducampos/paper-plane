@@ -104,7 +104,7 @@ func checkGeometryLoopKeepsTheMainThreadFree(_ source: String) async throws {
     #expect(flipsBeforePress > 10, "the loop did not run: \(flipsBeforePress) flips, \(flips) at the end")
     #expect(Double(flips) / seconds <= Double(geometryLoopMostRebuildsPerSecond), "\(flips) geometry-driven rebuilds in \(elapsed)")
     #expect(watch.longest < geometryLoopGapLimit, "the main thread stalled for \(watch.longest)")
-    _ = live.finish()
+    _ = await live.finish()
 }
 
 private let shortRepeatingSizeAnimation = """
@@ -141,7 +141,7 @@ func checkShortRepeatingSizeAnimationKeepsRunning() async throws {
     }
     #expect(live.model.failure == nil, "a repeating size animation stopped: \(String(describing: live.model.failure))")
     #expect(widths.contains(120), "the reader never reported the animated frame's size: widths \(widths.sorted())")
-    _ = live.finish()
+    _ = await live.finish()
 }
 
 private func readerWidth(in node: ViewNode) -> Double? {

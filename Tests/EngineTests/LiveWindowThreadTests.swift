@@ -62,14 +62,14 @@ struct LiveWindowThreadTests {
         }
         let warmUp = try #require(LiveProgram(compiled))
         _ = await warmUp.waitUntilIdle()
-        _ = warmUp.finish()
+        _ = await warmUp.finish()
         try await Task.sleep(for: .milliseconds(200))
         let before = threadCount()
         let started = ContinuousClock.now
         for _ in 0..<80 {
             let live = try #require(LiveProgram(compiled))
             _ = await live.waitUntilIdle()
-            _ = live.finish()
+            _ = await live.finish()
         }
         let elapsed = ContinuousClock.now - started
         #expect(await globalQueueRuns(within: .seconds(2)), "after 80 live windows the global dispatch queue ran nothing within 2 seconds")

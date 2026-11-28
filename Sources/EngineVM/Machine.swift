@@ -431,10 +431,11 @@ public final class Machine {
 
     private func sweepViewState() {
         let visited = visitedViewPaths
-        for (key, reference) in viewStates where key.path != 0 && !visited.contains(key.path) {
+        let isKept: (ViewStateKey) -> Bool = { $0.path == 0 || visited.contains($0.path) }
+        for (key, reference) in viewStates where !isKept(key) {
             heap.release(reference)
-            viewStates[key] = nil
         }
+        viewStates = viewStates.filter { isKept($0.key) }
         viewPaths = viewPaths.filter { visited.contains($0.value) }
         elementPaths = elementPaths.filter { visited.contains($0.value) }
         visitedViewPaths = []
