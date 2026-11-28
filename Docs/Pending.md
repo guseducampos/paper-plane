@@ -14,6 +14,14 @@ Round 46 drew each slot as one typed SwiftUI value, with children of generated c
 - The chain budget is unlimited in debug builds so the suite draws every program typed; the release limit is exercised only by `typedChainsPastTheBudgetAreErased`, which lowers it.
 - `SlotRootTypeChanges` is a debug-only check; only the interactive conformance programs assert it, because a rendered program draws each slot once.
 
+## VM speed
+
+Round 47 removed the runtime exclusivity checks from the dispatch loop. Left for later:
+
+- `withAnimation { }` allocates a closure object, three `malloc` calls, on every call; in a 400,000-call variant of `vm-animation-scopes` allocation and freeing were the largest cost after the loop itself.
+- `EngineVM` still holds 104 runtime exclusivity check call sites (426 at the base), in code that runs once per tree, per task or per library family, such as `takeViewResult`'s tables of actions; with the view tree tables moved, `view-tree`, `ui-text-rows` and `ui-dashboard` built their trees within 1.5% of the round's source built with `-enforce-exclusivity=unchecked`.
+- `Scripts/check-vm-access-checks.sh` needs a release build, so it is not part of `swift test`.
+
 ## Capabilities
 
 Round 45 built the first capability, `Location.current()`, and the pattern in `Docs/Architecture.md`. Left for later:
@@ -242,6 +250,8 @@ The engine builds for the iOS simulator and runs programs in `DUIHost` (round 14
 - Finding 10: no engine test walks `swiftUIEntries` and `swiftUIValueAvailability` to check that every entry unavailable on a platform is rejected when validating for it; boxes that are not objects could keep the single-flag access test; `$obj.computed` and `$obj.method` fall to `unknownName`; nobody spot-checked that the iOS reader marks no shared value, such as `EventModifiers`, as macOS-only.
 
 ## Tests
+
+- `aLongActionLeavesTheMainThreadFree` expects the action to take over 150 ms, which holds only in a debug build: in `swift test -c release` the action finishes in under 50 ms, at round 46's base as at round 47's head, and the test fails there. The other 559 engine tests pass in release.
 
 - `aSlowAndAFiveMegabyteResponseLeaveTheMainThreadFree` measured a 42 ms gap against its 40 ms cap once in a full `EngineTests` run at a load average of 2.2, and passed three times alone.
 
