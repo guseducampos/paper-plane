@@ -1,4 +1,5 @@
 import Engine
+import EngineDiagnostics
 import Testing
 
 private let extremeLiterals: [(text: String, value: Int)] = [
@@ -59,11 +60,42 @@ private func extremeLiteralsCompileAndRunAsSwiftDoes(operation: Operation, compo
                 #expect(trap.reason == expected.trap, "\(source) stopped with \(trap.reason)")
                 #expect(trap.line == 3, "\(source)")
                 #expect(result.output == "start\n", "\(source)")
-            default:
-                if literal.value == 0, operation == .divide || operation == .remainder {
+            case .rejected(let diagnostics):
+                guard literal.value == 0, operation == .divide || operation == .remainder else {
+                    Issue.record("\(source) was rejected: \(diagnostics)")
                     continue
                 }
-                Issue.record("\(source) gave \(result.outcome)")
+                #expect(diagnostics.count == 1, "\(source)")
+                #expect(diagnostics.first?.code == .invalidConstant, "\(source)")
+                #expect(diagnostics.first?.item == "division by zero", "\(source)")
+                #expect(diagnostics.first?.line == 3, "\(source)")
+            }
+        }
+    }
+}
+
+private let variableDivisors: [(name: String, value: Int)] = [("zero", 0), ("minusOne", -1)]
+
+@Test(arguments: [Operation.divide, .remainder], [false, true])
+private func divisorsHeldInVariablesTrapAsSwiftDoes(operation: Operation, compound: Bool) {
+    for start in startingValues {
+        for divisor in variableDivisors {
+            let statement = compound
+                ? "x \(operation.rawValue)= \(divisor.name)\nprint(x)"
+                : "print(x \(operation.rawValue) \(divisor.name))"
+            let source = "var x = \(startingLiteral(start))\nlet \(divisor.name) = \(divisor.value)\nprint(\"start\")\n\(statement)\n"
+            let expected = operation.apply(start, divisor.value)
+            let result = runProgram(source: source)
+            switch result.outcome {
+            case .completed:
+                #expect(expected.trap == nil, "\(source) completed, Swift stops with \(expected.trap ?? "")")
+                #expect(result.output == "start\n\(expected.value)\n", "\(source)")
+            case .trapped(let trap):
+                #expect(trap.reason == expected.trap, "\(source) stopped with \(trap.reason)")
+                #expect(trap.line == 4, "\(source)")
+                #expect(result.output == "start\n", "\(source)")
+            case .rejected(let diagnostics):
+                Issue.record("\(source) was rejected: \(diagnostics)")
             }
         }
     }

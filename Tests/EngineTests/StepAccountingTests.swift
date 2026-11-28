@@ -106,6 +106,11 @@ private let recordedAtRoundFortyEightsHead: [String: (steps: Int, output: String
     "nested loops over arrays of structs": (39, "285\n"),
 ]
 
+private func compiledProgram(_ source: String) -> Program? {
+    guard case .compiled(let compiled) = compileProgram(source: source) else { return nil }
+    return compiled.program
+}
+
 private func stepsUsed(by source: String) -> (steps: Int, output: String)? {
     guard case .compiled(let compiled) = compileProgram(source: source) else { return nil }
     let machine = Machine(program: compiled.program)
@@ -300,6 +305,11 @@ func fusedFormsTrapWhereTheUnfusedOnesDid(name: String, stepQuantum: Int) throws
     }
     print(bonus(9), bonus(8))
     """
+    let program = try #require(compiledProgram(source))
+    let bonus = try #require(program.functions.first { $0.name == "bonus" })
+    #expect(bonus.code.contains { $0.op == .jumpIfGreaterEqualInt })
+    let far = try #require(program.functions.first { $0.code.count > Int(Int16.max) })
+    #expect(!far.code.contains { $0.op == .jumpIfGreaterEqualInt || $0.op == .chargedJumpIfLessInt })
     let (_, output) = try #require(stepsUsed(by: source))
     var expected = 0
     var skipped = 0
@@ -335,6 +345,32 @@ func fusedFormsTrapWhereTheUnfusedOnesDid(name: String, stepQuantum: Int) throws
     }
     #expect(diagnostics.count == 1)
     #expect(diagnostics.first?.item == "integer literal overflows Int")
+    let valid = try #require(compiledProgram(source.replacingOccurrences(of: "99999999999999999999", with: "7")))
+    let far = try #require(valid.functions.first { $0.code.count > Int(Int16.max) })
+    #expect(!far.code.contains { $0.op == .jumpIfGreaterEqualInt || $0.op == .chargedJumpIfLessInt })
+}
+
+@Test func aFunctionEmittedAgainWithoutFusionKeepsOneCaptureLayoutPerClosure() throws {
+    func source(lines: Int) -> String {
+        let body = String(repeating: "        total = (total + value * 3 - 1) % 1000003\n", count: lines)
+        return """
+        var total = 0
+        var calls: [() -> Int] = []
+        for value in [4, 9, 2] {
+            if value < 5 {
+                calls.append { value + total }
+        \(body)        calls.append { value * 2 }
+            }
+        }
+        print(total, calls.map { $0() })
+        """
+    }
+    let short = try #require(compiledProgram(source(lines: 10)))
+    let long = try #require(compiledProgram(source(lines: 12_000)))
+    let far = try #require(long.functions.first { $0.code.count > Int(Int16.max) })
+    #expect(!far.code.contains { $0.op == .jumpIfGreaterEqualInt })
+    #expect(short.functions.contains { $0.code.contains { $0.op == .jumpIfGreaterEqualInt } })
+    #expect(long.captureLayouts.count == short.captureLayouts.count)
 }
 
 private func whileLoop(condition: String) -> String {

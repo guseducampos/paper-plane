@@ -785,6 +785,16 @@ struct ConformanceCatalogTests {
     }
 }
 
+private let busyStepSpinCeiling = 40_000_000
+
+@MainActor
+private func pressTime(of source: String) async -> Duration? {
+    guard case .compiled(let compiled) = compileProgram(source: source), let live = LiveProgram(compiled) else { return nil }
+    let timing = await live.measure(.press(0), limit: .seconds(60))
+    _ = await live.finish()
+    return timing?.total
+}
+
 @Test("Accepted program matches swiftc", arguments: ConformanceLayout.acceptedPrograms)
 func acceptedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
     let source = try program.source()
@@ -1726,16 +1736,21 @@ struct LiveWindowTests {
     @Test("A step that stays busy past its limit has no timing")
     func aStepThatStaysBusyHasNoTiming() async throws {
         let benchmark = try String(contentsOf: ConformanceLayout.repositoryRoot.appending(path: "Benchmarks/ui-long-action.swift"), encoding: .utf8)
-        let source = benchmark.replacingOccurrences(of: "spin(3_000_000)", with: "spin(30_000_000)")
-        #expect(source != benchmark)
+        let probeCount = 3_000_000
+        let probeCall = "spin(3_000_000)"
+        #expect(benchmark.contains(probeCall))
+        let probeTime = try #require(await pressTime(of: benchmark))
+        let scaled = Int(Double(probeCount) * (Duration.milliseconds(300) / max(probeTime, .milliseconds(1))))
+        let count = min(max(scaled, probeCount), busyStepSpinCeiling)
+        let source = benchmark.replacingOccurrences(of: probeCall, with: "spin(\(count))")
         guard case .compiled(let compiled) = compileProgram(source: source), let live = LiveProgram(compiled) else {
             Issue.record("engine did not produce a view")
             return
         }
         let before = live.image()
         let timing = await live.measure(.press(0), limit: .milliseconds(30))
-        #expect(timing == nil)
-        #expect(await live.waitUntilIdle(limit: mainActorWaitLimit))
+        #expect(timing == nil, "spinning \(count) times after a probe press of \(probeTime)")
+        #expect(await live.waitUntilIdle(limit: .seconds(60)))
         #expect(live.image() != before, "the press never ran")
         #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
