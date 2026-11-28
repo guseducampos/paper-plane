@@ -313,3 +313,23 @@ func fusedFormsTrapWhereTheUnfusedOnesDid(name: String, stepQuantum: Int) throws
     }
     #expect(output == "\(expected) \(skipped)\n")
 }
+
+@Test(arguments: [1, 3, Int.max])
+func anArrayLoopStoppedAtItsLastElementStopsAtItsTop(stepQuantum: Int) throws {
+    let source = """
+    var seen = 0
+    for value in [1, 2, 3] {
+        seen += value
+        print(seen)
+    }
+    print("after")
+    """
+    let result = runProgram(source: source, limits: ResourceLimits(maximumSteps: 3), stepQuantum: stepQuantum)
+    guard case .trapped(let trap) = result.outcome else {
+        Issue.record("the loop did not stop: \(result.outcome)")
+        return
+    }
+    #expect(trap.reason == "step limit exceeded")
+    #expect(trap.line == 2)
+    #expect(result.output == "1\n3\n6\n")
+}

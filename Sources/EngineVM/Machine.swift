@@ -1251,13 +1251,14 @@ public final class Machine {
                 }
             case .chargedJumpIfLessInt:
                 budget &-= 1
+                let loopStart = pc + Int(Int16(bitPattern: instruction.c))
                 if _fastPath(raw[a] < raw[b]) {
-                    pc += Int(Int16(bitPattern: instruction.c))
+                    pc = loopStart
                     if budget <= 0 {
-                        return pauseOrTrap(stepsSpent: initialBudget &- budget, offset: pc - codeBase, stepQuantum: stepQuantum)
+                        return pauseOrTrap(stepsSpent: initialBudget &- budget, offset: loopStart - codeBase - 1, stepQuantum: stepQuantum)
                     }
                 } else if budget <= 0 {
-                    return pauseOrTrap(stepsSpent: initialBudget &- budget, offset: pc - codeBase, stepQuantum: stepQuantum)
+                    return pauseOrTrap(stepsSpent: initialBudget &- budget, offset: loopStart - codeBase - 1, stepQuantum: stepQuantum)
                 }
 
             case .call:

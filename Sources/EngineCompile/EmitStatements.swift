@@ -371,8 +371,13 @@ extension FunctionEmitter {
         bind(variable, to: element)
 
         let test = code.count
-        emitOp(.ltInt, flag, index, count)
-        let exit = emitJump(.jumpIfFalse, flag)
+        let exit: Int
+        if fusesOrderedBranches {
+            exit = emitJumpIfNotLess(index, count)
+        } else {
+            emitOp(.ltInt, flag, index, count)
+            exit = emitJump(.jumpIfFalse, flag)
+        }
         let start = code.count
         emitArrayRead(array: sequence.ref, index: index, into: element, layout: layout, taking: false)
         jumpScopes.append(JumpScope(target: target, refTop: refTop))
@@ -380,7 +385,7 @@ extension FunctionEmitter {
         let scope = jumpScopes.removeLast()
         scope.continues.forEach(patch)
         append(Instruction(.addIntImmediate, a: register(index), b: register(index), c: 1))
-        if let short = Int16(exactly: start - code.count - 1) {
+        if fusesOrderedBranches, let short = Int16(exactly: start - code.count - 1) {
             append(Instruction(.chargedJumpIfLessInt, a: register(index), b: register(count), c: UInt16(bitPattern: short)))
         } else {
             emitJumpBack(.jump, to: test)
