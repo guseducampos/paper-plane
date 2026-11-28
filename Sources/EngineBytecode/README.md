@@ -34,6 +34,8 @@ An `Instruction` is 8 bytes: a 16-bit opcode and three 16-bit operands, `a`, `b`
 
 Opcodes are typed: `addInt` and `addDouble` are different instructions. The compiler already knows every type, so the VM never inspects a value to decide what to do.
 
+A few instructions do the work of several, so a common sequence costs one dispatch. `addIntImmediate` adds a 16-bit constant held in `c`, with the same overflow trap as `addInt`. `jumpIfGreaterEqualInt` jumps forward by the 16-bit offset in `c` when `a >= b`, the failure branch of an `Int` `<` or `>` condition. `jumpIfLessInt` closes a counted range loop: it jumps back while `a < b` and charges a step only when it jumps. `chargedJumpIfLessInt` closes a loop over an array or a `while` over two local `Int`s: it always charges the step the jump back it replaces charged, jumps back while `a < b`, and when the step budget runs out it pauses or stops at the instruction just before the loop's first instruction, which is the loop's one-instruction entry test, so the step limit stops such a loop at the line and the point the unfused loop stopped at, and resuming tests again.
+
 Operands index one of two register banks, chosen by the opcode:
 
 | Bank | Holds |

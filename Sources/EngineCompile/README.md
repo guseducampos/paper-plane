@@ -74,6 +74,15 @@ A class value is one reference slot. Its stored properties live in a storage obj
 
 A `trapIfContainersNestTooDeeply` builtin, which the resolver emits before a presentation builds its content, jumps over a `trap` with `containersNestedTooDeeply` when its argument is false, so a chain of presentations stops at the same limit as nested containers. `trapIfNavigationWouldReorder` and `trapIfNavigationTooDeep` work the same way with `navigationWouldReorder` and `navigationTooDeep`, for the navigation pushes the engine cannot order as SwiftUI does and for a stack past `maximumPushedScreens`. A `.library` builtin evaluates its arguments in order into one window of consecutive raw and reference registers and emits one `library` instruction with an `extended` word. A call that changes an array in place, such as `swapAt` or `append(contentsOf:)`, prepares the array as a place first, as `append` does, and passes its slot under the place's access. `Array(repeating:count:)` adds the element's raw and reference strides as constants, so the VM can copy any element type. `+` on arrays is a concatenation, and `+=` appends in place. `Substring` and `Character` compare and describe as strings.
 
+### Fewer dispatches
+
+The emitter picks the instructions that do several steps at once, without changing what a program does, where it traps or how many steps it takes (`StepAccountingTests` holds the steps, step-limit stops and overflow positions recorded before round 49):
+
+- A compound assignment of an integer literal that fits in 16 bits, such as `x += 1` or `x -= 1000`, becomes one `addIntImmediate` on the place, inside the same access and at the same position as the `addInt` it replaces.
+- An `if`, `guard` or `while` condition jumps on the register its value already lives in, and `!x` jumps with `jumpIfTrue` on `x`.
+- A condition, or a ternary's, that orders two `Int`s with `<` or `>` becomes one `jumpIfGreaterEqualInt`, operands swapped for `>`. Its offset has 16 bits and is only known when the jump is patched, so a function in which one would not fit is emitted a second time with the fusion off, its diagnostics and expression count rolled back first.
+- A loop over an array, and a `while` whose condition orders two plain local `Int`s, test once on entry with `jumpIfGreaterEqualInt` and end with `chargedJumpIfLessInt` back to the first instruction of the body. A body too long for the 16-bit offset ends with the old jump back to the entry test. A `while` over anything else keeps the test at the top, because testing it at the bottom would evaluate it once more before the step limit stops.
+
 ### View rows
 
 Range patterns compare with the string instructions for `String`, `Substring` and `Character` subjects, and with the number instructions for `Int` and `Double`. Arithmetic, compound assignment, range patterns and view arguments concatenate for every textual type and refuse any type they have no instruction for with an internal `typeMismatch` diagnostic (`reportUnexpectedType`), which only a resolver bug can produce, instead of emitting an integer or view instruction on registers that hold something else.
