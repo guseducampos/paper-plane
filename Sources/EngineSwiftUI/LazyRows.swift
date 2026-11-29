@@ -169,7 +169,11 @@ final class RowLease: ObservableObject, @unchecked Sendable {
 
     @MainActor
     func offer(_ row: ViewNode) {
-        guard accepts(row), row != shown else { return }
+        guard accepts(row) else { return }
+        guard row != shown else {
+            shown = row
+            return
+        }
         delivery.bump()
     }
 
@@ -323,7 +327,7 @@ final class LazyRowStore: ObservableObject {
             if alive.count != holders.count {
                 leases[index] = alive
             }
-            guard let row = next[index], row != built[index] || alive.contains(where: { $0.lease?.shown != row }) else { continue }
+            guard let row = next[index] else { continue }
             for holder in alive {
                 holder.lease?.offer(row)
             }
