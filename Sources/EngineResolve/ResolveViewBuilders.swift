@@ -448,6 +448,7 @@ extension Resolver {
         viewDepth += 1
         defer { viewDepth -= 1 }
         let rows = try forEachView(call, name: "List", at: at)
+        noteLazyListOverData(rows, call: call)
         return Expr(.view(api: api.id, arguments: [childrenList([rows], at: at)]), type: .view, position: at)
     }
 

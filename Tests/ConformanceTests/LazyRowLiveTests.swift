@@ -794,3 +794,76 @@ func checkALazySiteThatLeavesTheTreeIsDropped() async throws {
     #expect(session.failure == nil)
     _ = session.close()
 }
+
+private let longListProgram = """
+import SwiftUI
+
+struct Row: View {
+    let number: Int
+
+    var body: some View {
+        HStack {
+            Text("Row \\(number)")
+            Spacer()
+            Text(number.isMultiple(of: 3) ? "third" : "")
+        }
+    }
+}
+
+struct ContentView: View {
+    var body: some View {
+        List(0..<100_000, id: \\.self) { number in
+            Row(number: number)
+        }
+        .frame(width: 320, height: 420)
+    }
+}
+"""
+
+@MainActor
+func checkTheFirstFrameOfALongListDefersNoRow() async throws {
+    guard case .compiled(let compiled) = compileProgram(source: longListProgram) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let live = try #require(LiveProgram(compiled, showsNavigationBars: false))
+    #expect(await live.waitUntilIdle())
+    let statistics = live.session.takeLazyRowStatistics()
+    #expect(statistics.deferrals == 0, "the first frame deferred \(statistics.deferrals) rows")
+    #expect(statistics.builds > 5 && statistics.builds < 40, "the first frame built \(statistics.builds) rows")
+    #expect(live.session.failure == nil)
+    live.closeWindow()
+    _ = await live.finish()
+}
+
+@MainActor
+private func contentHeights(_ compiled: CompiledProgram, limits: LazyRowTurnLimits) async throws -> (heights: [CGFloat], deferrals: Int) {
+    let live = try #require(LiveProgram(compiled, showsNavigationBars: false, lazyRowLimits: limits))
+    #expect(await live.waitUntilIdle())
+    var heights = [live.largestScrolledContentHeight]
+    for offset in [3_000.0, 30_000.0, 0.0] {
+        #expect(live.perform(.scroll(to: offset)))
+        #expect(await live.waitUntilIdle())
+        heights.append(live.largestScrolledContentHeight)
+    }
+    let deferrals = live.session.takeLazyRowStatistics().deferrals
+    #expect(live.session.failure == nil)
+    live.closeWindow()
+    _ = await live.finish()
+    return (heights, deferrals)
+}
+
+@MainActor
+func checkDeferredListRowsKeepTheContentEstimate() async throws {
+    guard case .compiled(let compiled) = compileProgram(source: longListProgram) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let undeferred = try await contentHeights(compiled, limits: .stepsOnly)
+    let deferred = try await contentHeights(compiled, limits: LazyRowTurnLimits(steps: maximumLazyRowStepsPerTurn, buildTime: .zero, sizingTime: .zero))
+    #expect(undeferred.deferrals == 0)
+    #expect(deferred.deferrals > 20, "forced deferral deferred only \(deferred.deferrals) rows")
+    for (expected, found) in zip(undeferred.heights, deferred.heights) {
+        #expect(expected > 0 && abs(found - expected) <= expected / 100, "content height \(found) where rows that never defer give \(expected)")
+    }
+}

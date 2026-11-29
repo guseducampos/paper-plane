@@ -77,6 +77,10 @@ public final class LiveProgram {
         live.contentBounds
     }
 
+    public var largestScrolledContentHeight: CGFloat {
+        live.largestScrolledContentHeight
+    }
+
     public var windowTitle: String {
         live.windowTitle
     }

@@ -677,7 +677,13 @@ extension Machine {
         guard enterIdentity(lazyRowsArgument) else { return nil }
         let place = identityPath[identityCount - 1]
         let array = arrayPointer(rowsReference)
+        let outerFormRows = formRows
+        let outerFormRowPosition = isFormRowPosition
+        formRows = -1
+        isFormRowPosition = false
         let rows = (0..<array.pointee.count).compactMap { viewNode(array.pointee.refs?[$0], depth: depth + 1, nesting: nesting) }
+        formRows = outerFormRows
+        isFormRowPosition = outerFormRowPosition
         leaveIdentity(1)
         guard treeProblem == nil else { return nil }
         recordLazySite(site, LazySite(
@@ -686,7 +692,7 @@ extension Machine {
             builder: refs[1], environment: refs[2]
         ))
         let keyArgument: ViewArgument? = keys.map { $0.isText ? .texts($0.texts) : .integers($0.numbers) }
-        return ViewNode(api: lazyRowsViewAPI, arguments: [.int(lower), .int(count), .int(raw[2]), .int(site), keyArgument, .views(rows)])
+        return ViewNode(api: lazyRowsViewAPI, arguments: [.int(lower), .int(count), .int(raw[2]), .int(site), keyArgument, .views(rows), .int(raw[4])])
     }
 
     @inline(never)

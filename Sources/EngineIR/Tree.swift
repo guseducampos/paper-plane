@@ -181,8 +181,12 @@ public final class LazyRows {
     public let held: Variable
     public let builder: FunctionDecl
     public let index: Variable
+    public let isListRow: Bool
 
-    public init(element: Variable, source: ForEachSource, id: Expr, idKind: Int, body: [Expr], site: Int, held: Variable, builder: FunctionDecl, index: Variable) {
+    public init(
+        element: Variable, source: ForEachSource, id: Expr, idKind: Int, body: [Expr], site: Int, held: Variable, builder: FunctionDecl, index: Variable,
+        isListRow: Bool = false
+    ) {
         self.element = element
         self.source = source
         self.id = id
@@ -192,6 +196,7 @@ public final class LazyRows {
         self.held = held
         self.builder = builder
         self.index = index
+        self.isListRow = isListRow
     }
 }
 

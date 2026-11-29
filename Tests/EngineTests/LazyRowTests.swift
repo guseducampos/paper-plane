@@ -140,7 +140,7 @@ private func rowsProgram(_ forEach: String, container: String = "LazyVStack", ro
         _ = session.close()
     }
 
-    @Test(arguments: ["VStack", "List", "Form"])
+    @Test(arguments: ["VStack", "Form"])
     func aForEachInAnotherContainerStaysEager(container: String) throws {
         let session = onDemandSession(try compiled(rowsProgram("ForEach(0..<30, id: \\.self)", container: container)))
         guard case .rendered(let node) = session.outcome else {

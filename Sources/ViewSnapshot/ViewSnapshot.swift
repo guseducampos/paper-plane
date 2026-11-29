@@ -472,6 +472,10 @@ public final class LiveSnapshot {
         return frames.frames[key]
     }
 
+    public var largestScrolledContentHeight: CGFloat {
+        descendants(of: host).compactMap { ($0 as? NSScrollView)?.documentView?.frame.height }.max() ?? 0
+    }
+
     public var contentBounds: CGRect {
         host.bounds
     }

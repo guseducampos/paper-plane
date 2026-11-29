@@ -1654,6 +1654,16 @@ struct LiveWindowTests {
         try await checkANewModelInTheSameViewDrawsItsRows()
     }
 
+    @Test("The first frame of a long List of ordinary rows builds its visible rows in one turn and defers none")
+    func theFirstFrameOfALongListDefersNoRow() async throws {
+        try await checkTheFirstFrameOfALongListDefersNoRow()
+    }
+
+    @Test("A 100,000-row List whose rows defer on every turn keeps its content estimate within a percent of one whose rows never defer")
+    func deferredListRowsKeepTheContentEstimate() async throws {
+        try await checkDeferredListRowsKeepTheContentEstimate()
+    }
+
     @Test("Scrolling a lazy list runs no batch, only the builds of the rows SwiftUI asks for")
     func scrollingRunsNoProgramCodeButRowBuilds() async throws {
         try await checkScrollingRunsNoProgramCodeButRowBuilds()
@@ -1769,6 +1779,14 @@ struct LiveWindowTests {
     }
 
     @Test(
+        "State of a view inside a container in a List row starts fresh after the row's cell is reused, as in a swiftc build",
+        .disabled("known difference recorded in Docs/Pending.md: a swiftc build drops the state of views below a List row's first container when the table or collection view reuses the row's cell and keeps only the row root's own state, while the engine keeps all of a row's state while its lease lives, as its eager path keeps it forever")
+    )
+    func listRowStateInsideAContainerAfterCellReuse() async throws {
+        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/list-row-state-inside-a-container-after-cell-reuse.swift", steps: [.scroll(to: 1200), .scroll(to: 0)]))
+    }
+
+    @Test(
         "A lazy row keeps its state after 15 scroll steps of 600 points while every turn builds one row and defers the rest, as in a swiftc build",
         .disabled("accepted difference by the owner's decision of 2026-11-29: deferred rows add SwiftUI layout passes, and a lazy stack keeps offscreen rows for about 20 passes, so 47 rows stay leased at step 15 where a compiled program keeps 347 and row 0's state resets; see AGENTS.md, State and rendering")
     )
@@ -1796,7 +1814,7 @@ struct LiveWindowTests {
     @MainActor
     @Test("The lazy rows cache boundary programs match swiftc in every bridge shape and with the typed chain budget spent", arguments: LazyRowBridgeCase.all)
     func lazyRowCacheBoundaryMatchesSwiftcInEveryShape(_ bridge: LazyRowBridgeCase) async throws {
-        for interaction in Interaction.all where interaction.file.hasPrefix("lazy-rows-state-cache-boundary") {
+        for interaction in Interaction.all where interaction.file.hasPrefix("lazy-rows-state-cache-boundary") || interaction.file.hasPrefix("list-rows-state-cache-boundary") {
             try await checkInteractiveProgram(interaction, shape: bridge.shape, ledger: bridge.ledger())
         }
     }

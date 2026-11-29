@@ -4,6 +4,13 @@ import SwiftSyntax
 
 private let lazyContainerNames: Set<String> = ["LazyVStack", "LazyHStack", "LazyVGrid", "LazyHGrid"]
 private let lazyContentGroupNames: Set<String> = ["Group", "Section"]
+private let listChangeObserverAPI = -15
+private let lazyListRowObstacleNames: Set<String> = [
+    "View.listRowBackground", "View.listRowInsets", "View.listRowSeparator", "View.listRowSeparatorTint", "View.listItemTint",
+    "View.listSectionSeparator", "View.listSectionSeparatorTint", "DisclosureGroup.init",
+]
+private let lazyListRowObstacleAPIs: Set<Int> = Set(swiftUIEntries.filter { lazyListRowObstacleNames.contains("\($0.owner).\($0.name)") }.map(\.id))
+private let lazyListRowIOSObstacleAPIs: Set<Int> = Set(swiftUIEntries.filter { $0.owner == "View" && $0.name == "swipeActions" }.map(\.id))
 
 private let lazyRowSpecialAPIs: Set<Int> = [
     -1, -2, -3, -4, -5, -6, -7, -8, -9, -10, -11, -12, -13, -14, -15, -17, -18,
@@ -21,26 +28,45 @@ private let lazyRowMultipleViewAPIs: Set<Int> = {
 struct LazyRowCandidate {
     let expression: Expr
     let owner: FunctionDecl
+    var isListRow = false
+}
+
+enum LazyRowContainer {
+    case stack
+    case list
 }
 
 extension Resolver {
     func noteLazyRowCandidate(_ expression: Expr, call: FunctionCallExprSyntax) {
-        guard isDirectLazyContent(Syntax(call)) else { return }
-        lazyRowCandidates.append(LazyRowCandidate(expression: expression, owner: currentFunction))
+        guard let container = lazyContainer(holding: Syntax(call)) else { return }
+        lazyRowCandidates.append(LazyRowCandidate(expression: expression, owner: currentFunction, isListRow: container == .list))
     }
 
-    private func isDirectLazyContent(_ node: Syntax) -> Bool {
+    func noteLazyListOverData(_ expression: Expr, call: FunctionCallExprSyntax) {
+        guard nominalType(named: "List") == nil, call.arguments.count <= 2,
+              call.arguments.first?.expression.trimmedDescription.hasPrefix("$") == false,
+              call.arguments.dropFirst().allSatisfy({ $0.label?.text == "id" }) else { return }
+        lazyRowCandidates.append(LazyRowCandidate(expression: expression, owner: currentFunction, isListRow: true))
+    }
+
+    private func lazyContainer(holding node: Syntax) -> LazyRowContainer? {
         guard let item = node.parent, item.is(CodeBlockItemSyntax.self),
               let list = item.parent, list.is(CodeBlockItemListSyntax.self),
               let closure = list.parent?.as(ClosureExprSyntax.self),
               let call = contentCall(of: closure),
               let name = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text,
               nominalType(named: name) == nil else {
-            return false
+            return nil
         }
-        if lazyContainerNames.contains(name) { return true }
-        guard lazyContentGroupNames.contains(name) else { return false }
-        return isDirectLazyContent(Syntax(call))
+        if lazyContainerNames.contains(name) { return .stack }
+        if isLazyListContainer(name, call) { return .list }
+        guard lazyContentGroupNames.contains(name) else { return nil }
+        return lazyContainer(holding: Syntax(call))
+    }
+
+    private func isLazyListContainer(_ name: String, _ call: FunctionCallExprSyntax) -> Bool {
+        guard name == "List" || (name == "Form" && platform == .iOS) else { return false }
+        return call.arguments.allSatisfy { $0.label?.text == "content" } && call.additionalTrailingClosures.isEmpty
     }
 
     private func contentCall(of closure: ClosureExprSyntax) -> FunctionCallExprSyntax? {
@@ -161,6 +187,7 @@ extension Resolver {
         guard case .forEachViews(let element, let source, let id, let idKind, let body) = expression.kind else { return false }
         var reached: Set<ObjectIdentifier> = []
         guard body.count == 1, isSingleView(body[0], reached: &reached) else { return false }
+        if candidate.isListRow, ([id] + body).contains(where: { hasListRowObstacle($0, visited: []) }) { return false }
         var visited: Set<ObjectIdentifier> = []
         var declared: Set<ObjectIdentifier> = [ObjectIdentifier(element)]
         for value in [id] + body {
@@ -186,7 +213,10 @@ extension Resolver {
         builder.result = .view
         builder.parent = candidate.owner
         nextViewSite += 1
-        let rows = LazyRows(element: element, source: source, id: id, idKind: idKind, body: body, site: nextViewSite, held: held, builder: builder, index: index)
+        let rows = LazyRows(
+            element: element, source: source, id: id, idKind: idKind, body: body, site: nextViewSite, held: held, builder: builder, index: index,
+            isListRow: candidate.isListRow
+        )
         builder.body = [.returnValue(Expr(.lazyRow(rows), type: .view, position: expression.position), position: expression.position)]
         builder.captures = [held] + free
         held.isCaptured = true
@@ -196,6 +226,34 @@ extension Resolver {
         allFunctions.append(builder)
         expression.kind = .lazyForEachViews(rows)
         return true
+    }
+
+    private func hasListRowObstacle(_ expression: Expr, visited: Set<ObjectIdentifier>) -> Bool {
+        var visited = visited
+        return listRowObstacle(in: expression, visited: &visited)
+    }
+
+    private func listRowObstacle(in expression: Expr, visited: inout Set<ObjectIdentifier>) -> Bool {
+        switch expression.kind {
+        case .view(let api, _):
+            if lazyListRowObstacleAPIs.contains(api) { return true }
+            if platform == .iOS, lazyListRowIOSObstacleAPIs.contains(api) { return true }
+            if platform == .macOS, api == listChangeObserverAPI { return true }
+        case .call(let function, _), .localCall(_, let function, _), .functionReference(let function), .closure(let function):
+            if visited.insert(ObjectIdentifier(function)).inserted, function.body.contains(where: { listRowObstacle(in: $0, visited: &visited) }) {
+                return true
+            }
+        case .viewStatements(let statements, _):
+            if statements.contains(where: { listRowObstacle(in: $0, visited: &visited) }) { return true }
+        default:
+            break
+        }
+        return expression.children.contains { listRowObstacle(in: $0, visited: &visited) }
+    }
+
+    private func listRowObstacle(in statement: Stmt, visited: inout Set<ObjectIdentifier>) -> Bool {
+        if statement.expressions.contains(where: { listRowObstacle(in: $0, visited: &visited) }) { return true }
+        return statementBodies(of: statement).contains { body in body.contains { listRowObstacle(in: $0, visited: &visited) } }
     }
 
     private func isSingleView(_ expression: Expr, reached: inout Set<ObjectIdentifier>) -> Bool {

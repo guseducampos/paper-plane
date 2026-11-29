@@ -20,6 +20,8 @@ All numbers: M1 Pro, macOS 27.2, Swift 6.4.2, load average 1.3 to 2.8.
 
 ## Which rows SwiftUI builds
 
+Correction (round 53, `Benchmarks/experiments/list-rows`): the `List` rows below build 301 rows at the first frame only because this program's row carries `onChange(of: model.tick)`. A compiled macOS `List` of rows without `onChange` builds only the visible rows (22 in this frame), though its content closure still runs for rows 0 to 199 and the last 101. The `List` numbers in this file, and the jump that builds every row up to the target, describe rows with `onChange`.
+
 1,000 rows unless noted. "Bodies" counts `body` calls; the content closure ran twice per new row in every lazy container.
 
 | Container | First frame | Scrolling 250 points | Prefetch | Jump with `scrollTo` to index 500 | Data change (insert at 0, rows 0 to 49 built) |
