@@ -120,6 +120,19 @@ struct PresentationGateTests {
 }
 
 @MainActor
+@Test func aNativeStackAnswersEachWriteRelativeToTheLatestPath() {
+    let keys = NativeStackKeys()
+    var pushedLinks: [Int] = []
+    var poppedLevels: [Int] = []
+    let writes = NativeStackWrites(pushLink: { pushedLinks.append($0) }, pop: { poppedLevels.append($0) })
+    keys.show([.screen(1)], answering: writes)
+    keys.path = [.screen(1), .link(7)]
+    keys.path = [.screen(1)]
+    #expect(pushedLinks == [7])
+    #expect(poppedLevels == [1])
+}
+
+@MainActor
 @Test func aPoppedNativeScreenKeepsItsContentUntilTheNextPush() {
     let keys = NativeStackKeys()
     let first = [ViewNode(api: 1, arguments: [.string("first")])]

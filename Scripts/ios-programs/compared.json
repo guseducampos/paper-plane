@@ -94,6 +94,67 @@
     ]
   },
   {
+    "file": "Conformance/iOS/Interactive/navigation-link-without-a-destination-yet.swift",
+    "steps": [
+      {
+        "element": "Go"
+      },
+      {
+        "element": "Enable"
+      },
+      {
+        "element": "Go"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-path-link-of-another-type.swift",
+    "steps": [
+      {
+        "element": "Text link"
+      },
+      {
+        "element": "Number link"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-path-popped-by-dismiss.swift",
+    "steps": [
+      {
+        "element": "Show"
+      },
+      {
+        "element": "Close"
+      },
+      {
+        "element": "Show"
+      },
+      0,
+      {
+        "element": "Show"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-is-presented-closed-in-code.swift",
+    "steps": [
+      {
+        "element": "Show"
+      },
+      {
+        "element": "Close"
+      },
+      {
+        "element": "Show"
+      },
+      0,
+      {
+        "element": "Show"
+      }
+    ]
+  },
+  {
     "file": "Conformance/iOS/Interactive/sheet-alert-and-dialog.swift",
     "steps": [
       0,
