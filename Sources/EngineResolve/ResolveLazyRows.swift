@@ -84,19 +84,76 @@ extension Resolver {
                 collectFreeVariables(in: value, declared: declared, into: &free)
             }
             let start = site.expression.position
+            var functions: [FunctionDecl]?
             for variable in free where variable.isMutable && !variable.isGlobal && !variable.isFileScope {
+                let isWrite: (Expr) -> Bool = { $0.rootVariable === variable }
                 let isLaterWrite: (Expr) -> Bool = { $0.position > start && $0.rootVariable === variable }
-                let isWritten = site.owner.body.contains { statement in
-                    statement.assigns(where: isLaterWrite) || statement.expressions.contains { $0.mutates(where: isLaterWrite) }
-                }
+                let nested = functions ?? nestedFunctions(in: site.owner.body)
+                functions = nested
+                let isWritten = writes(site.owner.body, where: isLaterWrite)
+                    || nested.contains { writes($0.body, where: isLaterWrite) }
+                    || deferredStatementBodies.contains { writes($0, where: isWrite) }
                 guard isWritten else { continue }
                 report(
-                    .unsupportedSyntax, at: start, item: "ForEach rows reading var \(variable.name), which the body changes after the ForEach",
-                    alternative: "finish changing \(variable.name) before the ForEach, or read a let copied from it after the last change"
+                    .unsupportedSyntax, at: start, item: "ForEach rows reading var \(variable.name), which the body changes after the ForEach or in a defer",
+                    alternative: "finish changing \(variable.name) before the ForEach and outside defer, or read a let copied from it after the last change"
                 )
                 break
             }
         }
+    }
+
+    private func writes(_ statements: [Stmt], where isTarget: (Expr) -> Bool) -> Bool {
+        statements.contains { statement in
+            statement.assigns(where: isTarget) || statement.expressions.contains { $0.mutates(where: isTarget) }
+        }
+    }
+
+    private func nestedFunctions(in statements: [Stmt]) -> [FunctionDecl] {
+        var found: [FunctionDecl] = []
+        var seen: Set<ObjectIdentifier> = []
+        collectFunctions(in: statements, into: &found, seen: &seen)
+        return found
+    }
+
+    private func collectFunctions(in statements: [Stmt], into found: inout [FunctionDecl], seen: inout Set<ObjectIdentifier>) {
+        collectLocalFunctions(in: statements, into: &found, seen: &seen)
+        for statement in statements {
+            for expression in statement.expressions {
+                collectClosures(in: expression, into: &found, seen: &seen)
+            }
+        }
+    }
+
+    private func collectLocalFunctions(in statements: [Stmt], into found: inout [FunctionDecl], seen: inout Set<ObjectIdentifier>) {
+        for statement in statements {
+            if case .localFunction(_, let function) = statement {
+                addNestedFunction(function, into: &found, seen: &seen)
+            }
+            for body in statementBodies(of: statement) {
+                collectLocalFunctions(in: body, into: &found, seen: &seen)
+            }
+        }
+    }
+
+    private func collectClosures(in expression: Expr, into found: inout [FunctionDecl], seen: inout Set<ObjectIdentifier>) {
+        switch expression.kind {
+        case .closure(let function):
+            addNestedFunction(function, into: &found, seen: &seen)
+        case .viewStatements(let body, _):
+            collectLocalFunctions(in: body, into: &found, seen: &seen)
+        default:
+            break
+        }
+        for child in expression.children {
+            collectClosures(in: child, into: &found, seen: &seen)
+        }
+    }
+
+    private func addNestedFunction(_ function: FunctionDecl, into found: inout [FunctionDecl], seen: inout Set<ObjectIdentifier>) {
+        guard seen.insert(ObjectIdentifier(function)).inserted else { return }
+        found.append(function)
+        collectFunctions(in: function.body, into: &found, seen: &seen)
     }
 
     private func makeLazyRow(_ candidate: LazyRowCandidate) -> Bool {

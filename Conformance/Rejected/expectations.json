@@ -11086,5 +11086,17 @@
     "code": "unsupportedSyntax",
     "line": 15,
     "swiftcAccepts": true
+  },
+  {
+    "file": "for-each-rows-read-a-var-a-later-closure-changes.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "for-each-rows-read-a-var-a-defer-changes.swift",
+    "code": "unsupportedSyntax",
+    "line": 6,
+    "swiftcAccepts": true
   }
 ]

@@ -24,6 +24,7 @@ extension Resolver {
                     if laterThrows == nil { laterThrows = escapingThrowsAfterEachStatement(syntax) }
                     let body = try deferBody(deferred, laterThrow: laterThrows?[offset + 1] ?? nil, isTopLevel: isTopLevel)
                     defers.append((resolved.count, body, position(of: deferred)))
+                    deferredStatementBodies.append(body)
                 } else if offset + 1 < items.count, let declaration = deferredDeclaration(item, assignedBy: items[offset + 1]) {
                     consumedByDeclaration = offset + 1
                     try resolveDeferredInitialization(declaration, assignedBy: items[offset + 1], into: &resolved)

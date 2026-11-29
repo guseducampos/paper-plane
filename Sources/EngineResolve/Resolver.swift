@@ -310,6 +310,7 @@ final class Resolver {
     var escapingRowPositions: [Int32] = []
     var lazyRowCandidates: [LazyRowCandidate] = []
     var forEachRowSites: [LazyRowCandidate] = []
+    var deferredStatementBodies: [[Stmt]] = []
     var escapingClosures: [FunctionDecl] = []
     var nextClosureEscapes = false
     var isResolvingParameterType = false

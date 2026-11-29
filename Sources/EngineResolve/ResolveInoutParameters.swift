@@ -176,7 +176,7 @@ extension Resolver {
             if case .localFunction(_, let function) = statement, function.captures.contains(where: { $0 === variable }) {
                 return function
             }
-            for nested in nestedBodies(of: statement) {
+            for nested in statementBodies(of: statement) {
                 if let found = capturingFunction(of: variable, in: nested) { return found }
             }
             for expression in statement.expressions {
@@ -186,7 +186,7 @@ extension Resolver {
         return nil
     }
 
-    private func nestedBodies(of statement: Stmt) -> [[Stmt]] {
+    func statementBodies(of statement: Stmt) -> [[Stmt]] {
         switch statement {
         case .ifElse(_, let then, let otherwise): [then, otherwise]
         case .guardElse(_, let otherwise): [otherwise]
