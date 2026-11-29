@@ -444,7 +444,7 @@ extension FunctionEmitter {
             case .boxed(let box):
                 refSources.append(register(box))
             case nil:
-                break
+                module.report(.typeMismatch, at: currentPosition, item: "a capture of \(variable.name) by \(function.name) that has no value where the closure is made, which the resolver did not prepare")
             }
         }
         let captures = module.captureLayout(rawSources: rawSources, refSources: refSources)

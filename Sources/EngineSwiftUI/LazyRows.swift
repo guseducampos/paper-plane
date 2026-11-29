@@ -213,6 +213,9 @@ struct LazyRowSlot: View {
         case .unavailable:
             tokens.lazyRowUnavailable()
             return nil
+        case .waitingForABatch:
+            tokens.lazyRowNeedsABatch()
+            return nil
         case .deferredUntilTheBatchEnds:
             return nil
         }

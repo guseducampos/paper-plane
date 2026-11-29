@@ -210,6 +210,7 @@ public enum ProgramEvent: Sendable, Equatable {
     case resumeTask(Int)
     case cancelTask(token: Int)
     case timerTick(key: Int)
+    case renderLazyRows
 
     public var isHostWrite: Bool {
         if case .write = self { return true }
@@ -218,7 +219,7 @@ public enum ProgramEvent: Sendable, Equatable {
 
     public var isUnattended: Bool {
         switch self {
-        case .unattendedAction, .startTask, .resumeTask, .cancelTask, .timerTick: true
+        case .unattendedAction, .startTask, .resumeTask, .cancelTask, .timerTick, .renderLazyRows: true
         default: false
         }
     }

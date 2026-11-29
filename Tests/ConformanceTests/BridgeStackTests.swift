@@ -199,7 +199,7 @@ func theDeepestLazyRowBuildsWithinASmallStack() throws {
         Issue.record("the worst lazy program was rejected")
         return
     }
-    let session = ProgramSession(compiled)
+    let session = ProgramSession(compiled, lazyRows: .onDemand)
     guard case .rendered(let root) = session.outcome else {
         Issue.record("the worst lazy program did not render: \(session.outcome)")
         return

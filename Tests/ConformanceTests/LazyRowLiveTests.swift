@@ -167,7 +167,7 @@ private func press(_ model: ProgramModel) async throws {
 @MainActor
 private func lazyModel(_ source: String) throws -> (ProgramSession, ProgramModel) {
     guard case .compiled(let compiled) = compileProgram(source: source) else { throw CancellationError() }
-    let session = ProgramSession(compiled)
+    let session = ProgramSession(compiled, lazyRows: .onDemand)
     guard case .rendered(let first) = session.outcome else { throw CancellationError() }
     let model = ProgramModel(
         node: first,

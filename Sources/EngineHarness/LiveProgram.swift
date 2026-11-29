@@ -19,7 +19,7 @@ public final class LiveProgram {
         network: NetworkAccess = .none, capabilities: CapabilityAccess = .none, bridgeShape: BridgeShape = .processDefault
     ) {
         let buildStart = ContinuousClock.now
-        let session = ProgramSession(compiled, network: network, capabilities: capabilities)
+        let session = ProgramSession(compiled, network: network, capabilities: capabilities, lazyRows: .onDemand)
         guard case .rendered(let first) = session.outcome else {
             _ = session.close()
             return nil

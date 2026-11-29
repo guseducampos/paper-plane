@@ -339,12 +339,14 @@ public final class ProgramSession {
         eventSteps: Int = defaultEventSteps,
         network: NetworkAccess = .none,
         settings: (any ProgramSettingsStore)? = nil,
-        capabilities: CapabilityAccess = .none
+        capabilities: CapabilityAccess = .none,
+        lazyRows: LazyRowMode = .eager
     ) {
         networkAccess = network
         capabilityAccess = capabilities
         settingsStore = settings
         machine = Machine(program: compiled.program, limits: limits)
+        machine.buildsLazyRowsOnDemand = lazyRows == .onDemand
         map = compiled.map
         self.eventSteps = eventSteps
         self.stepQuantum = stepQuantum
@@ -573,6 +575,8 @@ public final class ProgramSession {
             case .cancelTask(let token):
                 guard let task = tasksByToken[token] else { continue }
                 machine.cancelTask(task)
+            case .renderLazyRows:
+                changed = true
             case .timerTick(let key):
                 switch beginTimerTick(key) {
                 case .skip:
@@ -1129,9 +1133,10 @@ public final class ProgramSession {
 public func evaluateRootView(
     _ compiled: CompiledProgram,
     limits: ResourceLimits = ResourceLimits(),
-    stepQuantum: Int = .max
+    stepQuantum: Int = .max,
+    lazyRows: LazyRowMode = .eager
 ) -> ViewResult {
-    let session = ProgramSession(compiled, limits: limits, stepQuantum: stepQuantum)
+    let session = ProgramSession(compiled, limits: limits, stepQuantum: stepQuantum, lazyRows: lazyRows)
     let output = session.takeOutput()
     let outcome = session.outcome
     return ViewResult(output: output, outcome: outcome, leftover: session.close())
@@ -1142,7 +1147,7 @@ public func evaluateRootView<Drawn>(
     limits: ResourceLimits = ResourceLimits(),
     drawing draw: (ViewOutcome, ProgramSession) -> Drawn
 ) -> (result: ViewResult, drawn: Drawn) {
-    let session = ProgramSession(compiled, limits: limits)
+    let session = ProgramSession(compiled, limits: limits, lazyRows: .onDemand)
     let drawn = draw(session.outcome, session)
     let output = session.takeOutput()
     let outcome = session.outcome

@@ -237,7 +237,6 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
     case animationSnapshotsTooLarge
     case observableChangedDuringAnotherChange
     case presentationChangedWithinAnAction
-    case lazyRowTooSlow
     case tooManyLazyRows
 
     public var message: String {
@@ -302,7 +301,6 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .tooManyTimerTicks: "the program's timers fired more than \(maximumTimerTicksPerSecond) times within one second, each of which runs program code and rebuilds the screen"
         case .unmatchedErrorText: "printed an error whose text the engine cannot match, such as a URLError, a DecodingError or an EncodingError, where the engine's check found none could arrive"
         case .adaptiveGridTooLarge: "a LazyVGrid or LazyHGrid with adaptive columns or rows was given room for more than \(maximumAdaptiveGridTracks) of them"
-        case .lazyRowTooSlow: "building one row of a lazy stack or grid ran more than \(maximumLazyRowSteps) steps, which SwiftUI asked for while laying out the screen"
         case .tooManyLazyRows: "a ForEach in a lazy stack or grid holds more than \(maximumLazyRows) rows, which SwiftUI reads ids of on the main thread"
         case .containersNestedTooDeeply: "navigation stacks, split views, tab views, pickers, geometry readers or presentations are nested more than \(maximumCostlyContainerNesting) deep"
         }

@@ -1365,6 +1365,33 @@ func lazyStacksNestedInLazyRowsDrawOrStop(levels: Int, stops: Bool) throws {
 }
 
 @MainActor
+@Test("Lazy stacks nested three rows wide and 20 levels deep stop at the node limit within the time limit, as the eager path did")
+func wideNestedLazyStacksStopQuickly() throws {
+    let body = String(repeating: "LazyVStack { ForEach(0..<3, id: \\.self) { _ in ", count: 20) + "Text(\"deep\")" + String(repeating: " } }", count: 20)
+    let source = "import SwiftUI\n\nstruct ContentView: View {\n    var body: some View {\n        ScrollView {\n            \(body)\n        }\n        .frame(width: 300, height: 300)\n    }\n}\n"
+    guard case .compiled(let compiled) = compileProgram(source: source) else {
+        Issue.record("engine rejected the wide nested lazy stacks")
+        return
+    }
+    let start = ContinuousClock.now
+    let (result, failure) = evaluateRootView(compiled) { _, session -> RuntimeTrap? in
+        _ = drawSettled(session) { view, report, stop in
+            snapshotPNG(of: InterpretedView(node: view, reportGeometry: report, recordLayoutStop: stop, lazyRows: session.lazyRowHandlers))
+        }
+        return session.shapeFailure
+    }
+    #expect(ContinuousClock.now - start < extremeDrawLimit, "the wide nest took \(ContinuousClock.now - start)")
+    switch result.outcome {
+    case .rendered:
+        #expect(failure?.cause == .viewTreeTooLarge, "\(String(describing: failure))")
+    case .trapped(let trap):
+        #expect(trap.cause == .viewTreeTooLarge, "\(trap)")
+    default:
+        Issue.record("unexpected outcome \(result.outcome)")
+    }
+}
+
+@MainActor
 @Test("A chart over more dates than the view limit allows stops with a typed failure")
 func aChartOverTenThousandDatesStopsAtTheViewLimit() throws {
     let source = """
@@ -1760,6 +1787,22 @@ struct LiveWindowTests {
     )
     func lazyRowJumpWithOnAppearWrites() async throws {
         try await checkInteractiveProgram(Interaction(file: "lazy-rows-scroll-to-a-far-row-with-varying-heights.swift", steps: [.press(0), .press(1), .press(2)]))
+    }
+
+    @Test(
+        "Lazy rows past the turn's step budget draw after scrolling, built by a batch, as in a swiftc build",
+        .disabled("open: after a scroll the rows waiting for a batch stay blank; see Docs/Pending.md")
+    )
+    func lazyRowsPastTheTurnBudgetWhileScrolling() async throws {
+        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/lazy-rows-past-the-turn-budget-while-scrolling.swift", steps: [.scroll(to: 1500), .scroll(to: 4500)]))
+    }
+
+    @Test(
+        "ForEach rows read a body var changed after the ForEach with its final value, as in a swiftc build",
+        .disabled("the engine builds ForEach rows where the body evaluates the ForEach, before the later change, eager or lazy; see Docs/Pending.md")
+    )
+    func forEachRowsReadAVarChangedAfterTheList() async throws {
+        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/lazy-rows-read-a-var-changed-after-the-list.swift", steps: [.scroll(to: 3000), .press(0), .scroll(to: 6000)]))
     }
 
     @Test(

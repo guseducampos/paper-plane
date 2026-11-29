@@ -13,6 +13,11 @@ private let lazyRowSpecialAPIs: Set<Int> = [
 private let negativeModifierAPIs: Set<Int> = [-15, -17, -38, -42, -50]
 private let swiftUIAPIsByID = Dictionary(swiftUIEntries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
+private let lazyRowMultipleViewAPIs: Set<Int> = {
+    let names = ["Group.init", "Section.init", "EmptyView.init", "ForEach.init", "TupleView.init"]
+    return Set(names.flatMap { swiftUIAPIsByName[$0]?.map(\.id) ?? [] }).union([-1, -2, -3, -4, -5, -12, lazyRowsViewAPI])
+}()
+
 struct LazyRowCandidate {
     let expression: Expr
     let owner: FunctionDecl
@@ -84,7 +89,7 @@ extension Resolver {
         for value in [id] + body {
             collectFreeVariables(in: value, declared: declared, into: &free)
         }
-        guard free.allSatisfy({ !$0.isMutable || $0.isBoxed }), free.allSatisfy({ $0.localFunction == nil }) else { return false }
+        guard free.allSatisfy({ !$0.isMutable }), free.allSatisfy({ $0.localFunction == nil }) else { return false }
         let heldType: TypeRef
         switch source {
         case .array(let array): heldType = array.type
@@ -129,8 +134,7 @@ extension Resolver {
     }
 
     private var multipleViewAPIs: Set<Int> {
-        let names = ["Group.init", "Section.init", "EmptyView.init", "ForEach.init", "TupleView.init"]
-        return Set(names.flatMap { swiftUIAPIsByName[$0]?.map(\.id) ?? [] }).union([-1, -2, -3, -4, -5, -12, lazyRowsViewAPI])
+        lazyRowMultipleViewAPIs
     }
 
     private func collectDeclarations(in expression: Expr, into declared: inout Set<ObjectIdentifier>) {
@@ -146,6 +150,7 @@ extension Resolver {
             declared.insert(ObjectIdentifier(element))
         case .lazyForEachViews(let rows):
             declared.insert(ObjectIdentifier(rows.held))
+            declared.insert(ObjectIdentifier(rows.element))
             for value in rows.source.expressions + [rows.id] {
                 collectDeclarations(in: value, into: &declared)
             }

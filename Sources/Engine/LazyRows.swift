@@ -5,18 +5,25 @@ import Synchronization
 
 public let lazyRowBuildTimePerTurn = Duration.milliseconds(4)
 
+public enum LazyRowMode: Sendable, Equatable {
+    case eager
+    case onDemand
+}
+
 public struct LazyRowTurnLimits: Sendable, Equatable {
     public let steps: Int
+    public let rowSteps: Int
     public let buildTime: Duration
 
-    public init(steps: Int, buildTime: Duration) {
+    public init(steps: Int, rowSteps: Int = maximumLazyRowSteps, buildTime: Duration) {
         self.steps = steps
+        self.rowSteps = rowSteps
         self.buildTime = buildTime
     }
 
     public static let standard = LazyRowTurnLimits(steps: maximumLazyRowStepsPerTurn, buildTime: lazyRowBuildTimePerTurn)
     public static let stepsOnly = LazyRowTurnLimits(steps: maximumLazyRowStepsPerTurn, buildTime: .seconds(3600))
-    public static let unlimited = LazyRowTurnLimits(steps: .max, buildTime: .seconds(3600))
+    public static let unlimited = LazyRowTurnLimits(steps: .max, rowSteps: defaultEventSteps, buildTime: .seconds(3600))
 }
 
 private let lazyRowOwners = Atomic<Int>(0)
@@ -59,8 +66,8 @@ final class LazyRowLedger: @unchecked Sendable {
     }
 
     var allowance: Int {
-        guard turnRows > 0 else { return maximumLazyRowSteps }
-        return min(maximumLazyRowSteps, limits.steps - turnSteps)
+        guard turnRows > 0 else { return limits.rowSteps }
+        return min(limits.rowSteps, limits.steps - turnSteps)
     }
 
     func takeStatistics() -> LazyRowStatistics {
@@ -128,7 +135,7 @@ extension ProgramSession {
     @MainActor
     public func leaseLazyRow(site: Int, key: LazyRowKey, index: Int, holder: LazyRowHolder = LazyRowHolder()) -> Int {
         guard !isClosed else { return 0 }
-        return machine.leaseLazyRow(site: site, key: key, index: index, holder: holder)
+        return machine.leaseLazyRow(site: site, key: key, index: index, holder: holder, freeing: !isHandling)
     }
 
     @MainActor
@@ -167,6 +174,7 @@ extension ProgramSession {
             ledger.deferrals += 1
             return .deferredUntilTheBatchEnds
         }
+        guard !machine.lazyRowNeedsABatch(request) else { return .waitingForABatch }
         ledger.openTurnIfNeeded()
         guard !ledger.isTurnSpent else {
             ledger.deferrals += 1
@@ -185,13 +193,17 @@ extension ProgramSession {
             return .built(node)
         case .refused:
             return .unavailable
-        case .failed(let trap, _) where trap.reason == .stepLimitExceeded && allowance < maximumLazyRowSteps:
+        case .failed(let trap, _) where trap.reason == .stepLimitExceeded && allowance < ledger.limits.rowSteps:
             ledger.turnSteps = max(ledger.turnSteps, ledger.limits.steps)
             ledger.deferrals += 1
             return .deferredToTheNextTurn
+        case .failed(let trap, _) where trap.reason == .stepLimitExceeded:
+            ledger.turnSteps = max(ledger.turnSteps, ledger.limits.steps)
+            ledger.deferrals += 1
+            machine.markLazyRowNeedingABatch(request)
+            return .waitingForABatch
         case .failed(let trap, _):
-            let reason = trap.reason == .stepLimitExceeded ? MachineTrap(reason: .lazyRowTooSlow, position: trap.position) : trap
-            stopForShapeFailure(runtimeShapeTrap(reason))
+            stopForShapeFailure(runtimeShapeTrap(trap))
             return .unavailable
         }
     }

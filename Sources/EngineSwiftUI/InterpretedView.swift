@@ -60,6 +60,7 @@ struct RenderContext: Equatable {
     var lazyRows: LazyRowHandlers?
     var lazyRetry: LazyRowRetry?
     var lazyRowUnavailable: @MainActor () -> Void = {}
+    var lazyRowNeedsABatch: @MainActor () -> Void = {}
 
     @MainActor @inline(never)
     func control(_ view: AnyView, _ node: ViewNode) -> AnyView {
@@ -275,7 +276,8 @@ public struct InterpretedView: View {
         recordsLayoutStops: Bool = false,
         lazyRows: LazyRowHandlers? = nil,
         lazyRetry: LazyRowRetry? = nil,
-        lazyRowUnavailable: (@MainActor () -> Void)? = nil
+        lazyRowUnavailable: (@MainActor () -> Void)? = nil,
+        lazyRowNeedsABatch: (@MainActor () -> Void)? = nil
     ) {
         self.node = node
         self.openURL = openURL
@@ -312,6 +314,9 @@ public struct InterpretedView: View {
         context.lazyRetry = lazyRetry
         if let lazyRowUnavailable {
             context.lazyRowUnavailable = lazyRowUnavailable
+        }
+        if let lazyRowNeedsABatch {
+            context.lazyRowNeedsABatch = lazyRowNeedsABatch
         }
         self.tokens = context
     }
@@ -355,6 +360,7 @@ public final class ProgramModel: ObservableObject {
     private var lastGeometryFlush: ContinuousClock.Instant?
     let lazyRows: LazyRowHandlers?
     let lazyRetry = LazyRowRetry()
+    private var isLazyRenderPending = false
     var drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? {
         guard hostDrawShape != nil else { return nil }
         return { [weak self] action, fingerprint, rect in
@@ -416,6 +422,16 @@ public final class ProgramModel: ObservableObject {
 
     func lazyRowUnavailable() {
         noticeFailureAfterDrawing()
+    }
+
+    func lazyRowNeedsABatch() {
+        guard !isLazyRenderPending, bridgeFailure == nil, failure == nil else { return }
+        isLazyRenderPending = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.isLazyRenderPending = false
+            self.enqueue(.renderLazyRows)
+        }
     }
 
     func stopForLayout(_ reason: TrapReason) {
@@ -513,7 +529,7 @@ public final class ProgramModel: ObservableObject {
     }
 
     public var isSettled: Bool {
-        isIdle && countLiveTasks() == 0 && !isGeometryFlushScheduled && !lazyRetry.isScheduled && unattendedAfterThisUpdate.isEmpty
+        isIdle && countLiveTasks() == 0 && !isGeometryFlushScheduled && !lazyRetry.isScheduled && !isLazyRenderPending && unattendedAfterThisUpdate.isEmpty
     }
 
     public func runTask(_ action: Int) async {
@@ -835,7 +851,8 @@ public struct ProgramView: View {
                 stopForLayout: { model.stopForLayout($0) },
                 lazyRows: model.lazyRows,
                 lazyRetry: model.lazyRetry,
-                lazyRowUnavailable: { model.lazyRowUnavailable() }
+                lazyRowUnavailable: { model.lazyRowUnavailable() },
+                lazyRowNeedsABatch: { model.lazyRowNeedsABatch() }
             )
         }
     }

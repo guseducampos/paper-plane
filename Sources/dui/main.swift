@@ -166,10 +166,10 @@ func benchmark(_ path: String) -> Int32 {
     if let compiled, compiled.hasRootView {
         for _ in 0..<5 {
             let start = ContinuousClock.now
-            guard case .rendered = evaluateRootView(compiled).outcome else { break }
+            guard case .rendered = evaluateRootView(compiled, lazyRows: .onDemand).outcome else { break }
             viewSamples.append(milliseconds(since: start))
         }
-        let session = ProgramSession(compiled)
+        let session = ProgramSession(compiled, lazyRows: .onDemand)
         for _ in 0..<5 {
             guard case .rendered(let node) = session.outcome, let action = EngineControls.actionID(at: 0, in: node) else { break }
             let start = ContinuousClock.now

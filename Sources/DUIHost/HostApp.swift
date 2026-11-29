@@ -92,7 +92,7 @@ final class HostState: ObservableObject {
             finish(log, "rejected")
         case .compiled(let compiled):
             log.record("validated")
-            let session = ProgramSession(compiled)
+            let session = ProgramSession(compiled, lazyRows: .onDemand)
             guard case .rendered(let first) = session.outcome else {
                 log.write(session.takeOutput(), to: "output.txt")
                 finish(log, "failure: \(session.failure.map { "\($0.line):\($0.column): \($0.message)" } ?? "no root view")")

@@ -1,5 +1,8 @@
 @testable import Engine
 import EngineBytecode
+import EngineIR
+import EngineParse
+import EngineResolve
 import EngineVM
 import Testing
 
@@ -75,6 +78,10 @@ private func firstBoolBinding(in node: ViewNode) -> Int? {
     return nil
 }
 
+private func onDemandSession(_ program: CompiledProgram) -> ProgramSession {
+    ProgramSession(program, lazyRows: .onDemand)
+}
+
 private func compiled(_ source: String) throws -> CompiledProgram {
     guard case .compiled(let program) = compileProgram(source: source) else {
         Issue.record("rejected: \(runProgram(source: source).outcome)")
@@ -123,7 +130,7 @@ private func rowsProgram(_ forEach: String, container: String = "LazyVStack", ro
         ("ForEach(items, id: \\.id)", "LazyVStack", "Text(\"Row \\(number.id)\")"),
     ])
     func aForEachDirectlyInALazyContainerIsLazy(forEach: String, container: String, row: String) throws {
-        let session = ProgramSession(try compiled(rowsProgram(forEach, container: container, row: row)))
+        let session = onDemandSession(try compiled(rowsProgram(forEach, container: container, row: row)))
         guard case .rendered(let node) = session.outcome else {
             Issue.record("did not render: \(session.outcome)")
             return
@@ -135,7 +142,7 @@ private func rowsProgram(_ forEach: String, container: String = "LazyVStack", ro
 
     @Test(arguments: ["VStack", "List", "Form"])
     func aForEachInAnotherContainerStaysEager(container: String) throws {
-        let session = ProgramSession(try compiled(rowsProgram("ForEach(0..<30, id: \\.self)", container: container)))
+        let session = onDemandSession(try compiled(rowsProgram("ForEach(0..<30, id: \\.self)", container: container)))
         guard case .rendered(let node) = session.outcome else {
             Issue.record("did not render: \(session.outcome)")
             return
@@ -167,7 +174,7 @@ private func rowsProgram(_ forEach: String, container: String = "LazyVStack", ro
             }
         }
         """
-        let session = ProgramSession(try compiled(source))
+        let session = onDemandSession(try compiled(source))
         guard case .rendered(let node) = session.outcome else {
             Issue.record("did not render: \(session.outcome)")
             return
@@ -179,8 +186,7 @@ private func rowsProgram(_ forEach: String, container: String = "LazyVStack", ro
 
     @Test(arguments: [
         "Text(\"\\(number)\").sheet(isPresented: .constant(false)) { Text(\"Sheet\") }",
-        "Text(\"\\(number)\").navigationTitle(\"Title\")",
-        "Text(\"\\(Tally.count)\")",
+        "NavigationStack { Text(\"\\(number)\").navigationTitle(\"Title\") }",
         "WritingRow(number: number)",
         "ShapeRow()",
         "Text(\"a \\(number)\"); Text(\"b\")",
@@ -189,8 +195,6 @@ private func rowsProgram(_ forEach: String, container: String = "LazyVStack", ro
     ])
     func rowsThatCannotBeBuiltLaterStayEager(row: String) throws {
         let extra = """
-        var tallyStorage = 0
-        enum Tally { static var count: Int { tallyStorage } }
         struct WritingRow: View {
             let number: Int
             @State private var seen = 0
@@ -207,15 +211,63 @@ private func rowsProgram(_ forEach: String, container: String = "LazyVStack", ro
         }
         """
         guard case .compiled(let program) = compileProgram(source: rowsProgram("ForEach(0..<20, id: \\.self)", row: row, extra: extra)) else {
+            Issue.record("the row \(row) was rejected, so it tests nothing")
             return
         }
-        let session = ProgramSession(program)
+        let session = onDemandSession(program)
         guard case .rendered(let node) = session.outcome else {
             Issue.record("did not render: \(session.outcome)")
             return
         }
         #expect(lazyNodes(in: node).isEmpty)
         #expect(eagerRowCount(in: node) == 20)
+        _ = session.close()
+    }
+
+    @Test func aLazyForEachWrittenInsideAnotherOnesRowLeavesItsElementOutOfTheOuterCaptures() throws {
+        let source = """
+        import SwiftUI
+
+        struct ContentView: View {
+            let height = 40.0
+
+            var body: some View {
+                ScrollView {
+                    LazyVStack {
+                        ForEach(0..<30, id: \\.self) { shelf in
+                            ScrollView(.horizontal) {
+                                LazyHStack {
+                                    ForEach(0..<20, id: \\.self) { number in
+                                        Text("\\(shelf).\\(number)")
+                                    }
+                                }
+                            }
+                            .frame(height: height)
+                        }
+                    }
+                }
+            }
+        }
+        """
+        let resolution = resolve(parse(source: source))
+        let program = try #require(resolution.program, "\(resolution.diagnostics)")
+        let builders = program.functions.filter { $0.name == "lazyRow" }
+        #expect(builders.count == 2)
+        for builder in builders {
+            #expect(!builder.captures.contains { $0.name == "number" }, "\(builder.captures.map(\.name))")
+        }
+        #expect(builders.contains { $0.captures.contains { $0.name == "shelf" } })
+    }
+
+    @Test func aSessionWhoseHostAsksForNoRowsBuildsEveryLazyRowEagerly() throws {
+        let session = ProgramSession(try compiled(rowsProgram("ForEach(0..<40, id: \\.self)")))
+        guard case .rendered(let node) = session.outcome, let lazy = lazyNodes(in: node).first else {
+            Issue.record("did not render a lazy node: \(session.outcome)")
+            return
+        }
+        #expect(lazy.views(5).count == 40)
+        #expect(lazy.views(5).allSatisfy { $0.int(4) == 0 })
+        #expect(texts(in: node).contains("Row 39"))
         _ = session.close()
     }
 
@@ -242,7 +294,7 @@ private func rowsProgram(_ forEach: String, container: String = "LazyVStack", ro
             }
         }
         """
-        let session = ProgramSession(try compiled(source))
+        let session = onDemandSession(try compiled(source))
         guard case .rendered(let node) = session.outcome else {
             Issue.record("did not render: \(session.outcome)")
             return
@@ -253,7 +305,7 @@ private func rowsProgram(_ forEach: String, container: String = "LazyVStack", ro
     }
 
     @Test func aRangeBeyondTheRowCapStopsWithATypedTrap() throws {
-        let session = ProgramSession(try compiled(rowsProgram("ForEach(0..<(maximumRows + 1), id: \\.self)", extra: "let maximumRows = \(maximumLazyRows)")))
+        let session = onDemandSession(try compiled(rowsProgram("ForEach(0..<(maximumRows + 1), id: \\.self)", extra: "let maximumRows = \(maximumLazyRows)")))
         guard case .trapped(let trap) = session.outcome else {
             Issue.record("expected a trap, got \(session.outcome)")
             return
@@ -264,7 +316,7 @@ private func rowsProgram(_ forEach: String, container: String = "LazyVStack", ro
     }
 
     @Test func aRangeAtTheRowCapRenders() throws {
-        let session = ProgramSession(try compiled(rowsProgram("ForEach(0..<maximumRows, id: \\.self)", extra: "let maximumRows = \(maximumLazyRows)")))
+        let session = onDemandSession(try compiled(rowsProgram("ForEach(0..<maximumRows, id: \\.self)", extra: "let maximumRows = \(maximumLazyRows)")))
         guard case .rendered(let node) = session.outcome else {
             Issue.record("did not render: \(session.outcome)")
             return
@@ -290,7 +342,7 @@ struct LazyRowSessionTests {
     }
 
     private func stepsOnlySession(_ program: CompiledProgram) -> ProgramSession {
-        let session = ProgramSession(program)
+        let session = onDemandSession(program)
         session.lazyRowTurnLimits = .stepsOnly
         return session
     }
@@ -464,36 +516,37 @@ struct LazyRowSessionTests {
         _ = session.close()
     }
 
-    @Test func aRowPastItsOwnStepBudgetStopsWithATypedTrap() async throws {
+    @Test func aRowPastTheWholeTurnBudgetIsBuiltByABatchInsteadOfStopping() async throws {
         let extra = """
         func slowLabel(_ number: Int) -> String {
             var sum = 0
-            for index in 0..<(number == 9 ? 5_000_000 : 10) {
+            for index in 0..<(number == 9 ? 50_000 : 10) {
                 sum = (sum + index) % 7
             }
             return "Row \\(number) \\(sum)"
         }
         """
-        let session = stepsOnlySession(try compiled(rowsProgram("ForEach(0..<5000, id: \\.self)", row: "Text(slowLabel(number))", extra: extra)))
+        let session = stepsOnlySession(try compiled(rowsProgram("ForEach(0..<5000, id: \\.self)", row: "Text(verbatim: slowLabel(number))", extra: extra)))
         let (site, _) = try #require(lazySite(session))
-        guard case .built = build(session, site: site, index: 8).outcome else {
-            Issue.record("row 8 should build")
-            return
-        }
+        session.finishLazyRowTurn()
         let holder = LazyRowHolder()
-        let (generation, second) = build(session, site: site, index: 9, holder: holder)
-        guard case .deferredToTheNextTurn = second else {
-            Issue.record("row 9 ran out of what row 8 left of the turn and should wait, got \(second)")
+        let (generation, first) = build(session, site: site, index: 9, holder: holder)
+        guard case .waitingForABatch = first else {
+            Issue.record("a row past the whole turn's budget should wait for a batch, got \(first)")
             return
         }
         #expect(session.failure == nil)
         session.finishLazyRowTurn()
-        guard case .unavailable = session.buildLazyRow(LazyRowRequest(site: site, index: 9, key: .number(9), generation: generation)) else {
-            Issue.record("row 9 should stop the program once it had a whole turn")
+        let request = LazyRowRequest(site: site, index: 9, key: .number(9), generation: generation)
+        guard case .waitingForABatch = session.buildLazyRow(request) else {
+            Issue.record("a row that needed a batch should not be tried on demand again")
             return
         }
-        #expect(session.failure?.reason == .lazyRowTooSlow)
-        #expect(session.failure?.line == 6, "\(String(describing: session.failure))")
+        #expect(session.takeLazyRowStatistics().longestRowSteps <= maximumLazyRowSteps)
+        _ = await session.handle([.renderLazyRows])
+        let (_, after) = try #require(lazySite(session))
+        #expect(after.views(5).first.map { texts(in: $0) }?.contains { $0.hasPrefix("Row 9 ") } == true)
+        #expect(session.failure == nil)
         _ = session.close()
     }
 
@@ -739,7 +792,7 @@ struct LazyRowSessionTests {
         _ = session.close()
     }
 
-    @Test func aRowReadingAVarAClosureChangedInBodyIsLazyAndReadsItsFinalValue() async throws {
+    @Test func aRowCapturingAMutableVarOfTheBodyStaysEager() async throws {
         let source = """
         import SwiftUI
 
@@ -758,12 +811,12 @@ struct LazyRowSessionTests {
         }
         """
         let session = stepsOnlySession(try compiled(source))
-        let (site, _) = try #require(lazySite(session))
-        guard case .built(let row) = build(session, site: site, index: 2000).outcome else {
-            Issue.record("row 2000 should build")
+        guard case .rendered(let root) = session.outcome else {
+            Issue.record("did not render: \(session.outcome)")
             return
         }
-        #expect(texts(in: row).contains("Row 2000 offset 12"), "\(texts(in: row))")
+        #expect(lazyNodes(in: root).isEmpty)
+        #expect(eagerRowCount(in: root) == 3000)
         _ = session.close()
     }
 

@@ -134,7 +134,7 @@ func renderingARootViewLeavesNoHeapObjects(program: URL) throws {
         Issue.record("\(program.lastPathComponent) was rejected")
         return
     }
-    let result = evaluateRootView(compiled)
+    let result = evaluateRootView(compiled, lazyRows: .onDemand)
     guard case .rendered = result.outcome else {
         Issue.record("\(program.lastPathComponent) did not render")
         return

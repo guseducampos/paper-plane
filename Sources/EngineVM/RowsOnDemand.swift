@@ -81,6 +81,7 @@ struct LazyLease {
     let generation: Int
     var index: Int
     var holders: [LazyRowHolder]
+    var needsABatch = false
 
     var hasALiveHolder: Bool {
         holders.contains { !$0.isGone }
@@ -96,7 +97,15 @@ struct LazyRowState {
     var onDemandNodes = 0
     var onDemandRows: [Int: [LazyRowKey: OnDemandRow]] = [:]
     var releasedPaths: Set<Int> = []
+    var partialPaths: [Int: [LazyRowKey: Set<Int>]] = [:]
+    var siteDepths: [Int: Int] = [:]
+    var depth = 0
+    var buildsOnDemand = false
 }
+
+public let maximumLazyRowNesting = 3
+let enterLazyRowsMarker = -3
+let leaveLazyRowsMarker = -2
 
 private let lazyEnvironmentFunction: Int32 = -7
 private let lazyRowsArgument = 7
@@ -108,11 +117,16 @@ extension Machine {
     func performLazyRowOperation(_ operation: LibraryOperation, _ registers: LibraryRegisters) -> TrapReason? {
         switch operation {
         case .lazyRowSite:
+            lazyRows.siteDepths[currentViewPath] = lazyRows.depth
             registers.resultRaw[0] = currentViewPath
             heap.release(registers.resultRefs[0])
             registers.resultRefs[0] = environmentSnapshot()
         case .lazyRowGeneration:
-            if registers.raw[0] < 0 {
+            if registers.raw[0] == enterLazyRowsMarker {
+                lazyRows.depth += 1
+            } else if registers.raw[0] == leaveLazyRowsMarker {
+                lazyRows.depth = max(lazyRows.depth - 1, 0)
+            } else if registers.raw[0] < 0 {
                 registers.resultRaw[0] = pendingRowGeneration
             } else {
                 pendingRowGeneration = registers.raw[0]
@@ -146,7 +160,7 @@ extension Machine {
         guard count <= maximumLazyRows else { return .tooManyLazyRows }
         let keys = lazyRowKeys(registers.refs[0], count: count, isText: isText)
         var pairs: [Int] = []
-        if let keys, hasDuplicateKeys(keys, site: site) {
+        if !lazyRows.buildsOnDemand || lazyRows.depth >= maximumLazyRowNesting || keys.map({ hasDuplicateKeys($0, site: site) }) == true {
             pairs.reserveCapacity(count * 2)
             for index in 0..<count {
                 pairs.append(index)
@@ -260,15 +274,15 @@ extension Machine {
         lazyRows.duplicateChecks = [:]
     }
 
-    public func leaseLazyRow(site: Int, key: LazyRowKey, index: Int, holder: LazyRowHolder) -> Int {
+    public func leaseLazyRow(site: Int, key: LazyRowKey, index: Int, holder: LazyRowHolder, freeing: Bool) -> Int {
         if var lease = lazyRows.leases[site]?[key], lease.hasALiveHolder {
             lease.holders.append(holder)
             lease.index = index
             lazyRows.leases[site]?[key] = lease
             return lease.generation
         }
-        if lazyRows.leases[site]?[key] != nil, let replaced = lazyRows.onDemandRows[site]?.removeValue(forKey: key) {
-            freeOnDemandRow(replaced, sweepingPaths: true)
+        if lazyRows.leases[site]?[key] != nil {
+            dropOnDemandRecords(site: site, key: key, freeing: freeing)
         }
         let generation = lazyRows.nextGeneration
         lazyRows.nextGeneration += 1
@@ -283,6 +297,14 @@ extension Machine {
             lazyRows.leases[site]?[key] = lease
             return
         }
+        dropOnDemandRecords(site: site, key: key, freeing: freeing)
+        lazyRows.leases[site]?[key] = nil
+        if lazyRows.leases[site]?.isEmpty == true {
+            lazyRows.leases[site] = nil
+        }
+    }
+
+    private func dropOnDemandRecords(site: Int, key: LazyRowKey, freeing: Bool) {
         if let built = lazyRows.onDemandRows[site]?.removeValue(forKey: key) {
             if freeing {
                 freeOnDemandRow(built, sweepingPaths: true)
@@ -290,10 +312,23 @@ extension Machine {
                 lazyRows.onDemandNodes -= built.nodes
             }
         }
-        lazyRows.leases[site]?[key] = nil
-        if lazyRows.leases[site]?.isEmpty == true {
-            lazyRows.leases[site] = nil
+        if let partial = lazyRows.partialPaths[site]?.removeValue(forKey: key), freeing {
+            lazyRows.releasedPaths.formUnion(partial)
         }
+    }
+
+    public var buildsLazyRowsOnDemand: Bool {
+        get { lazyRows.buildsOnDemand }
+        set { lazyRows.buildsOnDemand = newValue }
+    }
+
+    public func lazyRowNeedsABatch(_ request: LazyRowRequest) -> Bool {
+        lazyRows.leases[request.site]?[request.key]?.needsABatch == true
+    }
+
+    public func markLazyRowNeedingABatch(_ request: LazyRowRequest) {
+        guard lazyRows.leases[request.site]?[request.key]?.generation == request.generation else { return }
+        lazyRows.leases[request.site]?[request.key]?.needsABatch = true
     }
 
     public var hasReleasedLazyRowPaths: Bool {
@@ -340,6 +375,8 @@ extension Machine {
         lazyRows.onDemandNodes = 0
         lazyRows.releasedPaths = []
         lazyRows.onDemandRows = [:]
+        lazyRows.partialPaths = [:]
+        lazyRows.depth = 0
     }
 
     private func freeOnDemandRow(_ row: OnDemandRow, sweepingPaths: Bool) {
@@ -398,6 +435,8 @@ extension Machine {
         writeTracking.isTracking = false
         writeNotesAreArmed = false
         objects.environment = environmentEntries(site.environment)
+        let outerDepth = lazyRows.depth
+        lazyRows.depth = (lazyRows.siteDepths[request.site] ?? 0) + 1
         allowSteps(allowance)
         let firstStep = stepsUsed
         beginCall(function: invoker)
@@ -421,13 +460,14 @@ extension Machine {
             heap.release(row)
         case .trapped(let trap):
             releaseStackReferences()
-            visitedViewPaths.removeAll()
+            keepPartialPaths(of: request)
             result = .failed(trap, steps: spent)
         case .paused, .suspended:
             releaseStackReferences()
-            visitedViewPaths.removeAll()
+            keepPartialPaths(of: request)
             result = .failed(MachineTrap(reason: .stepLimitExceeded, position: 0), steps: spent)
         }
+        lazyRows.depth = outerDepth
         finished = true
         for entry in objects.environment {
             heap.release(entry.object)
@@ -441,6 +481,11 @@ extension Machine {
         writeNotesAreArmed = outerNotesAreArmed
         suspension = outerSuspension
         return result
+    }
+
+    private func keepPartialPaths(of request: LazyRowRequest) {
+        lazyRows.partialPaths[request.site, default: [:]][request.key, default: []].formUnion(visitedViewPaths)
+        visitedViewPaths.removeAll()
     }
 
     private func rowKey(_ site: LazySite, at index: Int) -> LazyRowKey {
@@ -465,6 +510,7 @@ public enum LazyRowOutcome: Sendable {
     case built(ViewNode)
     case deferredUntilTheBatchEnds
     case deferredToTheNextTurn
+    case waitingForABatch
     case unavailable
 }
 

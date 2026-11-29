@@ -94,6 +94,7 @@ extension FunctionEmitter {
             let flag = allocate(.rawSlot).raw
             let index = allocate(.rawSlot).raw
             let generation = allocate(.rawSlot).raw
+            emitLazyRowsMarker(-3)
             emitWide(.loadInt, position, 0)
             emitOp(.arrayCount, total, leases)
             let start = code.count
@@ -116,6 +117,16 @@ extension FunctionEmitter {
             }
             emitJumpBack(.jump, to: start)
             patch(exit)
+            emitLazyRowsMarker(-2)
+        }
+    }
+
+    private func emitLazyRowsMarker(_ marker: Int) {
+        withTemporaries {
+            let ignored = allocate(.rawSlot)
+            let argument = allocate(.rawSlot)
+            emitWide(.loadInt, argument.raw, marker)
+            emitLibraryInstruction(.lazyRowGeneration, ignored, Slots(raw: argument.raw, ref: refTop), place: 0)
         }
     }
 
