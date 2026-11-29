@@ -362,3 +362,129 @@ func checkRowStateOutlivesForcedDeferral() async throws {
     live.closeWindow()
     _ = await live.finish()
 }
+
+@MainActor
+func checkOnAppearWritingRowsKeepTheCompiledLeases() async throws {
+    let url = ConformanceLayout.conformanceRoot.appending(path: "Interactive/lazy-rows-state-cache-boundary.swift")
+    guard case .compiled(let compiled) = compileProgram(source: try String(contentsOf: url, encoding: .utf8)) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let live = try #require(LiveProgram(compiled, showsNavigationBars: false))
+    #expect(await live.waitUntilIdle())
+    for step in 1...17 {
+        #expect(live.perform(.scroll(to: Double(step) * 600)))
+        #expect(await live.waitUntilIdle())
+    }
+    let leased = live.session.leasedLazyRowCount
+    #expect(leased == 347, "SwiftUI keeps \(leased) rows leased after 17 steps of 600 points where a compiled build keeps 347; the lazy rows ForEach closure probably captures a value that changes on every publish")
+    #expect(live.session.failure == nil)
+    live.closeWindow()
+    _ = await live.finish()
+}
+
+private let markedRowsProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var outside = 0
+    @State private var marked = -1
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Button("Outside \\(outside)") { outside += 1 }
+            Button("Mark") { marked = 2 }
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(0..<5000, id: \\.self) { number in
+                        Text(verbatim: number == marked ? "Row \\(number) marked" : "Row \\(number)")
+                            .frame(width: 140, height: 30)
+                    }
+                }
+            }
+        }
+        .frame(width: 150, height: 260)
+    }
+}
+"""
+
+@MainActor
+private func press(_ model: ProgramModel, at position: Int) async throws {
+    let action = try #require(model.node.flatMap { EngineControls.actionID(at: position, in: $0) })
+    model.perform(action)
+    try await waitForIdle(model)
+}
+
+@MainActor
+func checkALazyRowRedrawsOnlyWhenItsContentChanges() async throws {
+    let (session, model) = try lazyModel(markedRowsProgram)
+    let live = LiveSnapshot(ProgramView(model: model))
+    let first = live.image()
+    let beforeOutside = model.lazyRowSlotBodies
+    try await press(model, at: 0)
+    let outside = live.image()
+    let afterOutside = model.lazyRowSlotBodies
+    try await press(model, at: 1)
+    let marked = live.image()
+    let afterMark = model.lazyRowSlotBodies
+    live.finish()
+    #expect(first != nil && outside != first && marked != outside)
+    #expect(afterOutside == beforeOutside, "a press that changed no row re-ran \(afterOutside - beforeOutside) row slot bodies")
+    #expect(afterMark > afterOutside && afterMark - afterOutside <= 2, "marking one row re-ran \(afterMark - afterOutside) row slot bodies")
+    #expect(session.failure == nil)
+    _ = session.close()
+}
+
+private let tintedRowsProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(0..<5000, id: \\.self) { number in
+                    Text(verbatim: "Row \\(number)")
+                        .foregroundStyle(.red)
+                        .frame(width: 140, height: 30)
+                }
+            }
+        }
+        .frame(width: 150, height: 230)
+    }
+}
+"""
+
+@MainActor
+private final class ShownTokens: ObservableObject {
+    @Published var tokens = DesignTokens()
+}
+
+private struct TokenSwitcher: View {
+    let model: ProgramModel
+    @ObservedObject var shown: ShownTokens
+
+    var body: some View {
+        ProgramView(model: model, tokens: shown.tokens)
+    }
+}
+
+@MainActor
+func checkLazyRowsFollowATokenChange() async throws {
+    let green = DesignTokens(colors: ["red": .green])
+    let (session, model) = try lazyModel(tintedRowsProgram)
+    let shown = ShownTokens()
+    let live = LiveSnapshot(TokenSwitcher(model: model, shown: shown))
+    let red = live.image()
+    shown.tokens = green
+    let switched = live.image()
+    live.finish()
+    let (freshSession, fresh) = try lazyModel(tintedRowsProgram)
+    let alone = LiveSnapshot(ProgramView(model: fresh, tokens: green))
+    let expected = alone.image()
+    alone.finish()
+    #expect(red != nil && switched != red, "the rows kept the old tokens")
+    #expect(switched == expected, "the rows drew differently from a view made with the new tokens")
+    for running in [session, freshSession] {
+        _ = running.close()
+    }
+}

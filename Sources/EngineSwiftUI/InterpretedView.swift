@@ -387,6 +387,12 @@ public final class ProgramModel: ObservableObject {
     func noteSlotRootTypeChange(_ change: String) {
         slotRootTypeChanges.append(change)
     }
+
+    public private(set) var lazyRowSlotBodies = 0
+
+    func noteLazyRowSlotBody() {
+        lazyRowSlotBodies += 1
+    }
     #endif
     lazy var presentationGate = PresentationGate { [weak self] failure in self?.stop(with: failure) }
 

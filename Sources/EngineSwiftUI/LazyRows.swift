@@ -120,6 +120,17 @@ struct LazyRowSizeRecorder: Layout {
     }
 }
 
+@MainActor @Observable
+final class LazyRowDelivery {
+    private(set) var version = 0
+    @ObservationIgnored private var bumps = 0
+
+    func bump() {
+        bumps &+= 1
+        version = bumps
+    }
+}
+
 final class RowLease: ObservableObject, @unchecked Sendable {
     private(set) var site: Int
     private(set) var key: LazyRowKey
@@ -128,31 +139,50 @@ final class RowLease: ObservableObject, @unchecked Sendable {
     private var holder = LazyRowHolder()
     private var release: (@MainActor (Int, LazyRowKey, Int, LazyRowHolder) -> Void)?
     var cached: (node: ViewNode, batch: Int)?
+    let delivery: LazyRowDelivery
+    var index: Int
+    var shown: ViewNode?
 
     @MainActor
-    init(site: Int, reference: LazyRowReference, tokens: RenderContext) {
+    init(site: Int, reference: LazyRowReference, handlers: LazyRowHandlers?) {
         self.site = site
         key = reference.key
-        take(site: site, reference: reference, tokens: tokens)
+        index = reference.index
+        delivery = LazyRowDelivery()
+        take(site: site, reference: reference, handlers: handlers)
     }
 
     @MainActor
-    func renewIfNeeded(site: Int, reference: LazyRowReference, tokens: RenderContext) {
-        guard tokens.lazyRows?.owner != owner || site != self.site || reference.key != key else { return }
+    func renewIfNeeded(site: Int, reference: LazyRowReference, handlers: LazyRowHandlers?) {
+        index = reference.index
+        guard handlers?.owner != owner || site != self.site || reference.key != key else { return }
         holder.markGone()
         release?(self.site, key, generation, holder)
-        take(site: site, reference: reference, tokens: tokens)
+        take(site: site, reference: reference, handlers: handlers)
     }
 
     @MainActor
-    private func take(site: Int, reference: LazyRowReference, tokens: RenderContext) {
+    func accepts(_ row: ViewNode) -> Bool {
+        guard let generation = row.int(rowGenerationArgument) else { return false }
+        return generation == 0 || generation == self.generation
+    }
+
+    @MainActor
+    func offer(_ row: ViewNode) {
+        guard accepts(row), row != shown else { return }
+        delivery.bump()
+    }
+
+    @MainActor
+    private func take(site: Int, reference: LazyRowReference, handlers: LazyRowHandlers?) {
         self.site = site
         key = reference.key
-        owner = tokens.lazyRows?.owner
+        owner = handlers?.owner
         holder = LazyRowHolder()
-        generation = tokens.lazyRows?.lease(site, reference.key, reference.index, holder) ?? 0
-        release = tokens.lazyRows?.release
+        generation = handlers?.lease(site, reference.key, reference.index, holder) ?? 0
+        release = handlers?.release
         cached = nil
+        shown = nil
     }
 
     deinit {
@@ -168,16 +198,73 @@ final class RowLease: ObservableObject, @unchecked Sendable {
     }
 }
 
+private struct WeakRowLease {
+    weak var lease: RowLease?
+}
+
+@MainActor
+final class LazyRowStore: ObservableObject {
+    private(set) var built: [Int: ViewNode] = [:]
+    private(set) var tokens: RenderContext?
+    private(set) var tokensVersion = 0
+    private var leases: [Int: [WeakRowLease]] = [:]
+
+    func update(tokens: RenderContext, rows: [ViewNode]) -> Int {
+        if !rendersAlike(self.tokens, tokens) {
+            tokensVersion &+= 1
+        }
+        self.tokens = tokens
+        let next = Dictionary(rows.map { ($0.int(rowIndexArgument) ?? -1, $0) }, uniquingKeysWith: { first, _ in first })
+        deliver(next)
+        built = next
+        return tokensVersion
+    }
+
+    func register(_ lease: RowLease) {
+        let index = lease.index
+        var holders = leases[index] ?? []
+        guard !holders.contains(where: { $0.lease === lease }) else { return }
+        holders.removeAll { $0.lease == nil || $0.lease?.index != index }
+        holders.append(WeakRowLease(lease: lease))
+        leases[index] = holders
+    }
+
+    private func deliver(_ next: [Int: ViewNode]) {
+        for (index, holders) in leases {
+            let alive = holders.filter { $0.lease?.index == index }
+            guard !alive.isEmpty else {
+                leases[index] = nil
+                continue
+            }
+            if alive.count != holders.count {
+                leases[index] = alive
+            }
+            guard let row = next[index], row != built[index] || alive.contains(where: { $0.lease?.shown != row }) else { continue }
+            for holder in alive {
+                holder.lease?.offer(row)
+            }
+        }
+    }
+
+    private func rendersAlike(_ old: RenderContext?, _ new: RenderContext) -> Bool {
+        guard let old else { return false }
+        return old == new && old.lazyRows?.owner == new.lazyRows?.owner
+    }
+}
+
 struct LazyRowsView: View {
     let node: ViewNode
     let tokens: RenderContext
     @StateObject private var sizes = LazyRowSizes()
+    @StateObject private var store = LazyRowStore()
 
     var body: some View {
         let site = node.int(lazySiteArgument) ?? 0
-        let built = Dictionary(node.views(lazyRowsArgument).map { ($0.int(rowIndexArgument) ?? -1, $0) }, uniquingKeysWith: { first, _ in first })
+        let tokensVersion = store.update(tokens: tokens, rows: node.views(lazyRowsArgument))
+        let store = store
+        let sizes = sizes
         ForEach(LazyRowReferences(node), id: \.elementID) { reference in
-            _UnaryViewAdaptor(LazyRowSlot(site: site, reference: reference, built: built[reference.index], tokens: tokens, sizes: sizes))
+            _UnaryViewAdaptor(LazyRowSlot(site: site, reference: reference, store: store, tokensVersion: tokensVersion, sizes: sizes))
         }
     }
 }
@@ -185,36 +272,49 @@ struct LazyRowsView: View {
 struct LazyRowSlot: View {
     let site: Int
     let reference: LazyRowReference
-    let built: ViewNode?
-    let tokens: RenderContext
+    let store: LazyRowStore
+    let tokensVersion: Int
     let sizes: LazyRowSizes
     @StateObject private var lease: RowLease
 
-    init(site: Int, reference: LazyRowReference, built: ViewNode?, tokens: RenderContext, sizes: LazyRowSizes) {
+    init(site: Int, reference: LazyRowReference, store: LazyRowStore, tokensVersion: Int, sizes: LazyRowSizes) {
         self.site = site
         self.reference = reference
-        self.built = built
-        self.tokens = tokens
+        self.store = store
+        self.tokensVersion = tokensVersion
         self.sizes = sizes
-        _lease = StateObject(wrappedValue: RowLease(site: site, reference: reference, tokens: tokens))
+        _lease = StateObject(wrappedValue: RowLease(site: site, reference: reference, handlers: store.tokens?.lazyRows))
     }
 
     var body: some View {
-        let _ = lease.renewIfNeeded(site: site, reference: reference, tokens: tokens)
-        if let row = currentRow() {
+        let tokens = store.tokens
+        let _ = lease.delivery.version
+        #if DEBUG
+        let _ = (tokens?.owner as? ProgramModel)?.noteLazyRowSlotBody()
+        #endif
+        let _ = lease.renewIfNeeded(site: site, reference: reference, handlers: tokens?.lazyRows)
+        let _ = store.register(lease)
+        if let tokens, let row = currentRow(tokens) {
             LazyRowSizeRecorder(sizes: sizes) {
                 SlotChildren(nodes: row.views(1), tokens: tokens)
             }
         } else {
-            let _ = tokens.lazyRetry?.epoch
+            let _ = tokens?.lazyRetry?.epoch
             let size = sizes.last ?? CGSize(width: unmeasuredLazyRowSide, height: unmeasuredLazyRowSide)
             Color.clear.frame(width: size.width, height: size.height)
         }
     }
 
     @MainActor
-    private func currentRow() -> ViewNode? {
-        if let built, let generation = built.int(rowGenerationArgument), generation == 0 || generation == lease.generation {
+    private func currentRow(_ tokens: RenderContext) -> ViewNode? {
+        let row = findRow(tokens)
+        lease.shown = row
+        return row
+    }
+
+    @MainActor
+    private func findRow(_ tokens: RenderContext) -> ViewNode? {
+        if let built = store.built[reference.index], lease.accepts(built) {
             return built
         }
         guard let handlers = tokens.lazyRows else { return nil }
@@ -243,4 +343,3 @@ struct LazyRowSlot: View {
         }
     }
 }
-

@@ -1771,18 +1771,58 @@ struct LiveWindowTests {
         try await checkRowStateOutlivesForcedDeferral()
     }
 
+    @Test("Rows whose onAppear writes state stay leased as long as in a compiled build, 347 after 17 steps of 600 points")
+    func onAppearWritingRowsKeepTheCompiledLeases() async throws {
+        try await checkOnAppearWritingRowsKeepTheCompiledLeases()
+    }
+
+    @Test("A lazy row's slot redraws when its row changes and not when only other parts of the tree change")
+    func aLazyRowRedrawsOnlyWhenItsContentChanges() async throws {
+        try await checkALazyRowRedrawsOnlyWhenItsContentChanges()
+    }
+
+    @Test("Realized lazy rows follow a change of the design tokens")
+    func lazyRowsFollowATokenChange() async throws {
+        try await checkLazyRowsFollowATokenChange()
+    }
+
     @Test(
-        "Lazy rows whose onAppear writes state keep it as long as in a swiftc build",
-        .disabled("each scroll step's onAppear writes run as several engine batches, each a SwiftUI update, so SwiftUI keeps 167 offscreen rows where a compiled program keeps 347; see Docs/Pending.md")
+        "onChange after several onAppear writes in one update reports the value before the update as its old value, as in a swiftc build",
+        .disabled("the engine runs each onAppear as its own batch and render, so onChange reports 16->17 where a swiftc build reports 0->17; see Docs/Pending.md")
     )
-    func lazyRowStateWithOnAppearWrites() async throws {
-        let down = { (count: Int) in (1...count).map { InteractionStep.scroll(to: Double($0) * 600) } }
-        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/lazy-rows-state-cache-boundary.swift", steps: down(15) + [.scroll(to: 0), .press(0)] + down(25) + [.scroll(to: 0)]))
+    func onChangeAfterSeveralOnAppearWritesReportsTheOldValue() async throws {
+        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/on-appear-writes-report-the-old-value-of-the-last-render.swift", steps: [.press(0)]))
+    }
+
+    @Test(
+        "Animated and plain writes from several onAppear actions of one update group by transaction across the actions, as in a swiftc build",
+        .disabled("each onAppear is its own batch, so the groups do not span actions and onChange reports 5->6 twice where a swiftc build reports 0->1 and 1->2; see Docs/Pending.md")
+    )
+    func animatedWritesFromSeveralOnAppearActionsGroupAcrossActions() async throws {
+        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/animated-writes-from-several-on-appear-actions.swift", steps: [.press(0)]))
+    }
+
+    @Test(
+        "A chain of onAppear writes runs in one frame, so onChange fires only twice, as in a swiftc build",
+        .disabled("batches rest after about 8 ms of work, so the chain spans frames and SwiftUI's two-per-frame onChange limit starts again; see Docs/Pending.md")
+    )
+    func anOnAppearChainRunsInOneFrame() async throws {
+        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/on-appear-chain-spans-frames.swift", steps: [.press(0)]))
+    }
+
+    @Test(
+        "A jump to the last of 4,000 lazy rows of varying heights lands where a swiftc build lands, also after other programs ran in the process",
+        .disabled("since round 51 the jump lands where the swiftc build's reference image does only in the first run in a process; in later runs SwiftUI realizes rows 3,965 to 3,970 and then 3,995 to 3,999 instead of 3,976 to 3,981 and 3,994 to 3,999, and the rows settle one pixel, half a point, lower; a compiled app on the iOS 27.2 simulator also lands in one of two places across launches; see Docs/Pending.md")
+    )
+    func lazyRowJumpToTheLastRowInAWarmProcess() async throws {
+        let interaction = Interaction(file: "lazy-rows-scroll-to-the-last-row-with-varying-heights.swift", steps: [.press(0), .press(1), .press(2)])
+        try await checkInteractiveProgram(interaction)
+        try await checkInteractiveProgram(interaction)
     }
 
     @Test(
         "A jump to the last of 4,000 lazy rows of varying heights lands where a swiftc build lands while the rows' onAppear writes state",
-        .disabled("each onAppear write runs as its own engine batch and SwiftUI update, so SwiftUI settles half a point lower; the same jump without the writes lands exactly; see Docs/Pending.md")
+        .disabled("the rows settle exactly one pixel, half a point, lower than in the swiftc build after the jump to the last row, also since round 51 kept the lazy rows closure's captures stable; the same jump without the writes lands exactly; see Docs/Pending.md")
     )
     func lazyRowJumpWithOnAppearWrites() async throws {
         try await checkInteractiveProgram(Interaction(file: "lazy-rows-scroll-to-a-far-row-with-varying-heights.swift", steps: [.press(0), .press(1), .press(2)]))
