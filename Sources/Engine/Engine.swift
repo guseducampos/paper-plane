@@ -615,7 +615,7 @@ public final class ProgramSession {
         var changed = false
         var buildsWaitingLazyRows = false
         var previousEventCanAnimateAWrite = false
-        for event in events {
+        for (position, event) in events.enumerated() {
             if !(event.isHostWrite && previousEventCanAnimateAWrite) {
                 machine.resetTransactionScope()
             }
@@ -696,7 +696,9 @@ public final class ProgramSession {
                 }
             }
             scheduleTaskChanges()
-            await restIfDue(slice)
+            if position < events.count - 1 {
+                await restIfDue(slice)
+            }
             if let stopped = interruption {
                 return stopRun(stopped)
             }
