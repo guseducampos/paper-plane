@@ -1796,6 +1796,11 @@ struct LiveWindowTests {
         try await checkALazyRowRedrawsOnlyWhenItsContentChanges()
     }
 
+    @Test("A lazy site that leaves the tree is dropped from the deliveries")
+    func aLazySiteThatLeavesTheTreeIsDropped() async throws {
+        try await checkALazySiteThatLeavesTheTreeIsDropped()
+    }
+
     @Test("Realized lazy rows follow a change of the design tokens")
     func lazyRowsFollowATokenChange() async throws {
         try await checkLazyRowsFollowATokenChange()
@@ -1836,7 +1841,7 @@ struct LiveWindowTests {
 
     @Test("A jump to the last of 4,000 lazy rows of varying heights, drawn in a process of its own as the swiftc build is, lands where the swiftc build lands")
     func lazyRowJumpToTheLastRowInAFreshProcess() async throws {
-        try await checkInteractiveProgramInItsOwnProcess(Interaction(file: "lazy-rows-scroll-to-the-last-row-with-varying-heights.swift", steps: [.press(0), .press(1), .press(2)]), steps: "[0, 1, 2]")
+        try await checkInteractiveProgramInItsOwnProcess(Interaction(file: "lazy-rows-scroll-to-the-last-row-with-varying-heights.swift", steps: [.press(0), .press(1), .press(2)]))
     }
 
     @Test(
@@ -2011,7 +2016,8 @@ func checkInteractiveProgram(_ interaction: Interaction, shape: BridgeShape = .p
 }
 
 @MainActor
-func checkInteractiveProgramInItsOwnProcess(_ interaction: Interaction, steps json: String) async throws {
+func checkInteractiveProgramInItsOwnProcess(_ interaction: Interaction) async throws {
+    let json = String(decoding: try JSONEncoder().encode(interaction.steps), as: UTF8.self)
     let source = try String(contentsOf: interaction.url, encoding: .utf8)
     try ClockReading.refuse(source)
     let binary = try await NativeCompiler.compiledInteractive(source: source, steps: interaction.steps, animates: false, fixture: nil)

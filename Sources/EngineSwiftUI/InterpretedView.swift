@@ -343,6 +343,7 @@ public final class ProgramModel: ObservableObject {
     @Published public private(set) var node: ViewNode?
     private(set) var displayedNode: ViewNode?
     let lazyDeliveries = LazyRowDeliveries()
+    public var lazyRowSiteCount: Int { lazyDeliveries.siteCount }
     @Published public private(set) var epoch = 0
     @Published public private(set) var failure: ProgramFailure?
     public private(set) var openURLRequests: [URL] = []

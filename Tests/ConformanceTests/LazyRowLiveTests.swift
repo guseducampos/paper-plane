@@ -451,21 +451,32 @@ private func press(_ model: ProgramModel, at position: Int) async throws {
 }
 
 @MainActor
+private func slotBodies(_ model: ProgramModel) -> Int {
+    #if DEBUG
+    model.lazyRowSlotBodies
+    #else
+    0
+    #endif
+}
+
+@MainActor
 func checkALazyRowRedrawsOnlyWhenItsContentChanges() async throws {
     let (session, model) = try lazyModel(markedRowsProgram)
     let live = LiveSnapshot(ProgramView(model: model))
     let first = live.image()
-    let beforeOutside = model.lazyRowSlotBodies
+    let beforeOutside = slotBodies(model)
     try await press(model, at: 0)
     let outside = live.image()
-    let afterOutside = model.lazyRowSlotBodies
+    let afterOutside = slotBodies(model)
     try await press(model, at: 1)
     let marked = live.image()
-    let afterMark = model.lazyRowSlotBodies
+    let afterMark = slotBodies(model)
     live.finish()
     #expect(first != nil && outside != first && marked != outside)
+    #if DEBUG
     #expect(afterOutside == beforeOutside, "a press that changed no row re-ran \(afterOutside - beforeOutside) row slot bodies")
     #expect(afterMark > afterOutside && afterMark - afterOutside <= 2, "marking one row re-ran \(afterMark - afterOutside) row slot bodies")
+    #endif
     #expect(session.failure == nil)
     _ = session.close()
 }
@@ -522,4 +533,44 @@ func checkLazyRowsFollowATokenChange() async throws {
     for running in [session, freshSession] {
         _ = running.close()
     }
+}
+
+private let hiddenListProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var shows = true
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Button("Hide") { shows = false }
+            if shows {
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(0..<5000, id: \\.self) { number in
+                            Text(verbatim: "Row \\(number)")
+                                .frame(width: 140, height: 30)
+                        }
+                    }
+                }
+            }
+        }
+        .frame(width: 150, height: 260)
+    }
+}
+"""
+
+@MainActor
+func checkALazySiteThatLeavesTheTreeIsDropped() async throws {
+    let (session, model) = try lazyModel(hiddenListProgram)
+    let live = LiveSnapshot(ProgramView(model: model))
+    let shown = live.image()
+    #expect(model.lazyRowSiteCount == 1)
+    try await press(model, at: 0)
+    let hidden = live.image()
+    live.finish()
+    #expect(shown != nil && hidden != shown)
+    #expect(model.lazyRowSiteCount == 0, "a lazy site that left the tree still holds \(model.lazyRowSiteCount) delivered row lists")
+    #expect(session.failure == nil)
+    _ = session.close()
 }

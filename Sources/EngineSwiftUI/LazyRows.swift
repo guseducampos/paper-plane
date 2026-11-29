@@ -212,13 +212,26 @@ final class LazyRowSiteRows {
     }
 }
 
+private struct WeakRowStore {
+    weak var store: LazyRowStore?
+}
+
 @MainActor
 final class LazyRowDeliveries {
     private var sites: [Int: LazyRowSiteRows] = [:]
+    private var stores: [Int: [WeakRowStore]] = [:]
     private var displayed: ViewNode?
 
-    func rows(for site: Int) -> [ViewNode]? {
-        sites[site]?.rows
+    var siteCount: Int { sites.count }
+
+    func attach(_ store: LazyRowStore, site: Int) -> [ViewNode]? {
+        var attached = stores[site] ?? []
+        if !attached.contains(where: { $0.store === store }) {
+            attached.removeAll { $0.store == nil }
+            attached.append(WeakRowStore(store: store))
+            stores[site] = attached
+        }
+        return sites[site]?.rows
     }
 
     func display(_ tree: ViewNode) -> ViewNode {
@@ -232,16 +245,17 @@ final class LazyRowDeliveries {
 
     private func deliver(_ found: [Int: [ViewNode]]) {
         for (site, rows) in found {
-            if let existing = sites[site] {
-                existing.replace(rows)
-            } else {
-                let added = LazyRowSiteRows()
-                added.replace(rows)
-                sites[site] = added
+            let delivered = sites[site] ?? LazyRowSiteRows()
+            sites[site] = delivered
+            guard rows != delivered.rows else { continue }
+            for attached in stores[site] ?? [] {
+                attached.store?.receive(rows)
             }
+            delivered.replace(rows)
         }
         if sites.count != found.count {
             sites = sites.filter { found[$0.key] != nil }
+            stores = stores.filter { found[$0.key] != nil }
         }
     }
 
@@ -297,15 +311,23 @@ final class LazyRowStore: ObservableObject {
     private(set) var tokensVersion = 0
     private var leases: [Int: [WeakRowLease]] = [:]
 
+    private var received: [ViewNode]?
+
     func update(tokens: RenderContext, rows: [ViewNode]) -> Int {
         if !rendersAlike(self.tokens, tokens) {
             tokensVersion &+= 1
         }
         self.tokens = tokens
+        receive(rows)
+        return tokensVersion
+    }
+
+    func receive(_ rows: [ViewNode]) {
+        guard rows != received else { return }
+        received = rows
         let next = Dictionary(rows.map { ($0.int(rowIndexArgument) ?? -1, $0) }, uniquingKeysWith: { first, _ in first })
         deliver(next)
         built = next
-        return tokensVersion
     }
 
     func register(_ lease: RowLease) {
@@ -348,7 +370,7 @@ struct LazyRowsView: View {
 
     var body: some View {
         let site = node.int(lazySiteArgument) ?? 0
-        let tokensVersion = store.update(tokens: tokens, rows: tokens.lazyDeliveries?.rows(for: site) ?? node.views(lazyRowsArgument))
+        let tokensVersion = store.update(tokens: tokens, rows: tokens.lazyDeliveries?.attach(store, site: site) ?? node.views(lazyRowsArgument))
         let store = store
         let sizes = sizes
         ForEach(LazyRowReferences(node), id: \.elementID) { reference in

@@ -3010,5 +3010,19 @@
         "scroll": 0.0
       }
     ]
+  },
+  {
+    "file": "lazy-rows-realized-row-change-animates.swift",
+    "animated": true,
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "lazy-rows-realized-rows-change-in-two-animation-groups.swift",
+    "animated": true,
+    "steps": [
+      0
+    ]
   }
 ]

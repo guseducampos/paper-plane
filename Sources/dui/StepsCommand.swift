@@ -20,6 +20,12 @@ func steps(_ path: String, steps json: String, into directory: String) -> Int32 
         return 1
     }
     var problems: [String] = []
+    do {
+        try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+    } catch {
+        printError("cannot create \(directory): \(error)")
+        return 2
+    }
     if !waitFor({ await live.waitUntilIdle(limit: stepsIdleLimit) }) {
         problems.append("the first frame did not settle")
     }
@@ -37,7 +43,10 @@ func steps(_ path: String, steps json: String, into directory: String) -> Int32 
     _ = waitFor { await live.waitUntilIdle(limit: stepsIdleLimit) }
     print(live.session.takeOutput(), terminator: "")
     let failure = live.session.failure
-    _ = waitFor { await live.finish() }
+    let leaks = waitFor { await live.finish() }
+    if leaks != LeakReport(liveObjects: 0, liveBytes: 0) {
+        problems.append("the session leaked \(leaks.liveObjects) objects, \(leaks.liveBytes) bytes")
+    }
     for (index, image) in images.enumerated() {
         let file = URL(fileURLWithPath: directory).appending(path: "\(index).png")
         guard let image, (try? image.write(to: file)) != nil else {

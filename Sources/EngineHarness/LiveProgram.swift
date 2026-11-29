@@ -245,7 +245,7 @@ extension ViewArgument {
     }
 }
 
-extension InteractionStep: Decodable {
+extension InteractionStep: Codable {
     private enum Keys: String, CodingKey {
         case toggle
         case to
@@ -276,6 +276,33 @@ extension InteractionStep: Decodable {
             self = .scroll(to: offset)
         } else {
             self = .type(try container.decode(Int.self, forKey: .type), text: try container.decode(String.self, forKey: .text))
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        if case .press(let index) = self {
+            var single = encoder.singleValueContainer()
+            try single.encode(index)
+            return
+        }
+        var container = encoder.container(keyedBy: Keys.self)
+        switch self {
+        case .press: return
+        case .toggle(let index, let value):
+            try container.encode(index, forKey: .toggle)
+            try container.encode(value, forKey: .to)
+        case .doubleClick(let index):
+            try container.encode(index, forKey: .doubleClick)
+        case .hold(let index, let seconds):
+            try container.encode(index, forKey: .hold)
+            try container.encode(seconds, forKey: .seconds)
+        case .submit(let index):
+            try container.encode(index, forKey: .submit)
+        case .scroll(let offset):
+            try container.encode(offset, forKey: .scroll)
+        case .type(let index, let text):
+            try container.encode(index, forKey: .type)
+            try container.encode(text, forKey: .text)
         }
     }
 }

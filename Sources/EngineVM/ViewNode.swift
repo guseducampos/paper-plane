@@ -61,14 +61,18 @@ public enum ViewArgument: Sendable, Equatable {
             return leftID == rightID && left?.bitPattern == right?.bitPattern
         case .numbers(let left):
             guard case .numbers(let right) = rhs else { return false }
-            return left.count == right.count && zip(left, right).allSatisfy { $0.bitPattern == $1.bitPattern }
+            return left.count == right.count && (sharesStorage(left, right) || zip(left, right).allSatisfy { $0.bitPattern == $1.bitPattern })
         case .integers(let left):
             guard case .integers(let right) = rhs else { return false }
             return left == right
         case .texts(let left):
             guard case .texts(let right) = rhs else { return false }
-            return left.count == right.count && zip(left, right).allSatisfy { $0.utf8.elementsEqual($1.utf8) }
+            return left.count == right.count && (sharesStorage(left, right) || zip(left, right).allSatisfy { $0.utf8.elementsEqual($1.utf8) })
         }
+    }
+
+    private static func sharesStorage<Element>(_ left: [Element], _ right: [Element]) -> Bool {
+        left.withUnsafeBufferPointer { mine in right.withUnsafeBufferPointer { theirs in mine.baseAddress == theirs.baseAddress } }
     }
 
 }
