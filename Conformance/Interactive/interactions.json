@@ -2447,5 +2447,28 @@
         "scroll": 0.0
       }
     ]
+  },
+  {
+    "file": "lazy-rows-appear-and-task-for-rows-waiting-for-a-batch.swift",
+    "steps": [
+      {
+        "scroll": 300.0
+      },
+      {
+        "scroll": 600.0
+      },
+      {
+        "scroll": 900.0
+      },
+      {
+        "scroll": 1200.0
+      },
+      {
+        "scroll": 3000.0
+      },
+      {
+        "scroll": 0.0
+      }
+    ]
   }
 ]
