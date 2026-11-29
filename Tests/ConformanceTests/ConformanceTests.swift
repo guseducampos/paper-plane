@@ -1834,14 +1834,9 @@ struct LiveWindowTests {
         try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/on-appear-chain-spans-frames.swift", steps: [.press(0)]))
     }
 
-    @Test(
-        "A jump to the last of 4,000 lazy rows of varying heights lands where a swiftc build lands, also after other programs ran in the process",
-        .disabled("since round 51 the jump lands where the swiftc build's reference image does only in the first run in a process; in later runs SwiftUI realizes rows 3,965 to 3,970 and then 3,995 to 3,999 instead of 3,976 to 3,981 and 3,994 to 3,999, and the rows settle one pixel, half a point, lower; a compiled app on the iOS 27.2 simulator also lands in one of two places across launches; see Docs/Pending.md")
-    )
-    func lazyRowJumpToTheLastRowInAWarmProcess() async throws {
-        let interaction = Interaction(file: "lazy-rows-scroll-to-the-last-row-with-varying-heights.swift", steps: [.press(0), .press(1), .press(2)])
-        try await checkInteractiveProgram(interaction)
-        try await checkInteractiveProgram(interaction)
+    @Test("A jump to the last of 4,000 lazy rows of varying heights, drawn in a process of its own as the swiftc build is, lands where the swiftc build lands")
+    func lazyRowJumpToTheLastRowInAFreshProcess() async throws {
+        try await checkInteractiveProgramInItsOwnProcess(Interaction(file: "lazy-rows-scroll-to-the-last-row-with-varying-heights.swift", steps: [.press(0), .press(1), .press(2)]), steps: "[0, 1, 2]")
     }
 
     @Test(
@@ -2013,6 +2008,26 @@ func checkInteractiveProgram(_ interaction: Interaction, shape: BridgeShape = .p
     let nativeOutput = withoutFrameworkLogs(native.stdout)
     #expect(Data(engineOutput.utf8) == nativeOutput, "engine printed:\n\(engineOutput)\nswiftc printed:\n\(String(decoding: nativeOutput, as: UTF8.self))")
     #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@MainActor
+func checkInteractiveProgramInItsOwnProcess(_ interaction: Interaction, steps json: String) async throws {
+    let source = try String(contentsOf: interaction.url, encoding: .utf8)
+    try ClockReading.refuse(source)
+    let binary = try await NativeCompiler.compiledInteractive(source: source, steps: interaction.steps, animates: false, fixture: nil)
+    let native = try await NativeRuns.result(of: binary, writing: nil, environment: CapabilityStub.environment(fixture: nil))
+    #expect(native.exit == .exited(0), "swiftc build ended with \(native.exit)")
+    let directory = FileManager.default.temporaryDirectory.appending(path: "dui-steps-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let engine = try await ProcessRunner.run(executable: duiExecutable, arguments: ["steps", interaction.url.path, json, directory.path], timeout: 120)
+    #expect(engine.exit == .exited(0), "dui steps ended with \(engine.exit): \(engine.stderrText)")
+    for index in 0...interaction.steps.count {
+        let expected = try? Data(contentsOf: native.directory.appending(path: "\(index).png"))
+        let image = try? Data(contentsOf: directory.appending(path: "\(index).png"))
+        #expect(expected != nil && image == expected, "image \(index) differs, saved in \(savedInteractiveMismatch(interaction.file, step: index, native: expected, engine: image))")
+    }
+    #expect(engine.stdout == withoutFrameworkLogs(native.stdout), "engine printed:\n\(String(decoding: engine.stdout, as: UTF8.self))\nswiftc printed:\n\(String(decoding: native.stdout, as: UTF8.self))")
 }
 
 private func xcrunSDKPath() throws -> String {

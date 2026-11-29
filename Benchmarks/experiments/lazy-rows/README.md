@@ -241,3 +241,17 @@ A jump to the end reads every id before it, and removing a row reads them all, s
 `probe/wrapper-ios.swift` draws 4,000 rows of 24 to 72 points in a `LazyVStack` in a 300 by 220 point `ScrollView` and, two seconds after launch, calls `scrollTo` on the last row with a `.top` anchor; three seconds later it prints the global frame of rows 3,990 to 3,999 and of their text, and how many row bodies the jump built. Its modes add the layers the bridge wraps around a row one at a time: 0 the plain row, 1 `_UnaryViewAdaptor` around a child view, 2 that plus a `@StateObject` lease, 3 that plus a size-recording `Layout`, 4 that plus `AnyView` content, 5 mode 4 without the adaptor, 6 the child view alone, 7 the adaptor around the plain row. `probe/run-probe.sh <mode>...` builds it with `swiftc -O` as a simulator app and runs each mode on the "iPhone 17" simulator through `Scripts/ios-common.sh`.
 
 On iOS 27.2, the compiled app itself lands in one of two places, 0.687 points apart, depending on the launch: row 3,995 at y 296.3133 with 10 row bodies built for the jump, or at y 297.0000 with 20. None of the layers changed which of the two a launch lands in. The compiled app is therefore not stable for this jump, and the bridge's wrappers do not explain the third of a point by which the engine's rows sat lower than the `swiftc` build's in `Scripts/test-ios.sh compare`. The engine's content height and offset after the jump were not measured against the `swiftc` build.
+
+## What a process remembers between lists
+
+`warm.swift` shows programs one after another in one process, each in a new 300-point-wide off-screen window that is closed before the next: `jumps` is `Conformance/Interactive/lazy-rows-scroll-to-the-last-row-with-varying-heights.swift` (4,000 rows of 24 to 72 points, `scrollTo` rows 2,500, 3,999 and 0 with a `.top` anchor), `writes` the same list with the `onAppear` writes of `lazy-rows-scroll-to-a-far-row-with-varying-heights.swift`, and `toggles` the toggle rows of `lazy-rows-toggle-state-after-15-scroll-steps.swift` scrolled 15 steps of 600 points. After each jump it prints the rows whose `body` ran and the scroll view's offset and content height.
+
+```sh
+swiftc -O -target arm64-apple-macosx26.0 warm.swift -o warm
+./warm jumps jumps jumps
+./warm writes jumps
+./warm toggles jumps
+```
+
+The jump to the last row realized rows 3,976 to 3,981 and then 3,994 to 3,999, offset 168,007 and content 168,227 points, when `jumps` was the first list of its row type in the process: alone, and after `toggles`. It realized 3,965 to 3,970 and then 3,995 to 3,999, offset 167,475 and content 167,695, every time a list of the same row type had been shown before, after `jumps` or `writes`. So compiled SwiftUI keeps a lazy stack's size estimate per row view type for the life of the process, and the engine, whose lazy rows all draw through the same bridge types, sees every earlier lazy program as the same row type.
+
