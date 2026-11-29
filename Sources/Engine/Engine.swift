@@ -241,7 +241,6 @@ private let sliceSteps = 1_000
 private let decodedEntriesPerSlice = 20_000
 private let sliceRestMilliseconds = 1
 private let closedTrap = RuntimeTrap(reason: "the session was closed", line: 0)
-public let minimumInPlaceRender = Duration.milliseconds(8)
 
 @MainActor
 private final class MainThreadIdle {
@@ -721,8 +720,7 @@ public final class ProgramSession {
     @MainActor
     public func renderUpdateInPlace() -> UpdateRender {
         if let blocked = beginRender() { return blocked }
-        let deadline = max(sliceStart + defaultSlice, ContinuousClock.now + minimumInPlaceRender)
-        return advanceRender(until: deadline)
+        return advanceRender(until: sliceStart + defaultSlice)
     }
 
     @MainActor

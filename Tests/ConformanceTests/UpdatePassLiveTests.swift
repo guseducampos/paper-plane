@@ -378,3 +378,60 @@ func checkAClickDuringARestingUpdateOfTwoGroupsKeepsTheirOrder() async throws {
     #expect(lines.lastIndex { $0.hasPrefix("appear ") }.map { $0 < tap } == true)
     #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
+
+private let rowsBesideAHeavyRenderProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var heavy = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Button("Heavy") { heavy = true }
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(0..<1000, id: \\.self) { number in
+                        Text(verbatim: "Row \\(number)")
+                            .frame(width: 140, height: 30)
+                    }
+                }
+            }
+            .frame(height: 200)
+            Text("total \\(total % 1)")
+        }
+        .frame(width: 150)
+    }
+
+    private var total: Int {
+        guard heavy else { return 0 }
+        var sum = 0
+        for index in 0..<3_000_000 {
+            sum = (sum + index) % 1_000_003
+        }
+        return sum
+    }
+}
+"""
+
+@MainActor
+func checkARowDeferredDuringARenderIsBuiltAfterIt() async throws {
+    guard let reference = try liveProgram(rowsBesideAHeavyRenderProgram) else { return }
+    #expect(await reference.waitUntilIdle())
+    #expect(reference.perform(.press(0)))
+    #expect(await reference.waitUntilIdle())
+    #expect(reference.perform(.scroll(to: 600)))
+    #expect(await reference.waitUntilIdle())
+    let expected = reference.image()
+    _ = await reference.finish()
+
+    guard let live = try liveProgram(rowsBesideAHeavyRenderProgram) else { return }
+    #expect(await live.waitUntilIdle())
+    #expect(live.perform(.press(0)))
+    #expect(await waitUntil(.seconds(10)) { live.session.isHandlingABatch })
+    #expect(live.session.isHandlingABatch, "the heavy render ended before the scroll")
+    #expect(live.perform(.scroll(to: 600)))
+    #expect(await live.waitUntilIdle())
+    #expect(expected != nil && live.image() == expected, "rows scrolled into view while the render rested stayed blank")
+    #expect(live.session.failure == nil)
+    _ = await live.finish()
+}

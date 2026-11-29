@@ -596,13 +596,20 @@ public final class ProgramModel: ObservableObject {
         await withTaskCancellationHandler {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                 taskContinuations[token] = continuation
-                enqueue(.startTask(action: action, token: token))
+                startTaskInThisJob(action: action, token: token)
             }
         } onCancel: {
             Task { @MainActor [weak self] in
                 self?.cancelTask(token)
             }
         }
+    }
+
+    private func startTaskInThisJob(action: Int, token: Int) {
+        pendingEvents.append(.startTask(action: action, token: token))
+        isIdle = false
+        guard !isDraining else { return }
+        drainStartingNow()
     }
 
     private func cancelTask(_ token: Int) {
@@ -900,14 +907,18 @@ public final class ProgramModel: ObservableObject {
             }
             await Task.yield()
         case .stopped:
-            pendingUpdate = nil
+            closePendingUpdate()
             settleWrites(through: lastSequenceInBatch, before: previous, announcing: true)
             finishAllTasks()
         }
+        retryRowsDeferredWhileHandling()
+        refreshFailure()
+    }
+
+    private func retryRowsDeferredWhileHandling() {
         if lazyRows?.takeDeferredDuringABatch() == true {
             lazyRetry.bumpNextTurn()
         }
-        refreshFailure()
     }
 
     private func takeBatch() -> [ProgramEvent] {
@@ -988,8 +999,10 @@ public final class ProgramModel: ObservableObject {
         if let update = pendingUpdate, update.serial == key.serial, update.attempt == key.attempt {
             renderInAPass()
         }
-        guard let served = servedUpdate, served.serial == key.serial, served.attempt == key.attempt else { return shown.node }
-        return serve(group: key.group)
+        if let served = servedUpdate, served.serial == key.serial, served.attempt == key.attempt {
+            return serve(group: key.group)
+        }
+        return key.serial < nextUpdateSerial ? displayedNode : shown.node
     }
 
     private func renderInAPass() {
@@ -1009,12 +1022,18 @@ public final class ProgramModel: ObservableObject {
         case .busy:
             refuseThePass()
         case .stopped:
-            pendingUpdate = nil
+            closePendingUpdate()
             finishAllTasks()
             wake()
         case .nothingPending:
-            pendingUpdate = nil
+            closePendingUpdate()
         }
+    }
+
+    private func closePendingUpdate() {
+        pendingUpdate = nil
+        isRenderDue = false
+        wasPassRefused = false
     }
 
     private func refuseThePass() {
@@ -1065,6 +1084,7 @@ public final class ProgramModel: ObservableObject {
         isRenderInFlight = true
         let result = await updates.render()
         isRenderInFlight = false
+        retryRowsDeferredWhileHandling()
         guard let update = pendingUpdate else { return }
         switch result {
         case .rendered(let rendered):

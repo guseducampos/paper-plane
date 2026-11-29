@@ -285,14 +285,16 @@ final class LazyRowDeliveries {
             sites[site] = delivered
             guard rows != delivered.rows else { continue }
             var changedRows: Set<Int> = []
+            var leasedRows: Set<Int> = []
             for attached in stores[site] ?? [] where attached.store?.deliveries === self {
                 changedRows.formUnion(attached.store?.receive(rows, owner: owner, announcing: !inAPass) ?? [])
+                leasedRows.formUnion(attached.store?.leasedIndices ?? [])
             }
             delivered.replace(rows, announcing: !inAPass)
             guard inAPass else { continue }
             siteRevision &+= 1
             if !changedRows.isEmpty {
-                rowRevisions = rowRevisions.advancing(site: site, rows: changedRows)
+                rowRevisions.advance(site: site, rows: changedRows, keeping: leasedRows)
             }
         }
         if sites.count != found.count {
@@ -381,6 +383,10 @@ final class LazyRowStore: ObservableObject {
         let changedRows = deliver(next, announcing: announcing)
         built = next
         return changedRows
+    }
+
+    var leasedIndices: Set<Int> {
+        Set(leases.compactMap { index, holders in holders.contains { $0.lease?.index == index } ? index : nil })
     }
 
     func register(_ lease: RowLease) {
@@ -536,15 +542,18 @@ struct LazyRowRevisions: Equatable {
         revisions = revisions.filter { sites.contains($0.key) }
     }
 
-    func advancing(site: Int, rows: Set<Int>) -> LazyRowRevisions {
-        var next = self
-        next.generation &+= 1
-        var siteRevisions = next.revisions[site] ?? [:]
+    var entryCount: Int {
+        revisions.values.reduce(0) { $0 + $1.count }
+    }
+
+    mutating func advance(site: Int, rows: Set<Int>, keeping leased: Set<Int>) {
+        generation &+= 1
+        var siteRevisions = revisions.removeValue(forKey: site) ?? [:]
+        siteRevisions = siteRevisions.filter { leased.contains($0.key) }
         for index in rows {
-            siteRevisions[index] = next.generation
+            siteRevisions[index] = generation
         }
-        next.revisions[site] = siteRevisions
-        return next
+        revisions[site] = siteRevisions
     }
 
     static func == (lhs: LazyRowRevisions, rhs: LazyRowRevisions) -> Bool {

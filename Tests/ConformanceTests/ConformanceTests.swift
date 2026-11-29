@@ -1860,6 +1860,16 @@ struct LiveWindowTests {
         try await checkATaskThatNeverAwaitsRendersWhenItsBatchEnds()
     }
 
+    @Test("The lazy row revision table holds entries only for leased rows during a long scroll with onAppear writes")
+    func rowRevisionsStayNearTheLiveLeases() async throws {
+        try await checkRowRevisionsStayNearTheLiveLeases()
+    }
+
+    @Test("A lazy row scrolled into view while a render rests is built once the render ends")
+    func aRowDeferredDuringARenderIsBuiltAfterIt() async throws {
+        try await checkARowDeferredDuringARenderIsBuiltAfterIt()
+    }
+
     @Test("A click during a resting update of an animated and a plain group shows the groups in order, once each")
     func aClickDuringARestingUpdateOfTwoGroupsKeepsTheirOrder() async throws {
         try await checkAClickDuringARestingUpdateOfTwoGroupsKeepsTheirOrder()
