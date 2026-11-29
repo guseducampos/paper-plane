@@ -171,14 +171,13 @@ private func lazyModel(_ source: String) throws -> (ProgramSession, ProgramModel
     guard case .rendered(let first) = session.outcome else { throw CancellationError() }
     let model = ProgramModel(
         node: first,
-        handle: { events in
-            if case .rendered(let view) = await session.handle(events) { return view }
-            return nil
-        },
-        publication: { session.takePublication() },
+        updates: session.updates,
+        liveTasks: { session.liveTaskCount },
         failure: { session.failure },
         lazyRows: session.lazyRowHandlers
     )
+    session.taskReady = { [weak model] event in model?.deliver(event) }
+    session.taskFinished = { [weak model] token in model?.finishTask(token) }
     return (session, model)
 }
 
@@ -494,7 +493,7 @@ func checkOnAppearWritingRowsKeepTheCompiledLeases(_ expected: CompiledLeaseCoun
         Issue.record("program was rejected")
         return
     }
-    let live = try #require(LiveProgram(compiled, showsNavigationBars: false, bridgeShape: shape, typedChainLedger: ledger, lazyRowLimits: .stepsOnly))
+    let live = try #require(LiveProgram(compiled, showsNavigationBars: false, bridgeShape: shape, typedChainLedger: ledger))
     #expect(await live.waitUntilIdle())
     for step in 1...17 {
         #expect(live.perform(.scroll(to: Double(step) * 600)))
@@ -565,6 +564,67 @@ func checkALazyRowRedrawsOnlyWhenItsContentChanges() async throws {
     #if DEBUG
     #expect(afterOutside == beforeOutside, "a press that changed no row re-ran \(afterOutside - beforeOutside) row slot bodies")
     #expect(afterMark > afterOutside && afterMark - afterOutside <= 2, "marking one row re-ran \(afterMark - afterOutside) row slot bodies")
+    #endif
+    #expect(session.failure == nil)
+    _ = session.close()
+}
+
+private let rowsMarkedByAnOnAppearProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var showsMarker = false
+    @State private var marked = -1
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Button("Mark") { showsMarker = true }
+            if showsMarker {
+                Text("marker").onAppear { marked = 2 }
+            }
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(0..<5000, id: \\.self) { number in
+                        Text(verbatim: number == marked ? "Row \\(number) marked" : "Row \\(number)")
+                            .frame(width: 140, height: 30)
+                    }
+                }
+            }
+        }
+        .frame(width: 150, height: 260)
+    }
+}
+"""
+
+private func holdsText(_ text: String, _ node: ViewNode?) -> Bool {
+    guard let node else { return false }
+    return node.arguments.contains { argument in
+        switch argument {
+        case .string(let value)?: value == text
+        case .view(let child)?: holdsText(text, child)
+        case .views(let children)?: children.contains { holdsText(text, $0) }
+        default: false
+        }
+    }
+}
+
+@MainActor
+func checkALazyRowChangedByAnOnAppearRedrawsOnlyItsSlot() async throws {
+    let (session, model) = try lazyModel(rowsMarkedByAnOnAppearProgram)
+    let live = LiveSnapshot(ProgramView(model: model))
+    let first = live.image()
+    let before = slotBodies(model)
+    try await press(model, at: 0)
+    let deadline = ContinuousClock.now + .seconds(10)
+    while !model.isSettled || !holdsText("Row 2 marked", model.node), ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(5))
+    }
+    let marked = live.image()
+    let after = slotBodies(model)
+    live.finish()
+    #expect(first != nil && marked != first)
+    #if DEBUG
+    #expect(after > before && after - before <= 2, "an onAppear that marked one row re-ran \(after - before) row slot bodies")
     #endif
     #expect(session.failure == nil)
     _ = session.close()

@@ -115,6 +115,7 @@ public final class LiveProgram {
 
     public func waitUntilIdle(limit: Duration = .seconds(30)) async -> Bool {
         let deadline = ContinuousClock.now + limit
+        try? await Task.sleep(for: .milliseconds(1))
         var settledChecks = model.isSettled ? 1 : 0
         while settledChecks < settledChecksNeeded, ContinuousClock.now < deadline {
             try? await Task.sleep(for: .milliseconds(5))

@@ -113,6 +113,30 @@ struct ContentView: View {
 }
 """
 
+private let heavyRenderProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var heavy = false
+
+    var body: some View {
+        VStack {
+            Button("Heavy") { heavy = true }
+            Text("total \\(total)")
+        }
+    }
+
+    private var total: Int {
+        guard heavy else { return 0 }
+        var sum = 0
+        for index in 0..<3_000_000 {
+            sum = (sum + index) % 1_000_003
+        }
+        return sum
+    }
+}
+"""
+
 extension OneAtATimeOnTheMainActor {
     @MainActor
     @Suite(.serialized, .timeLimit(.minutes(2)))
@@ -260,6 +284,51 @@ extension OneAtATimeOnTheMainActor {
             #expect(!strings(in: rendered.node).isEmpty)
             #expect(!session.hasPendingUpdate)
             #expect(await session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+        }
+
+        @Test func aRenderFinishedInPlaceDuringItsRestCompletesOnce() async throws {
+            let session = ProgramSession(try program(heavyRenderProgram))
+            let heavy = try #require(session.buttons.first)
+            #expect(await session.run([.action(heavy)]) == .changed(groups: [.plain]))
+            let batches = session.lazyRowLedger.completedBatches
+            let driven = Task { await session.renderUpdate() }
+            while !session.isHandlingABatch {
+                await Task.yield()
+            }
+            var inPlace = session.renderUpdateInPlace()
+            while case .paused = inPlace {
+                inPlace = session.renderUpdateInPlace()
+            }
+            guard case .rendered = inPlace else {
+                Issue.record("the render did not finish in place: \(inPlace)")
+                return
+            }
+            guard case .nothingPending = await driven.value else {
+                Issue.record("the driven render completed the update a second time")
+                return
+            }
+            #expect(session.lazyRowLedger.completedBatches == batches + 1)
+            #expect(!session.isHandlingABatch)
+            #expect(!session.hasPendingUpdate)
+            #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+        }
+
+        @Test func aBatchSentWhileARenderIsPausedIsRefusedAsBusy() async throws {
+            let session = ProgramSession(try program(heavyRenderProgram))
+            let heavy = try #require(session.buttons.first)
+            #expect(await session.run([.action(heavy)]) == .changed(groups: [.plain]))
+            guard case .paused = session.renderUpdateInPlace() else {
+                Issue.record("the heavy render finished in place")
+                return
+            }
+            let renders = session.rootViewRenders
+            #expect(await session.run([.action(heavy)]) == .busy)
+            #expect(session.rootViewRenders == renders)
+            guard case .rendered = await session.renderUpdate() else {
+                Issue.record("the paused render did not finish")
+                return
+            }
+            #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
         }
 
         @Test func closingDuringARenderNobodyFinishesLeavesNothing() async throws {

@@ -259,6 +259,7 @@ public enum BatchTransaction: Sendable, Equatable {
 public enum BatchRun: Sendable, Equatable {
     case unchanged
     case changed(groups: [BatchTransaction])
+    case busy
     case stopped
 }
 

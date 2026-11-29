@@ -3088,5 +3088,11 @@
         "scroll": 0.0
       }
     ]
+  },
+  {
+    "file": "plain-then-animated-on-appear-groups-across-a-rest.swift",
+    "steps": [
+      0
+    ]
   }
 ]

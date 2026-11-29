@@ -1806,6 +1806,11 @@ struct LiveWindowTests {
         try await checkALazyRowRedrawsOnlyWhenItsContentChanges()
     }
 
+    @Test("A lazy row that an onAppear changes, rendered in SwiftUI's pass, redraws only its own slot")
+    func aLazyRowChangedByAnOnAppearRedrawsOnlyItsSlot() async throws {
+        try await checkALazyRowChangedByAnOnAppearRedrawsOnlyItsSlot()
+    }
+
     @Test("A lazy site that leaves the tree is dropped from the deliveries")
     func aLazySiteThatLeavesTheTreeIsDropped() async throws {
         try await checkALazySiteThatLeavesTheTreeIsDropped()
@@ -1825,7 +1830,7 @@ struct LiveWindowTests {
         try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/lazy-rows-state-cache-boundary-after-ten-siblings.swift", steps: down(15) + [.scroll(to: 0), .press(0)] + down(25) + [.scroll(to: 0)]))
     }
 
-    @Test("The onAppear writes of one SwiftUI update render once, inside the pass SwiftUI runs next")
+    @Test("A press renders right after its batch, and the onAppear writes of the update it causes render once, inside the pass SwiftUI runs next")
     func onAppearWritesOfOneUpdateRenderOnceInsideTheNextPass() async throws {
         try await checkOnAppearWritesOfOneUpdateRenderOnceInsideTheNextPass()
     }
@@ -1833,6 +1838,31 @@ struct LiveWindowTests {
     @Test("A click that arrives while the onAppear writes of an update rest runs after them, and the update renders once")
     func aClickDuringARestingUpdateRunsAfterIt() async throws {
         try await checkAClickDuringARestingUpdateRunsAfterIt()
+    }
+
+    @Test("Two tasks whose batches rest and never let the model's queue empty still render their updates")
+    func unattendedBatchesThatNeverStopStillRender() async throws {
+        try await checkUnattendedBatchesThatNeverStopStillRender()
+    }
+
+    @Test("A timer whose ticks arrive faster than their batches finish still renders its updates")
+    func aTimerFasterThanItsBatchesStillRenders() async throws {
+        try await checkATimerFasterThanItsBatchesStillRenders()
+    }
+
+    @Test("Network answers that arrive while another task's batches rest still render")
+    func aNetworkAnswerDuringARestStillRenders() async throws {
+        try await checkANetworkAnswerDuringARestStillRenders()
+    }
+
+    @Test("A task that never awaits shows only the values before and after its batch, as a swiftc build whose main thread it holds")
+    func aTaskThatNeverAwaitsRendersWhenItsBatchEnds() async throws {
+        try await checkATaskThatNeverAwaitsRendersWhenItsBatchEnds()
+    }
+
+    @Test("A click during a resting update of an animated and a plain group shows the groups in order, once each")
+    func aClickDuringARestingUpdateOfTwoGroupsKeepsTheirOrder() async throws {
+        try await checkAClickDuringARestingUpdateOfTwoGroupsKeepsTheirOrder()
     }
 
     @Test(

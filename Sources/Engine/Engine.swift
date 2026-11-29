@@ -288,12 +288,14 @@ private struct OpenUpdate {
 }
 
 private struct RenderInProgress {
+    let serial: Int
     let groups: [BatchTransaction]
     let before: ViewNode?
     var group = 0
     var isCallInFlight = false
 
-    init(groups: [BatchTransaction], before: ViewNode?) {
+    init(serial: Int, groups: [BatchTransaction], before: ViewNode?) {
+        self.serial = serial
         self.groups = groups
         self.before = before
     }
@@ -329,6 +331,7 @@ public final class ProgramSession {
     private var intermediateSteps: [PublishStep] = []
     private var openUpdate: OpenUpdate?
     private var isDrivingARender = false
+    private var renderSerial = 0
     public private(set) var rootViewRenders = 0
     private var sliceStart = ContinuousClock.now
     private let idleAfterBatch = MainThreadIdle()
@@ -580,7 +583,7 @@ public final class ProgramSession {
     @MainActor
     public func run(_ events: [ProgramEvent], slice: Duration = defaultSlice) async -> BatchRun {
         guard case .rendered = outcome, !isClosed else { return .stopped }
-        guard !isHandling, openUpdate?.render == nil else { return .unchanged }
+        guard !isHandling, openUpdate?.render == nil else { return .busy }
         isHandling = true
         restartSliceAfterIdleTime()
         defer { finishHandling() }
@@ -725,13 +728,15 @@ public final class ProgramSession {
     @MainActor
     public func renderUpdate(slice: Duration = defaultSlice) async -> UpdateRender {
         if let blocked = beginRender() { return blocked }
+        guard let driven = openUpdate?.render?.serial else { return .nothingPending }
         isDrivingARender = true
         defer { isDrivingARender = false }
         while true {
             let step = advanceRender(until: sliceStart + slice)
             guard case .paused = step else { return step }
             await restIfDue(slice)
-            if let stopped = interruption, let render = openUpdate?.render {
+            guard let render = openUpdate?.render, render.serial == driven else { return .nothingPending }
+            if let stopped = interruption {
                 return failRender(render, stopped)
             }
         }
@@ -747,7 +752,8 @@ public final class ProgramSession {
         restartSliceAfterIdleTime()
         publishedTransaction = .plain
         intermediateSteps = []
-        update.render = RenderInProgress(groups: machine.finishWriteTracking(), before: renderedNode)
+        renderSerial += 1
+        update.render = RenderInProgress(serial: renderSerial, groups: machine.finishWriteTracking(), before: renderedNode)
         openUpdate = update
         return nil
     }

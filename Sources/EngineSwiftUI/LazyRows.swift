@@ -240,7 +240,7 @@ final class LazyRowDeliveries {
     private var displayed: ViewNode?
     let owner: Int?
     private(set) var siteRevision = 0
-    private(set) var rowRevision = 0
+    private(set) var rowRevisions = LazyRowRevisions()
 
     init(owner: Int?) {
         self.owner = owner
@@ -284,22 +284,21 @@ final class LazyRowDeliveries {
             let delivered = sites[site] ?? LazyRowSiteRows()
             sites[site] = delivered
             guard rows != delivered.rows else { continue }
-            var changesARealizedRow = false
+            var changedRows: Set<Int> = []
             for attached in stores[site] ?? [] where attached.store?.deliveries === self {
-                if attached.store?.receive(rows, owner: owner, announcing: !inAPass) == true {
-                    changesARealizedRow = true
-                }
+                changedRows.formUnion(attached.store?.receive(rows, owner: owner, announcing: !inAPass) ?? [])
             }
             delivered.replace(rows, announcing: !inAPass)
             guard inAPass else { continue }
             siteRevision &+= 1
-            if changesARealizedRow {
-                rowRevision &+= 1
+            if !changedRows.isEmpty {
+                rowRevisions = rowRevisions.advancing(site: site, rows: changedRows)
             }
         }
         if sites.count != found.count {
             sites = sites.filter { found[$0.key] != nil }
             stores = stores.filter { found[$0.key] != nil }
+            rowRevisions.keep(sites: sites.keys)
         }
     }
 
@@ -374,14 +373,14 @@ final class LazyRowStore: ObservableObject {
     }
 
     @discardableResult
-    func receive(_ rows: [ViewNode], owner: Int?, announcing: Bool = true) -> Bool {
-        guard rows != received else { return false }
+    func receive(_ rows: [ViewNode], owner: Int?, announcing: Bool = true) -> Set<Int> {
+        guard rows != received else { return [] }
         received = rows
         rowsOwner = owner
         let next = Dictionary(rows.map { ($0.int(rowIndexArgument) ?? -1, $0) }, uniquingKeysWith: { first, _ in first })
-        let changesARealizedRow = deliver(next, announcing: announcing)
+        let changedRows = deliver(next, announcing: announcing)
         built = next
-        return changesARealizedRow
+        return changedRows
     }
 
     func register(_ lease: RowLease) {
@@ -393,8 +392,8 @@ final class LazyRowStore: ObservableObject {
         leases[index] = holders
     }
 
-    private func deliver(_ next: [Int: ViewNode], announcing: Bool) -> Bool {
-        var changesARealizedRow = false
+    private func deliver(_ next: [Int: ViewNode], announcing: Bool) -> Set<Int> {
+        var changedRows: Set<Int> = []
         for (index, holders) in leases {
             let alive = holders.filter { $0.lease?.index == index }
             guard !alive.isEmpty else {
@@ -407,11 +406,11 @@ final class LazyRowStore: ObservableObject {
             guard let row = next[index] else { continue }
             for holder in alive where holder.lease?.belongs(to: rowsOwner) == true {
                 if holder.lease?.offer(row, announcing: announcing) == true {
-                    changesARealizedRow = true
+                    changedRows.insert(index)
                 }
             }
         }
-        return changesARealizedRow
+        return changedRows
     }
 
     private func rendersAlike(_ old: RenderContext?, _ new: RenderContext) -> Bool {
@@ -446,7 +445,7 @@ struct LazyRowSlot: View {
     let tokensVersion: Int
     let sizes: LazyRowSizes
     @StateObject private var lease: RowLease
-    @Environment(\.lazyRowRowRevision) private var rowRevision
+    @Environment private var rowRevision: Int
 
     init(site: Int, reference: LazyRowReference, store: LazyRowStore, tokensVersion: Int, sizes: LazyRowSizes) {
         self.site = site
@@ -455,6 +454,7 @@ struct LazyRowSlot: View {
         self.tokensVersion = tokensVersion
         self.sizes = sizes
         _lease = StateObject(wrappedValue: RowLease(site: site, reference: reference, handlers: store.tokens?.lazyRows))
+        _rowRevision = Environment(\EnvironmentValues.[lazyRowSite: site, index: reference.index])
     }
 
     var body: some View {
@@ -520,8 +520,36 @@ private struct LazyRowSiteRevisionKey: EnvironmentKey {
     static let defaultValue = 0
 }
 
-private struct LazyRowRowRevisionKey: EnvironmentKey {
-    static let defaultValue = 0
+private struct LazyRowRevisionsKey: EnvironmentKey {
+    static let defaultValue = LazyRowRevisions()
+}
+
+struct LazyRowRevisions: Equatable {
+    private var generation = 0
+    private var revisions: [Int: [Int: Int]] = [:]
+
+    func revision(site: Int, index: Int) -> Int {
+        revisions[site]?[index] ?? 0
+    }
+
+    mutating func keep(sites: Dictionary<Int, LazyRowSiteRows>.Keys) {
+        revisions = revisions.filter { sites.contains($0.key) }
+    }
+
+    func advancing(site: Int, rows: Set<Int>) -> LazyRowRevisions {
+        var next = self
+        next.generation &+= 1
+        var siteRevisions = next.revisions[site] ?? [:]
+        for index in rows {
+            siteRevisions[index] = next.generation
+        }
+        next.revisions[site] = siteRevisions
+        return next
+    }
+
+    static func == (lhs: LazyRowRevisions, rhs: LazyRowRevisions) -> Bool {
+        lhs.generation == rhs.generation
+    }
 }
 
 extension EnvironmentValues {
@@ -530,8 +558,12 @@ extension EnvironmentValues {
         set { self[LazyRowSiteRevisionKey.self] = newValue }
     }
 
-    var lazyRowRowRevision: Int {
-        get { self[LazyRowRowRevisionKey.self] }
-        set { self[LazyRowRowRevisionKey.self] = newValue }
+    var lazyRowRevisions: LazyRowRevisions {
+        get { self[LazyRowRevisionsKey.self] }
+        set { self[LazyRowRevisionsKey.self] = newValue }
+    }
+
+    subscript(lazyRowSite site: Int, index index: Int) -> Int {
+        lazyRowRevisions.revision(site: site, index: index)
     }
 }
