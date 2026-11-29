@@ -23,6 +23,7 @@ struct SpeculationCounts {
     let helpersInsideButtons: Int
     let escapingRowPositions: Int
     let lazyRowCandidates: Int
+    let forEachRowSites: Int
     let escapingClosures: Int
     let literalURLs: Int
     let genericSendableArguments: Int
@@ -176,6 +177,7 @@ extension Resolver {
             helpersInsideButtons: helpersInsideButtons.count,
             escapingRowPositions: escapingRowPositions.count,
             lazyRowCandidates: lazyRowCandidates.count,
+            forEachRowSites: forEachRowSites.count,
             escapingClosures: escapingClosures.count,
             literalURLs: literalURLs.count,
             genericSendableArguments: genericSendableArguments.count,
@@ -254,6 +256,7 @@ extension Resolver {
         helpersInsideButtons.trim(to: counts.helpersInsideButtons)
         escapingRowPositions.trim(to: counts.escapingRowPositions)
         lazyRowCandidates.trim(to: counts.lazyRowCandidates)
+        forEachRowSites.trim(to: counts.forEachRowSites)
         escapingClosures.trim(to: counts.escapingClosures)
         literalURLs.trim(to: counts.literalURLs)
         genericSendableArguments.trim(to: counts.genericSendableArguments)

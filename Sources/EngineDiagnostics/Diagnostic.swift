@@ -17,6 +17,7 @@ public enum DiagnosticCode: String, Sendable, CaseIterable {
     case unavailableOnPlatform
     case unhandledError
     case asyncContext
+    case internalError
 }
 
 public struct SourcePosition: Sendable, Hashable {

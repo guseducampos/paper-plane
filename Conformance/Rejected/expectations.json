@@ -11080,5 +11080,11 @@
     "code": "unsupportedSyntax",
     "line": 17,
     "swiftcAccepts": true
+  },
+  {
+    "file": "for-each-rows-read-a-var-changed-only-on-another-branch.swift",
+    "code": "unsupportedSyntax",
+    "line": 15,
+    "swiftcAccepts": true
   }
 ]

@@ -306,6 +306,34 @@ private func rowsProgram(_ forEach: String, container: String = "LazyVStack", ro
         _ = session.close()
     }
 
+    @Test func aForEachInsideAViewArgumentTheResolverProbesIsReportedOnce() throws {
+        let source = """
+        import SwiftUI
+
+        func bump(_ value: inout Int) -> Int {
+            value += 1
+            return value
+        }
+
+        struct ContentView: View {
+            var body: some View {
+                var offset = 0
+                return VStack {
+                    Text("x").overlay(VStack { ForEach(0..<2, id: \\.self) { n in Text("\\(n) \\(offset)") } })
+                    let added = bump(&offset)
+                    Text("\\(added)")
+                }
+            }
+        }
+        """
+        guard case .rejected(let diagnostics) = compileProgram(source: source) else {
+            Issue.record("the rows read a var changed after the ForEach and should be rejected")
+            return
+        }
+        #expect(diagnostics.count == 1, "\(diagnostics)")
+        #expect(diagnostics.first?.line == 12)
+    }
+
     @Test func aRangeBeyondTheRowCapStopsWithATypedTrap() throws {
         let session = onDemandSession(try compiled(rowsProgram("ForEach(0..<(maximumRows + 1), id: \\.self)", extra: "let maximumRows = \(maximumLazyRows)")))
         guard case .trapped(let trap) = session.outcome else {

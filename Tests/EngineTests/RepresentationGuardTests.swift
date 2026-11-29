@@ -196,3 +196,16 @@ func readingAViewTreeWhoseStringOrActionArgumentHoldsAnotherObjectStops(asAction
     }
     #expect(trap.reason == .unmatchedErrorText)
 }
+
+@Test func theCompilerRefusesAClosureCaptureWithNoValueAsAnInternalError() {
+    let elsewhere = FunctionDecl(name: "elsewhere", position: 0)
+    let stray = Variable(name: "stray", isMutable: false, type: .int, owner: elsewhere)
+    let closure = FunctionDecl(name: "closure", position: 0)
+    closure.captures = [stray]
+    let main = FunctionDecl(name: "main", position: 0)
+    let holder = Variable(name: "make", isMutable: false, type: closure.functionType, owner: main)
+    main.body = [.declare(holder, Expr(.closure(closure), type: closure.functionType, position: 0))]
+    let compilation = compile(ResolvedProgram(main: main, functions: [main, closure], typeBindings: [], rootView: nil, actionInvoker: nil, rootSetup: nil, buttonAPIs: []), map: SourceMap(source: ""))
+    #expect(compilation.program == nil)
+    #expect(compilation.diagnostics.map(\.code) == [.internalError])
+}
