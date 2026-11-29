@@ -30,11 +30,7 @@ public final class LiveProgram {
         settledChecksNeeded = compiled.usesTasks || compiled.usesGeometryReaders ? settledChecksForTasks : 1
         let model = ProgramModel(
             node: first,
-            handle: { events in
-                if case .rendered(let view) = await session.handle(events) { return view }
-                return nil
-            },
-            publication: { session.takePublication() },
+            updates: session.updates,
             liveTasks: { session.liveTaskCount },
             failure: { session.failure },
             loadImage: { await session.loadImage($0) },
@@ -323,6 +319,27 @@ public enum TimingFailure: Error, CustomStringConvertible {
     }
 }
 
+private struct UpdateRenderCount {
+    let renders: Int
+    let inAPass: Int
+    let outsideAPass: Int
+    let inSlices: Int
+
+    @MainActor
+    init(_ live: LiveProgram) {
+        renders = live.session.rootViewRenders
+        inAPass = live.model.updatesRenderedInAPass
+        outsideAPass = live.model.updatesRenderedOutsideAPass
+        inSlices = live.model.updatesFinishedInSlices
+    }
+
+    @MainActor
+    func line(since live: LiveProgram) -> String {
+        let now = UpdateRenderCount(live)
+        return "renders \(now.renders - renders) updates in a pass \(now.inAPass - inAPass) outside a pass \(now.outsideAPass - outsideAPass) finished in slices \(now.inSlices - inSlices)"
+    }
+}
+
 private func lazyRowLine(_ rows: LazyRowStatistics, leased: Int) -> String {
     "lazy rows requested \(rows.requests) built \(rows.builds) deferred \(rows.deferrals) leased \(leased) longest turn \(rows.longestTurnBuildTime / .milliseconds(1)) longest row steps \(rows.longestRowSteps)"
 }
@@ -344,6 +361,7 @@ public func timeSteps(
     var failure: TimingFailure?
     for step in steps {
         let before = live.model.node
+        let renders = UpdateRenderCount(live)
         guard let timing = await live.measure(step) else {
             failure = .stepFailed(step)
             break
@@ -354,6 +372,7 @@ public func timeSteps(
             break
         }
         report(timingLine(step: timing))
+        report(renders.line(since: live))
         if rows.requests > 0 {
             report(lazyRowLine(rows, leased: live.session.leasedLazyRowCount))
         }

@@ -241,6 +241,7 @@ private let sliceSteps = 1_000
 private let decodedEntriesPerSlice = 20_000
 private let sliceRestMilliseconds = 1
 private let closedTrap = RuntimeTrap(reason: "the session was closed", line: 0)
+public let minimumInPlaceRender = Duration.milliseconds(8)
 
 @MainActor
 private final class MainThreadIdle {
@@ -281,6 +282,34 @@ private final class MainThreadIdle {
     }
 }
 
+private struct OpenUpdate {
+    var hasChanges = false
+    var render: RenderInProgress?
+}
+
+private struct RenderInProgress {
+    let groups: [BatchTransaction]
+    let before: ViewNode?
+    var group = 0
+    var isCallInFlight = false
+
+    init(groups: [BatchTransaction], before: ViewNode?) {
+        self.groups = groups
+        self.before = before
+    }
+
+    var isFinalGroup: Bool {
+        group >= groups.count - 1
+    }
+
+    var next: RenderInProgress {
+        var next = self
+        next.group += 1
+        next.isCallInFlight = false
+        return next
+    }
+}
+
 enum RunEnd {
     case completed
     case suspended
@@ -298,6 +327,9 @@ public final class ProgramSession {
     private var batchEndWaiters: [CheckedContinuation<Void, Never>] = []
     private var publishedTransaction = BatchTransaction.plain
     private var intermediateSteps: [PublishStep] = []
+    private var openUpdate: OpenUpdate?
+    private var isDrivingARender = false
+    public private(set) var rootViewRenders = 0
     private var sliceStart = ContinuousClock.now
     private let idleAfterBatch = MainThreadIdle()
     private var hostClock: ProgramClock?
@@ -436,6 +468,7 @@ public final class ProgramSession {
         shapePaths.failure = trap
         guard !isHandling, case .rendered = outcome else { return }
         outcome = .trapped(trap)
+        closeUpdate()
         cancelAllRequests()
         let tokens = releaseTaskBookkeeping()
         if let finished = taskFinished, !tokens.isEmpty, Thread.isMainThread {
@@ -534,19 +567,51 @@ public final class ProgramSession {
     @MainActor
     public func handle(_ events: [ProgramEvent], slice: Duration = defaultSlice) async -> ViewOutcome {
         guard case .rendered = outcome, !isHandling, !isClosed else { return outcome }
+        if case .changed = await run(events, slice: slice) {
+            _ = await renderUpdate(slice: slice)
+        }
+        return outcome
+    }
+
+    public var hasPendingUpdate: Bool {
+        openUpdate != nil
+    }
+
+    @MainActor
+    public func run(_ events: [ProgramEvent], slice: Duration = defaultSlice) async -> BatchRun {
+        guard case .rendered = outcome, !isClosed else { return .stopped }
+        guard !isHandling, openUpdate?.render == nil else { return .unchanged }
         isHandling = true
         restartSliceAfterIdleTime()
         defer { finishHandling() }
-        var changed = false
-        var buildsWaitingLazyRows = false
         publishedTransaction = .plain
         intermediateSteps = []
         if !events.contains(where: \.isUnattended) {
             machine.releaseRemovedActions()
         }
-        machine.startIntermediateActionBatch()
-        machine.beginWriteTracking()
-        defer { machine.releaseWriteLog() }
+        if openUpdate == nil {
+            machine.startIntermediateActionBatch()
+            machine.beginWriteTracking()
+            openUpdate = OpenUpdate()
+        } else {
+            machine.resumeWriteTracking()
+        }
+        guard let changed = await runEvents(events, slice: slice) else { return .stopped }
+        machine.suspendWriteTracking()
+        if changed {
+            openUpdate?.hasChanges = true
+        }
+        guard openUpdate?.hasChanges == true else {
+            closeUpdate()
+            return .unchanged
+        }
+        return .changed(groups: machine.animationGroups)
+    }
+
+    @MainActor
+    private func runEvents(_ events: [ProgramEvent], slice: Duration) async -> Bool? {
+        var changed = false
+        var buildsWaitingLazyRows = false
         var previousEventCanAnimateAWrite = false
         for event in events {
             if !(event.isHostWrite && previousEventCanAnimateAWrite) {
@@ -557,20 +622,20 @@ public final class ProgramSession {
             case .action(let index), .unattendedAction(let index):
                 guard machine.beginAction(index, allowingSteps: eventSteps, afterRemoval: event != .action(index)) else {
                     if machine.isExpiredChangeCallback(index) {
-                        return stop(RuntimeTrap(reason: TrapReason.changeCallbackExpired.message, line: 0, cause: .changeCallbackExpired))
+                        return stopRun(RuntimeTrap(reason: TrapReason.changeCallbackExpired.message, line: 0, cause: .changeCallbackExpired))
                     }
                     continue
                 }
                 changed = true
                 if let trap = await runCode(slice) {
-                    return stop(trap)
+                    return stopRun(trap)
                 }
             case .actionGroup(let indexes):
                 guard indexes.allSatisfy(machine.hasAction) else { continue }
                 for index in indexes where machine.beginAction(index, allowingSteps: eventSteps) {
                     changed = true
                     if let trap = await runCode(slice) {
-                        return stop(trap)
+                        return stopRun(trap)
                     }
                 }
             case .write(let index, let value):
@@ -578,21 +643,21 @@ public final class ProgramSession {
                 case .ignored:
                     continue
                 case .exceededMemory:
-                    return stop(RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0, cause: .memoryLimitExceeded))
+                    return stopRun(RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0, cause: .memoryLimitExceeded))
                 case .trapped(let trap):
-                    return stop(runtimeTrap(trap))
+                    return stopRun(runtimeTrap(trap))
                 case .written:
                     changed = true
                 }
             case .startTask(let action, let token):
                 guard machine.liveTaskCount < maximumLiveTasks else {
                     taskFinished?(token)
-                    return stop(RuntimeTrap(reason: TrapReason.tooManyTasks.message, line: 0, cause: .tooManyTasks))
+                    return stopRun(RuntimeTrap(reason: TrapReason.tooManyTasks.message, line: 0, cause: .tooManyTasks))
                 }
                 guard let task = machine.makeTask(fromAction: action) else {
                     taskFinished?(token)
                     if machine.isExpiredChangeCallback(action) {
-                        return stop(RuntimeTrap(reason: TrapReason.changeCallbackExpired.message, line: 0, cause: .changeCallbackExpired))
+                        return stopRun(RuntimeTrap(reason: TrapReason.changeCallbackExpired.message, line: 0, cause: .changeCallbackExpired))
                     }
                     continue
                 }
@@ -600,14 +665,14 @@ public final class ProgramSession {
                 tokensByTask[task] = token
                 changed = true
                 if let trap = await runTask(task, slice: slice) {
-                    return stop(trap)
+                    return stopRun(trap)
                 }
             case .resumeTask(let task):
                 wakes[task] = nil
                 guard machine.hasTask(task), !machine.isTaskRunning(task) else { continue }
                 changed = true
                 if let trap = await runTask(task, slice: slice) {
-                    return stop(trap)
+                    return stopRun(trap)
                 }
             case .cancelTask(let token):
                 guard let task = tasksByToken[token] else { continue }
@@ -619,58 +684,177 @@ public final class ProgramSession {
                 case .skip:
                     continue
                 case .stop(let trap):
-                    return stop(trap)
+                    return stopRun(trap)
                 case .run(let action):
                     guard machine.beginAction(action, allowingSteps: eventSteps, afterRemoval: true) else { continue }
                     changed = true
                     if let trap = await runCode(slice) {
-                        return stop(trap)
+                        return stopRun(trap)
                     }
                 }
             }
             scheduleTaskChanges()
             await restIfDue(slice)
             if let stopped = interruption {
-                return stop(stopped)
+                return stopRun(stopped)
             }
         }
         scheduleTaskChanges()
         if let stopped = interruption {
-            return stop(stopped)
+            return stopRun(stopped)
         }
-        let groups = machine.finishWriteTracking()
         if !changed, buildsWaitingLazyRows, let trap = await buildLazyRowsWaitingForABatch(slice) {
-            return stop(trap)
+            return stopRun(trap)
         }
-        guard changed, let function = machine.rootViewFunction else { return outcome }
-        for group in groups.indices.dropLast() {
-            machine.applyState(afterGroup: group)
-            machine.allowSteps(eventSteps)
-            machine.beginCall(function: function)
-            if let trap = await runCode(slice) {
-                machine.applyFinalState()
-                return stop(trap)
+        return changed
+    }
+
+    @MainActor
+    private func stopRun(_ trap: RuntimeTrap) -> Bool? {
+        _ = stop(trap)
+        return nil
+    }
+
+    @MainActor
+    public func renderUpdateInPlace() -> UpdateRender {
+        if let blocked = beginRender() { return blocked }
+        let deadline = max(sliceStart + defaultSlice, ContinuousClock.now + minimumInPlaceRender)
+        return advanceRender(until: deadline)
+    }
+
+    @MainActor
+    public func renderUpdate(slice: Duration = defaultSlice) async -> UpdateRender {
+        if let blocked = beginRender() { return blocked }
+        isDrivingARender = true
+        defer { isDrivingARender = false }
+        while true {
+            let step = advanceRender(until: sliceStart + slice)
+            guard case .paused = step else { return step }
+            await restIfDue(slice)
+            if let stopped = interruption, let render = openUpdate?.render {
+                return failRender(render, stopped)
             }
+        }
+    }
+
+    @MainActor
+    private func beginRender() -> UpdateRender? {
+        guard case .rendered = outcome, !isClosed else { return .stopped }
+        guard var update = openUpdate else { return .nothingPending }
+        guard update.render == nil else { return nil }
+        guard !isHandling else { return .busy }
+        isHandling = true
+        restartSliceAfterIdleTime()
+        publishedTransaction = .plain
+        intermediateSteps = []
+        update.render = RenderInProgress(groups: machine.finishWriteTracking(), before: renderedNode)
+        openUpdate = update
+        return nil
+    }
+
+    @MainActor
+    private func advanceRender(until deadline: ContinuousClock.Instant) -> UpdateRender {
+        guard let function = machine.rootViewFunction else { return completeRender() }
+        while var render = openUpdate?.render {
+            if !render.isCallInFlight {
+                startRendering(render, function: function)
+                render.isCallInFlight = true
+                openUpdate?.render = render
+            }
+            switch machine.run(stepQuantum: min(stepQuantum, sliceSteps)) {
+            case .paused:
+                if let stopped = interruption {
+                    return failRender(render, stopped)
+                }
+                if ContinuousClock.now >= deadline {
+                    return .paused
+                }
+            case .completed:
+                if let finished = finishRenderedGroup(render) {
+                    return finished
+                }
+            case .suspended:
+                return failRender(render, RuntimeTrap(reason: TrapReason.suspendedOutsideATask.message, line: 0, cause: .suspendedOutsideATask))
+            case .trapped(let trap):
+                return failRender(render, runtimeTrap(trap))
+            }
+        }
+        return completeRender()
+    }
+
+    private func startRendering(_ render: RenderInProgress, function: Int) {
+        if render.isFinalGroup {
+            if render.groups.count > 1 {
+                machine.applyFinalState()
+            }
+            publishedTransaction = render.groups.last ?? .plain
+        } else {
+            machine.applyState(afterGroup: render.group)
+        }
+        machine.allowSteps(eventSteps)
+        machine.beginCall(function: function)
+        rootViewRenders += 1
+    }
+
+    @MainActor
+    private func finishRenderedGroup(_ render: RenderInProgress) -> UpdateRender? {
+        guard render.isFinalGroup else {
             guard let view = machine.takeIntermediateViewResult(), machine.viewTreeProblem == nil else {
                 machine.applyFinalState()
                 finishEvaluation(nil)
-                return outcome
+                return completeRender()
             }
-            intermediateSteps.append(PublishStep(node: view, transaction: groups[group]))
+            intermediateSteps.append(PublishStep(node: view, transaction: render.groups[render.group]))
+            openUpdate?.render = render.next
+            return nil
         }
-        if groups.count > 1 {
-            machine.applyFinalState()
-        }
-        publishedTransaction = groups.last ?? .plain
-        machine.allowSteps(eventSteps)
-        machine.beginCall(function: function)
-        let before = renderedNode
-        finishEvaluation(await runCode(slice))
-        if let trap = presentationChangeWithinTheAction(before: before) {
-            return stop(trap)
+        finishEvaluation(nil)
+        if let trap = presentationChangeWithinTheAction(before: render.before) {
+            _ = stop(trap)
         }
         scheduleTaskChanges()
-        return outcome
+        return completeRender()
+    }
+
+    @MainActor
+    private func failRender(_ render: RenderInProgress, _ trap: RuntimeTrap) -> UpdateRender {
+        if render.isFinalGroup {
+            finishEvaluation(trap)
+            scheduleTaskChanges()
+        } else {
+            machine.applyFinalState()
+            _ = stop(trap)
+        }
+        return completeRender()
+    }
+
+    @MainActor
+    private func completeRender() -> UpdateRender {
+        closeUpdate()
+        finishHandling()
+        guard case .rendered(let node) = outcome else { return .stopped }
+        return .rendered(RenderedUpdate(publication: Publication(steps: intermediateSteps, transaction: publishedTransaction), node: node))
+    }
+
+    private func closeUpdate() {
+        guard openUpdate != nil else { return }
+        machine.releaseWriteLog()
+        openUpdate = nil
+    }
+
+    private func settleOpenUpdate() {
+        guard openUpdate != nil, !isHandling, Thread.isMainThread else { return }
+        let relay = SessionRelay(self)
+        MainActor.assumeIsolated { _ = relay.session?.renderUpdateToEnd() }
+    }
+
+    @MainActor
+    private func renderUpdateToEnd() -> UpdateRender {
+        if let blocked = beginRender() { return blocked }
+        while true {
+            let step = advanceRender(until: .now + .seconds(3600))
+            guard case .paused = step else { return step }
+        }
     }
 
     private var renderedNode: ViewNode? {
@@ -687,6 +871,7 @@ public final class ProgramSession {
     @MainActor
     private func stop(_ trap: RuntimeTrap) -> ViewOutcome {
         outcome = .trapped(trap)
+        closeUpdate()
         cancelAllRequests()
         cancelWakes()
         return outcome
@@ -1055,6 +1240,7 @@ public final class ProgramSession {
             return
         }
         machine.beginCall(function: function)
+        rootViewRenders += 1
         finishEvaluation(trapOf(runToEnd()))
     }
 
@@ -1072,6 +1258,7 @@ public final class ProgramSession {
 
     @discardableResult
     public func perform(action index: Int) -> ViewOutcome {
+        settleOpenUpdate()
         guard case .rendered = outcome, !isHandling, !isClosed, machine.beginAction(index, allowingSteps: eventSteps) else { return outcome }
         intermediateSteps = []
         machine.startIntermediateActionBatch()
@@ -1094,6 +1281,7 @@ public final class ProgramSession {
             machine.applyState(afterGroup: group)
             machine.allowSteps(eventSteps)
             machine.beginCall(function: function)
+            rootViewRenders += 1
             if let trap = trapOf(runToEnd()) {
                 machine.applyFinalState()
                 outcome = .trapped(trap)
@@ -1120,6 +1308,7 @@ public final class ProgramSession {
 
     @discardableResult
     public func write(binding index: Int, _ value: ViewArgument) -> ViewOutcome {
+        settleOpenUpdate()
         guard case .rendered = outcome, !isHandling, !isClosed else { return outcome }
         intermediateSteps = []
         machine.startIntermediateActionBatch()
@@ -1154,11 +1343,22 @@ public final class ProgramSession {
         if let finished = taskFinished, !tokens.isEmpty, Thread.isMainThread {
             MainActor.assumeIsolated { tokens.forEach(finished) }
         }
+        if isHandling, openUpdate?.render != nil, !isDrivingARender, Thread.isMainThread {
+            let relay = SessionRelay(self)
+            MainActor.assumeIsolated { relay.session?.abandonPausedRender() }
+        }
         if !isHandling {
+            closeUpdate()
             machine.releaseAllValues()
         }
         let statistics = machine.heapStatistics
         return LeakReport(liveObjects: statistics.liveObjects, liveBytes: statistics.liveBytes)
+    }
+
+    @MainActor
+    private func abandonPausedRender() {
+        closeUpdate()
+        finishHandling()
     }
 
     public var isHandlingABatch: Bool {
@@ -1223,5 +1423,15 @@ private final class SessionRelay: @unchecked Sendable {
 
     init(_ session: ProgramSession) {
         self.session = session
+    }
+}
+
+extension ProgramSession {
+    @MainActor public var updates: ProgramUpdates {
+        ProgramUpdates(
+            run: { events in await self.run(events) },
+            renderInPlace: { self.renderUpdateInPlace() },
+            render: { await self.renderUpdate() }
+        )
     }
 }

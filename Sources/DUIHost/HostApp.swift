@@ -100,11 +100,7 @@ final class HostState: ObservableObject {
             }
             let model = ProgramModel(
                 node: first,
-                handle: { events in
-                    if case .rendered(let view) = await session.handle(events) { return view }
-                    return nil
-                },
-                publication: { session.takePublication() },
+                updates: session.updates,
                 liveTasks: { session.liveTaskCount },
                 failure: { session.failure },
                 loadImage: { await session.loadImage($0) },

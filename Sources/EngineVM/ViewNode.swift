@@ -256,6 +256,54 @@ public enum BatchTransaction: Sendable, Equatable {
     case animation(ViewNode?)
 }
 
+public enum BatchRun: Sendable, Equatable {
+    case unchanged
+    case changed(groups: [BatchTransaction])
+    case stopped
+}
+
+public struct RenderedUpdate: Sendable {
+    public let publication: Publication
+    public let node: ViewNode
+
+    public init(publication: Publication, node: ViewNode) {
+        self.publication = publication
+        self.node = node
+    }
+
+    public var transactions: [BatchTransaction] {
+        publication.steps.map(\.transaction) + [publication.transaction]
+    }
+
+    public var trees: [ViewNode] {
+        publication.steps.map(\.node) + [node]
+    }
+}
+
+public enum UpdateRender: Sendable {
+    case rendered(RenderedUpdate)
+    case paused
+    case busy
+    case nothingPending
+    case stopped
+}
+
+public struct ProgramUpdates {
+    public let run: @MainActor ([ProgramEvent]) async -> BatchRun
+    public let renderInPlace: @MainActor () -> UpdateRender
+    public let render: @MainActor () async -> UpdateRender
+
+    public init(
+        run: @escaping @MainActor ([ProgramEvent]) async -> BatchRun,
+        renderInPlace: @escaping @MainActor () -> UpdateRender,
+        render: @escaping @MainActor () async -> UpdateRender
+    ) {
+        self.run = run
+        self.renderInPlace = renderInPlace
+        self.render = render
+    }
+}
+
 public struct ProgramFailure: Sendable, Equatable {
     public let reason: TrapReason
     public let line: Int

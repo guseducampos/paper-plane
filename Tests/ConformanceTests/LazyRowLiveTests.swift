@@ -494,7 +494,7 @@ func checkOnAppearWritingRowsKeepTheCompiledLeases(_ expected: CompiledLeaseCoun
         Issue.record("program was rejected")
         return
     }
-    let live = try #require(LiveProgram(compiled, showsNavigationBars: false, bridgeShape: shape, typedChainLedger: ledger))
+    let live = try #require(LiveProgram(compiled, showsNavigationBars: false, bridgeShape: shape, typedChainLedger: ledger, lazyRowLimits: .stepsOnly))
     #expect(await live.waitUntilIdle())
     for step in 1...17 {
         #expect(live.perform(.scroll(to: Double(step) * 600)))

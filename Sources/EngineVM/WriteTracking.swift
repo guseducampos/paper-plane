@@ -56,6 +56,20 @@ extension Machine {
         rearmWriteNotes()
     }
 
+    public func suspendWriteTracking() {
+        writeTracking.isTracking = false
+        writeNotesAreArmed = false
+    }
+
+    public func resumeWriteTracking() {
+        writeTracking.isTracking = true
+        resetTransactionScope()
+    }
+
+    public var animationGroups: [BatchTransaction] {
+        writeTracking.groups.map { writeTracking.transactions[$0] }
+    }
+
     public func finishWriteTracking() -> [BatchTransaction] {
         writeTracking.isTracking = false
         writeNotesAreArmed = false

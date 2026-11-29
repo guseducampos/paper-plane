@@ -340,16 +340,15 @@ private extension Duration {
 @MainActor
 public final class ProgramModel: ObservableObject {
     private static var nextSerial = 1
-    @Published public private(set) var node: ViewNode?
+    public private(set) var node: ViewNode?
     private(set) var displayedNode: ViewNode?
     let lazyDeliveries: LazyRowDeliveries
     public var lazyRowSiteCount: Int { lazyDeliveries.siteCount }
-    @Published public private(set) var epoch = 0
+    public private(set) var epoch = 0
     @Published public private(set) var failure: ProgramFailure?
     public private(set) var openURLRequests: [URL] = []
     public private(set) var isIdle = true
-    private let handleEvents: @MainActor ([ProgramEvent]) async -> ViewNode?
-    private let takePublication: @MainActor () -> Publication
+    private let updateMode: UpdateMode
     public let serial: Int
     private var displays: [WeakDisplay] = []
     private let countLiveTasks: @MainActor () -> Int
@@ -387,6 +386,18 @@ public final class ProgramModel: ObservableObject {
     private var writeSequence = 0
     private var isDraining = false
     private var bridgeFailure: ProgramFailure?
+    private var pendingUpdate: PendingUpdate?
+    private var nextUpdateSerial = 0
+    private var servedUpdate: ServedUpdate?
+    private var unpublishedUpdate: (rendered: RenderedUpdate, update: PendingUpdate)?
+    private var isRunningABatch = false
+    private var isRenderContinuing = false
+    private var isRenderDue = false
+    private var wasPassRefused = false
+    private var isRenderFallbackArmed = false
+    public private(set) var updatesRenderedInAPass = 0
+    public private(set) var updatesRenderedOutsideAPass = 0
+    public private(set) var updatesFinishedInSlices = 0
     #if DEBUG
     public private(set) var slotRootTypeChanges: [String] = []
 
@@ -402,7 +413,7 @@ public final class ProgramModel: ObservableObject {
     #endif
     lazy var presentationGate = PresentationGate { [weak self] failure in self?.stop(with: failure) }
 
-    public init(
+    public convenience init(
         node: ViewNode?,
         handle: @escaping @MainActor ([ProgramEvent]) async -> ViewNode?,
         publication: @escaping @MainActor () -> Publication = { .plain },
@@ -412,14 +423,44 @@ public final class ProgramModel: ObservableObject {
         drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil,
         lazyRows: LazyRowHandlers? = nil
     ) {
+        self.init(
+            node: node, mode: .eachBatch(handle: handle, publication: publication), liveTasks: liveTasks, failure: failure,
+            loadImage: loadImage, drawShape: drawShape, lazyRows: lazyRows
+        )
+    }
+
+    public convenience init(
+        node: ViewNode?,
+        updates: ProgramUpdates,
+        liveTasks: @escaping @MainActor () -> Int = { 0 },
+        failure: @escaping @MainActor () -> ProgramFailure? = { nil },
+        loadImage: @escaping @MainActor (String) async -> LoadedImage? = { _ in nil },
+        drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil,
+        lazyRows: LazyRowHandlers? = nil
+    ) {
+        self.init(
+            node: node, mode: .oncePerPass(updates), liveTasks: liveTasks, failure: failure,
+            loadImage: loadImage, drawShape: drawShape, lazyRows: lazyRows
+        )
+    }
+
+    private init(
+        node: ViewNode?,
+        mode: UpdateMode,
+        liveTasks: @escaping @MainActor () -> Int,
+        failure: @escaping @MainActor () -> ProgramFailure?,
+        loadImage: @escaping @MainActor (String) async -> LoadedImage?,
+        drawShape: (@MainActor (Int, Int, CGRect) -> [Double])?,
+        lazyRows: LazyRowHandlers?
+    ) {
         self.lazyRows = lazyRows
-        lazyDeliveries = LazyRowDeliveries(owner: lazyRows?.owner)
-        displayedNode = node.map(lazyDeliveries.display)
+        let deliveries = LazyRowDeliveries(owner: lazyRows?.owner)
+        lazyDeliveries = deliveries
+        displayedNode = node.map { deliveries.display($0) }
         self.node = node
         self.loadImage = loadImage
         hostDrawShape = drawShape
-        handleEvents = handle
-        takePublication = publication
+        updateMode = mode
         serial = ProgramModel.nextSerial
         ProgramModel.nextSerial += 1
         countLiveTasks = liveTasks
@@ -430,6 +471,8 @@ public final class ProgramModel: ObservableObject {
     private func stop(with failure: ProgramFailure) {
         bridgeFailure = failure
         pendingEvents = []
+        pendingUpdate = nil
+        unpublishedUpdate = nil
         self.failure = readFailure() ?? failure
         finishAllTasks()
     }
@@ -543,7 +586,7 @@ public final class ProgramModel: ObservableObject {
     }
 
     public var isSettled: Bool {
-        isIdle && countLiveTasks() == 0 && !isGeometryFlushScheduled && !lazyRetry.isScheduled && !isLazyRenderPending && unattendedAfterThisUpdate.isEmpty
+        isIdle && pendingUpdate == nil && unpublishedUpdate == nil && !isRenderContinuing && countLiveTasks() == 0 && !isGeometryFlushScheduled && !lazyRetry.isScheduled && !isLazyRenderPending && unattendedAfterThisUpdate.isEmpty
     }
 
     public func runTask(_ action: Int) async {
@@ -682,6 +725,7 @@ public final class ProgramModel: ObservableObject {
 
     private func publish(_ updated: ViewNode) {
         guard let node else {
+            objectWillChange.send()
             displayedNode = lazyDeliveries.display(updated)
             node = updated
             showDisplayedNode()
@@ -689,6 +733,7 @@ public final class ProgramModel: ObservableObject {
         }
         let (shared, isUnchanged) = updated.sharingUnchangedParts(of: node)
         if !isUnchanged {
+            objectWillChange.send()
             displayedNode = lazyDeliveries.display(shared)
             self.node = shared
             showDisplayedNode()
@@ -696,14 +741,18 @@ public final class ProgramModel: ObservableObject {
     }
 
     private func publish(_ updated: ViewNode, in transaction: BatchTransaction) {
-        guard case .animation(let node) = transaction else {
+        inTransaction(transaction) {
             publish(updated)
+        }
+    }
+
+    private func inTransaction(_ transaction: BatchTransaction, _ body: () -> Void) {
+        guard case .animation(let node) = transaction else {
+            body()
             return
         }
         let animation = node.flatMap { valueArgument_Animation(.view($0), animationContext) }
-        withAnimation(animation) {
-            publish(updated)
-        }
+        withAnimation(animation, body)
     }
 
     private var animationContext: RenderContext {
@@ -713,6 +762,20 @@ public final class ProgramModel: ObservableObject {
     private func isStale(_ binding: Int, written: ViewArgument, before previous: ViewNode?) -> Bool {
         guard let bound = node?.boundValue(binding), bound != written else { return false }
         return previous?.boundValue(binding) == bound
+    }
+
+    private func settleWrites(through sequence: Int, before previous: ViewNode?, announcing: Bool) {
+        let settled = pendingWrites.filter { $0.value.sequence <= sequence }
+        pendingWrites = pendingWrites.filter { $0.value.sequence > sequence }
+        guard settled.contains(where: { isStale($0.key, written: $0.value.value, before: previous) }) else { return }
+        if announcing {
+            objectWillChange.send()
+        }
+        epoch += 1
+    }
+
+    private var treeBeforeAnUpdate: ViewNode? {
+        pendingWrites.isEmpty ? node : node.map { lazyRows?.splice($0) ?? $0 }
     }
 
     public func pendingValue(_ binding: Int) -> ViewArgument? {
@@ -732,6 +795,15 @@ public final class ProgramModel: ObservableObject {
     }
 
     private func drain() async {
+        switch updateMode {
+        case .eachBatch(let handle, let publication):
+            await drainRenderingEachBatch(handle, publication)
+        case .oncePerPass(let updates):
+            await drainRenderingOncePerPass(updates)
+        }
+    }
+
+    private func drainRenderingEachBatch(_ handle: @MainActor ([ProgramEvent]) async -> ViewNode?, _ takePublication: @MainActor () -> Publication) async {
         guard !isDraining else { return }
         isDraining = true
         defer { isDraining = false }
@@ -742,24 +814,18 @@ public final class ProgramModel: ObservableObject {
             let batch = pendingEvents
             let lastSequenceInBatch = writeSequence
             pendingEvents = []
-            let previous = pendingWrites.isEmpty ? node : node.map { lazyRows?.splice($0) ?? $0 }
-            let updated = await handleEvents(batch)
+            let previous = treeBeforeAnUpdate
+            let updated = await handle(batch)
             let publication = takePublication()
-            let steps = publication.steps
-            let transaction = publication.transaction
-            let settled = pendingWrites.filter { $0.value.sequence <= lastSequenceInBatch }
-            pendingWrites = pendingWrites.filter { $0.value.sequence > lastSequenceInBatch }
             if let updated {
-                for step in steps {
+                for step in publication.steps {
                     publish(step.node, in: step.transaction)
                 }
-                publish(updated, in: transaction)
+                publish(updated, in: publication.transaction)
             } else {
                 finishAllTasks()
             }
-            if settled.contains(where: { isStale($0.key, written: $0.value.value, before: previous) }) {
-                epoch += 1
-            }
+            settleWrites(through: lastSequenceInBatch, before: previous, announcing: true)
             if lazyRows?.takeDeferredDuringABatch() == true {
                 lazyRetry.bumpNextTurn()
             }
@@ -767,6 +833,290 @@ public final class ProgramModel: ObservableObject {
         }
         isIdle = true
     }
+
+    private func drainRenderingOncePerPass(_ updates: ProgramUpdates) async {
+        guard !isDraining else { return }
+        isDraining = true
+        defer { isDraining = false }
+        while true {
+            if let unpublished = unpublishedUpdate {
+                unpublishedUpdate = nil
+                publishRendered(unpublished.rendered, of: unpublished.update)
+                continue
+            }
+            if pendingUpdate != nil, rendersBeforeTheNextBatch {
+                await renderOutsideAPass(updates)
+                continue
+            }
+            guard !pendingEvents.isEmpty || !unattendedAfterThisUpdate.isEmpty else { break }
+            if pendingEvents.isEmpty {
+                releaseUnattendedAfterThisUpdate()
+            }
+            await runBatch(updates)
+        }
+        refreshFailure()
+        if pendingUpdate != nil {
+            requestPassesAgainIfRefused()
+            armRenderFallback()
+        }
+        isIdle = true
+    }
+
+    private var rendersBeforeTheNextBatch: Bool {
+        if isRenderContinuing || isRenderDue || !hasLiveDisplay || pendingUpdate?.isMisannounced == true {
+            return true
+        }
+        return pendingEvents.first?.isUnattended == false
+    }
+
+    private var hasLiveDisplay: Bool {
+        displays.contains { $0.display?.show != nil }
+    }
+
+    private func runBatch(_ updates: ProgramUpdates) async {
+        let batch = takeBatch()
+        let lastSequenceInBatch = writeSequence
+        let previous = pendingUpdate?.previous ?? treeBeforeAnUpdate
+        isRunningABatch = true
+        let result = await updates.run(batch)
+        isRunningABatch = false
+        switch result {
+        case .changed(let groups):
+            noteChangedBatch(groups, through: lastSequenceInBatch, before: previous)
+        case .unchanged:
+            if pendingUpdate == nil {
+                settleWrites(through: lastSequenceInBatch, before: previous, announcing: true)
+            } else {
+                pendingUpdate?.lastSequence = lastSequenceInBatch
+            }
+        case .stopped:
+            pendingUpdate = nil
+            settleWrites(through: lastSequenceInBatch, before: previous, announcing: true)
+            finishAllTasks()
+        }
+        if lazyRows?.takeDeferredDuringABatch() == true {
+            lazyRetry.bumpNextTurn()
+        }
+        refreshFailure()
+    }
+
+    private func takeBatch() -> [ProgramEvent] {
+        guard pendingUpdate != nil, let userEvent = pendingEvents.firstIndex(where: { !$0.isUnattended }), userEvent > 0 else {
+            defer { pendingEvents = [] }
+            return pendingEvents
+        }
+        let unattended = Array(pendingEvents[..<userEvent])
+        pendingEvents.removeFirst(userEvent)
+        return unattended
+    }
+
+    private func noteChangedBatch(_ groups: [BatchTransaction], through sequence: Int, before previous: ViewNode?) {
+        if pendingUpdate == nil {
+            nextUpdateSerial += 1
+            pendingUpdate = PendingUpdate(serial: nextUpdateSerial, previous: previous)
+        }
+        guard var update = pendingUpdate else { return }
+        update.lastSequence = sequence
+        let first = update.announced.count
+        var fresh: [BatchTransaction] = []
+        if !update.isMisannounced, groups.starts(with: update.announced) {
+            fresh = Array(groups.dropFirst(first))
+        } else {
+            update.isMisannounced = true
+        }
+        update.announced += fresh
+        pendingUpdate = update
+        guard hasLiveDisplay else { return }
+        requestPasses(for: update, from: first)
+        armRenderFallback()
+    }
+
+    private func requestPasses(for update: PendingUpdate, from first: Int) {
+        for (group, transaction) in update.announced.enumerated().dropFirst(first) {
+            requestPass(UpdateKey(serial: update.serial, group: group, attempt: update.attempt), in: transaction)
+        }
+    }
+
+    private func requestPassesAgainIfRefused() {
+        guard wasPassRefused, var update = pendingUpdate, hasLiveDisplay else { return }
+        wasPassRefused = false
+        update.attempt += 1
+        pendingUpdate = update
+        requestPasses(for: update, from: 0)
+    }
+
+    private func requestPass(_ key: UpdateKey, in transaction: BatchTransaction) {
+        let tree = DisplayedTree(owner: serial, node: displayedNode, update: key)
+        inTransaction(transaction) {
+            for entry in displays {
+                entry.display?.show?(tree)
+            }
+        }
+    }
+
+    private func armRenderFallback() {
+        guard !isRenderFallbackArmed else { return }
+        isRenderFallbackArmed = true
+        let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, false, CFIndex.max) { [weak self] _, _ in
+            MainActor.assumeIsolated {
+                self?.renderFallbackObserved()
+            }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+        CFRunLoopWakeUp(CFRunLoopGetMain())
+    }
+
+    private func renderFallbackObserved() {
+        isRenderFallbackArmed = false
+        guard pendingUpdate != nil, !isDraining else { return }
+        isRenderDue = true
+        wake()
+    }
+
+    private func wake() {
+        isIdle = false
+        guard !isDraining else { return }
+        Task { await self.drain() }
+    }
+
+    func node(for key: UpdateKey) -> ViewNode? {
+        if pendingUpdate?.serial == key.serial {
+            renderInAPass()
+        }
+        guard servedUpdate?.serial == key.serial else { return displayedNode }
+        return serve(group: key.group)
+    }
+
+    private func renderInAPass() {
+        guard case .oncePerPass(let updates) = updateMode, bridgeFailure == nil else { return }
+        guard !isRunningABatch, !isRenderContinuing, pendingUpdate?.isMisannounced == false else {
+            refuseThePass()
+            return
+        }
+        switch updates.renderInPlace() {
+        case .rendered(let rendered):
+            acceptRenderedInAPass(rendered)
+        case .paused:
+            updatesFinishedInSlices += 1
+            isRenderContinuing = true
+            wake()
+        case .busy:
+            refuseThePass()
+        case .stopped:
+            pendingUpdate = nil
+            finishAllTasks()
+            wake()
+        case .nothingPending:
+            pendingUpdate = nil
+        }
+    }
+
+    private func refuseThePass() {
+        wasPassRefused = true
+        wake()
+    }
+
+    private func acceptRenderedInAPass(_ rendered: RenderedUpdate) {
+        guard let update = pendingUpdate else { return }
+        pendingUpdate = nil
+        wasPassRefused = false
+        updatesRenderedInAPass += 1
+        guard rendered.transactions == update.announced else {
+            unpublishedUpdate = (rendered, update)
+            wake()
+            return
+        }
+        var trees: [ViewNode] = []
+        var base = node
+        for tree in rendered.trees {
+            let shared = base.map { tree.sharingUnchangedParts(of: $0).node } ?? tree
+            trees.append(shared)
+            base = shared
+        }
+        node = base
+        servedUpdate = ServedUpdate(serial: update.serial, trees: trees)
+        settleWrites(through: update.lastSequence, before: update.previous, announcing: false)
+    }
+
+    private func serve(group: Int) -> ViewNode? {
+        guard var served = servedUpdate, !served.trees.isEmpty else { return displayedNode }
+        let index = min(max(group, 0), served.trees.count - 1)
+        if let shown = served.shown[index] {
+            return shown
+        }
+        let shown = lazyDeliveries.display(served.trees[index], inAPass: true)
+        served.shown[index] = shown
+        servedUpdate = served
+        displayedNode = shown
+        return shown
+    }
+
+    private func renderOutsideAPass(_ updates: ProgramUpdates) async {
+        isRenderDue = false
+        wasPassRefused = false
+        let result = await updates.render()
+        isRenderContinuing = false
+        guard let update = pendingUpdate else { return }
+        switch result {
+        case .rendered(let rendered):
+            pendingUpdate = nil
+            updatesRenderedOutsideAPass += 1
+            publishRendered(rendered, of: update)
+        case .stopped, .nothingPending:
+            pendingUpdate = nil
+            settleWrites(through: update.lastSequence, before: update.previous, announcing: true)
+            finishAllTasks()
+        case .busy, .paused:
+            await Task.yield()
+        }
+        refreshFailure()
+    }
+
+    private func publishRendered(_ rendered: RenderedUpdate, of update: PendingUpdate) {
+        servedUpdate = nil
+        for step in rendered.publication.steps {
+            publish(step.node, in: step.transaction)
+        }
+        publish(rendered.node, in: rendered.publication.transaction)
+        settleWrites(through: update.lastSequence, before: update.previous, announcing: true)
+    }
+}
+
+private enum UpdateMode {
+    case eachBatch(handle: @MainActor ([ProgramEvent]) async -> ViewNode?, publication: @MainActor () -> Publication)
+    case oncePerPass(ProgramUpdates)
+}
+
+private struct PendingUpdate {
+    let serial: Int
+    let previous: ViewNode?
+    var announced: [BatchTransaction] = []
+    var attempt = 0
+    var lastSequence = 0
+    var isMisannounced = false
+
+    init(serial: Int, previous: ViewNode?) {
+        self.serial = serial
+        self.previous = previous
+    }
+}
+
+private struct ServedUpdate {
+    let serial: Int
+    let trees: [ViewNode]
+    var shown: [ViewNode?]
+
+    init(serial: Int, trees: [ViewNode]) {
+        self.serial = serial
+        self.trees = trees
+        shown = Array(repeating: nil, count: trees.count)
+    }
+}
+
+struct UpdateKey: Equatable {
+    let serial: Int
+    let group: Int
+    let attempt: Int
 }
 
 public enum FailureNotice {
@@ -778,6 +1128,7 @@ public enum FailureNotice {
 struct DisplayedTree {
     let owner: Int
     let node: ViewNode?
+    var update: UpdateKey?
 }
 
 @MainActor
@@ -833,7 +1184,9 @@ public struct ProgramView: View {
     }
 
     private var shownNode: ViewNode? {
-        displayed.owner == model.serial ? displayed.node : model.displayedNode
+        guard displayed.owner == model.serial else { return model.displayedNode }
+        guard let update = displayed.update else { return displayed.node }
+        return model.node(for: update)
     }
 
     @ViewBuilder
@@ -871,6 +1224,8 @@ public struct ProgramView: View {
                 lazyRowUnavailable: { model.lazyRowUnavailable() },
                 lazyRowNeedsABatch: { model.lazyRowNeedsABatch() }
             )
+            .environment(\.lazyRowSiteRevision, model.lazyDeliveries.siteRevision)
+            .environment(\.lazyRowRowRevision, model.lazyDeliveries.rowRevision)
         }
     }
 

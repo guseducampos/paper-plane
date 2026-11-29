@@ -3024,5 +3024,69 @@
     "steps": [
       0
     ]
+  },
+  {
+    "file": "on-appear-writes-of-one-update-report-the-value-before-it.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "animated-writes-from-several-on-appear-actions.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "on-appear-writes-to-an-observable-of-one-update.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "on-change-writes-after-on-appear-writes-of-one-update.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "animated-writes-in-a-block-of-on-appear-actions.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "on-appear-and-task-writes-of-one-update.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "on-appear-writes-in-the-first-frame.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "button-shows-ten-rows-whose-on-appear-writes.swift",
+    "steps": [
+      0,
+      1,
+      0
+    ]
+  },
+  {
+    "file": "lazy-rows-on-appear-and-on-disappear-counts-while-scrolling.swift",
+    "steps": [
+      {
+        "scroll": 300.0
+      },
+      {
+        "scroll": 600.0
+      },
+      {
+        "scroll": 0.0
+      }
+    ]
   }
 ]

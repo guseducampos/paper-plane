@@ -138,11 +138,14 @@ func stepsJSON(_ steps: [InteractionStep]) -> String {
     }.joined(separator: ", ") + "]"
 }
 
+private let engineStatisticsLines: Set<Substring> = ["renders", "lazy"]
+
 func parseTimings(_ output: String, stepCount: Int) -> UIMeasurement? {
     var firstFrame: Duration?
     var measurement = UIMeasurement(firstFrame: .zero, steps: [], longestStall: .zero)
     for line in output.split(separator: "\n") {
         let fields = line.split(separator: " ")
+        guard !engineStatisticsLines.contains(fields.first ?? "") else { continue }
         let values = fields.dropFirst().compactMap { Double($0) }.filter { $0.isFinite && $0 >= 0 && $0 < 1e9 }
         guard values.count == fields.count - 1 else { return nil }
         let durations = values.map { Duration.microseconds(Int64($0 * 1000)) }

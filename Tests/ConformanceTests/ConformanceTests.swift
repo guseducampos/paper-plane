@@ -1817,14 +1817,6 @@ struct LiveWindowTests {
     }
 
     @Test(
-        "onChange after several onAppear writes in one update reports the value before the update as its old value, as in a swiftc build",
-        .disabled("the engine runs each onAppear as its own batch and render, so onChange reports 16->17 where a swiftc build reports 0->17; see Docs/Pending.md")
-    )
-    func onChangeAfterSeveralOnAppearWritesReportsTheOldValue() async throws {
-        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/on-appear-writes-report-the-old-value-of-the-last-render.swift", steps: [.press(0)]))
-    }
-
-    @Test(
         "Rows of a lazy stack with ten views before its lazy ForEach keep their state as long as in a swiftc build",
         .disabled("more than ten children draw through ChildViews, an index ForEach around the lazy rows; after the first descent both builds keep 288 rows, but after scrolling back and down again the swiftc build still keeps rows 39 to 46 where the engine shows them fresh; see Docs/Pending.md")
     )
@@ -1833,17 +1825,19 @@ struct LiveWindowTests {
         try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/lazy-rows-state-cache-boundary-after-ten-siblings.swift", steps: down(15) + [.scroll(to: 0), .press(0)] + down(25) + [.scroll(to: 0)]))
     }
 
-    @Test(
-        "Animated and plain writes from several onAppear actions of one update group by transaction across the actions, as in a swiftc build",
-        .disabled("each onAppear is its own batch, so the groups do not span actions and onChange reports 5->6 twice where a swiftc build reports 0->1 and 1->2; see Docs/Pending.md")
-    )
-    func animatedWritesFromSeveralOnAppearActionsGroupAcrossActions() async throws {
-        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/animated-writes-from-several-on-appear-actions.swift", steps: [.press(0)]))
+    @Test("The onAppear writes of one SwiftUI update render once, inside the pass SwiftUI runs next")
+    func onAppearWritesOfOneUpdateRenderOnceInsideTheNextPass() async throws {
+        try await checkOnAppearWritesOfOneUpdateRenderOnceInsideTheNextPass()
+    }
+
+    @Test("A click that arrives while the onAppear writes of an update rest runs after them, and the update renders once")
+    func aClickDuringARestingUpdateRunsAfterIt() async throws {
+        try await checkAClickDuringARestingUpdateRunsAfterIt()
     }
 
     @Test(
         "A chain of onAppear writes runs in one frame, so onChange fires only twice, as in a swiftc build",
-        .disabled("batches rest after about 8 ms of work, so the chain spans frames and SwiftUI's two-per-frame onChange limit starts again; see Docs/Pending.md")
+        .disabled("accepted difference by the owner's decision of 2026-11-29: a chain longer than one slice rests to keep the main thread free, so it spans frames and SwiftUI's two-per-frame onChange limit starts again; see AGENTS.md, State and rendering")
     )
     func anOnAppearChainRunsInOneFrame() async throws {
         try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/on-appear-chain-spans-frames.swift", steps: [.press(0)]))
