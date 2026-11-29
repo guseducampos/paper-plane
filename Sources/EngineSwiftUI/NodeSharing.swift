@@ -19,6 +19,7 @@ enum RowKey: Hashable {
 extension ViewNode {
     public func sharingUnchangedParts(of old: ViewNode) -> (node: ViewNode, isUnchanged: Bool) {
         guard api == old.api, arguments.count == old.arguments.count else { return (self, false) }
+        if sharesArguments(with: old) { return (old, true) }
         var merged = arguments
         var isUnchanged = true
         for index in arguments.indices {
@@ -39,7 +40,14 @@ extension ViewNode {
             let (shared, same) = keyedRows ? sharingRows(nodes, with: previous) : sharing(nodes, with: previous)
             return (same ? old : .views(shared), same)
         default:
-            return (new, new == old)
+            let same = new == old
+            return (same ? old : new, same)
+        }
+    }
+
+    private func sharesArguments(with old: ViewNode) -> Bool {
+        arguments.withUnsafeBufferPointer { mine in
+            old.arguments.withUnsafeBufferPointer { theirs in mine.baseAddress == theirs.baseAddress }
         }
     }
 

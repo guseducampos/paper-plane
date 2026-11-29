@@ -59,6 +59,7 @@ struct RenderContext: Equatable {
     var loadedImageID = 0
     var lazyRows: LazyRowHandlers?
     var lazyRetry: LazyRowRetry?
+    var lazyDeliveries: LazyRowDeliveries?
     var lazyRowUnavailable: @MainActor () -> Void = {}
     var lazyRowNeedsABatch: @MainActor () -> Void = {}
 
@@ -276,6 +277,7 @@ public struct InterpretedView: View {
         recordsLayoutStops: Bool = false,
         lazyRows: LazyRowHandlers? = nil,
         lazyRetry: LazyRowRetry? = nil,
+        lazyDeliveries: LazyRowDeliveries? = nil,
         lazyRowUnavailable: (@MainActor () -> Void)? = nil,
         lazyRowNeedsABatch: (@MainActor () -> Void)? = nil
     ) {
@@ -312,6 +314,7 @@ public struct InterpretedView: View {
         context.recordsLayoutStops = recordsLayoutStops
         context.lazyRows = lazyRows
         context.lazyRetry = lazyRetry
+        context.lazyDeliveries = lazyDeliveries
         if let lazyRowUnavailable {
             context.lazyRowUnavailable = lazyRowUnavailable
         }
@@ -338,6 +341,8 @@ private extension Duration {
 public final class ProgramModel: ObservableObject {
     private static var nextSerial = 1
     @Published public private(set) var node: ViewNode?
+    private(set) var displayedNode: ViewNode?
+    let lazyDeliveries = LazyRowDeliveries()
     @Published public private(set) var epoch = 0
     @Published public private(set) var failure: ProgramFailure?
     public private(set) var openURLRequests: [URL] = []
@@ -407,6 +412,7 @@ public final class ProgramModel: ObservableObject {
         lazyRows: LazyRowHandlers? = nil
     ) {
         self.lazyRows = lazyRows
+        displayedNode = node.map(lazyDeliveries.display)
         self.node = node
         self.loadImage = loadImage
         hostDrawShape = drawShape
@@ -665,8 +671,8 @@ public final class ProgramModel: ObservableObject {
         displays.append(WeakDisplay(display: display))
     }
 
-    private func show(_ node: ViewNode) {
-        let tree = DisplayedTree(owner: serial, node: node)
+    private func showDisplayedNode() {
+        let tree = DisplayedTree(owner: serial, node: displayedNode)
         for entry in displays {
             entry.display?.show?(tree)
         }
@@ -674,14 +680,16 @@ public final class ProgramModel: ObservableObject {
 
     private func publish(_ updated: ViewNode) {
         guard let node else {
+            displayedNode = lazyDeliveries.display(updated)
             node = updated
-            show(updated)
+            showDisplayedNode()
             return
         }
         let (shared, isUnchanged) = updated.sharingUnchangedParts(of: node)
         if !isUnchanged {
+            displayedNode = lazyDeliveries.display(shared)
             self.node = shared
-            show(shared)
+            showDisplayedNode()
         }
     }
 
@@ -805,7 +813,7 @@ public struct ProgramView: View {
         self.chrome = chrome
         model.hostOpenURL = openURL
         self.model = model
-        _displayed = State(initialValue: DisplayedTree(owner: model.serial, node: model.node))
+        _displayed = State(initialValue: DisplayedTree(owner: model.serial, node: model.displayedNode))
         self.tokens = tokens
         self.decorateControl = decorateControl
         self.showsNavigationBars = showsNavigationBars
@@ -823,7 +831,7 @@ public struct ProgramView: View {
     }
 
     private var shownNode: ViewNode? {
-        displayed.owner == model.serial ? displayed.node : model.node
+        displayed.owner == model.serial ? displayed.node : model.displayedNode
     }
 
     @ViewBuilder
@@ -857,6 +865,7 @@ public struct ProgramView: View {
                 stopForLayout: { model.stopForLayout($0) },
                 lazyRows: model.lazyRows,
                 lazyRetry: model.lazyRetry,
+                lazyDeliveries: model.lazyDeliveries,
                 lazyRowUnavailable: { model.lazyRowUnavailable() },
                 lazyRowNeedsABatch: { model.lazyRowNeedsABatch() }
             )

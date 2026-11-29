@@ -395,6 +395,39 @@ struct CacheRows: View {
             ScrollView {
                 if option("anystack") {
                     AnyView(cacheStack)
+                } else if option("directinner") {
+                    LazyVStack(spacing: 0) {
+                        StableRows(changing: returns.fresh, returns: returns)
+                    }
+                } else if option("directswitch") {
+                    LazyVStack(spacing: 0) {
+                        CountSwitch(changing: returns.fresh, returns: returns)
+                    }
+                } else if option("directswitchreads") {
+                    LazyVStack(spacing: 0) {
+                        CountSwitch(changing: -1, returns: returns)
+                    }
+                } else if option("directswitcheq") {
+                    LazyVStack(spacing: 0) {
+                        CountSwitch(changing: returns.fresh, returns: returns, equatable: true)
+                    }
+                } else if option("indexedeq") {
+                    LazyVStack(spacing: 0) {
+                        IndexedEquatable(changing: [returns.fresh], returns: returns)
+                    }
+                } else if option("tensiblings") {
+                    LazyVStack(spacing: 0) {
+                        ForEach(0..<10, id: \.self) { index in
+                            Color.clear.frame(height: CGFloat(index % 2))
+                        }
+                        ForEach(0..<5000, id: \.self) { number in
+                            CacheRow(number: number, returns: returns)
+                        }
+                    }
+                } else if option("directslot") {
+                    LazyVStack(spacing: 0) {
+                        HolderSlot(changing: returns.fresh, returns: returns)
+                    }
                 } else {
                     cacheStack
                 }
@@ -407,7 +440,9 @@ struct CacheRows: View {
 
     var cacheStack: some View {
         LazyVStack(spacing: 0) {
-            if option("custom") {
+            if let wrap = wrapping() {
+                wrappedRows(wrap)
+            } else if option("custom") {
                 ForEach(NumberCollection(count: 5000, tag: option("sametag") ? 0 : returns.fresh, stores: !option("nostorage")), id: \.self) { number in
                     CacheRow(number: number, returns: returns)
                 }
@@ -434,11 +469,180 @@ struct CacheRows: View {
     }
 
     @ViewBuilder
+    func wrappedRows(_ wrap: String) -> some View {
+        let changing = returns.fresh
+        switch wrap {
+        case "inner": StableRows(changing: changing, returns: returns)
+        case "innerstable": StableRows(changing: 0, returns: returns)
+        case "innerstore": StoreRows(changing: changing, returns: returns, unary: false)
+        case "innerstoreunary": StoreRows(changing: changing, returns: returns, unary: true)
+        case "slotstore": StoreSlot(changing: changing, returns: returns)
+        case "innerreads": StableRows(changing: -1, returns: returns)
+        case "slot": EquatableSlot(changing: changing, returns: returns, erases: false)
+        case "slotany": EquatableSlot(changing: changing, returns: returns, erases: true)
+        case "slots": FixedSlots(changing: [changing], returns: returns)
+        case "indexed": IndexedSlots(changing: [changing], returns: returns)
+        case "indexedstable": IndexedSlots(changing: [0], returns: returns)
+        default: Text("unknown wrap \(wrap)")
+        }
+    }
+
+    @ViewBuilder
     func conditionalRow(_ number: Int) -> some View {
         if option("anyrow") {
             AnyView(CacheRow(number: number, returns: returns))
         } else {
             CacheRow(number: number, returns: returns)
+        }
+    }
+}
+
+func wrapping() -> String? {
+    arguments.first { $0.hasPrefix("wrap=") }.map { String($0.dropFirst(5)) }
+}
+
+struct StableRows: View {
+    let changing: Int
+    let returns: Returns
+
+    var body: some View {
+        let returns = returns
+        let _ = changing == -1 ? returns.fresh : 0
+        ForEach(0..<5000, id: \.self) { number in
+            CacheRow(number: number, returns: returns)
+        }
+    }
+}
+
+final class RowsStore: ObservableObject {
+    var latest = 0
+}
+
+struct StoreRows: View {
+    let changing: Int
+    let returns: Returns
+    let unary: Bool
+    @StateObject private var store = RowsStore()
+
+    var body: some View {
+        let returns = returns
+        let store = store
+        let _ = store.latest = changing
+        if unary {
+            ForEach(0..<5000, id: \.self) { number in
+                _UnaryViewAdaptor(CacheRow(number: number + store.latest * 0, returns: returns))
+            }
+        } else {
+            ForEach(0..<5000, id: \.self) { number in
+                CacheRow(number: number + store.latest * 0, returns: returns)
+            }
+        }
+    }
+}
+
+struct StoreSlot: View, Equatable {
+    let changing: Int
+    let returns: Returns
+
+    var body: some View {
+        AnyView(StoreRows(changing: changing, returns: returns, unary: true))
+    }
+
+    nonisolated static func == (lhs: StoreSlot, rhs: StoreSlot) -> Bool {
+        lhs.changing == rhs.changing
+    }
+}
+
+struct EquatableSlot: View, Equatable {
+    let changing: Int
+    let returns: Returns
+    let erases: Bool
+
+    var body: some View {
+        if erases {
+            AnyView(StableRows(changing: changing, returns: returns))
+        } else {
+            StableRows(changing: changing, returns: returns)
+        }
+    }
+
+    nonisolated static func == (lhs: EquatableSlot, rhs: EquatableSlot) -> Bool {
+        lhs.changing == rhs.changing && lhs.erases == rhs.erases
+    }
+}
+
+struct CountSwitch: View {
+    let changing: Int
+    let returns: Returns
+    var equatable = false
+
+    var body: some View {
+        switch arguments.count {
+        case 0: EmptyView()
+        case 1: EquatableRows(changing: changing, returns: returns)
+        default:
+            if equatable {
+                EquatableRows(changing: changing, returns: returns)
+            } else {
+                StableRows(changing: changing, returns: returns)
+            }
+        }
+    }
+}
+
+struct EquatableRows: View, Equatable {
+    let changing: Int
+    let returns: Returns
+
+    var body: some View {
+        StableRows(changing: 0, returns: returns)
+    }
+
+    nonisolated static func == (lhs: EquatableRows, rhs: EquatableRows) -> Bool {
+        true
+    }
+}
+
+struct IndexedEquatable: View {
+    let changing: [Int]
+    let returns: Returns
+
+    var body: some View {
+        ForEach(changing.indices, id: \.self) { index in
+            EquatableRows(changing: changing[index], returns: returns)
+        }
+    }
+}
+
+struct HolderSlot: View {
+    let changing: Int
+    let returns: Returns
+
+    var body: some View {
+        StableRows(changing: changing, returns: returns)
+    }
+}
+
+struct FixedSlots: View {
+    let changing: [Int]
+    let returns: Returns
+
+    var body: some View {
+        switch changing.count {
+        case 0: EmptyView()
+        case 1: EquatableSlot(changing: changing[0], returns: returns, erases: true)
+        default: Text("many")
+        }
+    }
+}
+
+struct IndexedSlots: View {
+    let changing: [Int]
+    let returns: Returns
+
+    var body: some View {
+        ForEach(changing.indices, id: \.self) { index in
+            EquatableSlot(changing: changing[index], returns: returns, erases: true)
         }
     }
 }

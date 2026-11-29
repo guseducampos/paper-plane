@@ -1771,9 +1771,24 @@ struct LiveWindowTests {
         try await checkRowStateOutlivesForcedDeferral()
     }
 
-    @Test("Rows whose onAppear writes state stay leased as long as in a compiled build, 347 after 17 steps of 600 points")
-    func onAppearWritingRowsKeepTheCompiledLeases() async throws {
-        try await checkOnAppearWritingRowsKeepTheCompiledLeases()
+    @Test("Rows whose onAppear writes state stay leased as long as in a compiled build after 17 steps of 600 points", arguments: compiledLeaseCounts)
+    func onAppearWritingRowsKeepTheCompiledLeases(_ expected: CompiledLeaseCount) async throws {
+        try await checkOnAppearWritingRowsKeepTheCompiledLeases(expected)
+    }
+
+    @Test("Rows whose onAppear writes state keep the compiled leases in every bridge shape and with the typed chain budget spent", arguments: LazyRowBridgeCase.all)
+    func onAppearWritingRowsKeepTheCompiledLeasesInEveryShape(_ bridge: LazyRowBridgeCase) async throws {
+        for expected in compiledLeaseCounts {
+            try await checkOnAppearWritingRowsKeepTheCompiledLeases(expected, shape: bridge.shape, ledger: bridge.ledger())
+        }
+    }
+
+    @MainActor
+    @Test("The lazy rows cache boundary programs match swiftc in every bridge shape and with the typed chain budget spent", arguments: LazyRowBridgeCase.all)
+    func lazyRowCacheBoundaryMatchesSwiftcInEveryShape(_ bridge: LazyRowBridgeCase) async throws {
+        for interaction in Interaction.all where interaction.file.hasPrefix("lazy-rows-state-cache-boundary") {
+            try await checkInteractiveProgram(interaction, shape: bridge.shape, ledger: bridge.ledger())
+        }
     }
 
     @Test("A lazy row's slot redraws when its row changes and not when only other parts of the tree change")
@@ -1792,6 +1807,15 @@ struct LiveWindowTests {
     )
     func onChangeAfterSeveralOnAppearWritesReportsTheOldValue() async throws {
         try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/on-appear-writes-report-the-old-value-of-the-last-render.swift", steps: [.press(0)]))
+    }
+
+    @Test(
+        "Rows of a lazy stack with ten views before its lazy ForEach keep their state as long as in a swiftc build",
+        .disabled("more than ten children draw through ChildViews, an index ForEach around the lazy rows; after the first descent both builds keep 288 rows, but after scrolling back and down again the swiftc build still keeps rows 39 to 46 where the engine shows them fresh; see Docs/Pending.md")
+    )
+    func lazyRowStateAfterTenSiblings() async throws {
+        let down = { (count: Int) in (1...count).map { InteractionStep.scroll(to: Double($0) * 600) } }
+        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/lazy-rows-state-cache-boundary-after-ten-siblings.swift", steps: down(15) + [.scroll(to: 0), .press(0)] + down(25) + [.scroll(to: 0)]))
     }
 
     @Test(
@@ -1918,7 +1942,7 @@ struct LiveWindowTests {
 }
 
 @MainActor
-func checkInteractiveProgram(_ interaction: Interaction, shape: BridgeShape = .processDefault) async throws {
+func checkInteractiveProgram(_ interaction: Interaction, shape: BridgeShape = .processDefault, ledger: TypedChainLedger? = nil) async throws {
     let source = try String(contentsOf: interaction.url, encoding: .utf8)
     try ClockReading.refuse(source)
     let fixture = ConformanceLayout.locationFixture(for: "Interactive/\(interaction.file)")
@@ -1933,7 +1957,7 @@ func checkInteractiveProgram(_ interaction: Interaction, shape: BridgeShape = .p
     }
     guard let live = LiveProgram(
         compiled, animates: interaction.animates, showsNavigationBars: false, capabilities: CapabilityStub.access(fixture: fixture), bridgeShape: shape,
-        lazyRowLimits: .stepsOnly
+        typedChainLedger: ledger, lazyRowLimits: .stepsOnly
     ) else {
         Issue.record("engine did not produce a view")
         return

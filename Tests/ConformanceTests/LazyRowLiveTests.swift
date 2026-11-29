@@ -363,21 +363,56 @@ func checkRowStateOutlivesForcedDeferral() async throws {
     _ = await live.finish()
 }
 
+struct CompiledLeaseCount: Sendable, CustomTestStringConvertible {
+    let file: String
+    let leases: Int
+
+    var testDescription: String { file }
+}
+
+let compiledLeaseCounts = [
+    CompiledLeaseCount(file: "Interactive/lazy-rows-state-cache-boundary.swift", leases: 347),
+    CompiledLeaseCount(file: "Interactive/lazy-rows-state-cache-boundary-over-an-int-array.swift", leases: 347),
+    CompiledLeaseCount(file: "Interactive/lazy-rows-state-cache-boundary-over-identifiable-items.swift", leases: 347),
+    CompiledLeaseCount(file: "Interactive/lazy-rows-state-cache-boundary-over-string-keys.swift", leases: 347),
+    CompiledLeaseCount(file: "KnownDivergences/lazy-rows-state-cache-boundary-after-ten-siblings.swift", leases: 288),
+]
+
+struct LazyRowBridgeCase: Sendable, CustomTestStringConvertible {
+    let name: String
+    let shape: BridgeShape
+    let spendsTheBudget: Bool
+
+    var testDescription: String { name }
+
+    @MainActor
+    func ledger() -> TypedChainLedger? {
+        spendsTheBudget ? TypedChainLedger(limit: 0) : nil
+    }
+
+    static let all = [
+        LazyRowBridgeCase(name: "typed slots", shape: .typed, spendsTheBudget: false),
+        LazyRowBridgeCase(name: "erased", shape: .erased, spendsTheBudget: false),
+        LazyRowBridgeCase(name: "typed children with the budget spent", shape: .typedChildren, spendsTheBudget: true),
+    ]
+}
+
 @MainActor
-func checkOnAppearWritingRowsKeepTheCompiledLeases() async throws {
-    let url = ConformanceLayout.conformanceRoot.appending(path: "Interactive/lazy-rows-state-cache-boundary.swift")
+func checkOnAppearWritingRowsKeepTheCompiledLeases(_ expected: CompiledLeaseCount, shape: BridgeShape = .processDefault, ledger: TypedChainLedger? = nil) async throws {
+    let file = expected.file
+    let url = ConformanceLayout.conformanceRoot.appending(path: file)
     guard case .compiled(let compiled) = compileProgram(source: try String(contentsOf: url, encoding: .utf8)) else {
         Issue.record("program was rejected")
         return
     }
-    let live = try #require(LiveProgram(compiled, showsNavigationBars: false))
+    let live = try #require(LiveProgram(compiled, showsNavigationBars: false, bridgeShape: shape, typedChainLedger: ledger))
     #expect(await live.waitUntilIdle())
     for step in 1...17 {
         #expect(live.perform(.scroll(to: Double(step) * 600)))
         #expect(await live.waitUntilIdle())
     }
     let leased = live.session.leasedLazyRowCount
-    #expect(leased == 347, "SwiftUI keeps \(leased) rows leased after 17 steps of 600 points where a compiled build keeps 347; the lazy rows ForEach closure probably captures a value that changes on every publish")
+    #expect(leased == expected.leases, "\(file) in the \(shape) shape: SwiftUI keeps \(leased) rows leased after 17 steps of 600 points where a compiled build keeps \(expected.leases); a view between the lazy stack and the lazy rows ForEach probably sees an input change on a publish that changed only the rows")
     #expect(live.session.failure == nil)
     live.closeWindow()
     _ = await live.finish()

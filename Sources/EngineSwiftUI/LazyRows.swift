@@ -198,6 +198,90 @@ final class RowLease: ObservableObject, @unchecked Sendable {
     }
 }
 
+@MainActor @Observable
+final class LazyRowSiteRows {
+    private(set) var rows: [ViewNode] = []
+
+    func replace(_ rows: [ViewNode]) {
+        guard rows != self.rows else { return }
+        self.rows = rows
+    }
+}
+
+@MainActor
+final class LazyRowDeliveries {
+    private var sites: [Int: LazyRowSiteRows] = [:]
+    private var displayed: ViewNode?
+
+    func rows(for site: Int) -> [ViewNode]? {
+        sites[site]?.rows
+    }
+
+    func display(_ tree: ViewNode) -> ViewNode {
+        var found: [Int: [ViewNode]] = [:]
+        let stripped = Self.withoutLazyRows(tree, collecting: &found).node
+        deliver(found)
+        let shown = displayed.map { stripped.sharingUnchangedParts(of: $0).node } ?? stripped
+        displayed = shown
+        return shown
+    }
+
+    private func deliver(_ found: [Int: [ViewNode]]) {
+        for (site, rows) in found {
+            if let existing = sites[site] {
+                existing.replace(rows)
+            } else {
+                let added = LazyRowSiteRows()
+                added.replace(rows)
+                sites[site] = added
+            }
+        }
+        if sites.count != found.count {
+            sites = sites.filter { found[$0.key] != nil }
+        }
+    }
+
+    private static func withoutLazyRows(_ node: ViewNode, collecting found: inout [Int: [ViewNode]]) -> (node: ViewNode, changed: Bool) {
+        if node.api == lazyRowsViewAPI, let site = node.int(lazySiteArgument), node.arguments.indices.contains(lazyRowsArgument) {
+            found[site] = node.views(lazyRowsArgument)
+            var arguments = node.arguments
+            arguments[lazyRowsArgument] = .views([])
+            return (ViewNode(api: node.api, arguments: arguments), true)
+        }
+        var replaced: [ViewArgument?]?
+        for index in node.arguments.indices {
+            guard let argument = withoutLazyRows(node.arguments[index], collecting: &found) else { continue }
+            if replaced == nil {
+                replaced = node.arguments
+            }
+            replaced?[index] = argument
+        }
+        guard let replaced else { return (node, false) }
+        return (ViewNode(api: node.api, arguments: replaced), true)
+    }
+
+    private static func withoutLazyRows(_ argument: ViewArgument?, collecting found: inout [Int: [ViewNode]]) -> ViewArgument? {
+        switch argument {
+        case .view(let child)?:
+            let (stripped, changed) = withoutLazyRows(child, collecting: &found)
+            return changed ? .view(stripped) : nil
+        case .views(let children)?:
+            var replaced: [ViewNode]?
+            for index in children.indices {
+                let (stripped, changed) = withoutLazyRows(children[index], collecting: &found)
+                guard changed else { continue }
+                if replaced == nil {
+                    replaced = children
+                }
+                replaced?[index] = stripped
+            }
+            return replaced.map { .views($0) }
+        default:
+            return nil
+        }
+    }
+}
+
 private struct WeakRowLease {
     weak var lease: RowLease?
 }
@@ -260,7 +344,7 @@ struct LazyRowsView: View {
 
     var body: some View {
         let site = node.int(lazySiteArgument) ?? 0
-        let tokensVersion = store.update(tokens: tokens, rows: node.views(lazyRowsArgument))
+        let tokensVersion = store.update(tokens: tokens, rows: tokens.lazyDeliveries?.rows(for: site) ?? node.views(lazyRowsArgument))
         let store = store
         let sizes = sizes
         ForEach(LazyRowReferences(node), id: \.elementID) { reference in

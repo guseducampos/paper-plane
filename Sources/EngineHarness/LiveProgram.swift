@@ -17,7 +17,7 @@ public final class LiveProgram {
     public init?(
         _ compiled: CompiledProgram, animates: Bool = false, showsNavigationBars: Bool = true, hostFrame: CGSize? = nil, hostAlignment: Alignment = .center,
         network: NetworkAccess = .none, capabilities: CapabilityAccess = .none, bridgeShape: BridgeShape = .processDefault,
-        lazyRowLimits: LazyRowTurnLimits = .standard
+        typedChainLedger: TypedChainLedger? = nil, lazyRowLimits: LazyRowTurnLimits = .standard
     ) {
         let buildStart = ContinuousClock.now
         let session = ProgramSession(compiled, network: network, capabilities: capabilities, lazyRows: .onDemand)
@@ -47,7 +47,7 @@ public final class LiveProgram {
         let view = ProgramView(model: model, decorateControl: { control, identity in
             let kind: ControlKind = identity.isAction ? .action : .binding
             return AnyView(control.background(FrameReporter(ControlKey(kind: kind, number: identity.id))))
-        }, showsNavigationBars: showsNavigationBars, bridgeShape: bridgeShape)
+        }, showsNavigationBars: showsNavigationBars, bridgeShape: bridgeShape, typedChainLedger: typedChainLedger)
         self.session = session
         self.model = model
         var located: (() -> ControlKey?)?
