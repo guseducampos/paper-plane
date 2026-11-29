@@ -84,6 +84,7 @@ public final class LazyRowHolder: Sendable {
 struct OnDemandRow {
     let node: ViewNode
     let index: Int
+    let generation: Int
     let nodes: Int
     let actions: [RecordedAction]
     let bindings: [(key: BindingKey, id: Int, root: ObjectPointer?)]
@@ -111,6 +112,7 @@ struct LazyRowState {
     var nodesSinceRender = 0
     var onDemandNodes = 0
     var onDemandRows: [Int: [LazyRowKey: OnDemandRow]] = [:]
+    var releasedDuringABatch: [OnDemandRow] = []
     var releasedPaths: Set<Int> = []
     var partialPaths: [Int: [LazyRowKey: Set<Int>]] = [:]
     var siteDepths: [Int: Int] = [:]
@@ -119,7 +121,7 @@ struct LazyRowState {
 }
 
 public let maximumLazyRowNesting = 3
-let lazyRowTimeCheckSteps = 1_000
+public let lazyRowTimeCheckSteps = 1_000
 let enterLazyRowsMarker = -3
 let leaveLazyRowsMarker = -2
 
@@ -128,6 +130,7 @@ private let lazyRowsArgument = 7
 private let lazySiteArgument = 3
 private let lazyRowsNodeArgument = 5
 private let rowIndexArgument = 3
+private let rowGenerationArgument = 4
 
 extension Machine {
     func performLazyRowOperation(_ operation: LibraryOperation, _ registers: LibraryRegisters) -> TrapReason? {
@@ -324,15 +327,30 @@ extension Machine {
 
     private func dropOnDemandRecords(site: Int, key: LazyRowKey, freeing: Bool) {
         if let built = lazyRows.onDemandRows[site]?.removeValue(forKey: key) {
+            lazyRows.onDemandNodes -= built.nodes
             if freeing {
-                freeOnDemandRow(built, sweepingPaths: true)
+                freeTables(of: built, sweepingPaths: true)
             } else {
-                lazyRows.onDemandNodes -= built.nodes
+                lazyRows.releasedDuringABatch.append(built)
             }
         }
-        if let partial = lazyRows.partialPaths[site]?.removeValue(forKey: key), freeing {
+        if let partial = lazyRows.partialPaths[site]?.removeValue(forKey: key) {
             lazyRows.releasedPaths.formUnion(partial)
         }
+    }
+
+    public func freeLazyRowsReleasedDuringABatch() {
+        let released = lazyRows.releasedDuringABatch
+        guard !released.isEmpty else { return }
+        lazyRows.releasedDuringABatch = []
+        for row in released {
+            freeTables(of: row, sweepingPaths: true)
+        }
+    }
+
+    public func lazyRowStillWaits(_ request: LazyRowRequest) -> Bool {
+        guard let lease = lazyRows.leases[request.site]?[request.key] else { return false }
+        return lease.generation == request.generation && lease.hasALiveHolder && lazyRows.onDemandRows[request.site]?[request.key] == nil
     }
 
     public var buildsLazyRowsOnDemand: Bool {
@@ -396,11 +414,15 @@ extension Machine {
               case .views(let rows)? = arguments[lazyRowsNodeArgument] else {
             return changed.map { ViewNode(api: node.api, arguments: $0) }
         }
-        let present = Set(rows.compactMap { $0.int(rowIndexArgument) })
-        let added = built.values.filter { !present.contains($0.index) }.map(\.node)
+        let present = Dictionary(
+            rows.compactMap { row in row.int(rowIndexArgument).map { ($0, row.int(rowGenerationArgument) ?? 0) } }, uniquingKeysWith: { first, _ in first }
+        )
+        let added = built.values.filter { present[$0.index] != $0.generation }
         guard !added.isEmpty else { return changed.map { ViewNode(api: node.api, arguments: $0) } }
+        let replaced = Set(added.map(\.index))
+        let kept = rows.filter { !replaced.contains($0.int(rowIndexArgument) ?? -1) }
         var withRows = arguments
-        withRows[lazyRowsNodeArgument] = .views((rows + added).sorted { ($0.int(rowIndexArgument) ?? 0) < ($1.int(rowIndexArgument) ?? 0) })
+        withRows[lazyRowsNodeArgument] = .views((kept + added.map(\.node)).sorted { ($0.int(rowIndexArgument) ?? 0) < ($1.int(rowIndexArgument) ?? 0) })
         return ViewNode(api: node.api, arguments: withRows)
     }
 
@@ -418,12 +440,17 @@ extension Machine {
         lazyRows.onDemandNodes = 0
         lazyRows.releasedPaths = []
         lazyRows.onDemandRows = [:]
+        lazyRows.releasedDuringABatch = []
         lazyRows.partialPaths = [:]
         lazyRows.depth = 0
     }
 
     private func freeOnDemandRow(_ row: OnDemandRow, sweepingPaths: Bool) {
         lazyRows.onDemandNodes -= row.nodes
+        freeTables(of: row, sweepingPaths: sweepingPaths)
+    }
+
+    private func freeTables(of row: OnDemandRow, sweepingPaths: Bool) {
         for recorded in row.actions {
             guard let position = actions.firstIndex(where: { $0.identity == recorded.identity && $0.closure == recorded.closure }) else { continue }
             keepRemovedAction(actions.remove(at: position))
@@ -509,7 +536,10 @@ extension Machine {
         switch status {
         case .completed:
             let row = takeFirstReference()
-            if let node = readOnDemandLazyRow(row, site: frame.site, request: request) {
+            if lazyRows.leases[request.site]?[request.key]?.generation != request.generation {
+                discardRowOfAnEndedLease()
+                result = .refused
+            } else if let node = readOnDemandLazyRow(row, site: frame.site, request: request) {
                 lazyRows.leases[request.site]?[request.key]?.needsABatch = false
                 lazyRows.leases[request.site]?[request.key]?.isDeferred = false
                 result = .built(node, steps: spent)
@@ -555,8 +585,13 @@ extension Machine {
 
     public func lazyRowBuiltSinceTheRender(_ request: LazyRowRequest) -> ViewNode? {
         guard lazyRows.leases[request.site]?[request.key]?.generation == request.generation,
-              let row = lazyRows.onDemandRows[request.site]?[request.key], row.index == request.index else { return nil }
+              let row = lazyRows.onDemandRows[request.site]?[request.key], row.index == request.index, row.generation == request.generation else { return nil }
         return row.node
+    }
+
+    private func discardRowOfAnEndedLease() {
+        lazyRows.releasedPaths.formUnion(visitedViewPaths)
+        visitedViewPaths.removeAll()
     }
 
     private func keepPartialPaths(of request: LazyRowRequest) {
@@ -688,6 +723,7 @@ extension Machine {
         let row = OnDemandRow(
             node: node,
             index: request.index,
+            generation: request.generation,
             nodes: viewNodeCount - firstNode,
             actions: pendingActions,
             bindings: pendingBindingIDs.map { (key: $0.key, id: $0.value, root: pendingBindings[$0.value]?.root) },

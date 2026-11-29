@@ -328,6 +328,7 @@ public final class ProgramSession {
     private let settingsStore: (any ProgramSettingsStore)?
     let shapePaths = ShapePathCache()
     let lazyRowLedger = LazyRowLedger()
+    private(set) var lazyRowBuildingInABatch: LazyRowRequest?
     private var settingsLedger = SettingsLedger()
     let timerHub = TimerHub()
     public var settingsFailures: [SettingsFailure] { settingsLedger.failures }
@@ -494,8 +495,11 @@ public final class ProgramSession {
     private func buildLazyRowsWaitingForABatch(_ slice: Duration) async -> RuntimeTrap? {
         await restIfDue(.zero)
         for request in machine.lazyRowsWaitingForABatch {
-            guard let frame = machine.beginLazyRowBuild(request, allowingSteps: eventSteps) else { continue }
-            guard let status = await runLazyRowInSlices(slice) else {
+            guard machine.lazyRowStillWaits(request), let frame = machine.beginLazyRowBuild(request, allowingSteps: eventSteps) else { continue }
+            lazyRowBuildingInABatch = request
+            let finished = await runLazyRowInSlices(slice)
+            lazyRowBuildingInABatch = nil
+            guard let status = finished else {
                 _ = machine.finishLazyRowBuild(frame, status: .paused)
                 return interruption
             }
@@ -1028,12 +1032,17 @@ public final class ProgramSession {
     @MainActor
     private func finishHandling() {
         lazyRowLedger.completedBatches += 1
+        if !isClosed {
+            machine.freeLazyRowsReleasedDuringABatch()
+        }
         updateTimers()
         persistSettings()
         idleAfterBatch.awaitNext()
         isHandling = false
         if isClosed {
             machine.releaseAllValues()
+        } else {
+            scheduleLazyRowSweep()
         }
         let waiters = batchEndWaiters
         batchEndWaiters = []

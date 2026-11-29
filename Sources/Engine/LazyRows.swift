@@ -157,7 +157,7 @@ extension ProgramSession {
         scheduleLazyRowSweep()
     }
 
-    @MainActor private func scheduleLazyRowSweep() {
+    @MainActor func scheduleLazyRowSweep() {
         guard machine.hasReleasedLazyRowPaths, !lazyRowLedger.isPathSweepScheduled else { return }
         lazyRowLedger.isPathSweepScheduled = true
         DispatchQueue.main.async { [weak self] in
@@ -200,10 +200,12 @@ extension ProgramSession {
         }
         let rowAllowance = ledger.allowance
         let allowance = sizesItsSite ? max(ledger.limits.sizingSteps, rowAllowance) : rowAllowance
+        let isFirstRowOfTheTurn = ledger.turnRows == 0
         let started = ContinuousClock.now
         ledger.hasSizedASiteThisTurn = ledger.hasSizedASiteThisTurn || sizesItsSite
-        let deadline = sizesItsSite ? started + ledger.limits.sizingTime - ledger.turnBuildTime : nil
-        let build = machine.buildLazyRow(request, allowingSteps: allowance, timedAfter: rowAllowance, until: deadline)
+        let timeLeft = (sizesItsSite ? ledger.limits.sizingTime : ledger.limits.buildTime) - ledger.turnBuildTime
+        let untimedSteps = sizesItsSite ? rowAllowance : lazyRowTimeCheckSteps
+        let build = machine.buildLazyRow(request, allowingSteps: allowance, timedAfter: untimedSteps, until: started + timeLeft)
         ledger.turnBuildTime += started.duration(to: .now)
         ledger.turnRows += 1
         switch build {
@@ -214,7 +216,7 @@ extension ProgramSession {
             return .built(node)
         case .refused:
             return .unavailable
-        case .failed(let trap, _) where trap.reason == .stepLimitExceeded && allowance < ledger.limits.rowSteps:
+        case .failed(let trap, _) where trap.reason == .stepLimitExceeded && !isFirstRowOfTheTurn && !sizesItsSite:
             ledger.turnSteps = max(ledger.turnSteps, ledger.limits.steps)
             ledger.deferrals += 1
             machine.markLazyRowDeferred(request)
