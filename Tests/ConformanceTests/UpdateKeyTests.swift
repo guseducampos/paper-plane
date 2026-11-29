@@ -19,18 +19,26 @@ private final class ScriptedUpdates {
 
     var updates: ProgramUpdates {
         ProgramUpdates(
-            run: { [unowned self] _ in
-                duringRun?()
-                duringRun = nil
-                return runs.isEmpty ? .changed(groups: [.plain]) : runs.removeFirst()
-            },
-            renderInPlace: { [unowned self] in inPlace.isEmpty ? .nothingPending : inPlace.removeFirst() },
-            render: { [unowned self] in
-                duringRender?()
-                duringRender = nil
-                return outside.isEmpty ? .nothingPending : outside.removeFirst()
-            }
+            run: { [weak self] _ in self?.nextRun() ?? .unchanged },
+            renderInPlace: { [weak self] in self?.nextInPlace() ?? .nothingPending },
+            render: { [weak self] in self?.nextOutside() ?? .nothingPending }
         )
+    }
+
+    private func nextRun() -> BatchRun {
+        duringRun?()
+        duringRun = nil
+        return runs.isEmpty ? .changed(groups: [.plain]) : runs.removeFirst()
+    }
+
+    private func nextInPlace() -> UpdateRender {
+        inPlace.isEmpty ? .nothingPending : inPlace.removeFirst()
+    }
+
+    private func nextOutside() -> UpdateRender {
+        duringRender?()
+        duringRender = nil
+        return outside.isEmpty ? .nothingPending : outside.removeFirst()
     }
 }
 
@@ -51,7 +59,7 @@ private final class ShownTrees {
     var trees: [DisplayedTree] = []
 
     init(_ model: ProgramModel) {
-        display.show = { [unowned self] tree in trees.append(tree) }
+        display.show = { [weak self] tree in self?.trees.append(tree) }
         model.attach(display)
     }
 
