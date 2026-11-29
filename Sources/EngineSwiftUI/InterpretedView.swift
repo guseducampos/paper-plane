@@ -411,6 +411,12 @@ public final class ProgramModel: ObservableObject {
     func noteLazyRowSlotBody() {
         lazyRowSlotBodies += 1
     }
+
+    public private(set) var lazyRowSiteBodies: [Int: Int] = [:]
+
+    func noteLazyRowSiteBody(_ site: Int) {
+        lazyRowSiteBodies[site, default: 0] += 1
+    }
     #endif
     lazy var presentationGate = PresentationGate { [weak self] failure in self?.stop(with: failure) }
 
@@ -1025,12 +1031,18 @@ public final class ProgramModel: ObservableObject {
         case .busy:
             refuseThePass()
         case .stopped:
-            closePendingUpdate()
+            settlePendingUpdateInAPass()
             finishAllTasks()
             wake()
         case .nothingPending:
-            closePendingUpdate()
+            settlePendingUpdateInAPass()
         }
+    }
+
+    private func settlePendingUpdateInAPass() {
+        guard let update = pendingUpdate else { return }
+        closePendingUpdate()
+        settleWrites(through: update.lastSequence, before: update.previous, announcing: false)
     }
 
     private func closePendingUpdate() {
@@ -1274,7 +1286,6 @@ public struct ProgramView: View {
                 lazyRowUnavailable: { model.lazyRowUnavailable() },
                 lazyRowNeedsABatch: { model.lazyRowNeedsABatch() }
             )
-            .environment(\.lazyRowSiteRevision, model.lazyDeliveries.siteRevision)
             .environment(\.lazyRowRevisions, model.lazyDeliveries.rowRevisions)
         }
     }

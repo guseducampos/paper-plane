@@ -1811,6 +1811,11 @@ struct LiveWindowTests {
         try await checkALazyRowChangedByAnOnAppearRedrawsOnlyItsSlot()
     }
 
+    @Test("An in-pass delivery to one of two lazy sites reruns only that site's view")
+    func anInPassDeliveryRerunsOnlyItsOwnLazySite() async throws {
+        try await checkAnInPassDeliveryRerunsOnlyItsOwnLazySite()
+    }
+
     @Test("A lazy site that leaves the tree is dropped from the deliveries")
     func aLazySiteThatLeavesTheTreeIsDropped() async throws {
         try await checkALazySiteThatLeavesTheTreeIsDropped()

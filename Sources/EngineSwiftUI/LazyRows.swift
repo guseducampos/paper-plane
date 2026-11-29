@@ -239,7 +239,6 @@ final class LazyRowDeliveries {
     private var stores: [Int: [WeakRowStore]] = [:]
     private var displayed: ViewNode?
     let owner: Int?
-    private(set) var siteRevision = 0
     private(set) var rowRevisions = LazyRowRevisions()
 
     init(owner: Int?) {
@@ -292,10 +291,7 @@ final class LazyRowDeliveries {
             }
             delivered.replace(rows, announcing: !inAPass)
             guard inAPass else { continue }
-            siteRevision &+= 1
-            if !changedRows.isEmpty {
-                rowRevisions.advance(site: site, rows: changedRows, keeping: leasedRows)
-            }
+            rowRevisions.advance(site: site, rows: changedRows, keeping: leasedRows)
         }
         if sites.count != found.count {
             sites = sites.filter { found[$0.key] != nil }
@@ -430,11 +426,20 @@ struct LazyRowsView: View {
     let tokens: RenderContext
     @StateObject private var sizes = LazyRowSizes()
     @StateObject private var store = LazyRowStore()
-    @Environment(\.lazyRowSiteRevision) private var siteRevision
+    @Environment private var siteRevision: Int
+
+    init(node: ViewNode, tokens: RenderContext) {
+        self.node = node
+        self.tokens = tokens
+        _siteRevision = Environment(\EnvironmentValues.[lazyRowSite: node.int(lazySiteArgument) ?? 0])
+    }
 
     var body: some View {
         let _ = siteRevision
         let site = node.int(lazySiteArgument) ?? 0
+        #if DEBUG
+        let _ = (tokens.owner as? ProgramModel)?.noteLazyRowSiteBody(site)
+        #endif
         let tokensVersion = store.update(tokens: tokens, rows: tokens.lazyDeliveries?.attach(store, site: site) ?? node.views(lazyRowsArgument))
         let store = store
         let sizes = sizes
@@ -522,10 +527,6 @@ struct LazyRowSlot: View {
     }
 }
 
-private struct LazyRowSiteRevisionKey: EnvironmentKey {
-    static let defaultValue = 0
-}
-
 private struct LazyRowRevisionsKey: EnvironmentKey {
     static let defaultValue = LazyRowRevisions()
 }
@@ -533,13 +534,19 @@ private struct LazyRowRevisionsKey: EnvironmentKey {
 struct LazyRowRevisions: Equatable {
     private var generation = 0
     private var revisions: [Int: [Int: Int]] = [:]
+    private var siteRevisions: [Int: Int] = [:]
 
     func revision(site: Int, index: Int) -> Int {
         revisions[site]?[index] ?? 0
     }
 
+    func revision(site: Int) -> Int {
+        siteRevisions[site] ?? 0
+    }
+
     mutating func keep(sites: Dictionary<Int, LazyRowSiteRows>.Keys) {
         revisions = revisions.filter { sites.contains($0.key) }
+        siteRevisions = siteRevisions.filter { sites.contains($0.key) }
     }
 
     var entryCount: Int {
@@ -548,12 +555,14 @@ struct LazyRowRevisions: Equatable {
 
     mutating func advance(site: Int, rows: Set<Int>, keeping leased: Set<Int>) {
         generation &+= 1
-        var siteRevisions = revisions.removeValue(forKey: site) ?? [:]
-        siteRevisions = siteRevisions.filter { leased.contains($0.key) }
+        siteRevisions[site] = generation
+        guard !rows.isEmpty else { return }
+        var rowRevisions = revisions.removeValue(forKey: site) ?? [:]
+        rowRevisions = rowRevisions.filter { leased.contains($0.key) }
         for index in rows {
-            siteRevisions[index] = generation
+            rowRevisions[index] = generation
         }
-        revisions[site] = siteRevisions
+        revisions[site] = rowRevisions
     }
 
     static func == (lhs: LazyRowRevisions, rhs: LazyRowRevisions) -> Bool {
@@ -562,11 +571,6 @@ struct LazyRowRevisions: Equatable {
 }
 
 extension EnvironmentValues {
-    var lazyRowSiteRevision: Int {
-        get { self[LazyRowSiteRevisionKey.self] }
-        set { self[LazyRowSiteRevisionKey.self] = newValue }
-    }
-
     var lazyRowRevisions: LazyRowRevisions {
         get { self[LazyRowRevisionsKey.self] }
         set { self[LazyRowRevisionsKey.self] = newValue }
@@ -574,5 +578,9 @@ extension EnvironmentValues {
 
     subscript(lazyRowSite site: Int, index index: Int) -> Int {
         lazyRowRevisions.revision(site: site, index: index)
+    }
+
+    subscript(lazyRowSite site: Int) -> Int {
+        lazyRowRevisions.revision(site: site)
     }
 }

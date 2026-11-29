@@ -630,6 +630,77 @@ func checkALazyRowChangedByAnOnAppearRedrawsOnlyItsSlot() async throws {
     _ = session.close()
 }
 
+private let twoListsMarkedByAnOnAppearProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var marked = -1
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text("marked \\(marked)")
+            HStack(spacing: 0) {
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(0..<5000, id: \\.self) { number in
+                            Text(verbatim: number == marked ? "A \\(number) marked" : "A \\(number)")
+                                .frame(width: 100, height: 30)
+                        }
+                    }
+                }
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(0..<5000, id: \\.self) { number in
+                            Text(verbatim: "B \\(number)")
+                                .frame(width: 100, height: 30)
+                        }
+                    }
+                }
+            }
+        }
+        .frame(width: 220, height: 260)
+        .task {
+            try? await Task.sleep(for: .milliseconds(400))
+            marked = 2
+        }
+    }
+}
+"""
+
+@MainActor
+private func siteBodies(_ model: ProgramModel) -> [Int: Int] {
+    #if DEBUG
+    model.lazyRowSiteBodies
+    #else
+    [:]
+    #endif
+}
+
+@MainActor
+func checkAnInPassDeliveryRerunsOnlyItsOwnLazySite() async throws {
+    let (session, model) = try lazyModel(twoListsMarkedByAnOnAppearProgram)
+    let live = LiveSnapshot(ProgramView(model: model))
+    _ = live.image()
+    try await Task.sleep(for: .milliseconds(150))
+    _ = live.image()
+    let before = siteBodies(model)
+    #expect(!holdsText("A 2 marked", model.node), "the task marked the row before the first count")
+    let deadline = ContinuousClock.now + .seconds(10)
+    while !model.isSettled || !holdsText("A 2 marked", model.node), ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(5))
+    }
+    _ = live.image()
+    let after = siteBodies(model)
+    live.finish()
+    #if DEBUG
+    let grown = after.filter { $0.value > before[$0.key, default: 0] }.keys
+    #expect(before.count == 2)
+    #expect(grown.count == 1, "an in-pass delivery to one lazy site reran \(grown.count) sites' views: \(before) to \(after)")
+    #endif
+    #expect(session.failure == nil)
+    _ = session.close()
+}
+
 private let tintedRowsProgram = """
 import SwiftUI
 
