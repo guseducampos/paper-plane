@@ -15,6 +15,7 @@ private final class ScriptedUpdates {
     var inPlace: [UpdateRender] = []
     var outside: [UpdateRender] = []
     var duringRun: (() -> Void)?
+    var duringRender: (() -> Void)?
 
     var updates: ProgramUpdates {
         ProgramUpdates(
@@ -24,7 +25,11 @@ private final class ScriptedUpdates {
                 return runs.isEmpty ? .changed(groups: [.plain]) : runs.removeFirst()
             },
             renderInPlace: { [unowned self] in inPlace.isEmpty ? .nothingPending : inPlace.removeFirst() },
-            render: { [unowned self] in outside.isEmpty ? .nothingPending : outside.removeFirst() }
+            render: { [unowned self] in
+                duringRender?()
+                duringRender = nil
+                return outside.isEmpty ? .nothingPending : outside.removeFirst()
+            }
         )
     }
 }
@@ -110,6 +115,54 @@ struct UpdateKeyTests {
         await settle(model)
         #expect(shown.keys.count == before + 1)
         #expect(shown.keys.last?.attempt == 0, "the pass refused during the stopped update kept the next update from requesting its own")
+    }
+
+    @Test func aPassRefusedDuringARenderOutsideAPassDoesNotHoldBackTheNextUpdate() async throws {
+        let script = ScriptedUpdates()
+        let model = ProgramModel(node: tree("first"), updates: script.updates)
+        let shown = ShownTrees(model)
+        model.performUnattended(1)
+        await settle(model)
+        let pending = try #require(shown.trees.last)
+        let key = try #require(pending.update)
+        script.inPlace = [.paused]
+        script.duringRender = { _ = model.node(for: pending, key: key) }
+        script.outside = [rendered(tree("second"))]
+        _ = model.node(for: pending, key: key)
+        await settle(model)
+        #expect(model.node == tree("second"))
+        let before = shown.keys.count
+        let outsideBefore = model.updatesRenderedOutsideAPass
+        script.outside = [rendered(tree("third"))]
+        script.duringRun = { model.deliver(.resumeTask(9)) }
+        model.performUnattended(2)
+        await settle(model)
+        #expect(shown.keys.count == before + 1)
+        #expect(shown.keys.last?.attempt == 0, "a pass refused during the last render outside a pass held back the next update's pass")
+        #expect(model.updatesRenderedOutsideAPass == outsideBefore, "the next update rendered outside a pass before a task resumed")
+    }
+
+    @Test func anUnchangedRenderOutsideAPassStillShowsTheFinalTree() async throws {
+        let script = ScriptedUpdates()
+        let model = ProgramModel(node: tree("first"), updates: script.updates)
+        let shown = ShownTrees(model)
+        let middle = tree("middle")
+        let final = tree("final")
+        script.runs = [.changed(groups: [.plain, .animation(nil)])]
+        script.inPlace = [.rendered(RenderedUpdate(publication: Publication(steps: [PublishStep(node: middle, transaction: .plain)], transaction: .animation(nil)), node: final))]
+        model.performUnattended(1)
+        await settle(model)
+        let firstGroup = try #require(shown.trees.first { $0.update?.group == 0 })
+        #expect(model.node(for: firstGroup, key: try #require(firstGroup.update)) == middle)
+        script.runs = [.changed(groups: [.plain]), .unchanged]
+        script.outside = [rendered(final)]
+        model.performUnattended(2)
+        await settle(model)
+        model.perform(3)
+        await settle(model)
+        let last = try #require(shown.trees.last)
+        let shownNow = last.update.map { model.node(for: last, key: $0) } ?? last.node
+        #expect(shownNow == final, "the display stayed on an earlier group's tree")
     }
 }
 

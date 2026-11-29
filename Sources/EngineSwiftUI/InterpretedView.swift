@@ -395,6 +395,7 @@ public final class ProgramModel: ObservableObject {
     private var isRenderDue = false
     private var wasPassRefused = false
     private var isRenderFallbackArmed = false
+    private var isDisplayBehindTheTree = false
     public private(set) var updatesRenderedInAPass = 0
     public private(set) var updatesRenderedOutsideAPass = 0
     public private(set) var updatesFinishedInSlices = 0
@@ -735,14 +736,16 @@ public final class ProgramModel: ObservableObject {
             objectWillChange.send()
             displayedNode = lazyDeliveries.display(updated)
             node = updated
+            isDisplayBehindTheTree = false
             showDisplayedNode()
             return
         }
         let (shared, isUnchanged) = updated.sharingUnchangedParts(of: node)
-        if !isUnchanged {
+        if !isUnchanged || isDisplayBehindTheTree {
             objectWillChange.send()
             displayedNode = lazyDeliveries.display(shared)
             self.node = shared
+            isDisplayBehindTheTree = false
             showDisplayedNode()
         }
     }
@@ -1060,6 +1063,7 @@ public final class ProgramModel: ObservableObject {
             base = shared
         }
         node = base
+        isDisplayBehindTheTree = true
         servedUpdate = ServedUpdate(serial: update.serial, attempt: update.attempt, trees: trees)
         settleWrites(through: update.lastSequence, before: update.previous, announcing: false)
     }
@@ -1073,6 +1077,7 @@ public final class ProgramModel: ObservableObject {
         let shown = lazyDeliveries.display(served.trees[index], inAPass: true)
         served.shown[index] = shown
         served.latest = index
+        isDisplayBehindTheTree = index < served.trees.count - 1
         servedUpdate = served
         displayedNode = shown
         return shown
@@ -1088,14 +1093,14 @@ public final class ProgramModel: ObservableObject {
         guard let update = pendingUpdate else { return }
         switch result {
         case .rendered(let rendered):
-            pendingUpdate = nil
+            closePendingUpdate()
             updatesRenderedOutsideAPass += 1
             publishRendered(rendered, of: update)
         case .nothingPending:
-            pendingUpdate = nil
+            closePendingUpdate()
             settleWrites(through: update.lastSequence, before: update.previous, announcing: true)
         case .stopped:
-            pendingUpdate = nil
+            closePendingUpdate()
             settleWrites(through: update.lastSequence, before: update.previous, announcing: true)
             finishAllTasks()
         case .busy, .paused:
