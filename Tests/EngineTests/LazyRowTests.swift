@@ -192,6 +192,8 @@ private func rowsProgram(_ forEach: String, container: String = "LazyVStack", ro
         "Text(\"a \\(number)\"); Text(\"b\")",
         "if number >= 0 { Text(\"\\(number)\") }",
         "Group { Text(\"\\(number)\") }",
+        "Text(\"\\(number)\").onChange(of: number) { }",
+        "Text(\"\\(number)\").animation(.default, value: number)",
     ])
     func rowsThatCannotBeBuiltLaterStayEager(row: String) throws {
         let extra = """
@@ -543,10 +545,78 @@ struct LazyRowSessionTests {
             return
         }
         #expect(session.takeLazyRowStatistics().longestRowSteps <= maximumLazyRowSteps)
+        let (_, before) = try #require(lazySite(session))
         _ = await session.handle([.renderLazyRows])
         let (_, after) = try #require(lazySite(session))
-        #expect(after.views(5).first.map { texts(in: $0) }?.contains { $0.hasPrefix("Row 9 ") } == true)
+        #expect(after == before, "the batch should build the waiting row without rendering the tree")
+        let builds = session.lazyRowBuilds
+        guard case .built(let row) = session.buildLazyRow(request) else {
+            Issue.record("the row built by the batch should be handed out")
+            return
+        }
+        #expect(texts(in: row).contains { $0.hasPrefix("Row 9 ") })
+        #expect(session.lazyRowBuilds == builds, "handing out the row built by the batch ran it again")
         #expect(session.failure == nil)
+        _ = session.close()
+    }
+
+    private let heavyRowLabel = """
+    func heavyLabel(_ number: Int) -> String {
+        var sum = 0
+        for index in 0..<20_000 {
+            sum = (sum + index) % 7
+        }
+        return "Row \\(number) \\(sum)"
+    }
+    """
+
+    @Test func theFirstRowOfASiteWithNoSizeRunsPastTheRowBudgetOncePerTurn() async throws {
+        let session = stepsOnlySession(try compiled(rowsProgram("ForEach(0..<5000, id: \\.self)", row: "Text(verbatim: heavyLabel(number))", extra: heavyRowLabel)))
+        let (site, _) = try #require(lazySite(session))
+        session.finishLazyRowTurn()
+        func sizing(_ index: Int) -> LazyRowOutcome {
+            let generation = session.leaseLazyRow(site: site, key: .number(index), index: index)
+            return session.buildLazyRow(LazyRowRequest(site: site, index: index, key: .number(index), generation: generation, sizesItsSite: true))
+        }
+        guard case .built(let row) = sizing(0) else {
+            Issue.record("the row that sizes its site should run past the row budget")
+            return
+        }
+        #expect(texts(in: row).contains("Row 0 0"))
+        guard case .deferredToTheNextTurn = sizing(1) else {
+            Issue.record("only one row a turn sizes its site")
+            return
+        }
+        session.finishLazyRowTurn()
+        guard case .waitingForABatch = build(session, site: site, index: 2).outcome else {
+            Issue.record("a row that does not size its site keeps the row budget")
+            return
+        }
+        #expect(session.failure == nil)
+        _ = session.close()
+    }
+
+    @Test func theBatchForAWaitingRowAlsoBuildsTheRowsDeferredBesideIt() async throws {
+        let session = stepsOnlySession(try compiled(rowsProgram("ForEach(0..<5000, id: \\.self)", row: "Text(verbatim: heavyLabel(number))", extra: heavyRowLabel)))
+        let (site, _) = try #require(lazySite(session))
+        session.finishLazyRowTurn()
+        let (waitingGeneration, waiting) = build(session, site: site, index: 0)
+        let (deferredGeneration, deferred) = build(session, site: site, index: 1)
+        guard case .waitingForABatch = waiting, case .deferredToTheNextTurn = deferred else {
+            Issue.record("expected a waiting and a deferred row, got \(waiting) and \(deferred)")
+            return
+        }
+        _ = await session.handle([.renderLazyRows])
+        #expect(session.lazyRowBuilds == 2)
+        session.finishLazyRowTurn()
+        for (index, generation) in [(0, waitingGeneration), (1, deferredGeneration)] {
+            guard case .built(let row) = session.buildLazyRow(LazyRowRequest(site: site, index: index, key: .number(index), generation: generation)) else {
+                Issue.record("row \(index) should have been built by the batch")
+                return
+            }
+            #expect(texts(in: row).contains("Row \(index) 0"))
+        }
+        #expect(session.lazyRowBuilds == 2)
         _ = session.close()
     }
 
@@ -851,6 +921,127 @@ struct LazyRowSessionTests {
             #expect(session.failure == nil)
         }
         _ = session.close()
+    }
+
+    @Test(arguments: [10_000, 20_000])
+    func partlyBuiltRowsLeaveNoStateBehindWhileScrolling(busySteps: Int) async throws {
+        let extra = """
+        struct Holder: View {
+            let number: Int
+            @State private var count = 0
+            var body: some View {
+                Text(verbatim: "Holder \\(number) \\(count)")
+            }
+        }
+
+        struct Busy: View {
+            let number: Int
+            var body: some View {
+                Text(verbatim: busyLabel(number))
+            }
+        }
+
+        func busyLabel(_ number: Int) -> String {
+            var sum = 0
+            for index in 0..<\(busySteps) {
+                sum = (sum + index) % 7
+            }
+            return "Row \\(number) \\(sum)"
+        }
+        """
+        let row = "VStack { Holder(number: number); Busy(number: number) }"
+        let session = stepsOnlySession(try compiled(rowsProgram("ForEach(0..<5000, id: \\.self)", row: row, extra: extra)))
+        let (site, _) = try #require(lazySite(session))
+        session.finishLazyRowTurn()
+        let baseline = session.machine.heapStatistics.liveObjects
+        var partlyBuilt = 0
+        for round in 0..<150 {
+            var leases: [(Int, Int, LazyRowHolder)] = []
+            for index in [round * 2, round * 2 + 1] {
+                let holder = LazyRowHolder()
+                let (generation, outcome) = build(session, site: site, index: index, holder: holder)
+                switch outcome {
+                case .deferredToTheNextTurn, .waitingForABatch: partlyBuilt += 1
+                default: break
+                }
+                leases.append((index, generation, holder))
+            }
+            for (index, generation, holder) in leases {
+                holder.markGone()
+                session.releaseLazyRow(site: site, key: .number(index), generation: generation, holder: holder)
+            }
+            session.finishLazyRowTurn()
+        }
+        #expect(partlyBuilt >= 150)
+        #expect(session.failure == nil)
+        #expect(session.machine.heapStatistics.liveObjects < baseline + 50, "\(session.machine.heapStatistics.liveObjects - baseline) objects stayed")
+        #expect(await session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aLeaseTakenDuringAParkedBatchLeavesTheRowsActionToTheBatch() async throws {
+        let source = """
+        import SwiftUI
+
+        func slowTotal(_ taps: Int) -> Int {
+            var sum = 0
+            for index in 0..<(taps == 0 ? 10 : 2_000_000) {
+                sum = (sum + index) % 1_000_003
+            }
+            return sum
+        }
+
+        struct Row: View {
+            let number: Int
+            @State private var isOn = false
+            var body: some View {
+                HStack {
+                    Toggle("Row \\(number)", isOn: $isOn)
+                    Button("Flip \\(number)") { print("flip", number) }
+                }
+            }
+        }
+
+        struct ContentView: View {
+            @State private var taps = 0
+
+            var body: some View {
+                VStack {
+                    Button("Tap \\(taps)") { taps += slowTotal(1) }
+                    ScrollView {
+                        LazyVStack {
+                            ForEach(0..<5000, id: \\.self) { number in
+                                Row(number: number)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        """
+        let session = stepsOnlySession(try compiled(source))
+        let (site, _) = try #require(lazySite(session))
+        guard case .rendered(let tree) = session.outcome, let tap = firstAction(in: tree) else {
+            Issue.record("no button")
+            return
+        }
+        let first = LazyRowHolder()
+        guard case .built(let built) = build(session, site: site, index: 7, holder: first).outcome, let flip = firstAction(in: built) else {
+            Issue.record("row 7 should build with its button")
+            return
+        }
+        let batch = Task { await session.handle([.action(tap), .action(flip)], slice: .milliseconds(1)) }
+        while !session.isHandling {
+            await Task.yield()
+        }
+        first.markGone()
+        let second = LazyRowHolder()
+        let renewed = session.leaseLazyRow(site: site, key: .number(7), index: 7, holder: second)
+        _ = await batch.value
+        #expect(session.failure == nil)
+        #expect(session.takeOutput() == "flip 7\n", "the press queued behind the parked action lost the row's action")
+        second.markGone()
+        session.releaseLazyRow(site: site, key: .number(7), generation: renewed, holder: second)
+        #expect(await session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 }
 }

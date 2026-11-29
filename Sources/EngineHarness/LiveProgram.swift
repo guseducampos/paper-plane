@@ -16,10 +16,12 @@ public final class LiveProgram {
 
     public init?(
         _ compiled: CompiledProgram, animates: Bool = false, showsNavigationBars: Bool = true, hostFrame: CGSize? = nil, hostAlignment: Alignment = .center,
-        network: NetworkAccess = .none, capabilities: CapabilityAccess = .none, bridgeShape: BridgeShape = .processDefault
+        network: NetworkAccess = .none, capabilities: CapabilityAccess = .none, bridgeShape: BridgeShape = .processDefault,
+        lazyRowLimits: LazyRowTurnLimits = .standard
     ) {
         let buildStart = ContinuousClock.now
         let session = ProgramSession(compiled, network: network, capabilities: capabilities, lazyRows: .onDemand)
+        session.lazyRowTurnLimits = lazyRowLimits
         guard case .rendered(let first) = session.outcome else {
             _ = session.close()
             return nil

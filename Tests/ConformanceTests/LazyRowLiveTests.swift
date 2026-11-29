@@ -331,3 +331,34 @@ func checkDeferredRowsBuiltOffscreenDoNotAppear() async throws {
     live.closeWindow()
     _ = await live.finish()
 }
+
+@MainActor
+func checkRowStateOutlivesForcedDeferral() async throws {
+    let url = ConformanceLayout.conformanceRoot.appending(path: "Interactive/lazy-rows-toggle-state-after-15-scroll-steps.swift")
+    guard case .compiled(let compiled) = compileProgram(source: try String(contentsOf: url, encoding: .utf8)) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let live = try #require(LiveProgram(compiled, showsNavigationBars: false))
+    #expect(await live.waitUntilIdle())
+    #expect(live.perform(.toggle(0, to: true)))
+    #expect(await live.waitUntilIdle())
+    let toggled = live.image()
+    live.session.lazyRowTurnLimits = LazyRowTurnLimits(steps: maximumLazyRowStepsPerTurn, buildTime: .zero, sizingTime: .zero)
+    let deferralsBefore = live.session.takeLazyRowStatistics().deferrals
+    var deferrals = 0
+    for step in 1...15 {
+        #expect(live.perform(.scroll(to: Double(step) * 600)))
+        #expect(await live.waitUntilIdle())
+        deferrals += live.session.takeLazyRowStatistics().deferrals
+    }
+    let leased = live.session.leasedLazyRowCount
+    #expect(live.perform(.scroll(to: 0)))
+    #expect(await live.waitUntilIdle())
+    let back = live.image()
+    #expect(deferralsBefore >= 0 && deferrals > 100, "forced deferral deferred only \(deferrals) rows")
+    #expect(toggled != nil && back == toggled, "row 0's state was dropped after 15 steps with every turn deferring rows; \(leased) rows were leased at step 15, where a compiled program keeps 347")
+    #expect(live.session.failure == nil)
+    live.closeWindow()
+    _ = await live.finish()
+}

@@ -168,27 +168,37 @@ struct ContentView: View {
 private let lazyRowStackBytes = 512 * 1024
 
 private final class LazyRowBuildOnASmallStack: @unchecked Sendable {
-    let machine: Machine
-    let request: LazyRowRequest
-    var built = false
+    private let compiled: CompiledProgram
+    private(set) var root: ViewNode?
+    private(set) var spliced: ViewNode?
+    private(set) var built = false
+    private(set) var leaks: LeakReport?
     private let done = DispatchSemaphore(value: 0)
 
-    init(machine: Machine, request: LazyRowRequest) {
-        self.machine = machine
-        self.request = request
+    init(_ compiled: CompiledProgram) {
+        self.compiled = compiled
     }
 
-    func run() -> Bool {
+    func run() {
         let thread = Thread { [self] in
-            if case .built = machine.buildLazyRow(request, allowingSteps: maximumLazyRowSteps) {
-                built = true
-            }
+            buildTheThirdRowWithOneMachineOnThisThread()
             done.signal()
         }
         thread.stackSize = lazyRowStackBytes
         thread.start()
         done.wait()
-        return built
+    }
+
+    private func buildTheThirdRowWithOneMachineOnThisThread() {
+        let session = ProgramSession(compiled, lazyRows: .onDemand)
+        defer { leaks = session.close() }
+        guard case .rendered(let first) = session.outcome, let site = lazySiteOf(first) else { return }
+        root = first
+        let machine = session.machine
+        let generation = machine.leaseLazyRow(site: site, key: .number(3), index: 3, holder: LazyRowHolder(), freeing: true)
+        guard case .built = machine.buildLazyRow(LazyRowRequest(site: site, index: 3, key: .number(3), generation: generation), allowingSteps: maximumLazyRowSteps) else { return }
+        built = true
+        spliced = machine.splicingLazyRows(into: first)
     }
 }
 
@@ -199,20 +209,16 @@ func theDeepestLazyRowBuildsWithinASmallStack() throws {
         Issue.record("the worst lazy program was rejected")
         return
     }
-    let session = ProgramSession(compiled, lazyRows: .onDemand)
-    guard case .rendered(let root) = session.outcome else {
-        Issue.record("the worst lazy program did not render: \(session.outcome)")
-        return
-    }
+    let build = LazyRowBuildOnASmallStack(compiled)
+    build.run()
+    #expect(build.built)
+    #expect(build.leaks == LeakReport(liveObjects: 0, liveBytes: 0))
+    let root = try #require(build.root)
     for shape in [BridgeShape.typed, .erased, .typedChildren] {
         let depth = wholeStack(building: root, shape)
         #expect(depth > 0 && depth < maximumWholeStack, "\(shape): \(depth) bytes")
     }
-    let site = try #require(lazySiteOf(root))
-    let generation = session.leaseLazyRow(site: site, key: .number(3), index: 3)
-    let build = LazyRowBuildOnASmallStack(machine: session.machine, request: LazyRowRequest(site: site, index: 3, key: .number(3), generation: generation))
-    #expect(build.run())
-    let spliced = session.splicingLazyRows(into: root)
+    let spliced = try #require(build.spliced)
     let row = try #require(lazyRowsOf(spliced).first)
     for shape in [BridgeShape.typed, .erased, .typedChildren] {
         let rootDepth = wholeStack(building: spliced, shape)
@@ -222,7 +228,6 @@ func theDeepestLazyRowBuildsWithinASmallStack() throws {
             #expect(rowDepth > 0 && rowDepth < maximumWholeStack, "\(shape): the realized row took \(rowDepth) bytes")
         }
     }
-    _ = session.close()
 }
 
 private func lazyRowsOf(_ node: ViewNode) -> [ViewNode] {

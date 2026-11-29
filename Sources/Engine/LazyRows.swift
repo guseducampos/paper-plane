@@ -4,6 +4,7 @@ import Foundation
 import Synchronization
 
 public let lazyRowBuildTimePerTurn = Duration.milliseconds(4)
+public let lazyRowSizingTimePerTurn = Duration.milliseconds(12)
 
 public enum LazyRowMode: Sendable, Equatable {
     case eager
@@ -14,16 +15,25 @@ public struct LazyRowTurnLimits: Sendable, Equatable {
     public let steps: Int
     public let rowSteps: Int
     public let buildTime: Duration
+    public let sizingSteps: Int
+    public let sizingTime: Duration
 
-    public init(steps: Int, rowSteps: Int = maximumLazyRowSteps, buildTime: Duration) {
+    public init(
+        steps: Int, rowSteps: Int = maximumLazyRowSteps, buildTime: Duration,
+        sizingSteps: Int = maximumLazyRowSizingSteps, sizingTime: Duration = lazyRowSizingTimePerTurn
+    ) {
         self.steps = steps
         self.rowSteps = rowSteps
         self.buildTime = buildTime
+        self.sizingSteps = sizingSteps
+        self.sizingTime = sizingTime
     }
 
     public static let standard = LazyRowTurnLimits(steps: maximumLazyRowStepsPerTurn, buildTime: lazyRowBuildTimePerTurn)
-    public static let stepsOnly = LazyRowTurnLimits(steps: maximumLazyRowStepsPerTurn, buildTime: .seconds(3600))
-    public static let unlimited = LazyRowTurnLimits(steps: .max, rowSteps: defaultEventSteps, buildTime: .seconds(3600))
+    public static let stepsOnly = LazyRowTurnLimits(steps: maximumLazyRowStepsPerTurn, buildTime: .seconds(3600), sizingTime: .seconds(3600))
+    public static let unlimited = LazyRowTurnLimits(
+        steps: .max, rowSteps: defaultEventSteps, buildTime: .seconds(3600), sizingSteps: defaultEventSteps, sizingTime: .seconds(3600)
+    )
 }
 
 private let lazyRowOwners = Atomic<Int>(0)
@@ -42,6 +52,7 @@ final class LazyRowLedger: @unchecked Sendable {
     var longestTurnBuildTime = Duration.zero
     var longestRowSteps = 0
     var isPathSweepScheduled = false
+    var hasSizedASiteThisTurn = false
     private var isTurnOpen = false
     private var taken = (requests: 0, builds: 0, deferrals: 0)
 
@@ -57,6 +68,7 @@ final class LazyRowLedger: @unchecked Sendable {
         isTurnOpen = false
         turnSteps = 0
         turnRows = 0
+        hasSizedASiteThisTurn = false
         longestTurnBuildTime = max(longestTurnBuildTime, turnBuildTime)
         turnBuildTime = .zero
     }
@@ -172,17 +184,26 @@ extension ProgramSession {
         guard !isHandling else {
             ledger.deferredDuringABatch = true
             ledger.deferrals += 1
+            machine.markLazyRowDeferred(request)
             return .deferredUntilTheBatchEnds
         }
         guard !machine.lazyRowNeedsABatch(request) else { return .waitingForABatch }
+        if let built = machine.lazyRowBuiltSinceTheRender(request) {
+            return .built(built)
+        }
         ledger.openTurnIfNeeded()
-        guard !ledger.isTurnSpent else {
+        let sizesItsSite = request.sizesItsSite && !ledger.hasSizedASiteThisTurn && ledger.turnBuildTime < ledger.limits.sizingTime
+        guard sizesItsSite || !ledger.isTurnSpent else {
             ledger.deferrals += 1
+            machine.markLazyRowDeferred(request)
             return .deferredToTheNextTurn
         }
-        let allowance = ledger.allowance
+        let rowAllowance = ledger.allowance
+        let allowance = sizesItsSite ? max(ledger.limits.sizingSteps, rowAllowance) : rowAllowance
         let started = ContinuousClock.now
-        let build = machine.buildLazyRow(request, allowingSteps: allowance)
+        ledger.hasSizedASiteThisTurn = ledger.hasSizedASiteThisTurn || sizesItsSite
+        let deadline = sizesItsSite ? started + ledger.limits.sizingTime - ledger.turnBuildTime : nil
+        let build = machine.buildLazyRow(request, allowingSteps: allowance, timedAfter: rowAllowance, until: deadline)
         ledger.turnBuildTime += started.duration(to: .now)
         ledger.turnRows += 1
         switch build {
@@ -196,6 +217,7 @@ extension ProgramSession {
         case .failed(let trap, _) where trap.reason == .stepLimitExceeded && allowance < ledger.limits.rowSteps:
             ledger.turnSteps = max(ledger.turnSteps, ledger.limits.steps)
             ledger.deferrals += 1
+            machine.markLazyRowDeferred(request)
             return .deferredToTheNextTurn
         case .failed(let trap, _) where trap.reason == .stepLimitExceeded:
             ledger.turnSteps = max(ledger.turnSteps, ledger.limits.steps)

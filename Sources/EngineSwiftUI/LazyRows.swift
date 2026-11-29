@@ -65,12 +65,30 @@ final class LazyRowRetry {
     }
 }
 
-final class LazyRowSizes: ObservableObject {
-    private(set) var last: CGSize?
+let unmeasuredLazyRowSide: CGFloat = 1000
 
-    func record(_ size: CGSize) {
-        guard size.width.isFinite, size.height.isFinite, size.width >= 0, size.height >= 0 else { return }
-        last = size
+final class LazyRowSizes: ObservableObject {
+    private var placed: CGSize?
+    private var measured: CGSize?
+
+    var last: CGSize? {
+        placed ?? measured
+    }
+
+    func recordMeasured(_ size: CGSize) {
+        guard size.isRecordable else { return }
+        measured = size
+    }
+
+    func recordPlaced(_ size: CGSize) {
+        guard size.isRecordable else { return }
+        placed = size
+    }
+}
+
+private extension CGSize {
+    var isRecordable: Bool {
+        width.isFinite && height.isFinite && width >= 0 && height >= 0
     }
 }
 
@@ -80,11 +98,12 @@ struct LazyRowSizeRecorder: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let row = subviews.first else { return .zero }
         let size = row.sizeThatFits(proposal)
-        sizes.record(size)
+        sizes.recordMeasured(size)
         return size
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        sizes.recordPlaced(bounds.size)
         subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 
@@ -188,7 +207,8 @@ struct LazyRowSlot: View {
             }
         } else {
             let _ = tokens.lazyRetry?.epoch
-            Color.clear.frame(width: sizes.last?.width ?? 1, height: sizes.last?.height ?? 1)
+            let size = sizes.last ?? CGSize(width: unmeasuredLazyRowSide, height: unmeasuredLazyRowSide)
+            Color.clear.frame(width: size.width, height: size.height)
         }
     }
 
@@ -202,7 +222,9 @@ struct LazyRowSlot: View {
         if let cached = lease.cached, cached.batch == batches {
             return cached.node
         }
-        let request = LazyRowRequest(site: lease.site, index: reference.index, key: lease.key, generation: lease.generation)
+        let request = LazyRowRequest(
+            site: lease.site, index: reference.index, key: lease.key, generation: lease.generation, sizesItsSite: sizes.last == nil
+        )
         switch handlers.build(request) {
         case .built(let node):
             lease.cached = (node, batches)

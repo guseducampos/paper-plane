@@ -174,6 +174,7 @@ public let lazyRowsViewAPI = -79
 public let maximumLazyRows = 100_000
 public let maximumLazyRowSteps = 16_000
 public let maximumLazyRowStepsPerTurn = maximumLazyRowSteps
+public let maximumLazyRowSizingSteps = 200_000
 public let smallestTimerInterval = 0.01
 public let largestTimerInterval = 86_400.0
 public let maximumTimerTicksPerSecond = 250

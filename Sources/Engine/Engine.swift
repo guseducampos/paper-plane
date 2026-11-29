@@ -491,6 +491,38 @@ public final class ProgramSession {
     }
 
     @MainActor
+    private func buildLazyRowsWaitingForABatch(_ slice: Duration) async -> RuntimeTrap? {
+        await restIfDue(.zero)
+        for request in machine.lazyRowsWaitingForABatch {
+            guard let frame = machine.beginLazyRowBuild(request, allowingSteps: eventSteps) else { continue }
+            guard let status = await runLazyRowInSlices(slice) else {
+                _ = machine.finishLazyRowBuild(frame, status: .paused)
+                return interruption
+            }
+            switch machine.finishLazyRowBuild(frame, status: status) {
+            case .built:
+                lazyRowLedger.builds += 1
+                lazyRowLedger.deferredDuringABatch = true
+            case .refused:
+                continue
+            case .failed(let trap, _):
+                return runtimeTrap(trap)
+            }
+        }
+        return nil
+    }
+
+    @MainActor
+    private func runLazyRowInSlices(_ slice: Duration) async -> MachineStatus? {
+        while true {
+            let status = machine.run(stepQuantum: min(stepQuantum, sliceSteps))
+            guard case .paused = status else { return status }
+            await restIfDue(slice)
+            if interruption != nil { return nil }
+        }
+    }
+
+    @MainActor
     private func runCode(_ slice: Duration) async -> RuntimeTrap? {
         trapOf(await runInSlices(slice))
     }
@@ -502,6 +534,7 @@ public final class ProgramSession {
         restartSliceAfterIdleTime()
         defer { finishHandling() }
         var changed = false
+        var buildsWaitingLazyRows = false
         publishedTransaction = .plain
         intermediateSteps = []
         if !events.contains(where: \.isUnattended) {
@@ -576,7 +609,7 @@ public final class ProgramSession {
                 guard let task = tasksByToken[token] else { continue }
                 machine.cancelTask(task)
             case .renderLazyRows:
-                changed = true
+                buildsWaitingLazyRows = true
             case .timerTick(let key):
                 switch beginTimerTick(key) {
                 case .skip:
@@ -602,6 +635,9 @@ public final class ProgramSession {
             return stop(stopped)
         }
         let groups = machine.finishWriteTracking()
+        if !changed, buildsWaitingLazyRows, let trap = await buildLazyRowsWaitingForABatch(slice) {
+            return stop(trap)
+        }
         guard changed, let function = machine.rootViewFunction else { return outcome }
         for group in groups.indices.dropLast() {
             machine.applyState(afterGroup: group)

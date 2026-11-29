@@ -1764,12 +1764,11 @@ struct LiveWindowTests {
     }
 
     @Test(
-        "A lazy row keeps its state after 15 scroll steps of 600 points, as in a swiftc build",
-        .disabled("in a debug build SwiftUI drops the engine's offscreen lazy rows after 8 to 12 such steps; a release dui time run keeps the same 347 leases as a compiled program; see Docs/Pending.md")
+        "A lazy row keeps its state after 15 scroll steps of 600 points while every turn builds one row and defers the rest, as in a swiftc build",
+        .disabled("deferred rows add SwiftUI layout passes, and a lazy stack keeps offscreen rows for about 20 passes, so 47 rows stay leased at step 15 where a compiled program keeps 347 and row 0's state resets; waiting for the owner, see Docs/Pending.md")
     )
-    func lazyRowStateAfterFifteenScrollSteps() async throws {
-        let down = (1...15).map { InteractionStep.scroll(to: Double($0) * 600) }
-        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/lazy-rows-toggle-state-after-15-scroll-steps.swift", steps: [.toggle(0, to: true)] + down + [.scroll(to: 0)]))
+    func lazyRowStateAfterFifteenStepsOfDeferredRows() async throws {
+        try await checkRowStateOutlivesForcedDeferral()
     }
 
     @Test(
@@ -1787,22 +1786,6 @@ struct LiveWindowTests {
     )
     func lazyRowJumpWithOnAppearWrites() async throws {
         try await checkInteractiveProgram(Interaction(file: "lazy-rows-scroll-to-a-far-row-with-varying-heights.swift", steps: [.press(0), .press(1), .press(2)]))
-    }
-
-    @Test(
-        "Lazy rows past the turn's step budget draw after scrolling, built by a batch, as in a swiftc build",
-        .disabled("open: after a scroll the rows waiting for a batch stay blank; see Docs/Pending.md")
-    )
-    func lazyRowsPastTheTurnBudgetWhileScrolling() async throws {
-        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/lazy-rows-past-the-turn-budget-while-scrolling.swift", steps: [.scroll(to: 1500), .scroll(to: 4500)]))
-    }
-
-    @Test(
-        "ForEach rows read a body var changed after the ForEach with its final value, as in a swiftc build",
-        .disabled("the engine builds ForEach rows where the body evaluates the ForEach, before the later change, eager or lazy; see Docs/Pending.md")
-    )
-    func forEachRowsReadAVarChangedAfterTheList() async throws {
-        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/lazy-rows-read-a-var-changed-after-the-list.swift", steps: [.scroll(to: 3000), .press(0), .scroll(to: 6000)]))
     }
 
     @Test(
@@ -1908,7 +1891,10 @@ func checkInteractiveProgram(_ interaction: Interaction, shape: BridgeShape = .p
         Issue.record("engine rejected the program: \(runProgram(source: source).outcome.summary)")
         return
     }
-    guard let live = LiveProgram(compiled, animates: interaction.animates, showsNavigationBars: false, capabilities: CapabilityStub.access(fixture: fixture), bridgeShape: shape) else {
+    guard let live = LiveProgram(
+        compiled, animates: interaction.animates, showsNavigationBars: false, capabilities: CapabilityStub.access(fixture: fixture), bridgeShape: shape,
+        lazyRowLimits: .stepsOnly
+    ) else {
         Issue.record("engine did not produce a view")
         return
     }
