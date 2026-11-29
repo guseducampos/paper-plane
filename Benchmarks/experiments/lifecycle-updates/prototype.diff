@@ -1,0 +1,439 @@
+diff -ruN --exclude=.build Sources/Engine/Engine.swift Sources/Engine/Engine.swift
+--- Sources/Engine/Engine.swift	2026-11-28 22:50:39
++++ Sources/Engine/Engine.swift	2026-11-29 00:07:04
+@@ -460,6 +460,8 @@
+     @MainActor
+     private func restIfDue(_ slice: Duration) async {
+         guard ContinuousClock.now - sliceStart >= slice else { return }
++        Probe.log("[rest]")
++        Probe.count("rests")
+         await withCheckedContinuation { (resumed: CheckedContinuation<Void, Never>) in
+             DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(sliceRestMilliseconds)) {
+                 resumed.resume()
+@@ -643,7 +645,11 @@
+             return stop(trap)
+         }
+         guard changed, let function = machine.rootViewFunction else { return outcome }
++        Probe.log("[render root: \(groups.count) group(s)]")
++        Probe.count("renders")
++        Probe.count("rootBodies", )
+         for group in groups.indices.dropLast() {
++            Probe.count("rootBodies")
+             machine.applyState(afterGroup: group)
+             machine.allowSteps(eventSteps)
+             machine.beginCall(function: function)
+diff -ruN --exclude=.build Sources/EngineSwiftUI/InterpretedView.swift Sources/EngineSwiftUI/InterpretedView.swift
+--- Sources/EngineSwiftUI/InterpretedView.swift	2026-11-28 20:45:33
++++ Sources/EngineSwiftUI/InterpretedView.swift	2026-11-29 00:53:24
+@@ -381,6 +381,48 @@
+     private var writeSequence = 0
+     private var isDraining = false
+     private var bridgeFailure: ProgramFailure?
++    nonisolated(unsafe) static let foldMode = ProcessInfo.processInfo.environment["DUI_FOLD"] ?? "none"
++    private var lifecycleEvents: [ProgramEvent] = []
++    private var isLifecycleFlushScheduled = false
++    var requestTokenFlush: (() -> Void)?
++    let lifecycleSignal = LifecycleSignal()
++    var lastFlush = 0
++
++    private func collectLifecycle(_ event: ProgramEvent) -> Bool {
++        guard Self.foldMode != "none" else { return false }
++        lifecycleEvents.append(event)
++        isIdle = false
++        Probe.log("[collect \(probeName(event))]")
++        guard !isLifecycleFlushScheduled else { return true }
++        isLifecycleFlushScheduled = true
++        switch Self.foldMode {
++        case "token":
++            if let request = requestTokenFlush {
++                request()
++            } else {
++                DispatchQueue.main.async { self.flushLifecycle() }
++            }
++        case "marker":
++            lifecycleSignal.serial += 1
++            Probe.log("[marker signal \(lifecycleSignal.serial)]")
++        case "perform":
++            RunLoop.main.perform { MainActor.assumeIsolated { self.flushLifecycle() } }
++            CFRunLoopWakeUp(CFRunLoopGetMain())
++        default:
++            DispatchQueue.main.async { self.flushLifecycle() }
++        }
++        return true
++    }
++
++    func flushLifecycle() {
++        guard isLifecycleFlushScheduled else { return }
++        isLifecycleFlushScheduled = false
++        Probe.log("[flush \(lifecycleEvents.count) lifecycle events draining=\(isDraining)]")
++        pendingEvents += lifecycleEvents
++        lifecycleEvents = []
++        guard !isDraining else { return }
++        drainStartingNow()
++    }
+     #if DEBUG
+     public private(set) var slotRootTypeChanges: [String] = []
+ 
+@@ -448,6 +490,7 @@
+     }
+ 
+     func reportGeometry(_ binding: Int, _ value: ViewArgument) {
++        Probe.log("[geometry report \(binding)]")
+         guard bridgeFailure == nil, failure == nil else { return }
+         geometryReports[binding] = value
+         guard !isGeometryFlushScheduled else { return }
+@@ -529,17 +572,20 @@
+     }
+ 
+     public var isSettled: Bool {
+-        isIdle && countLiveTasks() == 0 && !isGeometryFlushScheduled && !lazyRetry.isScheduled && !isLazyRenderPending && unattendedAfterThisUpdate.isEmpty
++        isIdle && lifecycleEvents.isEmpty && countLiveTasks() == 0 && !isGeometryFlushScheduled && !lazyRetry.isScheduled && !isLazyRenderPending && unattendedAfterThisUpdate.isEmpty
+     }
+ 
+     public func runTask(_ action: Int) async {
++        Probe.log("[SwiftUI task starts \(action)]")
+         guard bridgeFailure == nil else { return }
+         nextTaskToken += 1
+         let token = nextTaskToken
+         await withTaskCancellationHandler {
+             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                 taskContinuations[token] = continuation
+-                enqueue(.startTask(action: action, token: token))
++                if !collectLifecycle(.startTask(action: action, token: token)) {
++                    enqueue(.startTask(action: action, token: token))
++                }
+             }
+         } onCancel: {
+             Task { @MainActor [weak self] in
+@@ -611,8 +657,10 @@
+     }
+ 
+     public func performObserver(_ action: Int) {
++        Probe.log("[observer \(action) draining=\(isDraining)]")
+         guard bridgeFailure == nil else { return }
+         forgetGeometryHistory()
++        if collectLifecycle(.unattendedAction(action)) { return }
+         pendingEvents.append(.unattendedAction(action))
+         isIdle = false
+         guard !isDraining else { return }
+@@ -625,9 +673,11 @@
+     }
+ 
+     public func performUnattended(_ action: Int) {
++        Probe.log("[unattended \(action) draining=\(isDraining)]")
+         guard bridgeFailure == nil else { return }
+         releaseUnattendedAfterThisUpdate()
+         forgetGeometryHistory()
++        if collectLifecycle(.unattendedAction(action)) { return }
+         pendingEvents.append(.unattendedAction(action))
+         isIdle = false
+         guard !isDraining else { return }
+@@ -660,7 +710,13 @@
+     }
+ 
+     private func show(_ node: ViewNode) {
+-        let tree = DisplayedTree(owner: serial, node: node)
++        if ProcessInfo.processInfo.environment["DUI_NOPUBLISH"] != nil, Probe.turn > 3 {
++            probeSkipAll = true
++            return
++        }
++        Probe.count("publishes")
++        Probe.log("[publish]")
++        let tree = DisplayedTree(owner: serial, node: node, flush: lastFlush)
+         for entry in displays {
+             entry.display?.show?(tree)
+         }
+@@ -706,12 +762,14 @@
+     private func enqueue(_ event: ProgramEvent) {
+         guard bridgeFailure == nil else { return }
+         pendingEvents.append(event)
++        Probe.log("[enqueue \(probeName(event)) idle=\(isIdle)]")
+         guard isIdle else { return }
+         isIdle = false
+         Task { await drain() }
+     }
+ 
+     private func drainStartingNow() {
++        Probe.log("[drain starts now]")
+         Task.immediate { await self.drain() }
+     }
+ 
+@@ -724,6 +782,8 @@
+                 releaseUnattendedAfterThisUpdate()
+             }
+             let batch = pendingEvents
++            Probe.count("batches")
++            Probe.log("[batch \(Probe.counts["batches"] ?? 0): \(batch.map(probeName).joined(separator: " "))]")
+             let lastSequenceInBatch = writeSequence
+             pendingEvents = []
+             let previous = pendingWrites.isEmpty ? node : node.map { lazyRows?.splice($0) ?? $0 }
+@@ -753,6 +813,52 @@
+     }
+ }
+ 
++nonisolated(unsafe) var probeSkipAll = false
++
++func probeName(_ event: ProgramEvent) -> String {
++    switch event {
++    case .action(let index): "action\(index)"
++    case .unattendedAction(let index): "unattended\(index)"
++    case .actionGroup: "group"
++    case .write(let index, _): "write\(index)"
++    case .startTask(let action, _): "startTask\(action)"
++    case .resumeTask(let task): "resume\(task)"
++    case .cancelTask: "cancelTask"
++    case .renderLazyRows: "renderLazyRows"
++    case .timerTick: "tick"
++    }
++}
++
++@MainActor @Observable
++final class LifecycleSignal {
++    var serial = 0
++}
++
++struct SignalMarker: View {
++    let signal: LifecycleSignal
++    let flush: () -> Void
++
++    var body: some View {
++        let _ = Probe.log("[signal marker body \(signal.serial)]")
++        Color.clear
++            .frame(width: 1, height: 1)
++            .onAppear(perform: flush)
++            .id(signal.serial)
++    }
++}
++
++struct FlushMarker: View {
++    let serial: Int
++    let flush: () -> Void
++
++    var body: some View {
++        let _ = Probe.log("[marker body \(serial)]")
++        Color.clear
++            .frame(width: 1, height: 1)
++            .onAppear(perform: flush)
++    }
++}
++
+ public enum FailureNotice {
+     case standard
+     case hidden
+@@ -762,6 +868,7 @@
+ struct DisplayedTree {
+     let owner: Int
+     let node: ViewNode?
++    var flush = 0
+ }
+ 
+ @MainActor
+@@ -777,6 +884,7 @@
+     @ObservedObject private var model: ProgramModel
+     @State private var displayed: DisplayedTree
+     @State private var display = TreeDisplay()
++    @State private var flushToken = 0
+     private let tokens: DesignTokens
+     private let decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
+     private let showsNavigationBars: Bool
+@@ -809,11 +917,26 @@
+     }
+ 
+     public var body: some View {
++        let _ = Probe.log("[SwiftUI update: ProgramView body token=\(flushToken)]")
++        let _ = Probe.count("programViewBodies")
+         programContent.overlay(alignment: .bottom) {
+             if let failure = model.failure {
+                 notice(for: failure)
+             }
+         }
++        .overlay(alignment: .topLeading) {
++            SignalMarker(signal: model.lifecycleSignal) {
++                Probe.log("[signal onAppear]")
++                model.flushLifecycle()
++            }
++        }
++        .overlay(alignment: .topLeading) {
++            FlushMarker(serial: displayed.flush) {
++                Probe.log("[token onAppear]")
++                model.flushLifecycle()
++            }
++            .id(displayed.flush)
++        }
+     }
+ 
+     private var shownNode: ViewNode? {
+@@ -860,6 +983,14 @@
+     private func attachDisplay() {
+         let state = _displayed
+         display.show = { shown in state.wrappedValue = shown }
++        let flushState: State<Int> = _flushToken
++        model.requestTokenFlush = {
++            var next = state.wrappedValue
++            next.flush += 1
++            model.lastFlush = next.flush
++            state.wrappedValue = next
++            Probe.log("[token written]")
++        }
+         model.attach(display)
+     }
+ 
+diff -ruN --exclude=.build Sources/EngineSwiftUI/LazyRows.swift Sources/EngineSwiftUI/LazyRows.swift
+--- Sources/EngineSwiftUI/LazyRows.swift	2026-11-28 23:42:52
++++ Sources/EngineSwiftUI/LazyRows.swift	2026-11-29 00:49:24
+@@ -96,6 +96,7 @@
+     let sizes: LazyRowSizes
+ 
+     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
++        Probe.sizings += 1
+         guard let row = subviews.first else { return .zero }
+         let size = row.sizeThatFits(proposal)
+         sizes.recordMeasured(size)
+@@ -103,6 +104,7 @@
+     }
+ 
+     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
++        Probe.placements += 1
+         sizes.recordPlaced(bounds.size)
+         subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+     }
+@@ -168,16 +170,38 @@
+     }
+ }
+ 
++nonisolated(unsafe) let probeBoxed = ProcessInfo.processInfo.environment["DUI_BOXED"] != nil
++
++final class RowBox: ObservableObject {
++    var built: [Int: ViewNode] = [:]
++    var tokens: RenderContext?
++    let sizes = LazyRowSizes()
++
++    func update(built: [Int: ViewNode], tokens: RenderContext) {
++        self.built = built
++        self.tokens = tokens
++    }
++}
++
+ struct LazyRowsView: View {
+     let node: ViewNode
+     let tokens: RenderContext
+     @StateObject private var sizes = LazyRowSizes()
++    @StateObject private var rowBox = RowBox()
+ 
+     var body: some View {
+         let site = node.int(lazySiteArgument) ?? 0
+         let built = Dictionary(node.views(lazyRowsArgument).map { ($0.int(rowIndexArgument) ?? -1, $0) }, uniquingKeysWith: { first, _ in first })
+-        ForEach(LazyRowReferences(node), id: \.elementID) { reference in
+-            _UnaryViewAdaptor(LazyRowSlot(site: site, reference: reference, built: built[reference.index], tokens: tokens, sizes: sizes))
++        if probeBoxed {
++            let _ = rowBox.update(built: built, tokens: tokens)
++            let box = rowBox
++            ForEach(LazyRowReferences(node), id: \.elementID) { reference in
++                _UnaryViewAdaptor(LazyRowSlot(site: site, reference: reference, built: box.built[reference.index], tokens: box.tokens!, sizes: box.sizes))
++            }
++        } else {
++            ForEach(LazyRowReferences(node), id: \.elementID) { reference in
++                _UnaryViewAdaptor(LazyRowSlot(site: site, reference: reference, built: built[reference.index], tokens: tokens, sizes: sizes))
++            }
+         }
+     }
+ }
+@@ -200,6 +224,7 @@
+     }
+ 
+     var body: some View {
++        let _ = Probe.count("rowSlotBodies")
+         let _ = lease.renewIfNeeded(site: site, reference: reference, tokens: tokens)
+         if let row = currentRow() {
+             LazyRowSizeRecorder(sizes: sizes) {
+diff -ruN --exclude=.build Sources/EngineVM/Machine.swift Sources/EngineVM/Machine.swift
+--- Sources/EngineVM/Machine.swift	2026-11-28 19:32:05
++++ Sources/EngineVM/Machine.swift	2026-11-29 00:07:04
+@@ -1745,6 +1745,7 @@
+     @inline(never)
+     private func emitLine(_ reference: Ref) -> Bool {
+         let line = stringValue(reference)
++        Probe.log("print " + line)
+         output += line
+         output += "\n"
+         outputBytes += line.utf8.count + 1
+diff -ruN --exclude=.build Sources/EngineVM/Probe.swift Sources/EngineVM/Probe.swift
+--- Sources/EngineVM/Probe.swift	1969-12-31 18:00:00
++++ Sources/EngineVM/Probe.swift	2026-11-29 00:10:47
+@@ -0,0 +1,52 @@
++import Foundation
++
++public enum Probe {
++    nonisolated(unsafe) public static var turn = 0
++    nonisolated(unsafe) public static var logged = false
++    nonisolated(unsafe) public static var enabled = ProcessInfo.processInfo.environment["DUI_PROBE"] != nil
++    nonisolated(unsafe) public static var counts: [String: Int] = [:]
++    nonisolated(unsafe) public static var installed = false
++    nonisolated(unsafe) public static var placements = 0
++    nonisolated(unsafe) public static var sizings = 0
++
++    public static func log(_ text: String) {
++        guard enabled else { return }
++        print("t\(turn) \(text)")
++        fflush(stdout)
++        logged = true
++    }
++
++    public static func count(_ key: String) {
++        guard enabled else { return }
++        counts[key, default: 0] += 1
++    }
++
++    public static func installTurnObserver() {
++        guard enabled, !installed else { return }
++        installed = true
++        let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, CFIndex.max) { _, _ in
++            if placements > 0 || sizings > 0 {
++                print("t\(turn) [row layout: \(sizings) sizings, \(placements) placements]")
++                counts["rowPlacements", default: 0] += placements
++                placements = 0
++                sizings = 0
++                logged = true
++            }
++            if logged {
++                print("t\(turn) -- turn ends")
++                fflush(stdout)
++                logged = false
++            }
++            turn += 1
++        }
++        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
++    }
++
++    public static func summary() -> String {
++        counts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ")
++    }
++
++    public static func resetCounts() {
++        counts = [:]
++    }
++}
+diff -ruN --exclude=.build Sources/dui/main.swift Sources/dui/main.swift
+--- Sources/dui/main.swift	2026-11-28 20:45:50
++++ Sources/dui/main.swift	2026-11-29 00:07:17
+@@ -1,4 +1,5 @@
+ import EngineHarness
++import EngineVM
+ import EngineSwiftUI
+ import ViewSnapshot
+ import Engine
+@@ -274,8 +275,13 @@
+     guard case .compiled(let compiled) = compileProgram(source: source) else {
+         return check(path, policy: .none)
+     }
++    Probe.installTurnObserver()
+     let failure = waitFor {
+-        await timeSteps(of: compiled, steps: steps) { print($0) }
++        await timeSteps(of: compiled, steps: steps) { line in
++            Probe.log("== " + line + " | " + Probe.summary())
++            Probe.resetCounts()
++            if !Probe.enabled { print(line) }
++        }
+     }
+     guard let failure else { return 0 }
+     printError("\(path): \(failure)")
