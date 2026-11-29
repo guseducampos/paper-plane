@@ -131,7 +131,7 @@ public final class Machine {
     var sliceCharge = 0
     var shapeInputWords = 0
     private var geometryReaderCount = 0
-    private let maximumRemovedActions = 4096
+    let maximumRemovedActions = 4096
     private var nextIdentity = 1
     let identityPath = UnsafeMutablePointer<UInt64>.allocate(capacity: maximumIdentityLevels)
     var identityCount = 0
@@ -2022,4 +2022,16 @@ struct ElementPathKey: Hashable {
     let parent: Int
     let element: ElementKey
     let generation: Int
+}
+
+extension Machine {
+    @inline(never)
+    func dropViewState(onPaths released: Set<Int>) {
+        for (key, reference) in viewStates where released.contains(key.path) {
+            heap.release(reference)
+        }
+        viewStates = viewStates.filter { !released.contains($0.key.path) }
+        viewPaths = viewPaths.filter { !released.contains($0.value) }
+        elementPaths = elementPaths.filter { !released.contains($0.value) }
+    }
 }

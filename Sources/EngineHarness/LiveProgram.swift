@@ -52,9 +52,13 @@ public final class LiveProgram {
         let hosted = hostFrame.map { AnyView(view.frame(width: $0.width, height: $0.height, alignment: hostAlignment)) } ?? AnyView(view)
         live = LiveSnapshot(hosted, animates: animates) { step, frames in
             if let key = located?() { return frames.frames[key] }
-            return model.node.flatMap { EngineControls.key(for: step, in: $0) }.flatMap { frames.frames[$0] }
+            return model.node.map(session.splicingLazyRows).flatMap { EngineControls.key(for: step, in: $0) }.flatMap { frames.frames[$0] }
         }
         located = { [unowned self] in target }
+    }
+
+    public var controlTree: ViewNode? {
+        model.node.map(session.splicingLazyRows)
     }
 
     public func perform(_ step: InteractionStep, onControl id: Int) -> Bool {
@@ -290,6 +294,10 @@ public enum TimingFailure: Error, CustomStringConvertible {
     }
 }
 
+private func lazyRowLine(_ rows: LazyRowStatistics, leased: Int) -> String {
+    "lazy rows requested \(rows.requests) built \(rows.builds) deferred \(rows.deferrals) leased \(leased) longest turn \(rows.longestTurnBuildTime / .milliseconds(1)) longest row steps \(rows.longestRowSteps)"
+}
+
 @MainActor
 public func timeSteps(
     of compiled: CompiledProgram,
@@ -300,6 +308,10 @@ public func timeSteps(
     defer { ProcessInfo.processInfo.endActivity(activity) }
     guard let live = LiveProgram(compiled) else { return .noView }
     report(timingLine(first: live.firstFrame))
+    let firstRows = live.session.takeLazyRowStatistics()
+    if firstRows.requests > 0 {
+        report(lazyRowLine(firstRows, leased: live.session.leasedLazyRowCount))
+    }
     var failure: TimingFailure?
     for step in steps {
         let before = live.model.node
@@ -307,11 +319,15 @@ public func timeSteps(
             failure = .stepFailed(step)
             break
         }
-        guard live.model.node != before else {
+        let rows = live.session.takeLazyRowStatistics()
+        guard live.model.node != before || (step.isScroll && rows.builds > 0) else {
             failure = .stepChangedNothing(step)
             break
         }
         report(timingLine(step: timing))
+        if rows.requests > 0 {
+            report(lazyRowLine(rows, leased: live.session.leasedLazyRowCount))
+        }
     }
     let leftover = await live.finish()
     if failure == nil, leftover != LeakReport(liveObjects: 0, liveBytes: 0) {

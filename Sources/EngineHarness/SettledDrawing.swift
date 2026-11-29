@@ -19,6 +19,7 @@ public func drawSettled<Drawn>(
     _ draw: (ViewNode, @escaping @MainActor (Int, ViewArgument) -> Void, @escaping LayoutStop) -> Drawn
 ) -> SettledDrawing<Drawn>? {
     guard case .rendered(var node) = session.outcome else { return nil }
+    session.lazyRowTurnLimits = .unlimited
     let stops = LayoutStops()
     let stop: LayoutStop = { stops.first = stops.first ?? $0 }
     for _ in 0..<maximumSettlingDraws {

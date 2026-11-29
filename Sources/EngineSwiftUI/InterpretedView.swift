@@ -59,8 +59,7 @@ struct RenderContext: Equatable {
     var loadedImageID = 0
     var lazyRows: LazyRowHandlers?
     var lazyRetry: LazyRowRetry?
-    var lazyRowAnswered: @MainActor () -> Void = {}
-    var lazyRowReleased: (@MainActor () -> Void)?
+    var lazyRowUnavailable: @MainActor () -> Void = {}
 
     @MainActor @inline(never)
     func control(_ view: AnyView, _ node: ViewNode) -> AnyView {
@@ -276,8 +275,7 @@ public struct InterpretedView: View {
         recordsLayoutStops: Bool = false,
         lazyRows: LazyRowHandlers? = nil,
         lazyRetry: LazyRowRetry? = nil,
-        lazyRowAnswered: (@MainActor () -> Void)? = nil,
-        lazyRowReleased: (@MainActor () -> Void)? = nil
+        lazyRowUnavailable: (@MainActor () -> Void)? = nil
     ) {
         self.node = node
         self.openURL = openURL
@@ -312,10 +310,9 @@ public struct InterpretedView: View {
         context.recordsLayoutStops = recordsLayoutStops
         context.lazyRows = lazyRows
         context.lazyRetry = lazyRetry
-        if let lazyRowAnswered {
-            context.lazyRowAnswered = lazyRowAnswered
+        if let lazyRowUnavailable {
+            context.lazyRowUnavailable = lazyRowUnavailable
         }
-        context.lazyRowReleased = lazyRowReleased
         self.tokens = context
     }
 
@@ -325,7 +322,6 @@ public struct InterpretedView: View {
 }
 
 public let geometryFlushInterval = Duration.seconds(1) / 120
-let lazyRowReleasesBeforeARefresh = 64
 
 private extension Duration {
     var timeInterval: TimeInterval {
@@ -359,8 +355,6 @@ public final class ProgramModel: ObservableObject {
     private var lastGeometryFlush: ContinuousClock.Instant?
     let lazyRows: LazyRowHandlers?
     let lazyRetry = LazyRowRetry()
-    private var isLazyRefreshScheduled = false
-    private var lazyRowsReleasedSinceRefresh = 0
     var drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? {
         guard hostDrawShape != nil else { return nil }
         return { [weak self] action, fingerprint, rect in
@@ -420,30 +414,8 @@ public final class ProgramModel: ObservableObject {
         finishAllTasks()
     }
 
-    func lazyRowAnswered() {
+    func lazyRowUnavailable() {
         noticeFailureAfterDrawing()
-        scheduleLazyRefresh()
-    }
-
-    func lazyRowReleased() {
-        lazyRowsReleasedSinceRefresh += 1
-        guard lazyRowsReleasedSinceRefresh >= lazyRowReleasesBeforeARefresh else { return }
-        scheduleLazyRefresh()
-    }
-
-    private func scheduleLazyRefresh() {
-        guard !isLazyRefreshScheduled, bridgeFailure == nil, failure == nil else { return }
-        isLazyRefreshScheduled = true
-        DispatchQueue.main.async { [weak self] in
-            self?.refreshLazyRows()
-        }
-    }
-
-    private func refreshLazyRows() {
-        isLazyRefreshScheduled = false
-        lazyRowsReleasedSinceRefresh = 0
-        guard bridgeFailure == nil, failure == nil, readFailure() == nil else { return }
-        enqueue(.refreshLazyRows)
     }
 
     func stopForLayout(_ reason: TrapReason) {
@@ -541,7 +513,7 @@ public final class ProgramModel: ObservableObject {
     }
 
     public var isSettled: Bool {
-        isIdle && countLiveTasks() == 0 && !isGeometryFlushScheduled && !isLazyRefreshScheduled && unattendedAfterThisUpdate.isEmpty
+        isIdle && countLiveTasks() == 0 && !isGeometryFlushScheduled && !lazyRetry.isScheduled && unattendedAfterThisUpdate.isEmpty
     }
 
     public func runTask(_ action: Int) async {
@@ -738,13 +710,13 @@ public final class ProgramModel: ObservableObject {
             let batch = pendingEvents
             let lastSequenceInBatch = writeSequence
             pendingEvents = []
+            let previous = pendingWrites.isEmpty ? node : node.map { lazyRows?.splice($0) ?? $0 }
             let updated = await handleEvents(batch)
             let publication = takePublication()
             let steps = publication.steps
             let transaction = publication.transaction
             let settled = pendingWrites.filter { $0.value.sequence <= lastSequenceInBatch }
             pendingWrites = pendingWrites.filter { $0.value.sequence > lastSequenceInBatch }
-            let previous = node
             if let updated {
                 for step in steps {
                     publish(step.node, in: step.transaction)
@@ -757,7 +729,7 @@ public final class ProgramModel: ObservableObject {
                 epoch += 1
             }
             if lazyRows?.takeDeferredDuringABatch() == true {
-                lazyRetry.bump()
+                lazyRetry.bumpNextTurn()
             }
             refreshFailure()
         }
@@ -863,8 +835,7 @@ public struct ProgramView: View {
                 stopForLayout: { model.stopForLayout($0) },
                 lazyRows: model.lazyRows,
                 lazyRetry: model.lazyRetry,
-                lazyRowAnswered: { model.lazyRowAnswered() },
-                lazyRowReleased: { model.lazyRowReleased() }
+                lazyRowUnavailable: { model.lazyRowUnavailable() }
             )
         }
     }

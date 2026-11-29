@@ -2248,5 +2248,128 @@
         "scroll": 0.0
       }
     ]
+  },
+  {
+    "file": "lazy-rows-modifier-content-placed-twice.swift",
+    "steps": [
+      0
+    ]
+  },
+  {
+    "file": "lazy-rows-button-in-a-row-scrolled-into-view.swift",
+    "steps": [
+      {
+        "scroll": 3000.0
+      },
+      0,
+      2
+    ]
+  },
+  {
+    "file": "lazy-rows-read-a-var-a-closure-changed-in-body.swift",
+    "steps": [
+      {
+        "scroll": 3000.0
+      },
+      0,
+      {
+        "scroll": 6000.0
+      }
+    ]
+  },
+  {
+    "file": "lazy-rows-toggle-state-after-25-scroll-steps.swift",
+    "steps": [
+      {
+        "toggle": 0,
+        "to": true
+      },
+      {
+        "scroll": 600.0
+      },
+      {
+        "scroll": 1200.0
+      },
+      {
+        "scroll": 1800.0
+      },
+      {
+        "scroll": 2400.0
+      },
+      {
+        "scroll": 3000.0
+      },
+      {
+        "scroll": 3600.0
+      },
+      {
+        "scroll": 4200.0
+      },
+      {
+        "scroll": 4800.0
+      },
+      {
+        "scroll": 5400.0
+      },
+      {
+        "scroll": 6000.0
+      },
+      {
+        "scroll": 6600.0
+      },
+      {
+        "scroll": 7200.0
+      },
+      {
+        "scroll": 7800.0
+      },
+      {
+        "scroll": 8400.0
+      },
+      {
+        "scroll": 9000.0
+      },
+      {
+        "scroll": 9600.0
+      },
+      {
+        "scroll": 10200.0
+      },
+      {
+        "scroll": 10800.0
+      },
+      {
+        "scroll": 11400.0
+      },
+      {
+        "scroll": 12000.0
+      },
+      {
+        "scroll": 12600.0
+      },
+      {
+        "scroll": 13200.0
+      },
+      {
+        "scroll": 13800.0
+      },
+      {
+        "scroll": 14400.0
+      },
+      {
+        "scroll": 15000.0
+      },
+      {
+        "scroll": 0.0
+      }
+    ]
+  },
+  {
+    "file": "lazy-rows-scroll-to-the-last-row-with-varying-heights.swift",
+    "steps": [
+      0,
+      1,
+      2
+    ]
   }
 ]

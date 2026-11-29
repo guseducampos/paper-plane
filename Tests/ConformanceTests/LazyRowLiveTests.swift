@@ -4,7 +4,9 @@ import EngineHarness
 import EngineSwiftUI
 import EngineVM
 import Foundation
+import SwiftUI
 import Testing
+import ViewSnapshot
 
 private let taskRowsProgram = """
 import SwiftUI
@@ -128,6 +130,204 @@ func checkATrapInARowReachedOnlyByScrolling() async throws {
     }
     #expect(live.model.failure?.reason == .indexOutOfRange)
     #expect(live.model.failure?.line == 8, "\(String(describing: live.model.failure))")
+    live.closeWindow()
+    _ = await live.finish()
+}
+
+private let plainRowsProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var taps = 0
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Button("Tap \\(taps)") { taps += 1 }
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(0..<5000, id: \\.self) { number in
+                        Text(verbatim: "Row \\(number) taps \\(taps)")
+                            .frame(width: 140, height: 30)
+                    }
+                }
+            }
+        }
+        .frame(width: 150, height: 230)
+    }
+}
+"""
+
+@MainActor
+private func press(_ model: ProgramModel) async throws {
+    let action = try #require(model.node.flatMap { EngineControls.actionID(at: 0, in: $0) })
+    model.perform(action)
+    try await waitForIdle(model)
+}
+
+@MainActor
+private func lazyModel(_ source: String) throws -> (ProgramSession, ProgramModel) {
+    guard case .compiled(let compiled) = compileProgram(source: source) else { throw CancellationError() }
+    let session = ProgramSession(compiled)
+    guard case .rendered(let first) = session.outcome else { throw CancellationError() }
+    let model = ProgramModel(
+        node: first,
+        handle: { events in
+            if case .rendered(let view) = await session.handle(events) { return view }
+            return nil
+        },
+        publication: { session.takePublication() },
+        failure: { session.failure },
+        lazyRows: session.lazyRowHandlers
+    )
+    return (session, model)
+}
+
+@MainActor
+func checkTwoProgramViewsOfOneLazyModelDrawRows() async throws {
+    let (session, model) = try lazyModel(plainRowsProgram)
+    let shown = LiveSnapshot(HStack(spacing: 0) { ProgramView(model: model); ProgramView(model: model) })
+    _ = shown.image()
+    try await press(model)
+    let both = shown.image()
+    shown.finish()
+    let (leftSession, left) = try lazyModel(plainRowsProgram)
+    let (rightSession, right) = try lazyModel(plainRowsProgram)
+    let separate = LiveSnapshot(HStack(spacing: 0) { ProgramView(model: left); ProgramView(model: right) })
+    _ = separate.image()
+    try await press(left)
+    try await press(right)
+    let expected = separate.image()
+    separate.finish()
+    #expect(both != nil && both == expected, "one of the two views of one model drew blank rows")
+    for running in [session, leftSession, rightSession] {
+        _ = running.close()
+    }
+}
+
+@MainActor
+private final class ShownLazyModel: ObservableObject {
+    @Published var model: ProgramModel
+
+    init(_ model: ProgramModel) {
+        self.model = model
+    }
+}
+
+private struct LazyModelSwitcher: View {
+    @ObservedObject var shown: ShownLazyModel
+
+    var body: some View {
+        ProgramView(model: shown.model)
+    }
+}
+
+@MainActor
+func checkANewModelInTheSameViewDrawsItsRows() async throws {
+    let (firstSession, first) = try lazyModel(plainRowsProgram)
+    let (secondSession, second) = try lazyModel(plainRowsProgram)
+    let shown = ShownLazyModel(first)
+    let live = LiveSnapshot(LazyModelSwitcher(shown: shown))
+    _ = live.image()
+    shown.model = second
+    _ = live.image()
+    try await press(second)
+    let swapped = live.image()
+    live.finish()
+    let (freshSession, fresh) = try lazyModel(plainRowsProgram)
+    let alone = LiveSnapshot(ProgramView(model: fresh))
+    _ = alone.image()
+    try await press(fresh)
+    let expected = alone.image()
+    alone.finish()
+    #expect(swapped != nil && swapped == expected, "the view kept the first model's leases and drew blank rows")
+    #expect(secondSession.failure == nil)
+    for running in [firstSession, secondSession, freshSession] {
+        _ = running.close()
+    }
+}
+
+@MainActor
+func checkScrollingRunsNoProgramCodeButRowBuilds() async throws {
+    guard case .compiled(let compiled) = compileProgram(source: plainRowsProgram) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let live = try #require(LiveProgram(compiled, showsNavigationBars: false))
+    #expect(await live.waitUntilIdle())
+    let batches = live.session.lazyRowHandlers.completedBatches()
+    let builds = live.session.lazyRowBuilds
+    for step in 1...20 {
+        #expect(live.perform(.scroll(to: Double(step) * 600)))
+        #expect(await live.waitUntilIdle())
+    }
+    #expect(live.session.lazyRowHandlers.completedBatches() == batches, "scrolling ran \(live.session.lazyRowHandlers.completedBatches() - batches) batches")
+    #expect(live.session.lazyRowBuilds > builds + 100)
+    #expect(live.session.failure == nil)
+    live.closeWindow()
+    _ = await live.finish()
+}
+
+
+private let slowAppearingRowsProgram = """
+import SwiftUI
+
+func label(_ number: Int) -> String {
+    var text = ""
+    for part in 0..<12000 {
+        text = "\\(number) \\(part)"
+    }
+    return text
+}
+
+struct SlowRow: View {
+    let number: Int
+
+    var body: some View {
+        Text(verbatim: "Row \\(label(number))")
+            .frame(height: 30)
+            .onAppear { print("appear", number) }
+            .onDisappear { print("disappear", number) }
+    }
+}
+
+struct ContentView: View {
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(0..<5000, id: \\.self) { number in
+                    SlowRow(number: number)
+                }
+            }
+        }
+        .frame(width: 300, height: 200)
+    }
+}
+"""
+
+@MainActor
+func checkDeferredRowsBuiltOffscreenDoNotAppear() async throws {
+    guard case .compiled(let compiled) = compileProgram(source: slowAppearingRowsProgram) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let live = try #require(LiveProgram(compiled, showsNavigationBars: false))
+    #expect(await live.waitUntilIdle())
+    #expect(live.perform(.scroll(to: 30_000)))
+    #expect(live.perform(.scroll(to: 60_000)))
+    #expect(await live.waitUntilIdle())
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(await live.waitUntilIdle())
+    var balance: [Int: Int] = [:]
+    let output = live.session.takeOutput()
+    for line in output.split(separator: "\n") {
+        let parts = line.split(separator: " ")
+        guard parts.count == 2, let number = Int(parts[1]) else { continue }
+        balance[number, default: 0] += parts[0] == "appear" ? 1 : -1
+    }
+    let shown = Set(balance.filter { $0.value != 0 }.keys)
+    #expect(shown == Set(2000...2006), "rows counted as shown: \(shown.sorted())")
+    #expect(balance.values.allSatisfy { $0 == 0 || $0 == 1 })
+    #expect(live.session.failure == nil)
     live.closeWindow()
     _ = await live.finish()
 }

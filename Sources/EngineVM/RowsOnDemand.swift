@@ -1,4 +1,5 @@
 import EngineBytecode
+import Synchronization
 
 public enum LazyRowKey: Hashable, Sendable {
     case number(Int)
@@ -50,9 +51,40 @@ struct LazySite {
     let environment: Ref
 }
 
+public final class LazyRowHolder: Sendable {
+    private let gone: Atomic<Bool>
+
+    public init() {
+        gone = Atomic(false)
+    }
+
+    public var isGone: Bool {
+        gone.load(ordering: .acquiring)
+    }
+
+    public func markGone() {
+        gone.store(true, ordering: .releasing)
+    }
+}
+
+struct OnDemandRow {
+    let node: ViewNode
+    let index: Int
+    let nodes: Int
+    let actions: [RecordedAction]
+    let bindings: [(key: BindingKey, id: Int, root: ObjectPointer?)]
+    let identities: [(key: Int, identity: Int)]
+    let paths: Set<Int>
+}
+
 struct LazyLease {
     let generation: Int
     var index: Int
+    var holders: [LazyRowHolder]
+
+    var hasALiveHolder: Bool {
+        holders.contains { !$0.isGone }
+    }
 }
 
 struct LazyRowState {
@@ -61,10 +93,16 @@ struct LazyRowState {
     var duplicateChecks: [Int: (keys: LazyRowKeys, hasDuplicates: Bool)] = [:]
     var nextGeneration = 1
     var nodesSinceRender = 0
+    var onDemandNodes = 0
+    var onDemandRows: [Int: [LazyRowKey: OnDemandRow]] = [:]
+    var releasedPaths: Set<Int> = []
 }
 
 private let lazyEnvironmentFunction: Int32 = -7
 private let lazyRowsArgument = 7
+private let lazySiteArgument = 3
+private let lazyRowsNodeArgument = 5
+private let rowIndexArgument = 3
 
 extension Machine {
     func performLazyRowOperation(_ operation: LibraryOperation, _ registers: LibraryRegisters) -> TrapReason? {
@@ -205,6 +243,7 @@ extension Machine {
     }
 
     func sweepLazySites(keeping visited: Set<Int>) {
+        forgetOnDemandRows()
         guard !lazyRows.sites.isEmpty || !lazyRows.duplicateChecks.isEmpty else { return }
         for (path, site) in lazyRows.sites where !visited.contains(path) {
             releaseLazySite(site)
@@ -221,23 +260,124 @@ extension Machine {
         lazyRows.duplicateChecks = [:]
     }
 
-    public func leaseLazyRow(site: Int, key: LazyRowKey, index: Int) -> Int {
+    public func leaseLazyRow(site: Int, key: LazyRowKey, index: Int, holder: LazyRowHolder) -> Int {
+        if var lease = lazyRows.leases[site]?[key], lease.hasALiveHolder {
+            lease.holders.append(holder)
+            lease.index = index
+            lazyRows.leases[site]?[key] = lease
+            return lease.generation
+        }
+        if lazyRows.leases[site]?[key] != nil, let replaced = lazyRows.onDemandRows[site]?.removeValue(forKey: key) {
+            freeOnDemandRow(replaced, sweepingPaths: true)
+        }
         let generation = lazyRows.nextGeneration
         lazyRows.nextGeneration += 1
-        lazyRows.leases[site, default: [:]][key] = LazyLease(generation: generation, index: index)
+        lazyRows.leases[site, default: [:]][key] = LazyLease(generation: generation, index: index, holders: [holder])
         return generation
     }
 
-    public func releaseLazyRow(site: Int, key: LazyRowKey, generation: Int) {
-        guard lazyRows.leases[site]?[key]?.generation == generation else { return }
+    public func releaseLazyRow(site: Int, key: LazyRowKey, generation: Int, holder: LazyRowHolder, freeing: Bool) {
+        guard var lease = lazyRows.leases[site]?[key], lease.generation == generation else { return }
+        lease.holders.removeAll { $0 === holder || $0.isGone }
+        guard lease.holders.isEmpty else {
+            lazyRows.leases[site]?[key] = lease
+            return
+        }
+        if let built = lazyRows.onDemandRows[site]?.removeValue(forKey: key) {
+            if freeing {
+                freeOnDemandRow(built, sweepingPaths: true)
+            } else {
+                lazyRows.onDemandNodes -= built.nodes
+            }
+        }
         lazyRows.leases[site]?[key] = nil
         if lazyRows.leases[site]?.isEmpty == true {
             lazyRows.leases[site] = nil
         }
     }
 
+    public var hasReleasedLazyRowPaths: Bool {
+        !lazyRows.releasedPaths.isEmpty
+    }
+
+    public func sweepReleasedLazyRowPaths() {
+        let released = lazyRows.releasedPaths
+        guard !released.isEmpty else { return }
+        lazyRows.releasedPaths = []
+        dropViewState(onPaths: released)
+        for (path, site) in lazyRows.sites where released.contains(path) {
+            releaseLazySite(site)
+        }
+        lazyRows.sites = lazyRows.sites.filter { !released.contains($0.key) }
+        lazyRows.duplicateChecks = lazyRows.duplicateChecks.filter { !released.contains($0.key) }
+    }
+
+    public func splicingLazyRows(into tree: ViewNode) -> ViewNode {
+        guard lazyRows.onDemandRows.values.contains(where: { !$0.isEmpty }) else { return tree }
+        return splicedNode(tree)
+    }
+
+    private func splicedNode(_ node: ViewNode) -> ViewNode {
+        var arguments = node.arguments.map { argument -> ViewArgument? in
+            switch argument {
+            case .view(let child)?: .view(splicedNode(child))
+            case .views(let children)?: .views(children.map(splicedNode))
+            default: argument
+            }
+        }
+        guard node.api == lazyRowsViewAPI, let site = node.int(lazySiteArgument), let built = lazyRows.onDemandRows[site],
+              case .views(let rows)? = arguments[lazyRowsNodeArgument] else {
+            return ViewNode(api: node.api, arguments: arguments)
+        }
+        let present = Set(rows.compactMap { $0.int(rowIndexArgument) })
+        let added = built.values.filter { !present.contains($0.index) }.map(\.node)
+        guard !added.isEmpty else { return ViewNode(api: node.api, arguments: arguments) }
+        arguments[lazyRowsNodeArgument] = .views((rows + added).sorted { ($0.int(rowIndexArgument) ?? 0) < ($1.int(rowIndexArgument) ?? 0) })
+        return ViewNode(api: node.api, arguments: arguments)
+    }
+
+    func forgetOnDemandRows() {
+        lazyRows.onDemandNodes = 0
+        lazyRows.releasedPaths = []
+        lazyRows.onDemandRows = [:]
+    }
+
+    private func freeOnDemandRow(_ row: OnDemandRow, sweepingPaths: Bool) {
+        lazyRows.onDemandNodes -= row.nodes
+        for recorded in row.actions {
+            guard let position = actions.firstIndex(where: { $0.identity == recorded.identity && $0.closure == recorded.closure }) else { continue }
+            keepRemovedAction(actions.remove(at: position))
+        }
+        for binding in row.bindings {
+            if let bound = bindings[binding.id], bound.root == binding.root {
+                heap.release(bound.root)
+                bindings[binding.id] = nil
+            }
+            if bindingIDs[binding.key] == binding.id {
+                bindingIDs.removeValue(forKey: binding.key)
+            }
+        }
+        for entry in row.identities where identities[entry.key] == entry.identity {
+            identities.removeValue(forKey: entry.key)
+        }
+        if sweepingPaths {
+            lazyRows.releasedPaths.formUnion(row.paths)
+        }
+    }
+
+    private func keepRemovedAction(_ action: RecordedAction) {
+        if removedActions.count >= maximumRemovedActions {
+            releaseRemovedActions()
+        }
+        removedActions.append(action)
+    }
+
     public var leasedLazyRowCount: Int {
         lazyRows.leases.values.reduce(0) { $0 + $1.count }
+    }
+
+    public var lazyRowNodesBuiltOnDemand: Int {
+        lazyRows.onDemandNodes
     }
 
     public var lazyRowNodesSinceRender: Int {
@@ -273,7 +413,7 @@ extension Machine {
         switch status {
         case .completed:
             let row = takeFirstReference()
-            if let node = readOnDemandLazyRow(row, site: site) {
+            if let node = readOnDemandLazyRow(row, site: site, request: request) {
                 result = .built(node, steps: spent)
             } else {
                 result = .failed(MachineTrap(reason: viewTreeProblem ?? .viewTreeTooLarge, position: viewTreeProblemPosition), steps: spent)
@@ -281,10 +421,12 @@ extension Machine {
             heap.release(row)
         case .trapped(let trap):
             releaseStackReferences()
+            visitedViewPaths.removeAll()
             result = .failed(trap, steps: spent)
         case .paused, .suspended:
             releaseStackReferences()
-            result = .failed(MachineTrap(reason: .lazyRowTooSlow, position: 0), steps: spent)
+            visitedViewPaths.removeAll()
+            result = .failed(MachineTrap(reason: .stepLimitExceeded, position: 0), steps: spent)
         }
         finished = true
         for entry in objects.environment {
@@ -327,24 +469,30 @@ public enum LazyRowOutcome: Sendable {
 }
 
 public struct LazyRowHandlers {
-    public let lease: @MainActor (Int, LazyRowKey, Int) -> Int
-    public let release: @MainActor (Int, LazyRowKey, Int) -> Void
+    public let owner: Int
+    public let lease: @MainActor (Int, LazyRowKey, Int, LazyRowHolder) -> Int
+    public let release: @MainActor (Int, LazyRowKey, Int, LazyRowHolder) -> Void
     public let build: @MainActor (LazyRowRequest) -> LazyRowOutcome
     public let completedBatches: @MainActor () -> Int
     public let takeDeferredDuringABatch: @MainActor () -> Bool
+    public let splice: @MainActor (ViewNode) -> ViewNode
 
     public init(
-        lease: @escaping @MainActor (Int, LazyRowKey, Int) -> Int,
-        release: @escaping @MainActor (Int, LazyRowKey, Int) -> Void,
+        owner: Int,
+        lease: @escaping @MainActor (Int, LazyRowKey, Int, LazyRowHolder) -> Int,
+        release: @escaping @MainActor (Int, LazyRowKey, Int, LazyRowHolder) -> Void,
         build: @escaping @MainActor (LazyRowRequest) -> LazyRowOutcome,
         completedBatches: @escaping @MainActor () -> Int,
-        takeDeferredDuringABatch: @escaping @MainActor () -> Bool
+        takeDeferredDuringABatch: @escaping @MainActor () -> Bool,
+        splice: @escaping @MainActor (ViewNode) -> ViewNode
     ) {
+        self.owner = owner
         self.lease = lease
         self.release = release
         self.build = build
         self.completedBatches = completedBatches
         self.takeDeferredDuringABatch = takeDeferredDuringABatch
+        self.splice = splice
     }
 }
 
@@ -381,14 +529,16 @@ extension Machine {
     }
 
     @inline(never)
-    func readOnDemandLazyRow(_ reference: Ref, site: LazySite) -> ViewNode? {
+    func readOnDemandLazyRow(_ reference: Ref, site: LazySite, request: LazyRowRequest) -> ViewNode? {
+        let previous = lazyRows.onDemandRows[request.site]?[request.key]
+        let firstNode = lazyRows.nodesSinceRender + lazyRows.onDemandNodes - (previous?.nodes ?? 0)
         pendingActions = []
         pendingBindings = [:]
         pendingBindingIDs = [:]
         visitedIdentities.removeAll(keepingCapacity: true)
         identityPath.initialize(to: site.place)
         identityCount = 1
-        viewNodeCount = lazyRows.nodesSinceRender
+        viewNodeCount = firstNode
         costlyContainerNesting = site.costlyNesting
         unavailableViewNesting = site.unavailableNesting
         costlyContainerPeak = site.costlyNesting
@@ -399,7 +549,7 @@ extension Machine {
         identityCount = 0
         costlyContainerNesting = 0
         unavailableViewNesting = 0
-        lazyRows.nodesSinceRender = viewNodeCount
+        let paths = visitedViewPaths
         visitedViewPaths.removeAll()
         guard let node, treeProblem == nil else {
             for action in pendingActions { heap.release(action.closure) }
@@ -410,14 +560,30 @@ extension Machine {
             visitedIdentities.removeAll(keepingCapacity: true)
             return nil
         }
+        if let previous {
+            freeOnDemandRow(previous, sweepingPaths: false)
+        }
+        let row = OnDemandRow(
+            node: node,
+            index: request.index,
+            nodes: viewNodeCount - firstNode,
+            actions: pendingActions,
+            bindings: pendingBindingIDs.map { (key: $0.key, id: $0.value, root: pendingBindings[$0.value]?.root) },
+            identities: visitedIdentities.map { (key: $0.key, identity: $0.value) },
+            paths: paths
+        )
         mergeOnDemandTables()
+        lazyRows.onDemandRows[request.site, default: [:]][request.key] = row
+        lazyRows.onDemandNodes += row.nodes
         return node
     }
 
     private func mergeOnDemandTables() {
         let fresh = Set(pendingActions.map(\.identity))
         if !fresh.isEmpty, actions.contains(where: { fresh.contains($0.identity) }) {
-            removedActions += actions.filter { fresh.contains($0.identity) }
+            for action in actions where fresh.contains(action.identity) {
+                keepRemovedAction(action)
+            }
             actions.removeAll { fresh.contains($0.identity) }
         }
         actions += pendingActions

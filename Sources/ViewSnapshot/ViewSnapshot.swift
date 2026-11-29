@@ -142,6 +142,11 @@ public enum InteractionStep: Sendable, Equatable {
     case submit(Int)
     case scroll(to: Double)
 
+    public var isScroll: Bool {
+        if case .scroll = self { return true }
+        return false
+    }
+
     public var controlKind: ControlKind {
         switch self {
         case .press, .doubleClick, .hold, .scroll: .action

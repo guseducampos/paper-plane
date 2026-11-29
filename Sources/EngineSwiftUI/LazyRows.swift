@@ -49,7 +49,7 @@ struct LazyRowReferences: RandomAccessCollection {
 @MainActor @Observable
 final class LazyRowRetry {
     private(set) var epoch = 0
-    @ObservationIgnored private var isScheduled = false
+    @ObservationIgnored private(set) var isScheduled = false
 
     func bump() {
         epoch += 1
@@ -65,32 +65,86 @@ final class LazyRowRetry {
     }
 }
 
+final class LazyRowSizes: ObservableObject {
+    private(set) var last: CGSize?
+
+    func record(_ size: CGSize) {
+        guard size.width.isFinite, size.height.isFinite, size.width >= 0, size.height >= 0 else { return }
+        last = size
+    }
+}
+
+struct LazyRowSizeRecorder: Layout {
+    let sizes: LazyRowSizes
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let row = subviews.first else { return .zero }
+        let size = row.sizeThatFits(proposal)
+        sizes.record(size)
+        return size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+
+    func explicitAlignment(of guide: HorizontalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? {
+        subviews.first?.dimensions(in: proposal)[explicit: guide]
+    }
+
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? {
+        subviews.first?.dimensions(in: proposal)[explicit: guide]
+    }
+
+    func spacing(subviews: Subviews, cache: inout ()) -> ViewSpacing {
+        subviews.first?.spacing ?? ViewSpacing()
+    }
+}
+
 final class RowLease: ObservableObject, @unchecked Sendable {
-    let site: Int
-    let key: LazyRowKey
-    let generation: Int
-    private let release: (@MainActor (Int, LazyRowKey, Int) -> Void)?
-    private let noteRelease: (@MainActor () -> Void)?
+    private(set) var site: Int
+    private(set) var key: LazyRowKey
+    private(set) var generation = 0
+    private var owner: Int?
+    private var holder = LazyRowHolder()
+    private var release: (@MainActor (Int, LazyRowKey, Int, LazyRowHolder) -> Void)?
     var cached: (node: ViewNode, batch: Int)?
 
     @MainActor
     init(site: Int, reference: LazyRowReference, tokens: RenderContext) {
         self.site = site
         key = reference.key
-        generation = tokens.lazyRows?.lease(site, reference.key, reference.index) ?? 0
+        take(site: site, reference: reference, tokens: tokens)
+    }
+
+    @MainActor
+    func renewIfNeeded(site: Int, reference: LazyRowReference, tokens: RenderContext) {
+        guard tokens.lazyRows?.owner != owner || site != self.site || reference.key != key else { return }
+        holder.markGone()
+        release?(self.site, key, generation, holder)
+        take(site: site, reference: reference, tokens: tokens)
+    }
+
+    @MainActor
+    private func take(site: Int, reference: LazyRowReference, tokens: RenderContext) {
+        self.site = site
+        key = reference.key
+        owner = tokens.lazyRows?.owner
+        holder = LazyRowHolder()
+        generation = tokens.lazyRows?.lease(site, reference.key, reference.index, holder) ?? 0
         release = tokens.lazyRows?.release
-        noteRelease = tokens.lazyRowReleased
+        cached = nil
     }
 
     deinit {
+        holder.markGone()
         guard let release else { return }
         let site = site
         let key = key
         let generation = generation
-        let noteRelease = noteRelease
+        let holder = holder
         Task { @MainActor in
-            release(site, key, generation)
-            noteRelease?()
+            release(site, key, generation, holder)
         }
     }
 }
@@ -98,12 +152,13 @@ final class RowLease: ObservableObject, @unchecked Sendable {
 struct LazyRowsView: View {
     let node: ViewNode
     let tokens: RenderContext
+    @StateObject private var sizes = LazyRowSizes()
 
     var body: some View {
         let site = node.int(lazySiteArgument) ?? 0
         let built = Dictionary(node.views(lazyRowsArgument).map { ($0.int(rowIndexArgument) ?? -1, $0) }, uniquingKeysWith: { first, _ in first })
         ForEach(LazyRowReferences(node), id: \.elementID) { reference in
-            _UnaryViewAdaptor(LazyRowSlot(site: site, reference: reference, built: built[reference.index], tokens: tokens))
+            _UnaryViewAdaptor(LazyRowSlot(site: site, reference: reference, built: built[reference.index], tokens: tokens, sizes: sizes))
         }
     }
 }
@@ -113,22 +168,27 @@ struct LazyRowSlot: View {
     let reference: LazyRowReference
     let built: ViewNode?
     let tokens: RenderContext
+    let sizes: LazyRowSizes
     @StateObject private var lease: RowLease
 
-    init(site: Int, reference: LazyRowReference, built: ViewNode?, tokens: RenderContext) {
+    init(site: Int, reference: LazyRowReference, built: ViewNode?, tokens: RenderContext, sizes: LazyRowSizes) {
         self.site = site
         self.reference = reference
         self.built = built
         self.tokens = tokens
+        self.sizes = sizes
         _lease = StateObject(wrappedValue: RowLease(site: site, reference: reference, tokens: tokens))
     }
 
     var body: some View {
+        let _ = lease.renewIfNeeded(site: site, reference: reference, tokens: tokens)
         if let row = currentRow() {
-            SlotChildren(nodes: row.views(1), tokens: tokens)
+            LazyRowSizeRecorder(sizes: sizes) {
+                SlotChildren(nodes: row.views(1), tokens: tokens)
+            }
         } else {
             let _ = tokens.lazyRetry?.epoch
-            Color.clear.frame(width: 1, height: 1)
+            Color.clear.frame(width: sizes.last?.width ?? 1, height: sizes.last?.height ?? 1)
         }
     }
 
@@ -142,20 +202,20 @@ struct LazyRowSlot: View {
         if let cached = lease.cached, cached.batch == batches {
             return cached.node
         }
-        let request = LazyRowRequest(site: site, index: reference.index, key: reference.key, generation: lease.generation)
+        let request = LazyRowRequest(site: lease.site, index: reference.index, key: lease.key, generation: lease.generation)
         switch handlers.build(request) {
         case .built(let node):
             lease.cached = (node, batches)
-            tokens.lazyRowAnswered()
             return node
         case .deferredToTheNextTurn:
             tokens.lazyRetry?.bumpNextTurn()
             return nil
         case .unavailable:
-            tokens.lazyRowAnswered()
+            tokens.lazyRowUnavailable()
             return nil
         case .deferredUntilTheBatchEnds:
             return nil
         }
     }
 }
+

@@ -193,7 +193,7 @@ private final class LazyRowBuildOnASmallStack: @unchecked Sendable {
 }
 
 @MainActor
-@Test("The deepest row a lazy stack allows builds on demand within a 512 KiB stack, as much as a thread other than the main one has, and its eager part stays within the whole-stack budget")
+@Test("The deepest row a lazy stack allows builds on demand within a 512 KiB stack, as much as a thread other than the main one has, and the eager part and the realized row each draw within the whole-stack budget")
 func theDeepestLazyRowBuildsWithinASmallStack() throws {
     guard case .compiled(let compiled) = compileProgram(source: worstLazyProgram) else {
         Issue.record("the worst lazy program was rejected")
@@ -212,7 +212,29 @@ func theDeepestLazyRowBuildsWithinASmallStack() throws {
     let generation = session.leaseLazyRow(site: site, key: .number(3), index: 3)
     let build = LazyRowBuildOnASmallStack(machine: session.machine, request: LazyRowRequest(site: site, index: 3, key: .number(3), generation: generation))
     #expect(build.run())
+    let spliced = session.splicingLazyRows(into: root)
+    let row = try #require(lazyRowsOf(spliced).first)
+    for shape in [BridgeShape.typed, .erased, .typedChildren] {
+        let rootDepth = wholeStack(building: spliced, shape)
+        #expect(rootDepth > 0 && rootDepth < maximumWholeStack, "\(shape): the root holding the row took \(rootDepth) bytes")
+        for child in row.views(1) {
+            let rowDepth = wholeStack(building: child, shape)
+            #expect(rowDepth > 0 && rowDepth < maximumWholeStack, "\(shape): the realized row took \(rowDepth) bytes")
+        }
+    }
     _ = session.close()
+}
+
+private func lazyRowsOf(_ node: ViewNode) -> [ViewNode] {
+    if node.api == lazyRowsViewAPI { return node.views(5) }
+    for argument in node.arguments {
+        switch argument {
+        case .view(let child)?: let rows = lazyRowsOf(child); if !rows.isEmpty { return rows }
+        case .views(let children)?: for child in children { let rows = lazyRowsOf(child); if !rows.isEmpty { return rows } }
+        default: break
+        }
+    }
+    return []
 }
 
 private func lazySiteOf(_ node: ViewNode) -> Int? {

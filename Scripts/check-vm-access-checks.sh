@@ -24,9 +24,9 @@ limits=(
     '_$s8EngineVM7MachineC13loadViewState33_DF3859143ABF9CEE92E971AEF39C1707LL5index6targetSbSi_SpySpyAA12ObjectHeaderVGSgGtF' 0
     '_$s8EngineVM7MachineC14storeViewState33_DF3859143ABF9CEE92E971AEF39C1707LL5index_ySi_SpyAA12ObjectHeaderVGSgtF' 0
     '_$s8EngineVM7MachineC15currentIdentity33_DF3859143ABF9CEE92E971AEF39C1707LLSiyF' 0
-    '_$s8EngineVM7MachineC13enterIdentity33_DF3859143ABF9CEE92E971AEF39C1707LLySbSiF' 0
+    '_$s8EngineVM7MachineC13enterIdentityySbSiF' 0
     '_$s8EngineVM7MachineC9bindingID33_DF3859143ABF9CEE92E971AEF39C1707LL_4kind5placeSiAA13BindingTargetV_0A8Bytecode16ViewArgumentKindOs6UInt64VtF' 0
-    '_$s8EngineVM7MachineC8viewNode33_DF3859143ABF9CEE92E971AEF39C1707LL_5depth7nestingAA04ViewE0VSgSpyAA12ObjectHeaderVGSg_SiAA14ControlNestingOtF' 1
+    '_$s8EngineVM7MachineC8viewNode_5depth7nestingAA04ViewE0VSgSpyAA12ObjectHeaderVGSg_SiAA14ControlNestingOtF' 1
 )
 
 failed=0

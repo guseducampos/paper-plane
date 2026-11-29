@@ -1331,6 +1331,39 @@ func extremeViewArgumentsDoNotCrash(expression: String) throws {
     #expect(ContinuousClock.now - start < extremeDrawLimit, "drawing took too long, so this view may lay out in exponential time")
 }
 
+private func lazyStacksNestedInLazyRows(_ levels: Int) -> String {
+    let structs = (0..<levels).map { level in
+        let inner = level + 1 < levels ? "Level\(level + 1)()" : "Text(\"deep\")"
+        return "struct Level\(level): View {\n    var body: some View {\n        LazyVStack {\n            ForEach(0..<1, id: \\.self) { _ in\n                \(inner)\n            }\n        }\n    }\n}"
+    }
+    return "import SwiftUI\n\n" + structs.joined(separator: "\n\n") + "\n\nstruct ContentView: View {\n    var body: some View {\n        ScrollView { Level0() }.frame(width: 300, height: 300)\n    }\n}\n"
+}
+
+@MainActor
+@Test("Lazy stacks nested in lazy rows down to the view depth limit draw within the time limit, and one level deeper stops with a typed failure", arguments: [(42, false), (43, true)])
+func lazyStacksNestedInLazyRowsDrawOrStop(levels: Int, stops: Bool) throws {
+    guard case .compiled(let compiled) = compileProgram(source: lazyStacksNestedInLazyRows(levels)) else {
+        Issue.record("engine rejected \(levels) nested lazy stacks")
+        return
+    }
+    let start = ContinuousClock.now
+    let (result, failure) = evaluateRootView(compiled) { _, session -> RuntimeTrap? in
+        _ = drawSettled(session) { view, report, stop in
+            snapshotPNG(of: InterpretedView(node: view, reportGeometry: report, recordLayoutStop: stop, lazyRows: session.lazyRowHandlers))
+        }
+        return session.shapeFailure
+    }
+    #expect(ContinuousClock.now - start < extremeDrawLimit, "drawing \(levels) nested lazy stacks took too long")
+    switch result.outcome {
+    case .rendered:
+        #expect(failure?.cause == (stops ? .viewTreeTooLarge : nil), "\(String(describing: failure))")
+    case .trapped(let trap):
+        #expect(stops && trap.cause == .viewTreeTooLarge, "\(trap)")
+    default:
+        Issue.record("engine did not produce a view: \(result.outcome)")
+    }
+}
+
 @MainActor
 @Test("A chart over more dates than the view limit allows stops with a typed failure")
 func aChartOverTenThousandDatesStopsAtTheViewLimit() throws {
@@ -1574,6 +1607,26 @@ struct LiveWindowTests {
         try await checkATrapInARowReachedOnlyByScrolling()
     }
 
+    @Test("A deferred lazy row built after it left the viewport runs no onAppear, so every row shown is one SwiftUI shows")
+    func deferredRowsBuiltOffscreenDoNotAppear() async throws {
+        try await checkDeferredRowsBuiltOffscreenDoNotAppear()
+    }
+
+    @Test("Two ProgramViews of one lazy model both draw its rows")
+    func twoProgramViewsOfOneLazyModelDrawRows() async throws {
+        try await checkTwoProgramViewsOfOneLazyModelDrawRows()
+    }
+
+    @Test("A ProgramView handed a new model draws that model's lazy rows")
+    func aNewModelInTheSameViewDrawsItsRows() async throws {
+        try await checkANewModelInTheSameViewDrawsItsRows()
+    }
+
+    @Test("Scrolling a lazy list runs no batch, only the builds of the rows SwiftUI asks for")
+    func scrollingRunsNoProgramCodeButRowBuilds() async throws {
+        try await checkScrollingRunsNoProgramCodeButRowBuilds()
+    }
+
     @Test("A task modifier starts with its view, ticks on the host clock and is cancelled when its view leaves")
     func aTaskModifierFollowsItsView() async throws {
         try await checkTaskModifierFollowsItsView()
@@ -1681,6 +1734,32 @@ struct LiveWindowTests {
     )
     func modifierContentHiddenByAGenericView() async throws {
         try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/modifier-content-hidden-by-a-generic-view.swift", steps: [.press(1), .press(0), .press(0)]))
+    }
+
+    @Test(
+        "A lazy row keeps its state after 15 scroll steps of 600 points, as in a swiftc build",
+        .disabled("in a debug build SwiftUI drops the engine's offscreen lazy rows after 8 to 12 such steps; a release dui time run keeps the same 347 leases as a compiled program; see Docs/Pending.md")
+    )
+    func lazyRowStateAfterFifteenScrollSteps() async throws {
+        let down = (1...15).map { InteractionStep.scroll(to: Double($0) * 600) }
+        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/lazy-rows-toggle-state-after-15-scroll-steps.swift", steps: [.toggle(0, to: true)] + down + [.scroll(to: 0)]))
+    }
+
+    @Test(
+        "Lazy rows whose onAppear writes state keep it as long as in a swiftc build",
+        .disabled("each scroll step's onAppear writes run as several engine batches, each a SwiftUI update, so SwiftUI keeps 167 offscreen rows where a compiled program keeps 347; see Docs/Pending.md")
+    )
+    func lazyRowStateWithOnAppearWrites() async throws {
+        let down = { (count: Int) in (1...count).map { InteractionStep.scroll(to: Double($0) * 600) } }
+        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/lazy-rows-state-cache-boundary.swift", steps: down(15) + [.scroll(to: 0), .press(0)] + down(25) + [.scroll(to: 0)]))
+    }
+
+    @Test(
+        "A jump to the last of 4,000 lazy rows of varying heights lands where a swiftc build lands while the rows' onAppear writes state",
+        .disabled("each onAppear write runs as its own engine batch and SwiftUI update, so SwiftUI settles half a point lower; the same jump without the writes lands exactly; see Docs/Pending.md")
+    )
+    func lazyRowJumpWithOnAppearWrites() async throws {
+        try await checkInteractiveProgram(Interaction(file: "lazy-rows-scroll-to-a-far-row-with-varying-heights.swift", steps: [.press(0), .press(1), .press(2)]))
     }
 
     @Test(
@@ -1795,7 +1874,7 @@ func checkInteractiveProgram(_ interaction: Interaction, shape: BridgeShape = .p
     var images = [live.image()]
     var samples: [[Data?]] = []
     for step in interaction.steps {
-        if case .toggle(_, let value) = step, let before = model.node.flatMap({ boundValue(after: step, in: $0) }) {
+        if case .toggle(_, let value) = step, let before = live.controlTree.flatMap({ boundValue(after: step, in: $0) }) {
             #expect(!before, "step \(step) already had the value \(value)")
         }
         if interaction.animates {
@@ -1808,7 +1887,7 @@ func checkInteractiveProgram(_ interaction: Interaction, shape: BridgeShape = .p
             #expect(live.perform(step), "step \(step) found no control")
         }
         #expect(await live.waitUntilIdle(limit: mainActorWaitLimit))
-        if let reached = model.node.flatMap({ boundValue(after: step, in: $0) }) {
+        if let reached = live.controlTree.flatMap({ boundValue(after: step, in: $0) }) {
             #expect(reached, "step \(step) did not reach its value")
         }
         images.append(live.image())

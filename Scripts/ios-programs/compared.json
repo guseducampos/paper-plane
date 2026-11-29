@@ -1387,5 +1387,17 @@
   {
     "file": "Conformance/Rendered/LazyRows/trap-in-a-row-never-shown.swift",
     "steps": []
+  },
+  {
+    "file": "Conformance/Interactive/lazy-rows-scroll-to-the-last-row-with-varying-heights.swift",
+    "steps": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "file": "Conformance/Rendered/LazyRows/environment-object-in-rows.swift",
+    "steps": []
   }
 ]

@@ -573,8 +573,6 @@ public final class ProgramSession {
             case .cancelTask(let token):
                 guard let task = tasksByToken[token] else { continue }
                 machine.cancelTask(task)
-            case .refreshLazyRows:
-                changed = true
             case .timerTick(let key):
                 switch beginTimerTick(key) {
                 case .skip:
