@@ -309,6 +309,7 @@ final class Resolver {
     var preresolvedArguments: [SyntaxIdentifier: Expr] = [:]
     var escapingRowPositions: [Int32] = []
     var lazyRowCandidates: [LazyRowCandidate] = []
+    var forEachRowSites: [LazyRowCandidate] = []
     var escapingClosures: [FunctionDecl] = []
     var nextClosureEscapes = false
     var isResolvingParameterType = false
@@ -449,6 +450,7 @@ final class Resolver {
         rejectUnobservedGlobalsReachableFromViews(rootViewExists: rootView != nil)
         finishInoutFunctions()
         finishPropertyObservers()
+        rejectRowsReadingAVarChangedLater()
         let lazyRowInvoker = makeLazyRows()
         return ResolvedProgram(main: main, functions: allFunctions + (geometryTypes?.functions ?? []), typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, taskInvoker: taskInvoker, shapeInvoker: shapeInvoker, lazyRowInvoker: lazyRowInvoker, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]), costlyViewAPIs: Set(swiftUIAPIsByName["Form.init"]?.map(\.id) ?? []), formRowGroupAPIs: formRowGroupAPIs, unavailableViewAPIs: platform == .macOS ? Set(swiftUIAPIsByName["ContentUnavailableView.init"]?.map(\.id) ?? []) : [], errorRegisters: errorRegisters.map { ($0.flag, $0.value) })
     }

@@ -176,7 +176,7 @@ extension Stmt {
 }
 
 extension Stmt {
-    func assigns(where isTarget: (Expr) -> Bool) -> Bool {
+    public func assigns(where isTarget: (Expr) -> Bool) -> Bool {
         switch self {
         case .assign(let target, _, _), .compoundAssign(_, let target, _, _), .delegateInitialization(let target, _, _):
             return isTarget(target)

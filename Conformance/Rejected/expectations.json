@@ -11068,5 +11068,17 @@
     "code": "unsupportedSyntax",
     "line": 19,
     "swiftcAccepts": true
+  },
+  {
+    "file": "for-each-rows-read-a-var-changed-after-the-list.swift",
+    "code": "unsupportedSyntax",
+    "line": 17,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "for-each-rows-in-a-vstack-read-a-var-changed-after-the-list.swift",
+    "code": "unsupportedSyntax",
+    "line": 17,
+    "swiftcAccepts": true
   }
 ]

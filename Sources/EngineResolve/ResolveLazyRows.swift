@@ -72,6 +72,33 @@ extension Resolver {
         return function
     }
 
+    func rejectRowsReadingAVarChangedLater() {
+        for site in forEachRowSites {
+            guard case .forEachViews(let element, _, let id, _, let body) = site.expression.kind else { continue }
+            var declared: Set<ObjectIdentifier> = [ObjectIdentifier(element)]
+            var free: [Variable] = []
+            for value in [id] + body {
+                collectDeclarations(in: value, into: &declared)
+            }
+            for value in [id] + body {
+                collectFreeVariables(in: value, declared: declared, into: &free)
+            }
+            let start = site.expression.position
+            for variable in free where variable.isMutable && !variable.isGlobal && !variable.isFileScope {
+                let isLaterWrite: (Expr) -> Bool = { $0.position > start && $0.rootVariable === variable }
+                let isWritten = site.owner.body.contains { statement in
+                    statement.assigns(where: isLaterWrite) || statement.expressions.contains { $0.mutates(where: isLaterWrite) }
+                }
+                guard isWritten else { continue }
+                report(
+                    .unsupportedSyntax, at: start, item: "ForEach rows reading var \(variable.name), which the body changes after the ForEach",
+                    alternative: "finish changing \(variable.name) before the ForEach, or read a let copied from it after the last change"
+                )
+                break
+            }
+        }
+    }
+
     private func makeLazyRow(_ candidate: LazyRowCandidate) -> Bool {
         let expression = candidate.expression
         guard case .forEachViews(let element, let source, let id, let idKind, let body) = expression.kind else { return false }

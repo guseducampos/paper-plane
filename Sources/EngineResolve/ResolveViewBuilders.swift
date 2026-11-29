@@ -434,6 +434,7 @@ extension Resolver {
             if name == "ForEach", ignored == nil {
                 noteLazyRowCandidate(views, call: call)
             }
+            forEachRowSites.append(LazyRowCandidate(expression: views, owner: currentFunction))
             return views
         }
     }
