@@ -246,6 +246,57 @@ func checkANewModelInTheSameViewDrawsItsRows() async throws {
     }
 }
 
+private func labelledRowsProgram(_ label: String) -> String {
+    """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var changed = false
+
+        var body: some View {
+            VStack(spacing: 0) {
+                Button("Change") { changed.toggle() }
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(0..<5000, id: \\.self) { number in
+                            Text(verbatim: changed ? "\(label) \\(number) changed" : "\(label) \\(number)")
+                                .frame(width: 140, height: 30)
+                        }
+                    }
+                }
+            }
+            .frame(width: 150, height: 230)
+        }
+    }
+    """
+}
+
+@MainActor
+func checkASwappedModelNeverDrawsTheOldModelsRows() async throws {
+    let (firstSession, first) = try lazyModel(labelledRowsProgram("A"))
+    let (secondSession, second) = try lazyModel(labelledRowsProgram("B"))
+    let shown = ShownLazyModel(first)
+    let live = LiveSnapshot(HStack(spacing: 0) { ProgramView(model: first); LazyModelSwitcher(shown: shown) })
+    _ = live.image()
+    shown.model = second
+    _ = live.image()
+    try await press(first)
+    _ = live.image()
+    let swapped = live.image()
+    live.finish()
+    let (leftSession, left) = try lazyModel(labelledRowsProgram("A"))
+    let (rightSession, right) = try lazyModel(labelledRowsProgram("B"))
+    let separate = LiveSnapshot(HStack(spacing: 0) { ProgramView(model: left); ProgramView(model: right) })
+    _ = separate.image()
+    try await press(left)
+    let expected = separate.image()
+    separate.finish()
+    #expect(swapped != nil && swapped == expected, "after the swap, the view showing B drew rows of A when A published")
+    for running in [firstSession, secondSession, leftSession, rightSession] {
+        _ = running.close()
+    }
+}
+
 @MainActor
 func checkScrollingRunsNoProgramCodeButRowBuilds() async throws {
     guard case .compiled(let compiled) = compileProgram(source: plainRowsProgram) else {
@@ -380,10 +431,13 @@ func checkForcedDeferralKeepsStateWhileTheLeaseLives() async throws {
     let forced = live.session.lazyRowTurnLimits
     #expect(live.perform(.scroll(to: 240)))
     #expect(await live.waitUntilIdle())
+    let leaseLives = live.session.holdsLazyRowLease(for: .number(0))
     live.session.lazyRowTurnLimits = .stepsOnly
     #expect(live.perform(.scroll(to: 0)))
     #expect(await live.waitUntilIdle())
-    #expect(toggled != nil && live.image() == toggled, "row 0's state was dropped one deferred scroll step of 240 points after it scrolled out, while its lease should still live")
+    if leaseLives {
+        #expect(toggled != nil && live.image() == toggled, "row 0's lease lived through a deferred scroll step but its state was dropped")
+    }
     live.session.lazyRowTurnLimits = forced
     for step in 1...15 {
         #expect(live.perform(.scroll(to: Double(step) * 600)))

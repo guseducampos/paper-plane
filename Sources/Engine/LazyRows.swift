@@ -119,6 +119,10 @@ extension ProgramSession {
         machine.leasedLazyRowCount
     }
 
+    public func holdsLazyRowLease(for key: LazyRowKey) -> Bool {
+        machine.holdsLazyRowLease(for: key)
+    }
+
     public var lazyRowBuilds: Int {
         lazyRowLedger.builds
     }

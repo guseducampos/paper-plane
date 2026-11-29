@@ -483,6 +483,10 @@ extension Machine {
         lazyRows.leases.values.reduce(0) { $0 + $1.count }
     }
 
+    public func holdsLazyRowLease(for key: LazyRowKey) -> Bool {
+        lazyRows.leases.values.contains { $0[key] != nil }
+    }
+
     public var lazyRowNodesBuiltOnDemand: Int {
         lazyRows.onDemandNodes
     }

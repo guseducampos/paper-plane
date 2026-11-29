@@ -161,6 +161,10 @@ final class RowLease: ObservableObject, @unchecked Sendable {
         take(site: site, reference: reference, handlers: handlers)
     }
 
+    func belongs(to session: Int?) -> Bool {
+        owner == session
+    }
+
     @MainActor
     func accepts(_ row: ViewNode) -> Bool {
         guard let generation = row.int(rowGenerationArgument) else { return false }
@@ -175,6 +179,7 @@ final class RowLease: ObservableObject, @unchecked Sendable {
             return
         }
         delivery.bump()
+        shown = row
     }
 
     @MainActor
@@ -221,17 +226,34 @@ final class LazyRowDeliveries {
     private var sites: [Int: LazyRowSiteRows] = [:]
     private var stores: [Int: [WeakRowStore]] = [:]
     private var displayed: ViewNode?
+    let owner: Int?
+
+    init(owner: Int?) {
+        self.owner = owner
+    }
 
     var siteCount: Int { sites.count }
+    var storeEntryCount: Int { stores.values.reduce(0) { $0 + $1.count } }
 
     func attach(_ store: LazyRowStore, site: Int) -> [ViewNode]? {
+        if store.deliveries !== self {
+            store.deliveries?.detach(store)
+            store.deliveries = self
+        }
+        guard let delivered = sites[site] else { return nil }
         var attached = stores[site] ?? []
         if !attached.contains(where: { $0.store === store }) {
             attached.removeAll { $0.store == nil }
             attached.append(WeakRowStore(store: store))
             stores[site] = attached
         }
-        return sites[site]?.rows
+        return delivered.rows
+    }
+
+    private func detach(_ store: LazyRowStore) {
+        for (site, attached) in stores {
+            stores[site] = attached.filter { $0.store != nil && $0.store !== store }
+        }
     }
 
     func display(_ tree: ViewNode) -> ViewNode {
@@ -248,8 +270,8 @@ final class LazyRowDeliveries {
             let delivered = sites[site] ?? LazyRowSiteRows()
             sites[site] = delivered
             guard rows != delivered.rows else { continue }
-            for attached in stores[site] ?? [] {
-                attached.store?.receive(rows)
+            for attached in stores[site] ?? [] where attached.store?.deliveries === self {
+                attached.store?.receive(rows, owner: owner)
             }
             delivered.replace(rows)
         }
@@ -318,13 +340,21 @@ final class LazyRowStore: ObservableObject {
             tokensVersion &+= 1
         }
         self.tokens = tokens
-        receive(rows)
+        receive(rows, owner: tokens.lazyRows?.owner)
         return tokensVersion
     }
 
-    func receive(_ rows: [ViewNode]) {
+    private(set) var rowsOwner: Int?
+    weak var deliveries: LazyRowDeliveries?
+
+    func holds(_ row: ViewNode, for lease: RowLease) -> Bool {
+        lease.belongs(to: rowsOwner) && lease.accepts(row)
+    }
+
+    func receive(_ rows: [ViewNode], owner: Int?) {
         guard rows != received else { return }
         received = rows
+        rowsOwner = owner
         let next = Dictionary(rows.map { ($0.int(rowIndexArgument) ?? -1, $0) }, uniquingKeysWith: { first, _ in first })
         deliver(next)
         built = next
@@ -350,7 +380,7 @@ final class LazyRowStore: ObservableObject {
                 leases[index] = alive
             }
             guard let row = next[index] else { continue }
-            for holder in alive {
+            for holder in alive where holder.lease?.belongs(to: rowsOwner) == true {
                 holder.lease?.offer(row)
             }
         }
@@ -424,7 +454,7 @@ struct LazyRowSlot: View {
 
     @MainActor
     private func findRow(_ tokens: RenderContext) -> ViewNode? {
-        if let built = store.built[reference.index], lease.accepts(built) {
+        if let built = store.built[reference.index], store.holds(built, for: lease) {
             return built
         }
         guard let handlers = tokens.lazyRows else { return nil }

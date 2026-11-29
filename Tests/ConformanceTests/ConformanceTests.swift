@@ -1644,6 +1644,11 @@ struct LiveWindowTests {
         try await checkTwoProgramViewsOfOneLazyModelDrawRows()
     }
 
+    @Test("A ProgramView handed a new model never draws the old model's lazy rows when the old model publishes")
+    func aSwappedModelNeverDrawsTheOldModelsRows() async throws {
+        try await checkASwappedModelNeverDrawsTheOldModelsRows()
+    }
+
     @Test("A ProgramView handed a new model draws that model's lazy rows")
     func aNewModelInTheSameViewDrawsItsRows() async throws {
         try await checkANewModelInTheSameViewDrawsItsRows()
@@ -2038,6 +2043,8 @@ func checkInteractiveProgramInItsOwnProcess(_ interaction: Interaction) async th
         let image = try? Data(contentsOf: directory.appending(path: "\(index).png"))
         #expect(expected != nil && image == expected, "image \(index) differs, saved in \(savedInteractiveMismatch(interaction.file, step: index, native: expected, engine: image))")
     }
+    let engineImages = (0...interaction.steps.count).compactMap { try? Data(contentsOf: directory.appending(path: "\($0).png")) }
+    #expect(Set(engineImages).count > 1, "the steps changed nothing")
     #expect(engine.stdout == withoutFrameworkLogs(native.stdout), "engine printed:\n\(String(decoding: engine.stdout, as: UTF8.self))\nswiftc printed:\n\(String(decoding: native.stdout, as: UTF8.self))")
 }
 

@@ -342,7 +342,7 @@ public final class ProgramModel: ObservableObject {
     private static var nextSerial = 1
     @Published public private(set) var node: ViewNode?
     private(set) var displayedNode: ViewNode?
-    let lazyDeliveries = LazyRowDeliveries()
+    let lazyDeliveries: LazyRowDeliveries
     public var lazyRowSiteCount: Int { lazyDeliveries.siteCount }
     @Published public private(set) var epoch = 0
     @Published public private(set) var failure: ProgramFailure?
@@ -413,6 +413,7 @@ public final class ProgramModel: ObservableObject {
         lazyRows: LazyRowHandlers? = nil
     ) {
         self.lazyRows = lazyRows
+        lazyDeliveries = LazyRowDeliveries(owner: lazyRows?.owner)
         displayedNode = node.map(lazyDeliveries.display)
         self.node = node
         self.loadImage = loadImage
