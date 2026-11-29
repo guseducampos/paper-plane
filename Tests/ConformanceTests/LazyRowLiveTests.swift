@@ -363,6 +363,41 @@ func checkRowStateOutlivesForcedDeferral() async throws {
     _ = await live.finish()
 }
 
+@MainActor
+func checkForcedDeferralKeepsStateWhileTheLeaseLives() async throws {
+    let url = ConformanceLayout.conformanceRoot.appending(path: "Interactive/lazy-rows-toggle-state-after-15-scroll-steps.swift")
+    guard case .compiled(let compiled) = compileProgram(source: try String(contentsOf: url, encoding: .utf8)) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let live = try #require(LiveProgram(compiled, showsNavigationBars: false))
+    #expect(await live.waitUntilIdle())
+    #expect(live.perform(.toggle(0, to: true)))
+    #expect(await live.waitUntilIdle())
+    let toggled = live.image()
+    live.session.lazyRowTurnLimits = LazyRowTurnLimits(steps: maximumLazyRowStepsPerTurn, buildTime: .zero, sizingTime: .zero)
+    _ = live.session.takeLazyRowStatistics()
+    let forced = live.session.lazyRowTurnLimits
+    #expect(live.perform(.scroll(to: 240)))
+    #expect(await live.waitUntilIdle())
+    live.session.lazyRowTurnLimits = .stepsOnly
+    #expect(live.perform(.scroll(to: 0)))
+    #expect(await live.waitUntilIdle())
+    #expect(toggled != nil && live.image() == toggled, "row 0's state was dropped one deferred scroll step of 240 points after it scrolled out, while its lease should still live")
+    live.session.lazyRowTurnLimits = forced
+    for step in 1...15 {
+        #expect(live.perform(.scroll(to: Double(step) * 600)))
+        #expect(await live.waitUntilIdle())
+    }
+    let deferrals = live.session.takeLazyRowStatistics().deferrals
+    let leased = live.session.leasedLazyRowCount
+    #expect(deferrals > 100, "forced deferral deferred only \(deferrals) rows")
+    #expect(leased > 0 && leased < 347, "with every turn deferring rows, \(leased) rows stay leased after 15 steps; the accepted difference documents fewer than a compiled program's 347")
+    #expect(live.session.failure == nil)
+    live.closeWindow()
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
 struct CompiledLeaseCount: Sendable, CustomTestStringConvertible {
     let file: String
     let leases: Int

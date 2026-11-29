@@ -1765,10 +1765,15 @@ struct LiveWindowTests {
 
     @Test(
         "A lazy row keeps its state after 15 scroll steps of 600 points while every turn builds one row and defers the rest, as in a swiftc build",
-        .disabled("deferred rows add SwiftUI layout passes, and a lazy stack keeps offscreen rows for about 20 passes, so 47 rows stay leased at step 15 where a compiled program keeps 347 and row 0's state resets; waiting for the owner, see Docs/Pending.md")
+        .disabled("accepted difference by the owner's decision of 2026-11-29: deferred rows add SwiftUI layout passes, and a lazy stack keeps offscreen rows for about 20 passes, so 47 rows stay leased at step 15 where a compiled program keeps 347 and row 0's state resets; see AGENTS.md, State and rendering")
     )
     func lazyRowStateAfterFifteenStepsOfDeferredRows() async throws {
         try await checkRowStateOutlivesForcedDeferral()
+    }
+
+    @Test("With every turn deferring rows, a lazy row keeps its state while its lease lives, fewer rows than a compiled program stay leased, and nothing leaks")
+    func forcedDeferralKeepsStateWhileTheLeaseLives() async throws {
+        try await checkForcedDeferralKeepsStateWhileTheLeaseLives()
     }
 
     @Test("Rows whose onAppear writes state stay leased as long as in a compiled build after 17 steps of 600 points", arguments: compiledLeaseCounts)
