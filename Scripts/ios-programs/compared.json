@@ -123,6 +123,102 @@
     ]
   },
   {
+    "file": "Conformance/iOS/Interactive/navigation-link-destination-declared-then-removed.swift",
+    "steps": [
+      {
+        "element": "Go"
+      },
+      {
+        "element": "Enable"
+      },
+      {
+        "element": "Go"
+      },
+      0,
+      {
+        "element": "Disable"
+      },
+      {
+        "element": "Go"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-links-of-a-declared-and-an-undeclared-type.swift",
+    "steps": [
+      {
+        "element": "Number"
+      },
+      {
+        "element": "Text"
+      },
+      {
+        "element": "Fruit"
+      },
+      0,
+      {
+        "element": "Number"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-refused-links-in-list-rows.swift",
+    "steps": [
+      {
+        "element": "Text three"
+      },
+      {
+        "element": "Number 3"
+      },
+      0,
+      {
+        "element": "Text four"
+      },
+      {
+        "element": "Text three"
+      },
+      2
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-refused-link-on-a-pushed-screen.swift",
+    "steps": [
+      {
+        "element": "First"
+      },
+      {
+        "element": "Word"
+      },
+      {
+        "element": "Next number"
+      },
+      0,
+      {
+        "element": "Word"
+      },
+      0
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-refused-links-in-lazy-list-rows.swift",
+    "steps": [
+      {
+        "element": "Word 0"
+      },
+      {
+        "element": "Number 1"
+      },
+      0,
+      {
+        "element": "Word 3"
+      },
+      {
+        "element": "Number 2"
+      },
+      0
+    ]
+  },
+  {
     "file": "Conformance/iOS/Interactive/navigation-path-popped-by-dismiss.swift",
     "steps": [
       {

@@ -1464,3 +1464,95 @@ func aStateDrivenDestinationShownOutsideAListRowIsAccepted(content: String) {
         return
     }
 }
+
+extension OneAtATimeOnTheMainActor {
+@MainActor
+@Suite(.serialized)
+struct RefusedLinkTests {
+    private func takenCases(in root: ViewNode) -> [Int]? {
+        nodes(withAPI: navigationContainerViewAPI, in: root).first?.integers(navigationTakenCasesArgument)
+    }
+
+    private func linkCases(in root: ViewNode) -> [Int?] {
+        nodes(withAPI: navigationLinkViewAPI, in: root).map { $0.int(navigationLinkEntryCaseArgument) }
+    }
+
+    @Test func aStackListsTheValueCasesItsDestinationsTakeAfterEachRender() async throws {
+        let session = try #require(navigationSession("""
+        struct ContentView: View {
+            @State private var enabled = false
+
+            var body: some View {
+                NavigationStack {
+                    VStack {
+                        NavigationLink("Go", value: 1)
+                        NavigationLink("Word", value: "word")
+                        NavigationLink("Plain") { Text("Plain screen") }
+                        Button("Toggle") { enabled.toggle() }
+                        if enabled {
+                            Text("on").navigationDestination(for: Int.self) { number in Text("Screen \\(number)") }
+                        }
+                    }
+                }
+            }
+        }
+        """))
+        let first = try #require(rendered(session.outcome))
+        #expect(takenCases(in: first) == [])
+        let cases = linkCases(in: first)
+        #expect(cases.count == 3)
+        #expect(cases[2] == navigationLinkEntryCase)
+        let numberCase = try #require(cases[0])
+        #expect(numberCase != navigationLinkEntryCase && cases[1] != numberCase)
+        let toggle = try #require(buttonAction(titled: "Toggle", in: first))
+        let enabled = try #require(rendered(await session.handle([.action(toggle)])))
+        #expect(takenCases(in: enabled) == [numberCase])
+        let disabled = try #require(rendered(await session.handle([.action(toggle)])))
+        #expect(takenCases(in: disabled) == [])
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aStackListsEachTakenCaseOnceHoweverManyDestinationsDeclareIt() throws {
+        let session = try #require(navigationSession("""
+        struct ContentView: View {
+            var body: some View {
+                NavigationStack {
+                    VStack {
+                        ForEach(0..<50) { row in
+                            Text("Row \\(row)").navigationDestination(for: Int.self) { number in Text("Screen \\(number)") }
+                        }
+                        Text("Words").navigationDestination(for: String.self) { word in Text(word) }
+                    }
+                }
+            }
+        }
+        """))
+        let root = try #require(rendered(session.outcome))
+        #expect(takenCases(in: root)?.count == 2)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aPathStackTakesOnlyItsElementTypeEvenWithADestinationForAnother() throws {
+        let session = try #require(navigationSession("""
+        struct ContentView: View {
+            @State private var path: [Int] = []
+
+            var body: some View {
+                NavigationStack(path: $path) {
+                    VStack {
+                        NavigationLink("Number", value: 1)
+                        NavigationLink("Text", value: "text")
+                    }
+                    .navigationDestination(for: String.self) { text in Text(text) }
+                    .navigationDestination(for: Int.self) { number in Text("Screen \\(number)") }
+                }
+            }
+        }
+        """))
+        let root = try #require(rendered(session.outcome))
+        let cases = linkCases(in: root)
+        #expect(takenCases(in: root) == [cases[0]].compactMap { $0 })
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+}
+}

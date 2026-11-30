@@ -489,6 +489,7 @@ extension FunctionEmitter {
         case .bool: .bool
         case .string, .character, .substring: .string
         case .array(let element) where resolved(element) == .double: .numbers
+        case .array(let element) where resolved(element) == .int: .integers
         case .array: .views
         case .function: .action
         case .stateBox(let value) where resolved(value) == .bool: .boolBinding

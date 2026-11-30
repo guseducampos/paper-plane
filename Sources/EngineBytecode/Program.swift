@@ -123,6 +123,7 @@ public enum ViewArgumentKind: Sendable, Hashable {
     case optionalIntBinding
     case optionalDoubleBinding
     case numbers
+    case integers
 }
 
 public let conditionalViewAPI = -3
@@ -141,6 +142,9 @@ public let axisViewAPI = -18
 public let navigationContainerViewAPI = -19
 public let navigationScreenViewAPI = -20
 public let navigationLinkViewAPI = -22
+public let navigationLinkEntryCase = 0
+public let navigationLinkEntryCaseArgument = 4
+public let navigationTakenCasesArgument = 7
 public let maximumCostlyContainerNesting = 12
 public let maximumUnavailableViewNesting = 4
 public let maximumFormRows = 200

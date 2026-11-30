@@ -422,6 +422,7 @@ extension Resolver {
         )
         let collectedSerials = navigationLocal(.array(.int))
         let collectedCases = navigationLocal(.array(.int))
+        let takenCases = navigationLocal(.array(.int), isMutable: true)
         let savedGlobals = navigation.navigationGlobalsSavedByEachStack.map { navigationLocal($0.type) }
         let row = navigationLocal(.int)
         let screenRows = Expr(
@@ -439,7 +440,7 @@ extension Resolver {
         let writeBack = writingBack(navigation, drops: drops, at: at)
         let hasWriteBacks = Expr(.logicalNot(Expr(.builtin(.arrayIsEmpty, [Expr(.stateValue(read(drops, at)), type: dropsType, position: at)]), type: .bool, position: at)), type: .bool, position: at)
         let node = Expr(
-            .view(api: navigationContainerAPI, arguments: [read(rootViews, at), screens, count(), back, writeBack, hasWriteBacks, read(navigation.writeBackSerial, at)]),
+            .view(api: navigationContainerAPI, arguments: [read(rootViews, at), screens, count(), back, writeBack, hasWriteBacks, read(navigation.writeBackSerial, at), read(takenCases, at)]),
             type: .view,
             position: at
         )
@@ -468,6 +469,7 @@ extension Resolver {
             .declare(collectedSerials, read(navigation.screenSerials, at)),
             .declare(collectedCases, read(navigation.destinationCases, at)),
             .assign(target: accepted(), value: read(collectedCases, at), position: at),
+        ] + casesTakenByPushes(from: collectedCases, into: takenCases, pathCase: path?.caseIndex, at: at) + [
             .assign(target: read(navigation.current, at), value: read(saved, at), position: at),
         ] + zip(navigation.navigationGlobalsSavedByEachStack, savedGlobals).map { global, local -> Stmt in
             .assign(target: read(global, at), value: read(local, at), position: at)
@@ -476,6 +478,22 @@ extension Resolver {
         ]
         nextViewSite += 1
         return Expr(.viewScope(site: nextViewSite, Expr(.viewStatements(inScope, result: built), type: .view, position: at)), type: .view, position: at)
+    }
+
+    private func casesTakenByPushes(from collected: Variable, into taken: Variable, pathCase: Int?, at: Int32) -> [Stmt] {
+        let row = navigationLocal(.int)
+        let entryCase = navigationLocal(.int)
+        let count = Expr(.builtin(.arrayCount, [read(collected, at)]), type: .int, position: at)
+        let isNew = Expr(.logicalNot(Expr(.builtin(.arrayContains, [read(taken, at), read(entryCase, at)]), type: .bool, position: at)), type: .bool, position: at)
+        let fitsThePath = pathCase.map { Expr(.comparison(.equal, read(entryCase, at), integer($0, at)), type: .bool, position: at) }
+        let append = Expr(.builtin(.arrayAppend, [read(taken, at), read(entryCase, at)]), type: .void, position: at)
+        return [
+            .declare(taken, Expr(.arrayLiteral([]), type: .array(.int), position: at)),
+            .forRange(row, lower: integer(0, at), upper: count, inclusive: false, body: [
+                .declare(entryCase, Expr(.subscriptGet(read(collected, at), read(row, at)), type: .int, position: at)),
+                .ifElse([.boolean(isNew)] + (fitsThePath.map { [.boolean($0)] } ?? []), then: [.expression(append)], otherwise: []),
+            ], target: JumpTarget(), position: at),
+        ]
     }
 
     func isAcceptedEntry(caseIndex: Variable, accepted: Expr, at: Int32) -> Expr {
@@ -640,7 +658,7 @@ extension Resolver {
         }
         let node = selectedRow.map { selected in
             Expr(.view(api: tagAPI, arguments: [read(labelViews, at), literal(true, at), read(selected, at), push, literal(true, at)]), type: .view, position: at)
-        } ?? Expr(.view(api: navigationLinkAPI, arguments: [read(labelViews, at), push, contextField(.isActive), read(listFlag, at)]), type: .view, position: at)
+        } ?? Expr(.view(api: navigationLinkAPI, arguments: [read(labelViews, at), push, contextField(.isActive), read(listFlag, at), integer(entryCase, at)]), type: .view, position: at)
         inScope.append(.assign(target: read(built, at), value: node, position: at))
         nextViewSite += 1
         let scoped = Expr(.viewScope(site: nextViewSite, Expr(.viewStatements(inScope, result: built), type: .view, position: at)), type: .view, position: at)

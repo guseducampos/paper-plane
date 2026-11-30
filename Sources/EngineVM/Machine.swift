@@ -738,6 +738,14 @@ public final class Machine {
     }
 
     @inline(never)
+    private func integerArgument(_ reference: Ref) -> ViewArgument? {
+        guard reference != nil else { return viewTreeFailure(.invalidViewArgument) }
+        let array = arrayPointer(reference)
+        guard let raw = array.pointee.raw, array.pointee.rawStride == 1 else { return .integers([]) }
+        return .integers(Array(UnsafeBufferPointer(start: raw, count: array.pointee.count)))
+    }
+
+    @inline(never)
     private func beginStyleNesting() -> StyleNesting {
         let nesting = StyleNesting(
             outerCostlyPeak: costlyContainerPeak,
@@ -949,6 +957,8 @@ public final class Machine {
             return .action(actionID(reference))
         case .numbers:
             return pathNumbers(reference)
+        case .integers:
+            return integerArgument(reference)
         default:
             let array = arrayPointer(reference)
             return .views((0..<array.pointee.count).compactMap { element in

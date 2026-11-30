@@ -148,3 +148,14 @@ struct PresentationGateTests {
     #expect(pushedAgain[.screen(2)] == nil)
     #expect(pushedAgain[.screen(3)]?.first?.string(0) == "third")
 }
+
+@MainActor
+@Test func aLinkPushTheEngineRefusedLeavesNoKeyForTheNextScreen() {
+    let keys = NativeStackKeys()
+    let writes = NativeStackWrites(pushLink: { _ in }, pop: { _ in })
+    keys.show([], answering: writes)
+    keys.path = [.link(7)]
+    keys.show(keys.entries(for: []), answering: writes)
+    #expect(keys.pending == nil)
+    #expect(keys.entries(for: [NavigationLevel(serial: 3, views: [])]) == [.screen(3)])
+}

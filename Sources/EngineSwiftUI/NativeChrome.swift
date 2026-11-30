@@ -83,6 +83,10 @@ enum NativeEntry: Hashable {
     case link(Int)
 }
 
+extension EnvironmentValues {
+    @Entry var casesTakenByStackPushes: Set<Int>? = nil
+}
+
 struct NativeStackWrites {
     let pushLink: @MainActor (Int) -> Void
     let pop: @MainActor (Int) -> Void
@@ -106,6 +110,7 @@ final class NativeStackKeys: ObservableObject {
 
     func show(_ current: [NativeEntry], answering writes: NativeStackWrites) {
         self.writes = writes
+        pending = nil
         guard path != current else { return }
         isShowing = true
         path = current
@@ -185,6 +190,7 @@ struct NativeNavigationStack: View {
                     SandboxedChildViews(nodes: byEntry[entry] ?? [], tokens: tokens)
                 }
         }
+        .environment(\.casesTakenByStackPushes, Set(node.integers(navigationTakenCasesArgument) ?? []))
         .writingBackDroppedScreens(node, tokens)
     }
 
@@ -198,14 +204,28 @@ struct NativeNavigationStack: View {
     }
 }
 
+struct RefusedNavigationValue: Hashable {
+    let push: Int
+}
+
 struct NativeLink: View {
     let node: ViewNode
     let tokens: RenderContext
+    @Environment(\.casesTakenByStackPushes) private var takenCases
 
     var body: some View {
-        NavigationLink(value: NativeEntry.link(node.action(1))) {
+        isRefused ? link(to: RefusedNavigationValue(push: node.action(1))) : link(to: NativeEntry.link(node.action(1)))
+    }
+
+    private func link<Value: Hashable>(to value: Value) -> NavigationLink<ChildViews, Never> {
+        NavigationLink(value: value) {
             ChildViews(nodes: node.views(0), tokens: tokens)
         }
+    }
+
+    private var isRefused: Bool {
+        guard let takenCases, let entryCase = node.int(navigationLinkEntryCaseArgument), entryCase != navigationLinkEntryCase else { return false }
+        return !takenCases.contains(entryCase)
     }
 }
 
@@ -300,6 +320,11 @@ struct NativeSplitView: View {
     let tokens: RenderContext
 
     var body: some View {
+        columns.environment(\.casesTakenByStackPushes, nil)
+    }
+
+    @ViewBuilder
+    private var columns: some View {
         let tokens = tokens.insideProgramStack
         if case .views(let content)? = node.argumentValue(1) {
             NavigationSplitView {

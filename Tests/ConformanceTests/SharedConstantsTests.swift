@@ -16,6 +16,10 @@ import Testing
     #expect(EngineResolve.maximumNavigationWriteBackRounds == EngineBytecode.maximumNavigationWriteBackRounds)
 }
 
+@Test func theLinkEntryCaseIsTheSameInTheResolverAndTheBridge() {
+    #expect(EngineResolve.linkEntryCase == EngineBytecode.navigationLinkEntryCase)
+}
+
 @Test func theAdaptiveGridMinimumIsTheSameInTheResolverAndTheBridge() {
     #expect(EngineResolve.smallestAdaptiveGridMinimum == EngineBytecode.smallestAdaptiveGridMinimum)
 }
