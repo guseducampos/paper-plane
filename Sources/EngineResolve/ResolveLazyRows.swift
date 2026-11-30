@@ -256,6 +256,8 @@ extension Resolver {
             element: element, source: source, id: id, idKind: idKind, body: body, site: nextViewSite, held: held, builder: builder, index: index,
             isListRow: candidate.isListRow
         )
+        rows.comparedCaptures = closureCaptures(of: body, declared: declared)
+        markDeclaredEquality(reachableFrom: rows.comparedCaptures)
         let row = Expr(.lazyRow(rows), type: .view, position: expression.position)
         held.isCaptured = true
         for variable in free {
@@ -275,6 +277,47 @@ extension Resolver {
         let lazy = Expr(.lazyForEachViews(rows), type: .view, position: expression.position)
         expression.kind = .viewStatements(capture.declarations + [.assign(target: Expr(.variable(result), type: .view, position: expression.position), value: lazy, position: expression.position)], result: result)
         return .lazyCapturingNavigation
+    }
+
+    private func closureCaptures(of body: [Expr], declared: Set<ObjectIdentifier>) -> [Variable] {
+        var captured: [Variable] = []
+        for value in body {
+            collectFreeVariables(in: value, declared: declared, into: &captured)
+        }
+        return captured
+    }
+
+    private func markDeclaredEquality(reachableFrom captures: [Variable]) {
+        var visited: Set<ObjectIdentifier> = []
+        for variable in captures {
+            markDeclaredEquality(of: variable.type, visited: &visited)
+        }
+    }
+
+    private func markDeclaredEquality(of type: TypeRef, visited: inout Set<ObjectIdentifier>) {
+        switch solver.shallow(type) {
+        case .optional(let wrapped), .array(let wrapped), .stateBox(let wrapped), .sequence(_, let wrapped):
+            markDeclaredEquality(of: wrapped, visited: &visited)
+        case .structure(let structure):
+            guard visited.insert(ObjectIdentifier(structure)).inserted else { return }
+            structure.declaredEquality = declaredEquality(of: .structure(structure))
+            for field in structure.fields {
+                markDeclaredEquality(of: field.type, visited: &visited)
+            }
+        case .enumeration(let enumeration):
+            guard visited.insert(ObjectIdentifier(enumeration)).inserted else { return }
+            enumeration.declaredEquality = declaredEquality(of: .enumeration(enumeration))
+            for field in enumeration.cases.flatMap(\.payload) {
+                markDeclaredEquality(of: field.type, visited: &visited)
+            }
+        default:
+            break
+        }
+    }
+
+    private func declaredEquality(of type: TypeRef) -> DeclaredEquality {
+        guard let identifier = nominalIdentity(type), equatableDeclarations[identifier] != nil else { return .none }
+        return customOperator("==", on: type) == nil ? .synthesized : .custom
     }
 
     private func isListRowObstacle(_ expression: Expr) -> Bool {

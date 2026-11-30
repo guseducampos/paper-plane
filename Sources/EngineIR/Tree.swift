@@ -182,6 +182,7 @@ public final class LazyRows {
     public let builder: FunctionDecl
     public let index: Variable
     public let isListRow: Bool
+    public var comparedCaptures: [Variable] = []
 
     public init(
         element: Variable, source: ForEachSource, id: Expr, idKind: Int, body: [Expr], site: Int, held: Variable, builder: FunctionDecl, index: Variable,

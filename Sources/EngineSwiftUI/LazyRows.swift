@@ -10,6 +10,7 @@ private let lazySiteArgument = 3
 private let lazyKeysArgument = 4
 private let lazyRowsArgument = 5
 private let lazyListRowArgument = 6
+private let lazyCaptureVersionArgument = 7
 private let rowIndexArgument = 3
 private let rowGenerationArgument = 4
 
@@ -449,12 +450,15 @@ struct LazyRowsView: View {
         let tokensVersion = store.update(tokens: tokens, rows: tokens.lazyDeliveries?.attach(store, site: site) ?? node.views(lazyRowsArgument))
         let store = store
         let sizes = sizes
+        let captureVersion = node.int(lazyCaptureVersionArgument) ?? 0
         if node.int(lazyListRowArgument) == 1 {
             ForEach(LazyRowReferences(node), id: \.elementID) { reference in
+                let _ = withExtendedLifetime(captureVersion) {}
                 LazyListRowSlot(site: site, reference: reference, store: store, tokensVersion: tokensVersion, sizes: sizes)
             }
         } else {
             ForEach(LazyRowReferences(node), id: \.elementID) { reference in
+                let _ = withExtendedLifetime(captureVersion) {}
                 _UnaryViewAdaptor(LazyRowSlot(site: site, reference: reference, store: store, tokensVersion: tokensVersion, sizes: sizes))
             }
         }

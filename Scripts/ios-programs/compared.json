@@ -463,7 +463,7 @@
     "file": "Conformance/iOS/Apps/weather.swift",
     "steps": [
       {
-        "element": "°F"
+        "element": "\u00b0F"
       }
     ]
   },
@@ -1400,6 +1400,59 @@
       },
       {
         "element": "Middle"
+      },
+      {
+        "element": "Up"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/list-rows-with-a-changing-capture-stepped-down-and-up.swift",
+    "steps": [
+      {
+        "element": "Down"
+      },
+      {
+        "element": "Down"
+      },
+      {
+        "element": "Down"
+      },
+      {
+        "element": "Down"
+      },
+      {
+        "element": "Down"
+      },
+      {
+        "element": "Down"
+      },
+      {
+        "element": "Down"
+      },
+      {
+        "element": "Down"
+      },
+      {
+        "element": "Up"
+      },
+      {
+        "element": "Up"
+      },
+      {
+        "element": "Up"
+      },
+      {
+        "element": "Up"
+      },
+      {
+        "element": "Up"
+      },
+      {
+        "element": "Up"
+      },
+      {
+        "element": "Up"
       },
       {
         "element": "Up"

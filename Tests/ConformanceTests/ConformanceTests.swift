@@ -1798,22 +1798,23 @@ struct LiveWindowTests {
     }
 
     @Test(
-        "List rows whose ForEach closure captures a value that changes on every update keep every visited row's state, as in a swiftc build",
-        .disabled("known difference recorded in Docs/Pending.md, awaiting the owner's decision: after 60 steps down and 60 up a swiftc build prints kept 0 to 1159, 283 rows, 436 fresh, and the engine kept 1114 to 1159, 18 rows, 701 fresh; a compiled macOS List whose ForEach closure captures a changing value keeps every visited row, while the bridge's closure captures only stable values")
+        "List rows whose ForEach closure captures a value with a custom == that reports a change keep every visited row, as in a swiftc build",
+        .disabled("known difference recorded in Docs/Pending.md: SwiftUI compares a captured value whose type holds references and declares its own == with that ==, which the engine does not run while it reads the view tree, so it treats the capture as unchanged")
     )
-    func listRowsWithAChangingCaptureKeepEveryVisitedRow() async throws {
-        let down = (1...60).map { InteractionStep.scroll(to: Double($0) * 600) }
-        let up = (0..<60).reversed().map { InteractionStep.scroll(to: Double($0) * 600) }
-        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/list-rows-state-cache-boundary.swift", steps: [.press(0)] + down + up))
+    func listRowsCapturingACustomEquality() async throws {
+        let down = (1...30).map { InteractionStep.scroll(to: Double($0) * 600) }
+        let up = (24..<30).reversed().map { InteractionStep.scroll(to: Double($0) * 600) }
+        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/list-rows-capture-a-custom-equality.swift", steps: [.press(0)] + down + up))
     }
 
     @Test(
-        "Lazy stack rows whose ForEach closure captures a value that changes on every update keep half the offscreen rows, as in a swiftc build",
-        .disabled("known difference recorded in Docs/Pending.md, awaiting the owner's decision: after 15 steps of 600 points and back to the top a swiftc build prints kept -1 to -1, 0 rows, 119 fresh, and the engine kept 0 to 6, 7 rows, 112 fresh; a compiled lazy stack whose ForEach closure captures a changing value keeps 174 rows where an unchanging one keeps 347, and the bridge's closure captures only stable values")
+        "List rows whose ForEach closure captures a Color that changes keep every visited row, as in a swiftc build",
+        .disabled("known difference recorded in Docs/Pending.md: SwiftUI compares a captured Color, Font or other SwiftUI value with its ==, and the engine, which holds those values as view nodes, treats them as unchanged")
     )
-    func lazyStackRowsWithAChangingCaptureKeepHalfTheRows() async throws {
-        let down = (1...15).map { InteractionStep.scroll(to: Double($0) * 600) }
-        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/lazy-rows-state-cache-boundary-with-a-changing-capture.swift", steps: down + [.scroll(to: 0)]))
+    func listRowsCapturingAChangingColor() async throws {
+        let down = (1...30).map { InteractionStep.scroll(to: Double($0) * 600) }
+        let up = (24..<30).reversed().map { InteractionStep.scroll(to: Double($0) * 600) }
+        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/list-rows-capture-a-changing-color.swift", steps: [.press(0)] + down + up))
     }
 
     @Test(
@@ -1852,7 +1853,8 @@ struct LiveWindowTests {
     @MainActor
     @Test("The lazy rows cache boundary programs match swiftc in every bridge shape and with the typed chain budget spent", arguments: LazyRowBridgeCase.all)
     func lazyRowCacheBoundaryMatchesSwiftcInEveryShape(_ bridge: LazyRowBridgeCase) async throws {
-        for interaction in Interaction.all where interaction.file.hasPrefix("lazy-rows-state-cache-boundary") || interaction.file.hasPrefix("list-rows-state-cache-boundary") {
+        for interaction in Interaction.all where interaction.file.hasPrefix("lazy-rows-state-cache-boundary") || interaction.file.hasPrefix("list-rows-state-cache-boundary")
+            || interaction.file.hasPrefix("list-rows-capture") || interaction.file.hasPrefix("lazy-rows-capture") {
             try await checkInteractiveProgram(interaction, shape: bridge.shape, ledger: bridge.ledger())
         }
     }

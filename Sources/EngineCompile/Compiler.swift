@@ -35,6 +35,8 @@ final class ModuleCompiler {
     private(set) var strings: [String] = []
     private(set) var descriptors: [ValueDescriptor] = []
     private(set) var captureLayouts: [CaptureLayout] = []
+    var rowCaptureComparisons: [RowCaptureComparison] = []
+    var comparesClosures = false
     private(set) var viewLayouts: [ViewLayout] = []
 
     init(resolved: ResolvedProgram, map: SourceMap) {
@@ -72,6 +74,8 @@ final class ModuleCompiler {
             lazyRowInvoker: resolved.lazyRowInvoker.map(index(of:)),
             lazyRowRestoredRawSlots: restored.flatMap { $0.slots.raw..<($0.slots.raw + $0.layout.raw) },
             lazyRowRestoredRefSlots: restored.flatMap { $0.slots.ref..<($0.slots.ref + $0.layout.ref) },
+            lazyRowCaptureComparisons: rowCaptureComparisons,
+            closureCaptureComparisons: closureCaptureComparisons(),
             viewLayouts: viewLayouts,
             buttonAPIs: resolved.buttonAPIs,
             costlyViewAPIs: resolved.costlyViewAPIs,
@@ -92,12 +96,14 @@ final class ModuleCompiler {
         let diagnosticCount = diagnostics.count
         let expressionCount = emittedExpressions
         let captureLayoutCount = captureLayouts.count
+        let comparisonCount = rowCaptureComparisons.count
         let emitter = FunctionEmitter(module: self, function: function)
         let code = emitter.compile()
         guard emitter.hasFarOrderedBranch else { return code }
         diagnostics.removeSubrange(diagnosticCount...)
         emittedExpressions = expressionCount
         captureLayouts.removeSubrange(captureLayoutCount...)
+        rowCaptureComparisons.removeSubrange(comparisonCount...)
         return FunctionEmitter(module: self, function: function, fusesOrderedBranches: false).compile()
     }
 

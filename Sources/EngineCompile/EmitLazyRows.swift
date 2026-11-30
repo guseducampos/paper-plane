@@ -7,7 +7,7 @@ extension FunctionEmitter {
         let refMark = refTop
         emitWide(.viewEnter, 0, rows.site)
         let isText = isTextual(resolved(rows.id.type))
-        let window = allocate(Layout(raw: 5, ref: 4))
+        let window = allocate(Layout(raw: 6, ref: 4))
         let lower = window.raw
         let count = window.raw + 1
         let site = window.raw + 3
@@ -29,6 +29,7 @@ extension FunctionEmitter {
         }
         emitWide(.loadInt, window.raw + 2, rows.idKind)
         emitWide(.loadInt, window.raw + 4, rows.isListRow ? 1 : 0)
+        emitWide(.loadInt, window.raw + 5, rowCaptureComparison(of: rows))
         emitClosure(rows.builder, into: builder)
         emitLibraryInstruction(.lazyRowSite, Slots(raw: site, ref: window.ref + 2), Slots(raw: rawTop, ref: refTop), place: 0)
         let leases = allocate(.refSlot).ref
@@ -45,7 +46,7 @@ extension FunctionEmitter {
         emitOp(.newArray, collected, 0, 1)
         emitLeasedRows(leases: leases, builder: builder, into: collected)
         emitOp(.makeView, target, window.raw, window.ref)
-        emitOp(.extended, module.viewLayout(api: lazyRowsViewAPI, arguments: [.int, .int, .int, .int, .numbers, .action, .view, .views, .int]))
+        emitOp(.extended, module.viewLayout(api: lazyRowsViewAPI, arguments: [.int, .int, .int, .int, .numbers, .action, .view, .views, .int, .int]))
         emitOp(.viewExit)
         release(rawMark: rawMark, refMark: refMark)
     }

@@ -65,6 +65,8 @@ struct LazySite {
     let unavailableNesting: Int
     let builder: Ref
     let environment: Ref
+    var captureLeaves: [CapturedLeaf]? = []
+    var captureVersion = 0
 }
 
 public final class LazyRowHolder: Sendable {
@@ -277,6 +279,7 @@ extension Machine {
     private func releaseLazySite(_ site: LazySite) {
         heap.release(site.builder)
         heap.release(site.environment)
+        releaseCapturedLeaves(site.captureLeaves)
     }
 
     func sweepLazySites(keeping visited: Set<Int>) {
@@ -712,13 +715,24 @@ extension Machine {
         isFormRowPosition = outerFormRowPosition
         leaveIdentity(1)
         guard treeProblem == nil else { return nil }
-        recordLazySite(site, LazySite(
+        var record = LazySite(
             lower: lower, count: count, keys: keys, place: place, depth: depth + 1, nesting: nesting,
             costlyNesting: costlyContainerNesting, unavailableNesting: unavailableViewNesting,
             builder: refs[1], environment: refs[2]
-        ))
+        )
+        noteCaptures(of: &record, site: site, comparison: raw[5])
+        recordLazySite(site, record)
         let keyArgument: ViewArgument? = keys.map { $0.isText ? .texts($0.texts) : .integers($0.numbers) }
-        return ViewNode(api: lazyRowsViewAPI, arguments: [.int(lower), .int(count), .int(raw[2]), .int(site), keyArgument, .views(rows), .int(raw[4])])
+        return ViewNode(
+            api: lazyRowsViewAPI, arguments: [.int(lower), .int(count), .int(raw[2]), .int(site), keyArgument, .views(rows), .int(raw[4]), .int(record.captureVersion)]
+        )
+    }
+
+    private func noteCaptures(of record: inout LazySite, site: Int, comparison: Int) {
+        let leaves = capturedLeaves(of: record.builder, comparison: comparison)
+        record.captureLeaves = leaves
+        guard let previous = lazyRows.sites[site] else { return }
+        record.captureVersion = capturedLeavesAreEqual(previous.captureLeaves, leaves) ? previous.captureVersion : previous.captureVersion &+ 1
     }
 
     @inline(never)

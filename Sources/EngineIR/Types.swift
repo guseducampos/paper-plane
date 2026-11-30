@@ -114,11 +114,18 @@ public struct OrderingFunctions {
     }
 }
 
+public enum DeclaredEquality: Sendable {
+    case none
+    case synthesized
+    case custom
+}
+
 public final class StructDecl: Hashable {
     public let name: String
     public var printedName: String?
     public var fields: [StructField] = []
     public var equality: FunctionDecl?
+    public var declaredEquality = DeclaredEquality.none
     public var ordering: OrderingFunctions?
     public var classStorage: StructDecl?
     public var isObjectStorage = false
@@ -171,6 +178,7 @@ public final class EnumDecl: Hashable {
     public var printedName: String?
     public var cases: [EnumCaseDecl] = []
     public var equality: FunctionDecl?
+    public var declaredEquality = DeclaredEquality.none
     public var ordering: OrderingFunctions?
     public var isExistentialError = false
     public var isProtocolExistential = false
