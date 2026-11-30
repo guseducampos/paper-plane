@@ -3502,5 +3502,16 @@
       },
       3
     ]
+  },
+  {
+    "file": "list-rows-swipe-actions-performed.swift",
+    "steps": [
+      {
+        "rowAction": 3
+      },
+      {
+        "rowAction": 7
+      }
+    ]
   }
 ]

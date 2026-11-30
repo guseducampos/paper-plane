@@ -31,6 +31,7 @@ extension InteractionStep {
         case .toggle(let index, let value): ".toggle(\(index), to: \(value))"
         case .type(let index, let text): ".type(\(index), text: \(text.debugDescription))"
         case .scroll(let offset): ".scroll(to: \(offset))"
+        case .rowAction(let row): ".rowAction(\(row))"
         }
     }
 }
@@ -1537,7 +1538,7 @@ private func waitUntilIdle(_ model: ProgramModel) async -> Bool {
 private func boundValue(after step: InteractionStep, in root: ViewNode) -> Bool? {
     let arguments = EngineControls.bindings(in: root)
     switch step {
-    case .press, .doubleClick, .hold, .submit, .scroll:
+    case .press, .doubleClick, .hold, .submit, .scroll, .rowAction:
         return nil
     case .toggle(let position, let value):
         guard arguments.indices.contains(position), case .boolBinding(_, let current) = arguments[position] else { return false }

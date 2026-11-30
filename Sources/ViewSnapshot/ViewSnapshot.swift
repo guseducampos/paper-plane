@@ -141,6 +141,7 @@ public enum InteractionStep: Sendable, Equatable {
     case type(Int, text: String)
     case submit(Int)
     case scroll(to: Double)
+    case rowAction(Int)
 
     public var isScroll: Bool {
         if case .scroll = self { return true }
@@ -149,7 +150,7 @@ public enum InteractionStep: Sendable, Equatable {
 
     public var controlKind: ControlKind {
         switch self {
-        case .press, .doubleClick, .hold, .scroll: .action
+        case .press, .doubleClick, .hold, .scroll, .rowAction: .action
         case .toggle, .type, .submit: .binding
         }
     }
@@ -159,7 +160,7 @@ public enum InteractionStep: Sendable, Equatable {
         case .press(let number), .doubleClick(let number), .hold(let number, _), .toggle(let number, _), .type(let number, _),
              .submit(let number):
             number
-        case .scroll:
+        case .scroll, .rowAction:
             -1
         }
     }
@@ -554,6 +555,9 @@ public final class LiveSnapshot {
         if case .scroll(let offset) = step {
             return scroll(to: offset)
         }
+        if case .rowAction(let row) = step {
+            return performFirstTrailingAction(ofRow: row)
+        }
         guard let frame = locate(step, frames) else { return nil }
         let center = CGPoint(x: frame.midX, y: frame.midY)
         switch step {
@@ -573,7 +577,7 @@ public final class LiveSnapshot {
             let start = ContinuousClock.now
             press(key: "\r", code: returnKeyCode)
             return start
-        case .scroll:
+        case .scroll, .rowAction:
             return nil
         case .type(_, let text):
             click(at: center)
@@ -603,6 +607,16 @@ public final class LiveSnapshot {
         let start = ContinuousClock.now
         scrollView.contentView.scroll(to: NSPoint(x: scrollView.contentView.bounds.origin.x, y: offset))
         scrollView.reflectScrolledClipView(scrollView.contentView)
+        return start
+    }
+
+    private func performFirstTrailingAction(ofRow row: Int) -> ContinuousClock.Instant? {
+        typealias RowActionHandler = @convention(block) (NSTableViewRowAction, Int) -> Void
+        guard let table = descendants(of: host).compactMap({ $0 as? NSTableView }).first, row < table.numberOfRows,
+              let action = table.delegate?.tableView?(table, rowActionsForRow: row, edge: .trailing).first,
+              let handler = action.value(forKey: "handler") else { return nil }
+        let start = ContinuousClock.now
+        unsafeBitCast(handler as AnyObject, to: RowActionHandler.self)(action, row)
         return start
     }
 

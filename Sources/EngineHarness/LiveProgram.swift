@@ -174,7 +174,7 @@ public enum EngineControls {
         case .type(let position, _), .submit(let position):
             guard let binding = binding(at: position, in: node), !binding.isBool, binding.isUnique else { return nil }
             return ControlKey(kind: .binding, number: binding.id)
-        case .scroll:
+        case .scroll, .rowAction:
             return nil
         }
     }
@@ -257,6 +257,7 @@ extension InteractionStep: Codable {
         case seconds
         case submit
         case scroll
+        case rowAction
     }
 
     public init(from decoder: any Decoder) throws {
@@ -275,6 +276,8 @@ extension InteractionStep: Codable {
             self = .submit(index)
         } else if let offset = try container.decodeIfPresent(Double.self, forKey: .scroll) {
             self = .scroll(to: offset)
+        } else if let row = try container.decodeIfPresent(Int.self, forKey: .rowAction) {
+            self = .rowAction(row)
         } else {
             self = .type(try container.decode(Int.self, forKey: .type), text: try container.decode(String.self, forKey: .text))
         }
@@ -301,6 +304,8 @@ extension InteractionStep: Codable {
             try container.encode(index, forKey: .submit)
         case .scroll(let offset):
             try container.encode(offset, forKey: .scroll)
+        case .rowAction(let row):
+            try container.encode(row, forKey: .rowAction)
         case .type(let index, let text):
             try container.encode(index, forKey: .type)
             try container.encode(text, forKey: .text)
