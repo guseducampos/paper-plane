@@ -181,6 +181,20 @@
     ]
   },
   {
+    "file": "Conformance/iOS/Interactive/navigation-link-to-a-destination-declared-on-a-pushed-screen.swift",
+    "steps": [
+      {
+        "element": "First"
+      },
+      {
+        "element": "Second"
+      },
+      {
+        "element": "Word"
+      }
+    ]
+  },
+  {
     "file": "Conformance/iOS/Interactive/navigation-refused-link-on-a-pushed-screen.swift",
     "steps": [
       {
