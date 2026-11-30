@@ -397,5 +397,48 @@ struct ListEditingSessionTests {
         #expect(session.takeOutput() == "[1, 2]\n")
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
+    @Test(arguments: [
+        ("", ".onDelete(perform: deleter())", "data\nperform\n"),
+        ("", ".onMove(perform: mover())", "data\nmove\n"),
+        ("", ".onMove(perform: mover())\n.onDelete(perform: deleter())", "data\nmove\nperform\n"),
+        (".listRowBackground(Color.clear)", ".onDelete(perform: deleter())\n.onMove(perform: mover())", "data\nperform\nmove\n"),
+    ] as [(String, String, String)])
+    func editedRowsReadTheirDataBeforeTheEditingActions(row: String, modifiers: String, expected: String) async throws {
+        let source = """
+        func names() -> [String] {
+            print("data")
+            return ["a", "b"]
+        }
+
+        func deleter() -> (IndexSet) -> Void {
+            print("perform")
+            return { _ in }
+        }
+
+        func mover() -> (IndexSet, Int) -> Void {
+            print("move")
+            return { _, _ in }
+        }
+
+        struct ContentView: View {
+            var body: some View {
+                List {
+                    ForEach(names(), id: \\.self) { name in
+                        Text(name)\(row)
+                    }
+                    \(modifiers)
+                }
+            }
+        }
+        """
+        guard case .compiled(let compiled) = compileProgram(source: "import SwiftUI\n\n" + source) else {
+            Issue.record("rejected")
+            return
+        }
+        let session = ProgramSession(compiled, lazyRows: .onDemand)
+        #expect(rendered(session.outcome) != nil)
+        #expect(session.takeOutput() == expected)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
 }
 }

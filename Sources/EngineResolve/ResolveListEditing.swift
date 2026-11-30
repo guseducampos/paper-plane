@@ -1,8 +1,7 @@
+import EngineBytecode
 import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
-
-let listEditingAPI = -36
 
 private let editingModifiers: Set<String> = ["onDelete", "onMove"]
 private let onDeleteAlternative = "write ForEach(items) { item in ... }.onDelete { offsets in items.remove(atOffsets: offsets) }"
@@ -16,6 +15,7 @@ private struct EditingRequest {
 private struct EditingClosures {
     var delete: Expr?
     var move: Expr?
+    var moveWrittenFirst = false
 }
 
 extension Resolver {
@@ -56,6 +56,7 @@ extension Resolver {
                 guard closures.move == nil else {
                     throw failure(.unsupportedSyntax, at: requestAt, item: "onMove written twice on one ForEach", alternative: "keep one onMove")
                 }
+                closures.moveWrittenFirst = closures.delete == nil
                 closures.move = try editingAction(request.call, label: "perform", parameters: [indexSetType, .int], alternative: onMoveAlternative, at: requestAt)
             }
         }
@@ -107,9 +108,15 @@ extension Resolver {
         let integer = { (value: Int) in Expr(.integerLiteral(value, Double(value)), type: .int, position: at) }
         let pendingCount = { Expr(.builtin(.arrayCount, [read(pending)]), type: .int, position: at) }
         let clearPending = { Stmt.assign(target: read(pending), value: Expr(.arrayLiteral([]), type: .array(.int), position: at), position: at) }
-        let deleteCommit = closures.delete.map { action -> Expr in
-            let held = local(action.type, false)
+        let heldRows = local(.view, false)
+        statements.append(.declare(heldRows, rows))
+        let heldDelete = closures.delete.map { (local($0.type, false), $0) }
+        let heldMove = closures.move.map { (local($0.type, false), $0) }
+        let heldInWrittenOrder = closures.moveWrittenFirst ? [heldMove, heldDelete] : [heldDelete, heldMove]
+        for (held, action) in heldInWrittenOrder.compactMap({ $0 }) {
             statements.append(.declare(held, action))
+        }
+        let deleteCommit = heldDelete.map { held, _ -> Expr in
             return editingClosure(named: "commitDelete", capturing: [held], at: at) { function in
                 let offsets = Variable(name: "", isMutable: false, type: self.indexSetType, owner: function)
                 let hasOffsets = Expr(.comparison(.greater, pendingCount(), integer(0)), type: .bool, position: at)
@@ -124,9 +131,7 @@ extension Resolver {
                 )]
             }
         }
-        let moveCommit = closures.move.map { action -> Expr in
-            let held = local(action.type, false)
-            statements.append(.declare(held, action))
+        let moveCommit = heldMove.map { held, _ -> Expr in
             return editingClosure(named: "commitMove", capturing: [held], at: at) { function in
                 let destination = Variable(name: "", isMutable: false, type: .int, owner: function)
                 let offsets = Variable(name: "", isMutable: false, type: self.indexSetType, owner: function)
@@ -144,7 +149,7 @@ extension Resolver {
             }
         }
         let result = local(.view, true)
-        let node = Expr(.view(api: listEditingAPI, arguments: [rows, nil, deleteCommit, moveCommit]), type: .view, position: at)
+        let node = Expr(.view(api: listEditingViewAPI, arguments: [read(heldRows), nil, deleteCommit, moveCommit]), type: .view, position: at)
         statements.append(.assign(target: read(result), value: node, position: at))
         return Expr(.viewStatements(statements, result: result), type: .view, position: at)
     }
