@@ -220,6 +220,7 @@ public struct InterpretedView: View {
         node: ViewNode,
         tokens: DesignTokens = DesignTokens(),
         perform: @escaping @MainActor (Int) -> Void = { _ in },
+        performListEdit: @escaping @MainActor (ListEdit) -> Void = { _ in },
         write: @escaping @MainActor (Int, ViewArgument) -> Void = { _, _ in },
         pendingValue: @escaping @MainActor (Int) -> ViewArgument? = { _ in nil },
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil,
@@ -236,6 +237,7 @@ public struct InterpretedView: View {
             owner: RenderOwner(),
             tokens: tokens,
             perform: perform,
+            performListEdit: performListEdit,
             write: write,
             pendingValue: pendingValue,
             decorateControl: decorateControl,
@@ -260,7 +262,7 @@ public struct InterpretedView: View {
         performUnattended: (@MainActor (Int) -> Void)? = nil,
         performAfterThisUpdate: (@MainActor (Int) -> Void)? = nil,
         performObserver: (@MainActor (Int) -> Void)? = nil,
-        performListEdit: (@MainActor (ListEdit) -> Void)? = nil,
+        performListEdit: @escaping @MainActor (ListEdit) -> Void,
         write: @escaping @MainActor (Int, ViewArgument) -> Void,
         writeThenPerform: (@MainActor (Int, ViewArgument, Int, Bool) -> Void)? = nil,
         pendingValue: @escaping @MainActor (Int) -> ViewArgument?,
@@ -300,7 +302,7 @@ public struct InterpretedView: View {
         )
         context.performAfterThisUpdate = performAfterThisUpdate ?? performUnattended ?? perform
         context.performObserver = performObserver ?? performUnattended ?? perform
-        context.performListEdit = performListEdit ?? { _ in }
+        context.performListEdit = performListEdit
         if let startTask {
             context.startTask = startTask
         }
