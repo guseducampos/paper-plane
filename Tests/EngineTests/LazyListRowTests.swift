@@ -38,6 +38,24 @@ private func eagerRows(in node: ViewNode) -> Int {
     return count
 }
 
+private let implicitTagNode = -29
+
+private func taggedEagerRows(in node: ViewNode) -> Int {
+    var count = 0
+    func visit(_ node: ViewNode) {
+        if node.api == forEachViewAPI { count += node.views(0).flatMap { $0.views(1) }.filter { $0.api == implicitTagNode }.count }
+        for argument in node.arguments {
+            switch argument {
+            case .view(let child)?: visit(child)
+            case .views(let children)?: children.forEach(visit)
+            default: break
+            }
+        }
+    }
+    visit(node)
+    return count
+}
+
 private func listProgram(_ list: String, extra: String = "") -> String {
     """
     import SwiftUI
@@ -184,6 +202,27 @@ struct LinkRow: View {
         guard let node = render(listProgram(list.list, extra: extra), platform: list.platform) else { return }
         #expect(lazySites(in: node).isEmpty)
         #expect(eagerRows(in: node) == list.rows)
+    }
+
+    @MainActor
+    @Test(arguments: [
+        ListRowCase(name: "listRowBackground", list: "List { ForEach(0..<40, id: \\.self) { number in Text(\"Row \\(number)\").listRowBackground(Color.yellow) } }"),
+        ListRowCase(name: "swipe actions on iOS", list: "List { ForEach(0..<40, id: \\.self) { number in Text(\"Row \\(number)\").swipeActions { Button(\"Flag\") { } } } }", platform: .iOS),
+    ])
+    func anEagerListFallbackBesideAPickerKeepsItsImplicitTags(_ list: ListRowCase) throws {
+        let picker = "Picker(\"Pick\", selection: $counter) { Text(\"A\").tag(0); Text(\"B\").tag(1) }; "
+        guard let node = render(listProgram(picker + list.list), platform: list.platform) else { return }
+        #expect(lazySites(in: node).isEmpty)
+        #expect(eagerRows(in: node) == 40)
+        #expect(taggedEagerRows(in: node) == 40)
+    }
+
+    @MainActor
+    @Test func aLazyListBesideAPickerDrawsItsRowsWithoutImplicitTags() throws {
+        let picker = "Picker(\"Pick\", selection: $counter) { Text(\"A\").tag(0); Text(\"B\").tag(1) }; "
+        guard let node = render(listProgram(picker + "List(0..<40, id: \\.self) { number in Text(\"Row \\(number)\") }")) else { return }
+        #expect(lazySites(in: node).count == 1)
+        #expect(taggedEagerRows(in: node) == 0)
     }
 
     @MainActor

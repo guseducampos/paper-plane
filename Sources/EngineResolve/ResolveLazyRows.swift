@@ -27,6 +27,7 @@ private let lazyRowMultipleViewAPIs: Set<Int> = {
 struct LazyRowCandidate {
     let expression: Expr
     let owner: FunctionDecl
+    var eagerRows: [Expr] = []
     var isListRow = false
 }
 
@@ -56,8 +57,8 @@ extension Resolver {
         }
     }
 
-    func noteLazyRowCandidate(_ expression: Expr, container: LazyRowContainer) {
-        lazyRowCandidates.append(LazyRowCandidate(expression: expression, owner: currentFunction, isListRow: container == .list))
+    func noteLazyRowCandidate(_ expression: Expr, container: LazyRowContainer, eagerRows: [Expr]) {
+        lazyRowCandidates.append(LazyRowCandidate(expression: expression, owner: currentFunction, eagerRows: eagerRows, isListRow: container == .list))
     }
 
     private func lazyContainer(holding node: Syntax) -> LazyRowContainer? {
@@ -96,7 +97,8 @@ extension Resolver {
         var capturesNavigation = false
         for candidate in lazyRowCandidates {
             switch makeLazyRow(candidate) {
-            case .eager: continue
+            case .eager:
+                keepEagerRows(of: candidate)
             case .lazy: made = true
             case .lazyCapturingNavigation:
                 made = true
@@ -117,6 +119,11 @@ extension Resolver {
         function.body = [.returnValue(call, position: 0)]
         allFunctions.append(function)
         return function
+    }
+
+    private func keepEagerRows(of candidate: LazyRowCandidate) {
+        guard case .forEachViews(let element, let source, let id, let idKind, _) = candidate.expression.kind else { return }
+        candidate.expression.kind = .forEachViews(element: element, source: source, id: id, idKind: idKind, body: candidate.eagerRows)
     }
 
     func rejectRowsReadingAVarChangedLater() {
