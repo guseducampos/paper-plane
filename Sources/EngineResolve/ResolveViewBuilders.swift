@@ -429,10 +429,11 @@ extension Resolver {
                 throw failure(.unsupportedSyntax, at: at, item: "\(name) without id:", alternative: missingIDAlternative(elementType, name: name))
             }
             let body = try escapingRowContent(at: position(of: content)) { try viewBuilderChildren(content.statements) }
-            let rows = taggedID.map { implicitlyTagged(body, id: $0, at: at) } ?? body
+            let lazySite = lazyRowSite(of: call, name: name, ignoring: ignored)
+            let rows = lazySite == nil ? taggedID.map { implicitlyTagged(body, id: $0, at: at) } ?? body : body
             let views = Expr(.forEachViews(element: element, source: source, id: id, idKind: idKind, body: rows), type: .view, position: at)
-            if name == "ForEach", ignored == nil {
-                noteLazyRowCandidate(views, call: call)
+            if let lazySite {
+                noteLazyRowCandidate(views, container: lazySite)
             }
             forEachRowSites.append(LazyRowCandidate(expression: views, owner: currentFunction))
             return views
@@ -448,7 +449,6 @@ extension Resolver {
         viewDepth += 1
         defer { viewDepth -= 1 }
         let rows = try forEachView(call, name: "List", at: at)
-        noteLazyListOverData(rows, call: call)
         return Expr(.view(api: api.id, arguments: [childrenList([rows], at: at)]), type: .view, position: at)
     }
 

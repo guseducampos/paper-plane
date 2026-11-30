@@ -42,16 +42,22 @@ enum LazyRowContainer {
 }
 
 extension Resolver {
-    func noteLazyRowCandidate(_ expression: Expr, call: FunctionCallExprSyntax) {
-        guard let container = lazyContainer(holding: Syntax(call)) else { return }
-        lazyRowCandidates.append(LazyRowCandidate(expression: expression, owner: currentFunction, isListRow: container == .list))
+    func lazyRowSite(of call: FunctionCallExprSyntax, name: String, ignoring ignored: String?) -> LazyRowContainer? {
+        guard ignored == nil else { return nil }
+        switch name {
+        case "ForEach":
+            guard let container = lazyContainer(holding: Syntax(call)), container == .stack || !isInsideLinkSelectionList else { return nil }
+            return container
+        case "List":
+            guard nominalType(named: "List") == nil, !isInsideLinkSelectionList else { return nil }
+            return .list
+        default:
+            return nil
+        }
     }
 
-    func noteLazyListOverData(_ expression: Expr, call: FunctionCallExprSyntax) {
-        guard nominalType(named: "List") == nil, call.arguments.count <= 2,
-              call.arguments.first?.expression.trimmedDescription.hasPrefix("$") == false,
-              call.arguments.dropFirst().allSatisfy({ $0.label?.text == "id" }) else { return }
-        lazyRowCandidates.append(LazyRowCandidate(expression: expression, owner: currentFunction, isListRow: true))
+    func noteLazyRowCandidate(_ expression: Expr, container: LazyRowContainer) {
+        lazyRowCandidates.append(LazyRowCandidate(expression: expression, owner: currentFunction, isListRow: container == .list))
     }
 
     private func lazyContainer(holding node: Syntax) -> LazyRowContainer? {

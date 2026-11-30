@@ -826,7 +826,7 @@ func checkTheFirstFrameOfALongListDefersNoRow() async throws {
         Issue.record("program was rejected")
         return
     }
-    let live = try #require(LiveProgram(compiled, showsNavigationBars: false))
+    let live = try #require(LiveProgram(compiled, showsNavigationBars: false, lazyRowLimits: .stepsOnly))
     #expect(await live.waitUntilIdle())
     let statistics = live.session.takeLazyRowStatistics()
     #expect(statistics.deferrals == 0, "the first frame deferred \(statistics.deferrals) rows")

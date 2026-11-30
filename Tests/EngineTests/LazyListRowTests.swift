@@ -114,6 +114,8 @@ struct LinkRow: View {
         ListRowCase(name: "a styled, searchable, refreshable list", list: "NavigationStack { List { ForEach(0..<40, id: \\.self) { number in Text(\"Row \\(number)\") } }.listStyle(.plain).searchable(text: $query).refreshable { } }"),
         ListRowCase(name: "Form on iOS", list: "Form { Section { ForEach(0..<40, id: \\.self) { number in Text(\"Row \\(number)\") } } }", platform: .iOS),
         ListRowCase(name: "List on iOS", list: "List { ForEach(0..<40, id: \\.self) { number in Text(\"Row \\(number)\") } }", platform: .iOS),
+        ListRowCase(name: "a List beside a Picker", list: "Picker(\"Pick\", selection: $counter) { Text(\"A\").tag(0); Text(\"B\").tag(1) }; List(0..<40, id: \\.self) { number in Text(\"Row \\(number)\") }"),
+        ListRowCase(name: "a ForEach in a List beside a Picker", list: "Picker(\"Pick\", selection: $counter) { Text(\"A\").tag(0) }; List { ForEach(items) { item in Text(\"Row \\(item.id)\") } }"),
         ListRowCase(name: "NavigationLink(value:) rows", list: valueLinkList),
         ListRowCase(name: "NavigationLink(value:) rows on iOS", list: valueLinkList, platform: .iOS),
         ListRowCase(name: "NavigationLink(value:) rows of a child view over data", list: "NavigationStack { List(items) { item in LinkRow(item: item) }.navigationDestination(for: Item.self) { Text(\"Detail \\($0.id)\") } }"),
@@ -155,6 +157,10 @@ struct LinkRow: View {
         ListRowCase(name: "a ForEach placed through a child view", list: "List { ChildRows() }"),
         ListRowCase(name: "List over bindings", list: "List($items) { $item in Text(\"Row \\(item.id)\") }"),
         ListRowCase(name: "a NavigationLink row with a destination", list: "NavigationStack { List { ForEach(0..<40, id: \\.self) { number in NavigationLink { Text(\"Detail \\(number)\") } label: { Text(\"Row \\(number)\") } } } }"),
+        ListRowCase(
+            name: "plain rows beside a link in a NavigationSplitView sidebar",
+            list: "NavigationSplitView { List { NavigationLink { Text(\"Detail\") } label: { Text(\"Link\") }; ForEach(0..<40, id: \\.self) { number in Text(\"Row \\(number)\") } } } detail: { Text(\"None\") }"
+        ),
         ListRowCase(
             name: "NavigationLink rows in a NavigationSplitView sidebar",
             list: "NavigationSplitView { List { ForEach(0..<40, id: \\.self) { number in NavigationLink { Text(\"Detail \\(number)\") } label: { Text(\"Row \\(number)\") } } } } detail: { Text(\"None\") }"

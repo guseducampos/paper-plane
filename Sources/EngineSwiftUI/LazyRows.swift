@@ -463,6 +463,28 @@ struct LazyRowsView: View {
 
 let unmeasuredLazyListRowHeight: CGFloat = 1
 
+@MainActor
+private func lazyRowLease(site: Int, reference: LazyRowReference, store: LazyRowStore) -> StateObject<RowLease> {
+    StateObject(wrappedValue: RowLease(site: site, reference: reference, handlers: store.tokens?.lazyRows))
+}
+
+private func lazyRowRevision(site: Int, reference: LazyRowReference) -> Environment<Int> {
+    Environment(\EnvironmentValues.[lazyRowSite: site, index: reference.index])
+}
+
+@MainActor
+private func openLazyRowSlot(site: Int, reference: LazyRowReference, store: LazyRowStore, lease: RowLease, revision: Int) -> RenderContext? {
+    let tokens = store.tokens
+    _ = revision
+    _ = lease.delivery.version
+    #if DEBUG
+    _ = (tokens?.owner as? ProgramModel)?.noteLazyRowSlotBody()
+    #endif
+    _ = lease.renewIfNeeded(site: site, reference: reference, handlers: tokens?.lazyRows)
+    _ = store.register(lease)
+    return tokens
+}
+
 struct LazyListRowSlot: View {
     let site: Int
     let reference: LazyRowReference
@@ -478,19 +500,12 @@ struct LazyListRowSlot: View {
         self.store = store
         self.tokensVersion = tokensVersion
         self.sizes = sizes
-        _lease = StateObject(wrappedValue: RowLease(site: site, reference: reference, handlers: store.tokens?.lazyRows))
-        _rowRevision = Environment(\EnvironmentValues.[lazyRowSite: site, index: reference.index])
+        _lease = lazyRowLease(site: site, reference: reference, store: store)
+        _rowRevision = lazyRowRevision(site: site, reference: reference)
     }
 
     var body: some View {
-        let tokens = store.tokens
-        let _ = rowRevision
-        let _ = lease.delivery.version
-        #if DEBUG
-        let _ = (tokens?.owner as? ProgramModel)?.noteLazyRowSlotBody()
-        #endif
-        let _ = lease.renewIfNeeded(site: site, reference: reference, handlers: tokens?.lazyRows)
-        let _ = store.register(lease)
+        let tokens = openLazyRowSlot(site: site, reference: reference, store: store, lease: lease, revision: rowRevision)
         let row = tokens.flatMap { currentLazyRow(reference: reference, store: store, lease: lease, sizes: sizes, tokens: $0) }
         LazyRowSizeRecorder(sizes: sizes, records: row != nil) {
             if let tokens, let row {
@@ -556,19 +571,12 @@ struct LazyRowSlot: View {
         self.store = store
         self.tokensVersion = tokensVersion
         self.sizes = sizes
-        _lease = StateObject(wrappedValue: RowLease(site: site, reference: reference, handlers: store.tokens?.lazyRows))
-        _rowRevision = Environment(\EnvironmentValues.[lazyRowSite: site, index: reference.index])
+        _lease = lazyRowLease(site: site, reference: reference, store: store)
+        _rowRevision = lazyRowRevision(site: site, reference: reference)
     }
 
     var body: some View {
-        let tokens = store.tokens
-        let _ = rowRevision
-        let _ = lease.delivery.version
-        #if DEBUG
-        let _ = (tokens?.owner as? ProgramModel)?.noteLazyRowSlotBody()
-        #endif
-        let _ = lease.renewIfNeeded(site: site, reference: reference, handlers: tokens?.lazyRows)
-        let _ = store.register(lease)
+        let tokens = openLazyRowSlot(site: site, reference: reference, store: store, lease: lease, revision: rowRevision)
         if let tokens, let row = currentRow(tokens) {
             LazyRowSizeRecorder(sizes: sizes) {
                 SlotChildren(nodes: row.views(1), tokens: tokens)

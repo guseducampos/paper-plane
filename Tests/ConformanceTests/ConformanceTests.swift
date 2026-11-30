@@ -1655,7 +1655,7 @@ struct LiveWindowTests {
         try await checkANewModelInTheSameViewDrawsItsRows()
     }
 
-    @Test("The first frame of a long List of ordinary rows builds its visible rows in one turn and defers none")
+    @Test("The first frame of a long List of ordinary rows builds its visible rows within a turn's step allowance and defers none")
     func theFirstFrameOfALongListDefersNoRow() async throws {
         try await checkTheFirstFrameOfALongListDefersNoRow()
     }
