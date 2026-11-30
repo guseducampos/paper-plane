@@ -85,6 +85,7 @@ let rowCount = arguments.count > 3 ? Int(arguments[3]) ?? 1000 : 1000
 let measuresCost = arguments.contains("cost")
 let scrollsLong = arguments.contains("long")
 let capturesCounter = arguments.contains("capture")
+let captureKind = arguments.first(where: { $0.hasPrefix("capture=") }).map { String($0.dropFirst(8)) } ?? ""
 let fixedHeight = arguments.contains("fixed")
 let rowModifierName = arguments.first(where: { $0.hasPrefix("mod=") }).map { String($0.dropFirst(4)) } ?? ""
 let sharedTick = MainActor.assumeIsolated { Tick() }
@@ -537,6 +538,7 @@ struct BoxIfConcrete: View {
 
 struct Rows: View {
     let model: Model
+    var tick = 0
 
     var body: some View {
         let captured = capturesCounter ? model.counter : 0
@@ -566,9 +568,33 @@ struct Rows: View {
         default:
             if rowModifierName == "onchange" {
                 ForEach(model.items) { ChangeRow(raw: $0.raw, owned: true) }
+            } else if !captureKind.isEmpty {
+                capturingRows()
             } else {
                 ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: captured) }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func capturingRows() -> some View {
+        switch captureKind {
+        case "int":
+            let changing = model.counter
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: changing * 0) }
+        case "same":
+            let constant = 7
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: constant - 7) }
+        case "string":
+            let label = String(repeating: "x", count: 40)
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: label.count - 40) }
+        case "array":
+            let list = Array(repeating: 1, count: 8)
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: list.count - 8) }
+        case "self", "selfsame":
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: tick * 0) }
+        default:
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true) }
         }
     }
 
@@ -680,7 +706,7 @@ struct ListBody: View {
                 .environment(\.editMode, .constant(model.editing ? .active : .inactive))
             #endif
         default:
-            List { Rows(model: model) }
+            List { Rows(model: model, tick: captureKind == "self" ? model.counter : 0) }
         }
     }
 }

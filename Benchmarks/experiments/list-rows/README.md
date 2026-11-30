@@ -4,7 +4,7 @@ Standalone programs that measure what compiled SwiftUI does with a `ForEach` in 
 
 ```sh
 swiftc -O -parse-as-library -swift-version 5 -target arm64-apple-macosx26.0 rows.swift -o rows
-./rows <layout> <wrap> <rows> [cost | long steps=n by=points [capture]] [mod=onchange] out=<dir>
+./rows <layout> <wrap> <rows> [cost | long steps=n by=points [capture | capture=<kind>]] [mod=onchange] out=<dir>
 ./rows compare a.png b.png
 Benchmarks/experiments/list-rows/run-ios.sh <layout> <wrap> <rows> [options]
 LIST_ROWS_BATCH=<file of argument lines> LIST_ROWS_SHOTS=<dir> Benchmarks/experiments/list-rows/run-ios.sh plain
@@ -46,6 +46,8 @@ Leases of row roots kept (state alive) after 120 scroll steps of 500 points over
 | `plain` (compiled) | 99 | 1,598 (every row visited) | 53 | 43 |
 | `boxed` | 99 | 1,598 | 53 | 43 |
 | `adaptor` | 22 | 22 | 28 | 33 |
+
+What counts as a changing capture (round 53 fix pass, `plain` layout and wrap, macOS, 120 steps of 500 points over 10,000 rows, a publish each step, `capture=<kind>`): nothing captured 99 rows kept; `int`, an `Int` body local that changes each publish, 1,598; `same`, a body local that keeps its value, 99; `string`, an equal 40-character `String` made again each body (new storage), 99; `array`, an equal `[Int]` made again each body, 99; `self`, the closure reading a stored `let` of its view that changes each publish, so it captures `self`, 1,598; `selfsame`, the same with the `let` unchanged, 99. So SwiftUI compares the captured values by value, field by field through a captured `self`, not by storage identity.
 
 Over the short phases (scroll 1,000 points and back, inserts, a move, a removal, `scrollTo` 500 and back) `boxed` released leases on exactly the rows and phases the compiled rows did on iOS (for example `[1,17-27,30]` after the jump) and kept every visited row on macOS, as the compiled rows did. `adaptor` and `bare` released each row a few rows after it scrolled out, on both platforms, and the row came back with fresh state, which the compiled rows never did: in a `List`, `_UnaryViewAdaptor` makes SwiftUI drop a row's state when the table or collection view reuses its cell.
 
