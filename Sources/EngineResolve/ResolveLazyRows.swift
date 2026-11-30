@@ -50,7 +50,7 @@ extension Resolver {
         case "ForEach":
             let edited = editingChainTop(above: call)
             guard let container = lazyContainer(holding: edited ?? Syntax(call)), container == .stack || !isInsideLinkSelectionList,
-                  edited == nil || (container == .list && platform == .macOS) else { return nil }
+                  edited == nil || container == .list else { return nil }
             return container
         case "List":
             guard nominalType(named: "List") == nil, !isInsideLinkSelectionList else { return nil }
