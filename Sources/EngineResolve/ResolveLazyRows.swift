@@ -280,7 +280,7 @@ extension Resolver {
     private func rowReaches(_ expression: Expr, visited: inout Set<ObjectIdentifier>, where matches: (Expr) -> Bool) -> Bool {
         if matches(expression) { return true }
         switch expression.kind {
-        case .call(let function, _), .localCall(_, let function, _), .functionReference(let function), .closure(let function):
+        case .call(let function, _), .localCall(_, let function, _), .mutatingCall(let function, _, _), .functionReference(let function), .closure(let function):
             if visited.insert(ObjectIdentifier(function)).inserted, function.body.contains(where: { rowReaches($0, visited: &visited, where: matches) }) {
                 return true
             }

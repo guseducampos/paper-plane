@@ -390,6 +390,63 @@ struct ContentView: View {
 }
 """
 
+private func dismissRowsOnAPushedScreen(rows: String, declarations: String) -> String {
+    """
+    import SwiftUI
+
+    struct DismissRow: View {
+        @Environment(\\.dismiss) private var dismiss
+        let number: Int
+
+        var body: some View {
+            Button("Row \\(number)") { dismiss() }
+        }
+    }
+
+    \(declarations)
+
+    struct ContentView: View {
+        @State private var path: [Int] = [1]
+
+        var body: some View {
+            VStack {
+                Text(verbatim: "path \\(path.count)")
+                NavigationStack(path: $path) {
+                    Text("Root")
+                        .navigationDestination(for: Int.self) { _ in
+                            List(0..<5000, id: \\.self) { number in
+                                \(rows)
+                            }
+                        }
+                }
+            }
+        }
+    }
+    """
+}
+
+private let dismissRowsDirectly = dismissRowsOnAPushedScreen(rows: "DismissRow(number: number)", declarations: "")
+
+private let dismissActionCreatedByAMutatingMethod = dismissRowsOnAPushedScreen(
+    rows: "Text(\"Row \\(holderNumber(number))\")",
+    declarations: """
+    struct Builder {
+        var mark = 0
+
+        mutating func make(_ number: Int) -> Int {
+            let probe = DismissRow(number: number)
+            mark = probe.number
+            return mark
+        }
+    }
+
+    func holderNumber(_ number: Int) -> Int {
+        var builder = Builder()
+        return builder.make(number)
+    }
+    """
+)
+
 extension OneAtATimeOnTheMainActor {
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(2)))
@@ -431,6 +488,39 @@ struct LazyListLinkRowTests {
         }
         #expect(strings(in: pushed).contains("Detail 4200"))
         _ = session.close()
+    }
+
+    private func expectFarRowDismissesItsScreen(_ source: String) async throws {
+        let session = try session(source)
+        let site = try #require(site(session))
+        guard case .rendered(let before) = session.outcome else { return }
+        #expect(strings(in: before).contains("path 1"))
+        let generation = session.leaseLazyRow(site: site, key: .number(4500), index: 4500, holder: LazyRowHolder())
+        guard case .built(let row) = session.buildLazyRow(LazyRowRequest(site: site, index: 4500, key: .number(4500), generation: generation)) else {
+            Issue.record("the row was not built on demand")
+            return
+        }
+        let dismiss = try #require(action(in: row))
+        _ = await session.handle([.action(dismiss)])
+        guard case .rendered(let after) = session.outcome else {
+            Issue.record("did not render: \(session.outcome)")
+            return
+        }
+        #expect(strings(in: after).contains("path 0"), "the row's dismiss did not pop its screen: \(strings(in: after))")
+        _ = session.close()
+    }
+
+    @Test func aRowReadingTheNavigationContextThroughAChildViewDismissesItsScreenWhenBuiltOnDemand() async throws {
+        try await expectFarRowDismissesItsScreen(dismissRowsDirectly)
+    }
+
+    @Test func aRowReachingTheNavigationContextOnlyThroughAMutatingMethodCapturesIt() throws {
+        guard case .compiled(let program) = compileProgram(source: dismissActionCreatedByAMutatingMethod, platform: .macOS) else {
+            Issue.record("rejected: \(runProgram(source: dismissActionCreatedByAMutatingMethod).outcome)")
+            return
+        }
+        #expect(program.program.lazyRowInvoker != nil)
+        #expect(!program.program.lazyRowRestoredRefSlots.isEmpty, "the row closure restores no navigation global")
     }
 
     @Test func aValueLinkRowOfALazyStackBuiltOnDemandPushes() async throws {
