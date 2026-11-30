@@ -43,10 +43,6 @@
     "steps": []
   },
   {
-    "file": "Conformance/Rendered/Lists/lazy-rows-with-delete-and-move.swift",
-    "steps": []
-  },
-  {
     "file": "Conformance/Rendered/Tabs/tab-view-of-two-tab-items.swift",
     "steps": []
   },

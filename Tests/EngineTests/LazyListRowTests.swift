@@ -141,7 +141,6 @@ struct LinkRow: View {
         ListRowCase(name: "onDelete", list: "List { ForEach(items) { item in Text(\"Row \\(item.id)\") }.onDelete { offsets in items.remove(atOffsets: offsets) } }"),
         ListRowCase(name: "onMove", list: "List { ForEach(items) { item in Text(\"Row \\(item.id)\") }.onMove { source, destination in items.move(fromOffsets: source, toOffset: destination) } }"),
         ListRowCase(name: "onDelete and onMove in a Section", list: "List { Section(\"S\") { ForEach(0..<40, id: \\.self) { number in Text(\"Row \\(number)\") }.onDelete { _ in }.onMove { _, _ in } } }"),
-        ListRowCase(name: "onDelete on iOS", list: "List { ForEach(items) { item in Text(\"Row \\(item.id)\") }.onDelete { offsets in items.remove(atOffsets: offsets) } }", platform: .iOS),
         ListRowCase(name: "NavigationLink(value:) rows in a NavigationStack(path:)", list: "NavigationStack(path: $path) { List(0..<40, id: \\.self) { number in NavigationLink(\"Row \\(number)\", value: number) }.navigationDestination(for: Int.self) { Text(\"Detail \\($0)\") } }"),
     ]
 
@@ -178,6 +177,7 @@ struct LinkRow: View {
         ListRowCase(name: "Form on macOS", list: "Form { Section { ForEach(0..<40, id: \\.self) { number in Text(\"Row \\(number)\") } } }"),
         ListRowCase(name: "deleteDisabled in an edited list", list: "List { ForEach(items) { item in Text(\"Row \\(item.id)\").deleteDisabled(item.id == 0) }.onDelete { offsets in items.remove(atOffsets: offsets) } }"),
         ListRowCase(name: "moveDisabled in an edited list", list: "List { ForEach(items) { item in Text(\"Row \\(item.id)\").moveDisabled(item.id == 0) }.onMove { source, destination in items.move(fromOffsets: source, toOffset: destination) } }"),
+        ListRowCase(name: "onDelete on iOS", list: "List { ForEach(items) { item in Text(\"Row \\(item.id)\") }.onDelete { offsets in items.remove(atOffsets: offsets) } }", platform: .iOS),
         ListRowCase(name: "onDelete in a lazy stack", list: "ScrollView { LazyVStack { ForEach(items) { item in Text(\"Row \\(item.id)\") }.onDelete { offsets in items.remove(atOffsets: offsets) } } }"),
         ListRowCase(name: "a ForEach placed through a child view", list: "List { ChildRows() }"),
         ListRowCase(name: "List over bindings", list: "List($items) { $item in Text(\"Row \\(item.id)\") }"),
