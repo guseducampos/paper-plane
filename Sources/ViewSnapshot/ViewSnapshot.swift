@@ -614,7 +614,7 @@ public final class LiveSnapshot {
         typealias RowActionHandler = @convention(block) (NSTableViewRowAction, Int) -> Void
         guard let table = descendants(of: host).compactMap({ $0 as? NSTableView }).first, row < table.numberOfRows,
               let action = table.delegate?.tableView?(table, rowActionsForRow: row, edge: .trailing).first,
-              let handler = action.value(forKey: "handler") else { return nil }
+              action.responds(to: NSSelectorFromString("handler")), let handler = action.value(forKey: "handler") else { return nil }
         let start = ContinuousClock.now
         unsafeBitCast(handler as AnyObject, to: RowActionHandler.self)(action, row)
         return start

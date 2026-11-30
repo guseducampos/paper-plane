@@ -433,6 +433,28 @@ struct LazyListLinkRowTests {
         _ = session.close()
     }
 
+    @Test func aValueLinkRowOfALazyStackBuiltOnDemandPushes() async throws {
+        let source = listProgram("NavigationStack { ScrollView { LazyVStack { ForEach(0..<5000, id: \\.self) { number in NavigationLink(value: number) { Text(\"Row \\(number)\") } } } }.navigationDestination(for: Int.self) { Text(verbatim: \"Detail \\($0)\") } }")
+        let session = try session(source)
+        let site = try #require(site(session))
+        let generation = session.leaseLazyRow(site: site, key: .number(3000), index: 3000, holder: LazyRowHolder())
+        guard case .built(let row) = session.buildLazyRow(LazyRowRequest(site: site, index: 3000, key: .number(3000), generation: generation)) else {
+            Issue.record("the row was not built on demand")
+            return
+        }
+        let link = try #require(links(in: row).first)
+        #expect(link.bool(2) == true)
+        #expect(link.bool(3) == false, "a link in a lazy stack is not a list row")
+        let push = try #require(action(in: link))
+        _ = await session.handle([.action(push)])
+        guard case .rendered(let pushed) = session.outcome else {
+            Issue.record("did not render: \(session.outcome)")
+            return
+        }
+        #expect(strings(in: pushed).contains("Detail 3000"))
+        _ = session.close()
+    }
+
     @Test func aDiscardedLinkRowLeavesNoNavigationStateForActionCode() async throws {
         let session = try session(heavyLinkRowsOnAPushedScreen)
         let site = try #require(site(session))

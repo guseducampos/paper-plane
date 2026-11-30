@@ -208,7 +208,18 @@ extension Resolver {
         guard case .forEachViews(let element, let source, let id, let idKind, let body) = expression.kind else { return .eager }
         var reached: Set<ObjectIdentifier> = []
         guard body.count == 1, isSingleView(body[0], reached: &reached) else { return .eager }
-        if candidate.isListRow, ([id] + body).contains(where: { rowReaches($0, where: isListRowObstacle) }) { return .eager }
+        let watched = navigationStateLazyRowsCapture
+        var navigationReads: [Variable] = []
+        var walked: Set<ObjectIdentifier> = []
+        let blocked = ([id] + body).contains { value in
+            rowReaches(value, visited: &walked) { expression in
+                for global in watched where expression.reads(global) && !navigationReads.contains(where: { $0 === global }) {
+                    navigationReads.append(global)
+                }
+                return candidate.isListRow && isListRowObstacle(expression)
+            }
+        }
+        if blocked { return .eager }
         var visited: Set<ObjectIdentifier> = []
         var declared: Set<ObjectIdentifier> = [ObjectIdentifier(element)]
         for value in [id] + body {
@@ -239,9 +250,6 @@ extension Resolver {
             isListRow: candidate.isListRow
         )
         let row = Expr(.lazyRow(rows), type: .view, position: expression.position)
-        let navigationReads = navigationStateLazyRowsCapture.filter { global in
-            ([id] + body).contains { rowReaches($0) { $0.reads(global) } }
-        }
         held.isCaptured = true
         for variable in free {
             variable.isCaptured = true
@@ -267,11 +275,6 @@ extension Resolver {
         if lazyListRowObstacleAPIs.contains(api) { return true }
         if platform == .iOS, lazyListRowIOSObstacleAPIs.contains(api) { return true }
         return platform == .macOS && api == changeObserverAPI
-    }
-
-    private func rowReaches(_ expression: Expr, where matches: (Expr) -> Bool) -> Bool {
-        var visited: Set<ObjectIdentifier> = []
-        return rowReaches(expression, visited: &visited, where: matches)
     }
 
     private func rowReaches(_ expression: Expr, visited: inout Set<ObjectIdentifier>, where matches: (Expr) -> Bool) -> Bool {
