@@ -3,48 +3,84 @@ import EngineIR
 
 private let maximumCapturedShapeDepth = 12
 
+struct CapturedShapeKey: Hashable {
+    let type: TypeRef
+    let comparedByEquality: Bool
+    let depth: Int
+}
+
+struct CapturedShapeEntry {
+    let shape: CapturedShape
+    let holdsLiveValues: Bool
+
+    static let unknown = CapturedShapeEntry(shape: .unknown, holdsLiveValues: false)
+}
+
 extension ModuleCompiler {
     func capturedShape(of type: TypeRef, comparedByEquality: Bool, depth: Int = 0) -> CapturedShape {
+        capturedShapeEntry(of: type, comparedByEquality: comparedByEquality, depth: depth).shape
+    }
+
+    private func capturedShapeEntry(of type: TypeRef, comparedByEquality: Bool, depth: Int) -> CapturedShapeEntry {
         guard depth < maximumCapturedShapeDepth else { return .unknown }
-        let next = depth + 1
+        let key = CapturedShapeKey(type: type, comparedByEquality: comparedByEquality, depth: depth)
+        if let cached = capturedShapes[key] { return cached }
+        let entry = buildCapturedShape(of: type, comparedByEquality: comparedByEquality, depth: depth + 1)
+        capturedShapes[key] = entry
+        return entry
+    }
+
+    private func buildCapturedShape(of type: TypeRef, comparedByEquality: Bool, depth next: Int) -> CapturedShapeEntry {
         switch resolved.resolved(type) {
         case .int, .bool:
-            return .word
+            return CapturedShapeEntry(shape: .word, holdsLiveValues: false)
         case .double, .date:
-            return comparedByEquality ? .real : .word
+            return CapturedShapeEntry(shape: comparedByEquality ? .real : .word, holdsLiveValues: false)
         case .uuid, .range:
-            return .structure([CapturedPart(offset: DescribedStride(raw: 0, ref: 0), shape: .word), CapturedPart(offset: DescribedStride(raw: 1, ref: 0), shape: .word)])
+            let words = [CapturedPart(offset: DescribedStride(raw: 0, ref: 0), shape: .word), CapturedPart(offset: DescribedStride(raw: 1, ref: 0), shape: .word)]
+            return CapturedShapeEntry(shape: .structure(words), holdsLiveValues: false)
         case .string, .substring, .character:
-            return .text
+            return CapturedShapeEntry(shape: .text, holdsLiveValues: false)
         case .array(let element):
             let byEquality = comparedByEquality || isEquatable(element)
-            return .array(element: capturedShape(of: element, comparedByEquality: byEquality, depth: next), stride: capturedStride(of: element))
+            let elementEntry = capturedShapeEntry(of: element, comparedByEquality: byEquality, depth: next)
+            let stride = capturedStride(of: element)
+            guard elementEntry.holdsLiveValues else {
+                return CapturedShapeEntry(shape: .array(element: elementEntry.shape, stride: stride), holdsLiveValues: false)
+            }
+            return CapturedShapeEntry(shape: .arrayOfLiveValues(element: elementEntry.shape, stride: stride), holdsLiveValues: true)
         case .sequence(.set, let element):
-            return .unordered(element: capturedShape(of: element, comparedByEquality: true, depth: next), stride: capturedStride(of: element))
+            let elementEntry = capturedShapeEntry(of: element, comparedByEquality: true, depth: next)
+            guard !elementEntry.holdsLiveValues else { return .unknown }
+            return CapturedShapeEntry(shape: .unordered(element: elementEntry.shape, stride: capturedStride(of: element)), holdsLiveValues: false)
         case .sequence(.dictionary, let pair):
             guard case .structure(let pairDeclaration) = resolved.resolved(pair), pairDeclaration.fields.count == 2 else { return .unknown }
             let byEquality = comparedByEquality || isEquatable(pairDeclaration.fields[1].type)
-            return .unordered(element: fieldShapes(of: pairDeclaration, comparedByEquality: byEquality, depth: next), stride: capturedStride(of: pair))
+            let pairEntry = fieldShapes(of: pairDeclaration, comparedByEquality: byEquality, depth: next)
+            guard !pairEntry.holdsLiveValues else { return .unknown }
+            return CapturedShapeEntry(shape: .unordered(element: pairEntry.shape, stride: capturedStride(of: pair)), holdsLiveValues: false)
         case .optional(let wrapped):
             let byEquality = comparedByEquality || (!isPlainData(wrapped) && isEquatable(wrapped))
-            return .optional(capturedShape(of: wrapped, comparedByEquality: byEquality, depth: next))
+            let wrappedEntry = capturedShapeEntry(of: wrapped, comparedByEquality: byEquality, depth: next)
+            return CapturedShapeEntry(shape: .optional(wrappedEntry.shape), holdsLiveValues: wrappedEntry.holdsLiveValues)
         case .structure(let declaration) where declaration.isClass:
-            return declaration.declaredEquality == .none ? .object : .unknown
+            return declaration.declaredEquality == .none ? CapturedShapeEntry(shape: .object, holdsLiveValues: false) : .unknown
         case .structure(let declaration):
             return structureShape(declaration, type: type, comparedByEquality: comparedByEquality, depth: next)
         case .enumeration(let declaration):
             return enumerationShape(declaration, type: type, comparedByEquality: comparedByEquality, depth: next)
         case .stateBox(let value):
-            return .box(capturedShape(of: value, comparedByEquality: false, depth: next), stride: capturedStride(of: value))
+            let valueEntry = capturedShapeEntry(of: value, comparedByEquality: false, depth: next)
+            return CapturedShapeEntry(shape: .box(valueEntry.shape, stride: capturedStride(of: value)), holdsLiveValues: true)
         case .function:
             comparesClosures = true
-            return .closure
+            return CapturedShapeEntry(shape: .closure, holdsLiveValues: true)
         default:
             return .unknown
         }
     }
 
-    private func structureShape(_ declaration: StructDecl, type: TypeRef, comparedByEquality: Bool, depth: Int) -> CapturedShape {
+    private func structureShape(_ declaration: StructDecl, type: TypeRef, comparedByEquality: Bool, depth: Int) -> CapturedShapeEntry {
         if isPlainData(type), !comparedByEquality {
             return fieldShapes(of: declaration, comparedByEquality: false, depth: depth)
         }
@@ -58,21 +94,26 @@ extension ModuleCompiler {
         }
     }
 
-    private func fieldShapes(of declaration: StructDecl, comparedByEquality: Bool, depth: Int) -> CapturedShape {
-        let parts = declaration.fields.enumerated().map { index, field in
-            CapturedPart(offset: capturedOffset(layouts.fieldOffset(declaration, index)), shape: fieldShape(field, comparedByEquality: comparedByEquality, depth: depth))
+    private func fieldShapes(of declaration: StructDecl, comparedByEquality: Bool, depth: Int) -> CapturedShapeEntry {
+        var parts: [CapturedPart] = []
+        var holdsLiveValues = false
+        for (index, field) in declaration.fields.enumerated() {
+            let entry = fieldShape(field, comparedByEquality: comparedByEquality, depth: depth)
+            guard entry.shape != .unknown else { continue }
+            holdsLiveValues = holdsLiveValues || entry.holdsLiveValues
+            parts.append(CapturedPart(offset: capturedOffset(layouts.fieldOffset(declaration, index)), shape: entry.shape))
         }
-        return .structure(parts.filter { $0.shape != .unknown })
+        return CapturedShapeEntry(shape: .structure(parts), holdsLiveValues: holdsLiveValues)
     }
 
-    private func fieldShape(_ field: StructField, comparedByEquality: Bool, depth: Int) -> CapturedShape {
+    private func fieldShape(_ field: StructField, comparedByEquality: Bool, depth: Int) -> CapturedShapeEntry {
         if case .stateBox = resolved.resolved(field.type), field.isFocusState || field.storedSettingKey != nil || field.isBindable {
             return .unknown
         }
-        return capturedShape(of: field.type, comparedByEquality: comparedByEquality, depth: depth)
+        return capturedShapeEntry(of: field.type, comparedByEquality: comparedByEquality, depth: depth)
     }
 
-    private func enumerationShape(_ declaration: EnumDecl, type: TypeRef, comparedByEquality: Bool, depth: Int) -> CapturedShape {
+    private func enumerationShape(_ declaration: EnumDecl, type: TypeRef, comparedByEquality: Bool, depth: Int) -> CapturedShapeEntry {
         guard !declaration.isExistentialError, !declaration.isProtocolExistential else { return .unknown }
         let byEquality: Bool
         if isPlainData(type), !comparedByEquality {
@@ -84,37 +125,51 @@ extension ModuleCompiler {
             case .none: byEquality = comparedByEquality
             }
         }
+        var holdsLiveValues = false
         let cases = declaration.cases.map { enumCase in
-            enumCase.payload.indices.map { index in
-                CapturedPart(
-                    offset: capturedOffset(layouts.payloadOffset(declaration, caseIndex: enumCase.index, field: index)),
-                    shape: capturedShape(of: enumCase.payload[index].type, comparedByEquality: byEquality, depth: depth)
-                )
-            }.filter { $0.shape != .unknown }
+            enumCase.payload.indices.compactMap { index -> CapturedPart? in
+                let entry = capturedShapeEntry(of: enumCase.payload[index].type, comparedByEquality: byEquality, depth: depth)
+                guard entry.shape != .unknown else { return nil }
+                holdsLiveValues = holdsLiveValues || entry.holdsLiveValues
+                return CapturedPart(offset: capturedOffset(layouts.payloadOffset(declaration, caseIndex: enumCase.index, field: index)), shape: entry.shape)
+            }
         }
-        return .enumeration(cases)
+        return CapturedShapeEntry(shape: .enumeration(cases), holdsLiveValues: holdsLiveValues)
     }
 
     func isPlainData(_ type: TypeRef) -> Bool {
-        var visited: Set<ObjectIdentifier> = []
-        return isPlainData(type, visited: &visited)
+        var inProgress: Set<ObjectIdentifier> = []
+        return isPlainData(type, inProgress: &inProgress)
     }
 
-    private func isPlainData(_ type: TypeRef, visited: inout Set<ObjectIdentifier>) -> Bool {
+    private func isPlainData(_ type: TypeRef, inProgress: inout Set<ObjectIdentifier>) -> Bool {
         switch resolved.resolved(type) {
         case .int, .double, .bool, .date, .uuid, .range:
             return true
         case .optional(let wrapped):
-            return isPlainData(wrapped, visited: &visited)
+            return isPlainData(wrapped, inProgress: &inProgress)
         case .structure(let declaration) where !declaration.isClass:
-            guard visited.insert(ObjectIdentifier(declaration)).inserted else { return false }
-            return declaration.fields.allSatisfy { isPlainData($0.type, visited: &visited) }
+            return isPlainDeclaration(ObjectIdentifier(declaration), inProgress: &inProgress) { inProgress in
+                declaration.fields.allSatisfy { isPlainData($0.type, inProgress: &inProgress) }
+            }
         case .enumeration(let declaration) where !declaration.isExistentialError && !declaration.isProtocolExistential:
-            guard visited.insert(ObjectIdentifier(declaration)).inserted else { return false }
-            return declaration.cases.allSatisfy { $0.payload.allSatisfy { isPlainData($0.type, visited: &visited) } }
+            return isPlainDeclaration(ObjectIdentifier(declaration), inProgress: &inProgress) { inProgress in
+                declaration.cases.allSatisfy { $0.payload.allSatisfy { isPlainData($0.type, inProgress: &inProgress) } }
+            }
         default:
             return false
         }
+    }
+
+    private func isPlainDeclaration(
+        _ declaration: ObjectIdentifier, inProgress: inout Set<ObjectIdentifier>, members: (inout Set<ObjectIdentifier>) -> Bool
+    ) -> Bool {
+        if let known = plainDeclarations[declaration] { return known }
+        guard inProgress.insert(declaration).inserted else { return false }
+        let plain = members(&inProgress)
+        inProgress.remove(declaration)
+        plainDeclarations[declaration] = plain
+        return plain
     }
 
     func isEquatable(_ type: TypeRef) -> Bool {

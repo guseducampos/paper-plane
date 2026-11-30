@@ -1,6 +1,7 @@
 @testable import Engine
 import EngineBytecode
 import EngineVM
+import Foundation
 import Testing
 
 private let captureVersionArgument = 7
@@ -90,7 +91,47 @@ enum Choice {
     case first(Int)
     case second
 }
+
+struct Point: Equatable {
+    var x: Double
+    var y: Double
+}
+
+struct Segment: Equatable {
+    var start: Point
+    var end: Point
+}
+
+enum Corner: Equatable {
+    case first(Point)
+    case second(Point)
+}
 """
+
+private let actionRow = """
+
+struct ActionRow: View {
+    let number: Int
+    let action: () -> Void
+
+    var body: some View {
+        Button("Row \\(number)", action: action)
+    }
+}
+"""
+
+private func onAThreadWithAStackOf<Result: Sendable>(_ size: Int, _ work: @escaping @Sendable () throws -> Result) throws -> Result {
+    let finished = DispatchSemaphore(value: 0)
+    nonisolated(unsafe) var outcome: Swift.Result<Result, any Error>?
+    let thread = Thread {
+        outcome = Swift.Result { try work() }
+        finished.signal()
+    }
+    thread.stackSize = size
+    thread.start()
+    finished.wait()
+    return try #require(outcome).get()
+}
 
 private func versionsAfterTwoPresses(_ source: String) throws -> [[Int]] {
     guard case .compiled(let program) = compileProgram(source: source) else {
@@ -144,6 +185,10 @@ private func versionsAfterTwoPresses(_ source: String) throws -> [[Int]] {
         ("let names: Set<String> = counter % 2 == 0 ? [\"a\", \"b\"] : [\"a\", \"c\"]", "\\(names.count)", true),
         ("let table = [\"a\": counter * 0, \"b\": 2]", "\\(table.count)", false),
         ("let table = [\"a\": counter, \"b\": 2]", "\\(table.count)", true),
+        ("let segment = Segment(start: Point(x: 0, y: 0), end: Point(x: counter % 2 == 0 ? 0.0 : -0.0, y: 0))", "\\(segment.start.x)", true),
+        ("let corner = Corner.second(Point(x: counter % 2 == 0 ? 0.0 : -0.0, y: 0))", "\\(corner == .first(Point(x: 1, y: 1)))", true),
+        ("let maybe: Segment? = Segment(start: Point(x: 0, y: 0), end: Point(x: counter % 2 == 0 ? 0.0 : -0.0, y: 0))", "\\(maybe?.start.x ?? 0)", true),
+        ("let list = Array(repeating: 1, count: 5_000 + counter * 0)\nlet tick = counter", "\\(list.count) \\(tick)", true),
     ] as [(String, String, Bool)])
     func aRowClosureCaptureChangesTheVersionExactlyWhenItsValueChanges(locals: String, row: String, changes: Bool) throws {
         let source = capturingProgram(locals: locals, row: row, fields: "@State private var model = Model()", extra: capturedTypes)
@@ -156,23 +201,61 @@ private func versionsAfterTwoPresses(_ source: String) throws -> [[Int]] {
         ("let base = counter * 0\nlet action: () -> Void = { _ = base }", false),
         ("let action: () -> Void = counter % 2 == 0 ? { _ = 1 } : { _ = 2 }", true),
         ("let action: () -> Void = { counter += 1 }", true),
+        ("let equal = AlwaysEqualText(value: counter, label: \"x\")\nlet action: () -> Void = { _ = equal }", false),
+        ("let mixed = Mixed(number: counter % 2 == 0 ? 0.0 : -0.0, label: \"x\")\nlet action: () -> Void = { _ = mixed }", false),
+        ("let actions: [() -> Void] = [{ _ = counter }]\nlet action: () -> Void = { _ = actions }", true),
     ] as [(String, Bool)])
     func aCapturedClosureComparesItsFunctionAndWhatItCaptures(locals: String, changes: Bool) throws {
-        let extra = """
-        struct ActionRow: View {
-            let number: Int
-            let action: () -> Void
-
-            var body: some View {
-                Button("Row \\(number)", action: action)
-            }
-        }
-        """
+        let extra = capturedTypes + actionRow
         let source = capturingProgram(locals: locals, row: "", extra: extra).replacingOccurrences(
             of: "Text(verbatim: \"\\(number) \")", with: "ActionRow(number: number, action: action)"
         )
         let versions = try versionsAfterTwoPresses(source)
         #expect(versions == (changes ? [[0], [1], [2]] : [[0], [0], [0]]), "\(locals)")
+    }
+
+    @Test(arguments: [false, true])
+    func capturedTypesNestedThroughArraysCompileQuickly(throughAClosure: Bool) throws {
+        var levels = "struct L0 { var v = 0 }\n"
+        for level in 1...6 {
+            let fields = (0..<32).map { "    var f\($0): [L\(level - 1)] = []" }.joined(separator: "\n")
+            levels += "struct L\(level) {\n\(fields)\n}\n"
+        }
+        levels += actionRow
+        var source = capturingProgram(locals: "let value = L6()", row: "\\(value.f0.count)", extra: levels)
+        if throughAClosure {
+            source = capturingProgram(locals: "let value = L6()\nlet action: () -> Void = { _ = value.f0.count }", row: "", extra: levels)
+                .replacingOccurrences(of: "Text(verbatim: \"\\(number) \")", with: "ActionRow(number: number, action: action)")
+        }
+        let start = ContinuousClock.now
+        let compiled = compileProgram(source: source)
+        let elapsed = ContinuousClock.now - start
+        guard case .compiled = compiled else {
+            Issue.record("rejected: \(runProgram(source: source).outcome)")
+            return
+        }
+        print("compiled 32-field types nested 6 deep through arrays in \(elapsed)")
+        #expect(elapsed < .seconds(1))
+        #expect(try versionsAfterTwoPresses(source) == [[0], [0], [0]])
+    }
+
+    @Test(arguments: [4_000, 40])
+    func aLongChainOfCapturedClosuresRendersAndPressesWithinTheDepthLimit(links: Int) throws {
+        let extra = actionRow + """
+
+        func chained(_ count: Int, seed: Int) -> () -> Void {
+            var action: () -> Void = { _ = seed }
+            for _ in 0..<count {
+                let inner = action
+                action = { inner() }
+            }
+            return action
+        }
+        """
+        let source = capturingProgram(locals: "let action = chained(\(links), seed: counter)", row: "", extra: extra)
+            .replacingOccurrences(of: "Text(verbatim: \"\\(number) \")", with: "ActionRow(number: number, action: action)")
+        let versions = try onAThreadWithAStackOf(512 * 1024) { try versionsAfterTwoPresses(source) }
+        #expect(versions == (links > maximumComparedCaptureDepth ? [[0], [0], [0]] : [[0], [1], [2]]))
     }
 
     @Test func aRowReadingAnyStoredPropertyComparesAllOfSelf() throws {

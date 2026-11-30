@@ -310,10 +310,22 @@ extension Resolver {
         }
     }
 
+    private func markDeclaredEqualityOfEveryClosureCapture(visited: inout Set<ObjectIdentifier>) {
+        guard !closureCaptureEqualityMarked else { return }
+        closureCaptureEqualityMarked = true
+        for function in allFunctions {
+            for variable in function.captures {
+                markDeclaredEquality(of: variable.type, visited: &visited)
+            }
+        }
+    }
+
     private func markDeclaredEquality(of type: TypeRef, visited: inout Set<ObjectIdentifier>) {
         switch solver.shallow(type) {
         case .optional(let wrapped), .array(let wrapped), .stateBox(let wrapped), .sequence(_, let wrapped):
             markDeclaredEquality(of: wrapped, visited: &visited)
+        case .function:
+            markDeclaredEqualityOfEveryClosureCapture(visited: &visited)
         case .structure(let structure):
             guard visited.insert(ObjectIdentifier(structure)).inserted else { return }
             structure.declaredEquality = declaredEquality(of: .structure(structure))

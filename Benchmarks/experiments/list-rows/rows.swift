@@ -89,7 +89,7 @@ let capturesCounter = arguments.contains("capture")
 let captureKind = arguments.first(where: { $0.hasPrefix("capture=") }).map { String($0.dropFirst(8)) } ?? ""
 let fixedHeight = arguments.contains("fixed")
 let reportsVisible = arguments.contains("visible")
-let ownerCaptureKinds: Set<String> = ["state", "statesame", "binding", "bindingsame"]
+let ownerCaptureKinds: Set<String> = ["state", "statesame", "binding", "bindingsame", "bindingarray", "bindingarraysame"]
 let rowModifierName = arguments.first(where: { $0.hasPrefix("mod=") }).map { String($0.dropFirst(4)) } ?? ""
 let sharedTick = MainActor.assumeIsolated { Tick() }
 
@@ -695,7 +695,7 @@ struct BindingRowsHost: View {
 
     var body: some View {
         BindingRows(model: model, value: $value)
-            .onChange(of: model.counter) { if captureKind == "binding" { value = model.counter } }
+            .onChange(of: model.counter) { if captureKind == "binding" || captureKind == "bindingarray" { value = model.counter } }
     }
 }
 
@@ -704,8 +704,15 @@ struct BindingRows: View {
     @Binding var value: Int
 
     var body: some View {
-        container {
-            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: value * 0) }
+        if captureKind.hasPrefix("bindingarray") {
+            let bindings = [$value]
+            container {
+                ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: bindings.count - 1) }
+            }
+        } else {
+            container {
+                ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: value * 0) }
+            }
         }
     }
 }

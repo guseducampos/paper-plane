@@ -70,6 +70,7 @@ What counts as a changing capture (round 53 fix pass, `plain` layout and wrap, m
 | `self`, `selfsame`, `selfother` | `self` read through a stored `let` that changes / does not / a different stored `let` changes | 1,598 / 99 / 1,598 | 168 / 318 / 168 |
 | `state`, `statesame` | `self` with a `@State` the rows read, changed / not | 1,598 / 99 | 168 / 318 |
 | `binding`, `bindingsame` | `self` with a `@Binding` the rows read, changed / not | 1,598 / 99 | 168 / 318 |
+| `bindingarray`, `bindingarraysame` | `[$value]` built each body in the view that takes the `@Binding`, its value changed / not (round 54 fix pass) | 1,598 / 99 | not run |
 | `object`, `objectnew` | an `@Observable` object whose property changes / a new object each body | 99 / 1,598 | 318 / 168 |
 | `closure`, `closurethin` | a new closure capturing a constant / capturing nothing | 99 | 318 |
 | `closurechange`, `closureswap` | a closure capturing a changing value / two closure literals in turn | 1,598 | not run |

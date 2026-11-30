@@ -252,6 +252,7 @@ final class Resolver {
     var isBuildingView = false
     var closureSyntaxes: JournaledDictionary<ObjectIdentifier, ClosureExprSyntax> = [:]
     var nextViewSite = 0
+    var closureCaptureEqualityMarked = false
     var plainViewFunction: FunctionDecl?
     var viewBodyFunctions: Set<ObjectIdentifier> = []
     var viewLocalCaptureKeys: Set<ViewLocalCapture> = []

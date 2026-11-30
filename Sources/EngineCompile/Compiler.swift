@@ -37,6 +37,8 @@ final class ModuleCompiler {
     private(set) var captureLayouts: [CaptureLayout] = []
     var rowCaptureComparisons: [RowCaptureComparison] = []
     var comparesClosures = false
+    var capturedShapes: [CapturedShapeKey: CapturedShapeEntry] = [:]
+    var plainDeclarations: [ObjectIdentifier: Bool] = [:]
     private(set) var viewLayouts: [ViewLayout] = []
 
     init(resolved: ResolvedProgram, map: SourceMap) {

@@ -4,6 +4,7 @@ public indirect enum CapturedShape: Sendable, Equatable {
     case text
     case object
     case array(element: CapturedShape, stride: DescribedStride)
+    case arrayOfLiveValues(element: CapturedShape, stride: DescribedStride)
     case unordered(element: CapturedShape, stride: DescribedStride)
     case optional(CapturedShape)
     case structure([CapturedPart])
@@ -32,3 +33,4 @@ public struct RowCaptureComparison: Sendable, Equatable {
 }
 
 public let maximumComparedCaptureValues = 4_096
+public let maximumComparedCaptureDepth = 64

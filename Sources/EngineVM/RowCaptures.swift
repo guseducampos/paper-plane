@@ -7,6 +7,11 @@ enum CapturedLeaf {
     case object(Ref)
     case collection(Ref, element: CapturedShape, stride: DescribedStride, unordered: Bool)
 
+    var isCollection: Bool {
+        if case .collection = self { return true }
+        return false
+    }
+
     var reference: Ref {
         switch self {
         case .word, .real: nil
@@ -41,11 +46,25 @@ private struct CapturedValues {
 
 struct CaptureBudget {
     var remaining = maximumComparedCaptureValues
+    var depth = 0
 
     var isSpent: Bool { remaining <= 0 }
 
     mutating func spend(_ count: Int = 1) {
         remaining -= count
+    }
+
+    mutating func enter() -> Bool {
+        guard depth < maximumComparedCaptureDepth else {
+            remaining = 0
+            return false
+        }
+        depth += 1
+        return true
+    }
+
+    mutating func leave() {
+        depth -= 1
     }
 }
 
@@ -79,7 +98,10 @@ extension Machine {
         guard let old, let new else { return true }
         guard old.count == new.count else { return false }
         var budget = CaptureBudget()
-        for (before, after) in zip(old, new) {
+        for (before, after) in zip(old, new) where !before.isCollection || !after.isCollection {
+            guard leafIsEqual(before, after, budget: &budget) else { return false }
+        }
+        for (before, after) in zip(old, new) where before.isCollection && after.isCollection {
             guard leafIsEqual(before, after, budget: &budget) else { return budget.isSpent }
             if budget.isSpent { return true }
         }
@@ -87,7 +109,8 @@ extension Machine {
     }
 
     private func collectLeaves(_ shape: CapturedShape, _ values: CapturedValues, into leaves: inout [CapturedLeaf], budget: inout CaptureBudget) {
-        guard !budget.isSpent else { return }
+        guard !budget.isSpent, budget.enter() else { return }
+        defer { budget.leave() }
         budget.spend()
         switch shape {
         case .word:
@@ -102,6 +125,8 @@ extension Machine {
             leaves.append(.collection(values.reference(0) ?? nil, element: element, stride: stride, unordered: false))
         case .unordered(let element, let stride):
             leaves.append(.collection(values.reference(0) ?? nil, element: element, stride: stride, unordered: true))
+        case .arrayOfLiveValues(let element, let stride):
+            collectElements(of: values.reference(0) ?? nil, element: element, stride: stride, into: &leaves, budget: &budget)
         case .optional(let wrapped):
             let tag = values.word(0) ?? 0
             leaves.append(.word(tag))
@@ -139,6 +164,23 @@ extension Machine {
             }
         case .unknown:
             return
+        }
+    }
+
+    private func collectElements(of array: Ref, element: CapturedShape, stride: DescribedStride, into leaves: inout [CapturedLeaf], budget: inout CaptureBudget) {
+        guard let array, array.pointee.kind == .array else {
+            leaves.append(.object(array))
+            return
+        }
+        let elements = arrayPointer(array)
+        guard Int(elements.pointee.rawStride) == stride.raw, Int(elements.pointee.refStride) == stride.ref else {
+            leaves.append(.object(array))
+            return
+        }
+        leaves.append(.word(elements.pointee.count))
+        for index in 0..<elements.pointee.count {
+            guard !budget.isSpent else { return }
+            collectLeaves(element, arrayElement(elements, at: index, stride: stride), into: &leaves, budget: &budget)
         }
     }
 
@@ -222,7 +264,8 @@ extension Machine {
     }
 
     private func valuesAreEqual(_ shape: CapturedShape, _ before: CapturedValues, _ after: CapturedValues, budget: inout CaptureBudget) -> Bool {
-        guard !budget.isSpent else { return true }
+        guard !budget.isSpent, budget.enter() else { return true }
+        defer { budget.leave() }
         budget.spend()
         switch shape {
         case .word:
@@ -234,7 +277,7 @@ extension Machine {
             return textsAreEqual(before.reference(0) ?? nil, after.reference(0) ?? nil)
         case .object:
             return before.reference(0) == after.reference(0)
-        case .array(let element, let stride):
+        case .array(let element, let stride), .arrayOfLiveValues(let element, let stride):
             return collectionsAreEqual(before.reference(0) ?? nil, after.reference(0) ?? nil, element: element, stride: stride, unordered: false, budget: &budget)
         case .unordered(let element, let stride):
             return collectionsAreEqual(before.reference(0) ?? nil, after.reference(0) ?? nil, element: element, stride: stride, unordered: true, budget: &budget)
