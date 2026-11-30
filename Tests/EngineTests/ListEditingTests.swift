@@ -131,6 +131,8 @@ struct ContentView: View {
 }
 """
 
+private let lazyEditedForm = lazyEditedList.replacingOccurrences(of: "        List {\n            ForEach", with: "        Form {\n            ForEach")
+
 extension OneAtATimeOnTheMainActor {
 @MainActor
 @Suite(.serialized)
@@ -259,6 +261,26 @@ struct ListEditingSessionTests {
         actions = try #require(editableRows(in: node).first.flatMap(EditingActions.init))
         _ = await session.handle(actions.moving([4997], to: 0))
         #expect(session.takeOutput() == "move [4997] to 0 4998 0 1\n")
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func anEditedFormOfFiveThousandRowsOnIOSIsLazyAndDeletesAndMovesByKey() async throws {
+        #expect(lazyEditedForm != lazyEditedList)
+        guard case .compiled(let compiled) = compileProgram(source: "import SwiftUI\n\n" + lazyEditedForm, platform: .iOS) else {
+            Issue.record("rejected")
+            return
+        }
+        let session = ProgramSession(compiled, lazyRows: .onDemand)
+        let node = try #require(rendered(session.outcome))
+        let old = try #require(editableRows(in: node).first.flatMap(EditingActions.init))
+        #expect(editableRows(in: node).first?.view(0).api == lazyRowsViewAPI)
+        #expect(old.keys.count == 5000)
+        _ = await session.handle(old.deleting([0]))
+        #expect(session.takeOutput() == "delete [0] 4999 1 2\n")
+        _ = await session.handle(old.moving([4], to: 1))
+        #expect(session.takeOutput() == "move [3] to 0 4999 4 1\n")
+        _ = await session.handle(old.deleting([0]))
+        #expect(session.takeOutput() == "")
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
