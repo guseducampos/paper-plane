@@ -93,6 +93,9 @@ final class HostState: ObservableObject {
         case .compiled(let compiled):
             log.record("validated")
             let session = ProgramSession(compiled, lazyRows: .onDemand)
+            if let limits = requestedLazyRowTurnLimits() {
+                session.lazyRowTurnLimits = limits
+            }
             guard case .rendered(let first) = session.outcome else {
                 log.write(session.takeOutput(), to: "output.txt")
                 finish(log, "failure: \(session.failure.map { "\($0.line):\($0.column): \($0.message)" } ?? "no root view")")
@@ -268,5 +271,16 @@ struct DUIHostApp: App {
         WindowGroup {
             HostView()
         }
+    }
+}
+
+private func requestedLazyRowTurnLimits() -> LazyRowTurnLimits? {
+    switch ProcessInfo.processInfo.environment["DUI_LAZY_ROW_TURNS"] {
+    case "deferred":
+        LazyRowTurnLimits(steps: LazyRowTurnLimits.standard.steps, buildTime: .zero, sizingTime: .zero)
+    case "unbounded":
+        LazyRowTurnLimits(steps: LazyRowTurnLimits.standard.steps, buildTime: .seconds(10), sizingTime: .seconds(10))
+    default:
+        nil
     }
 }

@@ -476,6 +476,17 @@ struct LazyRowsView: View {
 
 let unmeasuredLazyListRowHeight: CGFloat = 1
 
+#if os(iOS)
+let listRowPlaceholderShortfall: CGFloat = 0.5
+#else
+let listRowPlaceholderShortfall: CGFloat = 0
+#endif
+
+func listRowPlaceholderHeight(after measured: CGFloat?) -> CGFloat {
+    guard let measured else { return unmeasuredLazyListRowHeight }
+    return max(measured - listRowPlaceholderShortfall, unmeasuredLazyListRowHeight)
+}
+
 @MainActor
 private func lazyRowLease(site: Int, reference: LazyRowReference, store: LazyRowStore) -> StateObject<RowLease> {
     StateObject(wrappedValue: RowLease(site: site, reference: reference, handlers: store.tokens?.lazyRows))
@@ -525,7 +536,7 @@ struct LazyListRowSlot: View {
                 SlotChildren(nodes: row.views(1), tokens: tokens)
             } else {
                 let _ = tokens?.lazyRetry?.epoch
-                Color.clear.frame(height: sizes.last?.height ?? unmeasuredLazyListRowHeight)
+                Color.clear.frame(height: listRowPlaceholderHeight(after: sizes.last?.height))
             }
         }
     }

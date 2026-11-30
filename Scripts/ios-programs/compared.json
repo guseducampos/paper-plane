@@ -1520,6 +1520,7 @@
   },
   {
     "file": "Conformance/iOS/Rendered/lazy-list-rows-with-a-leading-image.swift",
-    "steps": []
+    "steps": [],
+    "lazyRowTurns": "deferred"
   }
 ]

@@ -171,12 +171,13 @@ reports_a_crash() {
 }
 
 engine_frames() {
-    local file=$1 steps=$2 output=$3
+    local file=$1 steps=$2 output=$3 turns=${4:-standard}
     local data
     data=$(container_of "$BUNDLE_ID")
     mkdir -p "$data/Documents/programs"
     cp "$REPO_ROOT/$file" "$data/Documents/programs/compare.swift"
-    capture_frames "$BUNDLE_ID" "$output" "$steps" SIMCTL_CHILD_DUI_MODE=view SIMCTL_CHILD_DUI_PROGRAM=programs/compare.swift
+    capture_frames "$BUNDLE_ID" "$output" "$steps" SIMCTL_CHILD_DUI_MODE=view SIMCTL_CHILD_DUI_PROGRAM=programs/compare.swift \
+        SIMCTL_CHILD_DUI_LAZY_ROW_TURNS="${DUI_IOS_LAZY_ROW_TURNS:-$turns}"
 }
 
 readonly GLASS_NOISE_PIXELS=16
@@ -202,7 +203,7 @@ is_in_noise_band() {
 }
 
 compare_program() {
-    local file=$1 steps=$2 environment=$3 bands=${4:-[]}
+    local file=$1 steps=$2 environment=$3 bands=${4:-[]} turns=${5:-standard}
     local name
     name=$(echo "${file#Conformance/}" | sed 's|/|__|g; s|\.swift$||')
     local native engine="$COMPARE_RESULTS/$name/engine"
@@ -210,7 +211,7 @@ compare_program() {
         note_compare_failure "$file: the swiftc build failed, see $COMPARE_RESULTS"
         return
     fi
-    engine_frames "$file" "$steps" "$engine"
+    engine_frames "$file" "$steps" "$engine" "$turns"
     rm -rf "$COMPARE_RESULTS/$name/native"
     cp -R "$native" "$COMPARE_RESULTS/$name/native"
     local native_count engine_count
@@ -260,17 +261,18 @@ compare_with_swiftc() {
     mkdir -p "$COMPARE_RESULTS" "$NATIVE_CACHE"
     : > "$COMPARE_RESULTS/summary.txt"
     override_status_bar
-    local environment index file steps bands
+    local environment index file steps bands turns
     environment=$(environment_key)
     index=0
     while file=$(plutil -extract "$index.file" raw -o - "$COMPARED_LIST" 2>/dev/null); do
         steps=$(plutil -extract "$index.steps" json -o - "$COMPARED_LIST" 2>/dev/null || echo "[]")
         bands=$(plutil -extract "$index.noiseBands" json -o - "$COMPARED_LIST" 2>/dev/null || echo "[]")
+        turns=$(plutil -extract "$index.lazyRowTurns" raw -o - "$COMPARED_LIST" 2>/dev/null || echo standard)
         index=$((index + 1))
         if [ -n "${DUI_IOS_ONLY:-}" ] && ! echo "$file" | grep -qE "$(echo "$DUI_IOS_ONLY" | tr ',' '|')"; then
             continue
         fi
-        compare_program "$file" "$steps" "$environment" "$bands"
+        compare_program "$file" "$steps" "$environment" "$bands" "$turns"
     done
     echo "Compared with swiftc: $compared_same same, $compare_failures different; details in $COMPARE_RESULTS/summary.txt" | tee -a "$COMPARE_RESULTS/summary.txt"
 }
