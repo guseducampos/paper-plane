@@ -222,6 +222,33 @@ private func versionsAfterTwoPresses(_ source: String) throws -> [[Int]] {
         #expect(try versionsAfterTwoPresses(source) == [[0], [1], [2]])
     }
 
+    @Test func valueLinkRowsThatCaptureOnlyTheNavigationContextKeepTheirVersion() throws {
+        let source = """
+        import SwiftUI
+
+        struct ContentView: View {
+            @State private var counter = 0
+
+            var body: some View {
+                VStack(spacing: 0) {
+                    Button("Counter \\(counter)") { counter += 1 }
+                    NavigationStack {
+                        List(0..<5000, id: \\.self) { number in
+                            NavigationLink(value: number) {
+                                Text("Row \\(number)")
+                            }
+                        }
+                        .navigationDestination(for: Int.self) { number in
+                            Text("Detail \\(number)")
+                        }
+                    }
+                }
+            }
+        }
+        """
+        #expect(try versionsAfterTwoPresses(source) == [[0], [0], [0]])
+    }
+
     @Test func aCapturedArrayTooLargeToCompareCountsAsUnchanged() throws {
         let source = capturingProgram(locals: "let list = Array(repeating: 1, count: 20_000) + [counter]", row: "\\(list.count)")
         #expect(try versionsAfterTwoPresses(source) == [[0], [0], [0]])
