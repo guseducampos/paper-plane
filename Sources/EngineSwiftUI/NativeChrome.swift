@@ -230,13 +230,14 @@ struct SystemNavigationStack: View {
 
 @MainActor
 final class RetainedScreen {
-    var serial = -1
-    var views: [ViewNode] = []
+    private(set) var serial = -1
+    private(set) var box = NativeScreenBox(views: [])
 
     func retaining(_ serial: Int, from registry: NativeNavigationRegistry?) -> RetainedScreen {
-        if serial >= 0 {
+        guard serial >= 0 else { return self }
+        if serial != self.serial {
             self.serial = serial
-            views = registry?.views(of: serial) ?? views
+            box = registry?.box(for: serial, showing: []) ?? NativeScreenBox(views: [])
         }
         return self
     }
@@ -254,6 +255,13 @@ struct NativeScreenContent: View {
         self.views = views
         self.tokens = tokens
         box = tokens.nativeNavigation?.box(for: serial, showing: views) ?? NativeScreenBox(views: views)
+    }
+
+    init(retained: RetainedScreen, tokens: RenderContext) {
+        serial = retained.serial
+        views = retained.box.views
+        self.tokens = tokens
+        box = retained.box
     }
 
     var body: some View {
@@ -275,18 +283,18 @@ struct NativeDestinationSite: View {
         let receiver = renderView(node.view(0), tokens)
         let nested = tokens.insideNestedScreen
         if node.bool(4) == true {
-            receiver.navigationDestination(item: itemBinding(registry, site: site)) { item in
-                NativeScreenContent(serial: item.serial, views: registry?.views(of: item.serial) ?? shown.views, tokens: nested)
+            receiver.navigationDestination(item: itemBinding(registry, site: site)) { _ in
+                NativeScreenContent(retained: shown, tokens: nested)
             }
         } else {
             receiver.navigationDestination(isPresented: flagBinding(registry, site: site)) {
-                NativeScreenContent(serial: shown.serial, views: shown.views, tokens: nested)
+                NativeScreenContent(retained: shown, tokens: nested)
             }
         }
     }
 
     private func flagBinding(_ registry: NativeNavigationRegistry?, site: Int) -> Binding<Bool> {
-        let perform = tokens.perform
+        let perform = tokens.performSystemAction
         let close = node.action(3)
         return Binding(
             get: { MainActor.assumeIsolated { registry?.isSiteShown(site) ?? false } },
@@ -298,7 +306,7 @@ struct NativeDestinationSite: View {
     }
 
     private func itemBinding(_ registry: NativeNavigationRegistry?, site: Int) -> Binding<NativeItemProxy?> {
-        let perform = tokens.perform
+        let perform = tokens.performSystemAction
         let close = node.action(3)
         return Binding(
             get: { MainActor.assumeIsolated { registry?.item(atSite: site) } },
@@ -322,7 +330,7 @@ struct NativeNestedLink: View {
         let shown = retained.retaining(node.int(5) ?? -1, from: registry)
         let push = node.action(1)
         let perform = tokens.perform
-        let destination = NativeScreenContent(serial: shown.serial, views: shown.views, tokens: tokens.insideNestedScreen)
+        let destination = NativeScreenContent(retained: shown, tokens: tokens.insideNestedScreen)
         if node.bool(3) == true {
             NavigationLink(isActive: pushedBinding(registry, link: link)) {
                 destination
@@ -341,11 +349,12 @@ struct NativeNestedLink: View {
 
     private func pushedBinding(_ registry: NativeNavigationRegistry?, link: Int) -> Binding<Bool> {
         let perform = tokens.perform
+        let performSystemAction = tokens.performSystemAction
         let push = node.action(1)
         let close = node.action(6)
         return Binding(
             get: { MainActor.assumeIsolated { registry?.isLinkPushed(link) ?? false } },
-            set: { pushed in MainActor.assumeIsolated { perform(pushed ? push : close) } }
+            set: { pushed in MainActor.assumeIsolated { pushed ? perform(push) : performSystemAction(close) } }
         )
     }
 }

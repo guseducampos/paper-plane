@@ -208,6 +208,7 @@ public enum BindingWrite: Sendable, Equatable {
 public enum ProgramEvent: Sendable, Equatable {
     case action(Int)
     case unattendedAction(Int)
+    case systemAction(Int)
     case write(Int, ViewArgument)
     case actionGroup([Int])
     case listEdit(ListEdit)
@@ -220,6 +221,11 @@ public enum ProgramEvent: Sendable, Equatable {
     public var isHostWrite: Bool {
         if case .write = self { return true }
         return false
+    }
+
+    public var keepsRemovedActions: Bool {
+        if case .systemAction = self { return true }
+        return isUnattended
     }
 
     public var isUnattended: Bool {

@@ -34,6 +34,7 @@ struct RenderContext: Equatable {
     var performUnattended: @MainActor (Int) -> Void = { _ in }
     var performAfterThisUpdate: @MainActor (Int) -> Void = { _ in }
     var performObserver: @MainActor (Int) -> Void = { _ in }
+    var performSystemAction: @MainActor (Int) -> Void = { _ in }
     var performListEdit: @MainActor (ListEdit) -> Void = { _ in }
     var write: @MainActor (Int, ViewArgument) -> Void
     var writeThenPerform: (@MainActor (Int, ViewArgument, Int, Bool) -> Void)?
@@ -265,6 +266,7 @@ public struct InterpretedView: View {
         performUnattended: (@MainActor (Int) -> Void)? = nil,
         performAfterThisUpdate: (@MainActor (Int) -> Void)? = nil,
         performObserver: (@MainActor (Int) -> Void)? = nil,
+        performSystemAction: (@MainActor (Int) -> Void)? = nil,
         performListEdit: @escaping @MainActor (ListEdit) -> Void,
         write: @escaping @MainActor (Int, ViewArgument) -> Void,
         writeThenPerform: (@MainActor (Int, ViewArgument, Int, Bool) -> Void)? = nil,
@@ -306,6 +308,7 @@ public struct InterpretedView: View {
         )
         context.performAfterThisUpdate = performAfterThisUpdate ?? performUnattended ?? perform
         context.performObserver = performObserver ?? performUnattended ?? perform
+        context.performSystemAction = performSystemAction ?? perform
         context.performListEdit = performListEdit
         if let startTask {
             context.startTask = startTask
@@ -679,6 +682,15 @@ public final class ProgramModel: ObservableObject {
         guard bridgeFailure == nil else { return }
         forgetGeometryHistory()
         pendingEvents.append(.action(action))
+        isIdle = false
+        guard !isDraining else { return }
+        drainStartingNow()
+    }
+
+    public func performSystemAction(_ action: Int) {
+        guard bridgeFailure == nil else { return }
+        forgetGeometryHistory()
+        pendingEvents.append(.systemAction(action))
         isIdle = false
         guard !isDraining else { return }
         drainStartingNow()
@@ -1316,6 +1328,7 @@ public struct ProgramView: View {
                     performUnattended: { model.performUnattended($0) },
                     performAfterThisUpdate: { model.performUnattendedAfterThisUpdate($0) },
                     performObserver: { model.performObserver($0) },
+                    performSystemAction: { model.performSystemAction($0) },
                     performListEdit: { model.perform(listEdit: $0) },
                     write: { model.write($0, $1) },
                     writeThenPerform: { model.write($0, $1, committing: $2, first: $3) },

@@ -188,6 +188,38 @@ struct ContentView: View {
 }
 """
 
+private let disappearingProgram = """
+struct ContentView: View {
+    @State private var showing = false
+
+    var body: some View {
+        NavigationStack {
+            Button("Show") { showing = true }
+                .navigationDestination(isPresented: $showing) {
+                    Button("Close") { showing = false }
+                        .onDisappear { print("gone") }
+                }
+        }
+    }
+}
+"""
+
+private func actions(in node: ViewNode) -> [Int] {
+    var found: [Int] = []
+    func visit(_ node: ViewNode) {
+        for argument in node.arguments {
+            switch argument {
+            case .action(let id)?: found.append(id)
+            case .view(let child)?: visit(child)
+            case .views(let children)?: children.forEach(visit)
+            default: continue
+            }
+        }
+    }
+    visit(node)
+    return found
+}
+
 extension OneAtATimeOnTheMainActor {
 @MainActor
 @Suite(.serialized)
@@ -313,6 +345,24 @@ struct NativeNavigationTests {
             #expect(nodes(withAPI: navigationLinkViewAPI, in: node).allSatisfy { $0.arguments.count == 5 })
             #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
         }
+    }
+
+    @Test(arguments: [true, false])
+    func aDestinationsSystemCloseKeepsTheClosedScreensDisappearAction(fromTheSystem: Bool) async throws {
+        let session = try #require(session(disappearingProgram, chrome: .native))
+        var node = try #require(rendered(session.outcome))
+        node = try await press(buttonAction(titled: "Show", in: node), in: session)
+        let screen = try #require(topScreen(of: node))
+        let close = try #require(buttonAction(titled: "Close", in: screen))
+        let disappear = try #require(actions(in: screen).first { $0 != close })
+        node = try await press(close, in: session)
+        #expect(depth(of: node) == 0)
+        let siteClose = try #require(nodes(withAPI: navigationDestinationSiteViewAPI, in: node).first).action(3)
+        _ = await session.handle([fromTheSystem ? .systemAction(siteClose) : .action(siteClose)])
+        _ = session.takeOutput()
+        _ = await session.handle([.unattendedAction(disappear)])
+        #expect(session.takeOutput() == (fromTheSystem ? "gone\n" : ""))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
     @Test func aModelDrawsWithItsSessionsChrome() throws {

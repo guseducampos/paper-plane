@@ -75,8 +75,9 @@ extension Resolver {
             .declare(shownSerial, selectionInteger(-1, at)),
             .declare(siteClose, selectionRead(navigation.noClose, at)),
             .declare(itemCounter, selectionInteger(0, at)),
+            whenDrawnNatively([.assign(target: selectionRead(siteClose, at), value: closer, position: at)], otherwise: [], at: at),
             .ifElse([.boolean(selectionRead(isWanted, at))], then: [
-                .assign(target: selectionRead(siteClose, at), value: closer, position: at),
+                whenDrawnNatively([], otherwise: [.assign(target: selectionRead(siteClose, at), value: closer, position: at)], at: at),
                 .assign(target: selectionRead(entry, at), value: entryOf(selectionRead(siteClose, at), stillShown), position: at),
             ], otherwise: []),
             whenDrawnNatively(request.isItem ? countingItemChanges(current(), into: itemCounter, at: at) : [], otherwise: [], at: at),

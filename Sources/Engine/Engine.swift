@@ -592,7 +592,7 @@ public final class ProgramSession {
         defer { finishHandling() }
         publishedTransaction = .plain
         intermediateSteps = []
-        if !events.contains(where: \.isUnattended) {
+        if !events.contains(where: \.keepsRemovedActions) {
             machine.releaseRemovedActions()
         }
         if openUpdate == nil {
@@ -625,8 +625,8 @@ public final class ProgramSession {
             }
             previousEventCanAnimateAWrite = !event.isHostWrite
             switch event {
-            case .action(let index), .unattendedAction(let index):
-                guard machine.beginAction(index, allowingSteps: eventSteps, afterRemoval: event != .action(index)) else {
+            case .action(let index), .unattendedAction(let index), .systemAction(let index):
+                guard machine.beginAction(index, allowingSteps: eventSteps, afterRemoval: event == .unattendedAction(index)) else {
                     if machine.isExpiredChangeCallback(index) {
                         return stopRun(RuntimeTrap(reason: TrapReason.changeCallbackExpired.message, line: 0, cause: .changeCallbackExpired))
                     }
