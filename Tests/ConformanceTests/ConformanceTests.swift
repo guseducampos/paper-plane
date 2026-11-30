@@ -1791,7 +1791,7 @@ struct LiveWindowTests {
 
     @Test(
         "State of a view inside a container in a List row starts fresh after the row's cell is reused, as in a swiftc build",
-        .disabled("known difference recorded in Docs/Pending.md: a swiftc build drops the state of views below a List row's first container when the table or collection view reuses the row's cell and keeps only the row root's own state, while the engine keeps all of a row's state while its lease lives, as its eager path keeps it forever")
+        .disabled("accepted difference of lazy rows in AGENTS.md, by the owner's decision of 2026-11-30: a swiftc build drops the state of views below a List row's first container when the table or collection view reuses the row's cell and keeps only the row root's own state, while the engine keeps all of a row's state while its lease lives, as its eager path keeps it forever")
     )
     func listRowStateInsideAContainerAfterCellReuse() async throws {
         try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/list-row-state-inside-a-container-after-cell-reuse.swift", steps: [.scroll(to: 1200), .scroll(to: 0)]))
