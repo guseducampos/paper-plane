@@ -183,6 +183,7 @@ An action belongs to a place in the tree, and a render drops the actions of plac
 - `IntermediateActions.swift`: the actions of trees drawn for earlier animation groups, their lifetime and the expired change callbacks.
 - `WriteTracking.swift`: the transaction scopes, the record of which storage each write touched in which group, and the state written back for each group's tree.
 - `RowsOnDemand.swift`: the lazy row library operations, reading a lazy rows node, the leases, the site records and `buildLazyRow`, with `LazyRowHandlers`, the closures a host passes to the bridge.
+- `RowEdits.swift`: `writeListEditOffsets`, the host's write of a list edit's offsets into the program's pending offsets global (`Program.listEditOffsetsSlot`) before the session runs the edit's commit action.
 - `RowCaptures.swift`: the capture version of a lazy site. Reading a lazy rows node walks the row closure's compared captures by the program's `RowCaptureComparison` into a list of leaves (words, texts, objects and collections, retained, with the value an `@State` or `@Binding` box holds and a closure's own captures flattened in), compares them with the site's previous leaves and bumps the site's version when they differ; the node carries the version as argument 7. An array or set compared element by element stops at `maximumComparedCaptureValues`, 4,096 values, and counts as unchanged then.
 - `Heap.swift`: object layouts, allocation, reference counting, and the set of class objects freed at teardown.
 - `Objects.swift`: class objects, identity and the environment stack.
