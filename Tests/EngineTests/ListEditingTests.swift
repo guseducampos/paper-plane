@@ -67,13 +67,17 @@ private struct EditingActions {
 
     func deleting(_ offsets: [Int]) -> [ProgramEvent] {
         guard let delete else { return [] }
-        return [.listEdit(ListEdit(commit: delete, rows: offsets.map { keys[$0] }))]
+        return [.listEdit(ListEdit(commit: delete, rows: offsets.map(row(at:))))]
     }
 
     func moving(_ offsets: [Int], to destination: Int) -> [ProgramEvent] {
         guard let move else { return [] }
-        let target: ListEditDestination = destination == keys.count ? .end : .row(keys[destination])
-        return [.listEdit(ListEdit(commit: move, rows: offsets.map { keys[$0] }, destination: target))]
+        let target: ListEditDestination = destination == keys.count ? .end : .row(row(at: destination))
+        return [.listEdit(ListEdit(commit: move, rows: offsets.map(row(at:)), destination: target))]
+    }
+
+    private func row(at offset: Int) -> ListEditRow {
+        ListEditRow(key: keys[offset], offset: offset)
     }
 }
 
@@ -318,6 +322,79 @@ struct ListEditingSessionTests {
         _ = await session.handle([.action(add)])
         _ = await session.handle(old.deleting([0]))
         #expect(session.takeOutput() == "[\"Kiwi\", \"Pear\"]\n")
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test(arguments: [
+        ("[\"A\", \"A\", \"B\"]", "ForEach(names, id: \\.self) { Text($0) }", [1], nil as Int?, "[1]\n[\"A\", \"B\"]\n"),
+        ("[\"A\", \"A\", \"B\"]", "ForEach(names, id: \\.self) { Text($0) }", [1, 2], nil, "[1, 2]\n[\"A\"]\n"),
+        ("[\"A\", \"B\", \"A\"]", "ForEach(names, id: \\.self) { Text($0) }", [2], 0, "[2] 0\n[\"A\", \"A\", \"B\"]\n"),
+        ("[\"A\", \"B\", \"A\", \"C\"]", "ForEach(names, id: \\.self) { Text($0) }", [1], 2, "[1] 2\n[\"A\", \"B\", \"A\", \"C\"]\n"),
+        ("[\"A\", \"B\", \"A\"]", "ForEach(names.map { Tagged($0) }) { Text($0.id) }", [2], nil, "[2]\n[\"A\", \"B\"]\n"),
+    ] as [(String, String, [Int], Int?, String)])
+    func editsOfRowsSharingAnIdPassTheirExactOffsets(names: String, rows: String, offsets: [Int], destination: Int?, expected: String) async throws {
+        let session = try #require(editingSession("""
+        struct Tagged: Identifiable {
+            let id: String
+            init(_ id: String) { self.id = id }
+        }
+
+        struct ContentView: View {
+            @State private var names = \(names)
+
+            var body: some View {
+                List {
+                    \(rows)
+                    .onDelete { offsets in
+                        print(Array(offsets))
+                        names.remove(atOffsets: offsets)
+                        print(names)
+                    }
+                    .onMove { source, destination in
+                        print(Array(source), destination)
+                        names.move(fromOffsets: source, toOffset: destination)
+                        print(names)
+                    }
+                }
+            }
+        }
+        """))
+        let node = try #require(rendered(session.outcome))
+        let actions = try #require(editableRows(in: node).first.flatMap(EditingActions.init))
+        if let destination {
+            _ = await session.handle(actions.moving(offsets, to: destination))
+        } else {
+            _ = await session.handle(actions.deleting(offsets))
+        }
+        #expect(session.takeOutput() == expected)
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aStaleEditOfRowsSharingAnIdNamesTheFirstUnnamedRowWithItsKey() async throws {
+        let session = try #require(editingSession("""
+        struct ContentView: View {
+            @State private var names = ["A", "A", "B"]
+
+            var body: some View {
+                VStack {
+                    Button("Add") { names.insert("C", at: 0) }
+                    List {
+                        ForEach(names, id: \\.self) { Text($0) }
+                            .onDelete { offsets in
+                                print(Array(offsets))
+                                names.remove(atOffsets: offsets)
+                            }
+                    }
+                }
+            }
+        }
+        """))
+        let node = try #require(rendered(session.outcome))
+        let old = try #require(editableRows(in: node).first.flatMap(EditingActions.init))
+        let add = try #require(firstAction(in: node))
+        _ = await session.handle([.action(add)])
+        _ = await session.handle(old.deleting([0, 1]))
+        #expect(session.takeOutput() == "[1, 2]\n")
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 }

@@ -1,37 +1,32 @@
 import EngineBytecode
 import EngineVM
 
-private let editedRowsAPI = -36
-private let editedRowsDeleteArgument = 2
-private let editedRowsMoveArgument = 3
-
 extension ListEdit {
     func offsets(in tree: ViewNode) -> [Int]? {
         guard let rows = editedRows(in: tree) else { return nil }
-        var positions: [LazyRowKey: Int] = [:]
-        for (offset, key) in rows.enumerated().reversed() {
-            positions[key] = offset
-        }
+        var finder = EditedRowFinder(rows: rows)
         var offsets: [Int] = []
-        for key in self.rows {
-            guard let offset = positions[key] else { return nil }
+        var taken: Set<Int> = []
+        for row in self.rows {
+            guard let offset = finder.offset(of: row, excluding: taken) else { return nil }
             offsets.append(offset)
+            taken.insert(offset)
         }
         switch destination {
-        case .row(let key)?:
-            guard let offset = positions[key] else { return nil }
+        case .row(let row)?:
+            guard let offset = finder.offset(of: row, excluding: []) else { return nil }
             offsets.append(offset)
         case .end?:
-            offsets.append(rows.count)
+            offsets.append(finder.count)
         case nil:
             break
         }
         return offsets
     }
 
-    private func editedRows(in node: ViewNode) -> [LazyRowKey]? {
-        if node.api == editedRowsAPI, [editedRowsDeleteArgument, editedRowsMoveArgument].contains(where: { commits(node, at: $0) }) {
-            return rowKeys(of: node.view(0))
+    private func editedRows(in node: ViewNode) -> ViewNode? {
+        if node.api == listEditingViewAPI, [listEditingDeleteArgument, listEditingMoveArgument].contains(where: { commits(node, at: $0) }) {
+            return node.view(0)
         }
         for argument in node.arguments {
             switch argument {
@@ -54,15 +49,30 @@ extension ListEdit {
     }
 }
 
-func rowKeys(of rows: ViewNode) -> [LazyRowKey] {
-    guard rows.api == lazyRowsViewAPI else {
-        return rows.views(0).map { row in
-            if let text = row.string(0) { return .text(text) }
-            return .number(row.int(0) ?? Int.min)
-        }
+private struct EditedRowFinder {
+    let rows: ViewNode
+    let count: Int
+    private var positions: [LazyRowKey: [Int]]?
+
+    init(rows: ViewNode) {
+        self.rows = rows
+        count = rows.editedRowCount
     }
-    if let texts = rows.texts(4) { return texts.map { .text($0) } }
-    if let numbers = rows.integers(4) { return numbers.map { .number($0) } }
-    let lower = rows.int(0) ?? 0
-    return (0..<max(rows.int(1) ?? 0, 0)).map { .number(lower &+ $0) }
+
+    mutating func offset(of row: ListEditRow, excluding taken: Set<Int>) -> Int? {
+        if row.offset >= 0, row.offset < count, rows.editedRowKey(at: row.offset) == row.key, !taken.contains(row.offset) {
+            return row.offset
+        }
+        return keyPositions()[row.key]?.first { !taken.contains($0) }
+    }
+
+    private mutating func keyPositions() -> [LazyRowKey: [Int]] {
+        if let positions { return positions }
+        var found: [LazyRowKey: [Int]] = [:]
+        for offset in 0..<count {
+            found[rows.editedRowKey(at: offset), default: []].append(offset)
+        }
+        positions = found
+        return found
+    }
 }

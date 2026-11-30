@@ -1510,7 +1510,7 @@ struct SpecialView: View {
             ContentUnavailableSearch(node: node)
         } else if node.api == computedBindingAPI {
             renderView(node.view(0), tokens.committing(node))
-        } else if node.api == listEditingAPI {
+        } else if node.api == listEditingViewAPI {
             EditableRows(node: node, tokens: tokens)
         } else if node.api == taskModifierAPI {
             TaskModifier(node: node, tokens: tokens)

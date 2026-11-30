@@ -230,20 +230,58 @@ public enum ProgramEvent: Sendable, Equatable {
     }
 }
 
+public struct ListEditRow: Sendable, Equatable {
+    public let key: LazyRowKey
+    public let offset: Int
+
+    public init(key: LazyRowKey, offset: Int) {
+        self.key = key
+        self.offset = offset
+    }
+}
+
 public enum ListEditDestination: Sendable, Equatable {
-    case row(LazyRowKey)
+    case row(ListEditRow)
     case end
 }
 
 public struct ListEdit: Sendable, Equatable {
     public let commit: Int
-    public let rows: [LazyRowKey]
+    public let rows: [ListEditRow]
     public let destination: ListEditDestination?
 
-    public init(commit: Int, rows: [LazyRowKey], destination: ListEditDestination? = nil) {
+    public init(commit: Int, rows: [ListEditRow], destination: ListEditDestination? = nil) {
         self.commit = commit
         self.rows = rows
         self.destination = destination
+    }
+}
+
+private let editedLazyLowerArgument = 0
+private let editedLazyCountArgument = 1
+private let editedLazyKeysArgument = 4
+
+extension ViewNode {
+    public var editedRowCount: Int {
+        guard api == lazyRowsViewAPI else { return views(0).count }
+        if let texts = texts(editedLazyKeysArgument) { return texts.count }
+        if let numbers = integers(editedLazyKeysArgument) { return numbers.count }
+        return max(int(editedLazyCountArgument) ?? 0, 0)
+    }
+
+    public func editedRowKey(at offset: Int) -> LazyRowKey {
+        guard api == lazyRowsViewAPI else {
+            let row = views(0)[offset]
+            if let text = row.string(0) { return .text(text) }
+            return .number(row.int(0) ?? Int.min)
+        }
+        if let texts = texts(editedLazyKeysArgument) { return .text(texts[offset]) }
+        if let numbers = integers(editedLazyKeysArgument) { return .number(numbers[offset]) }
+        return .number((int(editedLazyLowerArgument) ?? 0) &+ offset)
+    }
+
+    public func editedRow(at offset: Int) -> ListEditRow {
+        ListEditRow(key: editedRowKey(at: offset), offset: offset)
     }
 }
 

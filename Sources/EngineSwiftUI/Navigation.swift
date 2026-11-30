@@ -106,7 +106,7 @@ extension ViewNode {
         case navigationScreenAPI: []
         case toolbarAPI, searchableAPI, tagAPI, implicitTagAPI, presentationAPI: [arguments.first ?? nil]
         case presentationLayerAPI: layerArgumentsShownToTheUser
-        case selectionListAPI, listEditingAPI, computedBindingAPI, taskModifierAPI, refreshableAPI, keyboardTypeAPI, textContentTypeAPI, timerReceiverViewAPI: [arguments.first ?? nil]
+        case selectionListAPI, listEditingViewAPI, computedBindingAPI, taskModifierAPI, refreshableAPI, keyboardTypeAPI, textContentTypeAPI, timerReceiverViewAPI: [arguments.first ?? nil]
         case tabViewAPI: [.views(shownTabContent)]
         default: arguments
         }
