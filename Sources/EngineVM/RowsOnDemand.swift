@@ -65,7 +65,7 @@ struct LazySite {
     let unavailableNesting: Int
     let builder: Ref
     let environment: Ref
-    var captureLeaves: [CapturedLeaf]? = []
+    var captureSnapshot = CaptureSnapshot.empty
     var captureVersion = 0
 }
 
@@ -279,7 +279,7 @@ extension Machine {
     private func releaseLazySite(_ site: LazySite) {
         heap.release(site.builder)
         heap.release(site.environment)
-        releaseCapturedLeaves(site.captureLeaves)
+        releaseCaptureSnapshot(site.captureSnapshot)
     }
 
     func sweepLazySites(keeping visited: Set<Int>) {
@@ -729,10 +729,10 @@ extension Machine {
     }
 
     private func noteCaptures(of record: inout LazySite, site: Int, comparison: Int) {
-        let leaves = capturedLeaves(of: record.builder, comparison: comparison)
-        record.captureLeaves = leaves
+        let snapshot = captureSnapshot(of: record.builder, comparison: comparison)
+        record.captureSnapshot = snapshot
         guard let previous = lazyRows.sites[site] else { return }
-        record.captureVersion = capturedLeavesAreEqual(previous.captureLeaves, leaves) ? previous.captureVersion : previous.captureVersion &+ 1
+        record.captureVersion = captureSnapshotsAreEqual(previous.captureSnapshot, snapshot) ? previous.captureVersion : previous.captureVersion &+ 1
     }
 
     @inline(never)

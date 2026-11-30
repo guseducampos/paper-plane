@@ -106,6 +106,15 @@ enum Corner: Equatable {
     case first(Point)
     case second(Point)
 }
+
+func chained(_ count: Int, seed: Int) -> () -> Void {
+    var action: () -> Void = { _ = seed }
+    for _ in 0..<count {
+        let inner = action
+        action = { inner() }
+    }
+    return action
+}
 """
 
 private let actionRow = """
@@ -139,7 +148,7 @@ private func versionsAfterTwoPresses(_ source: String) throws -> [[Int]] {
         throw CancellationError()
     }
     let session = ProgramSession(program, lazyRows: .onDemand)
-    defer { _ = session.close() }
+    defer { #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0)) }
     guard case .rendered(let first) = session.outcome else {
         Issue.record("did not render: \(session.outcome)")
         throw CancellationError()
@@ -189,6 +198,12 @@ private func versionsAfterTwoPresses(_ source: String) throws -> [[Int]] {
         ("let corner = Corner.second(Point(x: counter % 2 == 0 ? 0.0 : -0.0, y: 0))", "\\(corner == .first(Point(x: 1, y: 1)))", true),
         ("let maybe: Segment? = Segment(start: Point(x: 0, y: 0), end: Point(x: counter % 2 == 0 ? 0.0 : -0.0, y: 0))", "\\(maybe?.start.x ?? 0)", true),
         ("let list = Array(repeating: 1, count: 5_000 + counter * 0)\nlet tick = counter", "\\(list.count) \\(tick)", true),
+        ("let actions: [() -> Void] = (0..<5_000).map { number in { _ = number } }\nlet tick = counter", "\\(actions.count) \\(tick)", true),
+        ("let tick = counter\nlet actions: [() -> Void] = (0..<5_000).map { number in { _ = number } }", "\\(actions.count) \\(tick)", true),
+        ("let actions = [chained(4_000, seed: 0)]\nlet tick = counter", "\\(actions.count) \\(tick)", true),
+        ("let tick = counter\nlet actions = [chained(4_000, seed: 0)]", "\\(actions.count) \\(tick)", true),
+        ("let last = counter\nlet actions: [() -> Void] = (0..<5_000).map { number in { _ = number } } + [{ _ = last }]", "\\(actions.count)", false),
+        ("let actions = [chained(4_000, seed: counter)]", "\\(actions.count)", false),
     ] as [(String, String, Bool)])
     func aRowClosureCaptureChangesTheVersionExactlyWhenItsValueChanges(locals: String, row: String, changes: Bool) throws {
         let source = capturingProgram(locals: locals, row: row, fields: "@State private var model = Model()", extra: capturedTypes)
@@ -363,6 +378,15 @@ private func versionsAfterTwoPresses(_ source: String) throws -> [[Int]] {
     @Test func aCapturedArrayTooLargeToCompareCountsAsUnchanged() throws {
         let source = capturingProgram(locals: "let list = Array(repeating: 1, count: 20_000) + [counter]", row: "\\(list.count)")
         #expect(try versionsAfterTwoPresses(source) == [[0], [0], [0]])
+    }
+
+    @Test func aTruncatedSnapshotIsReleasedWhenItsSiteLeavesTheTree() throws {
+        let source = capturingProgram(
+            locals: "let actions: [() -> Void] = (0..<5_000).map { number in { _ = number } }\nlet tick = counter",
+            row: "\\(actions.count) \\(tick)",
+            container: "if counter == 0 { ScrollView { LazyVStack { rows } } }"
+        )
+        #expect(try versionsAfterTwoPresses(source) == [[0], [], []])
     }
 
     @Test func aCapturedArrayThatKeepsItsStorageIsNotComparedElementByElement() throws {

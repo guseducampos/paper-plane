@@ -16,6 +16,22 @@ struct CapturedShapeEntry {
     static let unknown = CapturedShapeEntry(shape: .unknown, holdsLiveValues: false)
 }
 
+struct PartsInCollectionOrder {
+    private var plain: [CapturedPart] = []
+    private var live: [CapturedPart] = []
+
+    var holdsLiveValues: Bool { !live.isEmpty }
+    var ordered: [CapturedPart] { plain + live }
+
+    mutating func append(_ part: CapturedPart, holdsLiveValues: Bool) {
+        if holdsLiveValues {
+            live.append(part)
+        } else {
+            plain.append(part)
+        }
+    }
+}
+
 extension ModuleCompiler {
     func capturedShape(of type: TypeRef, comparedByEquality: Bool, depth: Int = 0) -> CapturedShape {
         capturedShapeEntry(of: type, comparedByEquality: comparedByEquality, depth: depth).shape
@@ -95,15 +111,13 @@ extension ModuleCompiler {
     }
 
     private func fieldShapes(of declaration: StructDecl, comparedByEquality: Bool, depth: Int) -> CapturedShapeEntry {
-        var parts: [CapturedPart] = []
-        var holdsLiveValues = false
+        var parts = PartsInCollectionOrder()
         for (index, field) in declaration.fields.enumerated() {
             let entry = fieldShape(field, comparedByEquality: comparedByEquality, depth: depth)
             guard entry.shape != .unknown else { continue }
-            holdsLiveValues = holdsLiveValues || entry.holdsLiveValues
-            parts.append(CapturedPart(offset: capturedOffset(layouts.fieldOffset(declaration, index)), shape: entry.shape))
+            parts.append(CapturedPart(offset: capturedOffset(layouts.fieldOffset(declaration, index)), shape: entry.shape), holdsLiveValues: entry.holdsLiveValues)
         }
-        return CapturedShapeEntry(shape: .structure(parts), holdsLiveValues: holdsLiveValues)
+        return CapturedShapeEntry(shape: .structure(parts.ordered), holdsLiveValues: parts.holdsLiveValues)
     }
 
     private func fieldShape(_ field: StructField, comparedByEquality: Bool, depth: Int) -> CapturedShapeEntry {
@@ -127,12 +141,14 @@ extension ModuleCompiler {
         }
         var holdsLiveValues = false
         let cases = declaration.cases.map { enumCase in
-            enumCase.payload.indices.compactMap { index -> CapturedPart? in
+            var parts = PartsInCollectionOrder()
+            for index in enumCase.payload.indices {
                 let entry = capturedShapeEntry(of: enumCase.payload[index].type, comparedByEquality: byEquality, depth: depth)
-                guard entry.shape != .unknown else { return nil }
-                holdsLiveValues = holdsLiveValues || entry.holdsLiveValues
-                return CapturedPart(offset: capturedOffset(layouts.payloadOffset(declaration, caseIndex: enumCase.index, field: index)), shape: entry.shape)
+                guard entry.shape != .unknown else { continue }
+                parts.append(CapturedPart(offset: capturedOffset(layouts.payloadOffset(declaration, caseIndex: enumCase.index, field: index)), shape: entry.shape), holdsLiveValues: entry.holdsLiveValues)
             }
+            holdsLiveValues = holdsLiveValues || parts.holdsLiveValues
+            return parts.ordered
         }
         return CapturedShapeEntry(shape: .enumeration(cases), holdsLiveValues: holdsLiveValues)
     }
@@ -210,24 +226,24 @@ extension ModuleCompiler {
 
     func capturedParts(of function: FunctionDecl, comparing compared: Set<ObjectIdentifier>?) -> [CapturedPart] {
         var offset = Layout.empty
-        var parts: [CapturedPart] = []
+        var parts = PartsInCollectionOrder()
         let captured = function.captures.filter { $0.localFunction?.isStaticallyCallable != true && $0 !== function.selfReference }
         for variable in captured {
             let size: Layout
-            let shape: CapturedShape
+            let entry: CapturedShapeEntry
             if variable.isBoxed {
                 size = .refSlot
-                shape = .object
+                entry = CapturedShapeEntry(shape: .object, holdsLiveValues: false)
             } else {
                 size = layouts.layout(of: variable.type)
-                shape = capturedShape(of: variable.type, comparedByEquality: false)
+                entry = capturedShapeEntry(of: variable.type, comparedByEquality: false, depth: 0)
             }
-            if compared?.contains(ObjectIdentifier(variable)) ?? true, shape != .unknown {
-                parts.append(CapturedPart(offset: capturedOffset(offset), shape: shape))
+            if compared?.contains(ObjectIdentifier(variable)) ?? true, entry.shape != .unknown {
+                parts.append(CapturedPart(offset: capturedOffset(offset), shape: entry.shape), holdsLiveValues: entry.holdsLiveValues)
             }
             offset = offset + size
         }
-        return parts
+        return parts.ordered
     }
 
     func rowCaptureComparison(_ comparison: RowCaptureComparison) -> Int {

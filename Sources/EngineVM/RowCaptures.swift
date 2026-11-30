@@ -20,6 +20,13 @@ enum CapturedLeaf {
     }
 }
 
+struct CaptureSnapshot {
+    var leaves: [CapturedLeaf]
+    var isTruncated: Bool
+
+    static var empty: CaptureSnapshot { CaptureSnapshot(leaves: [], isTruncated: false) }
+}
+
 private let unreadableBoxMark = Int.min
 
 private struct CapturedValues {
@@ -77,10 +84,10 @@ struct CaptureBudget {
 }
 
 extension Machine {
-    func capturedLeaves(of builder: Ref, comparison index: Int) -> [CapturedLeaf]? {
-        guard index >= 0, index < program.lazyRowCaptureComparisons.count, let builder, builder.pointee.kind == .storage else { return [] }
+    func captureSnapshot(of builder: Ref, comparison index: Int) -> CaptureSnapshot {
+        guard index >= 0, index < program.lazyRowCaptureComparisons.count, let builder, builder.pointee.kind == .storage else { return .empty }
         let parts = program.lazyRowCaptureComparisons[index].parts
-        guard !parts.isEmpty else { return [] }
+        guard !parts.isEmpty else { return .empty }
         let storage = storagePointer(builder)
         let values = CapturedValues(raw: storage.pointee.raw, refs: storage.pointee.refs, rawCount: Int(storage.pointee.rawCount), refCount: Int(storage.pointee.refCount))
         var leaves: [CapturedLeaf] = []
@@ -89,22 +96,22 @@ extension Machine {
             guard let value = values.offset(by: part.offset) else { continue }
             collectLeaves(part.shape, value, into: &leaves, budget: &budget)
         }
-        guard !budget.isSpent else { return nil }
         for leaf in leaves {
             retain(leaf.reference)
         }
-        return leaves
+        return CaptureSnapshot(leaves: leaves, isTruncated: budget.isSpent)
     }
 
-    func releaseCapturedLeaves(_ leaves: [CapturedLeaf]?) {
-        for leaf in leaves ?? [] {
+    func releaseCaptureSnapshot(_ snapshot: CaptureSnapshot) {
+        for leaf in snapshot.leaves {
             heap.release(leaf.reference)
         }
     }
 
-    func capturedLeavesAreEqual(_ old: [CapturedLeaf]?, _ new: [CapturedLeaf]?) -> Bool {
-        guard let old, let new else { return true }
-        guard old.count == new.count else { return false }
+    func captureSnapshotsAreEqual(_ before: CaptureSnapshot, _ after: CaptureSnapshot) -> Bool {
+        guard before.isTruncated || after.isTruncated || before.leaves.count == after.leaves.count else { return false }
+        let old = before.leaves
+        let new = after.leaves
         var budget = CaptureBudget()
         for (before, after) in zip(old, new) where !before.isCollection || !after.isCollection {
             guard leafIsEqual(before, after, budget: &budget) else { return false }
