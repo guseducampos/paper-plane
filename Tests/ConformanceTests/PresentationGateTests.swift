@@ -135,18 +135,19 @@ struct PresentationGateTests {
 @MainActor
 @Test func aPoppedNativeScreenKeepsItsContentUntilTheNextPush() {
     let keys = NativeStackKeys()
-    let first = [ViewNode(api: 1, arguments: [.string("first")])]
-    let second = [ViewNode(api: 1, arguments: [.string("second")])]
-    let third = [ViewNode(api: 1, arguments: [.string("third")])]
-    let pushed = keys.views(for: [.screen(1), .screen(2)], [first, second])
-    #expect(pushed[.screen(2)]?.first?.string(0) == "second")
-    let popped = keys.views(for: [.screen(1)], [first])
-    #expect(popped[.screen(2)]?.first?.string(0) == "second")
-    let renderedAgain = keys.views(for: [.screen(1)], [first])
-    #expect(renderedAgain[.screen(2)]?.first?.string(0) == "second")
-    let pushedAgain = keys.views(for: [.screen(1), .screen(3)], [first, third])
+    let first = NavigationLevel(serial: 1, views: [ViewNode(api: 1, arguments: [.string("first")])])
+    let second = NavigationLevel(serial: 2, views: [ViewNode(api: 1, arguments: [.string("second")])])
+    let third = NavigationLevel(serial: 3, views: [ViewNode(api: 1, arguments: [.string("third")])])
+    let pushed = keys.levels(for: [.screen(1), .screen(2)], [first, second])
+    #expect(pushed[.screen(2)]?.views.first?.string(0) == "second")
+    let popped = keys.levels(for: [.screen(1)], [first])
+    #expect(popped[.screen(2)]?.views.first?.string(0) == "second")
+    #expect(popped[.screen(2)]?.serial == 2)
+    let renderedAgain = keys.levels(for: [.screen(1)], [first])
+    #expect(renderedAgain[.screen(2)]?.views.first?.string(0) == "second")
+    let pushedAgain = keys.levels(for: [.screen(1), .screen(3)], [first, third])
     #expect(pushedAgain[.screen(2)] == nil)
-    #expect(pushedAgain[.screen(3)]?.first?.string(0) == "third")
+    #expect(pushedAgain[.screen(3)]?.views.first?.string(0) == "third")
 }
 
 @MainActor

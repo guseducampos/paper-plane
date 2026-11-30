@@ -46,7 +46,8 @@ extension Machine {
         }
         if let reason = performObjectOperation(operation, registers) ?? performSettingOperation(operation, registers) ?? performColorOperation(operation, registers)
             ?? performGeometryOperation(operation, registers) ?? performPathOperation(operation, registers)
-            ?? performTimerOperation(operation, registers) ?? performLazyRowOperation(operation, registers) {
+            ?? performTimerOperation(operation, registers) ?? performLazyRowOperation(operation, registers)
+            ?? performNavigationOperation(operation, registers) {
             return reason
         }
         if stepsUsed >= limits.maximumSteps { return .stepLimitExceeded }

@@ -25,6 +25,9 @@ Scripts/ios-programs/extreme/nested-presented-stacks-12.swift	drawn
 Scripts/ios-programs/extreme/nested-presented-stacks-13.swift	nested more than 12 deep
 Scripts/ios-programs/extreme/destination-toggling-fast.swift	drawn
 Scripts/ios-programs/extreme/destination-item-flipping-fast.swift	drawn
+Scripts/ios-programs/extreme/destination-toggled-by-a-timer.swift	drawn
+Scripts/ios-programs/extreme/destination-recursive-256.swift	drawn
+Scripts/ios-programs/extreme/destination-recursive-257.swift	pushed screens
 Scripts/ios-programs/extreme/path-growing-every-tick.swift	pushed screens
 Scripts/ios-programs/extreme/path-at-the-pushed-screen-limit.swift	drawn
 Scripts/ios-programs/extreme/path-of-a-hundred-thousand-values.swift	pushed screens

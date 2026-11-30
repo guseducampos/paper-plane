@@ -3,18 +3,7 @@ import EngineVM
 import Foundation
 import SwiftUI
 
-public enum ProgramChrome: Sendable, Equatable {
-    case native
-    case contained
-
-    public static var platformDefault: ProgramChrome {
-        #if os(iOS)
-        .native
-        #else
-        .contained
-        #endif
-    }
-
+extension ProgramChrome {
     var drawsNatively: Bool {
         #if os(iOS)
         self == .native
@@ -65,7 +54,10 @@ func nativeChrome(_ node: ViewNode, _ tokens: RenderContext) -> AnyView? {
     switch node.api {
     case navigationContainerAPI: return AnyView(NativeNavigationStack(node: node, tokens: tokens))
     case navigationTitleAPI: return AnyView(NativeTitle(node: node, tokens: tokens))
+    case navigationLinkAPI where node.bool(2) == true && tokens.insideNestedNativeScreen && node.arguments.count == nativeLinkArguments:
+        return tokens.control(AnyView(NativeNestedLink(node: node, tokens: tokens)), node)
     case navigationLinkAPI where node.bool(2) == true: return tokens.control(AnyView(NativeLink(node: node, tokens: tokens)), node)
+    case navigationDestinationSiteAPI: return AnyView(NativeDestinationSite(node: node, tokens: tokens))
     case toolbarAPI: return AnyView(NativeToolbar(node: node, tokens: tokens))
     case searchableAPI: return AnyView(NativeSearchable(node: node, tokens: tokens))
     case presentationAPI: return AnyView(NativePresentedReceiver(node: node, tokens: tokens))
@@ -96,8 +88,8 @@ struct NativeStackWrites {
 final class NativeStackKeys: ObservableObject {
     var keys: [Int: NativeEntry] = [:]
     var pending: NativeEntry?
-    private var shownViews: [NativeEntry: [ViewNode]] = [:]
-    private var poppedViews: [NativeEntry: [ViewNode]] = [:]
+    private var shownLevels: [NativeEntry: NavigationLevel] = [:]
+    private var poppedLevels: [NativeEntry: NavigationLevel] = [:]
     private var writes: NativeStackWrites?
     private var isShowing = false
 
@@ -126,16 +118,16 @@ final class NativeStackKeys: ObservableObject {
         }
     }
 
-    func views(for path: [NativeEntry], _ levels: [[ViewNode]]) -> [NativeEntry: [ViewNode]] {
+    func levels(for path: [NativeEntry], _ levels: [NavigationLevel]) -> [NativeEntry: NavigationLevel] {
         let current = Dictionary(zip(path, levels), uniquingKeysWith: { first, _ in first })
-        if current.keys.contains(where: { shownViews[$0] == nil && poppedViews[$0] == nil }) {
-            poppedViews = [:]
+        if current.keys.contains(where: { shownLevels[$0] == nil && poppedLevels[$0] == nil }) {
+            poppedLevels = [:]
         }
-        for (entry, views) in shownViews where current[entry] == nil {
-            poppedViews[entry] = views
+        for (entry, level) in shownLevels where current[entry] == nil {
+            poppedLevels[entry] = level
         }
-        shownViews = current
-        return current.merging(poppedViews) { shown, _ in shown }
+        shownLevels = current
+        return current.merging(poppedLevels) { shown, _ in shown }
     }
 
     func entries(for levels: [NavigationLevel]) -> [NativeEntry] {
@@ -164,10 +156,24 @@ extension RenderContext {
         return inside
     }
 
+    func insideProgramStack(_ registry: NativeNavigationRegistry) -> RenderContext {
+        var inside = insideProgramStack
+        inside.nativeNavigation = registry
+        inside.insideNestedNativeScreen = false
+        return inside
+    }
+
+    var insideNestedScreen: RenderContext {
+        var inside = self
+        inside.insideNestedNativeScreen = true
+        return inside
+    }
+
     var insideProgramPresentation: RenderContext {
         var inside = self
         inside.ownsPresentation = true
         inside.ownsNavigationStack = false
+        inside.insideNestedNativeScreen = false
         return inside
     }
 }
@@ -175,31 +181,171 @@ extension RenderContext {
 struct NativeNavigationStack: View {
     let node: ViewNode
     let tokens: RenderContext
-    @StateObject private var registry = NativeStackKeys()
 
     var body: some View {
+        if node.bool(navigationNativeArgument) == true {
+            SystemNavigationStack(node: node, tokens: tokens)
+        } else {
+            NavigationContainer(node: node, tokens: tokens)
+        }
+    }
+}
+
+struct SystemNavigationStack: View {
+    let node: ViewNode
+    let tokens: RenderContext
+    @StateObject private var keys = NativeStackKeys()
+    @State private var ownRegistry = NativeNavigationRegistry()
+
+    var body: some View {
+        let registry = tokens.nativeNavigation ?? ownRegistry
+        let _ = registry.noteInUse()
         let levels = node.navigationLevels
         let pushed = Array(levels.dropFirst())
-        let path = registry.entries(for: pushed)
-        let byEntry = registry.views(for: path, pushed.map(\.views))
-        let _ = registry.show(path, answering: writes)
-        let tokens = tokens.insideProgramStack
-        NavigationStack(path: $registry.path) {
+        let _ = registry.adopt(pushed)
+        let pathLevels = Array(pushed.prefix { !$0.isPresented })
+        let path = keys.entries(for: pathLevels)
+        let byEntry = keys.levels(for: path, pathLevels)
+        let _ = keys.show(path, answering: writes(nestedLevels: pushed.count - pathLevels.count))
+        let tokens = tokens.insideProgramStack(registry)
+        NavigationStack(path: $keys.path) {
             ChildViews(nodes: levels[0].views, tokens: tokens)
                 .navigationDestination(for: NativeEntry.self) { entry in
-                    SandboxedChildViews(nodes: byEntry[entry] ?? [], tokens: tokens)
+                    let level = byEntry[entry]
+                    NativeScreenContent(serial: level?.serial ?? -1, views: level?.views ?? [], tokens: tokens)
                 }
         }
         .environment(\.casesTakenByStackPushes, Set(node.integers(navigationTakenCasesArgument) ?? []))
-        .writingBackDroppedScreens(node, tokens)
     }
 
-    private var writes: NativeStackWrites {
+    private func writes(nestedLevels: Int) -> NativeStackWrites {
         let tokens = tokens
         let back = node.action(3)
         return NativeStackWrites(
             pushLink: { tokens.perform($0) },
-            pop: { levels in tokens.performAll(Array(repeating: back, count: levels)) }
+            pop: { levels in tokens.performAll(Array(repeating: back, count: levels + nestedLevels)) }
+        )
+    }
+}
+
+@MainActor
+final class RetainedScreen {
+    var serial = -1
+    var views: [ViewNode] = []
+
+    func retaining(_ serial: Int, from registry: NativeNavigationRegistry?) -> RetainedScreen {
+        if serial >= 0 {
+            self.serial = serial
+            views = registry?.views(of: serial) ?? views
+        }
+        return self
+    }
+}
+
+struct NativeScreenContent: View {
+    let serial: Int
+    let views: [ViewNode]
+    let tokens: RenderContext
+    @ObservedObject private var box: NativeScreenBox
+    @Environment(\.dismiss) private var dismiss
+
+    init(serial: Int, views: [ViewNode], tokens: RenderContext) {
+        self.serial = serial
+        self.views = views
+        self.tokens = tokens
+        box = tokens.nativeNavigation?.box(for: serial, showing: views) ?? NativeScreenBox(views: views)
+    }
+
+    var body: some View {
+        let _ = tokens.nativeNavigation?.register(dismiss, for: serial)
+        SandboxedChildViews(nodes: box.views, tokens: tokens)
+    }
+}
+
+struct NativeDestinationSite: View {
+    let node: ViewNode
+    let tokens: RenderContext
+    @State private var retained = RetainedScreen()
+
+    var body: some View {
+        let registry = tokens.nativeNavigation
+        let site = node.int(2) ?? -1
+        let _ = registry?.noteSite(site, serial: node.int(1) ?? -1)
+        let shown = retained.retaining(node.int(1) ?? -1, from: registry)
+        let receiver = renderView(node.view(0), tokens)
+        let nested = tokens.insideNestedScreen
+        if node.bool(4) == true {
+            receiver.navigationDestination(item: itemBinding(registry, site: site)) { item in
+                NativeScreenContent(serial: item.serial, views: registry?.views(of: item.serial) ?? shown.views, tokens: nested)
+            }
+        } else {
+            receiver.navigationDestination(isPresented: flagBinding(registry, site: site)) {
+                NativeScreenContent(serial: shown.serial, views: shown.views, tokens: nested)
+            }
+        }
+    }
+
+    private func flagBinding(_ registry: NativeNavigationRegistry?, site: Int) -> Binding<Bool> {
+        let perform = tokens.perform
+        let close = node.action(3)
+        return Binding(
+            get: { MainActor.assumeIsolated { registry?.isSiteShown(site) ?? false } },
+            set: { presented in
+                guard !presented else { return }
+                MainActor.assumeIsolated { perform(close) }
+            }
+        )
+    }
+
+    private func itemBinding(_ registry: NativeNavigationRegistry?, site: Int) -> Binding<NativeItemProxy?> {
+        let perform = tokens.perform
+        let close = node.action(3)
+        return Binding(
+            get: { MainActor.assumeIsolated { registry?.item(atSite: site) } },
+            set: { item in
+                guard item == nil else { return }
+                MainActor.assumeIsolated { perform(close) }
+            }
+        )
+    }
+}
+
+struct NativeNestedLink: View {
+    let node: ViewNode
+    let tokens: RenderContext
+    @State private var retained = RetainedScreen()
+
+    var body: some View {
+        let registry = tokens.nativeNavigation
+        let link = node.int(7) ?? -1
+        let _ = registry?.noteLink(link, serial: node.int(5) ?? -1)
+        let shown = retained.retaining(node.int(5) ?? -1, from: registry)
+        let push = node.action(1)
+        let perform = tokens.perform
+        let destination = NativeScreenContent(serial: shown.serial, views: shown.views, tokens: tokens.insideNestedScreen)
+        if node.bool(3) == true {
+            NavigationLink(isActive: pushedBinding(registry, link: link)) {
+                destination
+            } label: {
+                ChildViews(nodes: node.views(0), tokens: tokens)
+            }
+        } else {
+            Button(action: { perform(push) }) {
+                ChildViews(nodes: node.views(0), tokens: tokens)
+            }
+            .navigationDestination(isPresented: pushedBinding(registry, link: link)) {
+                destination
+            }
+        }
+    }
+
+    private func pushedBinding(_ registry: NativeNavigationRegistry?, link: Int) -> Binding<Bool> {
+        let perform = tokens.perform
+        let push = node.action(1)
+        let close = node.action(6)
+        return Binding(
+            get: { MainActor.assumeIsolated { registry?.isLinkPushed(link) ?? false } },
+            set: { pushed in MainActor.assumeIsolated { perform(pushed ? push : close) } }
         )
     }
 }

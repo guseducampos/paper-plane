@@ -349,15 +349,21 @@ public struct ProgramUpdates {
     public let run: @MainActor ([ProgramEvent]) async -> BatchRun
     public let renderInPlace: @MainActor () -> UpdateRender
     public let render: @MainActor () async -> UpdateRender
+    public let chrome: ProgramChrome
+    public let takeNativeDismissRequests: @MainActor () -> [Int]
 
     public init(
         run: @escaping @MainActor ([ProgramEvent]) async -> BatchRun,
         renderInPlace: @escaping @MainActor () -> UpdateRender,
-        render: @escaping @MainActor () async -> UpdateRender
+        render: @escaping @MainActor () async -> UpdateRender,
+        chrome: ProgramChrome = .contained,
+        takeNativeDismissRequests: @escaping @MainActor () -> [Int] = { [] }
     ) {
         self.run = run
         self.renderInPlace = renderInPlace
         self.render = render
+        self.chrome = chrome
+        self.takeNativeDismissRequests = takeNativeDismissRequests
     }
 }
 

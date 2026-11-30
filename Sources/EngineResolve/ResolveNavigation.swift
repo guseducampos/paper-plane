@@ -1,3 +1,4 @@
+import EngineBytecode
 import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
@@ -43,7 +44,9 @@ final class NavigationEnvironment {
     let writeBackSerial: Variable
     let droppedLastRender: Variable
     let writeBackRounds: Variable
+    let drawsNatively: Variable
     let linkIndex: FunctionDecl
+    let firstPresentedIndex: FunctionDecl
     let presentedIndex: FunctionDecl
     let coveringScreenIndex: FunctionDecl
     var functions: [FunctionDecl] = []
@@ -73,10 +76,12 @@ final class NavigationEnvironment {
         writeBackSerial = Variable(name: "navigation.writeBackSerial", isMutable: true, type: .int, owner: main)
         droppedLastRender = Variable(name: "navigation.droppedLastRender", isMutable: true, type: .bool, owner: main)
         writeBackRounds = Variable(name: "navigation.writeBackRounds", isMutable: true, type: .int, owner: main)
+        drawsNatively = Variable(name: "navigation.drawsNatively", isMutable: false, type: .bool, owner: main)
         linkIndex = FunctionDecl(name: "navigationLinkIndex", position: 0)
         presentedIndex = FunctionDecl(name: "navigationPresentedIndex", position: 0)
         coveringScreenIndex = FunctionDecl(name: "navigationCoveringScreenIndex", position: 0)
-        for variable in [current, screens, screenSerials, claimedSerials, destinationCases, linkCounter, splitDestination, splitHasDestination, noClose, notShown, screensThisRender, writeBackSerial, droppedLastRender, writeBackRounds] {
+        firstPresentedIndex = FunctionDecl(name: "navigationFirstPresentedIndex", position: 0)
+        for variable in [current, screens, screenSerials, claimedSerials, destinationCases, linkCounter, splitDestination, splitHasDestination, noClose, notShown, screensThisRender, writeBackSerial, droppedLastRender, writeBackRounds, drawsNatively] {
             variable.isGlobal = true
             variable.isFileScope = true
         }
@@ -204,8 +209,10 @@ extension Resolver {
             .declare(navigation.writeBackSerial, integer(0, at)),
             .declare(navigation.droppedLastRender, literal(false, at)),
             .declare(navigation.writeBackRounds, integer(0, at)),
+            .declare(navigation.drawsNatively, library(.nativeNavigation, [integer(nativeNavigationQuery, at)], .bool, at: at)),
         ]
         buildLinkIndex(navigation)
+        buildFirstPresentedIndex(navigation)
         buildPresentedIndex(navigation)
         buildCoveringScreenIndex(navigation)
     }
@@ -285,6 +292,34 @@ extension Resolver {
             .returnValue(integer(-1, at), position: at),
         ]
         navigation.functions.append(function)
+    }
+
+    private func buildFirstPresentedIndex(_ navigation: NavigationEnvironment) {
+        let at: Int32 = 0
+        let function = navigation.firstPresentedIndex
+        function.result = .int
+        let entries = Variable(name: "entries", isMutable: false, type: navigation.entriesType, owner: function)
+        function.parameters = [Parameter(label: nil, variable: entries, defaultValue: nil)]
+        let index = Variable(name: "index", isMutable: false, type: .int, owner: function)
+        let element = Expr(.subscriptGet(read(entries, at), read(index, at)), type: .enumeration(navigation.entry), position: at)
+        let count = Expr(.builtin(.arrayCount, [read(entries, at)]), type: .int, position: at)
+        function.body = [
+            .forRange(
+                index,
+                lower: integer(0, at),
+                upper: count,
+                inclusive: false,
+                body: [.ifElse([.pattern(.enumCase(presentedEntryCase, [.wildcard, .wildcard, .wildcard]), element)], then: [.returnValue(read(index, at), position: at)], otherwise: [])],
+                target: JumpTarget(),
+                position: at
+            ),
+            .returnValue(integer(-1, at), position: at),
+        ]
+        navigation.functions.append(function)
+    }
+
+    func whenDrawnNatively(_ native: [Stmt], otherwise contained: [Stmt], at: Int32) -> Stmt {
+        .ifElse([.boolean(read(navigationEnvironment.drawsNatively, at))], then: native, otherwise: contained)
     }
 
     private func buildCoveringScreenIndex(_ navigation: NavigationEnvironment) {
@@ -439,11 +474,9 @@ extension Resolver {
         let screens = Expr(.arrayLiteral([screenRows]), type: .array(.view), position: at)
         let writeBack = writingBack(navigation, drops: drops, at: at)
         let hasWriteBacks = Expr(.logicalNot(Expr(.builtin(.arrayIsEmpty, [Expr(.stateValue(read(drops, at)), type: dropsType, position: at)]), type: .bool, position: at)), type: .bool, position: at)
-        let node = Expr(
-            .view(api: navigationContainerAPI, arguments: [read(rootViews, at), screens, count(), back, writeBack, hasWriteBacks, read(navigation.writeBackSerial, at), read(takenCases, at)]),
-            type: .view,
-            position: at
-        )
+        let containerArguments: [Expr?] = [read(rootViews, at), screens, count(), back, writeBack, hasWriteBacks, read(navigation.writeBackSerial, at), read(takenCases, at)]
+        let node = Expr(.view(api: navigationContainerAPI, arguments: containerArguments), type: .view, position: at)
+        let nativeNode = Expr(.view(api: navigationContainerAPI, arguments: containerArguments + [literal(true, at)]), type: .view, position: at)
         let inScope: [Stmt] = [
             .declare(box, Expr(.stateSlot(index: 0, defaultValue: Expr(.arrayLiteral([]), type: navigation.entriesType, position: at)), type: box.type, position: at)),
             .declare(serialBox, Expr(.stateSlot(index: 1, defaultValue: Expr(.arrayLiteral([]), type: .array(.int), position: at)), type: serialBox.type, position: at)),
@@ -474,7 +507,11 @@ extension Resolver {
         ] + zip(navigation.navigationGlobalsSavedByEachStack, savedGlobals).map { global, local -> Stmt in
             .assign(target: read(global, at), value: read(local, at), position: at)
         } + [
-            .assign(target: read(built, at), value: node, position: at),
+            whenDrawnNatively(
+                [.assign(target: read(built, at), value: nativeNode, position: at)],
+                otherwise: [.assign(target: read(built, at), value: node, position: at)],
+                at: at
+            ),
         ]
         nextViewSite += 1
         return Expr(.viewScope(site: nextViewSite, Expr(.viewStatements(inScope, result: built), type: .view, position: at)), type: .view, position: at)
@@ -609,6 +646,8 @@ extension Resolver {
             try rejectSidebarLinkInsideARow(call, at: at)
         }
         var selectedRow: Variable?
+        var nativeLinkArguments: [Expr?]?
+        var nativeLinkSetup: [Stmt] = []
         switch parts.target {
         case .destination(let destination):
             if innermostStackHasPath {
@@ -641,6 +680,14 @@ extension Resolver {
                     return try self.withinLazyContent(destination)
                 }
                 inScope.append(.ifElse([.boolean(isActive)], then: screen, otherwise: []))
+                let pushedSerial = navigationLocal(.int, isMutable: true)
+                nativeLinkSetup = [
+                    .declare(pushedSerial, integer(-1, at)),
+                    .ifElse([.boolean(isActive)], then: [
+                        .assign(target: read(pushedSerial, at), value: Expr(.subscriptGet(contextField(.serials), read(index, at)), type: .int, position: at), position: at),
+                    ], otherwise: []),
+                ]
+                nativeLinkArguments = [read(pushedSerial, at), closingLink(navigation, context: context, id: id, at: at), read(id, at)]
             }
             entry = Expr(.enumCase(navigation.entry, linkEntryCase, [read(id, at)]), type: .enumeration(navigation.entry), position: at)
             entryCase = linkEntryCase
@@ -656,15 +703,42 @@ extension Resolver {
         let push = navigationClosure(named: "navigationLink", parameters: [], capturing: [context, entryValue], at: at) { _ in
             [.expression(Expr(.closureCall(contextField(.push), [self.read(entryValue, at), self.integer(entryCase, at)]), type: .void, position: at))]
         }
+        let linkArguments: [Expr?] = [read(labelViews, at), push, contextField(.isActive), read(listFlag, at), integer(entryCase, at)]
         let node = selectedRow.map { selected in
             Expr(.view(api: tagAPI, arguments: [read(labelViews, at), literal(true, at), read(selected, at), push, literal(true, at)]), type: .view, position: at)
-        } ?? Expr(.view(api: navigationLinkAPI, arguments: [read(labelViews, at), push, contextField(.isActive), read(listFlag, at), integer(entryCase, at)]), type: .view, position: at)
-        inScope.append(.assign(target: read(built, at), value: node, position: at))
+        } ?? Expr(.view(api: navigationLinkAPI, arguments: linkArguments), type: .view, position: at)
+        if selectedRow == nil, let nativeLinkArguments {
+            let nativeNode = Expr(.view(api: navigationLinkAPI, arguments: linkArguments + nativeLinkArguments), type: .view, position: at)
+            inScope.append(whenDrawnNatively(
+                nativeLinkSetup + [.assign(target: read(built, at), value: nativeNode, position: at)],
+                otherwise: [.assign(target: read(built, at), value: node, position: at)],
+                at: at
+            ))
+        } else {
+            inScope.append(.assign(target: read(built, at), value: node, position: at))
+        }
         nextViewSite += 1
         let scoped = Expr(.viewScope(site: nextViewSite, Expr(.viewStatements(inScope, result: built), type: .view, position: at)), type: .view, position: at)
         let result = navigationLocal(.view, isMutable: true)
         outer.append(.assign(target: read(result, at), value: scoped, position: at))
         return Expr(.viewStatements(outer, result: result), type: .view, position: at)
+    }
+
+    private func closingLink(_ navigation: NavigationEnvironment, context: Variable, id: Variable, at: Int32) -> Expr {
+        let contextField = { (field: NavigationContextField) in
+            Expr(.field(self.read(context, at), field.rawValue), type: navigation.type(of: field), position: at)
+        }
+        return navigationClosure(named: "closeLink", parameters: [], capturing: [context, id], at: at) { _ in
+            let index = self.navigationLocal(.int)
+            let live = Expr(.closureCall(contextField(.liveEntries), []), type: navigation.entriesType, position: at)
+            let isPushed = Expr(.comparison(.greaterOrEqual, self.read(index, at), self.integer(0, at)), type: .bool, position: at)
+            return [
+                .declare(index, Expr(.call(navigation.linkIndex, [live, self.read(id, at)]), type: .int, position: at)),
+                .ifElse([.boolean(isPushed)], then: [
+                    .expression(Expr(.closureCall(contextField(.truncate), [self.read(index, at)]), type: .void, position: at)),
+                ], otherwise: []),
+            ]
+        }
     }
 
     private func linkLabel(_ parts: NavigationLinkParts) throws -> Expr {
@@ -679,6 +753,7 @@ extension Resolver {
         context: Variable,
         index: Variable,
         serial givenSerial: Variable? = nil,
+        presentedWith itemCounter: Variable? = nil,
         at: Int32,
         content: () throws -> Expr
     ) throws -> [Stmt] {
@@ -687,8 +762,15 @@ extension Resolver {
         let contextField = { (field: NavigationContextField) in
             Expr(.field(self.read(context, at), field.rawValue), type: navigation.type(of: field), position: at)
         }
-        let dismiss = navigationClosure(named: "dismiss", parameters: [], capturing: [context, index], at: at) { _ in
-            [.expression(Expr(.closureCall(contextField(.truncate), [self.read(index, at)]), type: .void, position: at))]
+        let dismissCaptures = [context, index] + (givenSerial.map { [$0] } ?? [])
+        let dismiss = navigationClosure(named: "dismiss", parameters: [], capturing: dismissCaptures, at: at) { _ in
+            let truncate: Stmt = .expression(Expr(.closureCall(contextField(.truncate), [self.read(index, at)]), type: .void, position: at))
+            let serial = givenSerial.map { self.read($0, at) } ?? Expr(.subscriptGet(contextField(.serials), self.read(index, at)), type: .int, position: at)
+            return [self.whenDrawnNatively(
+                self.dismissingNestedScreen(navigation, context: context, index: index, serial: serial, otherwise: truncate, at: at),
+                otherwise: [truncate],
+                at: at
+            )]
         }
         let depth = Expr(.arithmetic(.add, read(index, at), integer(1, at)), type: .int, position: at)
         let live = { (field: NavigationContextField) in
@@ -709,6 +791,11 @@ extension Resolver {
             givenSerial.map { self.read($0, at) } ?? Expr(.subscriptGet(contextField(.serials), self.read(index, at)), type: .int, position: at)
         }
         let screen = Expr(.view(api: navigationScreenAPI, arguments: [read(index, at), read(views, at), serial()]), type: .view, position: at)
+        let nativeScreen = Expr(
+            .view(api: navigationScreenAPI, arguments: [read(index, at), read(views, at), serial(), literal(givenSerial != nil, at), itemCounter.map { read($0, at) } ?? integer(0, at)]),
+            type: .view,
+            position: at
+        )
         let flag = listFlag
         let savedFlag = navigationLocal(.bool)
         return [
@@ -722,8 +809,24 @@ extension Resolver {
             .declare(views, try content()),
             .assign(target: read(flag, at), value: read(savedFlag, at), position: at),
             .assign(target: read(navigation.current, at), value: read(saved, at), position: at),
-            .expression(Expr(.builtin(.arrayAppend, [read(navigation.screens, at), screen]), type: .void, position: at)),
+            whenDrawnNatively(
+                [.expression(Expr(.builtin(.arrayAppend, [read(navigation.screens, at), nativeScreen]), type: .void, position: at))],
+                otherwise: [.expression(Expr(.builtin(.arrayAppend, [read(navigation.screens, at), screen]), type: .void, position: at))],
+                at: at
+            ),
             .expression(Expr(.builtin(.arrayAppend, [read(navigation.screenSerials, at), serial()]), type: .void, position: at)),
+        ]
+    }
+
+    private func dismissingNestedScreen(_ navigation: NavigationEnvironment, context: Variable, index: Variable, serial: Expr, otherwise truncate: Stmt, at: Int32) -> [Stmt] {
+        let live = Expr(.closureCall(Expr(.field(read(context, at), NavigationContextField.liveEntries.rawValue), type: navigation.type(of: .liveEntries), position: at), []), type: navigation.entriesType, position: at)
+        let first = navigationLocal(.int)
+        let isPresentedBelow = Expr(.comparison(.greaterOrEqual, read(first, at), integer(0, at)), type: .bool, position: at)
+        let isAtOrBelowTheScreen = Expr(.comparison(.lessOrEqual, read(first, at), read(index, at)), type: .bool, position: at)
+        let request = Expr(.builtin(.library(.nativeNavigation), [serial]), type: .bool, position: at)
+        return [
+            .declare(first, Expr(.call(navigation.firstPresentedIndex, [live]), type: .int, position: at)),
+            .ifElse([.boolean(isPresentedBelow), .boolean(isAtOrBelowTheScreen)], then: [.expression(request)], otherwise: [truncate]),
         ]
     }
 

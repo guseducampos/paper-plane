@@ -1,3 +1,4 @@
+import EngineBytecode
 import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
@@ -57,7 +58,10 @@ extension Resolver {
         let placeholder = entryOf(selectionRead(navigation.noClose, at), selectionRead(navigation.notShown, at))
         let index = selectionLocal(.int)
         let serial = selectionLocal(.int)
-        let screen = try stateDrivenScreen(request, navigation: navigation, context: context, index: index, serial: serial, current: current, at: at)
+        let shownSerial = selectionLocal(.int, isMutable: true)
+        let siteClose = selectionLocal(.function(parameters: [], result: .void), isMutable: true)
+        let itemCounter = selectionLocal(.int, isMutable: true)
+        let screen = try stateDrivenScreen(request, navigation: navigation, context: context, index: index, serial: serial, itemCounter: itemCounter, current: current, at: at)
         let present = Expr(
             .closureCall(field(.present), [selectionRead(entry, at), selectionRead(id, at), field(.depth), selectionRead(isWanted, at)]),
             type: .int,
@@ -68,20 +72,38 @@ extension Resolver {
         let active: [Stmt] = [
             .declare(isWanted, wanted()),
             .declare(entry, placeholder),
+            .declare(shownSerial, selectionInteger(-1, at)),
+            .declare(siteClose, selectionRead(navigation.noClose, at)),
+            .declare(itemCounter, selectionInteger(0, at)),
             .ifElse([.boolean(selectionRead(isWanted, at))], then: [
-                .assign(target: selectionRead(entry, at), value: entryOf(closer, stillShown), position: at),
+                .assign(target: selectionRead(siteClose, at), value: closer, position: at),
+                .assign(target: selectionRead(entry, at), value: entryOf(selectionRead(siteClose, at), stillShown), position: at),
             ], otherwise: []),
+            whenDrawnNatively(request.isItem ? countingItemChanges(current(), into: itemCounter, at: at) : [], otherwise: [], at: at),
             .declare(index, present),
             .ifElse([.boolean(isShown)], then: [
                 .declare(serial, Expr(.subscriptGet(liveSerials, selectionRead(index, at)), type: .int, position: at)),
+                .assign(target: selectionRead(shownSerial, at), value: selectionRead(serial, at), position: at),
                 screen,
             ], otherwise: []),
         ]
         let built = selectionLocal(.view, isMutable: true)
+        let site = Expr(
+            .view(api: navigationDestinationSiteViewAPI, arguments: [
+                selectionRead(receiverLocal, at), selectionRead(shownSerial, at), selectionRead(id, at), selectionRead(siteClose, at),
+                selectionFlag(request.isItem, at), selectionRead(itemCounter, at),
+            ]),
+            type: .view,
+            position: at
+        )
         let inScope: [Stmt] = [
             .declare(id, nextLinkIdentity(navigation, at: at)),
         ] + active + [
-            .assign(target: selectionRead(built, at), value: selectionRead(receiverLocal, at), position: at),
+            whenDrawnNatively(
+                [.assign(target: selectionRead(built, at), value: site, position: at)],
+                otherwise: [.assign(target: selectionRead(built, at), value: selectionRead(receiverLocal, at), position: at)],
+                at: at
+            ),
         ]
         nextViewSite += 1
         let scoped = Expr(.viewScope(site: nextViewSite, Expr(.viewStatements(inScope, result: built), type: .view, position: at)), type: .view, position: at)
@@ -220,6 +242,7 @@ extension Resolver {
         context: Variable,
         index: Variable,
         serial: Variable,
+        itemCounter: Variable,
         current: () -> Expr,
         at: Int32
     ) throws -> Stmt {
@@ -233,7 +256,7 @@ extension Resolver {
                     scope.variables[name] = unwrapped
                 }
             }
-            let screen = try pushedScreen(navigation, context: context, index: index, serial: serial, at: at) {
+            let screen = try pushedScreen(navigation, context: context, index: index, serial: serial, presentedWith: itemCounter, at: at) {
                 self.lexicalNavigationStacks += 1
                 defer { self.lexicalNavigationStacks -= 1 }
                 return try self.singleScreenContent(request.closure.statements, owner: "navigationDestination", at: self.position(of: request.closure))
@@ -243,6 +266,20 @@ extension Resolver {
             guard let item else { return .expression(keyed) }
             return .ifElse([.optionalBinding(item, current())], then: [.expression(keyed)], otherwise: [])
         }
+    }
+
+    private func countingItemChanges(_ current: Expr, into counter: Variable, at: Int32) -> [Stmt] {
+        let lastItem = { Expr(.stateValue(Expr(.stateSlot(index: 1, defaultValue: current), type: .stateBox(current.type), position: at)), type: current.type, position: at) }
+        let changes = { Expr(.stateValue(Expr(.stateSlot(index: 2, defaultValue: self.selectionInteger(0, at)), type: .stateBox(.int), position: at)), type: .int, position: at) }
+        let unchanged = Expr(.comparison(.equal, lastItem(), current), type: .bool, position: at)
+        deferredChecks.append(.equality(unchanged, operatorName: "==", position: at))
+        return [
+            .ifElse([.boolean(Expr(.logicalNot(unchanged), type: .bool, position: at))], then: [
+                .compoundAssign(.add, target: changes(), value: selectionInteger(1, at), position: at),
+            ], otherwise: []),
+            .assign(target: lastItem(), value: current, position: at),
+            .assign(target: selectionRead(counter, at), value: changes(), position: at),
+        ]
     }
 
     func truncatingStack(entries: @escaping () -> Expr, serials: @escaping () -> Expr, to length: Expr, closingPresented: Bool, at: Int32) -> [Stmt] {
@@ -370,12 +407,16 @@ extension Resolver {
             .whileLoop([.boolean(isLonger)], body: [
                 .declare(removed, Expr(.builtin(.arrayRemoveLast, [entries()]), type: .enumeration(navigation.entry), position: at)),
                 .expression(Expr(.builtin(.arrayRemoveLast, [serials()]), type: .int, position: at)),
-                .ifElse([.pattern(.enumCase(presentedEntryCase, [.wildcard, .binding(close), .wildcard]), selectionRead(removed, at))], then: [
-                    .expression(Expr(.builtin(.arrayAppend, [Expr(.stateValue(selectionRead(drops, at)), type: .array(close.type), position: at), selectionRead(close, at)]), type: .void, position: at)),
-                ], otherwise: []),
+                whenDrawnNatively([], otherwise: [
+                    .ifElse([.pattern(.enumCase(presentedEntryCase, [.wildcard, .binding(close), .wildcard]), selectionRead(removed, at))], then: [
+                        .expression(Expr(.builtin(.arrayAppend, [Expr(.stateValue(selectionRead(drops, at)), type: .array(close.type), position: at), selectionRead(close, at)]), type: .void, position: at)),
+                    ], otherwise: []),
+                ], at: at),
             ], target: JumpTarget()),
-            .assign(target: selectionRead(navigation.droppedLastRender, at), value: selectionFlag(true, at), position: at),
-            .compoundAssign(.add, target: selectionRead(navigation.writeBackSerial, at), value: selectionInteger(1, at), position: at),
+            whenDrawnNatively([], otherwise: [
+                .assign(target: selectionRead(navigation.droppedLastRender, at), value: selectionFlag(true, at), position: at),
+                .compoundAssign(.add, target: selectionRead(navigation.writeBackSerial, at), value: selectionInteger(1, at), position: at),
+            ], at: at),
         ]
     }
 

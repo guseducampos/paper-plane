@@ -1,5 +1,6 @@
 import Engine
 import EngineSwiftUI
+import EngineVM
 import SwiftUI
 import ViewSnapshot
 
@@ -17,10 +18,10 @@ public final class LiveProgram {
     public init?(
         _ compiled: CompiledProgram, animates: Bool = false, showsNavigationBars: Bool = true, hostFrame: CGSize? = nil, hostAlignment: Alignment = .center,
         network: NetworkAccess = .none, capabilities: CapabilityAccess = .none, bridgeShape: BridgeShape = .processDefault,
-        typedChainLedger: TypedChainLedger? = nil, lazyRowLimits: LazyRowTurnLimits = .standard
+        typedChainLedger: TypedChainLedger? = nil, lazyRowLimits: LazyRowTurnLimits = .standard, chrome: ProgramChrome = .platformDefault
     ) {
         let buildStart = ContinuousClock.now
-        let session = ProgramSession(compiled, network: network, capabilities: capabilities, lazyRows: .onDemand)
+        let session = ProgramSession(compiled, network: network, capabilities: capabilities, lazyRows: .onDemand, chrome: chrome)
         session.lazyRowTurnLimits = lazyRowLimits
         guard case .rendered(let first) = session.outcome else {
             _ = session.close()

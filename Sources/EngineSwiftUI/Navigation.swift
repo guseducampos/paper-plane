@@ -64,6 +64,8 @@ struct NavigationBarContent: Equatable {
 struct NavigationLevel {
     let serial: Int
     let views: [ViewNode]
+    var isPresented = false
+    var itemChanges = 0
 }
 
 extension ViewNode {
@@ -76,7 +78,12 @@ extension ViewNode {
         let screens = navigationScreens
         let pushed = (0..<max(depth, 0)).map { index in
             let screen = screens.first { $0.int(0) == index }
-            return NavigationLevel(serial: screen?.int(2) ?? -1 - index, views: screen?.views(1) ?? [])
+            return NavigationLevel(
+                serial: screen?.int(2) ?? -1 - index,
+                views: screen?.views(1) ?? [],
+                isPresented: screen?.bool(3) == true,
+                itemChanges: screen?.int(4) ?? 0
+            )
         }
         return [NavigationLevel(serial: 0, views: views(0))] + pushed
     }
@@ -104,7 +111,7 @@ extension ViewNode {
         switch api {
         case navigationContainerAPI: navigationLevels.map { .views($0.views) }
         case navigationScreenAPI: []
-        case toolbarAPI, searchableAPI, tagAPI, implicitTagAPI, presentationAPI: [arguments.first ?? nil]
+        case toolbarAPI, searchableAPI, tagAPI, implicitTagAPI, presentationAPI, navigationDestinationSiteAPI: [arguments.first ?? nil]
         case presentationLayerAPI: layerArgumentsShownToTheUser
         case selectionListAPI, listEditingViewAPI, computedBindingAPI, taskModifierAPI, refreshableAPI, keyboardTypeAPI, textContentTypeAPI, timerReceiverViewAPI: [arguments.first ?? nil]
         case tabViewAPI: [.views(shownTabContent)]
@@ -132,6 +139,19 @@ struct NavigationContainer: View {
             }
         }
         .writingBackDroppedScreens(node, tokens)
+        .stoppingWhenDrawnNatively(node, tokens)
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func stoppingWhenDrawnNatively(_ node: ViewNode, _ tokens: RenderContext) -> some View {
+        if node.bool(navigationNativeArgument) == true {
+            let stop = tokens.stopForLayout
+            onAppear { stop?(.navigationChromeMismatch) }
+        } else {
+            self
+        }
     }
 }
 

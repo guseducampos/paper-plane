@@ -319,6 +319,7 @@ enum RunEnd {
 
 public final class ProgramSession {
     let machine: Machine
+    public let chrome: ProgramChrome
     private let map: SourceMap
     private let eventSteps: Int
     private let stepQuantum: Int
@@ -375,13 +376,16 @@ public final class ProgramSession {
         network: NetworkAccess = .none,
         settings: (any ProgramSettingsStore)? = nil,
         capabilities: CapabilityAccess = .none,
-        lazyRows: LazyRowMode = .eager
+        lazyRows: LazyRowMode = .eager,
+        chrome: ProgramChrome = .platformDefault
     ) {
+        self.chrome = chrome
         networkAccess = network
         capabilityAccess = capabilities
         settingsStore = settings
         machine = Machine(program: compiled.program, limits: limits)
         machine.buildsLazyRowsOnDemand = lazyRows == .onDemand
+        machine.drawsNavigationNatively = chrome == .native
         map = compiled.map
         self.eventSteps = eventSteps
         self.stepQuantum = stepQuantum
@@ -1441,11 +1445,17 @@ private final class SessionRelay: @unchecked Sendable {
 }
 
 extension ProgramSession {
+    public func takeNativeDismissRequests() -> [Int] {
+        machine.takeNativeDismissRequests()
+    }
+
     @MainActor public var updates: ProgramUpdates {
         ProgramUpdates(
             run: { events in await self.run(events) },
             renderInPlace: { self.renderUpdateInPlace() },
-            render: { await self.renderUpdate() }
+            render: { await self.renderUpdate() },
+            chrome: chrome,
+            takeNativeDismissRequests: { self.takeNativeDismissRequests() }
         )
     }
 }

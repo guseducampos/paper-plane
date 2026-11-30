@@ -47,6 +47,8 @@ struct RenderContext: Equatable {
     var typedChainLedger: TypedChainLedger?
     var commitKey: CommitKey?
     var usesNativeChrome = false
+    var nativeNavigation: NativeNavigationRegistry?
+    var insideNestedNativeScreen = false
     var ownsNavigationStack = false
     var ownsPresentation = false
     var presentationGate: PresentationGate?
@@ -199,6 +201,7 @@ struct RenderContext: Equatable {
         lhs.owner === rhs.owner && lhs.epoch == rhs.epoch && lhs.design == rhs.design && lhs.showsNavigationBars == rhs.showsNavigationBars
             && lhs.erasesEachNode == rhs.erasesEachNode && lhs.typesChildren == rhs.typesChildren && lhs.commitKey == rhs.commitKey
             && lhs.usesNativeChrome == rhs.usesNativeChrome && lhs.ownsNavigationStack == rhs.ownsNavigationStack
+            && lhs.insideNestedNativeScreen == rhs.insideNestedNativeScreen
             && lhs.ownsPresentation == rhs.ownsPresentation && lhs.loadedImageID == rhs.loadedImageID
     }
 
@@ -272,6 +275,7 @@ public struct InterpretedView: View {
         bridgeShape: BridgeShape = .processDefault,
         typedChainLedger: TypedChainLedger? = nil,
         chrome: ProgramChrome = .contained,
+        nativeNavigation: NativeNavigationRegistry? = nil,
         presentationGate: PresentationGate? = nil,
         openURL: OpenURLAction? = nil,
         loadImage: (@MainActor (String) async -> LoadedImage?)? = nil,
@@ -310,6 +314,7 @@ public struct InterpretedView: View {
         context.typesChildren = bridgeShape == .typedChildren
         context.typedChainLedger = typedChainLedger
         context.usesNativeChrome = chrome.drawsNatively
+        context.nativeNavigation = nativeNavigation
         context.presentationGate = presentationGate
         context.sandboxOpenURL = openURL
         context.loadImage = loadImage
@@ -353,6 +358,10 @@ public final class ProgramModel: ObservableObject {
     @Published public private(set) var failure: ProgramFailure?
     public private(set) var openURLRequests: [URL] = []
     public private(set) var isIdle = true
+    public let chrome: ProgramChrome
+    let nativeNavigation = NativeNavigationRegistry()
+    private let takeNativeDismissRequests: @MainActor () -> [Int]
+    private var dismissalsAfterThisUpdate: [DismissAction] = []
     private let updateMode: UpdateMode
     public let serial: Int
     private var displays: [WeakDisplay] = []
@@ -433,11 +442,13 @@ public final class ProgramModel: ObservableObject {
         failure: @escaping @MainActor () -> ProgramFailure? = { nil },
         loadImage: @escaping @MainActor (String) async -> LoadedImage? = { _ in nil },
         drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil,
-        lazyRows: LazyRowHandlers? = nil
+        lazyRows: LazyRowHandlers? = nil,
+        chrome: ProgramChrome = .contained,
+        nativeDismissRequests: @escaping @MainActor () -> [Int] = { [] }
     ) {
         self.init(
             node: node, mode: .eachBatch(handle: handle, publication: publication), liveTasks: liveTasks, failure: failure,
-            loadImage: loadImage, drawShape: drawShape, lazyRows: lazyRows
+            loadImage: loadImage, drawShape: drawShape, lazyRows: lazyRows, chrome: chrome, nativeDismissRequests: nativeDismissRequests
         )
     }
 
@@ -452,7 +463,7 @@ public final class ProgramModel: ObservableObject {
     ) {
         self.init(
             node: node, mode: .oncePerPass(updates), liveTasks: liveTasks, failure: failure,
-            loadImage: loadImage, drawShape: drawShape, lazyRows: lazyRows
+            loadImage: loadImage, drawShape: drawShape, lazyRows: lazyRows, chrome: updates.chrome, nativeDismissRequests: updates.takeNativeDismissRequests
         )
     }
 
@@ -463,8 +474,12 @@ public final class ProgramModel: ObservableObject {
         failure: @escaping @MainActor () -> ProgramFailure?,
         loadImage: @escaping @MainActor (String) async -> LoadedImage?,
         drawShape: (@MainActor (Int, Int, CGRect) -> [Double])?,
-        lazyRows: LazyRowHandlers?
+        lazyRows: LazyRowHandlers?,
+        chrome: ProgramChrome,
+        nativeDismissRequests: @escaping @MainActor () -> [Int]
     ) {
+        self.chrome = chrome
+        takeNativeDismissRequests = nativeDismissRequests
         self.lazyRows = lazyRows
         let deliveries = LazyRowDeliveries(owner: lazyRows?.owner)
         lazyDeliveries = deliveries
@@ -745,6 +760,7 @@ public final class ProgramModel: ObservableObject {
     }
 
     private func showDisplayedNode() {
+        nativeNavigation.refresh(from: displayedNode, announcing: true)
         let tree = DisplayedTree(owner: serial, node: displayedNode)
         for entry in displays {
             entry.display?.show?(tree)
@@ -855,6 +871,8 @@ public final class ProgramModel: ObservableObject {
             } else {
                 finishAllTasks()
             }
+            collectNativeDismissals()
+            dismissNativeScreens()
             settleWrites(through: lastSequenceInBatch, before: previous, announcing: true)
             if lazyRows?.takeDeferredDuringABatch() == true {
                 lazyRetry.bumpNextTurn()
@@ -883,7 +901,12 @@ public final class ProgramModel: ObservableObject {
                 releaseUnattendedAfterThisUpdate()
             }
             await runBatch(updates)
+            collectNativeDismissals()
+            if pendingUpdate == nil {
+                dismissNativeScreens()
+            }
         }
+        dismissNativeScreens()
         refreshFailure()
         if pendingUpdate != nil {
             requestPassesAgainIfRefused()
@@ -936,6 +959,21 @@ public final class ProgramModel: ObservableObject {
         }
         retryRowsDeferredWhileHandling()
         refreshFailure()
+    }
+
+    private func collectNativeDismissals() {
+        let requested = takeNativeDismissRequests()
+        guard !requested.isEmpty else { return }
+        dismissalsAfterThisUpdate += requested.compactMap { nativeNavigation.dismissal(for: $0) }
+    }
+
+    private func dismissNativeScreens() {
+        guard !dismissalsAfterThisUpdate.isEmpty else { return }
+        let dismissals = dismissalsAfterThisUpdate
+        dismissalsAfterThisUpdate = []
+        for dismiss in dismissals {
+            dismiss()
+        }
     }
 
     private func retryRowsDeferredWhileHandling() {
@@ -1101,6 +1139,7 @@ public final class ProgramModel: ObservableObject {
             return shown
         }
         let shown = lazyDeliveries.display(served.trees[index], inAPass: true)
+        nativeNavigation.refresh(from: shown, announcing: false)
         served.shown[index] = shown
         served.latest = index
         isDisplayBehindTheTree = index < served.trees.count - 1
@@ -1122,6 +1161,7 @@ public final class ProgramModel: ObservableObject {
             closePendingUpdate()
             updatesRenderedOutsideAPass += 1
             publishRendered(rendered, of: update)
+            dismissNativeScreens()
         case .nothingPending:
             closePendingUpdate()
             settleWrites(through: update.lastSequence, before: update.previous, announcing: true)
@@ -1226,7 +1266,6 @@ public struct ProgramView: View {
     private let bridgeShape: BridgeShape
     private let typedChainLedger: TypedChainLedger?
     private let failureNotice: FailureNotice
-    private let chrome: ProgramChrome
 
     public init(
         model: ProgramModel,
@@ -1236,10 +1275,8 @@ public struct ProgramView: View {
         bridgeShape: BridgeShape = .processDefault,
         typedChainLedger: TypedChainLedger? = nil,
         failureNotice: FailureNotice = .standard,
-        chrome: ProgramChrome = ProgramChrome.platformDefault,
         openURL: (@MainActor (URL) -> Void)? = nil
     ) {
-        self.chrome = chrome
         model.hostOpenURL = openURL
         self.model = model
         _displayed = State(initialValue: DisplayedTree(owner: model.serial, node: model.displayedNode))
@@ -1288,7 +1325,8 @@ public struct ProgramView: View {
                 showsNavigationBars: showsNavigationBars,
                 bridgeShape: bridgeShape,
                 typedChainLedger: typedChainLedger,
-                chrome: chrome,
+                chrome: model.chrome,
+                nativeNavigation: model.nativeNavigation,
                 presentationGate: model.presentationGate,
                 openURL: model.sandboxOpenURL,
                 loadImage: model.loadImage,
@@ -1516,7 +1554,7 @@ struct SpecialView: View {
             EditableRows(node: node, tokens: tokens)
         } else if node.api == taskModifierAPI {
             TaskModifier(node: node, tokens: tokens)
-        } else if node.api == timerReceiverViewAPI {
+        } else if node.api == timerReceiverViewAPI || node.api == navigationDestinationSiteAPI {
             renderView(node.view(0), tokens)
         } else if node.api == refreshableAPI {
             RefreshableModifier(node: node, tokens: tokens)

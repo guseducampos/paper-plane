@@ -1506,6 +1506,119 @@
     ]
   },
   {
+    "file": "Conformance/iOS/Interactive/navigation-destination-dismiss-then-read-on-the-root.swift",
+    "steps": [
+      {
+        "element": "Show"
+      },
+      {
+        "element": "Dismiss and read"
+      },
+      {
+        "element": "Show"
+      },
+      {
+        "element": "Dismiss and read"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-destination-dismiss-then-read-on-a-pushed-value.swift",
+    "steps": [
+      {
+        "element": "Seven"
+      },
+      {
+        "element": "Show leaf"
+      },
+      {
+        "element": "Dismiss leaf and read"
+      },
+      {
+        "element": "Show leaf"
+      },
+      0,
+      0
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-destination-nested-in-a-presented-screen.swift",
+    "steps": [
+      {
+        "element": "Show outer"
+      },
+      {
+        "element": "Show inner"
+      },
+      0,
+      {
+        "element": "Show inner"
+      },
+      {
+        "element": "Dismiss inner"
+      },
+      0
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-destination-item-replaced-by-a-different-and-an-equal-value.swift",
+    "steps": [
+      {
+        "element": "Open"
+      },
+      {
+        "element": "Tap"
+      },
+      {
+        "element": "Same"
+      },
+      {
+        "element": "Tap"
+      },
+      {
+        "element": "Other"
+      },
+      {
+        "element": "Tap"
+      },
+      0
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-destination-presented-link-presented-back-at-each-level.swift",
+    "steps": [
+      {
+        "element": "Show middle"
+      },
+      {
+        "element": "Deeper"
+      },
+      {
+        "element": "Show top"
+      },
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-destination-link-above-a-presented-screen-in-a-list.swift",
+    "steps": [
+      {
+        "element": "Show rows"
+      },
+      {
+        "element": "First row"
+      },
+      0,
+      {
+        "element": "Second row"
+      },
+      0,
+      0
+    ]
+  },
+  {
     "file": "Conformance/Rendered/LazyRows/identifiable-strings-in-a-grid-and-sections.swift",
     "steps": []
   },
