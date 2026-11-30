@@ -431,13 +431,15 @@ final class LazyRowStore: ObservableObject {
 struct LazyRowsView: View {
     let node: ViewNode
     let tokens: RenderContext
+    let editing: ListEditActions?
     @StateObject private var sizes = LazyRowSizes()
     @StateObject private var store = LazyRowStore()
     @Environment private var siteRevision: Int
 
-    init(node: ViewNode, tokens: RenderContext) {
+    init(node: ViewNode, tokens: RenderContext, editing: ListEditActions? = nil) {
         self.node = node
         self.tokens = tokens
+        self.editing = editing
         _siteRevision = Environment(\EnvironmentValues.[lazyRowSite: node.int(lazySiteArgument) ?? 0])
     }
 
@@ -451,7 +453,14 @@ struct LazyRowsView: View {
         let store = store
         let sizes = sizes
         let captureVersion = node.int(lazyCaptureVersionArgument) ?? 0
-        if node.int(lazyListRowArgument) == 1 {
+        if let editing {
+            ForEach(LazyRowReferences(node), id: \.elementID) { reference in
+                let _ = withExtendedLifetime(captureVersion) {}
+                LazyListRowSlot(site: site, reference: reference, store: store, tokensVersion: tokensVersion, sizes: sizes)
+            }
+            .onDelete(perform: editing.onDelete)
+            .onMove(perform: editing.onMove)
+        } else if node.int(lazyListRowArgument) == 1 {
             ForEach(LazyRowReferences(node), id: \.elementID) { reference in
                 let _ = withExtendedLifetime(captureVersion) {}
                 LazyListRowSlot(site: site, reference: reference, store: store, tokensVersion: tokensVersion, sizes: sizes)

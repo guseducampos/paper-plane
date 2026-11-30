@@ -43,6 +43,10 @@
     "steps": []
   },
   {
+    "file": "Conformance/Rendered/Lists/lazy-rows-with-delete-and-move.swift",
+    "steps": []
+  },
+  {
     "file": "Conformance/Rendered/Tabs/tab-view-of-two-tab-items.swift",
     "steps": []
   },
@@ -322,6 +326,17 @@
   },
   {
     "file": "Conformance/iOS/Interactive/edit-button-and-swipe-to-delete.swift",
+    "steps": [
+      {
+        "element": "Edit"
+      },
+      {
+        "element": "Done"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/edit-button-over-five-thousand-rows.swift",
     "steps": [
       {
         "element": "Edit"

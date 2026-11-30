@@ -4039,5 +4039,26 @@
         "scroll": 14400.0
       }
     ]
+  },
+  {
+    "file": "list-rows-with-delete-keep-state-after-a-removal.swift",
+    "steps": [
+      0,
+      {
+        "scroll": 300.0
+      },
+      {
+        "scroll": 0.0
+      },
+      1,
+      {
+        "scroll": 300.0
+      },
+      {
+        "scroll": 0.0
+      },
+      1,
+      1
+    ]
   }
 ]

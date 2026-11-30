@@ -9,6 +9,7 @@ private let lazyListRowObstacleNames: Set<String> = [
     "View.listSectionSeparator", "View.listSectionSeparatorTint", "DisclosureGroup.init",
 ]
 private let lazyListRowObstacleAPIs: Set<Int> = Set(swiftUIEntries.filter { lazyListRowObstacleNames.contains("\($0.owner).\($0.name)") }.map(\.id))
+private let lazyEditedRowObstacleAPIs: Set<Int> = Set(swiftUIEntries.filter { $0.owner == "View" && ["deleteDisabled", "moveDisabled"].contains($0.name) }.map(\.id))
 private let lazyListRowIOSObstacleAPIs: Set<Int> = Set(swiftUIEntries.filter { $0.owner == "View" && $0.name == "swipeActions" }.map(\.id))
 
 private let lazyRowSpecialAPIs: Set<Int> = [
@@ -47,7 +48,9 @@ extension Resolver {
         guard ignored == nil else { return nil }
         switch name {
         case "ForEach":
-            guard let container = lazyContainer(holding: Syntax(call)), container == .stack || !isInsideLinkSelectionList else { return nil }
+            let edited = editingChainTop(above: call)
+            guard let container = lazyContainer(holding: edited ?? Syntax(call)), container == .stack || !isInsideLinkSelectionList,
+                  edited == nil || container == .list else { return nil }
             return container
         case "List":
             guard nominalType(named: "List") == nil, !isInsideLinkSelectionList else { return nil }
@@ -55,6 +58,18 @@ extension Resolver {
         default:
             return nil
         }
+    }
+
+    private func editingChainTop(above call: FunctionCallExprSyntax) -> Syntax? {
+        var top: Syntax?
+        var current = Syntax(call)
+        while let member = current.parent?.as(MemberAccessExprSyntax.self), member.base?.id == current.id,
+              let modifier = member.parent?.as(FunctionCallExprSyntax.self), modifier.calledExpression.id == member.id,
+              isListEditingModifier(member.declName.baseName.text) {
+            top = Syntax(modifier)
+            current = Syntax(modifier)
+        }
+        return top
     }
 
     func noteLazyRowCandidate(_ expression: Expr, container: LazyRowContainer, eagerRows: [Expr]) {
@@ -215,6 +230,7 @@ extension Resolver {
         guard case .forEachViews(let element, let source, let id, let idKind, let body) = expression.kind else { return .eager }
         var reached: Set<ObjectIdentifier> = []
         guard body.count == 1, isSingleView(body[0], reached: &reached) else { return .eager }
+        let isEdited = editedRowExpressions.contains(ObjectIdentifier(expression))
         let watched = navigationStateLazyRowsCapture
         var navigationReads: [Variable] = []
         var walked: Set<ObjectIdentifier> = []
@@ -223,7 +239,7 @@ extension Resolver {
                 for global in watched where expression.reads(global) && !navigationReads.contains(where: { $0 === global }) {
                     navigationReads.append(global)
                 }
-                return candidate.isListRow && isListRowObstacle(expression)
+                return candidate.isListRow && isListRowObstacle(expression, isEdited: isEdited)
             }
         }
         if blocked { return .eager }
@@ -320,9 +336,10 @@ extension Resolver {
         return customOperator("==", on: type) == nil ? .synthesized : .custom
     }
 
-    private func isListRowObstacle(_ expression: Expr) -> Bool {
+    private func isListRowObstacle(_ expression: Expr, isEdited: Bool) -> Bool {
         guard case .view(let api, _) = expression.kind else { return false }
         if lazyListRowObstacleAPIs.contains(api) { return true }
+        if isEdited, lazyEditedRowObstacleAPIs.contains(api) { return true }
         if platform == .iOS, lazyListRowIOSObstacleAPIs.contains(api) { return true }
         return platform == .macOS && api == changeObserverAPI
     }

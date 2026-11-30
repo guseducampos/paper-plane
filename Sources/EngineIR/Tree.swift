@@ -296,6 +296,7 @@ public struct ResolvedProgram {
     public let formRowGroupAPIs: Set<Int>
     public let unavailableViewAPIs: Set<Int>
     public let errorRegisters: (flag: Variable, value: Variable)?
+    public var listEditOffsets: Variable?
 
     public init(
         main: FunctionDecl,

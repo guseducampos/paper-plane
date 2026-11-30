@@ -632,6 +632,14 @@ public final class ProgramSession {
                 if let trap = await runCode(slice) {
                     return stopRun(trap)
                 }
+            case .listEdit(let edit):
+                guard machine.hasAction(edit.commit), case .rendered(let tree) = outcome, let offsets = edit.offsets(in: tree),
+                      machine.beginAction(edit.commit, allowingSteps: eventSteps) else { continue }
+                machine.writeListEditOffsets(offsets)
+                changed = true
+                if let trap = await runCode(slice) {
+                    return stopRun(trap)
+                }
             case .actionGroup(let indexes):
                 guard indexes.allSatisfy(machine.hasAction) else { continue }
                 for index in indexes where machine.beginAction(index, allowingSteps: eventSteps) {

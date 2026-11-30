@@ -76,6 +76,7 @@ final class ModuleCompiler {
             lazyRowRestoredRefSlots: restored.flatMap { $0.slots.ref..<($0.slots.ref + $0.layout.ref) },
             lazyRowCaptureComparisons: rowCaptureComparisons,
             closureCaptureComparisons: closureCaptureComparisons(),
+            listEditOffsetsSlot: resolved.listEditOffsets.map { globalSlots(for: $0).ref },
             viewLayouts: viewLayouts,
             buttonAPIs: resolved.buttonAPIs,
             costlyViewAPIs: resolved.costlyViewAPIs,

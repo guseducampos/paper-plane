@@ -31,11 +31,14 @@ private func editableRows(in root: ViewNode) -> [ViewNode] {
     return found
 }
 
-private func markActions(_ marks: [ViewNode]) -> [Int] {
-    marks.flatMap { mark -> [Int] in
-        if case .action(let id)? = mark.arguments.first { return [id] }
-        return mark.views(0).flatMap { row in markActions(row.views(1)) }
+private func rowKeys(_ rows: ViewNode) -> [LazyRowKey] {
+    guard rows.api == lazyRowsViewAPI else {
+        return rows.views(0).map { row in row.string(0).map { .text($0) } ?? .number(row.int(0) ?? Int.min) }
     }
+    if let texts = rows.texts(4) { return texts.map { .text($0) } }
+    if let numbers = rows.integers(4) { return numbers.map { .number($0) } }
+    let lower = rows.int(0) ?? 0
+    return (0..<(rows.int(1) ?? 0)).map { .number(lower + $0) }
 }
 
 private func firstAction(in node: ViewNode) -> Int? {
@@ -51,23 +54,26 @@ private func firstAction(in node: ViewNode) -> Int? {
 }
 
 private struct EditingActions {
-    let marks: [Int]
+    let keys: [LazyRowKey]
     let delete: Int?
     let move: Int?
 
     init?(_ node: ViewNode) {
         guard node.api == editableRowsAPI else { return nil }
-        marks = markActions(node.views(1))
+        keys = rowKeys(node.view(0))
         delete = node.arguments[2] == nil ? nil : node.action(2)
         move = node.arguments[3] == nil ? nil : node.action(3)
     }
 
     func deleting(_ offsets: [Int]) -> [ProgramEvent] {
-        [.actionGroup(offsets.map { marks[$0] } + (delete.map { [$0] } ?? []))]
+        guard let delete else { return [] }
+        return [.listEdit(ListEdit(commit: delete, rows: offsets.map { keys[$0] }))]
     }
 
     func moving(_ offsets: [Int], to destination: Int) -> [ProgramEvent] {
-        [.actionGroup((offsets + [destination]).map { marks[$0] } + (move.map { [$0] } ?? []))]
+        guard let move else { return [] }
+        let target: ListEditDestination = destination == keys.count ? .end : .row(keys[destination])
+        return [.listEdit(ListEdit(commit: move, rows: offsets.map { keys[$0] }, destination: target))]
     }
 }
 
@@ -95,6 +101,32 @@ struct ContentView: View {
 }
 """
 
+private let lazyEditedList = """
+struct Item: Identifiable {
+    let id: Int
+}
+
+struct ContentView: View {
+    @State private var items = (0..<5000).map { Item(id: $0) }
+
+    var body: some View {
+        List {
+            ForEach(items) { item in
+                Text("Row \\(item.id)")
+            }
+            .onDelete { offsets in
+                items.remove(atOffsets: offsets)
+                print("delete \\(Array(offsets))", items.count, items[0].id, items[1].id)
+            }
+            .onMove { source, destination in
+                items.move(fromOffsets: source, toOffset: destination)
+                print("move \\(Array(source)) to \\(destination)", items.count, items[0].id, items[1].id)
+            }
+        }
+    }
+}
+"""
+
 extension OneAtATimeOnTheMainActor {
 @MainActor
 @Suite(.serialized)
@@ -103,11 +135,11 @@ struct ListEditingSessionTests {
         let session = try #require(editingSession(fruitList))
         var node = try #require(rendered(session.outcome))
         var actions = try #require(editableRows(in: node).first.flatMap(EditingActions.init))
-        #expect(actions.marks.count == 5)
+        #expect(actions.keys.count == 4)
         node = try #require(rendered(await session.handle(actions.deleting([0, 2]))))
         #expect(session.takeOutput() == "delete [0, 2]\n[\"Pear\", \"Fig\"]\n")
         actions = try #require(editableRows(in: node).first.flatMap(EditingActions.init))
-        #expect(actions.marks.count == 3)
+        #expect(actions.keys.count == 2)
         node = try #require(rendered(await session.handle(actions.deleting([1]))))
         #expect(session.takeOutput() == "delete [1]\n[\"Pear\"]\n")
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
@@ -151,7 +183,7 @@ struct ListEditingSessionTests {
         """))
         let node = try #require(rendered(session.outcome))
         let actions = try #require(editableRows(in: node).first.flatMap(EditingActions.init))
-        #expect(actions.marks.count == 4)
+        #expect(actions.keys.count == 3)
         #expect(actions.move == nil)
         _ = await session.handle(actions.deleting([2]))
         #expect(session.takeOutput() == "[2] 2 2 true\n")
@@ -201,6 +233,45 @@ struct ListEditingSessionTests {
         #expect(session.takeOutput() == "menu ADA\n")
         _ = await session.handle([.action(actions[0])])
         #expect(session.takeOutput() == "swipe Ada\n")
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aLazyListOfFiveThousandRowsDeletesAndMovesByTheOffsetsOfItsRowsNow() async throws {
+        guard case .compiled(let compiled) = compileProgram(source: "import SwiftUI\n\n" + lazyEditedList) else {
+            Issue.record("rejected")
+            return
+        }
+        let session = ProgramSession(compiled, lazyRows: .onDemand)
+        var node = try #require(rendered(session.outcome))
+        var actions = try #require(editableRows(in: node).first.flatMap(EditingActions.init))
+        #expect(editableRows(in: node).first?.view(0).api == lazyRowsViewAPI)
+        #expect(actions.keys.count == 5000)
+        node = try #require(rendered(await session.handle(actions.deleting([4000, 2]))))
+        #expect(session.takeOutput() == "delete [2, 4000] 4998 0 1\n")
+        actions = try #require(editableRows(in: node).first.flatMap(EditingActions.init))
+        #expect(actions.keys.count == 4998)
+        node = try #require(rendered(await session.handle(actions.moving([0], to: 4998))))
+        #expect(session.takeOutput() == "move [0] to 4998 4998 1 3\n")
+        actions = try #require(editableRows(in: node).first.flatMap(EditingActions.init))
+        _ = await session.handle(actions.moving([4997], to: 0))
+        #expect(session.takeOutput() == "move [4997] to 0 4998 0 1\n")
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func aStaleEditOfALazyListFollowsItsRowsByKey() async throws {
+        guard case .compiled(let compiled) = compileProgram(source: "import SwiftUI\n\n" + lazyEditedList) else {
+            Issue.record("rejected")
+            return
+        }
+        let session = ProgramSession(compiled, lazyRows: .onDemand)
+        let node = try #require(rendered(session.outcome))
+        let old = try #require(editableRows(in: node).first.flatMap(EditingActions.init))
+        _ = await session.handle(old.deleting([0]))
+        #expect(session.takeOutput() == "delete [0] 4999 1 2\n")
+        _ = await session.handle(old.deleting([0]))
+        #expect(session.takeOutput() == "")
+        _ = await session.handle(old.deleting([3]))
+        #expect(session.takeOutput() == "delete [2] 4998 1 2\n")
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 

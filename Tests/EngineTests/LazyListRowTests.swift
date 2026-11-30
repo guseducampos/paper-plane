@@ -137,6 +137,11 @@ struct LinkRow: View {
         ListRowCase(name: "NavigationLink(value:) rows", list: valueLinkList),
         ListRowCase(name: "NavigationLink(value:) rows on iOS", list: valueLinkList, platform: .iOS),
         ListRowCase(name: "NavigationLink(value:) rows of a child view over data", list: "NavigationStack { List(items) { item in LinkRow(item: item) }.navigationDestination(for: Item.self) { Text(\"Detail \\($0.id)\") } }"),
+        ListRowCase(name: "deleteDisabled in a list without onDelete", list: "List { ForEach(0..<40, id: \\.self) { number in Text(\"Row \\(number)\").deleteDisabled(true) } }"),
+        ListRowCase(name: "onDelete", list: "List { ForEach(items) { item in Text(\"Row \\(item.id)\") }.onDelete { offsets in items.remove(atOffsets: offsets) } }"),
+        ListRowCase(name: "onMove", list: "List { ForEach(items) { item in Text(\"Row \\(item.id)\") }.onMove { source, destination in items.move(fromOffsets: source, toOffset: destination) } }"),
+        ListRowCase(name: "onDelete and onMove in a Section", list: "List { Section(\"S\") { ForEach(0..<40, id: \\.self) { number in Text(\"Row \\(number)\") }.onDelete { _ in }.onMove { _, _ in } } }"),
+        ListRowCase(name: "onDelete on iOS", list: "List { ForEach(items) { item in Text(\"Row \\(item.id)\") }.onDelete { offsets in items.remove(atOffsets: offsets) } }", platform: .iOS),
         ListRowCase(name: "NavigationLink(value:) rows in a NavigationStack(path:)", list: "NavigationStack(path: $path) { List(0..<40, id: \\.self) { number in NavigationLink(\"Row \\(number)\", value: number) }.navigationDestination(for: Int.self) { Text(\"Detail \\($0)\") } }"),
     ]
 
@@ -171,7 +176,9 @@ struct LinkRow: View {
         ListRowCase(name: "onChange on macOS", list: "List { ForEach(0..<40, id: \\.self) { number in Text(\"Row \\(number)\").onChange(of: counter) { } } }"),
         ListRowCase(name: "swipe actions on iOS", list: "List { ForEach(0..<40, id: \\.self) { number in Text(\"Row \\(number)\").swipeActions { Button(\"Flag\") { } } } }", platform: .iOS),
         ListRowCase(name: "Form on macOS", list: "Form { Section { ForEach(0..<40, id: \\.self) { number in Text(\"Row \\(number)\") } } }"),
-        ListRowCase(name: "onDelete", list: "List { ForEach(items) { item in Text(\"Row \\(item.id)\") }.onDelete { offsets in items.remove(atOffsets: offsets) } }", rows: 80),
+        ListRowCase(name: "deleteDisabled in an edited list", list: "List { ForEach(items) { item in Text(\"Row \\(item.id)\").deleteDisabled(item.id == 0) }.onDelete { offsets in items.remove(atOffsets: offsets) } }"),
+        ListRowCase(name: "moveDisabled in an edited list", list: "List { ForEach(items) { item in Text(\"Row \\(item.id)\").moveDisabled(item.id == 0) }.onMove { source, destination in items.move(fromOffsets: source, toOffset: destination) } }"),
+        ListRowCase(name: "onDelete in a lazy stack", list: "ScrollView { LazyVStack { ForEach(items) { item in Text(\"Row \\(item.id)\") }.onDelete { offsets in items.remove(atOffsets: offsets) } } }"),
         ListRowCase(name: "a ForEach placed through a child view", list: "List { ChildRows() }"),
         ListRowCase(name: "List over bindings", list: "List($items) { $item in Text(\"Row \\(item.id)\") }"),
         ListRowCase(name: "a NavigationLink row with a destination", list: "NavigationStack { List { ForEach(0..<40, id: \\.self) { number in NavigationLink { Text(\"Detail \\(number)\") } label: { Text(\"Row \\(number)\") } } } }"),

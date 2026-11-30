@@ -237,6 +237,7 @@ public struct Program: Sendable {
     public var lazyRowRestoredRefSlots: [Int]
     public var lazyRowCaptureComparisons: [RowCaptureComparison]
     public var closureCaptureComparisons: [Int: RowCaptureComparison]
+    public var listEditOffsetsSlot: Int?
     public var viewLayouts: [ViewLayout]
     public var buttonAPIs: Set<Int>
     public var costlyViewAPIs: Set<Int>
@@ -263,6 +264,7 @@ public struct Program: Sendable {
         lazyRowRestoredRefSlots: [Int] = [],
         lazyRowCaptureComparisons: [RowCaptureComparison] = [],
         closureCaptureComparisons: [Int: RowCaptureComparison] = [:],
+        listEditOffsetsSlot: Int? = nil,
         viewLayouts: [ViewLayout] = [],
         buttonAPIs: Set<Int> = [],
         costlyViewAPIs: Set<Int> = [],
@@ -288,6 +290,7 @@ public struct Program: Sendable {
         self.lazyRowRestoredRefSlots = lazyRowRestoredRefSlots
         self.lazyRowCaptureComparisons = lazyRowCaptureComparisons
         self.closureCaptureComparisons = closureCaptureComparisons
+        self.listEditOffsetsSlot = listEditOffsetsSlot
         self.viewLayouts = viewLayouts
         self.buttonAPIs = buttonAPIs
         self.costlyViewAPIs = costlyContainerAPIs.union(costlyViewAPIs)

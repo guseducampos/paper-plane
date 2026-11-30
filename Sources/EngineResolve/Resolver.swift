@@ -309,6 +309,7 @@ final class Resolver {
     var preresolvedArguments: [SyntaxIdentifier: Expr] = [:]
     var escapingRowPositions: [Int32] = []
     var lazyRowCandidates: [LazyRowCandidate] = []
+    var editedRowExpressions: Set<ObjectIdentifier> = []
     var forEachRowSites: [LazyRowCandidate] = []
     var deferredStatementBodies: [[Stmt]] = []
     var escapingClosures: [FunctionDecl] = []
@@ -454,7 +455,9 @@ final class Resolver {
         finishPropertyObservers()
         rejectRowsReadingAVarChangedLater()
         let lazyRowInvoker = makeLazyRows()
-        return ResolvedProgram(main: main, functions: allFunctions + (geometryTypes?.functions ?? []), typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, taskInvoker: taskInvoker, shapeInvoker: shapeInvoker, lazyRowInvoker: lazyRowInvoker, lazyRowRestoredGlobals: lazyRowRestoredGlobals, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]), costlyViewAPIs: Set(swiftUIAPIsByName["Form.init"]?.map(\.id) ?? []), formRowGroupAPIs: formRowGroupAPIs, unavailableViewAPIs: platform == .macOS ? Set(swiftUIAPIsByName["ContentUnavailableView.init"]?.map(\.id) ?? []) : [], errorRegisters: errorRegisters.map { ($0.flag, $0.value) })
+        var resolved = ResolvedProgram(main: main, functions: allFunctions + (geometryTypes?.functions ?? []), typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, taskInvoker: taskInvoker, shapeInvoker: shapeInvoker, lazyRowInvoker: lazyRowInvoker, lazyRowRestoredGlobals: lazyRowRestoredGlobals, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]), costlyViewAPIs: Set(swiftUIAPIsByName["Form.init"]?.map(\.id) ?? []), formRowGroupAPIs: formRowGroupAPIs, unavailableViewAPIs: platform == .macOS ? Set(swiftUIAPIsByName["ContentUnavailableView.init"]?.map(\.id) ?? []) : [], errorRegisters: errorRegisters.map { ($0.flag, $0.value) })
+        resolved.listEditOffsets = listEditingPendingOffsets
+        return resolved
     }
 
     func report(_ code: DiagnosticCode, at position: Int32, item: String, alternative: String? = nil) {

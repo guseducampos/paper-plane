@@ -210,6 +210,7 @@ public enum ProgramEvent: Sendable, Equatable {
     case unattendedAction(Int)
     case write(Int, ViewArgument)
     case actionGroup([Int])
+    case listEdit(ListEdit)
     case startTask(action: Int, token: Int)
     case resumeTask(Int)
     case cancelTask(token: Int)
@@ -226,6 +227,23 @@ public enum ProgramEvent: Sendable, Equatable {
         case .unattendedAction, .startTask, .resumeTask, .cancelTask, .timerTick, .renderLazyRows: true
         default: false
         }
+    }
+}
+
+public enum ListEditDestination: Sendable, Equatable {
+    case row(LazyRowKey)
+    case end
+}
+
+public struct ListEdit: Sendable, Equatable {
+    public let commit: Int
+    public let rows: [LazyRowKey]
+    public let destination: ListEditDestination?
+
+    public init(commit: Int, rows: [LazyRowKey], destination: ListEditDestination? = nil) {
+        self.commit = commit
+        self.rows = rows
+        self.destination = destination
     }
 }
 

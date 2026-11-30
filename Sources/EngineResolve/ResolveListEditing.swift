@@ -3,7 +3,6 @@ import EngineIR
 import SwiftSyntax
 
 let listEditingAPI = -36
-let listEditingMarkAPI = -37
 
 private let editingModifiers: Set<String> = ["onDelete", "onMove"]
 private let onDeleteAlternative = "write ForEach(items) { item in ... }.onDelete { offsets in items.remove(atOffsets: offsets) }"
@@ -41,7 +40,8 @@ extension Resolver {
             )
         }
         let rows = try viewExpression(receiverSyntax).expression
-        guard case .forEachViews(let element, let source, let id, let idKind, let body) = rows.kind else {
+        editedRowExpressions.insert(ObjectIdentifier(rows))
+        guard case .forEachViews = rows.kind else {
             throw failure(.unsupportedMember, at: at, item: "\(member.declName.baseName.text) on this ForEach", alternative: onDeleteAlternative)
         }
         var closures = EditingClosures()
@@ -59,7 +59,7 @@ extension Resolver {
                 closures.move = try editingAction(request.call, label: "perform", parameters: [indexSetType, .int], alternative: onMoveAlternative, at: requestAt)
             }
         }
-        return editableRows(element: element, source: source, id: id, idKind: idKind, body: body, closures: closures, at: at)
+        return editableRows(rows, closures: closures, at: at)
     }
 
     private func isForEachCall(_ syntax: ExprSyntax) -> Bool {
@@ -99,41 +99,12 @@ extension Resolver {
         main.body = [.declare(listEditingPendingOffsets, Expr(.arrayLiteral([]), type: .array(.int), position: 0))] + main.body
     }
 
-    private func editableRows(element: Variable, source: ForEachSource, id: Expr, idKind: Int, body: [Expr], closures: EditingClosures, at: Int32) -> Expr {
+    private func editableRows(_ rows: Expr, closures: EditingClosures, at: Int32) -> Expr {
         let pending = listEditingPending
         var statements: [Stmt] = []
         let local = { (type: TypeRef, mutable: Bool) in Variable(name: "", isMutable: mutable, type: type, owner: self.currentFunction) }
         let read = { (variable: Variable) in Expr(.variable(variable), type: variable.type, position: at) }
         let integer = { (value: Int) in Expr(.integerLiteral(value, Double(value)), type: .int, position: at) }
-        let heldSource: ForEachSource
-        let count: Expr
-        switch source {
-        case .array(let data):
-            let held = local(data.type, false)
-            statements.append(.declare(held, data))
-            heldSource = .array(read(held))
-            count = Expr(.builtin(.arrayCount, [read(held)]), type: .int, position: at)
-        case .range(let lower, let upper, let inclusive):
-            let low = local(.int, false)
-            let high = local(.int, false)
-            statements.append(.declare(low, lower))
-            statements.append(.declare(high, upper))
-            heldSource = .range(lower: read(low), upper: read(high), inclusive: inclusive)
-            let span = Expr(.arithmetic(.subtract, read(high), read(low)), type: .int, position: at)
-            count = inclusive ? Expr(.arithmetic(.add, span, integer(1)), type: .int, position: at) : span
-        }
-        let rows = Expr(.forEachViews(element: element, source: heldSource, id: id, idKind: idKind, body: body), type: .view, position: at)
-        let nextOffset = local(.int, true)
-        statements.append(.declare(nextOffset, integer(0)))
-        let rowMark = markNode(pending: pending, at: at) { offset in
-            [
-                .declare(offset, read(nextOffset)),
-                .compoundAssign(.add, target: read(nextOffset), value: integer(1), position: at),
-            ]
-        }
-        let rowMarks = Expr(.forEachViews(element: element, source: heldSource, id: id, idKind: engineRowIdentity, body: [rowMark]), type: .view, position: at)
-        let endMark = markNode(pending: pending, at: at) { offset in [.declare(offset, count)] }
-        let marks = Expr(.arrayLiteral([rowMarks, endMark]), type: .array(.view), position: at)
         let pendingCount = { Expr(.builtin(.arrayCount, [read(pending)]), type: .int, position: at) }
         let clearPending = { Stmt.assign(target: read(pending), value: Expr(.arrayLiteral([]), type: .array(.int), position: at), position: at) }
         let deleteCommit = closures.delete.map { action -> Expr in
@@ -141,9 +112,9 @@ extension Resolver {
             statements.append(.declare(held, action))
             return editingClosure(named: "commitDelete", capturing: [held], at: at) { function in
                 let offsets = Variable(name: "", isMutable: false, type: self.indexSetType, owner: function)
-                let hasMarks = Expr(.comparison(.greater, pendingCount(), integer(0)), type: .bool, position: at)
+                let hasOffsets = Expr(.comparison(.greater, pendingCount(), integer(0)), type: .bool, position: at)
                 return [.ifElse(
-                    [.boolean(hasMarks)],
+                    [.boolean(hasOffsets)],
                     then: [
                         .declare(offsets, self.library(.indexSetFromIntegers, [read(pending)], self.indexSetType, at: at)),
                         clearPending(),
@@ -159,9 +130,9 @@ extension Resolver {
             return editingClosure(named: "commitMove", capturing: [held], at: at) { function in
                 let destination = Variable(name: "", isMutable: false, type: .int, owner: function)
                 let offsets = Variable(name: "", isMutable: false, type: self.indexSetType, owner: function)
-                let hasMarks = Expr(.comparison(.greater, pendingCount(), integer(1)), type: .bool, position: at)
+                let hasOffsets = Expr(.comparison(.greater, pendingCount(), integer(1)), type: .bool, position: at)
                 return [.ifElse(
-                    [.boolean(hasMarks)],
+                    [.boolean(hasOffsets)],
                     then: [
                         .declare(destination, Expr(.builtin(.arrayRemoveLast, [read(pending)]), type: .int, position: at)),
                         .declare(offsets, self.library(.indexSetFromIntegers, [read(pending)], self.indexSetType, at: at)),
@@ -173,20 +144,9 @@ extension Resolver {
             }
         }
         let result = local(.view, true)
-        let node = Expr(.view(api: listEditingAPI, arguments: [rows, marks, deleteCommit, moveCommit]), type: .view, position: at)
+        let node = Expr(.view(api: listEditingAPI, arguments: [rows, nil, deleteCommit, moveCommit]), type: .view, position: at)
         statements.append(.assign(target: read(result), value: node, position: at))
         return Expr(.viewStatements(statements, result: result), type: .view, position: at)
-    }
-
-    private func markNode(pending: Variable, at: Int32, offsetFrom declarations: (Variable) -> [Stmt]) -> Expr {
-        let offset = Variable(name: "", isMutable: false, type: .int, owner: currentFunction)
-        let read = { (variable: Variable) in Expr(.variable(variable), type: variable.type, position: at) }
-        let mark = editingClosure(named: "markOffset", capturing: [offset], at: at) { _ in
-            [.expression(Expr(.builtin(.arrayAppend, [read(pending), read(offset)]), type: .void, position: at))]
-        }
-        let node = Variable(name: "", isMutable: true, type: .view, owner: currentFunction)
-        let statements = declarations(offset) + [.assign(target: read(node), value: Expr(.view(api: listEditingMarkAPI, arguments: [mark]), type: .view, position: at), position: at)]
-        return Expr(.viewStatements(statements, result: node), type: .view, position: at)
     }
 
     private func editingClosure(named name: String, capturing captured: [Variable], at: Int32, body: (FunctionDecl) -> [Stmt]) -> Expr {
