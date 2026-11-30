@@ -136,6 +136,11 @@ struct LinkRow: View {
         ListRowCase(name: "a ForEach in a List beside a Picker", list: "Picker(\"Pick\", selection: $counter) { Text(\"A\").tag(0) }; List { ForEach(items) { item in Text(\"Row \\(item.id)\") } }"),
         ListRowCase(name: "NavigationLink(value:) rows", list: valueLinkList),
         ListRowCase(name: "NavigationLink(value:) rows on iOS", list: valueLinkList, platform: .iOS),
+        ListRowCase(
+            name: "rows led by an image, as in Conformance/iOS/Rendered/lazy-list-rows-with-a-leading-image.swift, on iOS",
+            list: "List { ForEach(items) { item in HStack { Image(systemName: \"car.fill\").foregroundStyle(.white).frame(width: 32, height: 32).background(Color.blue.gradient, in: .rect(cornerRadius: 8)); VStack(alignment: .leading) { Text(\"Row \\(item.id)\"); Text(\"Detail\").font(.caption) }; Spacer(); Text(Double(item.id), format: .currency(code: \"USD\")).monospacedDigit() } } }",
+            platform: .iOS
+        ),
         ListRowCase(name: "NavigationLink(value:) rows of a child view over data", list: "NavigationStack { List(items) { item in LinkRow(item: item) }.navigationDestination(for: Item.self) { Text(\"Detail \\($0.id)\") } }"),
         ListRowCase(name: "deleteDisabled in a list without onDelete", list: "List { ForEach(0..<40, id: \\.self) { number in Text(\"Row \\(number)\").deleteDisabled(true) } }"),
         ListRowCase(name: "onDelete", list: "List { ForEach(items) { item in Text(\"Row \\(item.id)\") }.onDelete { offsets in items.remove(atOffsets: offsets) } }"),

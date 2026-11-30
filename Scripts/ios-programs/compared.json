@@ -1517,5 +1517,9 @@
   {
     "file": "Conformance/iOS/Rendered/list-rows-of-text.swift",
     "steps": []
+  },
+  {
+    "file": "Conformance/iOS/Rendered/lazy-list-rows-with-a-leading-image.swift",
+    "steps": []
   }
 ]
