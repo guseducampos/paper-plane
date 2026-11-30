@@ -46,12 +46,20 @@ private struct CapturedValues {
 
 struct CaptureBudget {
     var remaining = maximumComparedCaptureValues
+    var textBytes = maximumComparedCaptureTextBytes
     var depth = 0
 
     var isSpent: Bool { remaining <= 0 }
 
     mutating func spend(_ count: Int = 1) {
         remaining -= count
+    }
+
+    mutating func spendText(_ count: Int) {
+        textBytes -= count
+        if textBytes < 0 {
+            remaining = 0
+        }
     }
 
     mutating func enter() -> Bool {
@@ -101,6 +109,7 @@ extension Machine {
         for (before, after) in zip(old, new) where !before.isCollection || !after.isCollection {
             guard leafIsEqual(before, after, budget: &budget) else { return false }
         }
+        if budget.isSpent { return true }
         for (before, after) in zip(old, new) where before.isCollection && after.isCollection {
             guard leafIsEqual(before, after, budget: &budget) else { return budget.isSpent }
             if budget.isSpent { return true }
@@ -208,7 +217,7 @@ extension Machine {
         case (.real(let before), .real(let after)):
             return Double(bitPattern: UInt64(bitPattern: Int64(before))) == Double(bitPattern: UInt64(bitPattern: Int64(after)))
         case (.text(let before), .text(let after)):
-            return textsAreEqual(before, after)
+            return textsAreEqual(before, after, budget: &budget)
         case (.object(let before), .object(let after)):
             return before == after
         case (.collection(let before, let element, let stride, let unordered), .collection(let after, _, _, _)):
@@ -218,10 +227,14 @@ extension Machine {
         }
     }
 
-    private func textsAreEqual(_ before: Ref, _ after: Ref) -> Bool {
+    private func textsAreEqual(_ before: Ref, _ after: Ref, budget: inout CaptureBudget) -> Bool {
         if before == after { return true }
         guard let before, let after, before.pointee.kind == .string, after.pointee.kind == .string else { return false }
-        return stringValue(before) == stringValue(after)
+        let old = stringValue(before)
+        let new = stringValue(after)
+        budget.spendText(min(old.utf8.count, new.utf8.count))
+        guard !budget.isSpent else { return true }
+        return old == new
     }
 
     private func collectionsAreEqual(_ before: Ref, _ after: Ref, element: CapturedShape, stride: DescribedStride, unordered: Bool, budget: inout CaptureBudget) -> Bool {
@@ -274,7 +287,7 @@ extension Machine {
             guard let old = before.word(0), let new = after.word(0) else { return false }
             return Double(bitPattern: UInt64(bitPattern: Int64(old))) == Double(bitPattern: UInt64(bitPattern: Int64(new)))
         case .text:
-            return textsAreEqual(before.reference(0) ?? nil, after.reference(0) ?? nil)
+            return textsAreEqual(before.reference(0) ?? nil, after.reference(0) ?? nil, budget: &budget)
         case .object:
             return before.reference(0) == after.reference(0)
         case .array(let element, let stride), .arrayOfLiveValues(let element, let stride):

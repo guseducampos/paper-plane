@@ -34,3 +34,4 @@ public struct RowCaptureComparison: Sendable, Equatable {
 
 public let maximumComparedCaptureValues = 4_096
 public let maximumComparedCaptureDepth = 64
+public let maximumComparedCaptureTextBytes = 1 << 20

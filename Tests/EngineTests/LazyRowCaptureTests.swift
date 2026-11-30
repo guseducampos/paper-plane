@@ -258,6 +258,34 @@ private func versionsAfterTwoPresses(_ source: String) throws -> [[Int]] {
         #expect(versions == (links > maximumComparedCaptureDepth ? [[0], [0], [0]] : [[0], [1], [2]]))
     }
 
+    @Test func aCapturedSetOfLongStringsIsComparedWithinTheTextBudget() throws {
+        let locals = """
+        let base = String(repeating: "x", count: 1_500_000)
+        let tags = Set((0..<64).map { base + String(counter % 2 == 0 ? $0 : 63 - $0) })
+        """
+        let source = capturingProgram(locals: locals, row: "\\(tags.count)")
+        let start = ContinuousClock.now
+        let versions = try versionsAfterTwoPresses(source)
+        let elapsed = ContinuousClock.now - start
+        print("two presses over a captured set of 64 strings of 1.5 MB in \(elapsed)")
+        #expect(versions == [[0], [0], [0]])
+        #expect(elapsed < .seconds(1))
+    }
+
+    @Test func aCapturedTextPastTheTextBudgetCountsAsUnchanged() throws {
+        let source = capturingProgram(locals: "let label = String(repeating: \"x\", count: 1_500_000) + String(counter)", row: "\\(label.count)")
+        #expect(try versionsAfterTwoPresses(source) == [[0], [0], [0]])
+    }
+
+    @Test func aCapturedValueNestedPastTheShapeDepthCountsAsUnchanged() throws {
+        let levels = (1...12).map { level in
+            level == 12 ? "struct S12 { var v: Int }" : "struct S\(level) { var s: S\(level + 1) }"
+        }.joined(separator: "\n")
+        let value = (1...11).reversed().reduce("S12(v: counter)") { inner, level in "S\(level)(s: \(inner))" }
+        let source = capturingProgram(locals: "let nested = \(value)", row: "\\(nested.s.s.s.s.s.s.s.s.s.s.s.v)", extra: levels)
+        #expect(try versionsAfterTwoPresses(source) == [[0], [0], [0]])
+    }
+
     @Test func aRowReadingAnyStoredPropertyComparesAllOfSelf() throws {
         let source = capturingProgram(locals: "", row: "\\(title)", fields: "private let title = \"Title\"")
         #expect(try versionsAfterTwoPresses(source) == [[0], [1], [2]])
