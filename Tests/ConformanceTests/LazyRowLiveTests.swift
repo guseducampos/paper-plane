@@ -812,7 +812,7 @@ struct Row: View {
 
 struct ContentView: View {
     var body: some View {
-        List(0..<100_000, id: \\.self) { number in
+        List(0..<10_000, id: \\.self) { number in
             Row(number: number)
         }
         .frame(width: 320, height: 420)
@@ -866,4 +866,161 @@ func checkDeferredListRowsKeepTheContentEstimate() async throws {
     for (expected, found) in zip(undeferred.heights, deferred.heights) {
         #expect(expected > 0 && abs(found - expected) <= expected / 100, "content height \(found) where rows that never defer give \(expected)")
     }
+}
+
+private let valueLinkListProgram = """
+import SwiftUI
+
+struct Detail: View {
+    let number: Int
+
+    var body: some View {
+        Text("Detail \\(number)")
+            .onAppear { print("showing \\(number)") }
+    }
+}
+
+struct ContentView: View {
+    var body: some View {
+        NavigationStack {
+            List(0..<5000, id: \\.self) { number in
+                NavigationLink(value: number) {
+                    Text(verbatim: "Row \\(number)")
+                }
+            }
+            .navigationDestination(for: Int.self) { number in
+                Detail(number: number)
+            }
+        }
+        .frame(width: 320, height: 300)
+    }
+}
+"""
+
+private func linkPositions(in root: ViewNode) -> [(position: Int, text: String)] {
+    var found: [(Int, String)] = []
+    var position = 0
+    func visit(_ node: ViewNode) {
+        for argument in node.argumentsShownToTheUser {
+            switch argument {
+            case .action? where !node.runsItsActionWithoutAUser:
+                let text = node.views(0).flatMap { child in strings(in: child) }.first { $0.hasPrefix("Row ") }
+                if let text { found.append((position, text)) }
+                position += 1
+            case .view(let child)?: visit(child)
+            case .views(let children)?: children.forEach(visit)
+            default: break
+            }
+        }
+    }
+    visit(root)
+    return found
+}
+
+private func strings(in node: ViewNode) -> [String] {
+    node.arguments.flatMap { argument -> [String] in
+        switch argument {
+        case .string(let text)?: [text]
+        case .view(let child)?: strings(in: child)
+        case .views(let children)?: children.flatMap(strings)
+        default: []
+        }
+    }
+}
+
+@MainActor
+func checkAValueLinkInARowBuiltAfterAScrollPushesItsDestination() async throws {
+    guard case .compiled(let compiled) = compileProgram(source: valueLinkListProgram) else {
+        Issue.record("program was rejected")
+        return
+    }
+    let live = try #require(LiveProgram(compiled, showsNavigationBars: false, lazyRowLimits: .stepsOnly))
+    #expect(await live.waitUntilIdle())
+    let firstRows = Set(linkPositions(in: try #require(live.controlTree)).map(\.text))
+    #expect(live.perform(.scroll(to: 30_000)))
+    #expect(await live.waitUntilIdle())
+    let scrolled = linkPositions(in: try #require(live.controlTree))
+    let built = scrolled.filter { !firstRows.contains($0.text) && Int($0.text.dropFirst(4)).map { $0 > 1000 } == true }
+    let late = try #require(built.isEmpty ? nil : built[built.count / 2])
+    #expect(live.perform(.press(late.position)))
+    #expect(await live.waitUntilIdle())
+    var output = ""
+    await waitForOutput(live, &output) { $0.contains("showing") }
+    #expect(output == "showing \(late.text.dropFirst(4))\n", "pressing \(late.text) printed \(output)")
+    #expect(live.session.failure == nil)
+    live.closeWindow()
+    _ = await live.finish()
+}
+
+private func alternatingJumpsProgram(rows: Int) -> String {
+    """
+    import SwiftUI
+
+    struct ContentView: View {
+        @State private var target = 0
+
+        var body: some View {
+            ScrollViewReader { proxy in
+                List(0..<\(rows), id: \\.self) { number in
+                    HStack {
+                        Text("Row \\(number)")
+                        Spacer()
+                        Text(number.isMultiple(of: 3) ? "third" : "")
+                    }
+                }
+                .onChange(of: target) {
+                    proxy.scrollTo(target, anchor: .top)
+                }
+            }
+            .frame(width: 320, height: 420)
+            .task {
+                for round in 0..<40 {
+                    try? await Task.sleep(for: .milliseconds(50))
+                    target = round.isMultiple(of: 2) ? \(rows - 1) : 0
+                }
+            }
+        }
+    }
+    """
+}
+
+@MainActor
+private func longestGap(of live: LiveProgram, for duration: Duration) async -> Duration {
+    let end = ContinuousClock.now + duration
+    var last = ContinuousClock.now
+    var longest = Duration.zero
+    while last < end, live.session.failure == nil {
+        try? await Task.sleep(for: .milliseconds(2))
+        let now = ContinuousClock.now
+        longest = max(longest, now - last)
+        last = now
+    }
+    return longest
+}
+
+@MainActor
+func checkAListJumpingBetweenItsEndsKeepsTheMainThreadResponsive(rows: Int) async throws {
+    guard case .compiled(let compiled) = compileProgram(source: alternatingJumpsProgram(rows: rows)) else {
+        Issue.record("program was rejected")
+        return
+    }
+    guard rows <= maximumLazyListRows else {
+        let session = ProgramSession(compiled, lazyRows: .onDemand)
+        if case .trapped(let trap) = session.outcome {
+            #expect(trap.cause == .tooManyLazyRows, "\(trap)")
+        } else {
+            Issue.record("a \(rows)-row List did not stop")
+        }
+        _ = session.close()
+        return
+    }
+    guard let live = LiveProgram(compiled, showsNavigationBars: false) else {
+        Issue.record("a \(rows)-row List did not render")
+        return
+    }
+    let gap = await longestGap(of: live, for: .seconds(4))
+    #expect(live.session.failure == nil)
+    #expect(gap < .milliseconds(400), "a \(rows)-row List jumping between its ends held the main thread for \(gap)")
+    live.closeWindow()
+    _ = await live.finish()
 }

@@ -3477,7 +3477,7 @@
     ]
   },
   {
-    "file": "list-rows-fifty-thousand-rows-update.swift",
+    "file": "list-rows-at-the-list-cap-update.swift",
     "steps": [
       0,
       1,
@@ -3488,6 +3488,19 @@
       {
         "scroll": 0.0
       }
+    ]
+  },
+  {
+    "file": "list-rows-value-links-pushed-after-scrolling.swift",
+    "steps": [
+      {
+        "scroll": 3000.0
+      },
+      0,
+      {
+        "scroll": 0.0
+      },
+      3
     ]
   }
 ]

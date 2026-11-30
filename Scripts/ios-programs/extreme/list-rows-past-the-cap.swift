@@ -5,10 +5,10 @@ struct ContentView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            List(0..<100_000, id: \.self) { number in
+            List(0..<10_001, id: \.self) { number in
                 Text("Row \(number)")
             }
-            .onAppear { proxy.scrollTo(99_999, anchor: .top) }
+            .onAppear { proxy.scrollTo(10_000, anchor: .top) }
         }
     }
 }

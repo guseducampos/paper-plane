@@ -2,7 +2,7 @@ import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
 
-private let changeObserverAPI = -15
+let changeObserverAPI = -15
 private let focusSiteAPI = -16
 private let animationObserverAPI = -17
 let animationTypeName = "Animation"

@@ -452,7 +452,7 @@ final class Resolver {
         finishInoutFunctions()
         finishPropertyObservers()
         rejectRowsReadingAVarChangedLater()
-        let lazyRowInvoker = makeLazyRows()
+        let lazyRowInvoker = makeLazyRows(rootView: rootView)
         return ResolvedProgram(main: main, functions: allFunctions + (geometryTypes?.functions ?? []), typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, taskInvoker: taskInvoker, shapeInvoker: shapeInvoker, lazyRowInvoker: lazyRowInvoker, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]), costlyViewAPIs: Set(swiftUIAPIsByName["Form.init"]?.map(\.id) ?? []), formRowGroupAPIs: formRowGroupAPIs, unavailableViewAPIs: platform == .macOS ? Set(swiftUIAPIsByName["ContentUnavailableView.init"]?.map(\.id) ?? []) : [], errorRegisters: errorRegisters.map { ($0.flag, $0.value) })
     }
 

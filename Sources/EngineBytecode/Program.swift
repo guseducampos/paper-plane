@@ -172,6 +172,7 @@ public let dateStylePartViewAPI = -76
 public let timerReceiverViewAPI = -77
 public let lazyRowsViewAPI = -79
 public let maximumLazyRows = 100_000
+public let maximumLazyListRows = 10_000
 public let maximumLazyRowSteps = 16_000
 public let maximumLazyRowStepsPerTurn = maximumLazyRowSteps
 public let maximumLazyRowSizingSteps = 200_000

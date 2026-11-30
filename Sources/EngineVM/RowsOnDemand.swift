@@ -176,7 +176,7 @@ extension Machine {
         let lower = registers.raw[1]
         let count = registers.raw[2]
         let isText = registers.raw[3] != 0
-        guard count <= maximumLazyRows else { return .tooManyLazyRows }
+        guard count <= lazyRowCap(isListRow: registers.raw[4] == 1) else { return .tooManyLazyRows }
         let keys = lazyRowKeys(registers.refs[0], count: count, isText: isText)
         var pairs: [Int] = []
         if !lazyRows.buildsOnDemand || lazyRows.depth >= maximumLazyRowNesting || keys.map({ hasDuplicateKeys($0, site: site) }) == true {
@@ -657,6 +657,10 @@ public struct LazyRowHandlers {
     }
 }
 
+private func lazyRowCap(isListRow: Bool) -> Int {
+    isListRow ? maximumLazyListRows : maximumLazyRows
+}
+
 extension Machine {
     @inline(never)
     func lazyRowsNode(_ storage: UnsafeMutablePointer<StorageObject>, depth: Int, nesting: ControlNesting) -> ViewNode? {
@@ -665,7 +669,7 @@ extension Machine {
         let lower = raw[0]
         let count = raw[1]
         let site = raw[3]
-        guard count >= 0, count <= maximumLazyRows else {
+        guard count >= 0, count <= lazyRowCap(isListRow: raw[4] == 1) else {
             setViewTreeProblem(.tooManyLazyRows)
             return nil
         }

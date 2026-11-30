@@ -1419,5 +1419,31 @@
         "element": "Up"
       }
     ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/list-rows-value-links-pushed-after-a-far-jump.swift",
+    "steps": [
+      {
+        "element": "Row 2"
+      },
+      {
+        "element": "Pop"
+      },
+      {
+        "element": "Far"
+      },
+      {
+        "element": "Row 4201"
+      },
+      {
+        "element": "Pop"
+      },
+      {
+        "element": "Row 4201"
+      },
+      {
+        "element": "Pop"
+      }
+    ]
   }
 ]

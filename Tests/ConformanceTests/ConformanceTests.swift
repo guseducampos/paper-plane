@@ -1659,7 +1659,17 @@ struct LiveWindowTests {
         try await checkTheFirstFrameOfALongListDefersNoRow()
     }
 
-    @Test("A 100,000-row List whose rows defer on every turn keeps its content estimate within a percent of one whose rows never defer")
+    @Test("A NavigationLink(value:) in a List row built on demand after a scroll pushes its destination")
+    func aValueLinkInARowBuiltAfterAScrollPushesItsDestination() async throws {
+        try await checkAValueLinkInARowBuiltAfterAScrollPushesItsDestination()
+    }
+
+    @Test("A List jumping between its first and last rows every 50 ms keeps the main thread responsive at the list cap and stops past it", arguments: [maximumLazyListRows, 100_000])
+    func aListJumpingBetweenItsEndsKeepsTheMainThreadResponsive(rows: Int) async throws {
+        try await checkAListJumpingBetweenItsEndsKeepsTheMainThreadResponsive(rows: rows)
+    }
+
+    @Test("A 10,000-row List whose rows defer on every turn keeps its content estimate within a percent of one whose rows never defer")
     func deferredListRowsKeepTheContentEstimate() async throws {
         try await checkDeferredListRowsKeepTheContentEstimate()
     }
@@ -1784,6 +1794,14 @@ struct LiveWindowTests {
     )
     func listRowStateInsideAContainerAfterCellReuse() async throws {
         try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/list-row-state-inside-a-container-after-cell-reuse.swift", steps: [.scroll(to: 1200), .scroll(to: 0)]))
+    }
+
+    @Test(
+        "Back from a screen pushed by a List link runs the rows' onAppear again and keeps the pressed row highlighted, as in a swiftc build",
+        .disabled("known difference recorded in Docs/Pending.md: on macOS, Back from a screen a List link pushed runs no onAppear in the root's rows in the engine's contained stack, where a swiftc build runs it in every visible row, and the engine draws no selection highlight on the link row that pushed")
+    )
+    func backFromAListLinkOnMacOS() async throws {
+        try await checkInteractiveProgram(Interaction(file: "../KnownDivergences/back-from-a-list-link-on-macos.swift", steps: [.press(2), .press(0)]))
     }
 
     @Test(

@@ -14,7 +14,7 @@ struct Row: View {
 
 struct ContentView: View {
     @State private var counter = 0
-    @State private var count = 50_000
+    @State private var count = 9_999
 
     var body: some View {
         VStack(spacing: 0) {

@@ -33,11 +33,12 @@ extension FunctionEmitter {
         emitLibraryInstruction(.lazyRowSite, Slots(raw: site, ref: window.ref + 2), Slots(raw: rawTop, ref: refTop), place: 0)
         let leases = allocate(.refSlot).ref
         withTemporaries {
-            let arguments = allocate(Layout(raw: 4, ref: 1))
+            let arguments = allocate(Layout(raw: 5, ref: 1))
             emitOp(.moveRaw, arguments.raw, site)
             emitOp(.moveRaw, arguments.raw + 1, lower)
             emitOp(.moveRaw, arguments.raw + 2, count)
             emitWide(.loadInt, arguments.raw + 3, isText ? 1 : 0)
+            emitOp(.moveRaw, arguments.raw + 4, window.raw + 4)
             emitOp(.moveRef, arguments.ref, keys)
             emitLibraryInstruction(.lazyRowLeases, Slots(raw: rawTop, ref: leases), arguments, place: 0)
         }

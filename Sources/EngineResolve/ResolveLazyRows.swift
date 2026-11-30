@@ -4,7 +4,6 @@ import SwiftSyntax
 
 private let lazyContainerNames: Set<String> = ["LazyVStack", "LazyHStack", "LazyVGrid", "LazyHGrid"]
 private let lazyContentGroupNames: Set<String> = ["Group", "Section"]
-private let listChangeObserverAPI = -15
 private let lazyListRowObstacleNames: Set<String> = [
     "View.listRowBackground", "View.listRowInsets", "View.listRowSeparator", "View.listRowSeparatorTint", "View.listItemTint",
     "View.listSectionSeparator", "View.listSectionSeparatorTint", "DisclosureGroup.init",
@@ -14,7 +13,7 @@ private let lazyListRowIOSObstacleAPIs: Set<Int> = Set(swiftUIEntries.filter { $
 
 private let lazyRowSpecialAPIs: Set<Int> = [
     -1, -2, -3, -4, -5, -6, -7, -8, -9, -10, -11, -12, -13, -14, -15, -17, -18,
-    -38, -39, -40, -41, -42, -44, -45, -46, -47, -48, -50, -51, -57, -65, -73, -74, -75, -76, lazyRowsViewAPI,
+    navigationLinkAPI, -38, -39, -40, -41, -42, -44, -45, -46, -47, -48, -50, -51, -57, -65, -73, -74, -75, -76, lazyRowsViewAPI,
 ]
 
 private let negativeModifierAPIs: Set<Int> = [-15, -17, -38, -42, -50]
@@ -29,6 +28,12 @@ struct LazyRowCandidate {
     let expression: Expr
     let owner: FunctionDecl
     var isListRow = false
+}
+
+enum LazyRowCandidateResult {
+    case eager
+    case lazy
+    case lazyCapturingNavigation
 }
 
 enum LazyRowContainer {
@@ -80,12 +85,22 @@ extension Resolver {
         return call
     }
 
-    func makeLazyRows() -> FunctionDecl? {
+    func makeLazyRows(rootView: FunctionDecl?) -> FunctionDecl? {
         var made = false
-        for candidate in lazyRowCandidates where makeLazyRow(candidate) {
-            made = true
+        var capturesNavigation = false
+        for candidate in lazyRowCandidates {
+            switch makeLazyRow(candidate) {
+            case .eager: continue
+            case .lazy: made = true
+            case .lazyCapturingNavigation:
+                made = true
+                capturesNavigation = true
+            }
         }
         guard made else { return nil }
+        if capturesNavigation {
+            resetNavigationStateCapturedByLazyRows(rootView: rootView)
+        }
         let function = FunctionDecl(name: "invokeLazyRow", position: 0)
         let closureType = TypeRef.function(parameters: [.int], result: .view)
         let closure = Variable(name: "row", isMutable: false, type: closureType, owner: function)
@@ -182,25 +197,25 @@ extension Resolver {
         collectFunctions(in: function.body, into: &found, seen: &seen)
     }
 
-    private func makeLazyRow(_ candidate: LazyRowCandidate) -> Bool {
+    private func makeLazyRow(_ candidate: LazyRowCandidate) -> LazyRowCandidateResult {
         let expression = candidate.expression
-        guard case .forEachViews(let element, let source, let id, let idKind, let body) = expression.kind else { return false }
+        guard case .forEachViews(let element, let source, let id, let idKind, let body) = expression.kind else { return .eager }
         var reached: Set<ObjectIdentifier> = []
-        guard body.count == 1, isSingleView(body[0], reached: &reached) else { return false }
-        if candidate.isListRow, ([id] + body).contains(where: { hasListRowObstacle($0, visited: []) }) { return false }
+        guard body.count == 1, isSingleView(body[0], reached: &reached) else { return .eager }
+        if candidate.isListRow, ([id] + body).contains(where: { rowReaches($0, where: isListRowObstacle) }) { return .eager }
         var visited: Set<ObjectIdentifier> = []
         var declared: Set<ObjectIdentifier> = [ObjectIdentifier(element)]
         for value in [id] + body {
             collectDeclarations(in: value, into: &declared)
         }
         for value in [id] + body where lazyRowObstacle(in: value, locals: declared, visited: &visited) {
-            return false
+            return .eager
         }
         var free: [Variable] = []
         for value in [id] + body {
             collectFreeVariables(in: value, declared: declared, into: &free)
         }
-        guard free.allSatisfy({ !$0.isMutable }), free.allSatisfy({ $0.localFunction == nil }) else { return false }
+        guard free.allSatisfy({ !$0.isMutable }), free.allSatisfy({ $0.localFunction == nil }) else { return .eager }
         let heldType: TypeRef
         switch source {
         case .array(let array): heldType = array.type
@@ -217,43 +232,64 @@ extension Resolver {
             element: element, source: source, id: id, idKind: idKind, body: body, site: nextViewSite, held: held, builder: builder, index: index,
             isListRow: candidate.isListRow
         )
-        builder.body = [.returnValue(Expr(.lazyRow(rows), type: .view, position: expression.position), position: expression.position)]
-        builder.captures = [held] + free
+        let row = Expr(.lazyRow(rows), type: .view, position: expression.position)
+        let navigationReads = navigationStateLazyRowsCapture.filter { global in
+            ([id] + body).contains { rowReaches($0) { $0.reads(global) } }
+        }
         held.isCaptured = true
         for variable in free {
             variable.isCaptured = true
         }
         allFunctions.append(builder)
-        expression.kind = .lazyForEachViews(rows)
-        return true
+        guard !navigationReads.isEmpty else {
+            builder.body = [.returnValue(row, position: expression.position)]
+            builder.captures = [held] + free
+            expression.kind = .lazyForEachViews(rows)
+            return .lazy
+        }
+        let capture = capturingNavigationState(navigationReads, owner: candidate.owner, builder: builder, row: row)
+        builder.body = capture.builderBody
+        builder.captures = [held] + free + capture.snapshots
+        let result = Variable(name: "$lazyRows", isMutable: true, type: .view, owner: candidate.owner)
+        let lazy = Expr(.lazyForEachViews(rows), type: .view, position: expression.position)
+        expression.kind = .viewStatements(capture.declarations + [.assign(target: Expr(.variable(result), type: .view, position: expression.position), value: lazy, position: expression.position)], result: result)
+        return .lazyCapturingNavigation
     }
 
-    private func hasListRowObstacle(_ expression: Expr, visited: Set<ObjectIdentifier>) -> Bool {
-        var visited = visited
-        return listRowObstacle(in: expression, visited: &visited)
+    private func isListRowObstacle(_ expression: Expr) -> Bool {
+        guard case .view(let api, _) = expression.kind else { return false }
+        if lazyListRowObstacleAPIs.contains(api) { return true }
+        if platform == .iOS, lazyListRowIOSObstacleAPIs.contains(api) { return true }
+        return platform == .macOS && api == changeObserverAPI
     }
 
-    private func listRowObstacle(in expression: Expr, visited: inout Set<ObjectIdentifier>) -> Bool {
+    private func rowReaches(_ expression: Expr, where matches: (Expr) -> Bool) -> Bool {
+        var visited: Set<ObjectIdentifier> = []
+        return rowReaches(expression, visited: &visited, where: matches)
+    }
+
+    private func rowReaches(_ expression: Expr, visited: inout Set<ObjectIdentifier>, where matches: (Expr) -> Bool) -> Bool {
+        if matches(expression) { return true }
         switch expression.kind {
-        case .view(let api, _):
-            if lazyListRowObstacleAPIs.contains(api) { return true }
-            if platform == .iOS, lazyListRowIOSObstacleAPIs.contains(api) { return true }
-            if platform == .macOS, api == listChangeObserverAPI { return true }
         case .call(let function, _), .localCall(_, let function, _), .functionReference(let function), .closure(let function):
-            if visited.insert(ObjectIdentifier(function)).inserted, function.body.contains(where: { listRowObstacle(in: $0, visited: &visited) }) {
+            if visited.insert(ObjectIdentifier(function)).inserted, function.body.contains(where: { rowReaches($0, visited: &visited, where: matches) }) {
                 return true
             }
         case .viewStatements(let statements, _):
-            if statements.contains(where: { listRowObstacle(in: $0, visited: &visited) }) { return true }
+            if statements.contains(where: { rowReaches($0, visited: &visited, where: matches) }) { return true }
+        case .defaultArgument(let value):
+            if rowReaches(value, visited: &visited, where: matches) { return true }
+        case .fieldDefault(let field):
+            if let value = field.defaultValue, rowReaches(value, visited: &visited, where: matches) { return true }
         default:
             break
         }
-        return expression.children.contains { listRowObstacle(in: $0, visited: &visited) }
+        return expression.children.contains { rowReaches($0, visited: &visited, where: matches) }
     }
 
-    private func listRowObstacle(in statement: Stmt, visited: inout Set<ObjectIdentifier>) -> Bool {
-        if statement.expressions.contains(where: { listRowObstacle(in: $0, visited: &visited) }) { return true }
-        return statementBodies(of: statement).contains { body in body.contains { listRowObstacle(in: $0, visited: &visited) } }
+    private func rowReaches(_ statement: Stmt, visited: inout Set<ObjectIdentifier>, where matches: (Expr) -> Bool) -> Bool {
+        if statement.expressions.contains(where: { rowReaches($0, visited: &visited, where: matches) }) { return true }
+        return statementBodies(of: statement).contains { body in body.contains { rowReaches($0, visited: &visited, where: matches) } }
     }
 
     private func isSingleView(_ expression: Expr, reached: inout Set<ObjectIdentifier>) -> Bool {
@@ -270,6 +306,26 @@ extension Resolver {
             guard reached.insert(ObjectIdentifier(function)).inserted, function.body.count == 1,
                   case .returnValue(let root?, _) = function.body[0] else { return false }
             return isSingleView(root, reached: &reached)
+        case .viewStatements:
+            return isNavigationLink(expression)
+        default:
+            return false
+        }
+    }
+
+    private func isNavigationLink(_ expression: Expr) -> Bool {
+        switch expression.kind {
+        case .view(let api, _):
+            return api == navigationLinkAPI
+        case .viewScope(_, let inner):
+            return isNavigationLink(inner)
+        case .viewStatements(let statements, let result):
+            let assigned = statements.compactMap { statement -> Expr? in
+                guard case .assign(let target, let value, _) = statement, case .variable(let variable) = target.kind, variable === result else { return nil }
+                return value
+            }
+            guard assigned.count == 1, let value = assigned.first else { return false }
+            return isNavigationLink(value)
         default:
             return false
         }
@@ -432,7 +488,8 @@ extension Resolver {
         switch expression.kind {
         case .variable(let variable) where isJSONTape(variable):
             return true
-        case .variable(let variable) where (variable.isGlobal || variable.isFileScope) && variable.isMutable && !lazyStaticCells.contains(ObjectIdentifier(variable)):
+        case .variable(let variable) where (variable.isGlobal || variable.isFileScope) && variable.isMutable && !lazyStaticCells.contains(ObjectIdentifier(variable))
+            && !isNavigationStateLazyRowsCapture(variable):
             return true
         case .builtin(.print, _), .builtin(.uuidRandom, _), .builtin(.taskSleep, _), .closureCall:
             return true

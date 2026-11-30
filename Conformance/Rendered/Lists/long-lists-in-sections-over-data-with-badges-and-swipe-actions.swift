@@ -6,15 +6,15 @@ struct Fruit: Identifiable {
 }
 
 struct ContentView: View {
-    private let fruits = (0..<20_000).map { Fruit(id: $0, name: "Fruit \($0)") }
-    private let names = (0..<20_000).map { "Name \($0)" }
+    private let fruits = (0..<10_000).map { Fruit(id: $0, name: "Fruit \($0)") }
+    private let names = (0..<10_000).map { "Name \($0)" }
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             List {
                 Text("Before the rows")
                 Section {
-                    ForEach(0..<20_000, id: \.self) { number in
+                    ForEach(0..<10_000, id: \.self) { number in
                         Text("Row \(number)")
                             .badge(number.isMultiple(of: 3) ? number : 0)
                     }
