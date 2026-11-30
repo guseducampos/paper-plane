@@ -4,14 +4,14 @@ Standalone programs that measure what compiled SwiftUI does with a `ForEach` in 
 
 ```sh
 swiftc -O -parse-as-library -swift-version 5 -target arm64-apple-macosx26.0 rows.swift -o rows
-./rows <layout> <wrap> <rows> [cost | long steps=n by=points [capture | capture=<kind>]] [mod=onchange] out=<dir>
+./rows <layout> <wrap> <rows> [cost | visible | long steps=n by=points [capture | capture=<kind>]] [mod=onchange] out=<dir>
 ./rows compare a.png b.png
 Benchmarks/experiments/list-rows/run-ios.sh <layout> <wrap> <rows> [options]
 LIST_ROWS_BATCH=<file of argument lines> LIST_ROWS_SHOTS=<dir> Benchmarks/experiments/list-rows/run-ios.sh plain
 .build/release/dui bench Benchmarks/experiments/list-rows/engine-list-simple-rows.swift
 ```
 
-Layouts: `plain` (`List { ForEach }`), `section` (with header and footer), `form` (`Form { Section }`), `statics` (static rows before and after), `decorated` (`listRowBackground`, `listRowInsets`, `listRowSeparator`, `listRowSeparatorTint`), `badges`, `swipe` (`swipeActions`), `selection` (`List(selection:)` with an explicit `.tag` that differs from the id), `implicit` (the same with the `ForEach` id as the tag), `links` (`NavigationLink(value:)` rows in a `NavigationStack`), `delete` (`onDelete`, and edit mode on iOS), `menu` (`contextMenu`), `buttons`, `controls` (a `Form` of `Toggle`, `Picker`, `LabeledContent`), `disclosure` (`DisclosureGroup` rows).
+Layouts: `plain` (`List { ForEach }`), `section` (with header and footer), `form` (`Form { Section }`), `statics` (static rows before and after), `decorated` (`listRowBackground`, `listRowInsets`, `listRowSeparator`, `listRowSeparatorTint`), `badges`, `swipe` (`swipeActions`), `selection` (`List(selection:)` with an explicit `.tag` that differs from the id), `implicit` (the same with the `ForEach` id as the tag), `links` (`NavigationLink(value:)` rows in a `NavigationStack`), `delete` (`onDelete`, and edit mode on iOS), `menu` (`contextMenu`), `buttons`, `controls` (a `Form` of `Toggle`, `Picker`, `LabeledContent`), `disclosure` (`DisclosureGroup` rows), `lazy` (a `LazyVStack` in a `ScrollView`, for the capture kinds). `visible` publishes three times after the first frame and reports what each publish did to the rows on screen.
 
 Wraps, each row's root as the `ForEach` content returns it:
 
@@ -50,6 +50,50 @@ Leases of row roots kept (state alive) after 120 scroll steps of 500 points over
 | `adaptor` | 22 | 22 | 28 | 33 |
 
 What counts as a changing capture (round 53 fix pass, `plain` layout and wrap, macOS, 120 steps of 500 points over 10,000 rows, a publish each step, `capture=<kind>`): nothing captured 99 rows kept; `int`, an `Int` body local that changes each publish, 1,598; `same`, a body local that keeps its value, 99; `string`, an equal 40-character `String` made again each body (new storage), 99; `array`, an equal `[Int]` made again each body, 99; `self`, the closure reading a stored `let` of its view that changes each publish, so it captures `self`, 1,598; `selfsame`, the same with the `let` unchanged, 99. So SwiftUI compares the captured values by value, field by field through a captured `self`, not by storage identity.
+
+### Round 54: the comparison, kind by kind
+
+`capture=<kind>` with `long steps=120 by=500` over 10,000 rows, a publish each step, leases kept at the end. `plain` is the macOS `List`; `lazy` (layout) is a `LazyVStack(spacing: 0)` in a `ScrollView`, macOS. "Changing" kinds change on every publish; the closure's output (`RowBody`) never changes. `state` and `binding` run the `ForEach` in a view that owns the `@State` or takes the `@Binding`, written from `onChange(of: counter)`.
+
+| Kind | Captured | `List` | Lazy stack |
+|---|---|---|---|
+| `none` | nothing | 99 | 318 |
+| `int`, `double`, `bool`, `date` | a changing `Int`, `Double`, `Bool`, `Date` | 1,598 | 168 |
+| `same`, `doublesame`, `datesame` | the same values each body | 99 | 318 |
+| `nan` | `Double.nan` each body | 99 | 318 |
+| `negzero` | `0.0` and `-0.0` in turn | 1,598 | 168 |
+| `optional`, `optionalsame` | a changing / unchanged `Int?` | 1,598 / 99 | 168 / 318 |
+| `enum`, `enumsame`, `plainenum` | `.first(counter)`, `.first(4)`, a payload-free case in turn | 1,598 / 99 / 1,598 | 168 / 318 / 168 |
+| `struct`, `structsame`, `structlabel` | a non-`Equatable` struct with a `String`: changing `Int`; equal fields with a new 40-character string; a string of changing length | 1,598 / 99 / 1,598 | 168 / 318 / 168 |
+| `nested`, `nestedchange` | a struct holding a struct holding `[Int]`, equal in new storage / changing | 99 / 1,598 | 318 / 168 |
+| `arraychange`, `stringchange` | `[counter]`, `"\(counter)"` | 1,598 | 168 |
+| `self`, `selfsame`, `selfother` | `self` read through a stored `let` that changes / does not / a different stored `let` changes | 1,598 / 99 / 1,598 | 168 / 318 / 168 |
+| `state`, `statesame` | `self` with a `@State` the rows read, changed / not | 1,598 / 99 | 168 / 318 |
+| `binding`, `bindingsame` | `self` with a `@Binding` the rows read, changed / not | 1,598 / 99 | 168 / 318 |
+| `object`, `objectnew` | an `@Observable` object whose property changes / a new object each body | 99 / 1,598 | 318 / 168 |
+| `closure`, `closurethin` | a new closure capturing a constant / capturing nothing | 99 | 318 |
+| `closurechange`, `closureswap` | a closure capturing a changing value / two closure literals in turn | 1,598 | not run |
+| `alwayseqpod`, `nevereqpod` | a plain-data struct whose `==` always says true / false, its field changing / not | 1,598 / 99 | 168 / 318 |
+| `alwayseqtext`, `nevereqtext` | the same with a `String` field | 99 / 1,598 | 318 / 168 |
+| `fieldeqtext` | a non-`Equatable` struct holding an `alwayseqtext` value whose field changes | 99 | not run |
+| `eqstructnan`, `structnan` | an `Equatable` / non-`Equatable` struct of a NaN and a 40-character string | 1,598 / 99 | not run |
+| `optionalnan`, `optionaleqnan` | `Double?` NaN / an `Equatable` struct with NaN, optional | 99 / 1,598 | not run |
+| `arraystring`, `arraystringsmall` | `[String]` built each body, 40 and 3 characters | 99 | not run |
+| `arraypayload`, `arrayobject` | `[Payload]` (non-`Equatable`, a 40-character string) built each body; `[Handle()]` | 1,598 | not run |
+| `arraynoneq`, `arraynan`, `arrayeqnan` | constant literals: `[Opaque(1), Opaque(2)]`, `[Double.nan]`, `[Mixed2(.nan, "x")]` | 99 | not run |
+| `arraynoneqchange` | `[Opaque(counter), Opaque(2)]` | 1,598 | not run |
+| `setorder` | an equal `Set<String>` written in two orders | 99 | not run |
+| `dictionarysame`, `dictionarychange` | an equal / changing `[String: Int]` | 99 / 1,598 | not run |
+| `color`, `colorsame` | `Color.red` and `.blue` in turn / `.red` each body | 1,598 / 99 | not run |
+| `once` | a value that changes at step 10 and stays | 99 | 318 |
+
+So SwiftUI compares each captured value against the previous update's (`once`), as follows: a plain-data value (no references: numbers, `Bool`, `Date`, payload-free enums and structs, enums and optionals of them) bit for bit, whatever its `==` says (`nan`, `negzero`, `alwayseqpod`, `nevereqpod`); an `Equatable` value that holds references with its `==` (`alwayseqtext`, `nevereqtext`, `eqstructnan`, `optionaleqnan`, nested in `fieldeqtext`), which for `String`, `Array`, `Set` and `Dictionary` is value equality after a storage check; any other value field by field (`structsame`, `structnan`), objects by identity, closures by function and captured values, and an `@State` or `@Binding` by the value it holds. An array of non-`Equatable` elements counts as changed when it has new storage (`arraypayload`, `arrayobject`); a constant array literal keeps its storage across bodies, which is why `arraynoneq`, `arraynan` and `arrayeqnan` count as unchanged. The lazy stack agreed with the `List` on every kind it ran.
+
+On the iOS 27.2 simulator (`run-ios.sh`, same arguments) the `List` kept 53 rows for `none`, `same`, `statesame`, `structsame`, `nan`, `object`, `alwayseqtext` and `once`, and 43 for `int`, `self`, `selfother`, `state`, `binding`, `stringchange`, `negzero`, `objectnew`, `closurechange` and `nevereqtext`; the lazy stack 293 against 162 for the same split (`statesame` 235 and `state` 147, whose owner view adds an `onChange`). So iOS follows the same comparison.
+
+`visible` (1,000 rows, three publishes after the first frame): with `none`, `int` or `state`, on macOS (`List` and lazy stack) and iOS (`List`), a publish ran no row `body` and no `onAppear`. A changed capture changes only how long offscreen rows keep their state.
+
+The compiled build is not deterministic everywhere: `Conformance/Interactive/list-rows-state-cache-boundary-with-a-changing-capture.swift` with 60 steps back up ended at 283, 296, 295 and 242 rows kept in four `swiftc` runs (the engine 234 to 236), while every frame through the first 8 steps back matched across runs, so the comparison stops 6 steps back. A 200-point `List` whose capture never changes dropped rows at its edge in some `swiftc` runs and not in others 3 steps back, so the programs that check a capture changing only on a press and an equal string in new storage are lazy stacks.
 
 Over the short phases (scroll 1,000 points and back, inserts, a move, a removal, `scrollTo` 500 and back) `boxed` released leases on exactly the rows and phases the compiled rows did on iOS (for example `[1,17-27,30]` after the jump) and kept every visited row on macOS, as the compiled rows did. `adaptor` and `bare` released each row a few rows after it scrolled out, on both platforms, and the row came back with fresh state, which the compiled rows never did: in a `List`, `_UnaryViewAdaptor` makes SwiftUI drop a row's state when the table or collection view reuses its cell.
 

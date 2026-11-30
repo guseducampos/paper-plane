@@ -7,7 +7,7 @@ import UIKit
 #endif
 
 enum Layout: String {
-    case plain, section, form, decorated, badges, swipe, selection, implicit, links, delete, statics, menu, buttons, controls, disclosure
+    case plain, section, form, decorated, badges, swipe, selection, implicit, links, delete, statics, menu, buttons, controls, disclosure, lazy
 }
 
 enum Wrap: String {
@@ -88,6 +88,8 @@ let scrollsLong = arguments.contains("long")
 let capturesCounter = arguments.contains("capture")
 let captureKind = arguments.first(where: { $0.hasPrefix("capture=") }).map { String($0.dropFirst(8)) } ?? ""
 let fixedHeight = arguments.contains("fixed")
+let reportsVisible = arguments.contains("visible")
+let ownerCaptureKinds: Set<String> = ["state", "statesame", "binding", "bindingsame"]
 let rowModifierName = arguments.first(where: { $0.hasPrefix("mod=") }).map { String($0.dropFirst(4)) } ?? ""
 let sharedTick = MainActor.assumeIsolated { Tick() }
 
@@ -227,6 +229,19 @@ struct DisclosureRow: View {
     }
 }
 
+struct DeleteGateRow: View {
+    let raw: Int
+    let owned: Bool
+
+    var body: some View {
+        if rowModifierName == "movedisabled" {
+            RowBody(raw: raw, owned: owned).moveDisabled(raw % 2 == 0)
+        } else {
+            RowBody(raw: raw, owned: owned).deleteDisabled(raw % 2 == 0)
+        }
+    }
+}
+
 struct ChangeRow: View {
     let raw: Int
     let owned: Bool
@@ -298,6 +313,7 @@ func anyRow(_ raw: Int, owned: Bool, traits: Bool, captured: Int) -> AnyView {
     case .disclosure: return AnyView(DisclosureRow(raw: raw, owned: owned))
     default:
         if rowModifierName == "onchange" { return AnyView(ChangeRow(raw: raw, owned: owned)) }
+        if rowModifierName.hasSuffix("disabled") { return AnyView(DeleteGateRow(raw: raw, owned: owned)) }
         return AnyView(RowBody(raw: raw, owned: owned, captured: captured))
     }
 }
@@ -584,9 +600,129 @@ struct BoxIfConcrete: View {
     }
 }
 
+struct Payload {
+    var number: Int
+    var label: String
+}
+
+struct InnerHolder {
+    var values: [Int]
+}
+
+struct NestedHolder {
+    var inner: InnerHolder
+}
+
+enum Choice {
+    case first(Int)
+    case second
+}
+
+enum Plain {
+    case a, b
+}
+
+struct AlwaysEqualPOD: Equatable {
+    var value: Int
+    static func == (lhs: Self, rhs: Self) -> Bool { true }
+}
+
+struct AlwaysEqualText: Equatable {
+    var value: Int
+    var label: String
+    static func == (lhs: Self, rhs: Self) -> Bool { true }
+}
+
+struct NeverEqualPOD: Equatable {
+    var value: Int
+    static func == (lhs: Self, rhs: Self) -> Bool { false }
+}
+
+struct NeverEqualText: Equatable {
+    var value: Int
+    var label: String
+    static func == (lhs: Self, rhs: Self) -> Bool { false }
+}
+
+final class Handle {}
+
+struct EquatableMixed: Equatable {
+    var number: Double
+    var label: String
+}
+
+struct PlainMixed {
+    var number: Double
+    var label: String
+}
+
+struct Mixed2: Equatable {
+    var number: Double
+    var label: String
+}
+
+struct Payload2 {
+    var inner: AlwaysEqualText
+}
+
+struct Opaque {
+    var number: Int
+}
+
+func zero(_ choice: Choice) -> Int {
+    switch choice {
+    case .first: 0
+    case .second: 0
+    }
+}
+
+struct OwnerRows: View {
+    let model: Model
+    @State private var value = 0
+
+    var body: some View {
+        let _ = model.counter
+        container {
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: value * 0) }
+        }
+        .onChange(of: model.counter) { if captureKind == "state" { value = model.counter } }
+    }
+}
+
+struct BindingRowsHost: View {
+    let model: Model
+    @State private var value = 0
+
+    var body: some View {
+        BindingRows(model: model, value: $value)
+            .onChange(of: model.counter) { if captureKind == "binding" { value = model.counter } }
+    }
+}
+
+struct BindingRows: View {
+    let model: Model
+    @Binding var value: Int
+
+    var body: some View {
+        container {
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: value * 0) }
+        }
+    }
+}
+
+@ViewBuilder
+func container<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+    if layout == .lazy {
+        ScrollView { LazyVStack(spacing: 0) { content() } }
+    } else {
+        List { content() }
+    }
+}
+
 struct Rows: View {
     let model: Model
     var tick = 0
+    var other = 0
 
     var body: some View {
         let captured = capturesCounter ? model.counter : 0
@@ -611,8 +747,14 @@ struct Rows: View {
         case .controls: ForEach(model.items) { ControlRow(raw: $0.raw, owned: true) }
         case .disclosure: ForEach(model.items) { DisclosureRow(raw: $0.raw, owned: true) }
         case .delete:
-            ForEach(model.items) { RowBody(raw: $0.raw, owned: true) }
-                .onDelete { offsets in model.items.remove(atOffsets: offsets) }
+            if rowModifierName.hasSuffix("disabled") {
+                ForEach(model.items) { DeleteGateRow(raw: $0.raw, owned: true) }
+                    .onDelete { offsets in model.items.remove(atOffsets: offsets) }
+                    .onMove { source, destination in model.items.move(fromOffsets: source, toOffset: destination) }
+            } else {
+                ForEach(model.items) { RowBody(raw: $0.raw, owned: true) }
+                    .onDelete { offsets in model.items.remove(atOffsets: offsets) }
+            }
         default:
             if rowModifierName == "task" {
                 ForEach(model.items) { TaskRow(raw: $0.raw, owned: true) }
@@ -649,8 +791,157 @@ struct Rows: View {
         case "array":
             let list = Array(repeating: 1, count: 8)
             ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: list.count - 8) }
-        case "self", "selfsame":
+        case "self", "selfsame", "selfother":
             ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: tick * 0) }
+        case "double":
+            let v = Double(model.counter)
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: Int(v) * 0) }
+        case "doublesame":
+            let v = 2.5
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: Int(v) * 0) }
+        case "nan":
+            let v = Double.nan
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.isNaN ? 0 : 0) }
+        case "negzero":
+            let v = model.counter % 2 == 0 ? 0.0 : -0.0
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v == 0 ? 0 : 1) }
+        case "bool":
+            let v = model.counter % 2 == 0
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v ? 0 : 0) }
+        case "optional":
+            let v: Int? = model.counter
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: (v ?? 0) * 0) }
+        case "optionalsame":
+            let v: Int? = model.counter >= 0 ? 3 : nil
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: (v ?? 0) * 0) }
+        case "enum":
+            let v = Choice.first(model.counter)
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: zero(v)) }
+        case "enumsame":
+            let v = Choice.first(4)
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: zero(v)) }
+        case "plainenum":
+            let v: Plain = model.counter % 2 == 0 ? .a : .b
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v == .a ? 0 : 0) }
+        case "struct":
+            let v = Payload(number: model.counter, label: "x")
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.number * 0) }
+        case "structsame":
+            let v = Payload(number: 1, label: String(repeating: "x", count: 40))
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.number - 1) }
+        case "structlabel":
+            let v = Payload(number: 1, label: String(repeating: "x", count: 40 + model.counter % 2))
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.number - 1) }
+        case "date":
+            let v = Date(timeIntervalSince1970: Double(model.counter))
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: Int(v.timeIntervalSince1970) * 0) }
+        case "datesame":
+            let v = Date(timeIntervalSince1970: 1_700_000_000)
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: Int(v.timeIntervalSince1970) * 0) }
+        case "closure":
+            let base = 7
+            let f: () -> Int = { base }
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: f() - 7) }
+        case "closurechange":
+            let base = model.counter
+            let f: () -> Int = { base }
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: f() * 0) }
+        case "closureswap":
+            let f: () -> Int = model.counter % 2 == 0 ? { 7 } : { 8 }
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: f() * 0) }
+        case "setorder":
+            let v: Set<String> = model.counter % 2 == 0 ? ["alpha", "beta", "gamma"] : ["gamma", "beta", "alpha"]
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.count - 3) }
+        case "dictionarysame":
+            let v = ["alpha": model.counter >= 0 ? 1 : 2, "beta": 2]
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.count - 2) }
+        case "dictionarychange":
+            let v = ["alpha": model.counter, "beta": 2]
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.count - 2) }
+        case "color":
+            let v: Color = model.counter % 2 == 0 ? .red : .blue
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v == .green ? 1 : 0) }
+        case "colorsame":
+            let v: Color = model.counter >= 0 ? .red : .blue
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v == .green ? 1 : 0) }
+        case "closurethin":
+            let f: () -> Int = { 7 }
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: f() - 7) }
+        case "nested":
+            let v = NestedHolder(inner: InnerHolder(values: Array(repeating: 1, count: 8)))
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.inner.values.count - 8) }
+        case "nestedchange":
+            let v = NestedHolder(inner: InnerHolder(values: [model.counter]))
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.inner.values.count - 1) }
+        case "arraychange":
+            let v = [model.counter]
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.count - 1) }
+        case "stringchange":
+            let v = "\(model.counter)"
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.isEmpty ? 1 : 0) }
+        case "object":
+            let v = model
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: ObjectIdentifier(v) == ObjectIdentifier(v) ? 0 : 1) }
+        case "objectnew":
+            let v = Handle()
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: ObjectIdentifier(v) == ObjectIdentifier(v) ? 0 : 1) }
+        case "alwayseqpod":
+            let v = AlwaysEqualPOD(value: model.counter)
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.value * 0) }
+        case "alwayseqtext":
+            let v = AlwaysEqualText(value: model.counter, label: "x")
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.value * 0) }
+        case "nevereqpod":
+            let v = NeverEqualPOD(value: 1)
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.value - 1) }
+        case "nevereqtext":
+            let v = NeverEqualText(value: 1, label: String(repeating: "x", count: 40))
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.value - 1) }
+        case "eqstructnan":
+            let v = EquatableMixed(number: .nan, label: String(repeating: "x", count: 40))
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.label.count - 40) }
+        case "structnan":
+            let v = PlainMixed(number: .nan, label: String(repeating: "x", count: 40))
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.label.count - 40) }
+        case "arraynoneq":
+            let v = [Opaque(number: 1), Opaque(number: 2)]
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.count - 2) }
+        case "arraynoneqchange":
+            let v = [Opaque(number: model.counter), Opaque(number: 2)]
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.count - 2) }
+        case "optionalnan":
+            let v: Double? = .nan
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v == nil ? 1 : 0) }
+        case "optionaleqnan":
+            let v: Mixed2? = Mixed2(number: .nan, label: String(repeating: "x", count: 40))
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v == nil ? 1 : 0) }
+        case "arrayeqnan":
+            let v = [Mixed2(number: .nan, label: "x")]
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.count - 1) }
+        case "arraystring":
+            let v = [String(repeating: "x", count: 40)]
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.count - 1) }
+        case "arraystringsmall":
+            let v = [String(repeating: "x", count: 3)]
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.count - 1) }
+        case "arraypayload":
+            let v = [Payload(number: 1, label: String(repeating: "x", count: 40))]
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.count - 1) }
+        case "arrayobject":
+            let v = [Handle()]
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.count - 1) }
+        case "fieldeqtext":
+            let v = Payload2(inner: AlwaysEqualText(value: model.counter, label: "x"))
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.inner.value * 0) }
+        case "arraynan":
+            let v = [Double.nan]
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.count - 1) }
+        case "arraysamestorage":
+            let v = model.items
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v.isEmpty ? 1 : 0) }
+        case "once":
+            let v = model.counter >= 10 ? 1 : 0
+            ForEach(model.items) { RowBody(raw: $0.raw, owned: true, captured: v * 0) }
         default:
             ForEach(model.items) { RowBody(raw: $0.raw, owned: true) }
         }
@@ -683,7 +974,11 @@ struct Rows: View {
         case .unaryhoist:
             ForEach(raws, id: \.self) { UnarySlot(raw: $0, captured: captured).hoistedTraits($0) }
         case .boxed, .boxedlate:
-            if layout == .delete {
+            if layout == .delete, rowModifierName.hasSuffix("disabled") {
+                ForEach(raws, id: \.self) { BoxedSlot(raw: $0, captured: captured) }
+                    .onDelete { offsets in model.items.remove(atOffsets: offsets) }
+                    .onMove { source, destination in model.items.move(fromOffsets: source, toOffset: destination) }
+            } else if layout == .delete {
                 ForEach(raws, id: \.self) { BoxedSlot(raw: $0, captured: captured) }
                     .onDelete { offsets in model.items.remove(atOffsets: offsets) }
             } else {
@@ -764,7 +1059,17 @@ struct ListBody: View {
                 .environment(\.editMode, .constant(model.editing ? .active : .inactive))
             #endif
         default:
-            List { Rows(model: model, tick: captureKind == "self" ? model.counter : 0) }
+            if ownerCaptureKinds.contains(captureKind) {
+                if captureKind.hasPrefix("binding") {
+                    BindingRowsHost(model: model)
+                } else {
+                    OwnerRows(model: model)
+                }
+            } else {
+                container {
+                    Rows(model: model, tick: captureKind == "self" ? model.counter : 0, other: captureKind == "selfother" ? model.counter : 0)
+                }
+            }
         }
     }
 }
@@ -971,9 +1276,11 @@ final class Driver {
         if arguments.contains("atonce") { model.shown = true }
         open()
         await settle(300)
-        print("layout \(layout.rawValue) wrap \(wrap.rawValue) rows \(rowCount)\(capturesCounter ? " capture" : "")")
+        print("layout \(layout.rawValue) wrap \(wrap.rawValue) rows \(rowCount)\(capturesCounter ? " capture" : "")\(captureKind.isEmpty ? "" : " capture=" + captureKind)")
         if measuresCost {
             await runCost()
+        } else if reportsVisible {
+            await runVisible()
         } else if scrollsLong {
             await runLong()
         } else {
@@ -1049,6 +1356,19 @@ final class Driver {
             }
         }
         print("   kept rows (live leases of row roots) \(Log.liveLeases.filter { $0.key >= 0 && $0.value > 0 }.count)")
+    }
+
+    func runVisible() async {
+        await phase("first frame") {
+            model.shown = true
+            await settle(800)
+        }
+        for step in 1...3 {
+            await phase("publish \(step)") {
+                model.counter += 1
+                await settle(300)
+            }
+        }
     }
 
     func runCost() async {
