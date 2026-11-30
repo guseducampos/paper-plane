@@ -70,6 +70,7 @@ struct SpeculationTables {
     let erasedViewParameters: Int
     let staticFunctionOwners: Int
     let inoutAppliers: Int
+    let editedRowExpressions: Int
 }
 
 extension Resolver {
@@ -121,6 +122,7 @@ extension Resolver {
         erasedViewParameters.startRecording()
         staticFunctionOwners.startRecording()
         inoutAppliers.startRecording()
+        editedRowExpressions.startRecording()
     }
 
     private func stopRecordingTables() {
@@ -143,6 +145,7 @@ extension Resolver {
         erasedViewParameters.stopRecording()
         staticFunctionOwners.stopRecording()
         inoutAppliers.stopRecording()
+        editedRowExpressions.stopRecording()
     }
 
     func undo(_ speculation: Speculation) {
@@ -226,7 +229,8 @@ extension Resolver {
             erasedCalleeThunks: erasedCalleeThunks.mark(),
             erasedViewParameters: erasedViewParameters.mark(),
             staticFunctionOwners: staticFunctionOwners.mark(),
-            inoutAppliers: inoutAppliers.mark()
+            inoutAppliers: inoutAppliers.mark(),
+            editedRowExpressions: editedRowExpressions.mark
         )
     }
 
@@ -305,6 +309,7 @@ extension Resolver {
         erasedViewParameters.rollBack(to: tables.erasedViewParameters)
         staticFunctionOwners.rollBack(to: tables.staticFunctionOwners)
         inoutAppliers.rollBack(to: tables.inoutAppliers)
+        editedRowExpressions.rollBack(to: tables.editedRowExpressions)
     }
 }
 

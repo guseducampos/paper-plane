@@ -310,7 +310,7 @@ final class Resolver {
     var preresolvedArguments: [SyntaxIdentifier: Expr] = [:]
     var escapingRowPositions: [Int32] = []
     var lazyRowCandidates: [LazyRowCandidate] = []
-    var editedRowExpressions: Set<ObjectIdentifier> = []
+    var editedRowExpressions: JournaledSet<ObjectIdentifier> = []
     var forEachRowSites: [LazyRowCandidate] = []
     var deferredStatementBodies: [[Stmt]] = []
     var escapingClosures: [FunctionDecl] = []
