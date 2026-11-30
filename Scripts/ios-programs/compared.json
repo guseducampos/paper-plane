@@ -1526,5 +1526,10 @@
     "file": "Conformance/iOS/Rendered/lazy-list-rows-with-a-leading-image.swift",
     "steps": [],
     "lazyRowTurns": "deferred"
+  },
+  {
+    "file": "Conformance/iOS/Rendered/form-rows-with-delete-and-move.swift",
+    "steps": [],
+    "lazyRowTurns": "deferred"
   }
 ]
