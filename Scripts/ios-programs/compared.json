@@ -1391,5 +1391,33 @@
   {
     "file": "Conformance/Rendered/LazyRows/environment-object-in-rows.swift",
     "steps": []
+  },
+  {
+    "file": "Conformance/iOS/Interactive/list-rows-scrolled-far-and-back.swift",
+    "steps": [
+      {
+        "element": "Down"
+      },
+      {
+        "element": "Middle"
+      },
+      {
+        "element": "Up"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/form-rows-scrolled-far-and-back.swift",
+    "steps": [
+      {
+        "element": "Down"
+      },
+      {
+        "element": "Middle"
+      },
+      {
+        "element": "Up"
+      }
+    ]
   }
 ]

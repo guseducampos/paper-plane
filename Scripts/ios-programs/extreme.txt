@@ -37,3 +37,5 @@ Scripts/ios-programs/extreme/worst-whole-stack.swift	drawn
 Scripts/ios-programs/extreme/lazy-rows-at-the-cap.swift	drawn
 Scripts/ios-programs/extreme/lazy-rows-past-the-cap.swift	holds more than 100000 rows
 Scripts/ios-programs/extreme/lazy-rows-scrolled-fast.swift	drawn
+Scripts/ios-programs/extreme/list-100000-rows.swift	drawn
+Scripts/ios-programs/extreme/form-100000-rows.swift	drawn

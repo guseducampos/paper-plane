@@ -14,7 +14,7 @@ struct ListRow: View {
 
 struct ContentView: View {
     @State private var counter = 0
-    @State private var items = Array(0..<100000)
+    @State private var items = Array(0..<99_990)
     @State private var next = -1
     @State private var jumps = 0
 
