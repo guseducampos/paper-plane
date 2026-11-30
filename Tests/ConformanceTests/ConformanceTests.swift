@@ -1859,6 +1859,18 @@ struct LiveWindowTests {
         }
     }
 
+    @MainActor
+    @Test(
+        "The edited lazy List cache boundary programs match swiftc in every bridge shape and with the typed chain budget spent",
+        .disabled("Docs/Pending.md: outside the default typed children shape an edited lazy List keeps fewer rows than swiftc"),
+        arguments: LazyRowBridgeCase.all
+    )
+    func editedListRowCacheBoundaryMatchesSwiftcInEveryShape(_ bridge: LazyRowBridgeCase) async throws {
+        for interaction in Interaction.all where interaction.file.hasPrefix("list-rows-edited-state-cache-boundary") {
+            try await checkInteractiveProgram(interaction, shape: bridge.shape, ledger: bridge.ledger())
+        }
+    }
+
     @Test("A lazy row's slot redraws when its row changes and not when only other parts of the tree change")
     func aLazyRowRedrawsOnlyWhenItsContentChanges() async throws {
         try await checkALazyRowRedrawsOnlyWhenItsContentChanges()
