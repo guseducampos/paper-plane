@@ -233,6 +233,8 @@ public struct Program: Sendable {
     public var taskInvoker: Int?
     public var shapeInvoker: Int?
     public var lazyRowInvoker: Int?
+    public var lazyRowRestoredRawSlots: [Int]
+    public var lazyRowRestoredRefSlots: [Int]
     public var viewLayouts: [ViewLayout]
     public var buttonAPIs: Set<Int>
     public var costlyViewAPIs: Set<Int>
@@ -255,6 +257,8 @@ public struct Program: Sendable {
         taskInvoker: Int? = nil,
         shapeInvoker: Int? = nil,
         lazyRowInvoker: Int? = nil,
+        lazyRowRestoredRawSlots: [Int] = [],
+        lazyRowRestoredRefSlots: [Int] = [],
         viewLayouts: [ViewLayout] = [],
         buttonAPIs: Set<Int> = [],
         costlyViewAPIs: Set<Int> = [],
@@ -276,6 +280,8 @@ public struct Program: Sendable {
         self.taskInvoker = taskInvoker
         self.shapeInvoker = shapeInvoker
         self.lazyRowInvoker = lazyRowInvoker
+        self.lazyRowRestoredRawSlots = lazyRowRestoredRawSlots
+        self.lazyRowRestoredRefSlots = lazyRowRestoredRefSlots
         self.viewLayouts = viewLayouts
         self.buttonAPIs = buttonAPIs
         self.costlyViewAPIs = costlyContainerAPIs.union(costlyViewAPIs)

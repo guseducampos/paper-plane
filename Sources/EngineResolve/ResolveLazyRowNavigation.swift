@@ -36,16 +36,6 @@ extension Resolver {
         let body = enter + [.declare(built, row)] + leave + [.returnValue(read(built), position: at)]
         return LazyRowNavigationCapture(snapshots: snapshots, declarations: declarations, builderBody: body)
     }
-
-    func resetNavigationStateCapturedByLazyRows(rootView: FunctionDecl?) {
-        guard let rootView, let navigation else { return }
-        let read = { (variable: Variable) in Expr(.variable(variable), type: variable.type, position: 0) }
-        var resets: [Stmt] = [.assign(target: read(navigation.current), value: read(navigation.initialContext), position: 0)]
-        if let flag = navigationListFlag {
-            resets.append(.assign(target: read(flag), value: Expr(.boolLiteral(false), type: .bool, position: 0), position: 0))
-        }
-        rootView.body = resets + rootView.body
-    }
 }
 
 extension Expr {

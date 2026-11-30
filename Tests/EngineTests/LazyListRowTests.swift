@@ -337,6 +337,59 @@ struct ContentView: View {
 }
 """
 
+private let heavyLinkRowsOnAPushedScreen = """
+import SwiftUI
+
+func weight(_ number: Int) -> Int {
+    var total = 0
+    for step in 0..<(number >= 4000 ? 20_000 : 1) {
+        total += step % 7
+    }
+    return total + number
+}
+
+struct HeavyRow: View {
+    let number: Int
+
+    var body: some View {
+        NavigationLink(value: number) { Text("Row \\(number) \\(weight(number))") }
+    }
+}
+
+struct Probe: View {
+    @Environment(\\.dismiss) private var dismiss
+
+    var body: some View {
+        Text("Probe")
+    }
+
+    func close() {
+        dismiss()
+    }
+}
+
+struct ContentView: View {
+    @State private var path: [Int] = [1]
+
+    var body: some View {
+        VStack {
+            Button("Close") { Probe().close() }
+            Text(verbatim: "path \\(path.count)")
+            NavigationStack(path: $path) {
+                Text("Root")
+                    .navigationDestination(for: Int.self) { _ in
+                        List {
+                            ForEach(0..<5000, id: \\.self) { number in
+                                HeavyRow(number: number)
+                            }
+                        }
+                    }
+            }
+        }
+    }
+}
+"""
+
 extension OneAtATimeOnTheMainActor {
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(2)))
@@ -377,6 +430,25 @@ struct LazyListLinkRowTests {
             return
         }
         #expect(strings(in: pushed).contains("Detail 4200"))
+        _ = session.close()
+    }
+
+    @Test func aDiscardedLinkRowLeavesNoNavigationStateForActionCode() async throws {
+        let session = try session(heavyLinkRowsOnAPushedScreen)
+        let site = try #require(site(session))
+        guard case .rendered(let before) = session.outcome else { return }
+        #expect(strings(in: before).contains("path 1"))
+        let generation = session.leaseLazyRow(site: site, key: .number(4500), index: 4500, holder: LazyRowHolder())
+        if case .built = session.buildLazyRow(LazyRowRequest(site: site, index: 4500, key: .number(4500), generation: generation)) {
+            Issue.record("the heavy row should not fit one turn's steps")
+        }
+        let close = try #require(action(in: before))
+        _ = await session.handle([.action(close)])
+        guard case .rendered(let after) = session.outcome else {
+            Issue.record("did not render: \(session.outcome)")
+            return
+        }
+        #expect(strings(in: after).contains("path 1"), "a dismiss read in an action after a discarded row popped the screen: \(strings(in: after))")
         _ = session.close()
     }
 

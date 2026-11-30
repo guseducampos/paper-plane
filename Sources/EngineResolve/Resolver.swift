@@ -345,6 +345,7 @@ final class Resolver {
     var enumeratedSequenceIDs: Set<ObjectIdentifier> = []
     var pendingStaticInitializers: [PendingStaticInitializer] = []
     var lazyStaticCells: Set<ObjectIdentifier> = []
+    var lazyRowRestoredGlobals: [Variable] = []
     var enumDeclarations: [ObjectIdentifier: EnumDeclaration] = [:]
     var pendingLabel: String?
     var defaultValueOwner: TypeRef?
@@ -452,8 +453,8 @@ final class Resolver {
         finishInoutFunctions()
         finishPropertyObservers()
         rejectRowsReadingAVarChangedLater()
-        let lazyRowInvoker = makeLazyRows(rootView: rootView)
-        return ResolvedProgram(main: main, functions: allFunctions + (geometryTypes?.functions ?? []), typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, taskInvoker: taskInvoker, shapeInvoker: shapeInvoker, lazyRowInvoker: lazyRowInvoker, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]), costlyViewAPIs: Set(swiftUIAPIsByName["Form.init"]?.map(\.id) ?? []), formRowGroupAPIs: formRowGroupAPIs, unavailableViewAPIs: platform == .macOS ? Set(swiftUIAPIsByName["ContentUnavailableView.init"]?.map(\.id) ?? []) : [], errorRegisters: errorRegisters.map { ($0.flag, $0.value) })
+        let lazyRowInvoker = makeLazyRows()
+        return ResolvedProgram(main: main, functions: allFunctions + (geometryTypes?.functions ?? []), typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, taskInvoker: taskInvoker, shapeInvoker: shapeInvoker, lazyRowInvoker: lazyRowInvoker, lazyRowRestoredGlobals: lazyRowRestoredGlobals, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]), costlyViewAPIs: Set(swiftUIAPIsByName["Form.init"]?.map(\.id) ?? []), formRowGroupAPIs: formRowGroupAPIs, unavailableViewAPIs: platform == .macOS ? Set(swiftUIAPIsByName["ContentUnavailableView.init"]?.map(\.id) ?? []) : [], errorRegisters: errorRegisters.map { ($0.flag, $0.value) })
     }
 
     func report(_ code: DiagnosticCode, at position: Int32, item: String, alternative: String? = nil) {

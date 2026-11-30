@@ -32,6 +32,8 @@ public struct LazyRowBuildFrame {
     let outerEnvironment: [EnvironmentEntry]
     let outerDepth: Int
     let firstStep: Int
+    let outerGlobalRaw: [Int]
+    let outerGlobalRefs: [Ref]
 }
 
 public enum LazyRowBuild: Sendable {
@@ -516,7 +518,8 @@ extension Machine {
         let frame = LazyRowBuildFrame(
             request: request, site: site, outerSteps: stepsUsed, outerTracking: writeTracking,
             outerNotesAreArmed: writeNotesAreArmed, outerSuspension: suspension,
-            outerEnvironment: objects.environment, outerDepth: lazyRows.depth, firstStep: max(limits.maximumSteps - allowance, 0)
+            outerEnvironment: objects.environment, outerDepth: lazyRows.depth, firstStep: max(limits.maximumSteps - allowance, 0),
+            outerGlobalRaw: program.lazyRowRestoredRawSlots.map { globalRaw[$0] }, outerGlobalRefs: retainedRestoredGlobalRefs()
         )
         writeTracking.isTracking = false
         writeNotesAreArmed = false
@@ -560,6 +563,7 @@ extension Machine {
             keepPartialPaths(of: request)
             result = .failed(MachineTrap(reason: .stepLimitExceeded, position: 0), steps: spent)
         }
+        restoreGlobals(of: frame)
         lazyRows.depth = frame.outerDepth
         finished = true
         for entry in objects.environment {
@@ -591,6 +595,24 @@ extension Machine {
         guard lazyRows.leases[request.site]?[request.key]?.generation == request.generation,
               let row = lazyRows.onDemandRows[request.site]?[request.key], row.index == request.index, row.generation == request.generation else { return nil }
         return row.node
+    }
+
+    private func retainedRestoredGlobalRefs() -> [Ref] {
+        program.lazyRowRestoredRefSlots.map { slot in
+            let value = globalRefs[slot]
+            retain(value)
+            return value
+        }
+    }
+
+    private func restoreGlobals(of frame: LazyRowBuildFrame) {
+        for (slot, value) in zip(program.lazyRowRestoredRawSlots, frame.outerGlobalRaw) {
+            globalRaw[slot] = value
+        }
+        for (slot, value) in zip(program.lazyRowRestoredRefSlots, frame.outerGlobalRefs) {
+            heap.release(globalRefs[slot])
+            globalRefs[slot] = value
+        }
     }
 
     private func discardRowOfAnEndedLease() {

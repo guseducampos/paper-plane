@@ -91,7 +91,7 @@ extension Resolver {
         return call
     }
 
-    func makeLazyRows(rootView: FunctionDecl?) -> FunctionDecl? {
+    func makeLazyRows() -> FunctionDecl? {
         var made = false
         var capturesNavigation = false
         for candidate in lazyRowCandidates {
@@ -105,7 +105,7 @@ extension Resolver {
         }
         guard made else { return nil }
         if capturesNavigation {
-            resetNavigationStateCapturedByLazyRows(rootView: rootView)
+            lazyRowRestoredGlobals = navigationStateLazyRowsCapture
         }
         let function = FunctionDecl(name: "invokeLazyRow", position: 0)
         let closureType = TypeRef.function(parameters: [.int], result: .view)

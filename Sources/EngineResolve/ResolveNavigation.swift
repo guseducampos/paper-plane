@@ -29,7 +29,6 @@ final class NavigationEnvironment {
     let entry = EnumDecl(name: "NavigationEntry")
     let context = StructDecl(name: "NavigationContext")
     let dismissAction = StructDecl(name: "DismissAction")
-    let initialContext: Variable
     let current: Variable
     let screens: Variable
     let screenSerials: Variable
@@ -60,7 +59,6 @@ final class NavigationEnvironment {
                 EnumPayloadField(label: nil, type: .function(parameters: [], result: .bool)),
             ]),
         ]
-        initialContext = Variable(name: "navigation.initialContext", isMutable: false, type: .structure(context), owner: main)
         current = Variable(name: "navigation.context", isMutable: true, type: .structure(context), owner: main)
         screens = Variable(name: "navigation.screens", isMutable: true, type: .array(.view), owner: main)
         screenSerials = Variable(name: "navigation.screenSerials", isMutable: true, type: .array(.int), owner: main)
@@ -78,7 +76,7 @@ final class NavigationEnvironment {
         linkIndex = FunctionDecl(name: "navigationLinkIndex", position: 0)
         presentedIndex = FunctionDecl(name: "navigationPresentedIndex", position: 0)
         coveringScreenIndex = FunctionDecl(name: "navigationCoveringScreenIndex", position: 0)
-        for variable in [initialContext, current, screens, screenSerials, claimedSerials, destinationCases, linkCounter, splitDestination, splitHasDestination, noClose, notShown, screensThisRender, writeBackSerial, droppedLastRender, writeBackRounds] {
+        for variable in [current, screens, screenSerials, claimedSerials, destinationCases, linkCounter, splitDestination, splitHasDestination, noClose, notShown, screensThisRender, writeBackSerial, droppedLastRender, writeBackRounds] {
             variable.isGlobal = true
             variable.isFileScope = true
         }
@@ -190,8 +188,7 @@ extension Resolver {
             position: at
         )
         navigation.declarations = [
-            .declare(navigation.initialContext, inactive),
-            .declare(navigation.current, read(navigation.initialContext, at)),
+            .declare(navigation.current, inactive),
             .declare(navigation.screens, Expr(.arrayLiteral([]), type: .array(.view), position: at)),
             .declare(navigation.screenSerials, Expr(.arrayLiteral([]), type: .array(.int), position: at)),
             .declare(navigation.claimedSerials, Expr(.arrayLiteral([]), type: .array(.int), position: at)),

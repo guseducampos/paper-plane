@@ -80,8 +80,8 @@ public final class Machine {
     private let functions: UnsafeMutablePointer<LoadedFunction>
     private let rawConstants: UnsafeMutablePointer<Int>
     private let stringConstants: UnsafeMutablePointer<Ref>
-    private let globalRaw: UnsafeMutablePointer<Int>
-    private let globalRefs: UnsafeMutablePointer<Ref>
+    let globalRaw: UnsafeMutablePointer<Int>
+    let globalRefs: UnsafeMutablePointer<Ref>
     private let globalCount: (raw: Int, ref: Int)
     private let globalAccess: UnsafeMutablePointer<Bool>
     private let globalInitialized: UnsafeMutablePointer<Bool>

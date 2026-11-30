@@ -48,6 +48,7 @@ final class ModuleCompiler {
             functionIndices[ObjectIdentifier(function)] = index
         }
         let compiled = resolved.functions.map(compileFunction)
+        let restored = resolved.lazyRowRestoredGlobals.map { variable in (slots: globalSlots(for: variable), layout: layouts.layout(of: variable.type)) }
         if layouts.oversizedType != nil {
             report(.unsupportedType, at: 0, item: "a value in this program is too large")
         } else if isOverExpressionBudget {
@@ -69,6 +70,8 @@ final class ModuleCompiler {
             taskInvoker: resolved.taskInvoker.map(index(of:)),
             shapeInvoker: resolved.shapeInvoker.map(index(of:)),
             lazyRowInvoker: resolved.lazyRowInvoker.map(index(of:)),
+            lazyRowRestoredRawSlots: restored.flatMap { $0.slots.raw..<($0.slots.raw + $0.layout.raw) },
+            lazyRowRestoredRefSlots: restored.flatMap { $0.slots.ref..<($0.slots.ref + $0.layout.ref) },
             viewLayouts: viewLayouts,
             buttonAPIs: resolved.buttonAPIs,
             costlyViewAPIs: resolved.costlyViewAPIs,
