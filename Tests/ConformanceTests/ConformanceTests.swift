@@ -1808,6 +1808,18 @@ struct LiveWindowTests {
     }
 
     @Test(
+        "List rows whose ForEach closure captures an object a parent body makes keep as many rows as a swiftc build, which does not run that body again for a child's update",
+        .disabled("known difference recorded in Docs/Pending.md: the engine runs every body on each update, so a parent body that makes a new object bumps its rows' capture version when only a child changed, and the List keeps more visited rows")
+    )
+    func listRowsCapturingANewObjectMadeByAParentBody() async throws {
+        let down = (1...30).map { InteractionStep.scroll(to: Double($0) * 600) }
+        let up = (24..<30).reversed().map { InteractionStep.scroll(to: Double($0) * 600) }
+        try await checkInteractiveProgram(
+            Interaction(file: "../KnownDivergences/list-rows-capture-a-new-object-made-by-a-parent-body.swift", steps: [.press(0)] + down + up)
+        )
+    }
+
+    @Test(
         "List rows whose ForEach closure captures a Color that changes keep every visited row, as in a swiftc build",
         .disabled("known difference recorded in Docs/Pending.md: SwiftUI compares a captured Color, Font or other SwiftUI value with its ==, and the engine, which holds those values as view nodes, treats them as unchanged")
     )
