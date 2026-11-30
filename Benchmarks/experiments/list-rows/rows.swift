@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 #if os(macOS)
 import AppKit
@@ -234,6 +235,53 @@ struct ChangeRow: View {
         RowBody(raw: raw, owned: owned).onChange(of: sharedTick.value) { Fired.changes.append(raw) }
     }
 }
+
+struct TaskRow: View {
+    let raw: Int
+    let owned: Bool
+
+    var body: some View {
+        RowBody(raw: raw, owned: owned).task { Fired.changes.append(raw) }
+    }
+}
+
+struct TaskIDRow: View {
+    let raw: Int
+    let owned: Bool
+
+    var body: some View {
+        RowBody(raw: raw, owned: owned).task(id: sharedTick.value) { Fired.changes.append(raw) }
+    }
+}
+
+struct ReceiveRow: View {
+    let raw: Int
+    let owned: Bool
+
+    var body: some View {
+        RowBody(raw: raw, owned: owned).onReceive(tickPublisher) { _ in Fired.changes.append(raw) }
+    }
+}
+
+struct AppearRow: View {
+    let raw: Int
+    let owned: Bool
+
+    var body: some View {
+        RowBody(raw: raw, owned: owned).onAppear { Fired.changes.append(raw) }
+    }
+}
+
+struct DisappearRow: View {
+    let raw: Int
+    let owned: Bool
+
+    var body: some View {
+        RowBody(raw: raw, owned: owned).onDisappear { Fired.changes.append(raw) }
+    }
+}
+
+let tickPublisher = PassthroughSubject<Int, Never>()
 
 @MainActor
 func anyRow(_ raw: Int, owned: Bool, traits: Bool, captured: Int) -> AnyView {
@@ -566,7 +614,17 @@ struct Rows: View {
             ForEach(model.items) { RowBody(raw: $0.raw, owned: true) }
                 .onDelete { offsets in model.items.remove(atOffsets: offsets) }
         default:
-            if rowModifierName == "onchange" {
+            if rowModifierName == "task" {
+                ForEach(model.items) { TaskRow(raw: $0.raw, owned: true) }
+            } else if rowModifierName == "taskid" {
+                ForEach(model.items) { TaskIDRow(raw: $0.raw, owned: true) }
+            } else if rowModifierName == "onreceive" {
+                ForEach(model.items) { ReceiveRow(raw: $0.raw, owned: true) }
+            } else if rowModifierName == "onappear" {
+                ForEach(model.items) { AppearRow(raw: $0.raw, owned: true) }
+            } else if rowModifierName == "ondisappear" {
+                ForEach(model.items) { DisappearRow(raw: $0.raw, owned: true) }
+            } else if rowModifierName == "onchange" {
                 ForEach(model.items) { ChangeRow(raw: $0.raw, owned: true) }
             } else if !captureKind.isEmpty {
                 capturingRows()
@@ -939,7 +997,7 @@ final class Driver {
         }
         Fired.changes = []
         await phase("shared tick changes") {
-            sharedTick.value += 1
+            sharedTick.value += 1; tickPublisher.send(sharedTick.value)
             await settle(300)
         }
         print("   onChange or task fired in [\(compressed(Fired.changes))]")

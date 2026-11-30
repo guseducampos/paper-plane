@@ -35,6 +35,8 @@ All numbers: M1 Pro, Swift 6.4.2, load average below 4 for timings (the simulato
 | `unary`, `anyslot`, `slotonly` | 1,000 slot bodies at the first frame | 1,000 (`anyslot`) |
 | `selfhoist` (list traits on the slot root) | 301 slot bodies; `scrollTo` the last of 10,000 rows made 10,021 slots and took 4.6 s against 0.23 s compiled; 100,000 did not finish in 200 s | 16 slot bodies (compiled: 15 rows) |
 
+Other row modifiers (second fix pass, `mod=<name>`, 1,000 rows, the shared tick changed once): `onReceive` of a publisher sent on each tick behaves like `onChange`, its action running in rows 0 to 199 and 899 to 999 (301 rows); `task(id:)` of the tick restarted only in the 22 visible rows; `task`, `onAppear` and `onDisappear` ran nothing on the tick, and every variant built the 22 visible rows' bodies at the first frame. The engine accepts `onReceive` only on the outermost view of `ContentView`'s body with a `Timer.publish` property, so it never reaches a row.
+
 The `onChange` row is why `Benchmarks/experiments/lazy-rows` recorded 301 rows for macOS `List`: its row carried `onChange`. Plain rows build only what is visible.
 
 ## How long a row keeps its state
