@@ -38,6 +38,9 @@ extension Machine {
         if operation == .endAnimation || operation == .requestAnimation || operation == .requestPlainTransaction {
             return performTransactionOperation(operation, registers)
         }
+        if operation == .nativeNavigation {
+            return performNavigationOperation(registers)
+        }
         if let reason = performTextOperation(operation, registers) ?? performNumberOperation(operation, registers)
             ?? performArrayOperation(operation, registers) ?? performTransactionOperation(operation, registers)
             ?? performTaskOperation(operation, registers)
@@ -46,8 +49,7 @@ extension Machine {
         }
         if let reason = performObjectOperation(operation, registers) ?? performSettingOperation(operation, registers) ?? performColorOperation(operation, registers)
             ?? performGeometryOperation(operation, registers) ?? performPathOperation(operation, registers)
-            ?? performTimerOperation(operation, registers) ?? performLazyRowOperation(operation, registers)
-            ?? performNavigationOperation(operation, registers) {
+            ?? performTimerOperation(operation, registers) ?? performLazyRowOperation(operation, registers) {
             return reason
         }
         if stepsUsed >= limits.maximumSteps { return .stepLimitExceeded }

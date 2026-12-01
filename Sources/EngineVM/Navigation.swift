@@ -31,8 +31,7 @@ extension Machine {
         return navigation.dismissRequests
     }
 
-    func performNavigationOperation(_ operation: LibraryOperation, _ registers: LibraryRegisters) -> TrapReason? {
-        guard operation == .nativeNavigation else { return nil }
+    func performNavigationOperation(_ registers: LibraryRegisters) -> TrapReason? {
         let serial = registers.raw[0]
         if serial == nativeNavigationQuery {
             registers.resultRaw[0] = navigation.drawsNatively ? 1 : 0

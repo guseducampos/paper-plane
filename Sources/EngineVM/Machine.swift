@@ -161,10 +161,10 @@ public final class Machine {
     var objects = ObjectState()
     var timers = TimerState()
     var lazyRows = LazyRowState()
-    var navigation = NavigationState()
     var pendingRowGeneration = 0
 
     public private(set) var output = ""
+    var navigation = NavigationState()
 
     public init(program: Program, limits: ResourceLimits = ResourceLimits()) {
         self.program = program
