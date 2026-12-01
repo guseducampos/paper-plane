@@ -11,7 +11,7 @@ LOAD_WAIT_LIMIT="${PERF_LOAD_WAIT_SECONDS:-1800}"
 REPEATS="${PERF_PROFILE_REPEATS:-200}"
 ALL_PROGRAMS="empty ui-dashboard ui-rows ui-settings-form ui-editable-rows view-tree ui-animated-toggle ui-list-rows-1000 ui-lazy-toggle-rows-10000"
 PROGRAMS="${PERF_ONLY:-$ALL_PROGRAMS}"
-SIDES="${PERF_SIDES:-engine native web-vanilla web-react}"
+SIDES="${PERF_SIDES:-engine native appkit web-vanilla web-react}"
 SDK_PATH="$(xcrun --sdk macosx --show-sdk-path)"
 MIN_MACOS="$(sed -n 's/^let minimumMacOSVersion = "\(.*\)"$/\1/p' "$ROOT/Package.swift")"
 SWIFTC_FLAGS=(-O -wmo -g -swift-version 6 -target "arm64-apple-macos$MIN_MACOS" -sdk "$SDK_PATH")
@@ -85,6 +85,35 @@ native_binary() {
     echo "$directory/program"
 }
 
+appkit_source() {
+    echo "$ROOT/Benchmarks/appkit/$1.swift"
+}
+
+has_appkit() {
+    [ -f "$(appkit_source "$1")" ]
+}
+
+appkit_binary() {
+    local program="$1" source key directory
+    source="$(appkit_source "$program")"
+    key="$( { compiler_identity; cat "$source" "$ROOT/Sources/dui/PerfProbe.swift" "$PERF/AppKitPerfDriver.swift"; } | shasum -a 256 | cut -c1-16)"
+    directory="$OUT/appkit/$program-$key"
+    if [ ! -x "$directory/program" ]; then
+        echo "building the AppKit $program with swiftc -O" >&2
+        rm -rf "$directory.staging"
+        mkdir -p "$directory.staging"
+        {
+            cat "$source"
+            printf '\nexit(runAppKitPerf { makeContentView() })\n'
+        } > "$directory.staging/main.swift"
+        (cd "$directory.staging" && xcrun swiftc "${SWIFTC_FLAGS[@]}" -module-name program main.swift \
+            "$ROOT/Sources/dui/PerfProbe.swift" "$PERF/AppKitPerfDriver.swift" -o program >&2)
+        rm -rf "$directory"
+        mv "$directory.staging" "$directory"
+    fi
+    echo "$directory/program"
+}
+
 web_host() {
     local key directory
     key="$( { compiler_identity; cat "$PERF/webhost/main.swift" "$ROOT/Sources/dui/PerfProbe.swift"; } | shasum -a 256 | cut -c1-16)"
@@ -145,6 +174,7 @@ run_side() {
     case "$side" in
         engine) "$DUI" perf "$(source_of "$program")" "$steps" ;;
         native) "$(native_binary "$program")" "$steps" ;;
+        appkit) "$(appkit_binary "$program")" "$steps" ;;
         web-vanilla|web-react) "$WEBHOST" "$(page_of "$program" "$side")" "$steps" "$(window_size "$program")" ;;
     esac > "$output" 2> "$output.stderr"
 }
@@ -184,6 +214,9 @@ measure() {
         probe_window_size "$program"
         for ((run = 0; run < WARMUPS + RUNS; run++)); do
             for side in $(rotated_sides "$run"); do
+                if [ "$side" = appkit ] && ! has_appkit "$program"; then
+                    continue
+                fi
                 wait_for_quiet
                 load="$(load_average)"
                 mkdir -p "$raw/$program/$side"
@@ -259,6 +292,9 @@ mkdir -p "$OUT"
 build_engine
 for program in $PROGRAMS; do
     native_binary "$program" > /dev/null
+    if has_appkit "$program"; then
+        appkit_binary "$program" > /dev/null
+    fi
 done
 WEBHOST="$(web_host)"
 case "$mode" in

@@ -3,8 +3,9 @@ import os
 import statistics
 import sys
 
-SIDES = ["engine", "native", "web-vanilla", "web-react"]
-SIDE_TITLES = {"engine": "engine", "native": "swiftc -O", "web-vanilla": "web vanilla", "web-react": "web React"}
+SIDES = ["engine", "native", "appkit", "web-vanilla", "web-react"]
+SIDE_TITLES = {"engine": "engine", "native": "swiftc -O", "appkit": "AppKit", "web-vanilla": "web vanilla", "web-react": "web React"}
+RATIO_TITLES = {"native": "engine / swiftc", "appkit": "engine / AppKit", "web-vanilla": "engine / vanilla", "web-react": "engine / React"}
 NOISE_LIMIT = 0.15
 
 
@@ -60,7 +61,7 @@ def derived(side, run):
         result["first_in_process"] = get("compile") + cold - before
         result["warm_first"] = get("warm_total")
         result["warm_compile"] = get("warm_compile")
-    elif side == "native":
+    elif side in ("native", "appkit"):
         result["draw"] = get("draw")
         result["hosting_setup"] = cold - before - get("draw")
         result["first_in_process"] = cold - before
@@ -197,7 +198,7 @@ def table(program, sides):
     add("Warm first frame (second instance), ms", "warm_first")
     rows.append(["Press to frame, median of all steps of all runs, ms"] + [pooled_median(sides[side]["steps_pooled"]) if sides.get(side) else "n/a" for side in SIDES]
                 + [ratio(sides["engine"]["steps_pooled"] if sides.get("engine") else None, sides[side]["steps_pooled"] if sides.get(side) else None) for side in SIDES[1:]])
-    rows.append(["Press to frame, worst step of all runs, ms"] + [worst(sides[side]["steps_pooled"]) if sides.get(side) else "n/a" for side in SIDES] + ["", "", ""])
+    rows.append(["Press to frame, worst step of all runs, ms"] + [worst(sides[side]["steps_pooled"]) if sides.get(side) else "n/a" for side in SIDES] + [""] * (len(SIDES) - 1))
     add("Longest host main-thread stall, ms", "longest_stall")
     add("Longest page event-loop gap, ms", "page_longest_gap")
     add("Footprint after first frame, MB", "footprint_first", megabytes)
@@ -205,7 +206,7 @@ def table(program, sides):
     add("Peak footprint by the end of the steps, MB", "peak_steps", megabytes)
     add("CPU time, launch to first frame, ms", "cpu_first")
     add("CPU time during the steps, ms", "cpu_during_steps")
-    header = ["", "engine", "swiftc -O", "web vanilla", "web React", "engine / swiftc", "engine / vanilla", "engine / React"]
+    header = [""] + [SIDE_TITLES[side] for side in SIDES] + [RATIO_TITLES[side] for side in SIDES[1:]]
     lines = [f"#### {program}", "", "| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
     lines += ["| " + " | ".join(row) + " |" for row in rows]
     return lines
@@ -217,7 +218,7 @@ def step_table(program, sides):
     count = len(sides["engine"]["steps"])
     if count == 0:
         return []
-    header = ["Step", "engine median / worst", "swiftc -O median / worst", "web vanilla median / worst", "web React median / worst", "vanilla page JS+layout", "React page JS+layout"]
+    header = ["Step"] + [SIDE_TITLES[side] + " median / worst" for side in SIDES] + ["vanilla page JS+layout", "React page JS+layout"]
     lines = ["", f"Press to frame per step for {program}, ms:", "", "| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
     for index in range(count):
         cells = [str(index)]
@@ -234,17 +235,19 @@ def step_table(program, sides):
 
 
 def split_table(results):
-    header = ["Program", "engine: to main", "app init", "compile", "build", "hosting setup", "draw", "swiftc: to main", "hosting setup", "draw", "vanilla: to main", "web view init", "load to paint", "React: load to paint"]
+    header = ["Program", "engine: to main", "app init", "compile", "build", "hosting setup", "draw", "swiftc: to main", "hosting setup", "draw", "AppKit: to main", "view setup", "draw", "vanilla: to main", "web view init", "load to paint", "React: load to paint"]
     lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
     for program, sides in results.items():
         engine = sides.get("engine") or {}
         native = sides.get("native") or {}
+        appkit = sides.get("appkit") or {}
         vanilla = sides.get("web-vanilla") or {}
         react = sides.get("web-react") or {}
         cells = [program,
                  milliseconds(engine.get("start_to_main")), milliseconds(engine.get("app_init")), milliseconds(engine.get("compile"), 2),
                  milliseconds(engine.get("build"), 2), milliseconds(engine.get("hosting_setup")), milliseconds(engine.get("draw")),
                  milliseconds(native.get("start_to_main")), milliseconds(native.get("hosting_setup")), milliseconds(native.get("draw")),
+                 milliseconds(appkit.get("start_to_main")), milliseconds(appkit.get("hosting_setup")), milliseconds(appkit.get("draw")),
                  milliseconds(vanilla.get("start_to_main")), milliseconds(vanilla.get("webview_init")), milliseconds(vanilla.get("load_to_paint")),
                  milliseconds(react.get("load_to_paint"))]
         lines.append("| " + " | ".join(cells) + " |")
