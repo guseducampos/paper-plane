@@ -14,6 +14,7 @@ import EngineVM
 @_exported import struct EngineVM.ResourceLimits
 @_exported import struct EngineVM.ViewNode
 @_exported import enum EngineVM.ViewArgument
+@_exported import enum EngineVM.ProgramChrome
 @_exported import enum EngineVM.ProgramEvent
 @_exported import struct EngineVM.ProgramFailure
 @_exported import enum EngineBytecode.TrapReason

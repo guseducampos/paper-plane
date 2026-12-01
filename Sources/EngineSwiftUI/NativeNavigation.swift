@@ -123,6 +123,10 @@ final class NativeNavigationRegistry {
         isInUse = true
     }
 
+    var heldEntryCount: Int {
+        screens.count + boxes.count + sites.count + links.count + dismissals.count + screenRevisions.entryCount
+    }
+
     func refresh(from root: ViewNode?, announcing: Bool) {
         guard isInUse, let root else { return }
         var found = NativeNavigationScan()

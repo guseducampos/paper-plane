@@ -1882,5 +1882,22 @@
     "file": "Conformance/iOS/Rendered/form-rows-with-delete-and-move.swift",
     "steps": [],
     "lazyRowTurns": "deferred"
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-destination-link-in-a-presented-screen-pushes-a-screen-slow-to-build.swift",
+    "steps": [
+      {
+        "element": "Show"
+      },
+      {
+        "element": "Heavy"
+      },
+      {
+        "element": "Back"
+      },
+      {
+        "element": "Show"
+      }
+    ]
   }
 ]

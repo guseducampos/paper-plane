@@ -303,7 +303,7 @@ public enum TrapReason: UInt16, Sendable, CaseIterable {
         case .unmatchedErrorText: "printed an error whose text the engine cannot match, such as a URLError, a DecodingError or an EncodingError, where the engine's check found none could arrive"
         case .adaptiveGridTooLarge: "a LazyVGrid or LazyHGrid with adaptive columns or rows was given room for more than \(maximumAdaptiveGridTracks) of them"
         case .tooManyLazyRows: "a ForEach in a lazy stack or grid holds more than \(maximumLazyRows) rows, or one in a List or Form more than \(maximumLazyListRows), which SwiftUI reads ids of on the main thread"
-        case .navigationChromeMismatch: "a program whose session draws navigation with the system's own stack was drawn inside the program's bounds, or the reverse; draw a ProgramSession only with a ProgramView of its model, which takes the session's chrome"
+        case .navigationChromeMismatch: "a program whose session draws navigation with the system's own stack was drawn by a view that draws the engine's own stack inside the program's bounds; draw a ProgramSession only with a ProgramView of its model, which takes the session's chrome"
         case .containersNestedTooDeeply: "navigation stacks, split views, tab views, pickers, geometry readers or presentations are nested more than \(maximumCostlyContainerNesting) deep"
         }
     }

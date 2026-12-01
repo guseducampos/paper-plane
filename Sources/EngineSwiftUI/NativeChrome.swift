@@ -183,10 +183,13 @@ struct NativeNavigationStack: View {
     let tokens: RenderContext
 
     var body: some View {
-        if node.bool(navigationNativeArgument) == true {
-            SystemNavigationStack(node: node, tokens: tokens)
-        } else {
+        if node.bool(navigationNativeArgument) != true {
             NavigationContainer(node: node, tokens: tokens)
+        } else if let registry = tokens.nativeNavigation {
+            SystemNavigationStack(node: node, tokens: tokens, registry: registry)
+        } else {
+            let stop = tokens.stopForLayout
+            Color.clear.onAppear { stop?(.navigationChromeMismatch) }
         }
     }
 }
@@ -194,11 +197,10 @@ struct NativeNavigationStack: View {
 struct SystemNavigationStack: View {
     let node: ViewNode
     let tokens: RenderContext
+    let registry: NativeNavigationRegistry
     @StateObject private var keys = NativeStackKeys()
-    @State private var ownRegistry = NativeNavigationRegistry()
 
     var body: some View {
-        let registry = tokens.nativeNavigation ?? ownRegistry
         let _ = registry.noteInUse()
         let levels = node.navigationLevels
         let pushed = Array(levels.dropFirst())

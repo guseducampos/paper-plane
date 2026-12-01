@@ -160,3 +160,37 @@ struct PresentationGateTests {
     #expect(keys.pending == nil)
     #expect(keys.entries(for: [NavigationLevel(serial: 3, views: [])]) == [.screen(3)])
 }
+
+private func nativeScreen(_ serial: Int, text: String) -> ViewNode {
+    let content = ViewNode(api: 1, arguments: [.string(text)])
+    return ViewNode(api: navigationScreenViewAPI, arguments: [nil, .views([content]), .int(serial), .bool(true), .int(0)])
+}
+
+private func nativeTree(showing screen: ViewNode?, serial: Int) -> ViewNode {
+    let receiver = ViewNode(api: 1, arguments: [.string("root")])
+    let site = ViewNode(api: navigationDestinationSiteViewAPI, arguments: [.view(receiver), .int(screen == nil ? -1 : serial), .int(7), nil, .bool(false), .int(0)])
+    let link = ViewNode(
+        api: navigationLinkViewAPI,
+        arguments: [.views([receiver]), nil, nil, nil, nil, .int(screen == nil ? -1 : serial), nil, .int(9)]
+    )
+    return ViewNode(api: 1, arguments: [.views([site, link] + (screen.map { [$0] } ?? []))])
+}
+
+@MainActor
+@Test func aClosedNativeScreenLeavesNothingInTheRegistry() {
+    let registry = NativeNavigationRegistry()
+    registry.noteInUse()
+    for serial in 1...1_000 {
+        registry.refresh(from: nativeTree(showing: nativeScreen(serial, text: "shown"), serial: serial), announcing: true)
+        let box = registry.box(for: serial, showing: [])
+        #expect(box.views.first?.string(0) == "shown")
+        #expect(registry.isSiteShown(7) && registry.isLinkPushed(9))
+        #expect(registry.screenRevisions.revision(of: serial) == 0)
+        registry.refresh(from: nativeTree(showing: nativeScreen(serial, text: "changed"), serial: serial), announcing: false)
+        #expect(box.views.first?.string(0) == "changed")
+        #expect(registry.screenRevisions.revision(of: serial) > 0)
+        registry.refresh(from: nativeTree(showing: nil, serial: serial), announcing: true)
+        #expect(!registry.isSiteShown(7) && !registry.isLinkPushed(9))
+        #expect(registry.heldEntryCount == 0)
+    }
+}
