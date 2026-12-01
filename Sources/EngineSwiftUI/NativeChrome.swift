@@ -332,22 +332,11 @@ struct NativeNestedLink: View {
         let link = node.int(7) ?? -1
         let _ = registry?.noteLink(link, serial: node.int(5) ?? -1)
         let shown = retained.retaining(node.int(5) ?? -1, from: registry)
-        let push = node.action(1)
-        let perform = tokens.perform
         let destination = NativeScreenContent(retained: shown, tokens: tokens.insideNestedScreen)
-        if node.bool(3) == true {
-            NavigationLink(isActive: pushedBinding(registry, link: link)) {
-                destination
-            } label: {
-                ChildViews(nodes: node.views(0), tokens: tokens)
-            }
-        } else {
-            Button(action: { perform(push) }) {
-                ChildViews(nodes: node.views(0), tokens: tokens)
-            }
-            .navigationDestination(isPresented: pushedBinding(registry, link: link)) {
-                destination
-            }
+        NavigationLink(isActive: pushedBinding(registry, link: link)) {
+            destination
+        } label: {
+            ChildViews(nodes: node.views(0), tokens: tokens)
         }
     }
 

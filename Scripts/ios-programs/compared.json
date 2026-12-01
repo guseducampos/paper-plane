@@ -1693,6 +1693,60 @@
     ]
   },
   {
+    "file": "Conformance/iOS/Interactive/navigation-destination-form-section-link-in-a-presented-screen.swift",
+    "steps": [
+      {
+        "element": "Show form"
+      },
+      {
+        "element": "Row"
+      },
+      0
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-destination-disclosure-group-link-in-a-presented-screen.swift",
+    "steps": [
+      {
+        "element": "Show form"
+      },
+      {
+        "element": "More"
+      },
+      {
+        "element": "Row"
+      },
+      0
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-destination-menu-link-in-a-presented-screen.swift",
+    "steps": [
+      {
+        "element": "Show menu"
+      },
+      {
+        "element": "Actions"
+      },
+      {
+        "element": "Row"
+      },
+      0
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-destination-toolbar-link-in-a-presented-screen.swift",
+    "steps": [
+      {
+        "element": "Show screen"
+      },
+      {
+        "element": "Row"
+      },
+      0
+    ]
+  },
+  {
     "file": "Conformance/Rendered/LazyRows/identifiable-strings-in-a-grid-and-sections.swift",
     "steps": []
   },
