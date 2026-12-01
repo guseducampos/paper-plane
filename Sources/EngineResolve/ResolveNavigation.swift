@@ -646,8 +646,7 @@ extension Resolver {
             try rejectSidebarLinkInsideARow(call, at: at)
         }
         var selectedRow: Variable?
-        var nativeLinkArguments: [Expr?]?
-        var nativeLinkSetup: [Stmt] = []
+        var nativeLink: NativeLinkArguments?
         switch parts.target {
         case .destination(let destination):
             if innermostStackHasPath {
@@ -680,14 +679,12 @@ extension Resolver {
                     return try self.withinLazyContent(destination)
                 }
                 inScope.append(.ifElse([.boolean(isActive)], then: screen, otherwise: []))
-                let pushedSerial = navigationLocal(.int, isMutable: true)
-                nativeLinkSetup = [
-                    .declare(pushedSerial, integer(-1, at)),
-                    .ifElse([.boolean(isActive)], then: [
-                        .assign(target: read(pushedSerial, at), value: Expr(.subscriptGet(contextField(.serials), read(index, at)), type: .int, position: at), position: at),
-                    ], otherwise: []),
-                ]
-                nativeLinkArguments = [read(pushedSerial, at), closingLink(navigation, context: context, id: id, at: at), read(id, at)]
+                let pushedSerial = Expr(.subscriptGet(contextField(.serials), read(index, at)), type: .int, position: at)
+                nativeLink = NativeLinkArguments(
+                    isPushed: isActive,
+                    pushed: [pushedSerial, closingLink(navigation, context: context, id: id, at: at), read(id, at)],
+                    resting: [integer(-1, at), nil, read(id, at)]
+                )
             }
             entry = Expr(.enumCase(navigation.entry, linkEntryCase, [read(id, at)]), type: .enumeration(navigation.entry), position: at)
             entryCase = linkEntryCase
@@ -707,10 +704,15 @@ extension Resolver {
         let node = selectedRow.map { selected in
             Expr(.view(api: tagAPI, arguments: [read(labelViews, at), literal(true, at), read(selected, at), push, literal(true, at)]), type: .view, position: at)
         } ?? Expr(.view(api: navigationLinkAPI, arguments: linkArguments), type: .view, position: at)
-        if selectedRow == nil, let nativeLinkArguments {
-            let nativeNode = Expr(.view(api: navigationLinkAPI, arguments: linkArguments + nativeLinkArguments), type: .view, position: at)
+        if selectedRow == nil, let nativeLink {
+            let pushedNode = Expr(.view(api: navigationLinkAPI, arguments: linkArguments + nativeLink.pushed), type: .view, position: at)
+            let restingNode = Expr(.view(api: navigationLinkAPI, arguments: linkArguments + nativeLink.resting), type: .view, position: at)
             inScope.append(whenDrawnNatively(
-                nativeLinkSetup + [.assign(target: read(built, at), value: nativeNode, position: at)],
+                [.ifElse([.boolean(nativeLink.isPushed)], then: [
+                    .assign(target: read(built, at), value: pushedNode, position: at),
+                ], otherwise: [
+                    .assign(target: read(built, at), value: restingNode, position: at),
+                ])],
                 otherwise: [.assign(target: read(built, at), value: node, position: at)],
                 at: at
             ))
@@ -1573,4 +1575,10 @@ extension Resolver {
         }
         return Expr(.view(api: searchableAPI, arguments: [receiver, binding, prompt]), type: .view, position: at)
     }
+}
+
+private struct NativeLinkArguments {
+    let isPushed: Expr
+    let pushed: [Expr?]
+    let resting: [Expr?]
 }

@@ -347,7 +347,15 @@ struct NativeNestedLink: View {
         let close = node.action(6)
         return Binding(
             get: { MainActor.assumeIsolated { registry?.isLinkPushed(link) ?? false } },
-            set: { pushed in MainActor.assumeIsolated { pushed ? perform(push) : performSystemAction(close) } }
+            set: { pushed in
+                MainActor.assumeIsolated {
+                    if pushed {
+                        perform(push)
+                    } else if close >= 0 {
+                        performSystemAction(close)
+                    }
+                }
+            }
         )
     }
 }

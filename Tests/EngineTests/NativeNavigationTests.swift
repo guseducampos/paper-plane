@@ -204,6 +204,18 @@ struct ContentView: View {
 }
 """
 
+private let manyLinksProgram = """
+struct ContentView: View {
+    var body: some View {
+        NavigationStack {
+            List(0..<200, id: \\.self) { number in
+                NavigationLink("Link \\(number)") { Text("Screen \\(number)") }
+            }
+        }
+    }
+}
+"""
+
 private func actions(in node: ViewNode) -> [Int] {
     var found: [Int] = []
     func visit(_ node: ViewNode) {
@@ -299,12 +311,30 @@ struct NativeNavigationTests {
         node = try await press(first.action(6), in: session)
         #expect(depth(of: node) == 1)
         #expect(link(titled: "First", in: node)?.int(5) == -1)
+        #expect(link(titled: "First", in: node)?.action(6) == -1)
         node = try await press(link(titled: "Second", in: node)?.action(1), in: session)
         #expect(depth(of: node) == 2)
-        let staleClose = try #require(link(titled: "First", in: node)).action(6)
-        node = try await press(staleClose, in: session)
+        node = try await press(first.action(6), in: session)
         #expect(depth(of: node) == 2)
         #expect(texts(in: try #require(topScreen(of: node))).contains("Second screen"))
+        #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+    }
+
+    @Test func onlyAPushedLinkCarriesACloseAction() async throws {
+        let session = try #require(session(manyLinksProgram, chrome: .native))
+        var node = try #require(rendered(session.outcome))
+        let links = nodes(withAPI: navigationLinkViewAPI, in: node)
+        #expect(links.count == 200)
+        #expect(links.allSatisfy { $0.arguments.count == 8 && $0.action(6) == -1 })
+        let restingActions = actions(in: node).count
+        #expect(restingActions <= links.count + 4)
+        node = try await press(links[7].action(1), in: session)
+        #expect(depth(of: node) == 1)
+        let pushed = nodes(withAPI: navigationLinkViewAPI, in: node).filter { $0.action(6) >= 0 }
+        #expect(pushed.count == 1)
+        #expect(pushed.first?.int(7) == links[7].int(7))
+        node = try await press(pushed.first?.action(6), in: session)
+        #expect(depth(of: node) == 0)
         #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
