@@ -1619,6 +1619,80 @@
     ]
   },
   {
+    "file": "Conformance/iOS/Interactive/navigation-destination-presented-screen-writes-its-state-on-appear.swift",
+    "steps": [
+      {
+        "element": "Show"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-destination-item-screen-writes-its-state-on-appear.swift",
+    "steps": [
+      {
+        "element": "Show"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-destination-link-in-a-presented-screen-pushes-a-screen-that-writes-on-appear.swift",
+    "steps": [
+      {
+        "element": "Show"
+      },
+      {
+        "element": "Push leaf"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-destination-presented-screen-written-by-a-task.swift",
+    "steps": [
+      {
+        "element": "Show"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-destination-item-screen-written-by-a-task.swift",
+    "steps": [
+      {
+        "element": "Show"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-destination-link-in-a-presented-screen-pushes-a-screen-written-by-a-task.swift",
+    "steps": [
+      {
+        "element": "Show"
+      },
+      {
+        "element": "Push leaf"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-destination-presented-screen-with-lazy-rows-that-write-on-appear.swift",
+    "steps": [
+      {
+        "element": "Show rows"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/iOS/Interactive/navigation-destination-form-link-in-a-presented-screen.swift",
+    "steps": [
+      {
+        "element": "Show form"
+      },
+      {
+        "element": "Row"
+      },
+      0
+    ]
+  },
+  {
     "file": "Conformance/Rendered/LazyRows/identifiable-strings-in-a-grid-and-sections.swift",
     "steps": []
   },

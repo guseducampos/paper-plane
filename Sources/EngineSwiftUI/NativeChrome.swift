@@ -249,12 +249,14 @@ struct NativeScreenContent: View {
     let tokens: RenderContext
     @ObservedObject private var box: NativeScreenBox
     @Environment(\.dismiss) private var dismiss
+    @Environment private var revision: Int
 
     init(serial: Int, views: [ViewNode], tokens: RenderContext) {
         self.serial = serial
         self.views = views
         self.tokens = tokens
         box = tokens.nativeNavigation?.box(for: serial, showing: views) ?? NativeScreenBox(views: views)
+        _revision = Environment(\EnvironmentValues.[nativeScreen: serial])
     }
 
     init(retained: RetainedScreen, tokens: RenderContext) {
@@ -262,9 +264,11 @@ struct NativeScreenContent: View {
         views = retained.box.views
         self.tokens = tokens
         box = retained.box
+        _revision = Environment(\EnvironmentValues.[nativeScreen: retained.serial])
     }
 
     var body: some View {
+        let _ = revision
         let _ = tokens.nativeNavigation?.register(dismiss, for: serial)
         SandboxedChildViews(nodes: box.views, tokens: tokens)
     }

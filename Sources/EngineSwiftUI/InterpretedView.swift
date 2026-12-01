@@ -1353,6 +1353,7 @@ public struct ProgramView: View {
                 lazyRowNeedsABatch: { model.lazyRowNeedsABatch() }
             )
             .environment(\.lazyRowRevisions, model.lazyDeliveries.rowRevisions)
+            .environment(\.nativeScreenRevisions, model.nativeNavigation.screenRevisions)
         }
     }
 

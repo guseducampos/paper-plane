@@ -14,12 +14,56 @@ final class NativeScreenBox: ObservableObject {
         self.views = views
     }
 
-    func show(_ shown: [ViewNode], announcing: Bool) {
-        guard shown != views else { return }
+    @discardableResult
+    func show(_ shown: [ViewNode], announcing: Bool) -> Bool {
+        guard shown != views else { return false }
         if announcing {
             objectWillChange.send()
         }
         views = shown
+        return true
+    }
+}
+
+struct NativeScreenRevisions: Equatable {
+    private var generation = 0
+    private var revisions: [Int: Int] = [:]
+
+    func revision(of serial: Int) -> Int {
+        revisions[serial] ?? 0
+    }
+
+    var entryCount: Int { revisions.count }
+
+    mutating func advance(_ serials: [Int]) {
+        guard !serials.isEmpty else { return }
+        generation &+= 1
+        for serial in serials {
+            revisions[serial] = generation
+        }
+    }
+
+    mutating func keep(_ isKept: (Int) -> Bool) {
+        revisions = revisions.filter { isKept($0.key) }
+    }
+
+    static func == (lhs: NativeScreenRevisions, rhs: NativeScreenRevisions) -> Bool {
+        lhs.generation == rhs.generation
+    }
+}
+
+private struct NativeScreenRevisionsKey: EnvironmentKey {
+    static let defaultValue = NativeScreenRevisions()
+}
+
+extension EnvironmentValues {
+    var nativeScreenRevisions: NativeScreenRevisions {
+        get { self[NativeScreenRevisionsKey.self] }
+        set { self[NativeScreenRevisionsKey.self] = newValue }
+    }
+
+    subscript(nativeScreen serial: Int) -> Int {
+        nativeScreenRevisions.revision(of: serial)
     }
 }
 
@@ -73,6 +117,7 @@ final class NativeNavigationRegistry {
     private var sites: [Int: Int] = [:]
     private var links: [Int: Int] = [:]
     private var dismissals: [Int: DismissAction] = [:]
+    private(set) var screenRevisions = NativeScreenRevisions()
 
     func noteInUse() {
         isInUse = true
@@ -82,10 +127,13 @@ final class NativeNavigationRegistry {
         guard isInUse, let root else { return }
         var found = NativeNavigationScan()
         found.scan(root)
-        for (serial, state) in found.screens {
-            boxes[serial]?.show(state.views, announcing: announcing)
+        var silentlyChanged: [Int] = []
+        for (serial, state) in found.screens where boxes[serial]?.show(state.views, announcing: announcing) == true && !announcing {
+            silentlyChanged.append(serial)
         }
         boxes = boxes.filter { found.screens[$0.key] != nil }
+        screenRevisions.keep { found.screens[$0] != nil }
+        screenRevisions.advance(silentlyChanged)
         dismissals = dismissals.filter { found.screens[$0.key] != nil }
         screens = found.screens
         sites = found.sites
