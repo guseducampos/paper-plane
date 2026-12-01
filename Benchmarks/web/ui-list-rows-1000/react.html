@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>List rows</title>
+<style>
+  html, body { margin: 0; background: #fff; color: #000; font: 13px -apple-system, system-ui, sans-serif; }
+  button { font: 13px -apple-system, system-ui, sans-serif; }
+  .app { width: 400px; height: 520px; display: flex; flex-direction: column; }
+  .bar { display: flex; justify-content: center; gap: 8px; }
+  .list { flex: 1; overflow-y: auto; }
+  .row { display: flex; justify-content: space-between; padding: 4px 16px; border-bottom: 1px solid #e5e5ea; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="../perf.js"></script>
+<script src="../vendor/react.production.min.js"></script>
+<script src="../vendor/react-dom.production.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var h = React.createElement;
+  var useState = React.useState;
+
+  function Row(props) {
+    return h("div", { className: "row" },
+      h("span", null, "Row " + props.number),
+      h("span", null, props.number % 3 === 0 ? "third" : ""));
+  }
+
+  function firstItems() {
+    var items = [];
+    for (var number = 0; number < 1000; number++) {
+      items.push(number);
+    }
+    return items;
+  }
+
+  function App() {
+    var counterState = useState(0);
+    var itemsState = useState(firstItems);
+    var nextState = useState(-1);
+    var jumpsState = useState(0);
+    var list = React.useRef(null);
+    var items = itemsState[0];
+    React.useLayoutEffect(function () { perfReady(); }, []);
+    React.useLayoutEffect(function () {
+      if (jumpsState[0] > 0) {
+        list.current.lastElementChild.scrollIntoView({ block: "start" });
+      }
+    }, [jumpsState[0]]);
+    return h("div", { className: "app" },
+      h("div", { className: "bar" },
+        h("button", { onClick: function () { counterState[1](counterState[0] + 1); } }, "Counter " + counterState[0]),
+        h("button", { onClick: function () {
+          itemsState[1]([nextState[0]].concat(items));
+          nextState[1](nextState[0] - 1);
+        } }, "Insert"),
+        h("button", { onClick: function () { jumpsState[1](jumpsState[0] + 1); } }, "Jump")),
+      h("div", { className: "list", ref: list }, items.map(function (number) {
+        return h(Row, { key: number, number: number });
+      })));
+  }
+
+  ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+})();
+</script>
+</body>
+</html>

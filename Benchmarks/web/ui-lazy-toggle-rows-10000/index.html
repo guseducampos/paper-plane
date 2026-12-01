@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Toggle rows</title>
+<style>
+  html, body { margin: 0; background: #fff; color: #000; font: 13px -apple-system, system-ui, sans-serif; }
+  button, input { font: 13px -apple-system, system-ui, sans-serif; }
+  #app { width: 400px; height: 520px; display: flex; flex-direction: column; align-items: center; }
+  #rows { align-self: stretch; flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 4px; }
+  .row-title { flex: 1; font-weight: 700; }
+  .row label { display: flex; align-items: center; gap: 4px; }
+  .open { color: #007aff; }
+  .done { color: #34c759; }
+</style>
+</head>
+<body>
+<div id="app">
+  <button id="counter">Counter 0</button>
+  <div id="rows"></div>
+</div>
+<script src="../perf.js"></script>
+<script>
+(function () {
+  "use strict";
+  var rows = document.getElementById("rows");
+  var counterButton = document.getElementById("counter");
+  var counter = 0;
+
+  function makeRow(number) {
+    var row = document.createElement("div");
+    row.className = "row";
+    var title = document.createElement("span");
+    title.className = "row-title";
+    title.textContent = "Row " + number;
+    var label = document.createElement("label");
+    var box = document.createElement("input");
+    box.type = "checkbox";
+    label.append(box, "Done");
+    var status = document.createElement("span");
+    status.className = "open";
+    status.textContent = "Open";
+    box.addEventListener("change", function () {
+      status.className = box.checked ? "done" : "open";
+      status.textContent = box.checked ? "Done" : "Open";
+    });
+    row.append(title, label, status);
+    return row;
+  }
+
+  counterButton.addEventListener("click", function () {
+    counter += 1;
+    counterButton.textContent = "Counter " + counter;
+  });
+
+  var fragment = document.createDocumentFragment();
+  for (var number = 0; number < 10000; number++) {
+    fragment.append(makeRow(number));
+  }
+  rows.append(fragment);
+  perfReady();
+})();
+</script>
+</body>
+</html>

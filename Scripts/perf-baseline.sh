@@ -9,7 +9,7 @@ WARMUPS="${PERF_WARMUPS:-2}"
 MAX_LOAD="${PERF_MAX_LOAD:-3}"
 LOAD_WAIT_LIMIT="${PERF_LOAD_WAIT_SECONDS:-1800}"
 REPEATS="${PERF_PROFILE_REPEATS:-200}"
-ALL_PROGRAMS="empty ui-dashboard ui-rows ui-settings-form ui-editable-rows view-tree ui-animated-toggle"
+ALL_PROGRAMS="empty ui-dashboard ui-rows ui-settings-form ui-editable-rows view-tree ui-animated-toggle ui-list-rows-1000 ui-lazy-toggle-rows-10000"
 PROGRAMS="${PERF_ONLY:-$ALL_PROGRAMS}"
 SIDES="${PERF_SIDES:-engine native web-vanilla web-react}"
 SDK_PATH="$(xcrun --sdk macosx --show-sdk-path)"
@@ -32,6 +32,8 @@ steps_of() {
         ui-editable-rows) echo '[0, {"toggle": 0, "to": true}, 0, {"toggle": 2, "to": false}]' ;;
         view-tree) echo '[0, 0]' ;;
         ui-animated-toggle) echo '[0, 0, 0]' ;;
+        ui-list-rows-1000) echo '[0, 1, 2, 0]' ;;
+        ui-lazy-toggle-rows-10000) echo '[0, {"toggle": 0, "to": true}, 0]' ;;
         *) echo "unknown program $1" >&2; exit 2 ;;
     esac
 }

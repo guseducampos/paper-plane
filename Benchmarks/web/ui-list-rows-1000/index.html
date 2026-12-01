@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>List rows</title>
+<style>
+  html, body { margin: 0; background: #fff; color: #000; font: 13px -apple-system, system-ui, sans-serif; }
+  button { font: 13px -apple-system, system-ui, sans-serif; }
+  #app { width: 400px; height: 520px; display: flex; flex-direction: column; }
+  #bar { display: flex; justify-content: center; gap: 8px; }
+  #list { flex: 1; overflow-y: auto; }
+  .row { display: flex; justify-content: space-between; padding: 4px 16px; border-bottom: 1px solid #e5e5ea; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bar">
+    <button id="counter">Counter 0</button>
+    <button id="insert">Insert</button>
+    <button id="jump">Jump</button>
+  </div>
+  <div id="list"></div>
+</div>
+<script src="../perf.js"></script>
+<script>
+(function () {
+  "use strict";
+  var list = document.getElementById("list");
+  var counterButton = document.getElementById("counter");
+  var counter = 0;
+  var next = -1;
+
+  function makeRow(number) {
+    var row = document.createElement("div");
+    row.className = "row";
+    var title = document.createElement("span");
+    title.textContent = "Row " + number;
+    var note = document.createElement("span");
+    note.textContent = number % 3 === 0 ? "third" : "";
+    row.append(title, note);
+    return row;
+  }
+
+  counterButton.addEventListener("click", function () {
+    counter += 1;
+    counterButton.textContent = "Counter " + counter;
+  });
+
+  document.getElementById("insert").addEventListener("click", function () {
+    list.prepend(makeRow(next));
+    next -= 1;
+  });
+
+  document.getElementById("jump").addEventListener("click", function () {
+    list.lastElementChild.scrollIntoView({ block: "start" });
+  });
+
+  var fragment = document.createDocumentFragment();
+  for (var number = 0; number < 1000; number++) {
+    fragment.append(makeRow(number));
+  }
+  list.append(fragment);
+  perfReady();
+})();
+</script>
+</body>
+</html>

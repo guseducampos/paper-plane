@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Toggle rows</title>
+<style>
+  html, body { margin: 0; background: #fff; color: #000; font: 13px -apple-system, system-ui, sans-serif; }
+  button, input { font: 13px -apple-system, system-ui, sans-serif; }
+  .app { width: 400px; height: 520px; display: flex; flex-direction: column; align-items: center; }
+  .rows { align-self: stretch; flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 4px; }
+  .row-title { flex: 1; font-weight: 700; }
+  .row label { display: flex; align-items: center; gap: 4px; }
+  .open { color: #007aff; }
+  .done { color: #34c759; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="../perf.js"></script>
+<script src="../vendor/react.production.min.js"></script>
+<script src="../vendor/react-dom.production.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var h = React.createElement;
+  var useState = React.useState;
+
+  function Row(props) {
+    var onState = useState(false);
+    var isOn = onState[0];
+    return h("div", { className: "row" },
+      h("span", { className: "row-title" }, "Row " + props.number),
+      h("label", null,
+        h("input", { type: "checkbox", checked: isOn, onChange: function (event) { onState[1](event.target.checked); } }),
+        "Done"),
+      isOn ? h("span", { className: "done" }, "Done") : h("span", { className: "open" }, "Open"));
+  }
+
+  function App() {
+    var counterState = useState(0);
+    React.useLayoutEffect(function () { perfReady(); }, []);
+    var rows = [];
+    for (var number = 0; number < 10000; number++) {
+      rows.push(h(Row, { key: number, number: number }));
+    }
+    return h("div", { className: "app" },
+      h("button", { onClick: function () { counterState[1](counterState[0] + 1); } }, "Counter " + counterState[0]),
+      h("div", { className: "rows" }, rows));
+  }
+
+  ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+})();
+</script>
+</body>
+</html>
