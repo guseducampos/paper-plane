@@ -445,13 +445,11 @@ public final class ProgramModel: ObservableObject {
         failure: @escaping @MainActor () -> ProgramFailure? = { nil },
         loadImage: @escaping @MainActor (String) async -> LoadedImage? = { _ in nil },
         drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil,
-        lazyRows: LazyRowHandlers? = nil,
-        chrome: ProgramChrome = .contained,
-        nativeDismissRequests: @escaping @MainActor () -> [Int] = { [] }
+        lazyRows: LazyRowHandlers? = nil
     ) {
         self.init(
             node: node, mode: .eachBatch(handle: handle, publication: publication), liveTasks: liveTasks, failure: failure,
-            loadImage: loadImage, drawShape: drawShape, lazyRows: lazyRows, chrome: chrome, nativeDismissRequests: nativeDismissRequests
+            loadImage: loadImage, drawShape: drawShape, lazyRows: lazyRows, chrome: .contained, nativeDismissRequests: { [] }
         )
     }
 

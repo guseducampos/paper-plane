@@ -3,7 +3,9 @@ import EngineBytecode
 import EngineHarness
 import EngineSwiftUI
 import EngineVM
+import SwiftUI
 import Testing
+import ViewSnapshot
 
 private func session(_ body: String, chrome: ProgramChrome) -> ProgramSession? {
     guard case .compiled(let compiled) = compileProgram(source: "import SwiftUI\n\n" + body) else { return nil }
@@ -407,6 +409,37 @@ struct NativeNavigationTests {
             #expect(model.chrome == chrome)
             _ = session.close()
         }
+    }
+
+    @Test func aNativeSessionDrawnBareDrawsNoEngineStack() throws {
+        guard case .compiled(let compiled) = compileProgram(source: "import SwiftUI\n\n" + nestedLinksProgram) else {
+            Issue.record("the program did not compile")
+            return
+        }
+        let size = CGSize(width: 240, height: 240)
+        let native = ProgramSession(compiled, chrome: .native)
+        let contained = ProgramSession(compiled, chrome: .contained)
+        let nativeNode = try #require(rendered(native.outcome))
+        let containedNode = try #require(rendered(contained.outcome))
+        let blank = snapshotPNG(of: Color.white, inFixedSize: size)
+        #expect(snapshotPNG(of: InterpretedView(node: containedNode).background(Color.white), inFixedSize: size) != blank)
+        #expect(snapshotPNG(of: InterpretedView(node: nativeNode).background(Color.white), inFixedSize: size) == blank)
+        _ = native.close()
+        _ = contained.close()
+    }
+
+    @Test func aNativeSessionHandedToAModelThroughItsHandleStops() throws {
+        guard case .compiled(let compiled) = compileProgram(source: "import SwiftUI\n\n" + nestedLinksProgram) else {
+            Issue.record("the program did not compile")
+            return
+        }
+        let session = ProgramSession(compiled, chrome: .native)
+        let node = try #require(rendered(session.outcome))
+        let model = ProgramModel(node: node, handle: { rendered(await session.handle($0)) })
+        #expect(model.chrome == .contained)
+        _ = snapshotPNG(of: ProgramView(model: model), inFixedSize: CGSize(width: 240, height: 240))
+        #expect(model.failure?.reason == .navigationChromeMismatch)
+        _ = session.close()
     }
 
     @Test func aNativeSessionDrawnInsideTheProgramsBoundsStops() async throws {

@@ -148,7 +148,7 @@ extension View {
     func stoppingWhenDrawnNatively(_ node: ViewNode, _ tokens: RenderContext) -> some View {
         if node.bool(navigationNativeArgument) == true {
             let stop = tokens.stopForLayout
-            onAppear { stop?(.navigationChromeMismatch) }
+            Color.clear.onAppear { stop?(.navigationChromeMismatch) }
         } else {
             self
         }
