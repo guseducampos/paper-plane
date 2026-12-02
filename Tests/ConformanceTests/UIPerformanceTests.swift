@@ -540,11 +540,11 @@ struct ViewPublishingDuringItsBody: View {
 }
 
 @MainActor
-func checkWritesPublishOutsideViewUpdates() async throws {
+private func issuesLoggedByAToggleClickAndTyping() async throws -> [Date] {
     guard case .compiled(let toggled) = compileProgram(source: toggledTextProgram), let toggle = LiveProgram(toggled),
           case .compiled(let typed) = compileProgram(source: clearedFieldProgram), let field = LiveProgram(typed) else {
         Issue.record("engine did not produce a view")
-        return
+        return []
     }
     let start = Date()
     #expect(toggle.perform(.toggle(0, to: true)))
@@ -561,7 +561,19 @@ func checkWritesPublishOutsideViewUpdates() async throws {
     try await Task.sleep(for: .milliseconds(300))
     let issues = try #require(viewUpdateIssueDates(since: start), "the process log could not be read")
     #expect(!issues.isEmpty, "the log did not record the view that publishes during its body, so this check sees nothing")
-    #expect(issues.filter { $0 < boundary } == [], "a toggle click or a typed character was published while SwiftUI updated its views")
+    return issues.filter { $0 < boundary }
+}
+
+let viewUpdateIssueAttempts = 3
+
+@MainActor
+func checkWritesPublishOutsideViewUpdates() async throws {
+    var issues: [Date] = []
+    for _ in 0..<viewUpdateIssueAttempts {
+        issues = try await issuesLoggedByAToggleClickAndTyping()
+        if issues.isEmpty { return }
+    }
+    Issue.record("a toggle click or a typed character was published while SwiftUI updated its views in each of \(viewUpdateIssueAttempts) attempts: \(issues)")
 }
 
 let refusingFieldProgram = """

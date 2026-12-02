@@ -5158,5 +5158,14 @@
         "scroll": 0.0
       }
     ]
+  },
+  {
+    "file": "text-field-typing-removes-a-view-with-on-disappear.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "a"
+      }
+    ]
   }
 ]

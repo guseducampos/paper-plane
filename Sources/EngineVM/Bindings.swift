@@ -278,6 +278,11 @@ extension Machine {
         return nil
     }
 
+    func holdsValue(_ state: BoundState, _ value: ViewArgument) -> Bool {
+        guard let root = state.root, Self.matches(state.kind, value), !storagePointer(root).pointee.isBeingModified else { return false }
+        return alreadyHolds(state, value, root: root)
+    }
+
     func writeLeaf(_ state: BoundState, _ value: ViewArgument) -> BindingWrite {
         guard let root = state.root, Self.matches(state.kind, value) else { return .ignored }
         let storage = storagePointer(root)

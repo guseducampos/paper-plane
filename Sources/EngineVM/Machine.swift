@@ -553,6 +553,11 @@ public final class Machine {
         return writeLeaf(binding, value)
     }
 
+    public func bindingHolds(_ index: Int, _ value: ViewArgument) -> Bool {
+        guard let binding = bindings[index] else { return false }
+        return holdsValue(binding, value)
+    }
+
     public func beginAction(_ index: Int, allowingSteps steps: Int, afterRemoval: Bool = false) -> Bool {
         let recorded = actions.first(where: { $0.identity == index }) ?? (afterRemoval ? removedAction(index) : nil)
         guard let invoker = program.actionInvoker, recorded?.isShape == false, let action = recorded?.closure else {
