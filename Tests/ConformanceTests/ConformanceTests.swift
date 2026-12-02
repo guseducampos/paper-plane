@@ -2043,6 +2043,16 @@ struct LiveWindowTests {
         try await checkFieldClearedInTheSameBatch()
     }
 
+    @Test("A toggle click runs its write inside the click and SwiftUI's next pass renders it once")
+    func aToggleClickRunsInsideTheClickAndRendersInThePass() async throws {
+        try await checkAToggleClickRunsInsideTheClickAndRendersInThePass()
+    }
+
+    @Test("A toggle click and typing publish outside SwiftUI's view updates")
+    func writesPublishOutsideViewUpdates() async throws {
+        try await checkWritesPublishOutsideViewUpdates()
+    }
+
     @MainActor
     @Test("A step that stays busy past its limit has no timing")
     func aStepThatStaysBusyHasNoTiming() async throws {

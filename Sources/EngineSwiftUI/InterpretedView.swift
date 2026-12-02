@@ -563,7 +563,8 @@ public final class ProgramModel: ObservableObject {
         isFlushingGeometry = true
         defer { isFlushingGeometry = false }
         for (binding, value) in reports.sorted(by: { $0.key < $1.key }) {
-            write(binding, value)
+            noteWrite(binding, value)
+            enqueue(.write(binding, value))
         }
     }
 
@@ -745,22 +746,34 @@ public final class ProgramModel: ObservableObject {
     }
 
     public func write(_ binding: Int, _ value: ViewArgument) {
-        forgetGeometryHistory()
-        writeSequence += 1
-        pendingWrites[binding] = (value, writeSequence)
-        enqueue(.write(binding, value))
+        noteWrite(binding, value)
+        handleNow([.write(binding, value)])
     }
 
     public func write(_ binding: Int, _ value: ViewArgument, thenPerforming action: Int) {
-        write(binding, value)
-        pendingEvents.append(.action(action))
+        noteWrite(binding, value)
+        handleNow([.write(binding, value), .action(action)])
     }
 
     public func write(_ binding: Int, _ value: ViewArgument, committing action: Int, first commitsFirst: Bool) {
         guard commitsFirst else { return write(binding, value, thenPerforming: action) }
         guard bridgeFailure == nil else { return }
-        pendingEvents.append(.action(action))
-        write(binding, value)
+        noteWrite(binding, value)
+        handleNow([.action(action), .write(binding, value)])
+    }
+
+    private func noteWrite(_ binding: Int, _ value: ViewArgument) {
+        forgetGeometryHistory()
+        writeSequence += 1
+        pendingWrites[binding] = (value, writeSequence)
+    }
+
+    private func handleNow(_ events: [ProgramEvent]) {
+        guard bridgeFailure == nil else { return }
+        pendingEvents += events
+        isIdle = false
+        guard !isDraining else { return }
+        drainStartingNow()
     }
 
     func attach(_ display: TreeDisplay) {
@@ -930,7 +943,7 @@ public final class ProgramModel: ObservableObject {
             return true
         }
         guard let next = pendingEvents.first else { return false }
-        return !next.isUnattended || wasPassRefused && next.comesFromTheProgramsOwnWait
+        return !(next.isUnattended || next.isHostWrite) || wasPassRefused && next.comesFromTheProgramsOwnWait
     }
 
     private var hasLiveDisplay: Bool {
@@ -946,7 +959,7 @@ public final class ProgramModel: ObservableObject {
         isRunningABatch = false
         switch result {
         case .changed(let groups):
-            if batch.contains(where: { !$0.isUnattended }) {
+            if batch.contains(where: { !($0.isUnattended || $0.isHostWrite) }) {
                 isRenderDue = true
             }
             noteChangedBatch(groups, through: lastSequenceInBatch, before: previous)

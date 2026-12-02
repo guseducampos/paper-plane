@@ -179,6 +179,51 @@ struct IntermediateActionTests {
         _ = session.close()
     }
 
+    @Test("Writes of values already held do not age the change callbacks of an earlier update")
+    func heldWritesLeaveTheChangeCallbackWindowAlone() async throws {
+        guard case .compiled(let compiled) = compileProgram(source: """
+        import SwiftUI
+
+        struct ContentView: View {
+            @State private var name = ""
+            @State private var a = 0
+            @State private var b = 0
+
+            var body: some View {
+                VStack {
+                    TextField("Name", text: $name)
+                    Text("a \\(a) b \\(b)")
+                        .onChange(of: a) { old, new in print("a changed", old, new) }
+                    Button("Go") {
+                        withAnimation(.linear(duration: 0.2)) { a += 1 }
+                        b += 1
+                    }
+                }
+            }
+        }
+        """) else {
+            Issue.record("the program was rejected")
+            return
+        }
+        let session = ProgramSession(compiled)
+        guard case .rendered(let root) = session.outcome, let go = buttons(in: root).first else {
+            Issue.record("no view")
+            return
+        }
+        let field = 0
+        _ = await session.handle([.action(go)])
+        let steps = session.takeIntermediateSteps()
+        let callback = try #require(steps.first.flatMap { changeCallbacks(in: $0.node).first })
+        for _ in 0..<(intermediateActionBatches + 2) {
+            #expect(await session.run([.write(field, .string(""))]) == .unchanged)
+            session.write(binding: field, .string(""))
+        }
+        _ = await session.handle([.unattendedAction(callback)])
+        #expect(session.failure == nil, "\(String(describing: session.failure))")
+        #expect(session.takeOutput() == "a changed 0 1\n")
+        _ = session.close()
+    }
+
     @Test(arguments: [animatedTaskProgram, animatedTimerProgram])
     func groupsPublishedForeverKeepABoundedNumberOfActions(source: String) async throws {
         let running = try #require(ClockedSession(source))

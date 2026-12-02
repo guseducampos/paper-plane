@@ -278,10 +278,16 @@ extension Machine {
         return nil
     }
 
+    func holdsValue(_ state: BoundState, _ value: ViewArgument) -> Bool {
+        guard let root = state.root, Self.matches(state.kind, value), !storagePointer(root).pointee.isBeingModified else { return false }
+        return alreadyHolds(state, value, root: root)
+    }
+
     func writeLeaf(_ state: BoundState, _ value: ViewArgument) -> BindingWrite {
         guard let root = state.root, Self.matches(state.kind, value) else { return .ignored }
         let storage = storagePointer(root)
         guard !storage.pointee.isBeingModified else { return .ignored }
+        guard !alreadyHolds(state, value, root: root) else { return .unchanged }
         if let reason = noteWrite(root) {
             return .trapped(MachineTrap(reason: reason, position: state.position))
         }
@@ -326,6 +332,32 @@ extension Machine {
             return .ignored
         }
         return .written
+    }
+
+    private func alreadyHolds(_ state: BoundState, _ value: ViewArgument, root: ObjectPointer) -> Bool {
+        let lookup = state.path.withUnsafeBufferPointer { path in
+            locateLeaf(BindingTarget(root: root, path: path, position: state.position), unique: false)
+        }
+        guard case .found(let leaf) = lookup else { return false }
+        switch (state.kind, value) {
+        case (.boolBinding, .bool(let flag)):
+            return leaf.fits(raw: 1, refs: 0) && leaf.raw?.pointee == (flag ? 1 : 0)
+        case (.intBinding, .int(let number)):
+            return leaf.fits(raw: 1, refs: 0) && leaf.raw?.pointee == number
+        case (.doubleBinding, .double(let number)), (.dateBinding, .double(let number)):
+            return leaf.fits(raw: 1, refs: 0) && leaf.raw?.pointee == Int(Int64(bitPattern: number.bitPattern))
+        case (.optionalIntBinding, .optionalIntBinding(_, let number)):
+            guard leaf.fits(raw: 2, refs: 0), let number else { return leaf.fits(raw: 2, refs: 0) && leaf.raw?[0] == 0 }
+            return leaf.raw?[0] == 1 && leaf.raw?[1] == number
+        case (.optionalDoubleBinding, .optionalDoubleBinding(_, let number)):
+            guard leaf.fits(raw: 2, refs: 0), let number else { return leaf.fits(raw: 2, refs: 0) && leaf.raw?[0] == 0 }
+            return leaf.raw?[0] == 1 && leaf.raw?[1] == Int(Int64(bitPattern: number.bitPattern))
+        case (.stringBinding, .string(let text)):
+            guard leaf.fits(raw: 0, refs: 1), let held = leaf.refs?.pointee, held.pointee.kind == .string else { return false }
+            return stringValue(held).utf8.elementsEqual(text.utf8)
+        default:
+            return false
+        }
     }
 
     private static func matches(_ kind: ViewArgumentKind, _ value: ViewArgument) -> Bool {

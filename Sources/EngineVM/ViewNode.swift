@@ -200,6 +200,7 @@ public struct ViewNode: Sendable, Equatable {
 
 public enum BindingWrite: Sendable, Equatable {
     case written
+    case unchanged
     case ignored
     case exceededMemory
     case trapped(MachineTrap)
@@ -224,8 +225,10 @@ public enum ProgramEvent: Sendable, Equatable {
     }
 
     public var keepsRemovedActions: Bool {
-        if case .systemAction = self { return true }
-        return isUnattended
+        switch self {
+        case .systemAction, .write: true
+        default: isUnattended
+        }
     }
 
     public var isUnattended: Bool {
