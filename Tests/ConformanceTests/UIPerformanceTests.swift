@@ -4,6 +4,8 @@ import EngineBytecode
 import EngineHarness
 import EngineSwiftUI
 import Foundation
+import OSLog
+import SwiftUI
 import Testing
 import ViewSnapshot
 
@@ -511,9 +513,73 @@ struct ContentView: View {
 }
 """
 
+let viewUpdateIssueSubsystem = "com.apple.runtime-issues"
+
+func viewUpdateIssueDates(since start: Date) -> [Date]? {
+    guard let store = try? OSLogStore(scope: .currentProcessIdentifier),
+          let entries = try? store.getEntries(at: store.position(date: start)) else { return nil }
+    return entries.compactMap { $0 as? OSLogEntryLog }
+        .filter { $0.subsystem == viewUpdateIssueSubsystem && $0.composedMessage.contains("view update") && $0.date >= start }
+        .map(\.date)
+}
+
+@MainActor
+final class PublishingDuringItsBody: ObservableObject {
+    @Published var count = 0
+}
+
+struct ViewPublishingDuringItsBody: View {
+    @ObservedObject var model: PublishingDuringItsBody
+
+    var body: some View {
+        if model.count == 0 {
+            let _ = model.count += 1
+        }
+        return Text(verbatim: "count \(model.count)")
+    }
+}
+
+@MainActor
+func checkWritesPublishOutsideViewUpdates() async throws {
+    guard case .compiled(let toggled) = compileProgram(source: toggledTextProgram), let toggle = LiveProgram(toggled),
+          case .compiled(let typed) = compileProgram(source: clearedFieldProgram), let field = LiveProgram(typed) else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    let start = Date()
+    #expect(toggle.perform(.toggle(0, to: true)))
+    #expect(await toggle.waitUntilIdle(limit: mainActorWaitLimit))
+    #expect(field.perform(.type(0, text: "abc")))
+    #expect(await field.waitUntilIdle(limit: mainActorWaitLimit))
+    #expect(field.model.node.flatMap { $0.boundValue(EngineControls.binding(at: 0, in: $0)?.id ?? -1) } == .string("abc"))
+    _ = await toggle.finish()
+    _ = await field.finish()
+    try await Task.sleep(for: .milliseconds(50))
+    let boundary = Date()
+    let misbehaving = LiveSnapshot(ViewPublishingDuringItsBody(model: PublishingDuringItsBody()))
+    misbehaving.finish()
+    try await Task.sleep(for: .milliseconds(300))
+    let issues = try #require(viewUpdateIssueDates(since: start), "the process log could not be read")
+    #expect(!issues.isEmpty, "the log did not record the view that publishes during its body, so this check sees nothing")
+    #expect(issues.filter { $0 < boundary } == [], "a toggle click or a typed character was published while SwiftUI updated its views")
+}
+
+let refusingFieldProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var name = ""
+
+    var body: some View {
+        TextField("Name", text: Binding(get: { name }, set: { _ in name = "" }))
+            .frame(width: 200)
+    }
+}
+"""
+
 @MainActor
 func checkFieldClearedInTheSameBatch() async throws {
-    guard case .compiled(let compiled) = compileProgram(source: clearedFieldProgram),
+    guard case .compiled(let compiled) = compileProgram(source: refusingFieldProgram),
           let live = LiveProgram(compiled), let reference = LiveProgram(compiled) else {
         Issue.record("engine did not produce a view")
         return
@@ -521,13 +587,42 @@ func checkFieldClearedInTheSameBatch() async throws {
     let expected = reference.image()
     _ = await reference.finish()
     #expect(live.perform(.type(0, text: "abc")))
-    #expect(live.perform(.press(0)))
     #expect(await live.waitUntilIdle(limit: mainActorWaitLimit))
     #expect(live.model.pendingValue(EngineControls.binding(at: 0, in: first(live))?.id ?? -1) == nil)
-    #expect(live.model.epoch == 1, "the typing and the clear did not land in one batch")
+    #expect(live.model.epoch >= 1, "no typed character was reset in the batch that wrote it")
     #expect(live.image() == expected, "the field still shows the typed text")
     #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
+
+@MainActor
+func checkAToggleClickDrawsItsTreeInsideTheClick() async throws {
+    guard case .compiled(let compiled) = compileProgram(source: toggledTextProgram), let live = LiveProgram(compiled) else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    let before = live.model.node
+    #expect(live.performTimed(.toggle(0, to: true)) != nil)
+    #expect(live.model.node != before, "the toggle's write was still waiting when the click returned")
+    #expect(live.model.isIdle)
+    #expect(await live.waitUntilIdle(limit: mainActorWaitLimit))
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+let toggledTextProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var isOn = false
+
+    var body: some View {
+        VStack {
+            Toggle("Done", isOn: $isOn)
+            Text(isOn ? "Done" : "Open")
+        }
+        .frame(width: 200)
+    }
+}
+"""
 
 @MainActor
 private func first(_ live: LiveProgram) -> ViewNode {
@@ -535,17 +630,69 @@ private func first(_ live: LiveProgram) -> ViewNode {
 }
 
 @MainActor
-private func clearedFieldModel() throws -> (ProgramSession, ProgramModel, field: Int, clear: Int)? {
+final class BatchLog {
+    var sizes: [Int] = []
+}
+
+@MainActor
+private func clearedFieldModel(logging batches: BatchLog = BatchLog()) throws -> (ProgramSession, ProgramModel, field: Int, clear: Int)? {
     guard case .compiled(let compiled) = compileProgram(source: clearedFieldProgram) else { return nil }
     let session = ProgramSession(compiled)
     guard case .rendered(let first) = session.outcome,
           let field = EngineControls.binding(at: 0, in: first)?.id,
           let clear = EngineControls.actionID(at: 0, in: first) else { return nil }
     let model = ProgramModel(node: first) { events in
+        batches.sizes.append(events.count)
         if case .rendered(let view) = await session.handle(events) { return view }
         return nil
     }
     return (session, model, field, clear)
+}
+
+@MainActor
+@Test("A binding write that arrives while nothing runs has drawn its tree when the write returns")
+func aBindingWriteFinishesInsideItsEvent() async throws {
+    let (session, model, field, _) = try #require(try clearedFieldModel())
+    try await Task.sleep(for: defaultSlice * 3)
+    model.write(field, .string("abc"))
+    #expect(model.isIdle)
+    #expect(model.node.flatMap { $0.boundValue(field) } == .string("abc"))
+    #expect(model.pendingValue(field) == nil)
+    #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@MainActor
+@Test("A write followed by its action, in either order, runs as one batch inside the event")
+func aWriteWithItsActionRunsAsOneBatch() async throws {
+    let batches = BatchLog()
+    let (session, model, field, clear) = try #require(try clearedFieldModel(logging: batches))
+    try await Task.sleep(for: defaultSlice * 3)
+    model.write(field, .string("abc"), thenPerforming: clear)
+    #expect(model.isIdle)
+    #expect(batches.sizes == [2])
+    #expect(model.node.flatMap { $0.boundValue(field) } == .string(""))
+    #expect(model.epoch == 1, "the field showed the typed text and the tree did not change, so the epoch redraws it")
+    model.write(field, .string("abcd"), committing: clear, first: true)
+    #expect(model.isIdle)
+    #expect(batches.sizes == [2, 2])
+    #expect(model.node.flatMap { $0.boundValue(field) } == .string("abcd"))
+    #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+@MainActor
+@Test("A write that arrives while a batch runs waits for the next batch and keeps showing its value")
+func aWriteDuringABatchWaitsForTheNextBatch() async throws {
+    let source = try String(contentsOf: ConformanceLayout.repositoryRoot.appending(path: "Benchmarks/ui-long-action.swift"), encoding: .utf8)
+    let (session, model, action) = try #require(liveModel(for: source))
+    model.perform(action)
+    #expect(!model.isIdle)
+    let unknownBinding = 1_000_000
+    model.write(unknownBinding, .bool(true))
+    #expect(model.pendingValue(unknownBinding) == .bool(true))
+    try await waitForIdle(model)
+    #expect(model.isIdle)
+    #expect(model.pendingValue(unknownBinding) == nil)
+    #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
 }
 
 @MainActor
@@ -568,8 +715,7 @@ func aWriteResetInTheSameBatchRedraws() async throws {
     model.perform(clear)
     try await waitForIdle(model)
     #expect(model.epoch == 0, "the field's node changed, so it redraws without the epoch")
-    model.write(field, .string("x"))
-    model.perform(clear)
+    model.write(field, .string("x"), thenPerforming: clear)
     try await waitForIdle(model)
     #expect(model.epoch == 1)
     #expect(model.node.flatMap { $0.boundValue(field) } == .string(""))

@@ -11,7 +11,7 @@ The stage that runs programs. It executes bytecode, owns the program's memory, a
 - `ViewNode`: a view tree copied out of the VM for the bridge.
 - `ProgramFailure`: a stopped program's reason, line, column and message, shared with the bridge so a host can show it.
 - `ProgramEvent`: an action press or a binding write, the unit a host hands to `ProgramSession.handle`.
-- `Machine.writeBinding` and `BindingWrite`: store a value from a control into the place a binding names, and report whether it was written, ignored, over the memory limit, or trapped.
+- `Machine.writeBinding` and `BindingWrite`: store a value from a control into the place a binding names, and report whether it was written, unchanged, ignored, over the memory limit, or trapped. A value the place already holds, compared exactly (a number bit for bit, so `-0.0` is not `0.0`, and text byte for byte, so a decomposed `é` is not the precomposed one), is `unchanged`: nothing is stored, no write is tracked, and the session opens no update for it, as a compiled `@State` set to the value it holds invalidates nothing. A SwiftUI text field writes its binding about ten times for one typed character, on focus, on select all, twice per change and again when it settles, nearly all of them with the value already held.
 
 ## How it works
 

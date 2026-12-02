@@ -655,7 +655,7 @@ public final class ProgramSession {
                 }
             case .write(let index, let value):
                 switch machine.writeBinding(index, value) {
-                case .ignored:
+                case .ignored, .unchanged:
                     continue
                 case .exceededMemory:
                     return stopRun(RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0, cause: .memoryLimitExceeded))
@@ -1334,7 +1334,7 @@ public final class ProgramSession {
         machine.beginWriteTracking()
         defer { machine.releaseWriteLog() }
         switch machine.writeBinding(index, value) {
-        case .ignored:
+        case .ignored, .unchanged:
             return outcome
         case .exceededMemory:
             outcome = .trapped(RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0, cause: .memoryLimitExceeded))
