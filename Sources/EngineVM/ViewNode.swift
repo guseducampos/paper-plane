@@ -211,6 +211,7 @@ public enum ProgramEvent: Sendable, Equatable {
     case unattendedAction(Int)
     case systemAction(Int)
     case write(Int, ViewArgument)
+    case bindingCommit(Int)
     case actionGroup([Int])
     case listEdit(ListEdit)
     case startTask(action: Int, token: Int)
@@ -224,9 +225,16 @@ public enum ProgramEvent: Sendable, Equatable {
         return false
     }
 
+    public var isPartOfABindingWrite: Bool {
+        switch self {
+        case .write, .bindingCommit: true
+        default: false
+        }
+    }
+
     public var keepsRemovedActions: Bool {
         switch self {
-        case .systemAction, .write: true
+        case .systemAction, .write, .bindingCommit: true
         default: isUnattended
         }
     }

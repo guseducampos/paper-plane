@@ -2043,12 +2043,17 @@ struct LiveWindowTests {
         try await checkFieldClearedInTheSameBatch()
     }
 
-    @Test("A toggle click runs its write inside the click and SwiftUI's next pass renders it once")
-    func aToggleClickRunsInsideTheClickAndRendersInThePass() async throws {
-        try await checkAToggleClickRunsInsideTheClickAndRendersInThePass()
+    @Test("A toggle click runs its write inside the click and SwiftUI's next pass renders it once", arguments: [toggledTextProgram, toggledThroughAComputedBindingProgram])
+    func aToggleClickRunsInsideTheClickAndRendersInThePass(source: String) async throws {
+        try await checkAToggleClickRunsInsideTheClickAndRendersInThePass(source: source)
     }
 
-    @Test("A toggle click and typing publish outside SwiftUI's view updates")
+    @Test("A write and an action that arrive in one event are one update, rendered once after the action")
+    func aWriteAndAnActionOfOneEventAreOneUpdate() async throws {
+        try await checkAWriteAndAnActionOfOneEventAreOneUpdate()
+    }
+
+    @Test("A toggle click and typing, through a state binding and a computed one, publish outside SwiftUI's view updates")
     func writesPublishOutsideViewUpdates() async throws {
         try await checkWritesPublishOutsideViewUpdates()
     }

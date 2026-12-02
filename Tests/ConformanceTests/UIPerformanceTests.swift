@@ -542,7 +542,8 @@ struct ViewPublishingDuringItsBody: View {
 @MainActor
 private func issuesLoggedByAToggleClickAndTyping() async throws -> [Date] {
     guard case .compiled(let toggled) = compileProgram(source: toggledTextProgram), let toggle = LiveProgram(toggled),
-          case .compiled(let typed) = compileProgram(source: clearedFieldProgram), let field = LiveProgram(typed) else {
+          case .compiled(let typed) = compileProgram(source: clearedFieldProgram), let field = LiveProgram(typed),
+          case .compiled(let refusing) = compileProgram(source: refusingFieldProgram), let computed = LiveProgram(refusing) else {
         Issue.record("engine did not produce a view")
         return []
     }
@@ -552,8 +553,11 @@ private func issuesLoggedByAToggleClickAndTyping() async throws -> [Date] {
     #expect(field.perform(.type(0, text: "abc")))
     #expect(await field.waitUntilIdle(limit: mainActorWaitLimit))
     #expect(field.model.node.flatMap { $0.boundValue(EngineControls.binding(at: 0, in: $0)?.id ?? -1) } == .string("abc"))
+    #expect(computed.perform(.type(0, text: "abc")))
+    #expect(await computed.waitUntilIdle(limit: mainActorWaitLimit))
     _ = await toggle.finish()
     _ = await field.finish()
+    _ = await computed.finish()
     try await Task.sleep(for: .milliseconds(50))
     let boundary = Date()
     let misbehaving = LiveSnapshot(ViewPublishingDuringItsBody(model: PublishingDuringItsBody()))
@@ -607,8 +611,8 @@ func checkFieldClearedInTheSameBatch() async throws {
 }
 
 @MainActor
-func checkAToggleClickRunsInsideTheClickAndRendersInThePass() async throws {
-    guard case .compiled(let compiled) = compileProgram(source: toggledTextProgram), let live = LiveProgram(compiled) else {
+func checkAToggleClickRunsInsideTheClickAndRendersInThePass(source: String) async throws {
+    guard case .compiled(let compiled) = compileProgram(source: source), let live = LiveProgram(compiled) else {
         Issue.record("engine did not produce a view")
         return
     }
@@ -637,6 +641,62 @@ struct ContentView: View {
             Text(isOn ? "Done" : "Open")
         }
         .frame(width: 200)
+    }
+}
+"""
+
+let toggledThroughAComputedBindingProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var isOn = false
+
+    var body: some View {
+        VStack {
+            Toggle("Done", isOn: Binding(get: { isOn }, set: { isOn = $0 }))
+            Text(isOn ? "Done" : "Open")
+        }
+        .frame(width: 200)
+    }
+}
+"""
+
+@MainActor
+func checkAWriteAndAnActionOfOneEventAreOneUpdate() async throws {
+    guard case .compiled(let compiled) = compileProgram(source: typedAndAddedProgram), let live = LiveProgram(compiled),
+          let field = EngineControls.binding(at: 0, in: first(live))?.id,
+          let add = EngineControls.actionID(at: 0, in: first(live)) else {
+        Issue.record("engine did not produce a view")
+        return
+    }
+    let inAPass = live.model.updatesRenderedInAPass
+    let outsideAPass = live.model.updatesRenderedOutsideAPass
+    live.model.write(field, .string("a"))
+    live.model.perform(add)
+    #expect(await live.waitUntilIdle(limit: mainActorWaitLimit))
+    #expect(live.session.takeOutput() == "name '' to 'ab'\n")
+    let theActionsUpdateAndTheChangeCallbacks = 2
+    #expect(live.model.updatesRenderedOutsideAPass == outsideAPass + theActionsUpdateAndTheChangeCallbacks, "the write's update was rendered apart from the action's")
+    #expect(live.model.updatesRenderedInAPass == inAPass)
+    #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
+}
+
+private let typedAndAddedProgram = """
+import SwiftUI
+
+struct ContentView: View {
+    @State private var name = ""
+
+    var body: some View {
+        VStack {
+            TextField("Name", text: $name)
+            Button("Add") { name += "b" }
+            Text("Name \\(name)")
+        }
+        .frame(width: 200)
+        .onChange(of: name) { old, new in
+            print("name '\\(old)' to '\\(new)'")
+        }
     }
 }
 """

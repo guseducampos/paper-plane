@@ -298,7 +298,7 @@ extension LiveWindowTests {
         let log = EventLog()
         var swapped = false
         let model = ProgramModel(node: first, handle: { events in
-            for case .action(let action) in events { log.actions.append(action) }
+            for case .bindingCommit(let action) in events { log.actions.append(action) }
             swapped = true
             return second
         })

@@ -278,8 +278,9 @@ extension Machine {
         return nil
     }
 
-    func holdsValue(_ state: BoundState, _ value: ViewArgument) -> Bool {
-        guard let root = state.root, Self.matches(state.kind, value), !storagePointer(root).pointee.isBeingModified else { return false }
+    public func bindingHolds(_ index: Int, _ value: ViewArgument) -> Bool {
+        guard let state = bindings[index], let root = state.root, Self.matches(state.kind, value),
+              !storagePointer(root).pointee.isBeingModified else { return false }
         return alreadyHolds(state, value, root: root)
     }
 

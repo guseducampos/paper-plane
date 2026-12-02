@@ -425,7 +425,7 @@ extension OneAtATimeOnTheMainActor {
             #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
         }
 
-        @Test("A written value that only compares equal to the held one is still written", arguments: [
+        @Test("A written value that differs from the held one, even one that compares equal to it, is still written", arguments: [
             ProgramEvent.write(0, .string("e\u{301}")), .write(1, .bool(true)), .write(2, .double(-0.0)), .write(3, .int(4)),
         ])
         func aValueThatOnlyComparesEqualIsWritten(event: ProgramEvent) async throws {

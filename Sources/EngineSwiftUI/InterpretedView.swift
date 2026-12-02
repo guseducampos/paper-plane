@@ -752,14 +752,14 @@ public final class ProgramModel: ObservableObject {
 
     public func write(_ binding: Int, _ value: ViewArgument, thenPerforming action: Int) {
         noteWrite(binding, value)
-        handleNow([.write(binding, value), .action(action)])
+        handleNow([.write(binding, value), .bindingCommit(action)])
     }
 
     public func write(_ binding: Int, _ value: ViewArgument, committing action: Int, first commitsFirst: Bool) {
         guard commitsFirst else { return write(binding, value, thenPerforming: action) }
         guard bridgeFailure == nil else { return }
         noteWrite(binding, value)
-        handleNow([.action(action), .write(binding, value)])
+        handleNow([.bindingCommit(action), .write(binding, value)])
     }
 
     private func noteWrite(_ binding: Int, _ value: ViewArgument) {
@@ -943,7 +943,10 @@ public final class ProgramModel: ObservableObject {
             return true
         }
         guard let next = pendingEvents.first else { return false }
-        return !(next.isUnattended || next.isHostWrite) || wasPassRefused && next.comesFromTheProgramsOwnWait
+        if next.isUnattended || next.isPartOfABindingWrite {
+            return wasPassRefused && next.comesFromTheProgramsOwnWait
+        }
+        return pendingUpdate?.holdsOnlyBindingWrites != true
     }
 
     private var hasLiveDisplay: Bool {
@@ -959,10 +962,13 @@ public final class ProgramModel: ObservableObject {
         isRunningABatch = false
         switch result {
         case .changed(let groups):
-            if batch.contains(where: { !($0.isUnattended || $0.isHostWrite) }) {
+            if batch.contains(where: { !($0.isUnattended || $0.isPartOfABindingWrite) }) {
                 isRenderDue = true
             }
             noteChangedBatch(groups, through: lastSequenceInBatch, before: previous)
+            if !batch.allSatisfy(\.isPartOfABindingWrite) {
+                pendingUpdate?.holdsOnlyBindingWrites = false
+            }
         case .unchanged:
             if pendingUpdate == nil {
                 settleWrites(through: lastSequenceInBatch, before: previous, announcing: true)
@@ -1221,6 +1227,7 @@ private struct PendingUpdate {
     var attempt = 0
     var lastSequence = 0
     var isMisannounced = false
+    var holdsOnlyBindingWrites = true
 
     init(serial: Int, previous: ViewNode?) {
         self.serial = serial

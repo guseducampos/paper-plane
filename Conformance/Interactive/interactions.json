@@ -5187,5 +5187,23 @@
       0,
       0
     ]
+  },
+  {
+    "file": "formatted-field-computed-binding-typed-in-a-burst.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "42"
+      }
+    ]
+  },
+  {
+    "file": "text-field-computed-binding-typed-in-a-burst.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "ab"
+      }
+    ]
   }
 ]
