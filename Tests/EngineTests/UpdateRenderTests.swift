@@ -412,54 +412,5 @@ extension OneAtATimeOnTheMainActor {
             #expect(session.tree.flatMap { shown("taps ", in: $0) } == [7])
             #expect(await session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
         }
-
-        @Test("A binding write of the value already held changes nothing and opens no update")
-        func aWriteOfTheHeldValueChangesNothing() async throws {
-            let session = ProgramSession(try program(heldValues))
-            let renders = session.rootViewRenders
-            for held in [ProgramEvent.write(0, .string("\u{e9}")), .write(1, .bool(false)), .write(2, .double(0)), .write(3, .int(3))] {
-                #expect(await session.run([held]) == .unchanged, "\(held)")
-                #expect(!session.hasPendingUpdate)
-            }
-            #expect(session.rootViewRenders == renders)
-            #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
-        }
-
-        @Test("A written value that only compares equal to the held one is still written", arguments: [
-            ProgramEvent.write(0, .string("e\u{301}")), .write(1, .bool(true)), .write(2, .double(-0.0)), .write(3, .int(4)),
-        ])
-        func aValueThatOnlyComparesEqualIsWritten(event: ProgramEvent) async throws {
-            let session = ProgramSession(try program(heldValues))
-            #expect(await session.run([event]) == .changed(groups: [.plain]))
-            #expect(session.hasPendingUpdate)
-            guard case .rendered = session.renderUpdateInPlace(), case .write(let binding, let value) = event, let tree = session.tree else {
-                Issue.record("the update did not render in place")
-                return
-            }
-            let shown = tree.boundValue(binding).map { Array("\($0)".utf8) }
-            #expect(shown == Array("\(value)".utf8))
-            #expect(await session.run([event]) == .unchanged)
-            #expect(session.close() == LeakReport(liveObjects: 0, liveBytes: 0))
-        }
     }
 }
-
-private let heldValues = """
-import SwiftUI
-
-struct ContentView: View {
-    @State private var name = "\u{e9}"
-    @State private var isOn = false
-    @State private var level = 0.0
-    @State private var count = 3
-
-    var body: some View {
-        VStack {
-            TextField("Name", text: $name)
-            Toggle("On", isOn: $isOn)
-            Slider(value: $level, in: -1...1)
-            Stepper("Count", value: $count, in: 0...10)
-        }
-    }
-}
-"""

@@ -5167,5 +5167,25 @@
         "text": "a"
       }
     ]
+  },
+  {
+    "file": "text-field-computed-binding-typing-removes-a-view-with-on-disappear.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "a"
+      }
+    ]
+  },
+  {
+    "file": "formatted-field-with-typed-text-removed-by-a-button.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "42"
+      },
+      0,
+      0
+    ]
   }
 ]

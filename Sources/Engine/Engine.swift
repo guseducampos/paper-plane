@@ -588,9 +588,6 @@ public final class ProgramSession {
     public func run(_ events: [ProgramEvent], slice: Duration = defaultSlice) async -> BatchRun {
         guard case .rendered = outcome, !isClosed else { return .stopped }
         guard !isHandling, openUpdate?.render == nil else { return .busy }
-        if openUpdate == nil, writesOnlyHeldValues(events) {
-            return .unchanged
-        }
         isHandling = true
         restartSliceAfterIdleTime()
         defer { finishHandling() }
@@ -616,13 +613,6 @@ public final class ProgramSession {
             return .unchanged
         }
         return .changed(groups: machine.animationGroups)
-    }
-
-    private func writesOnlyHeldValues(_ events: [ProgramEvent]) -> Bool {
-        !events.isEmpty && events.allSatisfy { event in
-            guard case .write(let index, let value) = event else { return false }
-            return machine.bindingHolds(index, value)
-        }
     }
 
     @MainActor
@@ -665,7 +655,7 @@ public final class ProgramSession {
                 }
             case .write(let index, let value):
                 switch machine.writeBinding(index, value) {
-                case .ignored, .unchanged:
+                case .ignored:
                     continue
                 case .exceededMemory:
                     return stopRun(RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0, cause: .memoryLimitExceeded))
@@ -1338,13 +1328,13 @@ public final class ProgramSession {
     @discardableResult
     public func write(binding index: Int, _ value: ViewArgument) -> ViewOutcome {
         settleOpenUpdate()
-        guard case .rendered = outcome, !isHandling, !isClosed, !machine.bindingHolds(index, value) else { return outcome }
+        guard case .rendered = outcome, !isHandling, !isClosed else { return outcome }
         intermediateSteps = []
         machine.startIntermediateActionBatch()
         machine.beginWriteTracking()
         defer { machine.releaseWriteLog() }
         switch machine.writeBinding(index, value) {
-        case .ignored, .unchanged:
+        case .ignored:
             return outcome
         case .exceededMemory:
             outcome = .trapped(RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0, cause: .memoryLimitExceeded))

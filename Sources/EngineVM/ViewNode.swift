@@ -200,7 +200,6 @@ public struct ViewNode: Sendable, Equatable {
 
 public enum BindingWrite: Sendable, Equatable {
     case written
-    case unchanged
     case ignored
     case exceededMemory
     case trapped(MachineTrap)
