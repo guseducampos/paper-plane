@@ -1899,5 +1899,52 @@
         "element": "Show"
       }
     ]
+  },
+  {
+    "file": "Conformance/Interactive/text-field-typing-removes-a-view-with-on-disappear.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "a"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/text-field-computed-binding-typing-removes-a-view-with-on-disappear.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "a"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/formatted-field-with-typed-text-removed-by-a-button.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "42"
+      },
+      0,
+      0
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/formatted-field-computed-binding-typed-in-a-burst.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "42"
+      }
+    ]
+  },
+  {
+    "file": "Conformance/Interactive/text-field-computed-binding-typed-in-a-burst.swift",
+    "steps": [
+      {
+        "type": 0,
+        "text": "ab"
+      }
+    ]
   }
 ]
