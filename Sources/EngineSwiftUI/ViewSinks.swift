@@ -173,8 +173,13 @@ struct ModifierSink<Next: ViewSink>: ViewSink {
 
     @MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
     func take<V: View>(_ base: V) -> Next.Result {
-        guard chain.keepsTypes(above: V.self) else { return applyModifier(AnyView(base), node, chain.tokens, next) }
+        guard chain.keepsTypes(above: V.self) else { return takeRefused(base) }
         return applyModifier(base, node, chain.tokens, next)
+    }
+
+    @MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
+    private func takeRefused<V: View>(_ base: V) -> Next.Result {
+        applyModifier(AnyView(base), node, chain.tokens, next)
     }
 
     @MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")

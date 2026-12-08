@@ -25,47 +25,369 @@ public struct DesignTokens: Sendable, Equatable {
 
 final class RenderOwner {}
 
-struct RenderContext: Equatable {
-    let design: DesignTokens
-    let owner: AnyObject
-    var epoch = 0
+final class LoadedImageBox: @unchecked Sendable {
+    let image: Image
+
+    init(_ image: Image) {
+        self.image = image
+    }
+}
+
+final class RenderShared: @unchecked Sendable {
+    var design: DesignTokens
+    var owner: AnyObject
     var perform: @MainActor (Int) -> Void
     var performInOrder: (@MainActor ([Int]) -> Void)?
-    var performUnattended: @MainActor (Int) -> Void = { _ in }
-    var performAfterThisUpdate: @MainActor (Int) -> Void = { _ in }
-    var performObserver: @MainActor (Int) -> Void = { _ in }
-    var performSystemAction: @MainActor (Int) -> Void = { _ in }
-    var performListEdit: @MainActor (ListEdit) -> Void = { _ in }
+    var performUnattended: @MainActor (Int) -> Void
+    var performAfterThisUpdate: @MainActor (Int) -> Void
+    var performObserver: @MainActor (Int) -> Void
+    var performSystemAction: @MainActor (Int) -> Void
+    var performListEdit: @MainActor (ListEdit) -> Void
     var write: @MainActor (Int, ViewArgument) -> Void
     var writeThenPerform: (@MainActor (Int, ViewArgument, Int, Bool) -> Void)?
-    var pendingValue: @MainActor (Int) -> ViewArgument? = { _ in nil }
-    var startTask: @MainActor (Int) async -> Void = { _ in }
+    var pendingValue: @MainActor (Int) -> ViewArgument?
+    var startTask: @MainActor (Int) async -> Void
     var decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
-    var showsNavigationBars = true
-    var erasesEachNode = false
-    var typesChildren = false
-    var typedRegionLevel = 0
+    var showsNavigationBars: Bool
+    var erasesEachNode: Bool
+    var typesChildren: Bool
     var typedChainLedger: TypedChainLedger?
-    var commitKey: CommitKey?
-    var usesNativeChrome = false
+    var usesNativeChrome: Bool
     var nativeNavigation: NativeNavigationRegistry?
-    var insideNestedNativeScreen = false
-    var ownsNavigationStack = false
-    var ownsPresentation = false
     var presentationGate: PresentationGate?
     var sandboxOpenURL: OpenURLAction?
     var loadImage: (@MainActor (String) async -> LoadedImage?)?
     var drawShape: ShapeDrawer?
     var reportGeometry: (@MainActor (Int, ViewArgument) -> Void)?
     var stopForLayout: (@MainActor (TrapReason) -> Void)?
-    var recordsLayoutStops = false
-    var loadedImage: Image?
-    var loadedImageID = 0
+    var recordsLayoutStops: Bool
     var lazyRows: LazyRowHandlers?
     var lazyRetry: LazyRowRetry?
     var lazyDeliveries: LazyRowDeliveries?
-    var lazyRowUnavailable: @MainActor () -> Void = {}
-    var lazyRowNeedsABatch: @MainActor () -> Void = {}
+    var lazyRowUnavailable: @MainActor () -> Void
+    var lazyRowNeedsABatch: @MainActor () -> Void
+
+    init(
+        design: DesignTokens,
+        owner: AnyObject,
+        perform: @escaping @MainActor (Int) -> Void,
+        performInOrder: (@MainActor ([Int]) -> Void)? = nil,
+        performUnattended: @escaping @MainActor (Int) -> Void = { _ in },
+        performAfterThisUpdate: @escaping @MainActor (Int) -> Void = { _ in },
+        performObserver: @escaping @MainActor (Int) -> Void = { _ in },
+        performSystemAction: @escaping @MainActor (Int) -> Void = { _ in },
+        performListEdit: @escaping @MainActor (ListEdit) -> Void = { _ in },
+        write: @escaping @MainActor (Int, ViewArgument) -> Void,
+        writeThenPerform: (@MainActor (Int, ViewArgument, Int, Bool) -> Void)? = nil,
+        pendingValue: @escaping @MainActor (Int) -> ViewArgument? = { _ in nil },
+        startTask: @escaping @MainActor (Int) async -> Void = { _ in },
+        decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil,
+        showsNavigationBars: Bool = true,
+        erasesEachNode: Bool = false,
+        typesChildren: Bool = false,
+        typedChainLedger: TypedChainLedger? = nil,
+        usesNativeChrome: Bool = false,
+        nativeNavigation: NativeNavigationRegistry? = nil,
+        presentationGate: PresentationGate? = nil,
+        sandboxOpenURL: OpenURLAction? = nil,
+        loadImage: (@MainActor (String) async -> LoadedImage?)? = nil,
+        drawShape: ShapeDrawer? = nil,
+        reportGeometry: (@MainActor (Int, ViewArgument) -> Void)? = nil,
+        stopForLayout: (@MainActor (TrapReason) -> Void)? = nil,
+        recordsLayoutStops: Bool = false,
+        lazyRows: LazyRowHandlers? = nil,
+        lazyRetry: LazyRowRetry? = nil,
+        lazyDeliveries: LazyRowDeliveries? = nil,
+        lazyRowUnavailable: @escaping @MainActor () -> Void = {},
+        lazyRowNeedsABatch: @escaping @MainActor () -> Void = {}
+    ) {
+        self.design = design
+        self.owner = owner
+        self.perform = perform
+        self.performInOrder = performInOrder
+        self.performUnattended = performUnattended
+        self.performAfterThisUpdate = performAfterThisUpdate
+        self.performObserver = performObserver
+        self.performSystemAction = performSystemAction
+        self.performListEdit = performListEdit
+        self.write = write
+        self.writeThenPerform = writeThenPerform
+        self.pendingValue = pendingValue
+        self.startTask = startTask
+        self.decorateControl = decorateControl
+        self.showsNavigationBars = showsNavigationBars
+        self.erasesEachNode = erasesEachNode
+        self.typesChildren = typesChildren
+        self.typedChainLedger = typedChainLedger
+        self.usesNativeChrome = usesNativeChrome
+        self.nativeNavigation = nativeNavigation
+        self.presentationGate = presentationGate
+        self.sandboxOpenURL = sandboxOpenURL
+        self.loadImage = loadImage
+        self.drawShape = drawShape
+        self.reportGeometry = reportGeometry
+        self.stopForLayout = stopForLayout
+        self.recordsLayoutStops = recordsLayoutStops
+        self.lazyRows = lazyRows
+        self.lazyRetry = lazyRetry
+        self.lazyDeliveries = lazyDeliveries
+        self.lazyRowUnavailable = lazyRowUnavailable
+        self.lazyRowNeedsABatch = lazyRowNeedsABatch
+    }
+
+    func copy() -> RenderShared {
+        RenderShared(
+            design: design,
+            owner: owner,
+            perform: perform,
+            performInOrder: performInOrder,
+            performUnattended: performUnattended,
+            performAfterThisUpdate: performAfterThisUpdate,
+            performObserver: performObserver,
+            performSystemAction: performSystemAction,
+            performListEdit: performListEdit,
+            write: write,
+            writeThenPerform: writeThenPerform,
+            pendingValue: pendingValue,
+            startTask: startTask,
+            decorateControl: decorateControl,
+            showsNavigationBars: showsNavigationBars,
+            erasesEachNode: erasesEachNode,
+            typesChildren: typesChildren,
+            typedChainLedger: typedChainLedger,
+            usesNativeChrome: usesNativeChrome,
+            nativeNavigation: nativeNavigation,
+            presentationGate: presentationGate,
+            sandboxOpenURL: sandboxOpenURL,
+            loadImage: loadImage,
+            drawShape: drawShape,
+            reportGeometry: reportGeometry,
+            stopForLayout: stopForLayout,
+            recordsLayoutStops: recordsLayoutStops,
+            lazyRows: lazyRows,
+            lazyRetry: lazyRetry,
+            lazyDeliveries: lazyDeliveries,
+            lazyRowUnavailable: lazyRowUnavailable,
+            lazyRowNeedsABatch: lazyRowNeedsABatch
+        )
+    }
+}
+
+struct RenderContext: Equatable {
+    var shared: RenderShared
+    var loadedImageBox: LoadedImageBox?
+    var epoch = 0
+    var typedRegionLevel = 0
+    var loadedImageID = 0
+    var commitKey: CommitKey?
+    var insideNestedNativeScreen = false
+    var ownsNavigationStack = false
+    var ownsPresentation = false
+
+    init(shared: RenderShared, epoch: Int = 0) {
+        self.shared = shared
+        self.epoch = epoch
+    }
+
+    init(
+        design: DesignTokens,
+        owner: AnyObject,
+        epoch: Int = 0,
+        perform: @escaping @MainActor (Int) -> Void,
+        performInOrder: (@MainActor ([Int]) -> Void)? = nil,
+        performUnattended: @escaping @MainActor (Int) -> Void = { _ in },
+        write: @escaping @MainActor (Int, ViewArgument) -> Void,
+        writeThenPerform: (@MainActor (Int, ViewArgument, Int, Bool) -> Void)? = nil,
+        pendingValue: @escaping @MainActor (Int) -> ViewArgument? = { _ in nil },
+        decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil,
+        showsNavigationBars: Bool = true
+    ) {
+        self.shared = RenderShared(
+            design: design,
+            owner: owner,
+            perform: perform,
+            performInOrder: performInOrder,
+            performUnattended: performUnattended,
+            write: write,
+            writeThenPerform: writeThenPerform,
+            pendingValue: pendingValue,
+            decorateControl: decorateControl,
+            showsNavigationBars: showsNavigationBars
+        )
+        self.epoch = epoch
+    }
+
+    private mutating func writableShared() -> RenderShared {
+        if !isKnownUniquelyReferenced(&shared) {
+            shared = shared.copy()
+        }
+        return shared
+    }
+
+    var design: DesignTokens {
+        get { shared.design }
+        set { writableShared().design = newValue }
+    }
+
+    var owner: AnyObject {
+        get { shared.owner }
+        set { writableShared().owner = newValue }
+    }
+
+    var perform: @MainActor (Int) -> Void {
+        get { shared.perform }
+        set { writableShared().perform = newValue }
+    }
+
+    var performInOrder: (@MainActor ([Int]) -> Void)? {
+        get { shared.performInOrder }
+        set { writableShared().performInOrder = newValue }
+    }
+
+    var performUnattended: @MainActor (Int) -> Void {
+        get { shared.performUnattended }
+        set { writableShared().performUnattended = newValue }
+    }
+
+    var performAfterThisUpdate: @MainActor (Int) -> Void {
+        get { shared.performAfterThisUpdate }
+        set { writableShared().performAfterThisUpdate = newValue }
+    }
+
+    var performObserver: @MainActor (Int) -> Void {
+        get { shared.performObserver }
+        set { writableShared().performObserver = newValue }
+    }
+
+    var performSystemAction: @MainActor (Int) -> Void {
+        get { shared.performSystemAction }
+        set { writableShared().performSystemAction = newValue }
+    }
+
+    var performListEdit: @MainActor (ListEdit) -> Void {
+        get { shared.performListEdit }
+        set { writableShared().performListEdit = newValue }
+    }
+
+    var write: @MainActor (Int, ViewArgument) -> Void {
+        get { shared.write }
+        set { writableShared().write = newValue }
+    }
+
+    var writeThenPerform: (@MainActor (Int, ViewArgument, Int, Bool) -> Void)? {
+        get { shared.writeThenPerform }
+        set { writableShared().writeThenPerform = newValue }
+    }
+
+    var pendingValue: @MainActor (Int) -> ViewArgument? {
+        get { shared.pendingValue }
+        set { writableShared().pendingValue = newValue }
+    }
+
+    var startTask: @MainActor (Int) async -> Void {
+        get { shared.startTask }
+        set { writableShared().startTask = newValue }
+    }
+
+    var decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? {
+        get { shared.decorateControl }
+        set { writableShared().decorateControl = newValue }
+    }
+
+    var showsNavigationBars: Bool {
+        get { shared.showsNavigationBars }
+        set { writableShared().showsNavigationBars = newValue }
+    }
+
+    var erasesEachNode: Bool {
+        get { shared.erasesEachNode }
+        set { writableShared().erasesEachNode = newValue }
+    }
+
+    var typesChildren: Bool {
+        get { shared.typesChildren }
+        set { writableShared().typesChildren = newValue }
+    }
+
+    var typedChainLedger: TypedChainLedger? {
+        get { shared.typedChainLedger }
+        set { writableShared().typedChainLedger = newValue }
+    }
+
+    var usesNativeChrome: Bool {
+        get { shared.usesNativeChrome }
+        set { writableShared().usesNativeChrome = newValue }
+    }
+
+    var nativeNavigation: NativeNavigationRegistry? {
+        get { shared.nativeNavigation }
+        set { writableShared().nativeNavigation = newValue }
+    }
+
+    var presentationGate: PresentationGate? {
+        get { shared.presentationGate }
+        set { writableShared().presentationGate = newValue }
+    }
+
+    var sandboxOpenURL: OpenURLAction? {
+        get { shared.sandboxOpenURL }
+        set { writableShared().sandboxOpenURL = newValue }
+    }
+
+    var loadImage: (@MainActor (String) async -> LoadedImage?)? {
+        get { shared.loadImage }
+        set { writableShared().loadImage = newValue }
+    }
+
+    var drawShape: ShapeDrawer? {
+        get { shared.drawShape }
+        set { writableShared().drawShape = newValue }
+    }
+
+    var reportGeometry: (@MainActor (Int, ViewArgument) -> Void)? {
+        get { shared.reportGeometry }
+        set { writableShared().reportGeometry = newValue }
+    }
+
+    var stopForLayout: (@MainActor (TrapReason) -> Void)? {
+        get { shared.stopForLayout }
+        set { writableShared().stopForLayout = newValue }
+    }
+
+    var recordsLayoutStops: Bool {
+        get { shared.recordsLayoutStops }
+        set { writableShared().recordsLayoutStops = newValue }
+    }
+
+    var loadedImage: Image? {
+        get { loadedImageBox?.image }
+        set { loadedImageBox = newValue.map(LoadedImageBox.init) }
+    }
+
+    var lazyRows: LazyRowHandlers? {
+        get { shared.lazyRows }
+        set { writableShared().lazyRows = newValue }
+    }
+
+    var lazyRetry: LazyRowRetry? {
+        get { shared.lazyRetry }
+        set { writableShared().lazyRetry = newValue }
+    }
+
+    var lazyDeliveries: LazyRowDeliveries? {
+        get { shared.lazyDeliveries }
+        set { writableShared().lazyDeliveries = newValue }
+    }
+
+    var lazyRowUnavailable: @MainActor () -> Void {
+        get { shared.lazyRowUnavailable }
+        set { writableShared().lazyRowUnavailable = newValue }
+    }
+
+    var lazyRowNeedsABatch: @MainActor () -> Void {
+        get { shared.lazyRowNeedsABatch }
+        set { writableShared().lazyRowNeedsABatch = newValue }
+    }
 
     @MainActor @inline(never)
     func control(_ view: AnyView, _ node: ViewNode) -> AnyView {
@@ -199,11 +521,20 @@ struct RenderContext: Equatable {
     }
 
     static func == (lhs: RenderContext, rhs: RenderContext) -> Bool {
-        lhs.owner === rhs.owner && lhs.epoch == rhs.epoch && lhs.design == rhs.design && lhs.showsNavigationBars == rhs.showsNavigationBars
-            && lhs.erasesEachNode == rhs.erasesEachNode && lhs.typesChildren == rhs.typesChildren && lhs.commitKey == rhs.commitKey
-            && lhs.usesNativeChrome == rhs.usesNativeChrome && lhs.ownsNavigationStack == rhs.ownsNavigationStack
+        let sameShared = lhs.shared === rhs.shared
+            || (lhs.shared.owner === rhs.shared.owner
+                && lhs.shared.design == rhs.shared.design
+                && lhs.shared.showsNavigationBars == rhs.shared.showsNavigationBars
+                && lhs.shared.erasesEachNode == rhs.shared.erasesEachNode
+                && lhs.shared.typesChildren == rhs.shared.typesChildren
+                && lhs.shared.usesNativeChrome == rhs.shared.usesNativeChrome)
+        return sameShared
+            && lhs.epoch == rhs.epoch
+            && lhs.commitKey == rhs.commitKey
+            && lhs.ownsNavigationStack == rhs.ownsNavigationStack
             && lhs.insideNestedNativeScreen == rhs.insideNestedNativeScreen
-            && lhs.ownsPresentation == rhs.ownsPresentation && lhs.loadedImageID == rhs.loadedImageID
+            && lhs.ownsPresentation == rhs.ownsPresentation
+            && lhs.loadedImageID == rhs.loadedImageID
     }
 
     func font(_ name: String) -> Font? {
@@ -293,48 +624,48 @@ public struct InterpretedView: View {
     ) {
         self.node = node
         self.openURL = openURL
-        var context = RenderContext(
+        let unattended = performUnattended ?? perform
+        let shared = RenderShared(
             design: tokens,
             owner: owner,
-            epoch: epoch,
             perform: perform,
             performInOrder: performInOrder,
-            performUnattended: performUnattended ?? perform,
+            performUnattended: unattended,
+            performAfterThisUpdate: performAfterThisUpdate ?? unattended,
+            performObserver: performObserver ?? unattended,
+            performSystemAction: performSystemAction ?? perform,
+            performListEdit: performListEdit,
             write: write,
             writeThenPerform: writeThenPerform,
             pendingValue: pendingValue,
+            startTask: startTask ?? { _ in },
             decorateControl: decorateControl,
-            showsNavigationBars: showsNavigationBars
+            showsNavigationBars: showsNavigationBars,
+            erasesEachNode: bridgeShape == .erased,
+            typesChildren: bridgeShape == .typedChildren,
+            typedChainLedger: typedChainLedger,
+            usesNativeChrome: chrome.drawsNatively,
+            nativeNavigation: nativeNavigation,
+            presentationGate: presentationGate,
+            sandboxOpenURL: openURL,
+            loadImage: loadImage,
+            drawShape: drawShape.map(ShapeDrawer.init),
+            reportGeometry: reportGeometry,
+            stopForLayout: stopForLayout,
+            recordsLayoutStops: recordsLayoutStops,
+            lazyRows: lazyRows,
+            lazyRetry: lazyRetry,
+            lazyDeliveries: lazyDeliveries,
+            lazyRowUnavailable: lazyRowUnavailable ?? {},
+            lazyRowNeedsABatch: lazyRowNeedsABatch ?? {}
         )
-        context.performAfterThisUpdate = performAfterThisUpdate ?? performUnattended ?? perform
-        context.performObserver = performObserver ?? performUnattended ?? perform
-        context.performSystemAction = performSystemAction ?? perform
-        context.performListEdit = performListEdit
-        if let startTask {
-            context.startTask = startTask
-        }
-        context.erasesEachNode = bridgeShape == .erased
-        context.typesChildren = bridgeShape == .typedChildren
-        context.typedChainLedger = typedChainLedger
-        context.usesNativeChrome = chrome.drawsNatively
-        context.nativeNavigation = nativeNavigation
-        context.presentationGate = presentationGate
-        context.sandboxOpenURL = openURL
-        context.loadImage = loadImage
-        context.drawShape = drawShape.map(ShapeDrawer.init)
-        context.reportGeometry = reportGeometry
-        context.stopForLayout = stopForLayout
-        context.recordsLayoutStops = recordsLayoutStops
-        context.lazyRows = lazyRows
-        context.lazyRetry = lazyRetry
-        context.lazyDeliveries = lazyDeliveries
-        if let lazyRowUnavailable {
-            context.lazyRowUnavailable = lazyRowUnavailable
-        }
-        if let lazyRowNeedsABatch {
-            context.lazyRowNeedsABatch = lazyRowNeedsABatch
-        }
-        self.tokens = context
+        self.tokens = RenderContext(shared: shared, epoch: epoch)
+    }
+
+    init(node: ViewNode, tokens: RenderContext, openURL: OpenURLAction?) {
+        self.node = node
+        self.tokens = tokens
+        self.openURL = openURL
     }
 
     public var body: some View {
@@ -383,12 +714,12 @@ public final class ProgramModel: ObservableObject {
     let lazyRows: LazyRowHandlers?
     let lazyRetry = LazyRowRetry()
     private var isLazyRenderPending = false
-    var drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? {
+    private(set) lazy var shapeDrawer: ShapeDrawer? = {
         guard hostDrawShape != nil else { return nil }
-        return { [weak self] action, fingerprint, rect in
+        return ShapeDrawer { [weak self] action, fingerprint, rect in
             self?.drawNoticingFailure(action, fingerprint, rect) ?? []
         }
-    }
+    }()
 
     private func drawNoticingFailure(_ action: Int, _ fingerprint: Int, _ rect: CGRect) -> [Double] {
         guard let hostDrawShape else { return [] }
@@ -815,17 +1146,20 @@ public final class ProgramModel: ObservableObject {
         }
     }
 
+    private static let animationContext = RenderContext(
+        design: DesignTokens(),
+        owner: RenderOwner(),
+        perform: { _ in },
+        write: { _, _ in }
+    )
+
     private func inTransaction(_ transaction: BatchTransaction, _ body: () -> Void) {
         guard case .animation(let node) = transaction else {
             body()
             return
         }
-        let animation = node.flatMap { valueArgument_Animation(.view($0), animationContext) }
+        let animation = node.flatMap { valueArgument_Animation(.view($0), Self.animationContext) }
         withAnimation(animation, body)
-    }
-
-    private var animationContext: RenderContext {
-        RenderContext(design: DesignTokens(), owner: self, perform: { _ in }, write: { _, _ in })
     }
 
     private func isStale(_ binding: Int, written: ViewArgument, before previous: ViewNode?) -> Bool {
@@ -1277,9 +1611,81 @@ struct DisplayedTree {
     var update: UpdateKey?
 }
 
+private struct RenderSharedKey: Equatable {
+    let modelSerial: Int
+    let tokens: DesignTokens
+    let showsNavigationBars: Bool
+    let bridgeShape: BridgeShape
+    let ledgerID: ObjectIdentifier?
+    let hasControlDecorator: Bool
+}
+
 @MainActor
 final class TreeDisplay {
     var show: (@MainActor (DisplayedTree) -> Void)?
+    private var cachedKey: RenderSharedKey?
+    private var cachedShared: RenderShared?
+
+    func renderShared(
+        model: ProgramModel,
+        tokens: DesignTokens,
+        decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?,
+        showsNavigationBars: Bool,
+        bridgeShape: BridgeShape,
+        typedChainLedger: TypedChainLedger?
+    ) -> RenderShared {
+        let key = RenderSharedKey(
+            modelSerial: model.serial,
+            tokens: tokens,
+            showsNavigationBars: showsNavigationBars,
+            bridgeShape: bridgeShape,
+            ledgerID: typedChainLedger.map(ObjectIdentifier.init),
+            hasControlDecorator: decorateControl != nil
+        )
+        if key == cachedKey, let cachedShared {
+            if decorateControl != nil {
+                cachedShared.decorateControl = decorateControl
+            }
+            return cachedShared
+        }
+        let shared = RenderShared(
+            design: tokens,
+            owner: model,
+            perform: { model.perform($0) },
+            performInOrder: { model.perform(contentsOf: $0) },
+            performUnattended: { model.performUnattended($0) },
+            performAfterThisUpdate: { model.performUnattendedAfterThisUpdate($0) },
+            performObserver: { model.performObserver($0) },
+            performSystemAction: { model.performSystemAction($0) },
+            performListEdit: { model.perform(listEdit: $0) },
+            write: { model.write($0, $1) },
+            writeThenPerform: { model.write($0, $1, committing: $2, first: $3) },
+            pendingValue: { model.pendingValue($0) },
+            startTask: { await model.runTask($0) },
+            decorateControl: decorateControl,
+            showsNavigationBars: showsNavigationBars,
+            erasesEachNode: bridgeShape == .erased,
+            typesChildren: bridgeShape == .typedChildren,
+            typedChainLedger: typedChainLedger,
+            usesNativeChrome: model.chrome.drawsNatively,
+            nativeNavigation: model.nativeNavigation,
+            presentationGate: model.presentationGate,
+            sandboxOpenURL: model.sandboxOpenURL,
+            loadImage: model.loadImage,
+            drawShape: model.shapeDrawer,
+            reportGeometry: { model.reportGeometry($0, $1) },
+            stopForLayout: { model.stopForLayout($0) },
+            recordsLayoutStops: false,
+            lazyRows: model.lazyRows,
+            lazyRetry: model.lazyRetry,
+            lazyDeliveries: model.lazyDeliveries,
+            lazyRowUnavailable: { model.lazyRowUnavailable() },
+            lazyRowNeedsABatch: { model.lazyRowNeedsABatch() }
+        )
+        cachedKey = key
+        cachedShared = shared
+        return shared
+    }
 }
 
 struct WeakDisplay {
@@ -1336,39 +1742,18 @@ public struct ProgramView: View {
     private var programContent: some View {
         let _ = attachDisplay()
         if let node = shownNode {
-            InterpretedView(
-                    node: node,
-                    owner: model,
-                    epoch: model.epoch,
-                    tokens: tokens,
-                    perform: { model.perform($0) },
-                    performInOrder: { model.perform(contentsOf: $0) },
-                    performUnattended: { model.performUnattended($0) },
-                    performAfterThisUpdate: { model.performUnattendedAfterThisUpdate($0) },
-                    performObserver: { model.performObserver($0) },
-                    performSystemAction: { model.performSystemAction($0) },
-                    performListEdit: { model.perform(listEdit: $0) },
-                    write: { model.write($0, $1) },
-                    writeThenPerform: { model.write($0, $1, committing: $2, first: $3) },
-                    pendingValue: { model.pendingValue($0) },
-                startTask: { await model.runTask($0) },
+            let shared = display.renderShared(
+                model: model,
+                tokens: tokens,
                 decorateControl: decorateControl,
                 showsNavigationBars: showsNavigationBars,
                 bridgeShape: bridgeShape,
-                typedChainLedger: typedChainLedger,
-                chrome: model.chrome,
-                nativeNavigation: model.nativeNavigation,
-                presentationGate: model.presentationGate,
-                openURL: model.sandboxOpenURL,
-                loadImage: model.loadImage,
-                drawShape: model.drawShape,
-                reportGeometry: { model.reportGeometry($0, $1) },
-                stopForLayout: { model.stopForLayout($0) },
-                lazyRows: model.lazyRows,
-                lazyRetry: model.lazyRetry,
-                lazyDeliveries: model.lazyDeliveries,
-                lazyRowUnavailable: { model.lazyRowUnavailable() },
-                lazyRowNeedsABatch: { model.lazyRowNeedsABatch() }
+                typedChainLedger: typedChainLedger
+            )
+            InterpretedView(
+                node: node,
+                tokens: RenderContext(shared: shared, epoch: model.epoch),
+                openURL: model.sandboxOpenURL
             )
             .environment(\.lazyRowRevisions, model.lazyDeliveries.rowRevisions)
             .environment(\.nativeScreenRevisions, model.nativeNavigation.screenRevisions)

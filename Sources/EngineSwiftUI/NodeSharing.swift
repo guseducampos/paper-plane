@@ -20,14 +20,17 @@ extension ViewNode {
     public func sharingUnchangedParts(of old: ViewNode) -> (node: ViewNode, isUnchanged: Bool) {
         guard api == old.api, arguments.count == old.arguments.count else { return (self, false) }
         if sharesArguments(with: old) { return (old, true) }
-        var merged = arguments
-        var isUnchanged = true
+        let keyedRows = api == forEachAPI || api == lazyRowsViewAPI
+        var merged: [ViewArgument?]?
         for index in arguments.indices {
-            let (argument, same) = Self.sharing(arguments[index], with: old.arguments[index], keyedRows: api == forEachAPI || api == lazyRowsViewAPI)
-            merged[index] = argument
-            isUnchanged = isUnchanged && same
+            let (argument, same) = Self.sharing(arguments[index], with: old.arguments[index], keyedRows: keyedRows)
+            guard !same else { continue }
+            if merged == nil {
+                merged = old.arguments
+            }
+            merged?[index] = argument
         }
-        if isUnchanged { return (old, true) }
+        guard let merged else { return (old, true) }
         return (ViewNode(api: api, arguments: merged), false)
     }
 
@@ -51,38 +54,94 @@ extension ViewNode {
         }
     }
 
-    private static func sharing(_ nodes: [ViewNode], with previous: [ViewNode]) -> ([ViewNode], Bool) {
-        var shared = nodes
-        var same = nodes.count == previous.count
-        for index in nodes.indices where index < previous.count {
-            let (node, unchanged) = nodes[index].sharingUnchangedParts(of: previous[index])
-            shared[index] = node
-            same = same && unchanged
+    private static func sharesElements(_ nodes: [ViewNode], with previous: [ViewNode]) -> Bool {
+        nodes.withUnsafeBufferPointer { mine in
+            previous.withUnsafeBufferPointer { theirs in mine.baseAddress == theirs.baseAddress }
         }
-        return (shared, same)
+    }
+
+    private static func sharing(_ nodes: [ViewNode], with previous: [ViewNode]) -> ([ViewNode], Bool) {
+        guard nodes.count == previous.count else {
+            guard !nodes.isEmpty, !previous.isEmpty else { return (nodes, false) }
+            var shared = nodes
+            for index in 0..<min(nodes.count, previous.count) {
+                shared[index] = nodes[index].sharingUnchangedParts(of: previous[index]).node
+            }
+            return (shared, false)
+        }
+        if sharesElements(nodes, with: previous) { return (previous, true) }
+        var shared: [ViewNode]?
+        for index in nodes.indices {
+            let (node, unchanged) = nodes[index].sharingUnchangedParts(of: previous[index])
+            guard !unchanged else { continue }
+            if shared == nil {
+                shared = previous
+            }
+            shared?[index] = node
+        }
+        guard let shared else { return (previous, true) }
+        return (shared, false)
     }
 
     private static func sharingRows(_ rows: [ViewNode], with previous: [ViewNode]) -> ([ViewNode], Bool) {
+        if rows.count == previous.count, sharesElements(rows, with: previous) {
+            return (previous, true)
+        }
+        guard !rows.isEmpty, !previous.isEmpty else {
+            return (rows, rows.isEmpty && previous.isEmpty)
+        }
+        var earlier: [RowKey: ViewNode]?
+        var shared: [ViewNode]? = rows.count == previous.count ? nil : rows
+        for index in rows.indices {
+            let key = RowKey(rows[index])
+            let inPlace = index < previous.count && RowKey(previous[index]) == key
+            let match: ViewNode?
+            if inPlace {
+                match = previous[index]
+            } else if let key {
+                if earlier == nil {
+                    earlier = earlierRows(in: previous)
+                }
+                match = earlier?[key]
+            } else {
+                match = nil
+            }
+            guard let match else {
+                if shared == nil {
+                    shared = materializeRows(rows, sharingPrefixFrom: previous, count: index)
+                }
+                continue
+            }
+            let (row, unchanged) = rows[index].sharingUnchangedParts(of: match)
+            if shared == nil {
+                if inPlace && unchanged {
+                    continue
+                }
+                shared = materializeRows(rows, sharingPrefixFrom: previous, count: index)
+            }
+            shared?[index] = row
+        }
+        guard let shared else { return (previous, true) }
+        return (shared, false)
+    }
+
+    private static func earlierRows(in previous: [ViewNode]) -> [RowKey: ViewNode] {
         var earlier: [RowKey: ViewNode] = [:]
+        earlier.reserveCapacity(previous.count)
         for row in previous {
             if let key = RowKey(row), earlier[key] == nil {
                 earlier[key] = row
             }
         }
-        var shared = rows
-        var same = rows.count == previous.count
-        for index in rows.indices {
-            let key = RowKey(rows[index])
-            let inPlace = index < previous.count && RowKey(previous[index]) == key
-            guard let match = inPlace ? previous[index] : key.flatMap({ earlier[$0] }) else {
-                same = false
-                continue
-            }
-            let (row, unchanged) = rows[index].sharingUnchangedParts(of: match)
-            shared[index] = row
-            same = same && inPlace && unchanged
+        return earlier
+    }
+
+    private static func materializeRows(_ rows: [ViewNode], sharingPrefixFrom previous: [ViewNode], count: Int) -> [ViewNode] {
+        var materialized = rows
+        for index in 0..<count {
+            materialized[index] = previous[index]
         }
-        return (shared, same)
+        return materialized
     }
 
     public func boundValue(_ id: Int) -> ViewArgument? {

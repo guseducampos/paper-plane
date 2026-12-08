@@ -129,8 +129,41 @@ func styledStroke(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 
 let customShapeAPI = -64
 
+private let maximumCachedDrawnPaths = 1024
+private let maximumCachedDrawnPathNumbers = 4 * maximumDrawnPathNumbers
+
+private struct DrawnShapeKey: Hashable {
+    let action: Int
+    let fingerprint: Int
+    let x: CGFloat
+    let y: CGFloat
+    let width: CGFloat
+    let height: CGFloat
+
+    init?(action: Int, fingerprint: Int, rect: CGRect) {
+        guard rect.origin.x.isFinite, rect.origin.y.isFinite, rect.size.width.isFinite, rect.size.height.isFinite else {
+            return nil
+        }
+        self.action = action
+        self.fingerprint = fingerprint
+        x = rect.origin.x
+        y = rect.origin.y
+        width = rect.size.width
+        height = rect.size.height
+    }
+}
+
+private struct CachedDrawnPath {
+    let path: Path
+    let numberCount: Int
+    var lastUse: Int
+}
+
 final class ShapeDrawer: @unchecked Sendable {
     let draw: @MainActor (Int, Int, CGRect) -> [Double]
+    private var entries: [DrawnShapeKey: CachedDrawnPath] = [:]
+    private var useClock = 0
+    private var cachedNumbers = 0
 
     init(_ draw: @escaping @MainActor (Int, Int, CGRect) -> [Double]) {
         self.draw = draw
@@ -138,7 +171,52 @@ final class ShapeDrawer: @unchecked Sendable {
 
     func path(action: Int, fingerprint: Int, in rect: CGRect) -> Path {
         guard Thread.isMainThread else { return Path() }
-        return MainActor.assumeIsolated { replayedPath(draw(action, fingerprint, rect)) }
+        return MainActor.assumeIsolated {
+            cachedPath(action: action, fingerprint: fingerprint, in: rect)
+        }
+    }
+
+    @MainActor
+    private func cachedPath(action: Int, fingerprint: Int, in rect: CGRect) -> Path {
+        guard let key = DrawnShapeKey(action: action, fingerprint: fingerprint, rect: rect) else {
+            return replayedPath(draw(action, fingerprint, rect))
+        }
+        if var entry = entries[key] {
+            useClock &+= 1
+            entry.lastUse = useClock
+            entries[key] = entry
+            return entry.path
+        }
+        let numbers = draw(action, fingerprint, rect)
+        guard !numbers.isEmpty else { return Path() }
+        let built = replayedPath(numbers)
+        store(built, numberCount: numbers.count, for: key)
+        return built
+    }
+
+    @MainActor
+    private func store(_ path: Path, numberCount: Int, for key: DrawnShapeKey) {
+        useClock &+= 1
+        if let previous = entries[key] {
+            cachedNumbers -= previous.numberCount
+        }
+        entries[key] = CachedDrawnPath(path: path, numberCount: numberCount, lastUse: useClock)
+        cachedNumbers += numberCount
+        if entries.count > maximumCachedDrawnPaths || cachedNumbers > maximumCachedDrawnPathNumbers {
+            evictLeastRecentlyUsedHalf()
+        }
+    }
+
+    @MainActor
+    private func evictLeastRecentlyUsedHalf() {
+        let byAge = entries.sorted { $0.value.lastUse < $1.value.lastUse }
+        var index = 0
+        while index < byAge.count, entries.count > maximumCachedDrawnPaths / 2 || cachedNumbers > maximumCachedDrawnPathNumbers / 2 {
+            let (key, entry) = byAge[index]
+            entries[key] = nil
+            cachedNumbers -= entry.numberCount
+            index += 1
+        }
     }
 }
 

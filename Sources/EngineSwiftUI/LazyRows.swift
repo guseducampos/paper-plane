@@ -278,7 +278,11 @@ final class LazyRowDeliveries {
 
     func display(_ tree: ViewNode, inAPass: Bool = false) -> ViewNode {
         var found: [Int: [ViewNode]] = [:]
-        let stripped = Self.withoutLazyRows(tree, collecting: &found).node
+        let (stripped, changed) = Self.withoutLazyRows(tree, collecting: &found)
+        guard changed || !sites.isEmpty else {
+            displayed = stripped
+            return stripped
+        }
         deliver(found, inAPass: inAPass)
         let shown = displayed.map { stripped.sharingUnchangedParts(of: $0).node } ?? stripped
         displayed = shown

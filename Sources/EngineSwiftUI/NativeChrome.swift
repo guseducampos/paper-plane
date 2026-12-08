@@ -158,7 +158,9 @@ extension RenderContext {
 
     func insideProgramStack(_ registry: NativeNavigationRegistry) -> RenderContext {
         var inside = insideProgramStack
-        inside.nativeNavigation = registry
+        if inside.nativeNavigation !== registry {
+            inside.nativeNavigation = registry
+        }
         inside.insideNestedNativeScreen = false
         return inside
     }
