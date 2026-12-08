@@ -1,0 +1,244 @@
+{
+  "metadata": {
+    "commit": "89180c65",
+    "timestamp_utc": "2026-12-08T23:27:19Z",
+    "machine": "Apple M1 Pro",
+    "swift_version": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+    "dui_binary": ".build/bench-base/dui",
+    "load_before": [
+      5.37,
+      4.36,
+      4.17
+    ],
+    "load_after": [
+      8.73,
+      7.19,
+      5.48
+    ]
+  },
+  "cold_start": {
+    "cold-check-empty": {
+      "wall_ms": 24.874,
+      "samples_ms": [
+        459.748,
+        24.874,
+        39.711,
+        22.622,
+        20.678
+      ]
+    },
+    "cold-check-500-lines": {
+      "wall_ms": 24.905,
+      "samples_ms": [
+        26.425,
+        24.905,
+        25.176,
+        24.738,
+        24.819
+      ]
+    }
+  },
+  "benchmarks": {
+    "compile-500-lines": {
+      "compile": 3.973,
+      "parse": 1.592,
+      "resolve": 1.916,
+      "emit": 0.33,
+      "run": 0.01
+    },
+    "vm-loop-and-recursion": {
+      "compile": 0.168,
+      "parse": 0.035,
+      "resolve": 0.062,
+      "emit": 0.012,
+      "run": 1554.534
+    },
+    "vm-object-properties": {
+      "compile": 0.328,
+      "parse": 0.081,
+      "resolve": 0.154,
+      "emit": 0.026,
+      "run": 182.216
+    },
+    "vm-state-writes": {
+      "compile": 0.271,
+      "parse": 0.05,
+      "resolve": 0.128,
+      "emit": 0.023,
+      "run": 0.006,
+      "view": 0.01,
+      "rebuild": 77.083,
+      "first_frame": 1.733,
+      "press": 101.956,
+      "stall": 10.151
+    },
+    "vm-animation-scopes": {
+      "compile": 0.23,
+      "parse": 0.044,
+      "resolve": 0.113,
+      "emit": 0.031,
+      "run": 0.006,
+      "view": 0.009,
+      "rebuild": 1.886,
+      "first_frame": 1.74,
+      "press": 9.136,
+      "stall": 6.681
+    },
+    "view-tree": {
+      "compile": 0.503,
+      "parse": 0.095,
+      "resolve": 0.297,
+      "emit": 0.046,
+      "run": 0.006,
+      "view": 2.51,
+      "rebuild": 2.424,
+      "first_frame": 530.69,
+      "press": 139.407,
+      "stall": 104.58
+    },
+    "ui-rows": {
+      "compile": 0.547,
+      "parse": 0.093,
+      "resolve": 0.357,
+      "emit": 0.046,
+      "run": 0.005,
+      "view": 0.82,
+      "rebuild": 0.7,
+      "first_frame": 115.427,
+      "press": 92.568,
+      "stall": 89.287
+    },
+    "ui-dashboard": {
+      "compile": 2.311,
+      "parse": 0.616,
+      "resolve": 1.405,
+      "emit": 0.195,
+      "run": 0.008,
+      "view": 0.721,
+      "rebuild": 0.643,
+      "first_frame": 25.347,
+      "press": 19.302,
+      "stall": 21.817
+    },
+    "ui-settings-form": {
+      "compile": 1.378,
+      "parse": 0.265,
+      "resolve": 0.904,
+      "emit": 0.14,
+      "run": 0.007,
+      "view": 0.205,
+      "rebuild": 0.172,
+      "first_frame": 9.914,
+      "press": 10.877,
+      "stall": 9.606
+    },
+    "ui-editable-rows": {
+      "compile": 0.601,
+      "parse": 0.112,
+      "resolve": 0.338,
+      "emit": 0.086,
+      "run": 0.005,
+      "view": 0.411,
+      "rebuild": 0.328,
+      "first_frame": 44.938,
+      "press": 76.99,
+      "stall": 76.62
+    },
+    "ui-ring": {
+      "compile": 0.682,
+      "parse": 0.116,
+      "resolve": 0.392,
+      "emit": 0.08,
+      "run": 0.007,
+      "view": 0.016,
+      "rebuild": 0.006,
+      "first_frame": 1.9,
+      "press": 6.767,
+      "stall": 3.164
+    },
+    "ui-text-rows": {
+      "compile": 0.562,
+      "parse": 0.099,
+      "resolve": 0.35,
+      "emit": 0.046,
+      "run": 0.006,
+      "view": 3.542,
+      "rebuild": 3.348,
+      "first_frame": 61.987,
+      "press": 50.328,
+      "stall": 44.781
+    },
+    "ui-animated-toggle": {
+      "compile": 0.603,
+      "parse": 0.112,
+      "resolve": 0.373,
+      "emit": 0.065,
+      "run": 0.006,
+      "view": 0.196,
+      "rebuild": 0.421,
+      "first_frame": 5.073,
+      "press": 24.158,
+      "stall": 15.378
+    },
+    "ui-long-action": {
+      "compile": 0.38,
+      "parse": 0.074,
+      "resolve": 0.205,
+      "emit": 0.029,
+      "run": 0.005,
+      "view": 0.011,
+      "rebuild": 21.406,
+      "first_frame": 2.894,
+      "press": 37.115,
+      "stall": 9.99
+    },
+    "ui-lazy-simple-rows-10000": {
+      "compile": 0.382,
+      "parse": 0.072,
+      "resolve": 0.224,
+      "emit": 0.037,
+      "run": 0.007,
+      "view": 0.014,
+      "rebuild": 0.005,
+      "first_frame": 3.994,
+      "press": 7.848,
+      "stall": 4.072
+    },
+    "ui-lazy-toggle-rows-10000": {
+      "compile": 0.616,
+      "parse": 0.111,
+      "resolve": 0.389,
+      "emit": 0.057,
+      "run": 0.005,
+      "view": 0.013,
+      "rebuild": 0.005,
+      "first_frame": 5.83,
+      "press": 7.58,
+      "stall": 3.925
+    },
+    "ui-lazy-string-keys-100000": {
+      "compile": 0.449,
+      "parse": 0.083,
+      "resolve": 0.258,
+      "emit": 0.055,
+      "run": 0.006,
+      "view": 19.543,
+      "rebuild": 1.505,
+      "first_frame": 28.41,
+      "press": 5.583,
+      "stall": 10.718
+    },
+    "ui-list-rows-1000": {
+      "compile": 0.657,
+      "parse": 0.11,
+      "resolve": 0.385,
+      "emit": 0.091,
+      "run": 0.005,
+      "view": 0.051,
+      "rebuild": 0.024,
+      "first_frame": 28.235,
+      "press": 8.911,
+      "stall": 12.29
+    }
+  }
+}
