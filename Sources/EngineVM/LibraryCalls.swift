@@ -101,7 +101,7 @@ extension Machine {
             reason = performLazyRowOperation(operation, registers)
         }
         if let reason { return reason }
-        if stepsUsed + sliceCharge >= limits.maximumSteps { return .stepLimitExceeded }
+        if stepsUsed >= limits.maximumSteps { return .stepLimitExceeded }
         return heap.isOverLimit ? .memoryLimitExceeded : nil
     }
 
