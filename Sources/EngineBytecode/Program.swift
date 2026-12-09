@@ -215,15 +215,73 @@ public let maximumEncodedTextBytes = 524_288
 public let maximumConvertedBytes = 8_000_000
 public let customButtonStyleViewAPI = -55
 
+public struct ViewLayoutFlags: OptionSet, Sendable {
+    public let rawValue: UInt8
+
+    public init(rawValue: UInt8) {
+        self.rawValue = rawValue
+    }
+
+    public static let isButton = ViewLayoutFlags(rawValue: 1 << 0)
+    public static let isCostly = ViewLayoutFlags(rawValue: 1 << 1)
+    public static let isUnavailable = ViewLayoutFlags(rawValue: 1 << 2)
+    public static let isFormRowGroup = ViewLayoutFlags(rawValue: 1 << 3)
+}
+
 public struct ViewLayout: Sendable, Hashable {
     public let api: Int
     public let arguments: [ViewArgumentKind?]
     public let position: Int32
+    private let storedRawCount: UInt16
+    private let storedRefCount: UInt16
+    private let rawFlags: UInt8
+
+    public var rawCount: Int { Int(storedRawCount) }
+    public var refCount: Int { Int(storedRefCount) }
+    public var checksEveryNumber: Bool { rawFlags & 1 != 0 }
+    public var checksBadgeOnly: Bool { rawFlags & 2 != 0 }
+    public var hasCheckedRaw: Bool { rawFlags & 4 != 0 }
 
     public init(api: Int, arguments: [ViewArgumentKind?], position: Int32 = 0) {
         self.api = api
         self.arguments = arguments
         self.position = position
+        let checksEvery = api >= 0 || api == plottableViewAPI || api == closedRangeViewAPI
+            || api == axisViewAPI || api == shapeTransformViewAPI || api == strokeStyleViewAPI
+        let checksBadge = api == tabItemViewAPI
+        var raw = 0
+        var refs = 0
+        var hasChecked = false
+        for (index, kind) in arguments.enumerated() {
+            guard let kind else { continue }
+            switch kind {
+            case .double, .int:
+                raw += 1
+                if checksEvery || (checksBadge && index == tabBadgeArgument) {
+                    hasChecked = true
+                }
+            case .date:
+                raw += 1
+                hasChecked = true
+            case .bool:
+                raw += 1
+            default:
+                refs += 1
+            }
+        }
+        storedRawCount = UInt16(raw)
+        storedRefCount = UInt16(refs)
+        rawFlags = (checksEvery ? 1 : 0) | (checksBadge ? 2 : 0) | (hasChecked ? 4 : 0)
+    }
+
+    public static func == (lhs: ViewLayout, rhs: ViewLayout) -> Bool {
+        lhs.api == rhs.api && lhs.position == rhs.position && lhs.arguments == rhs.arguments
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(api)
+        hasher.combine(position)
+        hasher.combine(arguments)
     }
 }
 

@@ -32,7 +32,7 @@ struct ArrayObject {
 
 struct StorageObject {
     var header: ObjectHeader
-    var modifiedSlots: UInt32
+    var modifiedSlots: UInt64
     var function: Int32
     var rawCount: Int32
     var refCount: Int32
@@ -48,13 +48,13 @@ extension StorageObject {
 }
 
 @inline(__always)
-func rawSlotAccessBit(_ slot: Int) -> UInt32 {
-    slot < 16 ? 1 << UInt32(slot) : .max
+func rawSlotAccessBit(_ slot: Int) -> UInt64 {
+    slot < 32 ? 1 << UInt64(slot) : .max
 }
 
 @inline(__always)
-func refSlotAccessBit(_ slot: Int) -> UInt32 {
-    slot < 16 ? 1 << UInt32(slot + 16) : .max
+func refSlotAccessBit(_ slot: Int) -> UInt64 {
+    slot < 32 ? 1 << UInt64(slot + 32) : .max
 }
 
 @inline(__always)
@@ -136,11 +136,23 @@ struct Heap {
     }
 
     mutating func makeStorage(function: Int32, rawCount: Int, refCount: Int) -> Ref {
-        let object = UnsafeMutablePointer<StorageObject>.allocate(capacity: 1)
-        let raw = UnsafeMutablePointer<Int>.allocate(capacity: max(rawCount, 1))
-        raw.initialize(repeating: 0, count: max(rawCount, 1))
-        let refs = UnsafeMutablePointer<Ref>.allocate(capacity: max(refCount, 1))
-        refs.initialize(repeating: nil, count: max(refCount, 1))
+        let headerBytes = MemoryLayout<StorageObject>.stride
+        let rawBytes = rawCount * MemoryLayout<Int>.stride
+        let refBytes = refCount * MemoryLayout<Ref>.stride
+        let totalBytes = headerBytes + rawBytes + refBytes
+        let base = UnsafeMutableRawPointer.allocate(
+            byteCount: totalBytes,
+            alignment: MemoryLayout<StorageObject>.alignment
+        )
+        let raw = (base + headerBytes).bindMemory(to: Int.self, capacity: rawCount)
+        if rawCount > 0 {
+            raw.initialize(repeating: 0, count: rawCount)
+        }
+        let refs = (base + headerBytes + rawBytes).bindMemory(to: Ref.self, capacity: refCount)
+        if refCount > 0 {
+            refs.initialize(repeating: nil, count: refCount)
+        }
+        let object = base.bindMemory(to: StorageObject.self, capacity: 1)
         object.initialize(
             to: StorageObject(
                 header: ObjectHeader(referenceCount: 1, kind: .storage),
@@ -153,8 +165,8 @@ struct Heap {
             )
         )
         liveObjects += 1
-        track(bytes: MemoryLayout<StorageObject>.size + (rawCount + refCount) * 8)
-        return UnsafeMutableRawPointer(object).assumingMemoryBound(to: ObjectHeader.self)
+        track(bytes: totalBytes)
+        return base.assumingMemoryBound(to: ObjectHeader.self)
     }
 
     mutating func makeObject(rawCount: Int, refCount: Int) -> Ref {
@@ -287,14 +299,20 @@ struct Heap {
         }
         let refCount = Int(storage.pointee.refCount)
         let rawCount = Int(storage.pointee.rawCount)
+        let refs = storage.pointee.refs
         for index in 0..<refCount {
-            release(storage.pointee.refs[index])
+            release(refs[index])
         }
-        storage.pointee.raw.deallocate()
-        storage.pointee.refs.deallocate()
-        track(bytes: -(MemoryLayout<StorageObject>.size + (rawCount + refCount) * 8))
+        if refCount > 0 {
+            refs.deinitialize(count: refCount)
+        }
+        if rawCount > 0 {
+            storage.pointee.raw.deinitialize(count: rawCount)
+        }
+        let totalBytes = MemoryLayout<StorageObject>.stride + rawCount * MemoryLayout<Int>.stride + refCount * MemoryLayout<Ref>.stride
+        track(bytes: -totalBytes)
         storage.deinitialize(count: 1)
-        storage.deallocate()
+        UnsafeMutableRawPointer(storage).deallocate()
     }
 
     private mutating func track(bytes: Int) {

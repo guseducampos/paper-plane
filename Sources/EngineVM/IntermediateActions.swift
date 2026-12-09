@@ -48,9 +48,10 @@ extension Machine {
         intermediate.kept.last?.batch == intermediate.batch
     }
 
-    func takeLifecycleActionsOfThisBatch(keepingOnly identities: Set<Int>) -> [RecordedAction] {
+    func takeLifecycleActionsOfThisBatch() -> [RecordedAction] {
         let batch = intermediate.batch
-        releaseKeptActions(markingExpired: false) { $0.batch == batch && !$0.isChangeCallback && identities.contains($0.action.identity) }
+        let active = actionsByID
+        releaseKeptActions(markingExpired: false) { $0.batch == batch && !$0.isChangeCallback && active[$0.action.identity] != nil }
         let lifecycle = intermediate.kept.filter { $0.batch == batch && !$0.isChangeCallback }.map(\.action)
         intermediate.kept.removeAll { $0.batch == batch && !$0.isChangeCallback }
         return lifecycle

@@ -15,18 +15,18 @@ indirect enum Place {
 }
 
 struct SlotAccess {
-    let raw: Int
-    let ref: Int
+    let raw: UInt32
+    let ref: UInt32
 
-    static let whole = SlotAccess(raw: 0xFFFF, ref: 0xFFFF)
+    static let whole = SlotAccess(raw: .max, ref: .max)
 
     static func field(at offset: Layout, size: Layout, in storage: Layout) -> SlotAccess {
-        guard storage.raw <= 16, storage.ref <= 16 else { return .whole }
+        guard storage.raw <= 32, storage.ref <= 32 else { return .whole }
         return SlotAccess(raw: bits(offset.raw, size.raw), ref: bits(offset.ref, size.ref))
     }
 
-    private static func bits(_ start: Int, _ count: Int) -> Int {
-        (start..<(start + count)).reduce(0) { $0 | 1 << $1 }
+    private static func bits(_ start: Int, _ count: Int) -> UInt32 {
+        (start..<(start + count)).reduce(0) { $0 | (1 << UInt32($1)) }
     }
 }
 
@@ -260,11 +260,11 @@ extension FunctionEmitter {
                 emitOp(copiesForUserCode ? .boxLoadRef : loadOpcode(.boxTakeRef, box: box), temporary.ref + offset, box, offset)
             }
             if spansUserCode && !copiesForUserCode {
-                emitOp(.boxBeginAccess, box, SlotAccess.whole.raw, SlotAccess.whole.ref)
+                emitBoxAccess(.boxBeginAccess, box, .whole)
             }
             body(temporary)
             if spansUserCode && !copiesForUserCode {
-                emitOp(.boxEndAccess, box, SlotAccess.whole.raw, SlotAccess.whole.ref)
+                emitBoxAccess(.boxEndAccess, box, .whole)
             }
             storeBox(box, from: temporary, layout: layout)
         case .boxField(let box, let offset, let access, let isState):
@@ -272,11 +272,11 @@ extension FunctionEmitter {
             let temporary = allocate(layout)
             loadBoxField(box, offset: offset, into: temporary, layout: layout, taking: !copiesForUserCode)
             if spansUserCode && !copiesForUserCode {
-                emitOp(.boxBeginAccess, box, access.raw, access.ref)
+                emitBoxAccess(.boxBeginAccess, box, access)
             }
             body(temporary)
             if spansUserCode && !copiesForUserCode {
-                emitOp(.boxEndAccess, box, access.raw, access.ref)
+                emitBoxAccess(.boxEndAccess, box, access)
             }
             storeBoxField(box, offset: offset, from: temporary, layout: layout)
         case .binding(let binding):
@@ -327,6 +327,11 @@ extension FunctionEmitter {
             emitOp(.noteWrite, storage, spansUserCode ? 1 : 0)
             withAccess(plain, layout: layout, spansUserCode: spansUserCode, body)
         }
+    }
+
+    private func emitBoxAccess(_ op: Opcode, _ box: Int, _ access: SlotAccess) {
+        emitWide(op, box, Int(Int32(bitPattern: access.raw)))
+        emitWide(.extended, 0, Int(Int32(bitPattern: access.ref)))
     }
 
     func emitAssignment(_ target: Expr, _ value: Expr) {

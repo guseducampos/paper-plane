@@ -227,10 +227,10 @@ extension Machine {
         return nil
     }
 
-    private func accessBits(of path: UnsafeBufferPointer<Int>, rawCount: Int, refCount: Int) -> UInt32 {
+    private func accessBits(of path: UnsafeBufferPointer<Int>, rawCount: Int, refCount: Int) -> UInt64 {
         guard path.count >= 2, path[0] >= 0, path[1] >= 0 else { return .max }
         guard path.count == 2 else { return refSlotAccessBit(path[0]) }
-        var bits: UInt32 = 0
+        var bits: UInt64 = 0
         for offset in 0..<rawCount {
             bits |= rawSlotAccessBit(path[0] + offset)
         }

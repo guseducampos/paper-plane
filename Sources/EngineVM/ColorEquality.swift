@@ -52,9 +52,11 @@ extension Machine {
         let rightStorage = storagePointer(right)
         let leftIndex = Int(leftStorage.pointee.function)
         let rightIndex = Int(rightStorage.pointee.function)
-        guard program.viewLayouts.indices.contains(leftIndex), program.viewLayouts.indices.contains(rightIndex) else { return false }
+        guard leftIndex >= 0, leftIndex < viewLayoutCount, rightIndex >= 0, rightIndex < viewLayoutCount else { return false }
         let layout = program.viewLayouts[leftIndex]
         let other = program.viewLayouts[rightIndex]
+        guard Int(leftStorage.pointee.rawCount) == layout.rawCount, Int(leftStorage.pointee.refCount) == layout.refCount,
+              Int(rightStorage.pointee.rawCount) == other.rawCount, Int(rightStorage.pointee.refCount) == other.refCount else { return false }
         guard layout.api == other.api, layout.arguments == other.arguments else { return false }
         var nextRaw = 0
         var nextRef = 0

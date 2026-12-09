@@ -457,8 +457,8 @@ extension Machine {
 
     private func freeTables(of row: OnDemandRow, sweepingPaths: Bool) {
         for recorded in row.actions {
-            guard let position = actions.firstIndex(where: { $0.identity == recorded.identity && $0.closure == recorded.closure }) else { continue }
-            keepRemovedAction(actions.remove(at: position))
+            guard let position = actionsByID[recorded.identity], actions[position].closure == recorded.closure else { continue }
+            keepRemovedAction(removeActiveAction(at: position))
         }
         for binding in row.bindings {
             if let bound = bindings[binding.id], bound.root == binding.root {
@@ -475,6 +475,19 @@ extension Machine {
         if sweepingPaths {
             lazyRows.releasedPaths.formUnion(row.paths)
         }
+    }
+
+    private func removeActiveAction(at position: Int) -> RecordedAction {
+        let removed = actions[position]
+        actionsByID.removeValue(forKey: removed.identity)
+        let lastIndex = actions.count - 1
+        if position != lastIndex {
+            let moved = actions[lastIndex]
+            actions[position] = moved
+            actionsByID[moved.identity] = position
+        }
+        actions.removeLast()
+        return removed
     }
 
     private func keepRemovedAction(_ action: RecordedAction) {
@@ -689,6 +702,10 @@ private func lazyRowCap(isListRow: Bool) -> Int {
 extension Machine {
     @inline(never)
     func lazyRowsNode(_ storage: UnsafeMutablePointer<StorageObject>, depth: Int, nesting: ControlNesting) -> ViewNode? {
+        guard storage.pointee.rawCount >= 6, storage.pointee.refCount >= 4 else {
+            setViewTreeProblem(.invalidViewArgument)
+            return nil
+        }
         let raw = storage.pointee.raw
         let refs = storage.pointee.refs
         let lower = raw[0]
@@ -787,14 +804,15 @@ extension Machine {
     }
 
     private func mergeOnDemandTables() {
-        let fresh = Set(pendingActions.map(\.identity))
-        if !fresh.isEmpty, actions.contains(where: { fresh.contains($0.identity) }) {
-            for action in actions where fresh.contains(action.identity) {
-                keepRemovedAction(action)
+        for action in pendingActions {
+            if let position = actionsByID[action.identity] {
+                keepRemovedAction(actions[position])
+                actions[position] = action
+            } else {
+                actionsByID[action.identity] = actions.count
+                actions.append(action)
             }
-            actions.removeAll { fresh.contains($0.identity) }
         }
-        actions += pendingActions
         for (id, binding) in pendingBindings {
             if let replaced = bindings[id] { heap.release(replaced.root) }
             bindings[id] = binding

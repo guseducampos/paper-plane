@@ -35,23 +35,72 @@ extension Machine {
             place: refs + Int(extended.c)
         )
         guard let operation = LibraryOperation(rawValue: extended.a) else { return nil }
-        if operation == .endAnimation || operation == .requestAnimation || operation == .requestPlainTransaction {
+        let reason: TrapReason?
+        switch operation {
+        case .requestAnimation, .requestPlainTransaction, .endAnimation:
             return performTransactionOperation(operation, registers)
-        }
-        if operation == .nativeNavigation {
+        case .nativeNavigation:
             return performNavigationOperation(registers)
+        case .parseInt, .parseDouble, .format, .containsText, .containsCharacters,
+             .localizedCaseInsensitiveContains, .localizedStandardContains, .capitalized,
+             .trimming, .replacingOccurrences, .components, .split, .prefix, .suffix,
+             .dropFirst, .dropLast, .firstCharacter, .lastCharacter, .repeating,
+             .characters, .joinedCharacters, .characterCount, .characterProperty,
+             .characterNumber, .splitCharacterRanges, .checkSplitCount:
+            reason = performTextOperation(operation, registers)
+        case .rounded, .truncatingRemainder, .power, .squareRoot, .floor, .ceil,
+             .sine, .cosine, .tangent, .arcSine, .arcCosine, .arcTangent,
+             .hyperbolicSine, .hyperbolicCosine, .hyperbolicTangent,
+             .naturalLogarithm, .binaryLogarithm, .decimalLogarithm,
+             .exponential, .binaryExponential, .cubeRoot, .arcTangent2,
+             .floatingModulo, .hypotenuse, .isMultiple, .isNaN, .isFinite, .isInfinite,
+             .randomInt, .randomDouble, .randomBool, .formatInteger, .formatDouble,
+             .checkCurrencyCode, .checkFormatPrecision, .checkSliderStep, .durationTime:
+            reason = performNumberOperation(operation, registers)
+        case .arrayPrefix, .arraySuffix, .arrayDropFirst, .arrayDropLast, .arrayReversed,
+             .arrayConcat, .arrayAppendContents, .arrayRepeating, .makeRange, .rangeCount,
+             .rangeLowerBound, .rangeUpperBound, .checkStride, .strideOverflows,
+             .arrayShuffle, .arraySwapAt, .arrayRemoveFirst, .arrayRemoveLast,
+             .rangeArray, .indexSetFromIntegers, .arrayRemoveAtOffsets,
+             .arrayMoveFromOffsets, .trapDuplicateKeys, .findElement:
+            reason = performArrayOperation(operation, registers)
+        case .startTask, .cancelTask, .taskIsCancelled, .durationNanoseconds:
+            reason = performTaskOperation(operation, registers)
+        case .dateNow, .dateSince1970, .dateSinceNow, .dateDistantPast, .dateDistantFuture,
+             .dateIntervalSince1970, .dateIntervalSinceNow, .dateIntervalSince, .dateAdding,
+             .dateDescription, .timeZoneNamed, .timeZoneFromOffset, .calendarByAdding,
+             .calendarStartOfDay, .calendarIsDateIn, .calendarIsSameDay, .calendarIsEqualTo,
+             .calendarComponent, .calendarComponentsOf, .calendarComponentsBetween,
+             .calendarDateFromComponents, .calendarByAddingComponents, .dateFormatted,
+             .dateFormattedStyles, .dateFormattedFields, .dateFormattedRelative,
+             .dateFormattedISO8601, .checkDateRange, .dateRowKey:
+            reason = performDateOperation(operation, registers)
+        case .dataFromString, .stringFromData, .stringDecodingData, .jsonDecode,
+             .jsonDecodeStart, .jsonDecodeFinish, .jsonEncode:
+            reason = performJSONOperation(operation, registers)
+        case .urlParse, .urlHost, .urlAppendingPath, .urlAppendingQueryItems, .headerSet,
+             .networkStart, .networkFinish, .urlErrorDescription, .urlHostEncoded,
+             .urlAppendingPathComponent, .urlComponentsURL, .urlComponentsString,
+             .urlComponentsHost, .errorFallbackDescription, .refuseErrorText,
+             .locationStart, .locationFinish:
+            reason = performNetworkOperation(operation, registers)
+        case .makeObject, .objectsIdentical, .environmentPush, .environmentPop, .environmentRead:
+            reason = performObjectOperation(operation, registers)
+        case .settingBox:
+            reason = performSettingOperation(operation, registers)
+        case .colorsEqual:
+            reason = performColorOperation(operation, registers)
+        case .rectNumber, .rectIsEmpty, .rectTransform, .rectContainsPoint, .rectEqual,
+             .geometryDescription, .checkScrollOutsideBody:
+            reason = performGeometryOperation(operation, registers)
+        case .pathAppend, .pathAppendLines:
+            reason = performPathOperation(operation, registers)
+        case .timerFireDate, .cancelTimer:
+            reason = performTimerOperation(operation, registers)
+        case .lazyRowSite, .lazyRowLeases, .lazyRowGeneration:
+            reason = performLazyRowOperation(operation, registers)
         }
-        if let reason = performTextOperation(operation, registers) ?? performNumberOperation(operation, registers)
-            ?? performArrayOperation(operation, registers) ?? performTransactionOperation(operation, registers)
-            ?? performTaskOperation(operation, registers)
-            ?? performDateOperation(operation, registers) ?? performJSONOperation(operation, registers) ?? performNetworkOperation(operation, registers) {
-            return reason
-        }
-        if let reason = performObjectOperation(operation, registers) ?? performSettingOperation(operation, registers) ?? performColorOperation(operation, registers)
-            ?? performGeometryOperation(operation, registers) ?? performPathOperation(operation, registers)
-            ?? performTimerOperation(operation, registers) ?? performLazyRowOperation(operation, registers) {
-            return reason
-        }
+        if let reason { return reason }
         if stepsUsed >= limits.maximumSteps { return .stepLimitExceeded }
         return heap.isOverLimit ? .memoryLimitExceeded : nil
     }

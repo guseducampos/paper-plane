@@ -80,6 +80,8 @@ public final class Machine {
     private let functions: UnsafeMutablePointer<LoadedFunction>
     private let rawConstants: UnsafeMutablePointer<Int>
     private let stringConstants: UnsafeMutablePointer<Ref>
+    private let layoutFlags: UnsafeMutablePointer<ViewLayoutFlags>
+    let viewLayoutCount: Int
     let globalRaw: UnsafeMutablePointer<Int>
     let globalRefs: UnsafeMutablePointer<Ref>
     private let globalCount: (raw: Int, ref: Int)
@@ -98,6 +100,7 @@ public final class Machine {
     var stepsUsed = 0
     private var outputBytes = 0
     var actions: [RecordedAction] = []
+    var actionsByID: [Int: Int] = [:]
     var removedActions: [RecordedAction] = []
     var intermediate = IntermediateActions()
     private var isReadingIntermediateTree = false
@@ -194,6 +197,16 @@ public final class Machine {
         for (index, string) in program.strings.enumerated() {
             (stringConstants + index).initialize(to: startingHeap.makeString(string))
         }
+        viewLayoutCount = program.viewLayouts.count
+        layoutFlags = .allocate(capacity: max(program.viewLayouts.count, 1))
+        for (index, layout) in program.viewLayouts.enumerated() {
+            var flags: ViewLayoutFlags = []
+            if program.buttonAPIs.contains(layout.api) { flags.insert(.isButton) }
+            if program.costlyViewAPIs.contains(layout.api) { flags.insert(.isCostly) }
+            if program.unavailableViewAPIs.contains(layout.api) { flags.insert(.isUnavailable) }
+            if program.formRowGroupAPIs.contains(layout.api) { flags.insert(.isFormRowGroup) }
+            (layoutFlags + index).initialize(to: flags)
+        }
 #if DEBUG
         heap = startingHeap
 #else
@@ -234,6 +247,7 @@ public final class Machine {
         functions.deallocate()
         rawConstants.deallocate()
         stringConstants.deallocate()
+        layoutFlags.deallocate()
         globalRaw.deallocate()
         globalRefs.deallocate()
         globalAccess.deallocate()
@@ -418,11 +432,10 @@ public final class Machine {
         }
         lazyRows.nodesSinceRender = viewNodeCount
         keepRemovedActions()
-        releaseActions()
+        releaseBindings()
         sweepViewState()
-        actions = pendingActions
         if hasIntermediateActionsOfThisBatch {
-            removedActions += takeLifecycleActionsOfThisBatch(keepingOnly: Set(actions.map(\.identity)))
+            removedActions += takeLifecycleActionsOfThisBatch()
             capIntermediateActions()
         }
         swap(&identities, &visitedIdentities)
@@ -527,13 +540,30 @@ public final class Machine {
         if removedActions.count > maximumRemovedActions {
             releaseRemovedActions()
         }
-        let isSamePlaces = actions.count == pendingActions.count && zip(actions, pendingActions).allSatisfy { $0.identity == $1.identity }
-        guard !isSamePlaces else { return }
-        let kept = Set(pendingActions.map(\.identity))
-        for action in actions where !kept.contains(action.identity) {
-            retain(action.closure)
-            removedActions.append(action)
+        let isSamePlaces = actions.count == pendingActions.count
+            && actionsByID.count == pendingActions.count
+            && zip(actions, pendingActions).allSatisfy { $0.identity == $1.identity }
+        if isSamePlaces {
+            for action in actions {
+                heap.release(action.closure)
+            }
+            actions = pendingActions
+            return
         }
+        var nextByID: [Int: Int] = [:]
+        nextByID.reserveCapacity(pendingActions.count)
+        for (index, action) in pendingActions.enumerated() {
+            nextByID[action.identity] = index
+        }
+        for action in actions {
+            if nextByID[action.identity] == nil {
+                removedActions.append(action)
+            } else {
+                heap.release(action.closure)
+            }
+        }
+        actions = pendingActions
+        actionsByID = nextByID
     }
 
     private func releaseActions() {
@@ -541,6 +571,11 @@ public final class Machine {
             heap.release(action.closure)
         }
         actions = []
+        actionsByID = [:]
+        releaseBindings()
+    }
+
+    private func releaseBindings() {
         for binding in bindings.values {
             heap.release(binding.root)
         }
@@ -554,7 +589,7 @@ public final class Machine {
     }
 
     public func beginAction(_ index: Int, allowingSteps steps: Int, afterRemoval: Bool = false) -> Bool {
-        let recorded = actions.first(where: { $0.identity == index }) ?? (afterRemoval ? removedAction(index) : nil)
+        let recorded = actionsByID[index].map { actions[$0] } ?? (afterRemoval ? removedAction(index) : nil)
         guard let invoker = program.actionInvoker, recorded?.isShape == false, let action = recorded?.closure else {
             return false
         }
@@ -567,7 +602,7 @@ public final class Machine {
     }
 
     public func hasAction(_ index: Int) -> Bool {
-        actions.contains { $0.identity == index }
+        actionsByID[index] != nil
     }
 
     public func allowSteps(_ steps: Int) {
@@ -581,32 +616,31 @@ public final class Machine {
         raw: UnsafeMutablePointer<Int>,
         refs: UnsafeMutablePointer<Ref>
     ) -> Bool {
-        let kinds = program.viewLayouts[layoutIndex].arguments
-        let api = program.viewLayouts[layoutIndex].api
-        let checksEveryNumber = api >= 0 || api == plottableViewAPI || api == closedRangeViewAPI || api == axisViewAPI || api == shapeTransformViewAPI || api == strokeStyleViewAPI
-        let checksBadgeOnly = api == tabItemViewAPI
+        let layout = program.viewLayouts[layoutIndex]
         var isValid = true
-        var nextRaw = 0
-        for (position, kind) in kinds.enumerated() where isRawViewArgument(kind) {
-            let isChecked = checksEveryNumber || (checksBadgeOnly && position == tabBadgeArgument)
-            let value = Double(bitPattern: UInt64(bitPattern: Int64(raw[nextRaw])))
-            if isChecked, kind == .double, !(abs(value) <= maximumViewNumber) {
-                isValid = false
+        if layout.hasCheckedRaw {
+            var nextRaw = 0
+            for (position, kind) in layout.arguments.enumerated() where isRawViewArgument(kind) {
+                let isChecked = layout.checksEveryNumber || (layout.checksBadgeOnly && position == tabBadgeArgument)
+                let value = Double(bitPattern: UInt64(bitPattern: Int64(raw[nextRaw])))
+                if isChecked, kind == .double, !(abs(value) <= maximumViewNumber) {
+                    isValid = false
+                }
+                if isChecked, kind == .int, Double(raw[nextRaw]).magnitude > maximumViewNumber {
+                    isValid = false
+                }
+                if kind == .date, !(abs(value) <= maximumViewDateSeconds) {
+                    isValid = false
+                }
+                nextRaw += 1
             }
-            if isChecked, kind == .int, Double(raw[nextRaw]).magnitude > maximumViewNumber {
-                isValid = false
-            }
-            if kind == .date, !(abs(value) <= maximumViewDateSeconds) {
-                isValid = false
-            }
-            nextRaw += 1
         }
-        let rawCount = kinds.reduce(0) { $0 + (isRawViewArgument($1) ? 1 : 0) }
-        let refCount = kinds.reduce(0) { $0 + (isRefViewArgument($1) ? 1 : 0) }
+        let rawCount = layout.rawCount
+        let refCount = layout.refCount
         let view = heap.makeStorage(function: Int32(layoutIndex), rawCount: rawCount, refCount: refCount)
         let storage = storagePointer(view)
-        for index in 0..<rawCount {
-            storage.pointee.raw[index] = raw[index]
+        if rawCount > 0 {
+            storage.pointee.raw.update(from: raw, count: rawCount)
         }
         for index in 0..<refCount {
             let value = refs[index]
@@ -631,25 +665,30 @@ public final class Machine {
         }
         let storage = storagePointer(reference)
         let layoutIndex = Int(storage.pointee.function)
-        guard program.viewLayouts.indices.contains(layoutIndex) else {
+        guard layoutIndex >= 0, layoutIndex < viewLayoutCount else {
             setViewTreeProblem(.invalidViewArgument)
             return nil
         }
         let layout = program.viewLayouts[layoutIndex]
+        guard Int(storage.pointee.rawCount) == layout.rawCount, Int(storage.pointee.refCount) == layout.refCount else {
+            setViewTreeProblem(.invalidViewArgument)
+            return nil
+        }
+        let flags = layoutFlags[layoutIndex]
         let outerPosition = readingViewPosition
         if layout.position != 0 { readingViewPosition = layout.position }
         defer { readingViewPosition = outerPosition }
-        let childNesting = nesting.entering(layout.api, isControl: program.buttonAPIs.contains(layout.api))
+        let childNesting = nesting.entering(layout.api, isControl: flags.contains(.isButton))
         if childNesting == .refused {
             setViewTreeProblem(.nestedButton)
             return nil
         }
-        let isCostly = program.costlyViewAPIs.contains(layout.api)
+        let isCostly = flags.contains(.isCostly)
         if isCostly, !enterCostlyContainer() || !countGeometryReader(layout.api) {
             return nil
         }
         defer { if isCostly { costlyContainerNesting -= 1 } }
-        let isUnavailableView = program.unavailableViewAPIs.contains(layout.api)
+        let isUnavailableView = flags.contains(.isUnavailable)
         if isUnavailableView, !enterUnavailableView() {
             return nil
         }
@@ -662,7 +701,7 @@ public final class Machine {
             if isCostly { formRows = outerFormRows }
             isFormRowPosition = outerFormRowPosition
         }
-        guard let rowRole = formRowRole(layout, isForm: isForm) else {
+        guard let rowRole = formRowRole(layout, flags: flags, isForm: isForm) else {
             return nil
         }
         let isConditional = layout.api == conditionalViewAPI && layout.arguments.first == .int
@@ -681,23 +720,32 @@ public final class Machine {
         var styleNesting = layout.api == customLabelStyleViewAPI || layout.api == customButtonStyleViewAPI ? beginStyleNesting() : nil
         var nextRaw = 0
         var nextRef = 0
-        let arguments = layout.arguments.enumerated().map { position, kind -> ViewArgument? in
+        var arguments: [ViewArgument?] = []
+        arguments.reserveCapacity(layout.arguments.count)
+        for position in layout.arguments.indices {
             if position == 1, styleNesting != nil { finishStyleReceiver(&styleNesting) }
-            guard let kind else { return nil }
+            guard let kind = layout.arguments[position] else {
+                arguments.append(nil)
+                continue
+            }
             isFormRowPosition = rowRole.placesRows(atArgument: position)
             if isRawViewArgument(kind) {
-                defer { nextRaw += 1 }
-                return viewArgument(kind, raw: storage.pointee.raw[nextRaw])
+                arguments.append(viewArgument(kind, raw: storage.pointee.raw[nextRaw]))
+                nextRaw += 1
+                continue
             }
-            defer { nextRef += 1 }
+            let reference = storage.pointee.refs[nextRef]
+            nextRef += 1
             if isBindingViewArgument(kind) {
-                return boundArgument(storage.pointee.refs[nextRef], kind: kind, place: bindingPlace(position))
+                arguments.append(boundArgument(reference, kind: kind, place: bindingPlace(position)))
+                continue
             }
             let entered = canHoldAction(kind) && enterIdentity(position)
-            defer { if entered { leaveIdentity(1) } }
             readsChangeCallback = isReadingIntermediateTree && kind == .action && layout.api == changeObserverViewAPI
-            defer { readsChangeCallback = false }
-            return viewArgument(kind, reference: storage.pointee.refs[nextRef], depth: depth + 1, nesting: childNesting, keyedRows: keyedRows)
+            let built = viewArgument(kind, reference: reference, depth: depth + 1, nesting: childNesting, keyedRows: keyedRows)
+            readsChangeCallback = false
+            if entered { leaveIdentity(1) }
+            arguments.append(built)
         }
         if let styleNesting, !finishStyleNesting(styleNesting) {
             return nil
@@ -787,11 +835,11 @@ public final class Machine {
     }
 
     @inline(never)
-    private func formRowRole(_ layout: ViewLayout, isForm: Bool) -> FormRowRole? {
+    private func formRowRole(_ layout: ViewLayout, flags: ViewLayoutFlags, isForm: Bool) -> FormRowRole? {
         guard formRows >= 0 else { return .outside }
         if isForm { return .group }
         guard isFormRowPosition else { return .outside }
-        if program.formRowGroupAPIs.contains(layout.api) { return .group }
+        if flags.contains(.isFormRowGroup) { return .group }
         if layout.arguments.first == .view { return .passThrough }
         return countFormRow() ? .outside : nil
     }
@@ -847,10 +895,6 @@ public final class Machine {
 
     private func isRawViewArgument(_ kind: ViewArgumentKind?) -> Bool {
         kind == .double || kind == .int || kind == .bool || kind == .date
-    }
-
-    private func isRefViewArgument(_ kind: ViewArgumentKind?) -> Bool {
-        kind != nil && !isRawViewArgument(kind)
     }
 
     private func viewArgument(_ kind: ViewArgumentKind, raw value: Int) -> ViewArgument {
@@ -962,11 +1006,17 @@ public final class Machine {
             return integerArgument(reference)
         default:
             let array = arrayPointer(reference)
-            return .views((0..<array.pointee.count).compactMap { element in
+            let count = array.pointee.count
+            var children: [ViewNode] = []
+            children.reserveCapacity(count)
+            for element in 0..<count {
                 let entered = !keyedRows && enterIdentity(element)
-                defer { if entered { leaveIdentity(1) } }
-                return viewNode(array.pointee.refs?[element], depth: depth, nesting: nesting)
-            })
+                if let child = viewNode(array.pointee.refs?[element], depth: depth, nesting: nesting) {
+                    children.append(child)
+                }
+                if entered { leaveIdentity(1) }
+            }
+            return .views(children)
         }
     }
 
@@ -1029,13 +1079,14 @@ public final class Machine {
 
     private func bindingID(_ target: BindingTarget, kind: ViewArgumentKind, place: UInt64) -> Int {
         let root = target.isConstant ? nil : target.root
-        let key = BindingKey(place: place, root: root, path: Array(target.path))
+        let path: [Int] = target.path.isEmpty ? [] : Array(target.path)
+        let key = BindingKey(place: place, root: root, path: path)
         if let id = pendingBindingIDs[key] { return id }
         let id = bindingIDs[key] ?? nextBindingID
         if id == nextBindingID { nextBindingID += 1 }
         retain(root)
         pendingBindingIDs[key] = id
-        pendingBindings[id] = BoundState(root: root, path: key.path, position: target.position, kind: kind)
+        pendingBindings[id] = BoundState(root: root, path: path, position: target.position, kind: kind)
         return id
     }
 
@@ -1409,14 +1460,19 @@ public final class Machine {
                 heap.release(storage.pointee.refs[c])
                 storage.pointee.refs[c] = value
             case .boxBeginAccess:
+                let extended = pc.pointee
+                pc += 1
                 let storage = storagePointer(refs[a])
-                let slots = UInt32(instruction.b) | UInt32(instruction.c) << 16
+                let slots = UInt64(UInt32(bitPattern: instruction.wide)) | UInt64(UInt32(bitPattern: extended.wide)) << 32
                 if storage.pointee.modifiedSlots & slots != 0 {
-                    return trapped(.overlappingAccess, offset: pc - codeBase - 1)
+                    return trapped(.overlappingAccess, offset: pc - codeBase - 2)
                 }
                 storage.pointee.modifiedSlots |= slots
             case .boxEndAccess:
-                storagePointer(refs[a]).pointee.modifiedSlots &= ~(UInt32(instruction.b) | UInt32(instruction.c) << 16)
+                let extended = pc.pointee
+                pc += 1
+                let slots = UInt64(UInt32(bitPattern: instruction.wide)) | UInt64(UInt32(bitPattern: extended.wide)) << 32
+                storagePointer(refs[a]).pointee.modifiedSlots &= ~slots
 
             case .globalLoadRaw:
                 raw[a] = globalRaw[Int(instruction.wide)]
@@ -1828,7 +1884,7 @@ public final class Machine {
     }
 
     func recordedClosure(_ index: Int, isShape: Bool) -> Ref? {
-        let recorded = actions.first(where: { $0.identity == index }) ?? removedAction(index)
+        let recorded = actionsByID[index].map { actions[$0] } ?? removedAction(index)
         guard recorded?.isShape == isShape else { return nil }
         return recorded?.closure
     }

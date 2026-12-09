@@ -122,7 +122,7 @@ A `Date` is one raw slot with its `timeIntervalSinceReferenceDate`, so it copies
 
 ### Exclusive access
 
-A box or global under a mutating call carries an access flag. Touching it during that call traps, matching Swift's "simultaneous accesses" failure. A storage object's flag is a mask of 16 raw and 16 reference slots, `modifiedSlots`: `boxBeginAccess` and `boxEndAccess` take the slots to mark in their `b` and `c` operands, all of them for a box, and only the property's own slots for an object of up to 16 of each, and each load or store tests its own slot's bit. Without this, a closure could read a value that was moved out for the call.
+A box or global under a mutating call carries an access flag. Touching it during that call traps, matching Swift's "simultaneous accesses" failure. A storage object's flag is a mask of 32 raw and 32 reference slots, `modifiedSlots`: `boxBeginAccess` and `boxEndAccess` take the raw slots to mark in their wide operand and the reference slots in an `extended` word, all of them for a box, and only the property's own slots for an object of up to 32 of each, and each load or store tests its own slot's bit. Without this, a closure could read a value that was moved out for the call.
 
 ### Traps
 
