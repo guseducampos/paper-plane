@@ -18,7 +18,7 @@ extension Resolver {
         case .viewExpression(let syntax), .shapeExpression(let syntax), .valueExpression(let syntax):
             return probeViewArgument(syntax) ? 2 : nil
         case .valueMember(let base?, let name) where base == "Color":
-            return swiftUIValues["Color"]?.contains(name) == true ? 1 : nil
+            return swiftUIValueIndices["Color"]?[name] != nil ? 1 : nil
         case .resolved(let value):
             let type = solver.shallow(value.type)
             return type == .swiftUIValue("Color") || type == .swiftUIValue(textValueType) ? 1 : nil

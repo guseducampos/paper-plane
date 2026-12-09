@@ -39,7 +39,7 @@ public struct CaptureLayout: Sendable {
     }
 }
 
-public struct DescribedStride: Sendable, Equatable {
+public struct DescribedStride: Sendable, Hashable {
     public let raw: Int
     public let ref: Int
 
@@ -49,7 +49,7 @@ public struct DescribedStride: Sendable, Equatable {
     }
 }
 
-public struct DescribedField: Sendable, Equatable {
+public struct DescribedField: Sendable, Hashable {
     public let label: String?
     public let descriptor: ValueDescriptor
     public let offset: DescribedStride
@@ -61,7 +61,7 @@ public struct DescribedField: Sendable, Equatable {
     }
 }
 
-public struct DescribedCase: Sendable, Equatable {
+public struct DescribedCase: Sendable, Hashable {
     public let name: String
     public let fields: [DescribedField]
 
@@ -73,7 +73,7 @@ public struct DescribedCase: Sendable, Equatable {
 
 public let programModuleName = "program"
 
-public indirect enum ValueDescriptor: Sendable, Equatable {
+public indirect enum ValueDescriptor: Sendable, Hashable {
     case int
     case double
     case bool

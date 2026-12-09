@@ -104,7 +104,24 @@ struct APIAvailability: Sendable {
     }
 }
 
-let swiftUIAPIsByName = Dictionary(grouping: swiftUIEntries) { "\($0.owner).\($0.name)" }
+private func groupAPIs(_ entries: [ViewAPI], excluding excludedModule: String? = nil) -> [String: [ViewAPI]] {
+    var grouped: [String: [ViewAPI]] = [:]
+    grouped.reserveCapacity(512)
+    for entry in entries where entry.module != excludedModule {
+        var key = entry.owner
+        key.reserveCapacity(entry.owner.utf8.count + 1 + entry.name.utf8.count)
+        key.append(".")
+        key.append(entry.name)
+        grouped[key, default: []].append(entry)
+    }
+    return grouped
+}
+
+let swiftUIAPIsByName = groupAPIs(swiftUIEntries)
+let swiftUIOnlyAPIsByName = groupAPIs(swiftUIEntries, excluding: chartsModule)
+let swiftUIValueIndices: [String: [String: Int]] = swiftUIValues.mapValues { names in
+    Dictionary(names.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first })
+}
 let swiftUIViewNames = Set(swiftUIEntries.filter { $0.module != chartsModule && !$0.isValueOnly }.map(\.owner)).subtracting(["View"])
 let chartsTypeNames = Set(swiftUIEntries.filter { $0.module == chartsModule && !$0.isValueOnly }.map(\.owner)).subtracting(["View", "ChartContent"])
 let chartsModule = "Charts"
@@ -127,7 +144,17 @@ public struct SystemVersion: Sendable, Hashable, Comparable {
         return SystemVersion(version.majorVersion, version.minorVersion)
     }
 
+    private static let newestMacOS = computeNewestInBindings(on: .macOS)
+    private static let newestIOS = computeNewestInBindings(on: .iOS)
+
     public static func newestInBindings(on platform: TargetPlatform) -> SystemVersion {
+        switch platform {
+        case .macOS: newestMacOS
+        case .iOS: newestIOS
+        }
+    }
+
+    private static func computeNewestInBindings(on platform: TargetPlatform) -> SystemVersion {
         let entryVersions = swiftUIEntries.compactMap { $0.availability.version(on: platform) }
         let valueVersions = swiftUIValueAvailability.values.flatMap(\.values).compactMap { $0.version(on: platform) }
         return (entryVersions + valueVersions).max() ?? APIAvailability.everywhere.macOS ?? SystemVersion(26, 0)
@@ -160,4 +187,8 @@ let platformAlternatives: [String: String] = [
     "View.dialogSeverity": "leave it out",
 ]
 
-let formRowGroupAPIs = Set(["Group.init", "Section.init", "DisclosureGroup.init"].flatMap { swiftUIAPIsByName[$0]?.map(\.id) ?? [] }).union([asyncImageAPI])
+let swiftUIButtonOnlyAPIs = Set(swiftUIOnlyAPIsByName["Button.init"]?.map(\.id) ?? [])
+let swiftUIButtonAPIs = swiftUIButtonOnlyAPIs.union([navigationLinkAPI])
+let swiftUICostlyViewAPIs = Set(swiftUIOnlyAPIsByName["Form.init"]?.map(\.id) ?? [])
+let swiftUIUnavailableViewAPIs = Set(swiftUIOnlyAPIsByName["ContentUnavailableView.init"]?.map(\.id) ?? [])
+let formRowGroupAPIs = Set(["Group.init", "Section.init", "DisclosureGroup.init"].flatMap { swiftUIOnlyAPIsByName[$0]?.map(\.id) ?? [] }).union([asyncImageAPI])

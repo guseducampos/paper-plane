@@ -31,7 +31,7 @@ Programs are untrusted, and each check exists because of a real failure:
 | Parser nesting limit | Stops recursion on nested brackets and blocks |
 | Tree depth | Postfix chains such as `a.b.c…` skip the parser's limit, and SwiftSyntax position lookups recurse down the tree |
 
-The bracket budget counts real tokens from `Lexer.tokenize`. Counting raw bytes is wrong in both directions: a comment can hide a closing bracket, and a string can hold brackets that are not code. The lexer is only used when a source has more than 12 `[` bytes. It is `@_spi(Testing)` API, which is safe while the SwiftSyntax version is pinned, but check it when bumping that version.
+The bracket budget checks whether a single UTF-8 pass over ordinary code, comments (`//` and nested `/* … */`) and single-line strings (including `\(` interpolations) stays within the depth and budget limits, and falls back to `Lexer.tokenize` whenever raw or multiline strings, potential regex literals, raw identifiers, unterminated tokens or a limit violation appear. Counting raw bytes without tracking comments and strings is wrong in both directions: a comment can hide a closing bracket, and a string can hold brackets that are not code. Neither check runs unless a source has more than 12 `[` bytes. `Lexer.tokenize` is `@_spi(Testing)` API, which is safe while the SwiftSyntax version is pinned, but check it when bumping that version.
 
 The depth check walks the tree with an explicit stack, so it cannot overflow itself.
 

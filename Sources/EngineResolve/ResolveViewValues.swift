@@ -283,7 +283,7 @@ extension Resolver {
                     throw failure(.unsupportedMember, at: at, item: "value .\(name) here", alternative: "write \(type).\(name)")
                 }
             }
-            guard let index = swiftUIValues[type]?.firstIndex(of: name) else {
+            guard let index = swiftUIValueIndices[type]?[name] else {
                 throw failure(.unsupportedMember, at: at, item: "value \(type).\(name)")
             }
             try requireAvailableValue(name, of: type, at: at)
@@ -354,7 +354,7 @@ extension Resolver {
             return nil
         }
         let name = member.declName.baseName.text
-        if argument.label == nil, member.base == nil, swiftUIValues["Color"]?.contains(name) == true { return nil }
+        if argument.label == nil, member.base == nil, swiftUIValueIndices["Color"]?[name] != nil { return nil }
         guard platform == .iOS else {
             throw unavailableOnPlatform("Color(\(text(of: argument)))", alternative: "use a SwiftUI color such as Color.secondary or Color.gray", at: at)
         }

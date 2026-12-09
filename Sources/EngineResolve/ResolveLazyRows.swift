@@ -22,7 +22,7 @@ private let swiftUIAPIsByID = Dictionary(swiftUIEntries.map { ($0.id, $0) }, uni
 
 private let lazyRowMultipleViewAPIs: Set<Int> = {
     let names = ["Group.init", "Section.init", "EmptyView.init", "ForEach.init", "TupleView.init"]
-    return Set(names.flatMap { swiftUIAPIsByName[$0]?.map(\.id) ?? [] }).union([-1, -2, -3, -4, -5, -12, lazyRowsViewAPI])
+    return Set(names.flatMap { swiftUIOnlyAPIsByName[$0]?.map(\.id) ?? [] }).union([-1, -2, -3, -4, -5, -12, lazyRowsViewAPI])
 }()
 
 struct LazyRowCandidate {

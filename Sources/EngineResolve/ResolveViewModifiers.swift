@@ -72,8 +72,7 @@ extension Resolver {
 
     private func viewTypeOwningMember(_ name: String) -> String? {
         if swiftUIViewMemberNames.contains(name) { return "SwiftUI's View" }
-        if let owner = swiftUIViewNames.sorted().first(where: { swiftUIAPIsByName["\($0).\(name)"] != nil }) { return owner }
-        if let owner = swiftUIConcreteMethods.keys.sorted().first(where: { swiftUIConcreteMethods[$0]?.contains(name) == true }) { return owner }
+        if let owner = swiftUIViewOwnerByMethod[name] { return owner }
         return allStructs.first { viewStructs[ObjectIdentifier($0)] != nil && hasMember(name, on: .structure($0)) }?.name
     }
 
@@ -137,3 +136,17 @@ extension Resolver {
 }
 
 let viewModifierAlternative = "declare struct Name: ViewModifier with func body(content: Content) -> some View, and apply it with .modifier(Name()) or a method in extension View that returns modifier(Name())"
+
+private let swiftUIViewOwnerByMethod: [String: String] = {
+    var owners: [String: String] = [:]
+    for entry in swiftUIEntries where swiftUIViewNames.contains(entry.owner) {
+        if let existing = owners[entry.name], existing <= entry.owner { continue }
+        owners[entry.name] = entry.owner
+    }
+    for owner in swiftUIConcreteMethods.keys.sorted() {
+        for method in swiftUIConcreteMethods[owner] ?? [] where owners[method] == nil {
+            owners[method] = owner
+        }
+    }
+    return owners
+}()

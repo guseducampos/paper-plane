@@ -24,7 +24,7 @@ final class ModuleCompiler {
     private var functionIndices: [ObjectIdentifier: Int] = [:]
     private var rawConstantIndices: [Int: Int] = [:]
     private var stringIndices: [[UInt8]: Int] = [:]
-    private var descriptorIndices: [ValueDescriptorKey: Int] = [:]
+    private var descriptorIndices: [ValueDescriptor: Int] = [:]
     private var globals: [ObjectIdentifier: Slots] = [:]
     private var globalAccessIndices: [ObjectIdentifier: Int] = [:]
     private var globalLayout = Layout.empty
@@ -143,11 +143,10 @@ final class ModuleCompiler {
 
     func descriptor(for type: TypeRef) -> Int {
         let value = valueDescriptor(for: type)
-        let key = ValueDescriptorKey(value)
-        if let existing = descriptorIndices[key] { return existing }
+        if let existing = descriptorIndices[value] { return existing }
         let index = descriptors.count
         descriptors.append(value)
-        descriptorIndices[key] = index
+        descriptorIndices[value] = index
         return index
     }
 
@@ -238,13 +237,5 @@ final class ModuleCompiler {
         globalLayout = globalLayout + layouts.layout(of: variable.type)
         globals[key] = slots
         return slots
-    }
-}
-
-private struct ValueDescriptorKey: Hashable {
-    let text: String
-
-    init(_ descriptor: ValueDescriptor) {
-        text = String(describing: descriptor)
     }
 }

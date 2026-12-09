@@ -40,7 +40,7 @@ extension Resolver {
     }
 
     func importedAPIs(_ key: String) -> [ViewAPI] {
-        (swiftUIAPIsByName[key] ?? []).filter { $0.module != chartsModule || importsCharts }
+        (importsCharts ? swiftUIAPIsByName[key] : swiftUIOnlyAPIsByName[key]) ?? []
     }
 
     func checkIdentifiableConformances() {
@@ -322,7 +322,8 @@ extension Resolver {
     }
 
     private func rejectButtonsInsideButtonLabels(_ calls: [ObjectIdentifier: [FunctionDecl]]) {
-        let buttons = Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? [])
+        guard !helpersInsideButtons.isEmpty else { return }
+        let buttons = swiftUIButtonOnlyAPIs
         for (helper, at) in helpersInsideButtons {
             var seen = Set<ObjectIdentifier>()
             var pending = [helper]

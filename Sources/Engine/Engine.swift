@@ -95,8 +95,83 @@ public struct CompileTimings: Sendable {
     public let emit: Duration
 }
 
-private final class CompilationResultBox: @unchecked Sendable {
+private final class CompilationJob: @unchecked Sendable {
+    let source: String
+    let system: SystemVersion
+    let platform: TargetPlatform
+    let finished = DispatchSemaphore(value: 0)
     var result: (CompileResult, CompileTimings)?
+
+    init(source: String, system: SystemVersion, platform: TargetPlatform) {
+        self.source = source
+        self.system = system
+        self.platform = platform
+    }
+}
+
+private final class CompilationPool: @unchecked Sendable {
+    static let shared = CompilationPool()
+
+    private let lock = NSLock()
+    private let pending = DispatchSemaphore(value: 0)
+    private let maximumWorkers = max(1, ProcessInfo.processInfo.activeProcessorCount)
+    private var queue: [CompilationJob] = []
+    private var workerThreads: Set<ObjectIdentifier> = []
+    private var workerCount = 0
+    private var busyWorkers = 0
+
+    func compile(source: String, system: SystemVersion, platform: TargetPlatform) -> (CompileResult, CompileTimings) {
+        let current = ObjectIdentifier(Thread.current)
+        let job = CompilationJob(source: source, system: system, platform: platform)
+        var shouldSpawn = false
+        lock.lock()
+        if workerThreads.contains(current) {
+            lock.unlock()
+            return compileOnCurrentThread(source: source, system: system, platform: platform)
+        }
+        queue.append(job)
+        if busyWorkers + queue.count > workerCount, workerCount < maximumWorkers {
+            workerCount += 1
+            shouldSpawn = true
+        }
+        lock.unlock()
+        pending.signal()
+        if shouldSpawn {
+            spawnWorker()
+        }
+        job.finished.wait()
+        return job.result ?? (.rejected([]), CompileTimings(parse: .zero, resolve: .zero, emit: .zero))
+    }
+
+    private func spawnWorker() {
+        let thread = Thread { [unowned self] in
+            self.lock.lock()
+            self.workerThreads.insert(ObjectIdentifier(Thread.current))
+            self.lock.unlock()
+            self.processJobs()
+        }
+        thread.name = "DynamicUI.CompilationWorker"
+        thread.stackSize = compilationStackBytes
+        thread.qualityOfService = .userInitiated
+        thread.start()
+    }
+
+    private func processJobs() -> Never {
+        while true {
+            pending.wait()
+            lock.lock()
+            let job = queue.removeFirst()
+            busyWorkers += 1
+            lock.unlock()
+            autoreleasepool {
+                job.result = compileOnCurrentThread(source: job.source, system: job.system, platform: job.platform)
+            }
+            lock.lock()
+            busyWorkers -= 1
+            lock.unlock()
+            job.finished.signal()
+        }
+    }
 }
 
 public func compileProgram(source: String, system: SystemVersion? = nil, platform: TargetPlatform = .current) -> CompileResult {
@@ -104,17 +179,8 @@ public func compileProgram(source: String, system: SystemVersion? = nil, platfor
 }
 
 public func compileProgramTimed(source: String, system: SystemVersion? = nil, platform: TargetPlatform = .current) -> (result: CompileResult, timings: CompileTimings) {
-    let box = CompilationResultBox()
-    let finished = DispatchSemaphore(value: 0)
     let target = targetVersion(system, platform: platform)
-    let thread = Thread {
-        box.result = compileOnCurrentThread(source: source, system: target, platform: platform)
-        finished.signal()
-    }
-    thread.stackSize = compilationStackBytes
-    thread.start()
-    finished.wait()
-    return box.result ?? (.rejected([]), CompileTimings(parse: .zero, resolve: .zero, emit: .zero))
+    return CompilationPool.shared.compile(source: source, system: target, platform: platform)
 }
 
 private func targetVersion(_ requested: SystemVersion?, platform: TargetPlatform) -> SystemVersion {

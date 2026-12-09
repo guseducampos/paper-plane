@@ -105,6 +105,17 @@ extension FunctionEmitter {
                 emitOp(.newBox, box, layout.raw, layout.ref)
                 storeBox(box, from: temporary, layout: layout)
             }
+        } else if case .call(let function, let arguments) = value.kind,
+                  !function.isMutating, !function.isThrowing,
+                  module.layouts.layout(of: function.result) == layout {
+            module.countEmittedExpression()
+            if !module.shouldAbandonEmission {
+                currentPosition = value.position
+                let slots = emitCall(function, arguments)
+                bind(variable, to: slots)
+            } else {
+                bind(variable, to: allocate(layout))
+            }
         } else {
             let slots = allocate(layout)
             bind(variable, to: slots)

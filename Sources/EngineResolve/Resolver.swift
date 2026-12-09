@@ -408,7 +408,7 @@ final class Resolver {
 
     func run(_ tree: SourceFileSyntax) -> ResolvedProgram? {
         findSwiftUIImport(in: tree)
-        usesSelection = programUsesSelection
+        usesSelection = importsSwiftUI && programUsesSelection
         collectDeclarations(tree)
         _ = anyError
         if importsCapabilities {
@@ -456,7 +456,8 @@ final class Resolver {
         finishPropertyObservers()
         rejectRowsReadingAVarChangedLater()
         let lazyRowInvoker = makeLazyRows()
-        var resolved = ResolvedProgram(main: main, functions: allFunctions + (geometryTypes?.functions ?? []), typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, taskInvoker: taskInvoker, shapeInvoker: shapeInvoker, lazyRowInvoker: lazyRowInvoker, lazyRowRestoredGlobals: lazyRowRestoredGlobals, buttonAPIs: Set(swiftUIAPIsByName["Button.init"]?.map(\.id) ?? []).union([navigationLinkAPI]), costlyViewAPIs: Set(swiftUIAPIsByName["Form.init"]?.map(\.id) ?? []), formRowGroupAPIs: formRowGroupAPIs, unavailableViewAPIs: platform == .macOS ? Set(swiftUIAPIsByName["ContentUnavailableView.init"]?.map(\.id) ?? []) : [], errorRegisters: errorRegisters.map { ($0.flag, $0.value) })
+        let hasRootView = rootView != nil
+        var resolved = ResolvedProgram(main: main, functions: allFunctions + (geometryTypes?.functions ?? []), typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, taskInvoker: taskInvoker, shapeInvoker: shapeInvoker, lazyRowInvoker: lazyRowInvoker, lazyRowRestoredGlobals: lazyRowRestoredGlobals, buttonAPIs: hasRootView ? swiftUIButtonAPIs : [], costlyViewAPIs: hasRootView ? swiftUICostlyViewAPIs : [], formRowGroupAPIs: hasRootView ? formRowGroupAPIs : [], unavailableViewAPIs: hasRootView && platform == .macOS ? swiftUIUnavailableViewAPIs : [], errorRegisters: errorRegisters.map { ($0.flag, $0.value) })
         resolved.listEditOffsets = listEditingPendingOffsets
         return resolved
     }

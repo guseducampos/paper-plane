@@ -1,5 +1,6 @@
 import Engine
 import EngineBytecode
+import EngineIR
 import EngineVM
 import Foundation
 import Testing
@@ -326,4 +327,13 @@ func aComputedSliderStepThatSwiftUICannotTakeStops(step: String) {
         return
     }
     #expect(trap.reason == TrapReason.invalidSliderStep.message)
+}
+
+@Test func libraryFunctionsAndOperationsMatchByRawValueAndName() {
+    #expect(LibraryFunction.allCases.count == LibraryOperation.allCases.count)
+    for (function, operation) in zip(LibraryFunction.allCases, LibraryOperation.allCases) {
+        #expect(function.rawValue == operation.rawValue)
+        #expect(LibraryOperation(rawValue: function.rawValue) == operation)
+        #expect(String(describing: function) == String(describing: operation))
+    }
 }

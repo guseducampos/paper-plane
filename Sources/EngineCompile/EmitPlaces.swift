@@ -509,7 +509,7 @@ extension FunctionEmitter {
     }
 
     private func emitLibrary(_ function: LibraryFunction, _ arguments: [Expr], into target: Slots) {
-        guard let operation = LibraryOperation(rawValue: function.rawValue), String(describing: operation) == String(describing: function) else {
+        guard let operation = LibraryOperation(rawValue: function.rawValue) else {
             module.report(.unsupportedMember, at: currentPosition, item: "library function \(function) has no matching operation")
             return
         }

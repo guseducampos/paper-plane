@@ -101,15 +101,15 @@ extension Resolver {
     }
 
     func valueIndex(_ parameter: ViewAPIParameter, base: String?, name: String) -> Int? {
-        guard let type = parameter.valueType, let names = swiftUIValues[type] else { return nil }
+        guard let type = parameter.valueType, let indices = swiftUIValueIndices[type] else { return nil }
         if type == shapeStyleType || type == colorStyleType {
             switch base {
-            case nil: return type == shapeStyleType ? names.firstIndex(of: name) : nil
-            case "Color": return names.firstIndex(of: "Color.\(name)")
+            case nil: return type == shapeStyleType ? indices[name] : nil
+            case "Color": return indices["Color.\(name)"]
             default: return nil
             }
         }
-        guard let index = names.firstIndex(of: name) else { return nil }
+        guard let index = indices[name] else { return nil }
         guard let base else { return index }
         return base == type || (type == shapeStyleColorType && base == "Color") ? index : nil
     }
@@ -365,7 +365,7 @@ extension Resolver {
               values.count == 1, let argument = values.first, argument.label == nil, !argument.isTrailing else {
             return nil
         }
-        if case .valueMember(nil, let name) = argument.value, names.contains(unbackticked(name)) {
+        if case .valueMember(nil, let name) = argument.value, swiftUIValueIndices[style]?[unbackticked(name)] != nil {
             return nil
         }
         let choices = names.filter { isValue($0, of: style, on: platform) }.map { ".\($0)" }.joined(separator: ", ")

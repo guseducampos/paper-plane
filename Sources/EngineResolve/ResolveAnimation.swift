@@ -41,7 +41,7 @@ extension Resolver {
     }
 
     private func defaultAnimation(at: Int32) throws -> Expr {
-        guard let index = swiftUIValues[animationTypeName]?.firstIndex(of: defaultAnimationName) else { throw ResolveAbort() }
+        guard let index = swiftUIValueIndices[animationTypeName]?[defaultAnimationName] else { throw ResolveAbort() }
         let literal = Expr(.integerLiteral(index, Double(index)), type: .int, position: at)
         return Expr(.view(api: staticValueAPI, arguments: [literal]), type: .swiftUIValue(animationTypeName), position: at)
     }
