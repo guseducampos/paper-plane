@@ -131,9 +131,10 @@ func median(_ samples: [Double]) -> Double {
     samples.sorted()[samples.count / 2]
 }
 
-func benchmark(_ path: String) -> Int32 {
+func benchmark(_ path: String, engineOnly: Bool = false) -> Int32 {
     guard let source = readSource(path) else { return 2 }
-    let lines = source.split(separator: "\n", omittingEmptySubsequences: false).count
+    let rawLines = source.split(separator: "\n", omittingEmptySubsequences: false).count
+    let lines = source.isEmpty ? 0 : rawLines - (source.hasSuffix("\n") ? 1 : 0)
     var compileSamples: [Double] = []
     var compiled: CompiledProgram?
     var parseSamples: [Double] = []
@@ -157,8 +158,12 @@ func benchmark(_ path: String) -> Int32 {
     if let compiled {
         for _ in 0..<5 {
             let start = ContinuousClock.now
-            _ = execute(compiled)
+            let result = execute(compiled)
             runSamples.append(milliseconds(since: start))
+            if case .trapped(let trap) = result.outcome {
+                printError("\(path):\(trap.line):\(trap.column): trap: \(trap.reason)")
+                return 1
+            }
         }
     }
     var viewSamples: [Double] = []
@@ -166,8 +171,16 @@ func benchmark(_ path: String) -> Int32 {
     if let compiled, compiled.hasRootView {
         for _ in 0..<5 {
             let start = ContinuousClock.now
-            guard case .rendered = evaluateRootView(compiled, lazyRows: .onDemand).outcome else { break }
-            viewSamples.append(milliseconds(since: start))
+            let evaluated = evaluateRootView(compiled, lazyRows: .onDemand)
+            switch evaluated.outcome {
+            case .rendered:
+                viewSamples.append(milliseconds(since: start))
+            case .trapped(let trap):
+                printError("\(path):\(trap.line):\(trap.column): trap: \(trap.reason)")
+                return 1
+            case .noRootView:
+                break
+            }
         }
         let session = ProgramSession(compiled, lazyRows: .onDemand)
         for _ in 0..<5 {
@@ -175,12 +188,17 @@ func benchmark(_ path: String) -> Int32 {
             let start = ContinuousClock.now
             session.perform(action: action)
             rebuildSamples.append(milliseconds(since: start))
+            if case .trapped(let trap) = session.outcome {
+                _ = session.close()
+                printError("\(path):\(trap.line):\(trap.column): trap: \(trap.reason)")
+                return 1
+            }
         }
         _ = session.close()
     }
     var viewText = viewSamples.isEmpty ? "" : ", view median \(median(viewSamples)) ms"
     viewText += rebuildSamples.isEmpty ? "" : ", rebuild median \(median(rebuildSamples)) ms"
-    if let compiled, compiled.hasRootView {
+    if let compiled, compiled.hasRootView, !engineOnly {
         let ui = MainActor.assumeIsolated { waitFor { await measureUI(compiled) } }
         viewText += ui.firstFrames.isEmpty ? "" : ", first frame median \(median(ui.firstFrames)) ms"
         viewText += ui.presses.isEmpty ? "" : ", press to frame median \(median(ui.presses)) ms, longest stall \(ui.longestStall) ms"
@@ -323,6 +341,7 @@ var fixedLocation = ProcessInfo.processInfo.environment["DUI_LOCATION"].flatMap 
 var renderSize: CGSize?
 var perfRepeats = 0
 var targetPlatform = TargetPlatform.current
+var benchEngineOnly = false
 var arguments: [String] = []
 var remaining = CommandLine.arguments[...]
 while let next = remaining.popFirst() {
@@ -352,6 +371,8 @@ while let next = remaining.popFirst() {
             exit(2)
         }
         targetPlatform = platform
+    } else if next == "--engine-only" {
+        benchEngineOnly = true
     } else {
         arguments.append(next)
     }
@@ -405,7 +426,7 @@ case "run":
 case "check":
     exit(check(arguments[2], policy: policy, platform: targetPlatform))
 case "bench":
-    exit(benchmark(arguments[2]))
+    exit(benchmark(arguments[2], engineOnly: benchEngineOnly))
 case "footprint":
     exit(MainActor.assumeIsolated { programFootprint(listPath: arguments[2]) })
 case "chains":

@@ -101,12 +101,12 @@ extension Machine {
             reason = performLazyRowOperation(operation, registers)
         }
         if let reason { return reason }
-        if stepsUsed >= limits.maximumSteps { return .stepLimitExceeded }
+        if stepsUsed + sliceCharge >= limits.maximumSteps { return .stepLimitExceeded }
         return heap.isOverLimit ? .memoryLimitExceeded : nil
     }
 
     func chargeWork(bytes: Int) {
-        stepsUsed += bytes / bytesPerChargedStep
+        sliceCharge += bytes / bytesPerChargedStep
     }
 
     func chargeCopy(of array: UnsafeMutablePointer<ArrayObject>) {

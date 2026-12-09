@@ -180,7 +180,7 @@ struct PickerContainer: View {
 
     var body: some View {
         let selected = selectedTag(in: node.views(1)) ?? noSelectedTag
-        let perform = tokens.perform
+        let perform = tokens.performSelection
         let selection = Binding<EngineTag>(get: { selected }, set: { tag in MainActor.assumeIsolated { perform(tag.action) } })
         let picker = Picker(selection: selection) {
             ChildViews(nodes: node.views(1), tokens: tokens)
@@ -209,7 +209,7 @@ struct SelectionListContainer: View {
 
     private var listOfOne: some View {
         let selected = selectedTag(in: node.views(0))
-        let perform = tokens.perform
+        let perform = tokens.performSelection
         let clear = node.action(1)
         let selection: Binding<EngineTag?>
         if usesLatestLinkSelection {
@@ -249,7 +249,7 @@ struct SelectionListContainer: View {
 
     private var listOfMany: some View {
         let selected = selectedTags(in: node.views(0))
-        let performAll = tokens.performAll
+        let performAll = tokens.performSelectionAll
         let clear = node.action(1)
         let selection = Binding<Set<EngineTag>>(get: { selected }, set: { tags in
             let chosen = tags.map(\.action).sorted()

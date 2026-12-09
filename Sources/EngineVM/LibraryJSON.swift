@@ -417,7 +417,7 @@ extension Machine {
         let made = heap.makeArray(rawStride: 1, refStride: 0, capacity: bytes.count)
         let array = arrayPointer(made)
         if let raw = array.pointee.raw {
-            let copied = bytes.withContiguousStorageIfAvailable { buffer in
+            let copied: ()? = bytes.withContiguousStorageIfAvailable { buffer in
                 for index in 0..<buffer.count {
                     raw[index] = Int(buffer[index])
                 }

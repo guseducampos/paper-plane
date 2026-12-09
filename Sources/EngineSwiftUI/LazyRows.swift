@@ -69,7 +69,7 @@ final class LazyRowRetry {
 
 let unmeasuredLazyRowSide: CGFloat = 1000
 
-final class LazyRowSizes: ObservableObject {
+final class LazyRowSizes: ObservableObject, @unchecked Sendable {
     private var placed: CGSize?
     private var measured: CGSize?
 
@@ -508,8 +508,8 @@ private func openLazyRowSlot(site: Int, reference: LazyRowReference, store: Lazy
     #if DEBUG
     _ = (tokens?.owner as? ProgramModel)?.noteLazyRowSlotBody()
     #endif
-    _ = lease.renewIfNeeded(site: site, reference: reference, handlers: tokens?.lazyRows)
-    _ = store.register(lease)
+    lease.renewIfNeeded(site: site, reference: reference, handlers: tokens?.lazyRows)
+    store.register(lease)
     return tokens
 }
 

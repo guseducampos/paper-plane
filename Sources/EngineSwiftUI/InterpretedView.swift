@@ -411,6 +411,24 @@ struct RenderContext: Equatable {
     }
 
     @MainActor
+    func performSelection(_ action: Int) {
+        if let model = owner as? ProgramModel {
+            model.performAfterThisUpdate(action)
+            return
+        }
+        perform(action)
+    }
+
+    @MainActor
+    func performSelectionAll(_ actions: [Int]) {
+        if let model = owner as? ProgramModel {
+            model.performAfterThisUpdate(contentsOf: actions)
+            return
+        }
+        performAll(actions)
+    }
+
+    @MainActor
     func decorate(_ view: AnyView, _ identity: ControlIdentity) -> AnyView {
         decorateControl?(view, identity) ?? view
     }
@@ -1047,6 +1065,24 @@ public final class ProgramModel: ObservableObject {
     public func performUnattendedAfterThisUpdate(_ action: Int) {
         guard bridgeFailure == nil else { return }
         unattendedAfterThisUpdate.append(action)
+        isIdle = false
+        guard !isDraining else { return }
+        Task { await drain() }
+    }
+
+    public func performAfterThisUpdate(_ action: Int) {
+        guard bridgeFailure == nil else { return }
+        forgetGeometryHistory()
+        pendingEvents.append(.action(action))
+        isIdle = false
+        guard !isDraining else { return }
+        Task { await drain() }
+    }
+
+    public func performAfterThisUpdate(contentsOf actions: [Int]) {
+        guard !actions.isEmpty, bridgeFailure == nil else { return }
+        forgetGeometryHistory()
+        pendingEvents.append(.actionGroup(actions))
         isIdle = false
         guard !isDraining else { return }
         Task { await drain() }
