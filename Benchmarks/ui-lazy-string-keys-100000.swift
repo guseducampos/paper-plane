@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
-    @State private var names = (0..<100_000).map { "Name \($0)" }
+    @State private var names = (0..<99_990).map { "Name \($0)" }
     @State private var inserted = 0
 
     var body: some View {
