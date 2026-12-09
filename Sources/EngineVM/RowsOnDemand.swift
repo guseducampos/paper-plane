@@ -167,10 +167,12 @@ extension Machine {
         guard !entries.isEmpty else { return nil }
         let snapshot = heap.makeStorage(function: lazyEnvironmentFunction, rawCount: entries.count, refCount: entries.count)
         let storage = storagePointer(snapshot)
+        let storageRaw = storage.rawSlots
+        let storageRefs = storage.refSlots
         for (index, entry) in entries.enumerated() {
-            storage.pointee.raw[index] = entry.key
+            storageRaw[index] = entry.key
             retain(entry.object)
-            storage.pointee.refs[index] = entry.object
+            storageRefs[index] = entry.object
         }
         return snapshot
     }
@@ -651,10 +653,12 @@ extension Machine {
         guard let snapshot, snapshot.pointee.kind == .storage else { return [] }
         let storage = storagePointer(snapshot)
         let count = Int(min(storage.pointee.rawCount, storage.pointee.refCount))
+        let storageRaw = storage.rawSlots
+        let storageRefs = storage.refSlots
         return (0..<count).map { index in
-            let object = storage.pointee.refs[index]
+            let object = storageRefs[index]
             retain(object)
-            return EnvironmentEntry(key: storage.pointee.raw[index], object: object)
+            return EnvironmentEntry(key: storageRaw[index], object: object)
         }
     }
 }
@@ -706,8 +710,8 @@ extension Machine {
             setViewTreeProblem(.invalidViewArgument)
             return nil
         }
-        let raw = storage.pointee.raw
-        let refs = storage.pointee.refs
+        let raw = storage.rawSlots
+        let refs = storage.refSlots
         let lower = raw[0]
         let count = raw[1]
         let site = raw[3]

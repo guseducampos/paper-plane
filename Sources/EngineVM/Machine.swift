@@ -640,12 +640,13 @@ public final class Machine {
         let view = heap.makeStorage(function: Int32(layoutIndex), rawCount: rawCount, refCount: refCount)
         let storage = storagePointer(view)
         if rawCount > 0 {
-            storage.pointee.raw.update(from: raw, count: rawCount)
+            storage.rawSlots.update(from: raw, count: rawCount)
         }
+        let storageRefs = storage.refSlots
         for index in 0..<refCount {
             let value = refs[index]
             retain(value)
-            storage.pointee.refs[index] = value
+            storageRefs[index] = value
         }
         heap.release(target.pointee)
         target.pointee = view
@@ -704,9 +705,11 @@ public final class Machine {
         guard let rowRole = formRowRole(layout, flags: flags, isForm: isForm) else {
             return nil
         }
+        let storageRaw = storage.rawSlots
+        let storageRefs = storage.refSlots
         let isConditional = layout.api == conditionalViewAPI && layout.arguments.first == .int
         var entered = enterIdentity(layout.api) ? 1 : 0
-        if isConditional, enterIdentity(storage.pointee.raw[0]) {
+        if isConditional, enterIdentity(storageRaw[0]) {
             entered += 1
         }
         if layout.api == forEachElementAPI, let key = layout.arguments.first, enterIdentity(elementStep(key, storage)) {
@@ -730,11 +733,11 @@ public final class Machine {
             }
             isFormRowPosition = rowRole.placesRows(atArgument: position)
             if isRawViewArgument(kind) {
-                arguments.append(viewArgument(kind, raw: storage.pointee.raw[nextRaw]))
+                arguments.append(viewArgument(kind, raw: storageRaw[nextRaw]))
                 nextRaw += 1
                 continue
             }
-            let reference = storage.pointee.refs[nextRef]
+            let reference = storageRefs[nextRef]
             nextRef += 1
             if isBindingViewArgument(kind) {
                 arguments.append(boundArgument(reference, kind: kind, place: bindingPlace(position)))
@@ -754,7 +757,7 @@ public final class Machine {
             return nil
         }
         if layout.api == customShapeViewAPI {
-            return customShapeNode(arguments, closure: storage.pointee.refs[0])
+            return customShapeNode(arguments, closure: storageRefs[0])
         }
         if layout.api == timerReceiverViewAPI {
             recordTimerReceiver(arguments)
@@ -983,9 +986,9 @@ public final class Machine {
     }
 
     private func elementStep(_ kind: ViewArgumentKind?, _ storage: UnsafeMutablePointer<StorageObject>) -> Int {
-        if kind == .int { return storage.pointee.raw[0] }
+        if kind == .int { return storage.rawSlots[0] }
         var hash: UInt64 = 0xCBF2_9CE4_8422_2325
-        for byte in stringValue(storage.pointee.refs[0]).utf8 {
+        for byte in stringValue(storage.refSlots[0]).utf8 {
             hash = (hash ^ UInt64(byte)) &* 0x0000_0100_0000_01B3
         }
         return Int(bitPattern: UInt(hash))
@@ -1368,11 +1371,13 @@ public final class Machine {
                 refs = refStack + refBase
                 let rawCaptures = Int(closure.pointee.rawCount)
                 let refCaptures = Int(closure.pointee.refCount)
+                let closureRaw = closure.rawSlots
+                let closureRefs = closure.refSlots
                 for index in 0..<rawCaptures {
-                    raw[target.captureRawStart + index] = closure.pointee.raw[index]
+                    raw[target.captureRawStart + index] = closureRaw[index]
                 }
                 for index in 0..<refCaptures {
-                    let value = closure.pointee.refs[index]
+                    let value = closureRefs[index]
                     retain(value)
                     heap.release(refs[target.captureRefStart + index])
                     refs[target.captureRefStart + index] = value
@@ -1422,43 +1427,50 @@ public final class Machine {
                 if heap.isOverLimit { return trapped(.memoryLimitExceeded, offset: pc - codeBase - 1) }
             case .boxLoadRaw:
                 let storage = storagePointer(refs[b])
-                if storage.pointee.modifiedSlots & rawSlotAccessBit(c) != 0 {
+                let modified = storage.pointee.modifiedSlots
+                if modified != 0, hasRawSlotAccessConflict(modified, slot: c) {
                     return trapped(.overlappingAccess, offset: pc - codeBase - 1)
                 }
-                raw[a] = storage.pointee.raw[c]
+                raw[a] = storage.rawSlots[c]
             case .boxStoreRaw:
                 let storage = storagePointer(refs[a])
-                if storage.pointee.modifiedSlots & rawSlotAccessBit(c) != 0 {
+                let modified = storage.pointee.modifiedSlots
+                if modified != 0, hasRawSlotAccessConflict(modified, slot: c) {
                     return trapped(.overlappingAccess, offset: pc - codeBase - 1)
                 }
-                storage.pointee.raw[c] = raw[b]
+                storage.rawSlots[c] = raw[b]
             case .boxLoadRef:
                 let storage = storagePointer(refs[b])
-                if storage.pointee.modifiedSlots & refSlotAccessBit(c) != 0 {
+                let modified = storage.pointee.modifiedSlots
+                if modified != 0, hasRefSlotAccessConflict(modified, slot: c) {
                     return trapped(.overlappingAccess, offset: pc - codeBase - 1)
                 }
-                let value = storage.pointee.refs[c]
+                let value = storage.refSlots[c]
                 retain(value)
                 heap.release(refs[a])
                 refs[a] = value
             case .boxTakeRef:
                 let storage = storagePointer(refs[b])
-                if storage.pointee.modifiedSlots & refSlotAccessBit(c) != 0 {
+                let modified = storage.pointee.modifiedSlots
+                if modified != 0, hasRefSlotAccessConflict(modified, slot: c) {
                     return trapped(.overlappingAccess, offset: pc - codeBase - 1)
                 }
-                let value = storage.pointee.refs[c]
-                storage.pointee.refs[c] = nil
+                let storageRefs = storage.refSlots
+                let value = storageRefs[c]
+                storageRefs[c] = nil
                 heap.release(refs[a])
                 refs[a] = value
             case .boxStoreRef:
                 let storage = storagePointer(refs[a])
-                if storage.pointee.modifiedSlots & refSlotAccessBit(c) != 0 {
+                let modified = storage.pointee.modifiedSlots
+                if modified != 0, hasRefSlotAccessConflict(modified, slot: c) {
                     return trapped(.overlappingAccess, offset: pc - codeBase - 1)
                 }
                 let value = refs[b]
                 retain(value)
-                heap.release(storage.pointee.refs[c])
-                storage.pointee.refs[c] = value
+                let storageRefs = storage.refSlots
+                heap.release(storageRefs[c])
+                storageRefs[c] = value
             case .boxBeginAccess:
                 let extended = pc.pointee
                 pc += 1
@@ -1783,20 +1795,23 @@ public final class Machine {
                     return trapped(reason, offset: pc - codeBase - 1)
                 }
                 let storage = storagePointer(refs[b])
-                if storage.pointee.modifiedSlots & rawSlotAccessBit(c) != 0 {
+                let modified = storage.pointee.modifiedSlots
+                if modified != 0, hasRawSlotAccessConflict(modified, slot: c) {
                     return trapped(.overlappingAccess, offset: pc - codeBase - 1)
                 }
-                raw[a] = storage.pointee.raw[c]
+                raw[a] = storage.rawSlots[c]
             case .boxTakeRefNotingWrite:
                 if writeNotesAreArmed, let reason = noteArmedWrite(refs[b]) {
                     return trapped(reason, offset: pc - codeBase - 1)
                 }
                 let storage = storagePointer(refs[b])
-                if storage.pointee.modifiedSlots & refSlotAccessBit(c) != 0 {
+                let modified = storage.pointee.modifiedSlots
+                if modified != 0, hasRefSlotAccessConflict(modified, slot: c) {
                     return trapped(.overlappingAccess, offset: pc - codeBase - 1)
                 }
-                let value = storage.pointee.refs[c]
-                storage.pointee.refs[c] = nil
+                let storageRefs = storage.refSlots
+                let value = storageRefs[c]
+                storageRefs[c] = nil
                 heap.release(refs[a])
                 refs[a] = value
             case .suspend:
@@ -1834,17 +1849,19 @@ public final class Machine {
         let frameCount = depth + 1
         let storage = heap.makeStorage(function: savedStackFunction, rawCount: frameCount * savedFrameWords + rawExtent, refCount: refExtent)
         let saved = storagePointer(storage)
+        let savedRaw = saved.rawSlots
+        let savedRefs = saved.refSlots
         for index in 0..<frameCount {
             let frame = frames[index]
             let base = index * savedFrameWords
-            saved.pointee.raw[base] = Int(frame.function)
-            saved.pointee.raw[base + 1] = Int(frame.returnOffset)
-            saved.pointee.raw[base + 2] = frame.rawBase
-            saved.pointee.raw[base + 3] = frame.refBase
+            savedRaw[base] = Int(frame.function)
+            savedRaw[base + 1] = Int(frame.returnOffset)
+            savedRaw[base + 2] = frame.rawBase
+            savedRaw[base + 3] = frame.refBase
         }
-        (saved.pointee.raw + frameCount * savedFrameWords).update(from: rawStack, count: rawExtent)
+        (savedRaw + frameCount * savedFrameWords).update(from: rawStack, count: rawExtent)
         for index in 0..<refExtent {
-            saved.pointee.refs[index] = refStack[index]
+            savedRefs[index] = refStack[index]
             refStack[index] = nil
         }
         finished = true
@@ -1854,6 +1871,8 @@ public final class Machine {
     @inline(never)
     func restoreStack(_ stack: SavedStack) {
         let saved = storagePointer(stack.storage)
+        let savedRaw = saved.rawSlots
+        let savedRefs = saved.refSlots
         ensureStack(raw: stack.rawExtent, ref: stack.refExtent)
         while stack.frameCount + 1 >= frameCapacity {
             depth = 0
@@ -1862,17 +1881,17 @@ public final class Machine {
         for index in 0..<stack.frameCount {
             let base = index * savedFrameWords
             frames[index] = CallFrame(
-                function: Int32(saved.pointee.raw[base]),
-                returnOffset: Int32(saved.pointee.raw[base + 1]),
-                rawBase: saved.pointee.raw[base + 2],
-                refBase: saved.pointee.raw[base + 3]
+                function: Int32(savedRaw[base]),
+                returnOffset: Int32(savedRaw[base + 1]),
+                rawBase: savedRaw[base + 2],
+                refBase: savedRaw[base + 3]
             )
         }
-        rawStack.update(from: saved.pointee.raw + stack.frameCount * savedFrameWords, count: stack.rawExtent)
+        rawStack.update(from: savedRaw + stack.frameCount * savedFrameWords, count: stack.rawExtent)
         for index in 0..<stack.refExtent {
             heap.release(refStack[index])
-            refStack[index] = saved.pointee.refs[index]
-            saved.pointee.refs[index] = nil
+            refStack[index] = savedRefs[index]
+            savedRefs[index] = nil
         }
         heap.release(stack.storage)
         depth = stack.frameCount - 1

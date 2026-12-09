@@ -150,14 +150,20 @@ extension Machine {
         case .array:
             return false
         case .storage:
-            let a = storagePointer(first).pointee
-            let b = storagePointer(second).pointee
+            let aStorage = storagePointer(first)
+            let bStorage = storagePointer(second)
+            let a = aStorage.pointee
+            let b = bStorage.pointee
             guard a.function == b.function, a.rawCount == b.rawCount, a.refCount == b.refCount else { return false }
-            for offset in 0..<Int(a.rawCount) where a.raw[offset] != b.raw[offset] {
+            let aRaw = aStorage.rawSlots
+            let bRaw = bStorage.rawSlots
+            for offset in 0..<Int(a.rawCount) where aRaw[offset] != bRaw[offset] {
                 return false
             }
+            let aRefs = aStorage.refSlots
+            let bRefs = bStorage.refSlots
             for offset in 0..<Int(a.refCount) {
-                switch (a.refs[offset], b.refs[offset]) {
+                switch (aRefs[offset], bRefs[offset]) {
                 case (nil, nil): continue
                 case (let left?, let right?) where isSameValue(left, right, depth: depth + 1): continue
                 default: return false
@@ -222,7 +228,7 @@ extension Machine {
         case constantStorageFunction:
             return nil
         case projectionStorageFunction:
-            guard storage.pointee.refCount >= 1, let root = storage.pointee.refs[0], root.pointee.kind == .storage,
+            guard storage.pointee.refCount >= 1, let root = storage.refSlots[0], root.pointee.kind == .storage,
                   storagePointer(root).pointee.function != constantStorageFunction else { return nil }
             return root
         default:
@@ -244,8 +250,8 @@ extension Machine {
     private func snapshot(_ object: ObjectPointer) -> StorageSnapshot {
         let storage = storagePointer(object)
         writeTracking.savedWords += Int(storage.pointee.rawCount) + Int(storage.pointee.refCount) + 1
-        let raw = Array(UnsafeBufferPointer(start: storage.pointee.raw, count: Int(storage.pointee.rawCount)))
-        let refs = Array(UnsafeBufferPointer(start: storage.pointee.refs, count: Int(storage.pointee.refCount)))
+        let raw = Array(UnsafeBufferPointer(start: storage.rawSlots, count: Int(storage.pointee.rawCount)))
+        let refs = Array(UnsafeBufferPointer(start: storage.refSlots, count: Int(storage.pointee.refCount)))
         refs.forEach { retain($0) }
         return StorageSnapshot(raw: raw, refs: refs)
     }
@@ -253,13 +259,15 @@ extension Machine {
     private func restore(_ object: ObjectPointer, to contents: StorageSnapshot) {
         let storage = storagePointer(object)
         guard contents.raw.count == Int(storage.pointee.rawCount), contents.refs.count == Int(storage.pointee.refCount) else { return }
+        let storageRaw = storage.rawSlots
         for (offset, value) in contents.raw.enumerated() {
-            storage.pointee.raw[offset] = value
+            storageRaw[offset] = value
         }
+        let storageRefs = storage.refSlots
         for (offset, value) in contents.refs.enumerated() {
             retain(value)
-            heap.release(storage.pointee.refs[offset])
-            storage.pointee.refs[offset] = value
+            heap.release(storageRefs[offset])
+            storageRefs[offset] = value
         }
     }
 }

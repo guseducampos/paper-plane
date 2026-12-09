@@ -36,8 +36,22 @@ struct StorageObject {
     var function: Int32
     var rawCount: Int32
     var refCount: Int32
-    var raw: UnsafeMutablePointer<Int>
-    var refs: UnsafeMutablePointer<Ref>
+}
+
+extension UnsafeMutablePointer where Pointee == StorageObject {
+    @inline(__always)
+    var rawSlots: UnsafeMutablePointer<Int> {
+        UnsafeMutableRawPointer(self)
+            .advanced(by: MemoryLayout<StorageObject>.stride)
+            .assumingMemoryBound(to: Int.self)
+    }
+
+    @inline(__always)
+    var refSlots: UnsafeMutablePointer<Ref> {
+        UnsafeMutableRawPointer(self)
+            .advanced(by: MemoryLayout<StorageObject>.stride + Int(pointee.rawCount) * MemoryLayout<Int>.stride)
+            .assumingMemoryBound(to: Ref.self)
+    }
 }
 
 extension StorageObject {
@@ -55,6 +69,16 @@ func rawSlotAccessBit(_ slot: Int) -> UInt64 {
 @inline(__always)
 func refSlotAccessBit(_ slot: Int) -> UInt64 {
     slot < 32 ? 1 << UInt64(slot + 32) : .max
+}
+
+@inline(never)
+func hasRawSlotAccessConflict(_ modified: UInt64, slot: Int) -> Bool {
+    modified & rawSlotAccessBit(slot) != 0
+}
+
+@inline(never)
+func hasRefSlotAccessConflict(_ modified: UInt64, slot: Int) -> Bool {
+    modified & refSlotAccessBit(slot) != 0
 }
 
 @inline(__always)
@@ -159,9 +183,7 @@ struct Heap {
                 modifiedSlots: 0,
                 function: function,
                 rawCount: Int32(rawCount),
-                refCount: Int32(refCount),
-                raw: raw,
-                refs: refs
+                refCount: Int32(refCount)
             )
         )
         liveObjects += 1
@@ -185,9 +207,10 @@ struct Heap {
         }
         for object in remaining {
             let storage = storagePointer(object)
+            let refs = storage.refSlots
             for index in 0..<Int(storage.pointee.refCount) {
-                let child = storage.pointee.refs[index]
-                storage.pointee.refs[index] = nil
+                let child = refs[index]
+                refs[index] = nil
                 release(child)
             }
         }
@@ -299,7 +322,7 @@ struct Heap {
         }
         let refCount = Int(storage.pointee.refCount)
         let rawCount = Int(storage.pointee.rawCount)
-        let refs = storage.pointee.refs
+        let refs = storage.refSlots
         for index in 0..<refCount {
             release(refs[index])
         }
@@ -307,7 +330,7 @@ struct Heap {
             refs.deinitialize(count: refCount)
         }
         if rawCount > 0 {
-            storage.pointee.raw.deinitialize(count: rawCount)
+            storage.rawSlots.deinitialize(count: rawCount)
         }
         let totalBytes = MemoryLayout<StorageObject>.stride + rawCount * MemoryLayout<Int>.stride + refCount * MemoryLayout<Ref>.stride
         track(bytes: -totalBytes)

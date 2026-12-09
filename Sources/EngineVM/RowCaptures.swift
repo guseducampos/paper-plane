@@ -89,7 +89,7 @@ extension Machine {
         let parts = program.lazyRowCaptureComparisons[index].parts
         guard !parts.isEmpty else { return .empty }
         let storage = storagePointer(builder)
-        let values = CapturedValues(raw: storage.pointee.raw, refs: storage.pointee.refs, rawCount: Int(storage.pointee.rawCount), refCount: Int(storage.pointee.refCount))
+        let values = CapturedValues(raw: storage.rawSlots, refs: storage.refSlots, rawCount: Int(storage.pointee.rawCount), refCount: Int(storage.pointee.refCount))
         var leaves: [CapturedLeaf] = []
         var budget = CaptureBudget()
         for part in parts {
@@ -205,7 +205,7 @@ extension Machine {
         let storage = storagePointer(closure)
         let function = Int(storage.pointee.function)
         guard function >= 0 else { return nil }
-        return (function, CapturedValues(raw: storage.pointee.raw, refs: storage.pointee.refs, rawCount: Int(storage.pointee.rawCount), refCount: Int(storage.pointee.refCount)))
+        return (function, CapturedValues(raw: storage.rawSlots, refs: storage.refSlots, rawCount: Int(storage.pointee.rawCount), refCount: Int(storage.pointee.refCount)))
     }
 
     private func boxContents(_ box: Ref, stride: DescribedStride) -> CapturedValues? {

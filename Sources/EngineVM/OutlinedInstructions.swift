@@ -52,13 +52,15 @@ extension Machine {
         let layout = program.captureLayouts[layoutIndex]
         let closure = heap.makeStorage(function: Int32(function), rawCount: layout.rawSources.count, refCount: layout.refSources.count)
         let storage = storagePointer(closure)
+        let storageRaw = storage.rawSlots
         for (index, source) in layout.rawSources.enumerated() {
-            storage.pointee.raw[index] = raw[Int(source)]
+            storageRaw[index] = raw[Int(source)]
         }
+        let storageRefs = storage.refSlots
         for (index, source) in layout.refSources.enumerated() {
             let value = refs[Int(source)]
             retain(value)
-            storage.pointee.refs[index] = value
+            storageRefs[index] = value
         }
         heap.release(slot.pointee)
         slot.pointee = closure

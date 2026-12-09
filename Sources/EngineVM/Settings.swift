@@ -52,21 +52,21 @@ extension Machine {
         let storage = storagePointer(box)
         switch (kind, initial) {
         case (.bool, .bool(let value)?):
-            storage.pointee.raw[0] = value ? 1 : 0
+            storage.rawSlots[0] = value ? 1 : 0
         case (.int, .int(let value)?):
-            storage.pointee.raw[0] = value
+            storage.rawSlots[0] = value
         case (.double, .double(let value)?):
-            storage.pointee.raw[0] = doubleBits(value)
+            storage.rawSlots[0] = doubleBits(value)
         case (.enumeration, .int(let value)?) where (0..<caseCount).contains(value):
-            storage.pointee.raw[0] = value
+            storage.rawSlots[0] = value
         case (.string, .string(let value)?):
-            storage.pointee.refs[0] = heap.makeString(value)
+            storage.refSlots[0] = heap.makeString(value)
         case (.string, _):
             let value = registers.refs[1]
             retain(value)
-            storage.pointee.refs[0] = value
+            storage.refSlots[0] = value
         default:
-            storage.pointee.raw[0] = registers.raw[3]
+            storage.rawSlots[0] = registers.raw[3]
         }
         return box
     }
@@ -87,10 +87,10 @@ extension Machine {
     private func settingValue(kind: StoredSettingKind, box: Ref) -> StoredSetting {
         let storage = storagePointer(box)
         switch kind {
-        case .bool: return .bool(storage.pointee.raw[0] != 0)
-        case .int, .enumeration: return .int(storage.pointee.raw[0])
-        case .double: return .double(doubleValue(storage.pointee.raw[0]))
-        case .string: return .string(stringValue(storage.pointee.refs[0]))
+        case .bool: return .bool(storage.rawSlots[0] != 0)
+        case .int, .enumeration: return .int(storage.rawSlots[0])
+        case .double: return .double(doubleValue(storage.rawSlots[0]))
+        case .string: return .string(stringValue(storage.refSlots[0]))
         }
     }
 

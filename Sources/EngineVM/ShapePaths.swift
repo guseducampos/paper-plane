@@ -84,8 +84,10 @@ extension Machine {
                 let refCount = Int(storage.pointee.refCount)
                 guard chargeShapeInput(rawCount + refCount) else { return nil }
                 hasher.combine(storage.pointee.function)
-                for index in 0..<rawCount { hasher.combine(storage.pointee.raw[index]) }
-                for index in 0..<refCount { pending.append(storage.pointee.refs[index]) }
+                let storageRaw = storage.rawSlots
+                let storageRefs = storage.refSlots
+                for index in 0..<rawCount { hasher.combine(storageRaw[index]) }
+                for index in 0..<refCount { pending.append(storageRefs[index]) }
             }
         }
         return hasher.finalize()

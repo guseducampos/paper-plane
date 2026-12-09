@@ -58,22 +58,26 @@ extension Machine {
         guard Int(leftStorage.pointee.rawCount) == layout.rawCount, Int(leftStorage.pointee.refCount) == layout.refCount,
               Int(rightStorage.pointee.rawCount) == other.rawCount, Int(rightStorage.pointee.refCount) == other.refCount else { return false }
         guard layout.api == other.api, layout.arguments == other.arguments else { return false }
+        let leftRaw = leftStorage.rawSlots
+        let rightRaw = rightStorage.rawSlots
+        let leftRefs = leftStorage.refSlots
+        let rightRefs = rightStorage.refSlots
         var nextRaw = 0
         var nextRef = 0
         for kind in layout.arguments {
             guard let kind else { continue }
             switch kind {
             case .double, .int, .bool, .date:
-                guard leftStorage.pointee.raw[nextRaw] == rightStorage.pointee.raw[nextRaw] else { return false }
+                guard leftRaw[nextRaw] == rightRaw[nextRaw] else { return false }
                 nextRaw += 1
             case .string:
-                guard stringValue(leftStorage.pointee.refs[nextRef]) == stringValue(rightStorage.pointee.refs[nextRef]) else { return false }
+                guard stringValue(leftRefs[nextRef]) == stringValue(rightRefs[nextRef]) else { return false }
                 nextRef += 1
             case .view:
-                guard sameValue(leftStorage.pointee.refs[nextRef], rightStorage.pointee.refs[nextRef], depth: depth + 1) else { return false }
+                guard sameValue(leftRefs[nextRef], rightRefs[nextRef], depth: depth + 1) else { return false }
                 nextRef += 1
             case .views:
-                guard sameViews(leftStorage.pointee.refs[nextRef], rightStorage.pointee.refs[nextRef], depth: depth + 1) else { return false }
+                guard sameViews(leftRefs[nextRef], rightRefs[nextRef], depth: depth + 1) else { return false }
                 nextRef += 1
             default:
                 return false

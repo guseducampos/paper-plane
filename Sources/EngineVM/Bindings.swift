@@ -51,16 +51,17 @@ extension Machine {
             return BindingTarget(root: binding, path: UnsafeBufferPointer(start: nil, count: 0), position: 0)
         }
         guard storage.pointee.refCount >= 1, storage.pointee.rawCount >= 3, storage.pointee.rawCount % 2 == 1,
-              let root = storage.pointee.refs[0], root.pointee.kind == .storage else { return nil }
-        let path = UnsafeBufferPointer(start: storage.pointee.raw + 1, count: Int(storage.pointee.rawCount) - 1)
-        return BindingTarget(root: root, path: path, position: Int32(truncatingIfNeeded: storage.pointee.raw[0]))
+              let root = storage.refSlots[0], root.pointee.kind == .storage else { return nil }
+        let storageRaw = storage.rawSlots
+        let path = UnsafeBufferPointer(start: storageRaw + 1, count: Int(storage.pointee.rawCount) - 1)
+        return BindingTarget(root: root, path: path, position: Int32(truncatingIfNeeded: storageRaw[0]))
     }
 
     func locateLeaf(_ target: BindingTarget, unique: Bool) -> LeafLookup {
         guard target.root.pointee.kind == .storage else { return .failed(.invalidViewArgument) }
         let storage = storagePointer(target.root)
-        var raw: UnsafeMutablePointer<Int>? = storage.pointee.raw
-        var refs: UnsafeMutablePointer<Ref>? = storage.pointee.refs
+        var raw: UnsafeMutablePointer<Int>? = storage.rawSlots
+        var refs: UnsafeMutablePointer<Ref>? = storage.refSlots
         var rawLimit = Int(storage.pointee.rawCount)
         var refLimit = Int(storage.pointee.refCount)
         let path = target.path
@@ -141,12 +142,13 @@ extension Machine {
         let composed = composedPath(target.path, UnsafeBufferPointer(start: path, count: count))
         let projection = heap.makeStorage(function: projectionStorageFunction, rawCount: composed.count + 1, refCount: 1)
         let storage = storagePointer(projection)
-        storage.pointee.raw[0] = Int(position)
+        let storageRaw = storage.rawSlots
+        storageRaw[0] = Int(position)
         for (offset, value) in composed.enumerated() {
-            storage.pointee.raw[offset + 1] = value
+            storageRaw[offset + 1] = value
         }
         retain(target.root)
-        storage.pointee.refs[0] = target.root
+        storage.refSlots[0] = target.root
         heap.release(slot.pointee)
         slot.pointee = projection
         return heap.isOverLimit ? .memoryLimitExceeded : nil
@@ -176,12 +178,14 @@ extension Machine {
     ) -> TrapReason? {
         let constant = heap.makeStorage(function: constantStorageFunction, rawCount: rawCount, refCount: refCount)
         let storage = storagePointer(constant)
+        let storageRaw = storage.rawSlots
         for offset in 0..<rawCount {
-            storage.pointee.raw[offset] = raw[offset]
+            storageRaw[offset] = raw[offset]
         }
+        let storageRefs = storage.refSlots
         for offset in 0..<refCount {
             retain(refs[offset])
-            storage.pointee.refs[offset] = refs[offset]
+            storageRefs[offset] = refs[offset]
         }
         heap.release(slot.pointee)
         slot.pointee = constant

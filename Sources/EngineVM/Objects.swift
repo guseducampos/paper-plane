@@ -46,13 +46,15 @@ extension Machine {
         let refCount = registers.raw[1]
         let made = heap.makeObject(rawCount: rawCount, refCount: refCount)
         let storage = storagePointer(made)
+        let storageRaw = storage.rawSlots
         for index in 0..<rawCount {
-            storage.pointee.raw[index] = registers.raw[2 + index]
+            storageRaw[index] = registers.raw[2 + index]
         }
+        let storageRefs = storage.refSlots
         for index in 0..<refCount {
             let value = registers.refs[index]
             retain(value)
-            storage.pointee.refs[index] = value
+            storageRefs[index] = value
         }
         heap.release(registers.resultRefs[0])
         registers.resultRefs[0] = made
