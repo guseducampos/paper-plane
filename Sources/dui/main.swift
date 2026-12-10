@@ -11,7 +11,7 @@ func printError(_ message: String) {
 func report(_ diagnostics: [Diagnostic], file: String) {
     for diagnostic in diagnostics {
         let suggestion = diagnostic.alternative.map { " (\($0))" } ?? ""
-        printError("\(file):\(diagnostic.line):\(diagnostic.column): \(diagnostic.code.rawValue): \(diagnostic.item)\(suggestion)")
+        printError("\(diagnostic.file ?? file):\(diagnostic.line):\(diagnostic.column): \(diagnostic.code.rawValue): \(diagnostic.item)\(suggestion)")
     }
 }
 
@@ -23,30 +23,82 @@ func readSource(_ path: String) -> String? {
     return source
 }
 
-func run(_ path: String, policy: NetworkPolicy) -> Int32 {
-    guard let source = readSource(path) else { return 2 }
-    if case .compiled(let compiled) = compileProgram(source: source), compiled.hasRootView {
-        return runView(compiled, path: path)
+func readIncludedFiles(_ paths: [String]) -> [SourceFile]? {
+    let manager = FileManager.default
+    var collected: [SourceFile] = []
+    for path in paths {
+        var isDirectory: ObjCBool = false
+        guard manager.fileExists(atPath: path, isDirectory: &isDirectory) else {
+            printError("cannot read \(path)")
+            return nil
+        }
+        if isDirectory.boolValue {
+            guard let items = try? manager.contentsOfDirectory(atPath: path) else {
+                printError("cannot read \(path)")
+                return nil
+            }
+            for item in items.sorted() where item.hasSuffix(".swift") {
+                let full = (path as NSString).appendingPathComponent(item)
+                guard let content = readSource(full) else { return nil }
+                collected.append(SourceFile(name: full, content: content, isLibrary: true))
+            }
+        } else {
+            guard let content = readSource(path) else { return nil }
+            collected.append(SourceFile(name: path, content: content, isLibrary: true))
+        }
     }
-    let transport = policy == .none ? nil : URLSessionTransport(limits: policy.limits)
-    let result = runProgram(source: source, network: NetworkAccess(policy: policy, transport: transport), capabilities: capabilityAccess)
-    transport?.invalidate()
-    print(result.output, terminator: "")
-    for refusal in result.networkRefusals {
-        printError("\(path): network refused: \(refusal.url) (\(refusal.reason))")
+    return collected
+}
+
+func compileInput(_ path: String, includes: [String], platform: TargetPlatform = .current) -> (result: CompileResult, timings: CompileTimings, lineCount: Int)? {
+    guard let entrySource = readSource(path) else { return nil }
+    if includes.isEmpty {
+        let rawLines = entrySource.split(separator: "\n", omittingEmptySubsequences: false).count
+        let lines = entrySource.isEmpty ? 0 : rawLines - (entrySource.hasSuffix("\n") ? 1 : 0)
+        let (result, timings) = compileProgramTimed(source: entrySource, platform: platform)
+        return (result, timings, lines)
     }
-    for refusal in result.capabilityRefusals {
-        printError("\(path): \(refusal.capability.rawValue) refused (\(refusal.reason))")
+    guard var files = readIncludedFiles(includes) else { return nil }
+    files.append(SourceFile(name: path, content: entrySource, isLibrary: false))
+    var totalLines = 0
+    for file in files {
+        let rawLines = file.content.split(separator: "\n", omittingEmptySubsequences: false).count
+        totalLines += file.content.isEmpty ? 0 : rawLines - (file.content.hasSuffix("\n") ? 1 : 0)
     }
-    switch result.outcome {
-    case .completed:
-        return 0
-    case .trapped(let trap):
-        printError("\(path):\(trap.line):\(trap.column): trap: \(trap.reason)")
-        return 1
+    let (result, timings) = compileProgramTimed(files: files, platform: platform)
+    return (result, timings, totalLines)
+}
+
+func run(_ path: String, includes: [String] = [], policy: NetworkPolicy) -> Int32 {
+    guard let compiledInput = compileInput(path, includes: includes) else { return 2 }
+    switch compiledInput.result {
     case .rejected(let diagnostics):
         report(diagnostics, file: path)
         return 1
+    case .compiled(let compiled):
+        if compiled.hasRootView {
+            return runView(compiled, path: path)
+        }
+        let transport = policy == .none ? nil : URLSessionTransport(limits: policy.limits)
+        let result = execute(compiled, network: NetworkAccess(policy: policy, transport: transport), capabilities: capabilityAccess)
+        transport?.invalidate()
+        print(result.output, terminator: "")
+        for refusal in result.networkRefusals {
+            printError("\(path): network refused: \(refusal.url) (\(refusal.reason))")
+        }
+        for refusal in result.capabilityRefusals {
+            printError("\(path): \(refusal.capability.rawValue) refused (\(refusal.reason))")
+        }
+        switch result.outcome {
+        case .completed:
+            return 0
+        case .trapped(let trap):
+            printError("\(trap.file ?? path):\(trap.line):\(trap.column): trap: \(trap.reason)")
+            return 1
+        case .rejected(let diagnostics):
+            report(diagnostics, file: path)
+            return 1
+        }
     }
 }
 
@@ -62,17 +114,17 @@ func runView(_ compiled: CompiledProgram, path: String) -> Int32 {
     let failure = session.failure
     _ = session.close()
     guard let failure else { return 0 }
-    printError("\(path):\(failure.line):\(failure.column): trap: \(failure.message)")
+    printError("\(failure.file ?? path):\(failure.line):\(failure.column): trap: \(failure.message)")
     return 1
 }
 
-func check(_ path: String, policy: NetworkPolicy, platform: TargetPlatform = .current) -> Int32 {
-    guard let source = readSource(path) else { return 2 }
-    switch compileProgram(source: source, platform: platform) {
+func check(_ path: String, includes: [String] = [], policy: NetworkPolicy, platform: TargetPlatform = .current) -> Int32 {
+    guard let compiledInput = compileInput(path, includes: includes, platform: platform) else { return 2 }
+    switch compiledInput.result {
     case .compiled(let compiled):
         for warning in compiled.networkWarnings(for: policy) {
             let host = warning.host.map { " (allow it with --allow-host \($0), or change the URL)" } ?? ""
-            printError("\(path):\(warning.line):\(warning.column): warning: networkNotAllowed: \(warning.url) \(warning.reason)\(host)")
+            printError("\(warning.file ?? path):\(warning.line):\(warning.column): warning: networkNotAllowed: \(warning.url) \(warning.reason)\(host)")
         }
         return 0
     case .rejected(let diagnostics):
@@ -131,10 +183,22 @@ func median(_ samples: [Double]) -> Double {
     samples.sorted()[samples.count / 2]
 }
 
-func benchmark(_ path: String, engineOnly: Bool = false) -> Int32 {
+func benchmark(_ path: String, includes: [String] = [], engineOnly: Bool = false) -> Int32 {
     guard let source = readSource(path) else { return 2 }
-    let rawLines = source.split(separator: "\n", omittingEmptySubsequences: false).count
-    let lines = source.isEmpty ? 0 : rawLines - (source.hasSuffix("\n") ? 1 : 0)
+    var multiFiles: [SourceFile]?
+    var lines = 0
+    if includes.isEmpty {
+        let rawLines = source.split(separator: "\n", omittingEmptySubsequences: false).count
+        lines = source.isEmpty ? 0 : rawLines - (source.hasSuffix("\n") ? 1 : 0)
+    } else {
+        guard var included = readIncludedFiles(includes) else { return 2 }
+        included.append(SourceFile(name: path, content: source, isLibrary: false))
+        for file in included {
+            let rawLines = file.content.split(separator: "\n", omittingEmptySubsequences: false).count
+            lines += file.content.isEmpty ? 0 : rawLines - (file.content.hasSuffix("\n") ? 1 : 0)
+        }
+        multiFiles = included
+    }
     var compileSamples: [Double] = []
     var compiled: CompiledProgram?
     var parseSamples: [Double] = []
@@ -142,7 +206,7 @@ func benchmark(_ path: String, engineOnly: Bool = false) -> Int32 {
     var emitSamples: [Double] = []
     for _ in 0..<50 {
         let start = ContinuousClock.now
-        let (result, timings) = compileProgramTimed(source: source)
+        let (result, timings) = multiFiles.map { compileProgramTimed(files: $0) } ?? compileProgramTimed(source: source)
         compileSamples.append(milliseconds(since: start))
         parseSamples.append(milliseconds(timings.parse))
         resolveSamples.append(milliseconds(timings.resolve))
@@ -209,10 +273,10 @@ func benchmark(_ path: String, engineOnly: Bool = false) -> Int32 {
 }
 
 @MainActor
-func render(_ path: String, to imagePath: String, live: Bool, size: CGSize?) -> Int32 {
-    guard let source = readSource(path) else { return 2 }
-    guard case .compiled(let compiled) = compileProgram(source: source) else {
-        return check(path, policy: .none)
+func render(_ path: String, includes: [String] = [], to imagePath: String, live: Bool, size: CGSize?) -> Int32 {
+    guard let compiledInput = compileInput(path, includes: includes) else { return 2 }
+    guard case .compiled(let compiled) = compiledInput.result else {
+        return check(path, includes: includes, policy: .none)
     }
     if live || size != nil || compiled.usesTasks {
         return renderAfterTasksSettle(compiled, path: path, to: imagePath, size: size)
@@ -337,6 +401,7 @@ func processorTime() -> Double {
 }
 
 var allowedHosts: [String] = []
+var includedPaths: [String] = []
 var fixedLocation = ProcessInfo.processInfo.environment["DUI_LOCATION"].flatMap { $0.isEmpty ? nil : $0 }
 var renderSize: CGSize?
 var perfRepeats = 0
@@ -347,6 +412,12 @@ var remaining = CommandLine.arguments[...]
 while let next = remaining.popFirst() {
     if next == "--allow-host", let host = remaining.popFirst() {
         allowedHosts.append(host)
+    } else if next == "--include" {
+        guard let path = remaining.popFirst() else {
+            printError("--include takes a .swift file or a directory of .swift files")
+            exit(2)
+        }
+        includedPaths.append(path)
     } else if next == "--location" {
         guard let fixture = remaining.popFirst(), FixedLocationProvider(demoCoordinate: fixture) != nil else {
             printError("--location takes a latitude and a longitude, as in 37.33,-122.01, optionally followed by an accuracy in meters and a time in seconds since 1970")
@@ -413,20 +484,20 @@ if arguments.count == 4, arguments[1] == "show" {
     exit(MainActor.assumeIsolated { show(arguments[2], seconds: arguments[3]) })
 }
 if arguments.count == 4 || (arguments.count == 5 && arguments[4] == "--live"), arguments[1] == "render" {
-    exit(MainActor.assumeIsolated { render(arguments[2], to: arguments[3], live: arguments.count == 5, size: renderSize) })
+    exit(MainActor.assumeIsolated { render(arguments[2], includes: includedPaths, to: arguments[3], live: arguments.count == 5, size: renderSize) })
 }
 guard arguments.count == 3 else {
-    printError("usage: dui run|check|bench <file.swift> [--allow-host host]... [--location lat,lon], dui check <file.swift> --platform ios|macos, dui render <file.swift> <image.png> [--live] [--size 900x600], dui time <file.swift> <steps.json>, dui steps <file.swift> <steps.json> <directory>, dui perf <file.swift> <steps.json> [--repeat N], dui show <file.swift> <seconds>, dui chains <count> [length], dui footprint <list.txt>, or dui compare-images <a.png> <b.png> <ignored top rows>")
+    printError("usage: dui run|check|bench <file.swift> [--include path]... [--allow-host host]... [--location lat,lon], dui check <file.swift> [--include path]... --platform ios|macos, dui render <file.swift> <image.png> [--include path]... [--live] [--size 900x600], dui time <file.swift> <steps.json>, dui steps <file.swift> <steps.json> <directory>, dui perf <file.swift> <steps.json> [--repeat N], dui show <file.swift> <seconds>, dui chains <count> [length], dui footprint <list.txt>, or dui compare-images <a.png> <b.png> <ignored top rows>")
     exit(2)
 }
 
 switch arguments[1] {
 case "run":
-    exit(run(arguments[2], policy: policy))
+    exit(run(arguments[2], includes: includedPaths, policy: policy))
 case "check":
-    exit(check(arguments[2], policy: policy, platform: targetPlatform))
+    exit(check(arguments[2], includes: includedPaths, policy: policy, platform: targetPlatform))
 case "bench":
-    exit(benchmark(arguments[2], engineOnly: benchEngineOnly))
+    exit(benchmark(arguments[2], includes: includedPaths, engineOnly: benchEngineOnly))
 case "footprint":
     exit(MainActor.assumeIsolated { programFootprint(listPath: arguments[2]) })
 case "chains":

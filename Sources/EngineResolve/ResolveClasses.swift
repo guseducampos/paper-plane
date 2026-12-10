@@ -290,6 +290,7 @@ extension Resolver {
         let field = StructField(name: name, isMutable: false, type: fieldType, hasDefault: true)
         field.isPrivate = hasModifier("private", node.modifiers)
         field.accessRank = accessRank(node.modifiers)
+        fieldFile[ObjectIdentifier(field)] = currentFileIndex
         let arguments = [
             integer(object.environmentKey, at: at),
             integer(isOptional ? 1 : 0, at: at),

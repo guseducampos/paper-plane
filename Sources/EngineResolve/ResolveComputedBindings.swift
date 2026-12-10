@@ -163,8 +163,8 @@ extension Resolver {
               let setter = membersTable(of: owner)?.setters[name] else {
             return nil
         }
-        try requireAccess(isPrivate: getter.isPrivate, in: owner, name, at: bindingAt)
-        try requireAccess(isPrivate: setter.isPrivate, in: owner, name, at: bindingAt)
+        try requireFunctionAccess(getter, in: owner, name, at: bindingAt)
+        try requireFunctionAccess(setter, in: owner, name, at: bindingAt)
         let baseLocal = Variable(name: "", isMutable: false, type: base.type, owner: currentFunction)
         internalBindingLocals.insert(ObjectIdentifier(baseLocal))
         let ownerValue = { Expr(.bindingValue(Expr(.variable(baseLocal), type: base.type, position: bindingAt)), type: owner, position: bindingAt) }

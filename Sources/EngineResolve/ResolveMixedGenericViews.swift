@@ -72,7 +72,7 @@ extension Resolver {
     }
 
     func isMixedViewName(_ name: String) -> Bool {
-        !mixedViewDeclarations.isEmpty && mixedViewDeclarations[name] != nil && lookup(name) == nil && globalFunctions[name] == nil
+        !mixedViewDeclarations.isEmpty && mixedViewDeclarations[name] != nil && lookup(name) == nil && visibleGlobalFunctions(name) == nil
     }
 
     func mixedViewInitializer(_ name: String, _ callArguments: CallArguments, at: Int32, build: (StructDecl) throws -> Expr) throws -> Expr {

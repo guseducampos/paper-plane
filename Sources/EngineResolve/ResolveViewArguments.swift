@@ -91,7 +91,7 @@ extension Resolver {
         let baseName = text(of: base)
         let root = baseName.split(separator: ".").first.map(String.init) ?? baseName
         guard swiftUIValues[baseName] != nil, !isShapeStyle(baseName), structNamed(root) == nil, enumNamed(root) == nil,
-              globalFunctions[root] == nil, lookup(root) == nil else {
+              visibleGlobalFunctions(root) == nil, lookup(root) == nil else {
             return nil
         }
         return .valueMember(base: baseName, name: name)
@@ -138,7 +138,7 @@ extension Resolver {
         guard let base = member.base else { return true }
         let name = text(of: base)
         return (name == "CGFloat" || name == "Double") && lookup(name) == nil && structNamed(name) == nil
-            && enumNamed(name) == nil && globalFunctions[name] == nil
+            && enumNamed(name) == nil && visibleGlobalFunctions(name) == nil
     }
 
     func valueChoice(_ syntax: ExprSyntax) throws -> ViewCallValue? {

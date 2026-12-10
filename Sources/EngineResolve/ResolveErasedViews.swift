@@ -193,7 +193,7 @@ extension Resolver {
         guard !erasedViewParameters.isEmpty, let call = syntax.as(FunctionCallExprSyntax.self),
               let specialization = call.calledExpression.as(GenericSpecializationExprSyntax.self),
               let name = specialization.expression.as(DeclReferenceExprSyntax.self)?.baseName.text,
-              mixedViewDeclarations[name] != nil || structs[name].map(isErasedViewStruct) == true else { return }
+              mixedViewDeclarations[name] != nil || structNamed(name).map(isErasedViewStruct) == true else { return }
         throw failure(.unsupportedType, at: position(of: specialization), item: "\(text(of: specialization)) written with type arguments", alternative: "write \(name)(...) and let the content it is given decide its type")
     }
 

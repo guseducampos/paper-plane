@@ -71,7 +71,7 @@ extension Resolver {
         guard let requirements = node.genericWhereClause?.requirements, requirements.count == 1,
               case .sameTypeRequirement(let same) = requirements.first?.requirement,
               text(of: same.leftType) == "Self", let named = same.rightType.as(TypeSyntax.self).flatMap({ $0.as(IdentifierTypeSyntax.self) }),
-              let structure = structs[named.name.text], customStyleStructs[ObjectIdentifier(structure)] == kind else {
+              let structure = structNamed(named.name.text), customStyleStructs[ObjectIdentifier(structure)] == kind else {
             report(.unsupportedSyntax, at: at, item: "extension of \(kind.rawValue) other than where Self == a \(kind.rawValue) struct the program declares", alternative: styleAlternative)
             return .void
         }

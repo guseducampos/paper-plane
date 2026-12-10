@@ -196,9 +196,9 @@ private struct ResolverState: Equatable {
 
 @Test func undoingAProbeThatMadeSpecializationsLeavesNoneOfItsDeclarations() throws {
     let parsed = parse(source: probedCardList)
-    let resolver = Resolver(map: parsed.map, source: parsed.source, system: .current)
-    resolver.findSwiftUIImport(in: parsed.tree)
-    resolver.collectDeclarations(parsed.tree)
+    let resolver = Resolver(parsed: parsed, system: .current)
+    resolver.findSwiftUIImports(in: parsed.files)
+    resolver.collectDeclarations(parsed.files)
     let bindings = parsed.tree.statements.compactMap { $0.item.as(VariableDeclSyntax.self)?.bindings.first?.initializer?.value }
     #expect(bindings.count == 3)
     let before = ResolverState(resolver)

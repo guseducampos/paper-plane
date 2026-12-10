@@ -148,27 +148,28 @@ extension Resolver {
         case nil:
             break
         }
-        if globalFunctions[name] == nil, let call = try foundationDateCall(name, callArguments, expected: expected, at: at) {
+        let hasGlobalFunction = visibleGlobalFunctions(name) != nil
+        if !hasGlobalFunction, let call = try foundationDateCall(name, callArguments, expected: expected, at: at) {
             return call
         }
         try rejectGeometryProxyConstruction(name, at: at)
-        if globalFunctions[name] == nil, let call = try geometryCall(name, callArguments, at: at) {
+        if !hasGlobalFunction, let call = try geometryCall(name, callArguments, at: at) {
             return call
         }
-        if globalFunctions[name] == nil, let call = try pathCall(name, callArguments, at: at) {
+        if !hasGlobalFunction, let call = try pathCall(name, callArguments, at: at) {
             return call
         }
-        if globalFunctions[name] == nil, let call = try foundationJSONCall(name, callArguments, at: at) {
+        if !hasGlobalFunction, let call = try foundationJSONCall(name, callArguments, at: at) {
             return call
         }
-        if globalFunctions[name] == nil, let call = try foundationNetworkCall(name, callArguments, at: at) {
+        if !hasGlobalFunction, let call = try foundationNetworkCall(name, callArguments, at: at) {
             if name == "URL" { recordLiteralURL(callArguments) }
             return call
         }
         if let template = genericGlobalFunctions[name] {
             return try genericGlobalCall(template, callArguments, expected: expected, at: at)
         }
-        if let overloads = globalFunctions[name] {
+        if let overloads = visibleGlobalFunctions(name) {
             let function = try selectOverload(overloads, callArguments, name: name, at: at)
             if function.inoutParameter != nil {
                 return try inoutFunctionCall(function, base: nil, callArguments, at: at)
@@ -395,8 +396,12 @@ extension Resolver {
         let isMemberwise = !table.hasExplicitInitializer && function === table.memberwiseInitializer
         let usesPrivateMemberwise = isMemberwise && !callArguments.items.isEmpty
             && structure.fields.contains { $0.isPrivate && (!$0.hasDefault || labels.contains($0.name)) }
+        let usesFileprivateMemberwise = isMemberwise && !callArguments.items.isEmpty
+            && structure.fields.contains { $0.accessRank == .fileprivate && (!$0.hasDefault || labels.contains($0.name)) }
         try requireAccess(
             isPrivate: function.isPrivate || usesPrivateMemberwise,
+            isFileprivate: (function.isBelowInternalAccess && !function.isPrivate) || usesFileprivateMemberwise,
+            declaredIn: isMemberwise ? typeFile[ObjectIdentifier(structure)] : functionFile[ObjectIdentifier(function)],
             in: .structure(structure),
             "\(structure.name).init",
             at: at
@@ -622,7 +627,7 @@ extension Resolver {
         isReadingViewHelper = false
         defer { isReadingViewHelper = outerReading }
         let function = try selectOverload(visibleOverloads(overloads, in: base.type), callArguments, name: name, at: at)
-        try requireAccess(isPrivate: function.isPrivate, in: base.type, name, at: at)
+        try requireFunctionAccess(function, in: base.type, name, at: at)
         if function.isMutating, let program = programProtocol(of: base.type), !isExistentialWrap(base) {
             throw failure(
                 .unsupportedSyntax,

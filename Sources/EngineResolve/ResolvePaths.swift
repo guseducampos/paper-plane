@@ -204,7 +204,7 @@ extension Resolver {
             if isCall { return table.methods[name]?.allSatisfy { isPath($0.result) } == true }
             return table.computed[name].map { isPath($0.result) } == true
         case nil:
-            guard isCall, let overloads = globalFunctions[name], !overloads.isEmpty else { return false }
+            guard isCall, let overloads = visibleGlobalFunctions(name), !overloads.isEmpty else { return false }
             return overloads.allSatisfy { isPath($0.result) }
         default:
             return false

@@ -351,7 +351,7 @@ extension Resolver {
                 }
                 guard let callee = call.calledExpression.as(DeclReferenceExprSyntax.self) else { return false }
                 let name = callee.baseName.text
-                if lookup(name) != nil || globalFunctions[name] != nil { return isViewHelperReference(current) }
+                if lookup(name) != nil || visibleGlobalFunctions(name) != nil { return isViewHelperReference(current) }
                 if let structure = structNamed(name) { return viewStructs[ObjectIdentifier(structure)] != nil }
                 return importedAPIs("\(name).init").contains { !$0.isValueOnly }
             }

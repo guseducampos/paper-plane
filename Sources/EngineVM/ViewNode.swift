@@ -386,18 +386,23 @@ public struct ProgramUpdates {
 
 public struct ProgramFailure: Sendable, Equatable {
     public let reason: TrapReason
+    public let file: String?
     public let line: Int
     public let column: Int
     public let message: String
 
-    public init(reason: TrapReason, line: Int, column: Int, message: String) {
+    public init(reason: TrapReason, file: String? = nil, line: Int, column: Int, message: String) {
         self.reason = reason
+        self.file = file
         self.line = line
         self.column = column
         self.message = message
     }
 
     public var diagnosticText: String {
-        line > 0 ? "line \(line), column \(column): \(message)" : message
+        if let file, line > 0 {
+            return "\(file), line \(line), column \(column): \(message)"
+        }
+        return line > 0 ? "line \(line), column \(column): \(message)" : message
     }
 }

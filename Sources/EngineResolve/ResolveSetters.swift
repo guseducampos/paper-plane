@@ -16,7 +16,7 @@ extension Resolver {
         guard !hasOptionalLinks, isSetterBase(base) else {
             throw failure(.unsupportedSyntax, at: at, item: "assignment through the setter of \(getter.name) here", alternative: setterAlternative)
         }
-        try requireAccess(isPrivate: setter.isPrivate, in: base.type, getter.name, at: at)
+        try requireFunctionAccess(setter, in: base.type, getter.name, at: at)
         try requireMutable(base, at: at, item: getter.name)
         if operatorName == "=" {
             let source = try resolveFolded(value, expected: getter.result)

@@ -52,9 +52,9 @@ extension Resolver {
                     observers.didSetReadsOldValue = true
                 }
             }
-            deferredBodies.append(DeferredBody { [unowned self] in
+            enqueueDeferredBody { [unowned self] in
                 resolveBody(of: function, statementsOf: body.statements, scope: functionScope)
-            })
+            }
         }
         field.observers = observers
         setterNames.insert(field.name)
@@ -162,7 +162,7 @@ extension Resolver {
         guard case .structure(let value) = solver.shallow(owner),
               let index = value.fields.firstIndex(where: { $0.name == name && $0.observers != nil }) else { return nil }
         let field = value.fields[index]
-        try requireAccess(isPrivate: field.isPrivate, in: owner, name, at: at)
+        try requireFieldAccess(field, in: owner, at: at)
         let object = value.isObjectStorage ? classOwners[ObjectIdentifier(value)] : nil
         let container = {
             object.map { self.objectContents(Expr(base.kind, type: .structure($0), position: at)) } ?? Expr(.bindingValue(base), type: owner, position: at)

@@ -210,10 +210,7 @@ extension Resolver {
     private func extendedNominal(_ declaration: DeclSyntax) -> TypeRef? {
         guard let node = declaration.as(ExtensionDeclSyntax.self), let extended = node.extendedType.as(IdentifierTypeSyntax.self),
               extended.genericArgumentClause == nil else { return nil }
-        let name = extended.name.text
-        if let structure = structs[name] { return .structure(structure) }
-        if let enumeration = enums[name] { return .enumeration(enumeration) }
-        return nil
+        return nominalType(named: extended.name.text)
     }
 }
 

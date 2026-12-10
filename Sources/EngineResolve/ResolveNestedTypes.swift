@@ -63,6 +63,9 @@ extension Resolver {
         for owner in outerTypeChain(from: currentTypeContext()) {
             if let found = nestedType(name, in: owner) { return found }
         }
+        if files.count > 1, let filePrivate = privateTypesByFile[currentFileIndex]?[name] {
+            return filePrivate
+        }
         if let structure = structs[name] { return .structure(structure) }
         if let enumeration = enums[name] { return .enumeration(enumeration) }
         return nil
@@ -84,7 +87,7 @@ extension Resolver {
 
     func memberScopeParent(of owner: TypeRef?) -> Scope {
         let outers = outerTypeChain(from: owner).dropFirst()
-        var parent = mainScope
+        var parent = currentFileScope
         for outer in outers.reversed() {
             let scope = Scope(parent: parent)
             scope.staticOwner = outer
@@ -117,7 +120,7 @@ extension Resolver {
 
     func qualifiedNestedType(_ name: String, in owner: TypeRef, at: Int32) throws -> TypeRef? {
         guard let found = nestedType(name, in: owner) else { return nil }
-        if let identity = nominalIdentity(found), privateNestedTypes.contains(identity), !isInsideType(owner) {
+        if let identity = nominalIdentity(found), privateNestedTypes.contains(identity), !isInsideType(owner, declaredIn: typeFile[identity]) {
             throw failure(.unsupportedMember, at: at, item: "private type \(typeName(of: found))")
         }
         return found

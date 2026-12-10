@@ -4,16 +4,48 @@ import SwiftDiagnostics
 import SwiftParserDiagnostics
 @_spi(RawSyntax) import SwiftSyntax
 
+public struct ParsedFile {
+    public let name: String?
+    public let source: String
+    public let tree: SourceFileSyntax
+    public let baseOffset: Int32
+    public let isLibrary: Bool
+
+    public init(name: String?, source: String, tree: SourceFileSyntax, baseOffset: Int32, isLibrary: Bool) {
+        self.name = name
+        self.source = source
+        self.tree = tree
+        self.baseOffset = baseOffset
+        self.isLibrary = isLibrary
+    }
+}
+
 public struct ParsedSource {
     public let source: String
     public let tree: SourceFileSyntax
+    public let files: [ParsedFile]
     public let map: SourceMap
     public let diagnostics: [EngineDiagnostics.Diagnostic]
+
+    public init(
+        source: String,
+        tree: SourceFileSyntax,
+        files: [ParsedFile]? = nil,
+        map: SourceMap,
+        diagnostics: [EngineDiagnostics.Diagnostic]
+    ) {
+        self.source = source
+        self.tree = tree
+        self.files = files ?? [ParsedFile(name: nil, source: source, tree: tree, baseOffset: 0, isLibrary: false)]
+        self.map = map
+        self.diagnostics = diagnostics
+    }
 }
 
 private let maximumNestingLevel = 96
 private let maximumSyntaxDepth = 1024
 private let maximumSourceBytes = 1 << 20
+private let maximumSourceFiles = 64
 private let maximumSquareBracketDepth = 12
 private let squareBracketParsingBudget = 1 << 16
 
@@ -213,12 +245,12 @@ private func offsetExceedingSquareBracketBudget(in source: UnsafeBufferPointer<U
     return offsetExceedingSquareBracketBudgetByLexer(source)
 }
 
-private func rejection(of source: String, map: SourceMap) -> EngineDiagnostics.Diagnostic? {
+private func rejection(of source: String, map: SourceMap, baseOffset: Int32 = 0) -> EngineDiagnostics.Diagnostic? {
     var utf8Source = source
     if let offset = utf8Source.withUTF8(offsetExceedingSquareBracketBudget) {
         return EngineDiagnostics.Diagnostic(
             code: .unsupportedSyntax,
-            position: map.position(atUTF8Offset: offset),
+            position: map.position(atUTF8Offset: baseOffset + offset),
             item: "square brackets are nested too deeply"
         )
     }
@@ -256,28 +288,91 @@ public func parse(source original: String) -> ParsedSource {
     var source = original
     source.makeContiguousUTF8()
     let map = SourceMap(source: source)
-    if let rejected = rejection(of: source, map: map) {
-        return ParsedSource(source: "", tree: Parser.parse(source: ""), map: map, diagnostics: [rejected])
+    let parsed = parseUnit(name: nil, source: source, baseOffset: 0, isLibrary: false, map: map)
+    return ParsedSource(
+        source: parsed.file.source,
+        tree: parsed.file.tree,
+        files: [parsed.file],
+        map: map,
+        diagnostics: parsed.diagnostics
+    )
+}
+
+public func parse(files input: [SourceFile]) -> ParsedSource {
+    guard !input.isEmpty else {
+        let rejected = EngineDiagnostics.Diagnostic(code: .syntaxError, position: .unknown, item: "no source files")
+        return ParsedSource(source: "", tree: Parser.parse(source: ""), files: [], map: SourceMap(source: ""), diagnostics: [rejected])
+    }
+    guard input.count <= maximumSourceFiles else {
+        let rejected = EngineDiagnostics.Diagnostic(code: .unsupportedSyntax, position: .unknown, item: "too many source files")
+        return ParsedSource(source: "", tree: Parser.parse(source: ""), files: [], map: SourceMap(source: ""), diagnostics: [rejected])
+    }
+    var totalBytes = 0
+    for file in input {
+        totalBytes += file.content.utf8.count
+        if totalBytes > maximumSourceBytes {
+            let rejected = EngineDiagnostics.Diagnostic(code: .unsupportedSyntax, position: .unknown, item: "source is too large")
+            return ParsedSource(source: "", tree: Parser.parse(source: ""), files: [], map: SourceMap(source: ""), diagnostics: [rejected])
+        }
+    }
+    var contiguous: [SourceFile] = []
+    contiguous.reserveCapacity(input.count)
+    for file in input {
+        var content = file.content
+        content.makeContiguousUTF8()
+        contiguous.append(SourceFile(name: file.name, content: content, isLibrary: file.isLibrary))
+    }
+    let map = SourceMap(files: contiguous)
+    var parsedFiles: [ParsedFile] = []
+    parsedFiles.reserveCapacity(contiguous.count)
+    var diagnostics: [EngineDiagnostics.Diagnostic] = []
+    for (index, file) in contiguous.enumerated() {
+        let baseOffset = map.baseOffset(ofFile: index)
+        let parsed = parseUnit(name: file.name, source: file.content, baseOffset: baseOffset, isLibrary: file.isLibrary, map: map)
+        parsedFiles.append(parsed.file)
+        diagnostics.append(contentsOf: parsed.diagnostics)
+    }
+    let entry = parsedFiles.last(where: { !$0.isLibrary }) ?? parsedFiles[0]
+    return ParsedSource(
+        source: entry.source,
+        tree: entry.tree,
+        files: parsedFiles,
+        map: map,
+        diagnostics: diagnostics
+    )
+}
+
+private func parseUnit(
+    name: String?,
+    source: String,
+    baseOffset: Int32,
+    isLibrary: Bool,
+    map: SourceMap
+) -> (file: ParsedFile, diagnostics: [EngineDiagnostics.Diagnostic]) {
+    if let rejected = rejection(of: source, map: map, baseOffset: baseOffset) {
+        let empty = ParsedFile(name: name, source: "", tree: Parser.parse(source: ""), baseOffset: baseOffset, isLibrary: isLibrary)
+        return (empty, [rejected])
     }
     var utf8Source = source
     let tree = utf8Source.withUTF8 { Parser.parse(source: $0, maximumNestingLevel: maximumNestingLevel) }
+    let file = ParsedFile(name: name, source: source, tree: tree, baseOffset: baseOffset, isLibrary: isLibrary)
     if let tooDeep = offsetBeyondDepthLimit(in: Syntax(tree).raw) {
         let diagnostic = EngineDiagnostics.Diagnostic(
             code: .unsupportedSyntax,
-            position: map.position(atUTF8Offset: Int32(tooDeep)),
+            position: map.position(atUTF8Offset: baseOffset + Int32(tooDeep)),
             item: "source is nested too deeply"
         )
-        return ParsedSource(source: source, tree: tree, map: map, diagnostics: [diagnostic])
+        return (file, [diagnostic])
     }
     guard tree.hasError else {
-        return ParsedSource(source: source, tree: tree, map: map, diagnostics: [])
+        return (file, [])
     }
     let diagnostics = ParseDiagnosticsGenerator.diagnostics(for: tree).map { diagnostic in
         EngineDiagnostics.Diagnostic(
             code: .syntaxError,
-            position: map.position(atUTF8Offset: Int32(diagnostic.node.positionAfterSkippingLeadingTrivia.utf8Offset)),
+            position: map.position(atUTF8Offset: baseOffset + Int32(diagnostic.node.positionAfterSkippingLeadingTrivia.utf8Offset)),
             item: diagnostic.message
         )
     }
-    return ParsedSource(source: source, tree: tree, map: map, diagnostics: diagnostics)
+    return (file, diagnostics)
 }

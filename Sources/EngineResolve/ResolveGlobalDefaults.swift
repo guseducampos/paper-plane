@@ -60,7 +60,7 @@ extension Resolver {
             return .array(element)
         }
         if let call = syntax.as(FunctionCallExprSyntax.self), let callee = call.calledExpression.as(DeclReferenceExprSyntax.self),
-           callee.argumentNames == nil, let structure = structs[callee.baseName.text] {
+           callee.argumentNames == nil, let structure = structNamed(callee.baseName.text) {
             return .structure(structure)
         }
         return nil

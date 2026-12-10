@@ -284,7 +284,7 @@ extension Resolver {
 
     func strideArguments(_ syntax: ExprSyntax) throws -> StrideArguments? {
         guard let call = syntax.as(FunctionCallExprSyntax.self), let callee = call.calledExpression.as(DeclReferenceExprSyntax.self),
-              callee.baseName.text == "stride", lookup("stride") == nil, globalFunctions["stride"] == nil else { return nil }
+              callee.baseName.text == "stride", lookup("stride") == nil, visibleGlobalFunctions("stride") == nil else { return nil }
         let at = position(of: callee)
         let labels = call.arguments.map { $0.label?.text }
         guard call.trailingClosure == nil, labels == ["from", "to", "by"] || labels == ["from", "through", "by"] else {

@@ -370,7 +370,7 @@ extension Resolver {
         case nil:
             break
         }
-        if let overloads = globalFunctions[name] {
+        if let overloads = visibleGlobalFunctions(name) {
             guard overloads.count == 1 else {
                 throw failure(.ambiguous, at: at, item: "ambiguous use of \(name)")
             }
@@ -462,7 +462,10 @@ extension Resolver {
         _ = solver.unify(base.type, solver.isIntegerLiteralVariable(base.type) ? .int : .double)
     }
 
-    func isInsideType(_ owner: TypeRef) -> Bool {
+    func isInsideType(_ owner: TypeRef, declaredIn file: Int? = nil) -> Bool {
+        if files.count > 1, let file, file != currentFileIndex {
+            return false
+        }
         let resolvedOwner = solver.shallow(owner)
         func encloses(_ type: TypeRef) -> Bool {
             outerTypeChain(from: solver.shallow(type)).contains(resolvedOwner)
@@ -478,14 +481,48 @@ extension Resolver {
         return false
     }
 
-    func requireAccess(isPrivate: Bool, in owner: TypeRef, _ name: String, at: Int32) throws {
-        if isPrivate, !isInsideType(owner) {
+    func requireAccess(isPrivate: Bool, isFileprivate: Bool = false, declaredIn file: Int? = nil, in owner: TypeRef, _ name: String, at: Int32) throws {
+        if isPrivate, !isInsideType(owner, declaredIn: file) {
             throw failure(.unsupportedMember, at: at, item: "private member \(name)")
+        }
+        if isFileprivate, files.count > 1, let file, file != currentFileIndex {
+            throw failure(.unsupportedMember, at: at, item: "fileprivate member \(name)")
         }
     }
 
+    func requireFieldAccess(_ field: StructField, in owner: TypeRef, at: Int32) throws {
+        try requireAccess(
+            isPrivate: field.isPrivate,
+            isFileprivate: field.accessRank == .fileprivate,
+            declaredIn: fieldFile[ObjectIdentifier(field)],
+            in: owner,
+            field.name,
+            at: at
+        )
+    }
+
+    func requireFunctionAccess(_ function: FunctionDecl, in owner: TypeRef, _ name: String, at: Int32) throws {
+        try requireAccess(
+            isPrivate: function.isPrivate,
+            isFileprivate: function.isBelowInternalAccess && !function.isPrivate,
+            declaredIn: functionFile[ObjectIdentifier(function)],
+            in: owner,
+            name,
+            at: at
+        )
+    }
+
     func visibleOverloads(_ overloads: [FunctionDecl], in owner: TypeRef) -> [FunctionDecl] {
-        let visible = overloads.filter { !$0.isPrivate || isInsideType(owner) }
+        let visible = overloads.filter { function in
+            let file = functionFile[ObjectIdentifier(function)]
+            if function.isPrivate {
+                return isInsideType(owner, declaredIn: file)
+            }
+            if function.isBelowInternalAccess, files.count > 1, let file, file != currentFileIndex {
+                return false
+            }
+            return true
+        }
         return visible.isEmpty ? overloads : visible
     }
 
@@ -539,7 +576,7 @@ extension Resolver {
             }
             if let index = structure.fields.firstIndex(where: { $0.name == name }) {
                 let field = structure.fields[index]
-                try requireAccess(isPrivate: field.isPrivate, in: .structure(classOwners[ObjectIdentifier(structure)] ?? structure), name, at: at)
+                try requireFieldAccess(field, in: .structure(classOwners[ObjectIdentifier(structure)] ?? structure), at: at)
                 let read = Expr(.field(objectContents(base), index), type: field.type, position: at)
                 if case .stateBox(let value) = field.type, field.isStateBox {
                     return Expr(field.isBinding ? .bindingValue(read) : .stateValue(read), type: value, position: at)
@@ -547,7 +584,7 @@ extension Resolver {
                 return read
             }
             if let getter = members[ObjectIdentifier(structure)]?.computed[name] {
-                try requireAccess(isPrivate: getter.isPrivate, in: .structure(structure), name, at: at)
+                try requireFunctionAccess(getter, in: .structure(structure), name, at: at)
                 if getter.result == .view, !isReadingViewHelper || name == "body" {
                     throw failure(.unsupportedMember, at: at, item: "reading \(name) as a value", alternative: "use the view directly in a view builder")
                 }
@@ -569,7 +606,7 @@ extension Resolver {
             throw failure(.unknownName, at: at, item: "\(structure.name).\(name)")
         case .enumeration(let enumeration):
             if let getter = members[ObjectIdentifier(enumeration)]?.computed[name] {
-                try requireAccess(isPrivate: getter.isPrivate, in: .enumeration(enumeration), name, at: at)
+                try requireFunctionAccess(getter, in: .enumeration(enumeration), name, at: at)
                 return Expr(.call(getter, [base]), type: getter.result, position: at)
             }
             if members[ObjectIdentifier(enumeration)]?.methods[name] != nil {

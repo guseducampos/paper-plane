@@ -8,6 +8,7 @@ import EngineVM
 
 @_exported import struct EngineDiagnostics.Diagnostic
 @_exported import enum EngineDiagnostics.DiagnosticCode
+@_exported import struct EngineDiagnostics.SourceFile
 @_exported import struct EngineDiagnostics.SourceMap
 @_exported import struct EngineResolve.SystemVersion
 @_exported import enum EngineResolve.TargetPlatform
@@ -21,23 +22,25 @@ import EngineVM
 
 public struct RuntimeTrap: Sendable, Equatable {
     public let reason: String
+    public let file: String?
     public let line: Int
     public let column: Int
     public let cause: TrapReason?
 
-    init(reason: String, line: Int, column: Int = 0, cause: TrapReason? = nil) {
+    init(reason: String, file: String? = nil, line: Int, column: Int = 0, cause: TrapReason? = nil) {
         self.reason = reason
+        self.file = file
         self.line = line
         self.column = column
         self.cause = cause
     }
 
     init(_ cause: TrapReason, at position: SourcePosition, detail: String? = nil) {
-        self.init(reason: detail ?? cause.message, line: position.line, column: position.column, cause: cause)
+        self.init(reason: detail ?? cause.message, file: position.file, line: position.line, column: position.column, cause: cause)
     }
 
     public var failure: ProgramFailure? {
-        cause.map { ProgramFailure(reason: $0, line: line, column: column, message: reason) }
+        cause.map { ProgramFailure(reason: $0, file: file, line: line, column: column, message: reason) }
     }
 }
 
@@ -65,7 +68,7 @@ public struct CompiledProgram: Sendable {
         literalURLs.compactMap { literal in
             guard let reason = policy.refusal(for: literal.text) else { return nil }
             let position = map.position(atUTF8Offset: literal.offset)
-            return NetworkWarning(url: literal.text, host: policy.host(of: literal.text), line: position.line, column: position.column, reason: reason)
+            return NetworkWarning(url: literal.text, host: policy.host(of: literal.text), file: position.file, line: position.line, column: position.column, reason: reason)
         }
     }
 
@@ -95,15 +98,20 @@ public struct CompileTimings: Sendable {
     public let emit: Duration
 }
 
+private enum CompilationInput: Sendable {
+    case single(String)
+    case multiple([SourceFile])
+}
+
 private final class CompilationJob: @unchecked Sendable {
-    let source: String
+    let input: CompilationInput
     let system: SystemVersion
     let platform: TargetPlatform
     let finished = DispatchSemaphore(value: 0)
     var result: (CompileResult, CompileTimings)?
 
-    init(source: String, system: SystemVersion, platform: TargetPlatform) {
-        self.source = source
+    init(input: CompilationInput, system: SystemVersion, platform: TargetPlatform) {
+        self.input = input
         self.system = system
         self.platform = platform
     }
@@ -120,14 +128,14 @@ private final class CompilationPool: @unchecked Sendable {
     private var workerCount = 0
     private var busyWorkers = 0
 
-    func compile(source: String, system: SystemVersion, platform: TargetPlatform) -> (CompileResult, CompileTimings) {
+    func compile(input: CompilationInput, system: SystemVersion, platform: TargetPlatform) -> (CompileResult, CompileTimings) {
         let current = ObjectIdentifier(Thread.current)
-        let job = CompilationJob(source: source, system: system, platform: platform)
+        let job = CompilationJob(input: input, system: system, platform: platform)
         var shouldSpawn = false
         lock.lock()
         if workerThreads.contains(current) {
             lock.unlock()
-            return compileOnCurrentThread(source: source, system: system, platform: platform)
+            return compileOnCurrentThread(input: input, system: system, platform: platform)
         }
         queue.append(job)
         if busyWorkers + queue.count > workerCount, workerCount < maximumWorkers {
@@ -164,7 +172,7 @@ private final class CompilationPool: @unchecked Sendable {
             busyWorkers += 1
             lock.unlock()
             autoreleasepool {
-                job.result = compileOnCurrentThread(source: job.source, system: job.system, platform: job.platform)
+                job.result = compileOnCurrentThread(input: job.input, system: job.system, platform: job.platform)
             }
             lock.lock()
             busyWorkers -= 1
@@ -178,9 +186,18 @@ public func compileProgram(source: String, system: SystemVersion? = nil, platfor
     compileProgramTimed(source: source, system: system, platform: platform).result
 }
 
+public func compileProgram(files: [SourceFile], system: SystemVersion? = nil, platform: TargetPlatform = .current) -> CompileResult {
+    compileProgramTimed(files: files, system: system, platform: platform).result
+}
+
 public func compileProgramTimed(source: String, system: SystemVersion? = nil, platform: TargetPlatform = .current) -> (result: CompileResult, timings: CompileTimings) {
     let target = targetVersion(system, platform: platform)
-    return CompilationPool.shared.compile(source: source, system: target, platform: platform)
+    return CompilationPool.shared.compile(input: .single(source), system: target, platform: platform)
+}
+
+public func compileProgramTimed(files: [SourceFile], system: SystemVersion? = nil, platform: TargetPlatform = .current) -> (result: CompileResult, timings: CompileTimings) {
+    let target = targetVersion(system, platform: platform)
+    return CompilationPool.shared.compile(input: .multiple(files), system: target, platform: platform)
 }
 
 private func targetVersion(_ requested: SystemVersion?, platform: TargetPlatform) -> SystemVersion {
@@ -188,9 +205,15 @@ private func targetVersion(_ requested: SystemVersion?, platform: TargetPlatform
     return min(requested ?? .current, .current)
 }
 
-private func compileOnCurrentThread(source: String, system: SystemVersion, platform: TargetPlatform) -> (CompileResult, CompileTimings) {
+private func compileOnCurrentThread(input: CompilationInput, system: SystemVersion, platform: TargetPlatform) -> (CompileResult, CompileTimings) {
     let start = ContinuousClock.now
-    let parsed = parse(source: source)
+    let parsed: ParsedSource
+    switch input {
+    case .single(let source):
+        parsed = parse(source: source)
+    case .multiple(let files):
+        parsed = parse(files: files)
+    }
     let parsedAt = ContinuousClock.now
     guard parsed.diagnostics.isEmpty else {
         return (.rejected(parsed.diagnostics), CompileTimings(parse: parsedAt - start, resolve: .zero, emit: .zero))
@@ -214,6 +237,21 @@ public func runProgram(
     capabilities: CapabilityAccess = .none
 ) -> RunResult {
     switch compileProgram(source: source) {
+    case .rejected(let diagnostics):
+        return RunResult(output: "", outcome: .rejected(diagnostics))
+    case .compiled(let compiled):
+        return execute(compiled, limits: limits, stepQuantum: stepQuantum, network: network, capabilities: capabilities)
+    }
+}
+
+public func runProgram(
+    files: [SourceFile],
+    limits: ResourceLimits = ResourceLimits(),
+    stepQuantum: Int = .max,
+    network: NetworkAccess = .none,
+    capabilities: CapabilityAccess = .none
+) -> RunResult {
+    switch compileProgram(files: files) {
     case .rejected(let diagnostics):
         return RunResult(output: "", outcome: .rejected(diagnostics))
     case .compiled(let compiled):

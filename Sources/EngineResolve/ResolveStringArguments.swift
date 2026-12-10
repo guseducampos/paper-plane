@@ -138,7 +138,7 @@ extension Resolver {
            let call = list.parent?.as(FunctionCallExprSyntax.self), let callee = call.calledExpression.as(DeclReferenceExprSyntax.self) {
             let name = callee.baseName.text
             if name == "String", lookup(name) == nil, nominalType(named: name) == nil { return true }
-            guard lookup(name) == nil, let overloads = globalFunctions[name], !overloads.isEmpty,
+            guard lookup(name) == nil, let overloads = visibleGlobalFunctions(name), !overloads.isEmpty,
                   let index = list.firstIndex(where: { $0.id == argument.id }).map({ list.distance(from: list.startIndex, to: $0) }) else {
                 return false
             }

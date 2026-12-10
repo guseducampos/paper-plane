@@ -82,16 +82,16 @@ extension Resolver {
             let view = try mixedViewInitializer(name, try arguments(of: call), at: at) { try childView($0, call, at: at) }
             return (view, childViewTypePrefix + name)
         }
-        if lookup(name) == nil, globalFunctions[name] == nil, let structure = structNamed(name), isShapeStruct(structure) {
+        if lookup(name) == nil, visibleGlobalFunctions(name) == nil, let structure = structNamed(name), isShapeStruct(structure) {
             let value = try structInitializerCall(structure, call, at: at)
             return (try customShapeView(value, of: structure, at: at), transformedShapeTypeName)
         }
-        if lookup(name) == nil, globalFunctions[name] == nil, let structure = structNamed(name),
+        if lookup(name) == nil, visibleGlobalFunctions(name) == nil, let structure = structNamed(name),
            viewStructs[ObjectIdentifier(structure)] != nil {
             try rejectGlobalShadowedByViewMember(name, at: at)
             return (try childView(structure, call, at: at), childViewTypePrefix + name)
         }
-        if isShadowedByProgram(name) || globalFunctions[name] != nil {
+        if isShadowedByProgram(name) || visibleGlobalFunctions(name) != nil {
             throw failure(.unsupportedSyntax, at: at, item: "\(name) used as a view", alternative: "use a SwiftUI view")
         }
         if name == "ForEach" {
@@ -462,7 +462,7 @@ extension Resolver {
             return false
         }
         let name = reference.baseName.text
-        if lookup(name) == nil, globalFunctions[name] == nil, let structure = structNamed(name), isShapeStruct(structure) {
+        if lookup(name) == nil, visibleGlobalFunctions(name) == nil, let structure = structNamed(name), isShapeStruct(structure) {
             return true
         }
         return swiftUIShapeTypes[name] != nil && isUnshadowedTypeName(name)
@@ -838,7 +838,7 @@ extension Resolver {
             throw failure(.unsupportedSyntax, at: at, item: "expression \(text(of: syntax)) in a Chart")
         }
         let name = callee.baseName.text
-        if lookup(name) != nil || globalFunctions[name] != nil || structNamed(name) != nil || enumNamed(name) != nil {
+        if lookup(name) != nil || visibleGlobalFunctions(name) != nil || structNamed(name) != nil || enumNamed(name) != nil {
             throw failure(.unsupportedSyntax, at: at, item: "\(name) used as chart content", alternative: "use a mark such as BarMark")
         }
         if name == "ForEach" {

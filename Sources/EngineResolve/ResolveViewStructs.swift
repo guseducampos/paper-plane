@@ -1,6 +1,7 @@
 import Foundation
 import EngineDiagnostics
 import EngineIR
+import EngineParse
 import SwiftSyntax
 
 let unscrollableRowIdentity = 0
@@ -27,16 +28,23 @@ func propertyWrapperName(_ attribute: String) -> String {
 }
 
 extension Resolver {
-    func findSwiftUIImport(in tree: SourceFileSyntax) {
-        let imported = tree.statements.compactMap { item -> String? in
-            guard case .decl(let declaration) = item.item, let node = declaration.as(ImportDeclSyntax.self) else {
-                return nil
-            }
-            return text(of: node.path)
+    func findSwiftUIImports(in parsedFiles: [ParsedFile]) {
+        for (index, file) in parsedFiles.enumerated() {
+            let imported = Set(file.tree.statements.compactMap { item -> String? in
+                guard case .decl(let declaration) = item.item, let node = declaration.as(ImportDeclSyntax.self) else {
+                    return nil
+                }
+                return withFileContext(index) { text(of: node.path) }
+            })
+            fileImports[index] = imported
+            if imported.contains("SwiftUI") { anyFileImportsSwiftUI = true }
+            if imported.contains(chartsModule) { anyFileImportsCharts = true }
+            if imported.contains(capabilityModuleName) { anyFileImportsCapabilities = true }
         }
-        importsSwiftUI = imported.contains("SwiftUI")
-        importsCharts = imported.contains(chartsModule)
-        importsCapabilities = imported.contains(capabilityModuleName)
+        let first = fileImports.first ?? []
+        importsSwiftUI = first.contains("SwiftUI")
+        importsCharts = first.contains(chartsModule)
+        importsCapabilities = first.contains(capabilityModuleName)
     }
 
     func importedAPIs(_ key: String) -> [ViewAPI] {
@@ -222,6 +230,8 @@ extension Resolver {
         field.isBinding = isBinding
         field.isFocusState = isFocusState
         field.isPrivate = node.modifiers.contains { $0.name.text == "private" }
+        field.accessRank = accessRank(node.modifiers)
+        fieldFile[ObjectIdentifier(field)] = currentFileIndex
         structure.fields.append(field)
         fieldPositions[ObjectIdentifier(field)] = at
         if isBinding { return }
@@ -423,6 +433,11 @@ extension Resolver {
               let table = members[ObjectIdentifier(structure)] else {
             return nil
         }
+        let hasEntryFile = files.contains { !$0.isLibrary }
+        if hasEntryFile, let ownerFile = typeFile[ObjectIdentifier(structure)], files[ownerFile].isLibrary {
+            return nil
+        }
+        let rootFileIndex = typeFile[ObjectIdentifier(structure)] ?? 0
         let isCreatable = table.initializers.contains { initializer in
             !initializer.isPrivate && initializer.parameters.allSatisfy { $0.defaultValue != nil }
         }
@@ -442,12 +457,13 @@ extension Resolver {
         instance.isGlobal = true
         let reference = Expr(.variable(instance), type: instance.type, position: at)
         function.body = [.returnValue(Expr(.call(body, [reference]), type: .view, position: at), position: at)]
-        let functionScope = Scope(parent: mainScope)
-        deferredBodies.append(DeferredBody { [unowned self] in
-            withFunctionContext(setup, scope: functionScope) {
-                let start = solver.variableCount
-                defer { finishStatement(typeVariablesFrom: start) }
-                isBuildingView = true
+        let functionScope = Scope(parent: fileScopes[rootFileIndex])
+        withFileContext(rootFileIndex) {
+            enqueueDeferredBody { [unowned self] in
+                withFunctionContext(setup, scope: functionScope) {
+                    let start = solver.variableCount
+                    defer { finishStatement(typeVariablesFrom: start) }
+                    isBuildingView = true
                 isMakingRootInstance = true
                 defer {
                     isBuildingView = false
@@ -458,7 +474,8 @@ extension Resolver {
                     setup.body = [.declare(instance, root)]
                 }
             }
-        })
+        }
+        }
         return function
     }
 }

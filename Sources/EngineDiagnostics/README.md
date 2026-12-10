@@ -4,10 +4,11 @@ The shared language for reporting problems. Every stage reports through it, and 
 
 ## What it builds
 
-- `Diagnostic`: one problem, with a code, line, column, the unsupported item and an optional alternative.
+- `SourceFile`: a named source unit (`name`, `content`, `isLibrary`) for multi-file compilation.
+- `Diagnostic`: one problem, with a code, optional filename, line, column, the unsupported item and an optional alternative.
 - `DiagnosticCode`: the closed list of reasons a program can be refused.
-- `SourcePosition`: a line and column.
-- `SourceMap`: converts UTF-8 offsets to line and column.
+- `SourcePosition`: an optional filename, line and column.
+- `SourceMap`: converts UTF-8 offsets (across one or many files) to filename, line and column.
 
 ## How it works
 
@@ -26,5 +27,5 @@ Diagnostics are read by agents, so tests assert on `code` and `line`, never on m
 
 ## Files
 
-- `Diagnostic.swift`: `DiagnosticCode`, `SourcePosition`, `Diagnostic`.
+- `Diagnostic.swift`: `DiagnosticCode`, `SourceFile`, `SourcePosition`, `Diagnostic`.
 - `SourceMap.swift`: offset-to-line lookup.

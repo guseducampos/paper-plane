@@ -154,7 +154,7 @@ extension Resolver {
             if isTaskName(name), lookup(name) == nil {
                 return try taskCreation(callArguments, at: at)
             }
-            if concurrencyFunctions.contains(name), lookup(name) == nil, globalFunctions[name] == nil {
+            if concurrencyFunctions.contains(name), lookup(name) == nil, visibleGlobalFunctions(name) == nil {
                 throw failure(.unsupportedSyntax, at: at, item: name, alternative: concurrencyAlternative)
             }
             return nil

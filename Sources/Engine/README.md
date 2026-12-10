@@ -4,11 +4,11 @@ The public API. A host app imports only this target, which connects the stages. 
 
 ## What it builds
 
-- `compileProgram(source:system:platform:)`: source to a `CompiledProgram`, or diagnostics. `platform` is the platform the program will run on, `TargetPlatform.current` by default, and `system` its version, the current one by default; an API the platform lacks, or introduced after that version, is rejected with a diagnostic. On the running platform, a version newer than the running system counts as the running one, so a compiled program never holds an API the bridge cannot reach. For another platform, used to validate a program for iOS on a Mac, the default version is the newest that platform's bindings know, and such a program is only for checking, never for running here.
-- `compileProgramTimed(source:system:platform:)`: the same, with how long parse, resolve and emit took, which `dui bench` reports.
+- `compileProgram(source:system:platform:)` and `compileProgram(files:system:platform:)`: single-file or multi-file (`[SourceFile]`) source to a `CompiledProgram`, or diagnostics with per-file positions. `platform` is the platform the program will run on, `TargetPlatform.current` by default, and `system` its version, the current one by default; an API the platform lacks, or introduced after that version, is rejected with a diagnostic. On the running platform, a version newer than the running system counts as the running one, so a compiled program never holds an API the bridge cannot reach. For another platform, used to validate a program for iOS on a Mac, the default version is the newest that platform's bindings know, and such a program is only for checking, never for running here.
+- `compileProgramTimed(source:system:platform:)` and `compileProgramTimed(files:system:platform:)`: the same, with how long parse, resolve and emit took, which `dui bench` reports.
 - `execute(_:limits:stepQuantum:)`: runs a `CompiledProgram`. When top-level code awaits, a scheduler on a virtual clock runs the tasks it created and wakes sleeping tasks in the order of their deadlines, and the run ends when top-level code ends, as a `swiftc` build's process exits then.
 - `ProgramClock`, `HostClock` and `ManualClock`, in `Clocks.swift`: the clock a session schedules task wake-ups and timer ticks on, with the time since it started, `now`, and the date a timer hands its closure, `date`. `HostClock`, the default, uses the main dispatch queue and the real date; `ManualClock` moves only when a test advances it, and its date is `startDate`, 14 November 2023, plus its `now`.
-- `runProgram(source:limits:stepQuantum:)`: both of the above.
+- `runProgram(source:limits:stepQuantum:)` and `runProgram(files:limits:stepQuantum:)`: both of the above.
 - `measureLeaks(source:)`: runs a program and reports what is still allocated.
 - `evaluateRootView(_:limits:stepQuantum:)`: returns a `ViewResult` with a `ViewOutcome`. It runs a `CompiledProgram`, then builds `ContentView().body` into a `ViewNode`, and reports what is still allocated.
 - `RunResult`, `RunOutcome`, `RuntimeTrap`: what a run returns. A trap carries its message, line, column and `cause`, the `TrapReason`, which is nil only for a closed session; `failure` turns it into a `ProgramFailure`.
@@ -20,7 +20,7 @@ The public API. A host app imports only this target, which connects the stages. 
 
 - Capabilities, in `Capabilities.swift` and `Location.swift`: `CapabilityAccess` holds one access per capability, today `location`, and `.none`, the default, grants nothing. `LocationAccess` pairs a grant with the host's `LocationProvider` and `LocationLimits`, for `ProgramSession(_:capabilities:)`, `execute(_:capabilities:)` and `runProgram(source:capabilities:)`. `ProgramSession.capabilityRefusals` and `capabilityRefused`, and `RunResult.capabilityRefusals`, report each refused call as a `CapabilityRefusal` with the capability and a `CapabilityRefusalReason`. `FixedLocationProvider(fixture:)` answers at once, through `answerAvailableAtOnce()`, from a fixture string in exactly the forms the stub's `LocationFixture.parse` reads, for tests and the conformance harness, `FixedLocationProvider(demoCoordinate:)` also takes a latitude and longitude with an optional accuracy for `dui --location`, stamping each answer when it is given, and `CoarseLocationProvider` wraps a provider and rounds what it answers.
 
-It also re-exports `Diagnostic`, `DiagnosticCode`, `SourceMap`, `ResourceLimits`, `ViewNode`, `ViewArgument` and `ProgramEvent`.
+It also re-exports `Diagnostic`, `DiagnosticCode`, `SourceFile`, `SourceMap`, `ResourceLimits`, `ViewNode`, `ViewArgument` and `ProgramEvent`.
 
 ## How it works
 

@@ -17,9 +17,9 @@ public struct Resolution {
 }
 
 public func resolve(_ parsed: ParsedSource, system: SystemVersion = .current, platform: TargetPlatform = .current) -> Resolution {
-    let resolver = Resolver(map: parsed.map, source: parsed.source, system: system, platform: platform)
-    let program = resolver.run(parsed.tree)
-    let diagnostics = resolver.diagnostics.sorted { ($0.line, $0.column) < ($1.line, $1.column) }
+    let resolver = Resolver(parsed: parsed, system: system, platform: platform)
+    let program = resolver.run(parsed)
+    let diagnostics = resolver.diagnostics.sorted { ($0.file ?? "", $0.line, $0.column) < ($1.file ?? "", $1.line, $1.column) }
     return Resolution(program: diagnostics.isEmpty ? program : nil, diagnostics: diagnostics, literalURLs: resolver.literalURLs)
 }
 
@@ -59,6 +59,7 @@ enum NameLookup {
 }
 
 struct DeferredBody {
+    let fileIndex: Int
     let run: () -> Void
 }
 
@@ -128,6 +129,19 @@ final class OptionalChainContext {
 final class Resolver {
     let map: SourceMap
     let source: String.UTF8View
+    let files: [ParsedFile]
+    let rootFileIndex: [SyntaxIdentifier: Int]
+    let fileScopes: [Scope]
+    var fileImports: [Set<String>]
+    var currentFileIndex = 0
+    var anyFileImportsSwiftUI = false
+    var anyFileImportsCharts = false
+    var anyFileImportsCapabilities = false
+    var privateTypesByFile: [Int: [String: TypeRef]] = [:]
+    var typeFile: [ObjectIdentifier: Int] = [:]
+    var privateTopLevelFunctionsByFile: [Int: [String: [FunctionDecl]]] = [:]
+    var functionFile: [ObjectIdentifier: Int] = [:]
+    var fieldFile: [ObjectIdentifier: Int] = [:]
     let solver = TypeSolver()
     var diagnostics: [Diagnostic] = []
 
@@ -395,30 +409,99 @@ final class Resolver {
     let system: SystemVersion
     let platform: TargetPlatform
 
-    init(map: SourceMap, source: String, system: SystemVersion, platform: TargetPlatform = .current) {
+    init(parsed: ParsedSource, system: SystemVersion, platform: TargetPlatform = .current) {
         self.system = system
         self.platform = platform
-        self.map = map
-        self.source = source.utf8
+        self.map = parsed.map
+        self.source = parsed.source.utf8
+        self.files = parsed.files
+        if parsed.files.count > 1 {
+            var roots: [SyntaxIdentifier: Int] = [:]
+            roots.reserveCapacity(parsed.files.count)
+            for (index, file) in parsed.files.enumerated() {
+                roots[Syntax(file.tree).id] = index
+            }
+            self.rootFileIndex = roots
+            let rootScope = self.mainScope
+            self.fileScopes = parsed.files.map { _ in Scope(parent: rootScope) }
+        } else {
+            self.rootFileIndex = [:]
+            self.fileScopes = [mainScope]
+        }
+        self.fileImports = Array(repeating: [], count: max(parsed.files.count, 1))
         main = FunctionDecl(name: "main", position: 0)
         scope = mainScope
         currentFunction = main
         allFunctions.append(main)
     }
 
-    func run(_ tree: SourceFileSyntax) -> ResolvedProgram? {
-        findSwiftUIImport(in: tree)
-        usesSelection = importsSwiftUI && programUsesSelection
-        collectDeclarations(tree)
+    var currentFile: ParsedFile {
+        files[currentFileIndex]
+    }
+
+    var currentFileScope: Scope {
+        fileScopes[currentFileIndex]
+    }
+
+    func fileIndex(of node: some SyntaxProtocol) -> Int {
+        guard files.count > 1 else { return 0 }
+        return rootFileIndex[node.root.id] ?? currentFileIndex
+    }
+
+    func withFileContext<T>(_ index: Int, _ body: () throws -> T) rethrows -> T {
+        guard files.count > 1 else { return try body() }
+        let savedIndex = currentFileIndex
+        let savedSwiftUI = importsSwiftUI
+        let savedCharts = importsCharts
+        let savedCapabilities = importsCapabilities
+        currentFileIndex = index
+        let imported = fileImports[index]
+        importsSwiftUI = imported.contains("SwiftUI")
+        importsCharts = imported.contains(chartsModule)
+        importsCapabilities = imported.contains(capabilityModuleName)
+        defer {
+            currentFileIndex = savedIndex
+            importsSwiftUI = savedSwiftUI
+            importsCharts = savedCharts
+            importsCapabilities = savedCapabilities
+        }
+        return try body()
+    }
+
+    func enqueueDeferredBody(_ run: @escaping () -> Void) {
+        deferredBodies.append(DeferredBody(fileIndex: currentFileIndex, run: run))
+    }
+
+    func visibleGlobalFunctions(_ name: String) -> [FunctionDecl]? {
+        if files.count <= 1 {
+            return globalFunctions[name]
+        }
+        let local = privateTopLevelFunctionsByFile[currentFileIndex]?[name]
+        let shared = globalFunctions[name]
+        if let local, let shared { return local + shared }
+        return local ?? shared
+    }
+
+    func run(_ parsed: ParsedSource) -> ResolvedProgram? {
+        findSwiftUIImports(in: files)
+        usesSelection = anyFileImportsSwiftUI && programUsesSelection
+        collectDeclarations(files)
         _ = anyError
-        if importsCapabilities {
+        if anyFileImportsCapabilities {
             _ = capabilities
         }
         let rootView = makeRootView()
         rootViewExists = rootView != nil
         let actionInvoker = rootView == nil ? nil : makeActionInvoker()
         isResolvingTopLevelStatements = true
-        let topLevel = statements(tree.statements, isTopLevel: true)
+        var topLevel: [Stmt] = []
+        for (index, file) in files.enumerated() {
+            withFileContext(index) {
+                scope = currentFileScope
+                topLevel.append(contentsOf: statements(file.tree.statements, isTopLevel: true))
+            }
+        }
+        scope = mainScope
         isResolvingTopLevelStatements = false
         resolveFieldDefaultsReadingGlobals()
         main.body = staticFlagDeclarations + topLevel
@@ -427,8 +510,11 @@ final class Resolver {
             speculationBudget = maximumSpeculationsPerUnit
             resolveParameterDefaults()
             guard index < deferredBodies.count else { continue }
-            deferredBodies[index].run()
+            let body = deferredBodies[index]
             index += 1
+            withFileContext(body.fileIndex) {
+                body.run()
+            }
         }
         checkGenericSendableArguments()
         reportSilentAborts()
@@ -480,16 +566,20 @@ final class Resolver {
     }
 
     func position(of node: some SyntaxProtocol) -> Int32 {
-        syntheticPosition ?? Int32(node.positionAfterSkippingLeadingTrivia.utf8Offset)
+        if let syntheticPosition { return syntheticPosition }
+        let local = Int32(node.positionAfterSkippingLeadingTrivia.utf8Offset)
+        guard files.count > 1 else { return local }
+        return files[fileIndex(of: node)].baseOffset + local
     }
 
     func text(of node: some SyntaxProtocol) -> String {
         if syntheticPosition != nil { return node.trimmedDescription }
+        let bytes = files.count > 1 ? files[fileIndex(of: node)].source.utf8 : source
         let start = node.positionAfterSkippingLeadingTrivia.utf8Offset
         let end = node.endPositionBeforeTrailingTrivia.utf8Offset
-        guard start <= end, end <= source.count else { return node.trimmedDescription }
-        let range = source.index(source.startIndex, offsetBy: start)..<source.index(source.startIndex, offsetBy: end)
-        return String(source[range]) ?? node.trimmedDescription
+        guard start <= end, end <= bytes.count else { return node.trimmedDescription }
+        let range = bytes.index(bytes.startIndex, offsetBy: start)..<bytes.index(bytes.startIndex, offsetBy: end)
+        return String(bytes[range]) ?? node.trimmedDescription
     }
 
     func withScope<T>(_ body: () throws -> T) rethrows -> T {
@@ -507,8 +597,8 @@ final class Resolver {
     }
 
     func declare(_ variable: Variable, at position: Int32) {
-        let isFileScope = scope === mainScope
-        if variable.name != "_", scope.variables[variable.name] != nil || (isFileScope && globalFunctions[variable.name] != nil) {
+        let isFileScope = scope === mainScope || scope === currentFileScope
+        if variable.name != "_", scope.variables[variable.name] != nil || (isFileScope && visibleGlobalFunctions(variable.name) != nil) {
             report(.ambiguous, at: position, item: "invalid redeclaration of '\(variable.name)'")
         }
         variable.isFileScope = isFileScope

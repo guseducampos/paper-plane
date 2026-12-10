@@ -1,28 +1,67 @@
 import EngineDiagnostics
 import EngineIR
+import EngineParse
 import SwiftSyntax
 
 extension Resolver {
-    func collectDeclarations(_ tree: SourceFileSyntax) {
-        let declarations = tree.statements.compactMap { item -> DeclSyntax? in
-            if case .decl(let declaration) = item.item { return declaration }
-            return nil
+    func collectDeclarations(_ parsedFiles: [ParsedFile]) {
+        let fileDeclarations: [[DeclSyntax]] = parsedFiles.map { file in
+            file.tree.statements.compactMap { item -> DeclSyntax? in
+                if case .decl(let declaration) = item.item { return declaration }
+                return nil
+            }
         }
         var declaredTypes: Set<String> = []
-        collectTypeNames(declarations, into: &declaredTypes)
-        rejectDeclarationsNamedLikeLibraryTypes(tree)
+        for declarations in fileDeclarations {
+            collectTypeNames(declarations, into: &declaredTypes)
+        }
+        for (index, file) in parsedFiles.enumerated() {
+            withFileContext(index) {
+                rejectDeclarationsNamedLikeLibraryTypes(file.tree)
+            }
+        }
         declaredTypeNames = declaredTypes
-        collectProgramProtocols(declarations, declaredTypes: declaredTypes)
-        collectExtensionConformances(declarations)
-        declareNominalNames(declarations, outer: nil, declaredTypes: declaredTypes)
-        specializeGenericTypeUses(tree)
+        for (index, declarations) in fileDeclarations.enumerated() {
+            withFileContext(index) {
+                collectProgramProtocols(declarations, declaredTypes: declaredTypes)
+            }
+        }
+        for (index, declarations) in fileDeclarations.enumerated() {
+            withFileContext(index) {
+                collectExtensionConformances(declarations)
+            }
+        }
+        for (index, declarations) in fileDeclarations.enumerated() {
+            withFileContext(index) {
+                declareNominalNames(declarations, outer: nil, declaredTypes: declaredTypes)
+            }
+        }
+        for (index, file) in parsedFiles.enumerated() {
+            withFileContext(index) {
+                specializeGenericTypeUses(file.tree)
+            }
+        }
         resolveNominalShapes()
         shareClassStorage()
         rejectInfiniteLayouts()
-        declareProgramProtocols(declarations)
-        declareFunctionSignatures(declarations)
+        for (index, declarations) in fileDeclarations.enumerated() {
+            withFileContext(index) {
+                declareProgramProtocols(declarations)
+            }
+        }
+        for (index, declarations) in fileDeclarations.enumerated() {
+            withFileContext(index) {
+                declareFunctionSignatures(declarations)
+            }
+        }
         prepareOrderings()
-        topLevelVariableNames = variableNames(in: tree)
+        var topNames: Set<String> = []
+        for (index, file) in parsedFiles.enumerated() {
+            withFileContext(index) {
+                topNames.formUnion(variableNames(in: file.tree))
+            }
+        }
+        topLevelVariableNames = topNames
         resolveStaticInitializers()
         resolveParameterDefaults()
         resolveFieldDefaults()
@@ -81,7 +120,8 @@ extension Resolver {
                 rejectNominalFeatures(nil, nil, node.attributes, position(of: node), isView: true)
             }
             reportUnsupportedConformances(conformances, at: position(of: node))
-            rejectDuplicateType(registeredName, in: outer, at: position(of: node))
+            let isFilePrivateTopLevel = outer == nil && (hasModifier("private", node.modifiers) || hasModifier("fileprivate", node.modifiers))
+            rejectDuplicateType(registeredName, in: outer, isFilePrivate: isFilePrivateTopLevel, at: position(of: node))
             if conformances.comparable, !checksGenerics || node.genericParameterClause != nil {
                 report(.unsupportedSyntax, at: position(of: node), item: "Comparable on a generic type", alternative: "declare a Comparable struct for each type it holds, or sort with sorted(by:) and a closure")
             }
@@ -119,7 +159,8 @@ extension Resolver {
             registerProgramConformances(conformances, of: .structure(structure), checksGenerics: checksGenerics, at: position(of: node))
         } else if let node = declaration.as(ClassDeclSyntax.self), outer == nil {
             let structure = declareClass(node, extensions: extensions, declaredTypes: declaredTypes)
-            rejectDuplicateType(node.name.text, in: outer, at: position(of: node))
+            let isFilePrivateTopLevel = hasModifier("private", node.modifiers) || hasModifier("fileprivate", node.modifiers)
+            rejectDuplicateType(node.name.text, in: outer, isFilePrivate: isFilePrivateTopLevel, at: position(of: node))
             declared = .structure(structure)
             allStructs.append(structure)
             members[ObjectIdentifier(structure)] = NominalMembers()
@@ -128,7 +169,8 @@ extension Resolver {
             rejectUnsupportedModifiers(node.modifiers, allowing: [])
             rejectNominalFeatures(checksGenerics ? node.genericParameterClause : nil, node.genericWhereClause, node.attributes, position(of: node), isView: false)
             reportUnsupportedConformances(conformances, at: position(of: node))
-            rejectDuplicateType(registeredName, in: outer, at: position(of: node))
+            let isFilePrivateTopLevel = outer == nil && (hasModifier("private", node.modifiers) || hasModifier("fileprivate", node.modifiers))
+            rejectDuplicateType(registeredName, in: outer, isFilePrivate: isFilePrivateTopLevel, at: position(of: node))
             let enumeration = EnumDecl(name: qualifiedTypeName(simpleName, in: outer))
             declared = .enumeration(enumeration)
             allEnums.append(enumeration)
@@ -137,7 +179,11 @@ extension Resolver {
             registerProgramConformances(conformances, of: .enumeration(enumeration), checksGenerics: checksGenerics, at: position(of: node))
         }
         guard let declared, let identity = nominalIdentity(declared), let block = memberBlock(of: declaration) else { return nil }
-        register(declared, named: registeredName, in: outer, private: declaration.asProtocol(WithModifiersSyntax.self).map { hasModifier("private", $0.modifiers) } == true)
+        let modifiers = declaration.asProtocol(WithModifiersSyntax.self)?.modifiers
+        let isPrivate = modifiers.map { hasModifier("private", $0) } == true
+        let isFilePrivate = isPrivate || modifiers.map { hasModifier("fileprivate", $0) } == true
+        register(declared, named: registeredName, in: outer, private: isPrivate, filePrivate: isFilePrivate)
+        typeFile[identity] = currentFileIndex
         nominalDeclarations[identity] = declaration
         nominalTypesBySyntax[declaration.id] = declared
         nominals.append(NominalSyntax(node: declaration, type: declared, name: simpleName))
@@ -150,9 +196,13 @@ extension Resolver {
         return "\(typeName(of: outer)).\(name)"
     }
 
-    private func register(_ type: TypeRef, named name: String, in outer: TypeRef?, private isPrivate: Bool) {
+    private func register(_ type: TypeRef, named name: String, in outer: TypeRef?, private isPrivate: Bool, filePrivate isFilePrivate: Bool) {
         guard let identity = nominalIdentity(type) else { return }
         guard let outer, let outerIdentity = nominalIdentity(outer) else {
+            if isFilePrivate, files.count > 1 {
+                privateTypesByFile[currentFileIndex, default: [:]][name] = type
+                return
+            }
             switch type {
             case .structure(let structure): structs[name] = structure
             case .enumeration(let enumeration): enums[name] = enumeration
@@ -191,9 +241,25 @@ extension Resolver {
         return text(of: annotation) == "some View"
     }
 
-    private func rejectDuplicateType(_ name: String, in outer: TypeRef?, at position: Int32) {
-        let isTaken = outer.map { nestedType(name, in: $0) != nil } ?? (structs[name] != nil || enums[name] != nil)
-        if isTaken {
+    private func rejectDuplicateType(_ name: String, in outer: TypeRef?, isFilePrivate: Bool = false, at position: Int32) {
+        if let outer {
+            if nestedType(name, in: outer) != nil {
+                report(.ambiguous, at: position, item: "invalid redeclaration of '\(name)'")
+            }
+            return
+        }
+        if files.count > 1 {
+            if privateTypesByFile[currentFileIndex]?[name] != nil {
+                report(.ambiguous, at: position, item: "invalid redeclaration of '\(name)'")
+                return
+            }
+            let sharedIdentity: ObjectIdentifier? = structs[name].map(ObjectIdentifier.init) ?? enums[name].map(ObjectIdentifier.init)
+            if let sharedIdentity, !isFilePrivate || typeFile[sharedIdentity] == currentFileIndex {
+                report(.ambiguous, at: position, item: "invalid redeclaration of '\(name)'")
+            }
+            return
+        }
+        if structs[name] != nil || enums[name] != nil {
             report(.ambiguous, at: position, item: "invalid redeclaration of '\(name)'")
         }
     }
@@ -225,7 +291,9 @@ extension Resolver {
 
     private func resolveNominalShapes() {
         for nominal in nominals {
-            shapeNominal(nominal.node, as: nominal.type)
+            withFileContext(fileIndex(of: nominal.node)) {
+                shapeNominal(nominal.node, as: nominal.type)
+            }
         }
     }
 
@@ -301,6 +369,7 @@ extension Resolver {
                 field.accessRank = accessRank(node.modifiers)
                 field.isBindable = isBindable
                 fieldPositions[ObjectIdentifier(field)] = position(of: binding)
+                fieldFile[ObjectIdentifier(field)] = currentFileIndex
                 structure.fields.append(field)
                 if let initializer {
                     pendingFieldDefaults.append(PendingFieldDefault(owner: structure, field: field, value: initializer, isAnnotated: annotated != nil))
@@ -339,12 +408,13 @@ extension Resolver {
             scope = outerScope
         }
         for pending in list {
+            withFileContext(fileIndex(of: pending.value)) {
             if postponesFieldDefaultsReadingGlobals, pending.field.storedSettingKey == nil, readsTopLevelVariable(pending.value),
                pending.isAnnotated || (!pending.field.isStateBox && viewStructs[ObjectIdentifier(pending.owner)] == nil && readsGlobalOutsideItsType(pending)) {
                 if pending.isAnnotated || inferTypeOfGlobalDefault(pending) {
                     lateFieldDefaults.append(pending)
                 }
-                continue
+                return
             }
             if refillsSpeculationBudget {
                 speculationBudget = maximumSpeculationsPerUnit
@@ -379,6 +449,7 @@ extension Resolver {
             finishStatement(typeVariablesFrom: start)
             if let storedSettingDefault {
                 finishStoredSetting(pending.field, defaultValue: storedSettingDefault, syntax: pending.value)
+            }
             }
         }
     }
@@ -532,15 +603,13 @@ extension Resolver {
             report(.unsupportedSyntax, at: at, item: "extension of the generic type \(name)", alternative: "declare the members inside \(name) itself")
             return
         }
-        if name == "View", importsSwiftUI, structs[name] == nil {
+        if name == "View", importsSwiftUI, structNamed(name) == nil {
             declareViewExtension(node)
             return
         }
         let owner: TypeRef
-        if let structure = structs[name] {
-            owner = .structure(structure)
-        } else if let enumeration = enums[name] {
-            owner = .enumeration(enumeration)
+        if let found = nominalType(named: name) {
+            owner = found
         } else if let library = extendableLibraryType(named: name) {
             declareLibraryExtension(node, owner: library, name: name)
             return
@@ -585,7 +654,8 @@ extension Resolver {
         rejectFunctionFeatures(node, at: at, allowsViewBuilder: isBuilder, isSpecialized: erased != nil)
         declareAsyncEffects(node, of: function, owner: nil, at: at)
         allFunctions.append(function)
-        let functionScope = Scope(parent: mainScope)
+        functionFile[ObjectIdentifier(function)] = currentFileIndex
+        let functionScope = Scope(parent: currentFileScope)
         do {
             try withFunctionSubstitutions(erased) {
                 try fillSignature(of: function, node.signature.parameterClause, nil, scope: functionScope, defersDefaults: true, inoutPolicy: .rejected("inout parameter of a view builder function"))
@@ -604,7 +674,7 @@ extension Resolver {
             report(.unsupportedSyntax, at: at, item: "function without a body")
             return
         }
-        deferredBodies.append(DeferredBody { [unowned self] in
+        enqueueDeferredBody { [unowned self] in
             let outerSelf = viewExtensionSelf
             viewExtensionSelf = selfVariable
             defer { viewExtensionSelf = outerSelf }
@@ -612,7 +682,7 @@ extension Resolver {
             withFunctionSubstitutions(erased) {
                 resolveViewBody(of: function, statementsOf: body.statements, scope: functionScope, isBuilder: isBuilder)
             }
-        })
+        }
     }
 
     private func declareExtensionMembers(_ node: ExtensionDeclSyntax, owner: TypeRef) {
@@ -733,6 +803,7 @@ extension Resolver {
     private func applyAccess(_ modifiers: DeclModifierListSyntax, to function: FunctionDecl) {
         function.isPrivate = hasModifier("private", modifiers)
         function.isBelowInternalAccess = function.isPrivate || hasModifier("fileprivate", modifiers)
+        functionFile[ObjectIdentifier(function)] = currentFileIndex
     }
 
     func declareProperties(_ node: VariableDeclSyntax, owner: TypeRef, inExtension: Bool = false) {
@@ -861,14 +932,18 @@ extension Resolver {
             prepareSelf(of: function, owner: owner, isMutable: isMutating(node.modifiers), scope: functionScope)
             membersTable(of: owner)?.methods[function.name, default: []].append(function)
         } else if registers {
-            globalFunctions[function.name, default: []].append(function)
+            if function.isBelowInternalAccess, files.count > 1 {
+                privateTopLevelFunctionsByFile[currentFileIndex, default: [:]][function.name, default: []].append(function)
+            } else {
+                globalFunctions[function.name, default: []].append(function)
+            }
         }
 
         guard let body = node.body else {
             report(.unsupportedSyntax, at: at, item: "function without a body")
             return function
         }
-        deferredBodies.append(DeferredBody { [unowned self] in
+        enqueueDeferredBody { [unowned self] in
             withFunctionSubstitutions(substitutions) {
                 if returnsView {
                     viewHelpers.append(function)
@@ -877,7 +952,7 @@ extension Resolver {
                     resolveBody(of: function, statementsOf: body.statements, scope: functionScope)
                 }
             }
-        })
+        }
         return function
     }
 
@@ -900,7 +975,8 @@ extension Resolver {
         let labels = function.parameters.map { $0.label ?? "_" }.joined(separator: ":")
         let types = function.parameters.map { specializationKey($0.variable.type) }.joined(separator: ",")
         let ownerName = owner.map(specializationKey) ?? ""
-        let signature = "\(isStatic ? "static " : "")\(ownerName).\(function.name)(\(labels))(\(types))\(specializationKey(function.result))"
+        let scopePrefix = owner == nil && function.isBelowInternalAccess && files.count > 1 ? "file\(currentFileIndex):" : ""
+        let signature = "\(scopePrefix)\(isStatic ? "static " : "")\(ownerName).\(function.name)(\(labels))(\(types))\(specializationKey(function.result))"
         if !signatures.insert(signature).inserted {
             report(.ambiguous, at: function.position, item: "invalid redeclaration of '\(function.name)'")
         }
@@ -1038,6 +1114,7 @@ extension Resolver {
         }
         while !pendingParameterDefaults.isEmpty {
             let pending = pendingParameterDefaults.removeFirst()
+            withFileContext(fileIndex(of: pending.value)) {
             refillSpeculationBudgetOutsideProbes()
             fieldDefaultOwner = pending.fieldOwner
             defaultValuePosition = position(of: pending.value)
@@ -1047,12 +1124,13 @@ extension Resolver {
                 if diagnostics.count == reportedBefore {
                     report(.unsupportedSyntax, at: pending.placeholder.position, item: "default value \(text(of: pending.value))")
                 }
-                continue
+                return
             }
             pending.placeholder.kind = resolved.kind
             pending.placeholder.type = resolved.type
             resolvedDefaultValues.append(pending.placeholder)
             defaultValueRoots.append(resolved)
+            }
         }
     }
 
@@ -1165,14 +1243,14 @@ extension Resolver {
         }
 
         guard let body = node.body else { return }
-        deferredBodies.append(DeferredBody { [unowned self] in
+        enqueueDeferredBody { [unowned self] in
             initializerSelf = function.selfVariable
             resolveBody(of: function, statementsOf: body.statements, scope: functionScope)
             if let selfVariable = initializerSelf {
                 InitializationFlow(resolver: self, function: function, structure: structure, selfVariable: selfVariable).run()
             }
             initializerSelf = nil
-        })
+        }
     }
 
     private func addMemberwiseInitializer(for structure: StructDecl) {
@@ -1242,7 +1320,7 @@ extension Resolver {
                 declareComputedSetter(setter, of: function, owner: owner, modifiers: modifiers, isViewBody: isViewBody)
             }
         }
-        deferredBodies.append(DeferredBody { [unowned self] in
+        enqueueDeferredBody { [unowned self] in
             if isViewBody {
                 if function.name != "body" { viewHelpers.append(function) }
                 let isBuilderBody = isBuilder || (function.name == "body" && !isModifierOrStyle(owner) && declaresConformanceWhereWritten(binding, to: "View"))
@@ -1250,7 +1328,7 @@ extension Resolver {
             } else {
                 resolveBody(of: function, statementsOf: statements, scope: functionScope)
             }
-        })
+        }
     }
 
     private func declareComputedSetter(_ accessor: AccessorDeclSyntax, of getter: FunctionDecl, owner: TypeRef, modifiers: DeclModifierListSyntax, isViewBody: Bool) {
@@ -1277,9 +1355,9 @@ extension Resolver {
         allFunctions.append(function)
         membersTable(of: owner)?.setters[getter.name] = function
         setterNames.insert(getter.name)
-        deferredBodies.append(DeferredBody { [unowned self] in
+        enqueueDeferredBody { [unowned self] in
             resolveBody(of: function, statementsOf: body.statements, scope: functionScope)
-        })
+        }
     }
 
     private func rejectRepeatedProperty(_ name: String, owner: TypeRef, at: Int32) {

@@ -20,11 +20,25 @@ public enum DiagnosticCode: String, Sendable, CaseIterable {
     case internalError
 }
 
+public struct SourceFile: Sendable, Hashable {
+    public let name: String
+    public let content: String
+    public let isLibrary: Bool
+
+    public init(name: String, content: String, isLibrary: Bool = false) {
+        self.name = name
+        self.content = content
+        self.isLibrary = isLibrary
+    }
+}
+
 public struct SourcePosition: Sendable, Hashable {
+    public let file: String?
     public let line: Int
     public let column: Int
 
-    public init(line: Int, column: Int) {
+    public init(file: String? = nil, line: Int, column: Int) {
+        self.file = file
         self.line = line
         self.column = column
     }
@@ -34,6 +48,7 @@ public struct SourcePosition: Sendable, Hashable {
 
 public struct Diagnostic: Sendable, Hashable {
     public let code: DiagnosticCode
+    public let file: String?
     public let line: Int
     public let column: Int
     public let item: String
@@ -41,6 +56,7 @@ public struct Diagnostic: Sendable, Hashable {
 
     public init(code: DiagnosticCode, position: SourcePosition, item: String, alternative: String? = nil) {
         self.code = code
+        self.file = position.file
         self.line = position.line
         self.column = position.column
         self.item = item

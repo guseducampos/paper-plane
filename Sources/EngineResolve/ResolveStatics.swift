@@ -28,6 +28,7 @@ extension Resolver {
             staticFunctionOwners[ObjectIdentifier(getter)] = owner
             getter.isPrivate = node.modifiers.contains { $0.name.text == "private" }
             getter.isBelowInternalAccess = getter.isPrivate || node.modifiers.contains { $0.name.text == "fileprivate" }
+            functionFile[ObjectIdentifier(getter)] = currentFileIndex
             let functionScope = Scope(parent: memberScopeParent(of: owner))
             functionScope.staticOwner = owner
             let annotated: TypeRef?
@@ -108,16 +109,17 @@ extension Resolver {
             }
             statements = body.statements
         }
-        deferredBodies.append(DeferredBody { [unowned self] in
+        enqueueDeferredBody { [unowned self] in
             resolveBody(of: getter, statementsOf: statements, scope: functionScope)
-        })
+        }
     }
 
     func resolveStaticInitializers() {
         for pending in pendingStaticInitializers {
+            withFileContext(fileIndex(of: pending.value)) {
             if postponesFieldDefaultsReadingGlobals, pending.isAnnotated, readsTopLevelVariable(pending.value) {
                 lateStaticInitializers.append(pending)
-                continue
+                return
             }
             refillSpeculationBudgetOutsideProbes()
             withFunctionContext(pending.getter, scope: pending.scope) {
@@ -141,6 +143,7 @@ extension Resolver {
                     ),
                     .returnValue(stored, position: at),
                 ]
+            }
             }
         }
         pendingStaticInitializers = []
@@ -189,7 +192,7 @@ extension Resolver {
 
     func staticPropertyRead(_ name: String, of owner: TypeRef, at: Int32) throws -> Expr? {
         guard let getter = membersTable(of: owner)?.staticProperties[name] else { return nil }
-        try requireAccess(isPrivate: getter.isPrivate, in: owner, name, at: at)
+        try requireFunctionAccess(getter, in: owner, name, at: at)
         rejectUnobservedRead(of: "static property '\(typeName(of: owner)).\(name)'", type: getter.result)
         if case .structure(let structure) = solver.shallow(owner), structure.isClass {
             requireMainActorClassAccess(structure, name, at: at)
@@ -200,7 +203,7 @@ extension Resolver {
     func staticMethodCall(_ name: String, of owner: TypeRef, _ callArguments: CallArguments, at: Int32) throws -> Expr? {
         if let methods = membersTable(of: owner)?.staticMethods[name] {
             let function = try selectOverload(visibleOverloads(methods, in: owner), callArguments, name: name, at: at)
-            try requireAccess(isPrivate: function.isPrivate, in: owner, name, at: at)
+            try requireFunctionAccess(function, in: owner, name, at: at)
             if case .structure(let structure) = solver.shallow(owner), structure.isClass {
                 requireMainActorClassAccess(structure, name, at: at)
             }

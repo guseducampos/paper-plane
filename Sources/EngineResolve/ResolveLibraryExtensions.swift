@@ -242,7 +242,7 @@ extension Resolver {
         if let base = try implicitLibraryMemberBase(name, at: at) {
             return base
         }
-        let isProgramGlobal = found != nil || globalFunctions[name] != nil || genericGlobalFunctions[name] != nil
+        let isProgramGlobal = found != nil || visibleGlobalFunctions(name) != nil || genericGlobalFunctions[name] != nil
         let isLibraryGlobal = standardLibraryFunctionNames.contains(name) && !globalNamesNoLibraryTypeDeclares.contains(name)
         guard isProgramGlobal || isLibraryGlobal else { return nil }
         throw failure(
@@ -278,7 +278,7 @@ extension Resolver {
     func libraryExtensionValueMember(_ name: String, base: Expr, at: Int32) throws -> Expr? {
         guard !libraryExtensionMembers.isEmpty, let table = libraryExtensionMembers[solver.shallow(base.type)] else { return nil }
         if let getter = table.computed[name] {
-            try requireAccess(isPrivate: getter.isPrivate, in: base.type, name, at: at)
+            try requireFunctionAccess(getter, in: base.type, name, at: at)
             return Expr(.call(getter, [base]), type: getter.result, position: at)
         }
         if table.methods[name] != nil {

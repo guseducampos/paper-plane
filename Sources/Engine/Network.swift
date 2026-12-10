@@ -88,9 +88,19 @@ struct NetworkLedger {
 public struct NetworkWarning: Sendable, Equatable {
     public let url: String
     public let host: String?
+    public let file: String?
     public let line: Int
     public let column: Int
     public let reason: NetworkRefusalReason
+
+    public init(url: String, host: String?, file: String? = nil, line: Int, column: Int, reason: NetworkRefusalReason) {
+        self.url = url
+        self.host = host
+        self.file = file
+        self.line = line
+        self.column = column
+        self.reason = reason
+    }
 }
 
 private let hostOwnedHeaders: Set<String> = [

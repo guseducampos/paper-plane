@@ -50,8 +50,17 @@ extension Resolver {
         case .decl(let declaration):
             try declarationStatement(declaration, isTopLevel: isTopLevel, into: &resolved)
         case .stmt(let statement):
+            if isTopLevel, currentFile.isLibrary {
+                throw failure(.unsupportedSyntax, at: position(of: statement), item: "top-level statement in a library file", alternative: "move executable code into a function or into the entry file")
+            }
             resolved.append(try controlStatement(statement))
         case .expr(let value):
+            if isTopLevel, currentFile.isLibrary {
+                if let macro = value.as(MacroExpansionExprSyntax.self), macro.macroName.text == "Preview" {
+                    return
+                }
+                throw failure(.unsupportedSyntax, at: position(of: value), item: "top-level expression in a library file", alternative: "move executable code into a function or into the entry file")
+            }
             resolved.append(try expressionStatement(value))
         }
     }
@@ -92,6 +101,11 @@ extension Resolver {
             if isPlainFrameworkImport { return }
             let module = text(of: node.path)
             throw failure(.unsupportedSyntax, at: position(of: node), item: "import \(module)", alternative: importAlternatives[module])
+        case .macroExpansionDecl(let node):
+            if isTopLevel, currentFile.isLibrary, node.macroName.text == "Preview" {
+                return
+            }
+            throw failure(.unsupportedSyntax, at: position(of: syntax), item: "declaration \(syntax.kind)")
         default:
             throw failure(.unsupportedSyntax, at: position(of: syntax), item: "declaration \(syntax.kind)")
         }
@@ -102,15 +116,28 @@ extension Resolver {
         if !node.attributes.isEmpty, !isBindable {
             throw failure(.unsupportedSyntax, at: position(of: node), item: "attribute \(text(of: node.attributes))")
         }
-        if let modifier = node.modifiers.first {
-            let isAsyncLet = modifier.name.text == "async"
+        let isTopLevelScope = scope === mainScope || scope === currentFileScope
+        var isPrivateTopLevel = false
+        for modifier in node.modifiers {
+            let name = modifier.name.text
+            if isTopLevelScope, modifier.detail == nil, ["private", "fileprivate", "internal", "public"].contains(name) {
+                if name == "private" || name == "fileprivate" {
+                    isPrivateTopLevel = true
+                }
+                continue
+            }
+            let isAsyncLet = name == "async"
             throw failure(
                 .unsupportedSyntax,
                 at: position(of: modifier),
-                item: isAsyncLet ? "async let" : "modifier '\(modifier.name.text)'",
+                item: isAsyncLet ? "async let" : "modifier '\(name)'",
                 alternative: isAsyncLet ? "await each call in turn, as in let first = await load(1)" : nil
             )
         }
+        let targetScope = isTopLevelScope ? (isPrivateTopLevel ? currentFileScope : mainScope) : scope
+        let previousScope = scope
+        scope = targetScope
+        defer { scope = previousScope }
         let isMutable = node.bindingSpecifier.tokenKind == .keyword(.var) && !isBindable
         for binding in node.bindings {
             let start = solver.variableCount

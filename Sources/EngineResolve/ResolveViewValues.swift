@@ -135,7 +135,7 @@ extension Resolver {
     private func isProgramValueCall(_ syntax: ExprSyntax) -> Bool {
         guard case .named(let name)? = valueRoot(of: syntax) else { return false }
         if let structure = structNamed(name), lookup(name) == nil { return viewStructs[ObjectIdentifier(structure)] == nil }
-        return lookup(name) != nil || globalFunctions[name] != nil
+        return lookup(name) != nil || visibleGlobalFunctions(name) != nil
     }
 
     private func isColorMethodCall(_ syntax: ExprSyntax) -> Bool {
@@ -169,7 +169,7 @@ extension Resolver {
                     let table = members[ObjectIdentifier(structure)]
                     return viewStructs[ObjectIdentifier(structure)] != nil && table?.staticProperties.isEmpty != false && table?.staticMethods.isEmpty != false
                 }
-                return globalFunctions[name] == nil && enumNamed(name) == nil
+                return visibleGlobalFunctions(name) == nil && enumNamed(name) == nil
             }
             if case .named = root { return false }
             return true
