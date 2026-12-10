@@ -13,8 +13,8 @@ enum IntelligentUIDemos {
     }
 
     static func sevenSpeedBike(compact: Bool) -> ShowcaseDemo {
-        let canvasWidth = compact ? 330 : 460
-        let canvasHeight = compact ? 210 : 255
+        let canvasWidth = compact ? 344 : 500
+        let canvasHeight = compact ? 236 : 300
 
         let source = """
         import SwiftUI
@@ -27,8 +27,6 @@ enum IntelligentUIDemos {
             let subtitle: String
             let summary: String
             let specs: [String]
-            let hotspotX: Double
-            let hotspotY: Double
         }
 
         struct GearChartPoint: Identifiable {
@@ -40,56 +38,55 @@ enum IntelligentUIDemos {
         private let bikeSystems: [BikeSystem] = [
             BikeSystem(
                 id: 0,
-                name: "Frame",
-                subtitle: "Diamond geometry & fork",
-                summary: "Double-butted chromoly steel diamond frame balances torsional stiffness at the bottom bracket with vertical compliance over rough pavement.",
-                specs: ["Head tube angle: 72°", "Wheelbase: 1,035 mm", "Weight: 2.3 kg"],
-                hotspotX: 0.48,
-                hotspotY: 0.44
+                name: "All",
+                subtitle: "Complete 7-speed city bicycle",
+                summary: "Drag the Explode slider to separate every mechanical assembly along its mounting axis, or select any subsystem to inspect how it fits together.",
+                specs: ["Total weight: 11.4 kg", "7-speed 1x drivetrain (42T / 14-28T)", "700x32c tires • dual-pivot rim brakes"]
             ),
             BikeSystem(
                 id: 1,
-                name: "Wheels",
-                subtitle: "700c rims, spokes & tires",
-                summary: "32-spoke double-wall alloy rims laced in a 3-cross pattern carry lateral cornering loads and roll on puncture-belted 32 mm tires.",
-                specs: ["Rim size: 700c (622 mm)", "Spoke lacing: 3-cross", "Tire pressure: 65-80 PSI"],
-                hotspotX: 0.78,
-                hotspotY: 0.68
+                name: "Frame",
+                subtitle: "Chromoly diamond frame & saddle",
+                summary: "Double-butted chromoly steel diamond frame pairs a horizontal top tube with a tapered seatpost and contoured saddle, absorbing road buzz while staying laterally stiff.",
+                specs: ["Head tube angle: 72.5°", "Wheelbase: 1,035 mm", "Seatpost: 27.2 mm alloy micro-adjust"]
             ),
             BikeSystem(
                 id: 2,
-                name: "Drivetrain",
-                subtitle: "1x7 cassette & derailleur",
-                summary: "A single 42T front chainring pairs with a 14-28T 7-speed rear freewheel. Shifting moves the rear derailleur laterally to select torque vs top speed.",
-                specs: ["Chainring: 42T alloy", "Rear cassette: 14-28T (7-speed)", "Chain: 1/2 x 3/32 in"],
-                hotspotX: 0.34,
-                hotspotY: 0.69
+                name: "Wheels",
+                subtitle: "700c alloy rims, hubs & fork",
+                summary: "Double-wall 700c rims laced with stainless spokes mount to a curved chromoly fork up front and horizontal dropouts in the rear.",
+                specs: ["Rim size: 700c (622 mm)", "Tire: 32 mm puncture-belted", "Pressure: 65-80 PSI"]
             ),
             BikeSystem(
                 id: 3,
-                name: "Brakes",
-                subtitle: "Control at the rim",
-                summary: "Dual-pivot alloy calipers squeeze replaceable rubber pads symmetrically against the machined rim brake track via stainless steel cables.",
-                specs: ["Type: Dual-pivot caliper", "Reach: 47-57 mm", "Actuation: Short-pull lever"],
-                hotspotX: 0.72,
-                hotspotY: 0.42
+                name: "Drivetrain",
+                subtitle: "42T chainring, 7-cog cassette & derailleur",
+                summary: "A single 42T front chainring drives a 7-speed 14-28T rear cassette. The spring-loaded rear derailleur shifts the chain laterally across cogs and maintains chain tension.",
+                specs: ["Front chainring: 42T alloy", "Rear cassette: 14-28T (7 cogs)", "Rear derailleur: 7-speed indexed cage"]
             ),
             BikeSystem(
                 id: 4,
+                name: "Brakes",
+                subtitle: "Control at the rim",
+                summary: "Dual-pivot alloy calipers at the fork crown and seatstay bridge squeeze replaceable rubber pads symmetrically against the machined rim brake track.",
+                specs: ["Type: Dual-pivot caliper", "Reach: 47-57 mm", "Cable: Stainless steel housing"]
+            ),
+            BikeSystem(
+                id: 5,
                 name: "Cockpit",
-                subtitle: "Handlebar, stem & shifter",
-                summary: "Swept-back city bars keep your wrists neutral while placing the indexed 7-speed thumb shifter and brake levers within natural finger reach.",
-                specs: ["Bar width: 600 mm", "Stem rise: +17°", "Shifter: 7-speed indexed"],
-                hotspotX: 0.65,
-                hotspotY: 0.25
+                subtitle: "Quill stem, swept bars & 7-speed shifter",
+                summary: "A forged quill stem lifts swept-back city bars for an upright posture, placing brake levers and the indexed 7-speed thumb shifter right under your hands.",
+                specs: ["Bar width: 600 mm", "Sweep: 15° ergonomic back-sweep", "Shifter: 7-speed indexed thumb"]
             ),
         ]
 
         private let cogTeeth = [28, 24, 21, 18, 16, 15, 14]
 
         struct ContentView: View {
-            let timer = Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()
-            @State private var selectedSystem = 2
+            let timer = Timer.publish(every: 0.04, on: .main, in: .common).autoconnect()
+            @State private var selectedSystem = 0
+            @State private var explodeAmount = 0.0
+            @State private var targetExplode: Double? = nil
             @State private var gear = 4
             @State private var cadence = 75.0
             @State private var gradePercent = 2.0
@@ -108,7 +105,7 @@ enum IntelligentUIDemos {
             }
 
             private var speedKmh: Double {
-                let effectiveCadence = braking ? cadence * 0.2 : cadence
+                let effectiveCadence = braking ? cadence * 0.15 : cadence
                 return gearRatio * 2.155 * effectiveCadence * 60.0 / 1000.0
             }
 
@@ -131,22 +128,45 @@ enum IntelligentUIDemos {
                 return rows
             }
 
-            private func pickHotspot(at point: CGPoint, width: Double, height: Double) {
-                var best = selectedSystem
+            private func systemOpacity(_ systemID: Int) -> Double {
+                if selectedSystem == 0 || selectedSystem == systemID { return 1.0 }
+                return 0.24
+            }
+
+            private func pickSystem(at location: CGPoint, width: Double, height: Double) {
+                let s = min(width / 500.0, height / 300.0)
+                let ox = (width - 500.0 * s) / 2.0
+                let oy = (height - 300.0 * s) / 2.0
+                let lx = (location.x - ox) / s
+                let ly = (location.y - oy) / s
+                let e = explodeAmount
+
+                let anchors: [CGPoint] = [
+                    CGPoint(x: 245, y: 140),
+                    CGPoint(x: 256, y: 132),
+                    CGPoint(x: 360 + 46 * e, y: 196 + 14 * e),
+                    CGPoint(x: 232, y: 202 + 36 * e),
+                    CGPoint(x: 342 + 24 * e, y: 144 - 16 * e),
+                    CGPoint(x: 320 + 10 * e, y: 74 - 34 * e),
+                ]
+                var bestID = 1
                 var bestDist = 1e12
-                for sys in bikeSystems {
-                    let hx = sys.hotspotX * width
-                    let hy = sys.hotspotY * height
-                    let dx = point.x - hx
-                    let dy = point.y - hy
+                for id in 1...5 {
+                    let dx = lx - anchors[id].x
+                    let dy = ly - anchors[id].y
                     let d = dx * dx + dy * dy
                     if d < bestDist {
                         bestDist = d
-                        best = sys.id
+                        bestID = id
                     }
                 }
+                let rearWheelDx = lx - (140 - 44 * e)
+                let rearWheelDy = ly - (196 + 14 * e)
+                if rearWheelDx * rearWheelDx + rearWheelDy * rearWheelDy < bestDist {
+                    bestID = 2
+                }
                 withAnimation(.snappy) {
-                    selectedSystem = best
+                    selectedSystem = selectedSystem == bestID ? 0 : bestID
                 }
             }
 
@@ -155,10 +175,10 @@ enum IntelligentUIDemos {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("7-Speed Bicycle Simulator")
+                                Text("7-Speed Bike — Exploded View")
                                     .font(.title3)
                                     .bold()
-                                Text("Tap hotspots on the bike • live crank, spoke spin & power model")
+                                Text("Scrub to compose or decompose • tap any part to isolate")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -168,7 +188,7 @@ enum IntelligentUIDemos {
                             } label: {
                                 Image(systemName: isPedaling ? "pause.fill" : "play.fill")
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.bordered)
                             .controlSize(.small)
 
                             Button(braking ? "Release" : "Brake") {
@@ -183,109 +203,276 @@ enum IntelligentUIDemos {
                             let w = size.width
                             let h = size.height
                             let bg = CGRect(x: 0, y: 0, width: w, height: h)
-                            context.fill(Path(roundedRect: bg, cornerRadius: 14), with: .color(.secondary.opacity(0.06)))
+                            context.fill(Path(roundedRect: bg, cornerRadius: 16), with: .color(.secondary.opacity(0.05)))
 
-                            let rearWheel = CGPoint(x: w * 0.23, y: h * 0.69)
-                            let frontWheel = CGPoint(x: w * 0.77, y: h * 0.69)
-                            let wheelR = min(w * 0.175, h * 0.26)
-                            let bb = CGPoint(x: w * 0.44, y: h * 0.69)
-                            let seatCluster = CGPoint(x: w * 0.36, y: h * 0.34)
-                            let headTop = CGPoint(x: w * 0.66, y: h * 0.30)
-                            let headBot = CGPoint(x: w * 0.69, y: h * 0.41)
-                            let barCenter = CGPoint(x: w * 0.64, y: h * 0.21)
+                            let s = min(w / 500.0, h / 300.0)
+                            let ox = (w - 500.0 * s) / 2.0
+                            let oy = (h - 300.0 * s) / 2.0
+                            let e = explodeAmount
 
-                            let wheelsColor: Color = selectedSystem == 1 ? .blue : .secondary.opacity(0.45)
-                            let frameColor: Color = selectedSystem == 0 ? .blue : .secondary.opacity(0.55)
-                            let driveColor: Color = selectedSystem == 2 ? .orange : .secondary.opacity(0.45)
-                            let brakeColor: Color = (selectedSystem == 3 || braking) ? .red : .secondary.opacity(0.45)
-                            let cockpitColor: Color = selectedSystem == 4 ? .purple : .secondary.opacity(0.5)
-
-                            for center in [rearWheel, frontWheel] {
-                                let outer = CGRect(x: center.x - wheelR, y: center.y - wheelR, width: wheelR * 2, height: wheelR * 2)
-                                context.stroke(Path(ellipseIn: outer), with: .color(wheelsColor), lineWidth: selectedSystem == 1 ? 5.5 : 4)
-                                var spokes = Path()
-                                for idx in 0..<8 {
-                                    let angle = wheelAngle + Double(idx) * Double.pi / 4.0
-                                    spokes.move(to: center)
-                                    spokes.addLine(to: CGPoint(x: center.x + cos(angle) * (wheelR - 2), y: center.y + sin(angle) * (wheelR - 2)))
-                                }
-                                context.stroke(spokes, with: .color(wheelsColor.opacity(0.6)), lineWidth: 1.2)
+                            func pt(_ x: Double, _ y: Double) -> CGPoint {
+                                CGPoint(x: ox + x * s, y: oy + y * s)
                             }
 
-                            var frame = Path()
-                            frame.move(to: rearWheel)
-                            frame.addLine(to: seatCluster)
-                            frame.addLine(to: headTop)
-                            frame.addLine(to: bb)
-                            frame.addLine(to: rearWheel)
-                            frame.move(to: seatCluster)
-                            frame.addLine(to: bb)
-                            frame.move(to: headTop)
-                            frame.addLine(to: headBot)
-                            frame.addLine(to: frontWheel)
-                            context.stroke(frame, with: .color(frameColor), style: StrokeStyle(lineWidth: selectedSystem == 0 ? 5.0 : 3.5, lineCap: .round, lineJoin: .round))
+                            var dotGrid = Path()
+                            var gx = 24.0
+                            while gx < w - 12 {
+                                var gy = 24.0
+                                while gy < h - 12 {
+                                    dotGrid.addEllipse(in: CGRect(x: gx - 0.7, y: gy - 0.7, width: 1.4, height: 1.4))
+                                    gy += 24
+                                }
+                                gx += 24
+                            }
+                            context.fill(dotGrid, with: .color(.secondary.opacity(0.16)))
+
+                            let rearDropout = pt(140, 196)
+                            let bbSocket = pt(232, 200)
+                            let seatCollar = pt(196, 114)
+                            let headTop = pt(322, 104)
+                            let headBot = pt(331, 134)
+                            let rearBridge = pt(169, 149)
+
+                            let rearWheelCenter = pt(140 - 50 * e, 196 + 14 * e)
+                            let cassetteCenter = pt(140 - 20 * e, 196 + 14 * e)
+                            let frontWheelCenter = pt(360 + 50 * e, 196 + 14 * e)
+                            let forkCrown = pt(334 + 20 * e, 142 + 12 * e)
+                            let forkTip = pt(360 + 20 * e, 196 + 12 * e)
+                            let cockpitShiftX = 10 * e
+                            let cockpitShiftY = -34 * e
+                            let saddleShiftX = -10 * e
+                            let saddleShiftY = -32 * e
+                            let driveShiftY = 36 * e
+                            let frontBrakePos = pt(342 + 24 * e, 144 - 16 * e)
+                            let rearBrakePos = pt(169 - 22 * e, 149 - 24 * e)
+
+                            if e > 0.02 {
+                                var guides = Path()
+                                guides.move(to: rearDropout)
+                                guides.addLine(to: rearWheelCenter)
+                                guides.move(to: headBot)
+                                guides.addLine(to: forkCrown)
+                                guides.move(to: forkTip)
+                                guides.addLine(to: frontWheelCenter)
+                                guides.move(to: headTop)
+                                guides.addLine(to: pt(322 + cockpitShiftX, 104 + cockpitShiftY))
+                                guides.move(to: seatCollar)
+                                guides.addLine(to: pt(196 + saddleShiftX, 114 + saddleShiftY))
+                                guides.move(to: bbSocket)
+                                guides.addLine(to: pt(232, 200 + driveShiftY))
+                                guides.move(to: rearBridge)
+                                guides.addLine(to: rearBrakePos)
+                                guides.move(to: forkCrown)
+                                guides.addLine(to: frontBrakePos)
+                                context.stroke(
+                                    guides,
+                                    with: .color(.blue.opacity(min(e * 0.6, 0.48))),
+                                    style: StrokeStyle(lineWidth: 1.1, dash: [4, 4])
+                                )
+                            }
+
+                            let wheelOp = systemOpacity(2)
+                            let wheelAccent: Color = selectedSystem == 2 ? .blue : .primary
+                            let wheelR = 54.0 * s
+                            let rimR = 47.5 * s
+                            let hubR = 7.0 * s
+
+                            for center in [rearWheelCenter, frontWheelCenter] {
+                                let tireRect = CGRect(x: center.x - wheelR, y: center.y - wheelR, width: wheelR * 2, height: wheelR * 2)
+                                context.stroke(Path(ellipseIn: tireRect), with: .color(wheelAccent.opacity(0.86 * wheelOp)), lineWidth: 7.2 * s)
+
+                                let rimRect = CGRect(x: center.x - rimR, y: center.y - rimR, width: rimR * 2, height: rimR * 2)
+                                context.stroke(Path(ellipseIn: rimRect), with: .color(.secondary.opacity(0.7 * wheelOp)), lineWidth: 2.2 * s)
+
+                                var spokes = Path()
+                                for idx in 0..<12 {
+                                    let ang = wheelAngle + Double(idx) * Double.pi / 6.0
+                                    spokes.move(to: CGPoint(x: center.x + cos(ang) * hubR, y: center.y + sin(ang) * hubR))
+                                    spokes.addLine(to: CGPoint(x: center.x + cos(ang) * (rimR - 1), y: center.y + sin(ang) * (rimR - 1)))
+                                }
+                                context.stroke(spokes, with: .color(.secondary.opacity(0.55 * wheelOp)), lineWidth: 0.9 * s)
+
+                                let hubRect = CGRect(x: center.x - hubR, y: center.y - hubR, width: hubR * 2, height: hubR * 2)
+                                context.fill(Path(ellipseIn: hubRect), with: .color(wheelAccent.opacity(0.75 * wheelOp)))
+                            }
+
+                            var fork = Path()
+                            fork.move(to: pt(331 + 20 * e, 134 + 12 * e))
+                            fork.addLine(to: forkCrown)
+                            fork.addQuadCurve(to: forkTip, control: pt(342 + 20 * e, 178 + 12 * e))
+                            context.stroke(fork, with: .color((selectedSystem == 2 ? Color.blue : Color.teal).opacity(wheelOp)), style: StrokeStyle(lineWidth: 4.5 * s, lineCap: .round))
+
+                            let frameOp = systemOpacity(1)
+                            let frameMain: Color = selectedSystem == 1 ? .blue : .teal
+                            var stays = Path()
+                            stays.move(to: rearDropout)
+                            stays.addLine(to: seatCollar)
+                            stays.move(to: rearDropout)
+                            stays.addLine(to: bbSocket)
+                            context.stroke(stays, with: .color(frameMain.opacity(0.9 * frameOp)), style: StrokeStyle(lineWidth: 3.6 * s, lineCap: .round, lineJoin: .round))
+
+                            var mainTri = Path()
+                            mainTri.move(to: seatCollar)
+                            mainTri.addLine(to: headTop)
+                            mainTri.addLine(to: headBot)
+                            mainTri.addLine(to: bbSocket)
+                            mainTri.addLine(to: seatCollar)
+                            context.stroke(mainTri, with: .color(frameMain.opacity(frameOp)), style: StrokeStyle(lineWidth: 5.4 * s, lineCap: .round, lineJoin: .round))
+
+                            var topHighlight = Path()
+                            topHighlight.move(to: pt(201, 113))
+                            topHighlight.addLine(to: pt(318, 103))
+                            context.stroke(topHighlight, with: .color(.white.opacity(0.38 * frameOp)), style: StrokeStyle(lineWidth: 1.3 * s, lineCap: .round))
+
+                            let bbShell = CGRect(x: bbSocket.x - 6.5 * s, y: bbSocket.y - 6.5 * s, width: 13 * s, height: 13 * s)
+                            context.fill(Path(ellipseIn: bbShell), with: .color(frameMain.opacity(frameOp)))
+
+                            let postBase = pt(196 + saddleShiftX, 114 + saddleShiftY)
+                            let postTop = pt(188 + saddleShiftX, 86 + saddleShiftY)
+                            var seatpost = Path()
+                            seatpost.move(to: postBase)
+                            seatpost.addLine(to: postTop)
+                            context.stroke(seatpost, with: .color(.secondary.opacity(0.85 * frameOp)), style: StrokeStyle(lineWidth: 3.6 * s, lineCap: .round))
 
                             var saddle = Path()
-                            saddle.move(to: seatCluster)
-                            saddle.addLine(to: CGPoint(x: seatCluster.x - 4, y: seatCluster.y - 16))
-                            saddle.move(to: CGPoint(x: seatCluster.x - 20, y: seatCluster.y - 16))
-                            saddle.addLine(to: CGPoint(x: seatCluster.x + 12, y: seatCluster.y - 16))
-                            context.stroke(saddle, with: .color(frameColor), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                            saddle.move(to: pt(165 + saddleShiftX, 82 + saddleShiftY))
+                            saddle.addQuadCurve(to: pt(212 + saddleShiftX, 85 + saddleShiftY), control: pt(186 + saddleShiftX, 76 + saddleShiftY))
+                            saddle.addQuadCurve(to: pt(190 + saddleShiftX, 91 + saddleShiftY), control: pt(206 + saddleShiftX, 92 + saddleShiftY))
+                            saddle.addQuadCurve(to: pt(165 + saddleShiftX, 82 + saddleShiftY), control: pt(172 + saddleShiftX, 91 + saddleShiftY))
+                            saddle.closeSubpath()
+                            context.fill(saddle, with: .color(Color.primary.opacity(0.88 * frameOp)))
 
-                            var cockpit = Path()
-                            cockpit.move(to: headTop)
-                            cockpit.addLine(to: barCenter)
-                            cockpit.addLine(to: CGPoint(x: barCenter.x - 16, y: barCenter.y - 3))
-                            cockpit.move(to: barCenter)
-                            cockpit.addLine(to: CGPoint(x: barCenter.x + 14, y: barCenter.y + 4))
-                            context.stroke(cockpit, with: .color(cockpitColor), style: StrokeStyle(lineWidth: selectedSystem == 4 ? 5 : 3.5, lineCap: .round))
+                            let cockpitOp = systemOpacity(5)
+                            let cockpitColor: Color = selectedSystem == 5 ? .purple : .primary
+                            let stemBase = pt(322 + cockpitShiftX, 104 + cockpitShiftY)
+                            let stemElbow = pt(316 + cockpitShiftX, 74 + cockpitShiftY)
+                            let stemNose = pt(334 + cockpitShiftX, 72 + cockpitShiftY)
+                            var stem = Path()
+                            stem.move(to: stemBase)
+                            stem.addLine(to: stemElbow)
+                            stem.addLine(to: stemNose)
+                            context.stroke(stem, with: .color(.secondary.opacity(0.9 * cockpitOp)), style: StrokeStyle(lineWidth: 4.0 * s, lineCap: .round, lineJoin: .round))
 
-                            let cogRadius = 7.0 + Double(8 - gear) * 1.4
-                            let rearCog = CGRect(x: rearWheel.x - cogRadius, y: rearWheel.y - cogRadius, width: cogRadius * 2, height: cogRadius * 2)
-                            let frontRing = CGRect(x: bb.x - 15, y: bb.y - 15, width: 30, height: 30)
-                            context.fill(Path(ellipseIn: rearCog), with: .color(driveColor.opacity(0.28)))
-                            context.stroke(Path(ellipseIn: rearCog), with: .color(driveColor), lineWidth: 2)
-                            context.fill(Path(ellipseIn: frontRing), with: .color(driveColor.opacity(0.25)))
-                            context.stroke(Path(ellipseIn: frontRing), with: .color(driveColor), lineWidth: 2.2)
+                            var bars = Path()
+                            bars.move(to: stemNose)
+                            bars.addQuadCurve(to: pt(306 + cockpitShiftX, 70 + cockpitShiftY), control: pt(324 + cockpitShiftX, 64 + cockpitShiftY))
+                            context.stroke(bars, with: .color(cockpitColor.opacity(0.9 * cockpitOp)), style: StrokeStyle(lineWidth: 4.8 * s, lineCap: .round))
 
-                            let crankLen = 22.0
-                            let pedal1 = CGPoint(x: bb.x + cos(crankAngle) * crankLen, y: bb.y + sin(crankAngle) * crankLen)
-                            let pedal2 = CGPoint(x: bb.x - cos(crankAngle) * crankLen, y: bb.y - sin(crankAngle) * crankLen)
+                            let gripRect = CGRect(x: ox + (296 + cockpitShiftX) * s, y: oy + (66.5 + cockpitShiftY) * s, width: 15 * s, height: 6.5 * s)
+                            context.fill(Path(roundedRect: gripRect, cornerRadius: 3 * s), with: .color((selectedSystem == 5 ? Color.purple : Color.orange).opacity(cockpitOp)))
+
+                            let driveOp = systemOpacity(3)
+                            let driveColor: Color = selectedSystem == 3 ? .orange : .primary
+                            let chainringCenter = pt(232, 200 + driveShiftY)
+                            let ringR = 20.5 * s
+                            let activeCogR = (7.5 + Double(8 - gear) * 1.45) * s
+                            let derailleurCenter = pt(145 - 10 * e, 218 + 26 * e)
+
+                            for idx in 0..<7 {
+                                let cgR = (7.5 + Double(7 - idx) * 1.45) * s
+                                let cgRect = CGRect(x: cassetteCenter.x - cgR, y: cassetteCenter.y - cgR, width: cgR * 2, height: cgR * 2)
+                                let isActive = (idx + 1) == gear
+                                context.stroke(
+                                    Path(ellipseIn: cgRect),
+                                    with: .color((isActive ? Color.orange : Color.secondary).opacity((isActive ? 0.95 : 0.45) * driveOp)),
+                                    lineWidth: (isActive ? 2.2 : 1.1) * s
+                                )
+                            }
+
+                            var chain = Path()
+                            chain.move(to: CGPoint(x: cassetteCenter.x, y: cassetteCenter.y - activeCogR))
+                            chain.addLine(to: CGPoint(x: chainringCenter.x, y: chainringCenter.y - ringR))
+                            chain.move(to: CGPoint(x: chainringCenter.x, y: chainringCenter.y + ringR))
+                            chain.addLine(to: CGPoint(x: derailleurCenter.x, y: derailleurCenter.y + 7 * s))
+                            chain.addLine(to: CGPoint(x: cassetteCenter.x, y: cassetteCenter.y + activeCogR))
+                            context.stroke(chain, with: .color(driveColor.opacity(0.85 * driveOp)), style: StrokeStyle(lineWidth: 2.0 * s, dash: [4 * s, 2 * s]))
+
+                            let derCage = CGRect(x: derailleurCenter.x - 5 * s, y: derailleurCenter.y - 8 * s, width: 10 * s, height: 17 * s)
+                            context.fill(Path(roundedRect: derCage, cornerRadius: 4 * s), with: .color(driveColor.opacity(0.8 * driveOp)))
+
+                            let ringRect = CGRect(x: chainringCenter.x - ringR, y: chainringCenter.y - ringR, width: ringR * 2, height: ringR * 2)
+                            context.fill(Path(ellipseIn: ringRect), with: .color(Color.orange.opacity(0.16 * driveOp)))
+                            context.stroke(Path(ellipseIn: ringRect), with: .color(driveColor.opacity(0.92 * driveOp)), lineWidth: 2.6 * s)
+
+                            let crankLen = 25.0 * s
+                            let pedal1 = CGPoint(x: chainringCenter.x + cos(crankAngle) * crankLen, y: chainringCenter.y + sin(crankAngle) * crankLen)
+                            let pedal2 = CGPoint(x: chainringCenter.x - cos(crankAngle) * crankLen, y: chainringCenter.y - sin(crankAngle) * crankLen)
                             var crank = Path()
                             crank.move(to: pedal1)
                             crank.addLine(to: pedal2)
-                            context.stroke(crank, with: .color(driveColor), style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                            context.fill(Path(ellipseIn: CGRect(x: pedal1.x - 4, y: pedal1.y - 4, width: 8, height: 8)), with: .color(driveColor))
+                            context.stroke(crank, with: .color(driveColor.opacity(0.9 * driveOp)), style: StrokeStyle(lineWidth: 3.4 * s, lineCap: .round))
+                            let p1Rect = CGRect(x: pedal1.x - 5 * s, y: pedal1.y - 2.5 * s, width: 10 * s, height: 5 * s)
+                            let p2Rect = CGRect(x: pedal2.x - 5 * s, y: pedal2.y - 2.5 * s, width: 10 * s, height: 5 * s)
+                            context.fill(Path(roundedRect: p1Rect, cornerRadius: 2 * s), with: .color(.orange.opacity(driveOp)))
+                            context.fill(Path(roundedRect: p2Rect, cornerRadius: 2 * s), with: .color(.secondary.opacity(0.8 * driveOp)))
 
-                            var chain = Path()
-                            chain.move(to: CGPoint(x: rearWheel.x, y: rearWheel.y - cogRadius))
-                            chain.addLine(to: CGPoint(x: bb.x, y: bb.y - 15))
-                            chain.move(to: CGPoint(x: rearWheel.x, y: rearWheel.y + cogRadius))
-                            chain.addLine(to: CGPoint(x: bb.x, y: bb.y + 15))
-                            context.stroke(chain, with: .color(driveColor), style: StrokeStyle(lineWidth: selectedSystem == 2 ? 2.5 : 1.5, dash: [4, 2]))
+                            let brakeOp = systemOpacity(4)
+                            let brakeColor: Color = (selectedSystem == 4 || braking) ? .red : .secondary
+                            for bPos in [frontBrakePos, rearBrakePos] {
+                                let caliper = CGRect(x: bPos.x - 7 * s, y: bPos.y - 5 * s, width: 14 * s, height: 10 * s)
+                                context.fill(Path(roundedRect: caliper, cornerRadius: 3 * s), with: .color(brakeColor.opacity(0.92 * brakeOp)))
+                            }
+                            if e < 0.25 {
+                                var cable = Path()
+                                cable.move(to: pt(310 + cockpitShiftX, 76 + cockpitShiftY))
+                                cable.addQuadCurve(to: frontBrakePos, control: pt(348, 108))
+                                context.stroke(cable, with: .color(brakeColor.opacity(0.55 * brakeOp)), lineWidth: 1.3 * s)
+                            }
 
-                            let padOffset = braking ? 0.0 : -3.0
-                            let brakePadFront = CGRect(x: frontWheel.x - wheelR * 0.42, y: frontWheel.y - wheelR - 3 + padOffset, width: 13, height: 8)
-                            let brakePadRear = CGRect(x: rearWheel.x + wheelR * 0.25, y: rearWheel.y - wheelR - 3 + padOffset, width: 13, height: 8)
-                            context.fill(Path(roundedRect: brakePadFront, cornerRadius: 2), with: .color(brakeColor))
-                            context.fill(Path(roundedRect: brakePadRear, cornerRadius: 2), with: .color(brakeColor))
-
-                            for sys in bikeSystems {
-                                let pt = CGPoint(x: sys.hotspotX * w, y: sys.hotspotY * h)
-                                let active = sys.id == selectedSystem
-                                let r = active ? 8.0 : 5.5
-                                let dot = CGRect(x: pt.x - r, y: pt.y - r, width: r * 2, height: r * 2)
-                                context.fill(Path(ellipseIn: dot), with: .color(active ? .blue : .secondary.opacity(0.65)))
-                                if active {
-                                    let halo = CGRect(x: pt.x - 13, y: pt.y - 13, width: 26, height: 26)
-                                    context.stroke(Path(ellipseIn: halo), with: .color(.blue.opacity(0.45)), lineWidth: 2)
-                                }
+                            if e > 0.35 {
+                                let labelAlpha = min((e - 0.35) / 0.45, 1.0)
+                                context.draw(Text("Cockpit").font(.caption2).bold().foregroundStyle(.purple.opacity(labelAlpha)), at: pt(320 + cockpitShiftX, 44 + cockpitShiftY), anchor: .center)
+                                context.draw(Text("Saddle").font(.caption2).bold().foregroundStyle(.teal.opacity(labelAlpha)), at: pt(186 + saddleShiftX, 56 + saddleShiftY), anchor: .center)
+                                context.draw(Text("Frame").font(.caption2).bold().foregroundStyle(.teal.opacity(labelAlpha)), at: pt(258, 142), anchor: .center)
+                                context.draw(Text("Drivetrain").font(.caption2).bold().foregroundStyle(.orange.opacity(labelAlpha)), at: pt(232, 279), anchor: .center)
+                                context.draw(Text("700c Wheel").font(.caption2).bold().foregroundStyle(.blue.opacity(labelAlpha)), at: pt(410, 280), anchor: .center)
+                                context.draw(Text("Brakes").font(.caption2).bold().foregroundStyle(.red.opacity(labelAlpha)), at: pt(372, 108), anchor: .center)
                             }
                         }
                         .frame(width: \(canvasWidth), height: \(canvasHeight))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16)
+                                .stroke(.secondary.opacity(0.2), lineWidth: 1)
+                        )
                         .onTapGesture(coordinateSpace: .local) { location in
-                            pickHotspot(at: location, width: \(canvasWidth).0, height: \(canvasHeight).0)
+                            pickSystem(at: location, width: \(canvasWidth).0, height: \(canvasHeight).0)
                         }
+                        .frame(maxWidth: .infinity)
+
+                        VStack(spacing: 8) {
+                            HStack {
+                                Label("Compose / Decompose", systemImage: "square.3.layers.3d")
+                                    .font(.caption)
+                                    .bold()
+                                Spacer()
+                                Text("\\(Int((explodeAmount * 100).rounded()))% Exploded")
+                                    .font(.caption)
+                                    .monospacedDigit()
+                                    .foregroundStyle(.blue)
+                                Button(explodeAmount > 0.5 ? "Assemble" : "Explode") {
+                                    targetExplode = explodeAmount > 0.5 ? 0.0 : 1.0
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.small)
+                            }
+
+                            HStack(spacing: 10) {
+                                Text("Assembled")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                Slider(value: $explodeAmount, in: 0...1)
+                                    .onChange(of: explodeAmount) { _, newValue in
+                                        if let target = targetExplode, abs(newValue - target) > 0.08 {
+                                            targetExplode = nil
+                                        }
+                                    }
+                                Text("Exploded")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(12)
+                        .background(.blue.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
 
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
@@ -413,9 +600,18 @@ enum IntelligentUIDemos {
                 .onReceive(timer) { _ in
                     if isPedaling {
                         let factor = braking ? 0.15 : 1.0
-                        let dCrank = (cadence / 60.0) * 2.0 * Double.pi * 0.05 * factor
+                        let dCrank = (cadence / 60.0) * 2.0 * Double.pi * 0.04 * factor
                         crankAngle += dCrank
                         wheelAngle += dCrank * gearRatio
+                    }
+                    if let target = targetExplode {
+                        let diff = target - explodeAmount
+                        if abs(diff) < 0.01 {
+                            explodeAmount = target
+                            targetExplode = nil
+                        } else {
+                            explodeAmount += diff * 0.22
+                        }
                     }
                 }
             }
@@ -424,12 +620,12 @@ enum IntelligentUIDemos {
 
         return ShowcaseDemo(
             id: "iui-7speed-bike",
-            title: "7-Speed Bike Simulator",
-            subtitle: "Spinning Canvas crank/spokes, hill power model & gear Chart",
+            title: "7-Speed Bike (Exploded View)",
+            subtitle: "Compose/decompose slider, realistic Canvas bike & gear sim",
             symbol: "bicycle",
             section: .intelligentUI,
-            badges: ["Timer Physics", "Canvas", "Gear Chart", "Intelligent UI"],
-            macOSFitNote: "Upgraded GPT-6 Intelligent UI demo: live spinning wheels & crank synced to your exact cadence and gear ratio, braking deceleration, hill-grade power (Watts), and a 7-gear speed chart.",
+            badges: ["Explode Slider", "Canvas", "Gear Sim", "Intelligent UI"],
+            macOSFitNote: "Matches OpenAI's GPT-6 exploded 7-speed bike demo: scrub the Compose/Decompose slider to pull Frame, Wheels, Fork, Cockpit, Saddle, 7-speed Drivetrain, and Rim Brakes apart with dashed assembly guides.",
             preferredStyle: .chatCard,
             chatPrompt: "Break down the design of a 7-speed bike.",
             files: [SourceFile(name: "SevenSpeedBike.swift", content: source)],
