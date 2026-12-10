@@ -60,6 +60,7 @@ extension Optional where Wrapped == MethodWitness {
 final class ProgramProtocol {
     let name: String
     let node: ProtocolDeclSyntax
+    let fileIndex: Int
     let existential: EnumDecl
     var properties: [PropertyRequirement] = []
     var methods: [MethodRequirement] = []
@@ -71,9 +72,10 @@ final class ProgramProtocol {
     var caseIndexes: [TypeRef: Int] = [:]
     var isSendable = false
 
-    init(name: String, node: ProtocolDeclSyntax) {
+    init(name: String, node: ProtocolDeclSyntax, fileIndex: Int) {
         self.name = name
         self.node = node
+        self.fileIndex = fileIndex
         existential = EnumDecl(name: "any \(name)")
         existential.isProtocolExistential = true
     }
@@ -114,7 +116,7 @@ extension Resolver {
                 )
                 continue
             }
-            let program = ProgramProtocol(name: name, node: node)
+            let program = ProgramProtocol(name: name, node: node, fileIndex: currentFileIndex)
             members[ObjectIdentifier(program.existential)] = NominalMembers()
             programProtocols[name] = program
             programProtocolsByExistential[ObjectIdentifier(program.existential)] = program
@@ -188,20 +190,30 @@ extension Resolver {
 }
 
 extension Resolver {
-    func declareProgramProtocols(_ declarations: [DeclSyntax]) {
+    func declareProgramProtocols(_ fileDeclarations: [[DeclSyntax]]) {
         guard !programProtocols.isEmpty else { return }
-        var extensionsByName: [String: [ExtensionDeclSyntax]] = [:]
-        for declaration in declarations {
-            guard let node = declaration.as(ExtensionDeclSyntax.self), let extended = node.extendedType.as(IdentifierTypeSyntax.self),
-                  extended.genericArgumentClause == nil, programProtocols[extended.name.text] != nil else { continue }
-            extensionsByName[extended.name.text, default: []].append(node)
+        var extensionsByName: [String: [(fileIndex: Int, node: ExtensionDeclSyntax)]] = [:]
+        for (fileIndex, declarations) in fileDeclarations.enumerated() {
+            for declaration in declarations {
+                guard let node = declaration.as(ExtensionDeclSyntax.self), let extended = node.extendedType.as(IdentifierTypeSyntax.self),
+                      extended.genericArgumentClause == nil, programProtocols[extended.name.text] != nil else { continue }
+                extensionsByName[extended.name.text, default: []].append((fileIndex: fileIndex, node: node))
+            }
         }
-        for program in programProtocols.values.sorted(by: { position(of: $0.node) < position(of: $1.node) }) {
+        let sorted = programProtocols.values.sorted {
+            if $0.fileIndex != $1.fileIndex { return $0.fileIndex < $1.fileIndex }
+            return $0.node.positionAfterSkippingLeadingTrivia.utf8Offset < $1.node.positionAfterSkippingLeadingTrivia.utf8Offset
+        }
+        for program in sorted {
             withDeclarationContext(program.type) {
-                rejectUnsupportedProtocolFeatures(program)
+                withFileContext(program.fileIndex) {
+                    rejectUnsupportedProtocolFeatures(program)
+                }
                 declareProtocolExtensions(of: program, in: extensionsByName[program.name] ?? [])
-                declareRequirements(of: program)
-                exposeExtensionMembers(of: program)
+                withFileContext(program.fileIndex) {
+                    declareRequirements(of: program)
+                    exposeExtensionMembers(of: program)
+                }
             }
         }
     }
@@ -229,30 +241,33 @@ extension Resolver {
         rejectUnsupportedModifiers(node.modifiers, allowing: [])
     }
 
-    private func declareProtocolExtensions(of program: ProgramProtocol, in extensions: [ExtensionDeclSyntax]) {
+    private func declareProtocolExtensions(of program: ProgramProtocol, in extensions: [(fileIndex: Int, node: ExtensionDeclSyntax)]) {
         let table = membersTable(of: program.type)
         var memberCount = 0
-        for node in extensions {
-            let at = position(of: node)
-            if let inheritance = node.inheritanceClause {
-                report(.unsupportedSyntax, at: at, item: "conformance \(text(of: inheritance)) added to the protocol \(program.name)", alternative: "list the protocol on each conforming type")
-            }
-            if let whereClause = node.genericWhereClause {
-                report(.unsupportedSyntax, at: at, item: "where clause \(text(of: whereClause)) on an extension of \(program.name)", alternative: "write the member in an extension of each type that needs it")
-            }
-            if let modifier = node.modifiers.first {
-                report(.unsupportedSyntax, at: position(of: modifier), item: "modifier '\(text(of: modifier))' on an extension", alternative: "put the access level on each member")
-            }
-            if !node.attributes.isEmpty {
-                report(.unsupportedSyntax, at: at, item: "attribute \(text(of: node.attributes))")
-            }
-            for member in node.memberBlock.members {
-                memberCount += 1
-                guard memberCount <= maximumProtocolExtensionMembers else {
-                    report(.unsupportedSyntax, at: position(of: member), item: "more than \(maximumProtocolExtensionMembers) members in the extensions of \(program.name)", alternative: "split the members across several protocols")
-                    break
+        for entry in extensions {
+            withFileContext(entry.fileIndex) {
+                let node = entry.node
+                let at = position(of: node)
+                if let inheritance = node.inheritanceClause {
+                    report(.unsupportedSyntax, at: at, item: "conformance \(text(of: inheritance)) added to the protocol \(program.name)", alternative: "list the protocol on each conforming type")
                 }
-                declareProtocolExtensionMember(member.decl, of: program)
+                if let whereClause = node.genericWhereClause {
+                    report(.unsupportedSyntax, at: at, item: "where clause \(text(of: whereClause)) on an extension of \(program.name)", alternative: "write the member in an extension of each type that needs it")
+                }
+                if let modifier = node.modifiers.first {
+                    report(.unsupportedSyntax, at: position(of: modifier), item: "modifier '\(text(of: modifier))' on an extension", alternative: "put the access level on each member")
+                }
+                if !node.attributes.isEmpty {
+                    report(.unsupportedSyntax, at: at, item: "attribute \(text(of: node.attributes))")
+                }
+                for member in node.memberBlock.members {
+                    memberCount += 1
+                    guard memberCount <= maximumProtocolExtensionMembers else {
+                        report(.unsupportedSyntax, at: position(of: member), item: "more than \(maximumProtocolExtensionMembers) members in the extensions of \(program.name)", alternative: "split the members across several protocols")
+                        break
+                    }
+                    declareProtocolExtensionMember(member.decl, of: program)
+                }
             }
         }
         if let table {

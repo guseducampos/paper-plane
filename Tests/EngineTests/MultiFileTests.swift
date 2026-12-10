@@ -370,6 +370,54 @@ struct MultiFileTests {
         return found
     }
 
+    @Test func protocolDeclaredInLibraryWorksAcrossMultipleFiles() {
+        let protoFile = SourceFile(
+            name: "Protocol.swift",
+            content: """
+            protocol Pricer {
+                var label: String { get }
+                func price(_ x: Int) -> Int
+            }
+            """,
+            isLibrary: true
+        )
+        let extFile = SourceFile(
+            name: "ProtocolExt.swift",
+            content: """
+            extension Pricer {
+                func describe(_ x: Int) -> String {
+                    "\\(label):\\(price(x))"
+                }
+            }
+            """,
+            isLibrary: true
+        )
+        let entryFile = SourceFile(
+            name: "Main.swift",
+            content: """
+            struct FlatPricer: Pricer {
+                let label = "flat"
+                func price(_ x: Int) -> Int { x + 5 }
+            }
+            struct DoublePricer: Pricer {
+                let label = "double"
+                func price(_ x: Int) -> Int { x * 2 }
+            }
+            let items: [any Pricer] = [FlatPricer(), DoublePricer()]
+            for item in items {
+                print(item.describe(10))
+            }
+            """
+        )
+
+        let result = runProgram(files: [protoFile, extFile, entryFile])
+        guard case .completed = result.outcome else {
+            Issue.record("expected multi-file protocol program to finish cleanly, got \(result.outcome)")
+            return
+        }
+        #expect(result.output == "flat:15\ndouble:20\n")
+    }
+
     private func firstAction(in node: ViewNode) -> Int? {
         for argument in node.arguments {
             switch argument {

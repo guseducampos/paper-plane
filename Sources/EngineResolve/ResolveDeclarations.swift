@@ -44,11 +44,7 @@ extension Resolver {
         resolveNominalShapes()
         shareClassStorage()
         rejectInfiniteLayouts()
-        for (index, declarations) in fileDeclarations.enumerated() {
-            withFileContext(index) {
-                declareProgramProtocols(declarations)
-            }
-        }
+        declareProgramProtocols(fileDeclarations)
         for (index, declarations) in fileDeclarations.enumerated() {
             withFileContext(index) {
                 declareFunctionSignatures(declarations)
