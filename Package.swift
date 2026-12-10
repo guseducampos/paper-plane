@@ -30,7 +30,10 @@ let minimumIOSVersion = "26.0"
 let macOSSDKVersion = "27.2"
 
 let recordsSDKVersion: [LinkerSetting] = [
-    .unsafeFlags(["-Xlinker", "-platform_version", "-Xlinker", "macos", "-Xlinker", minimumMacOSVersion, "-Xlinker", macOSSDKVersion]),
+    .unsafeFlags(
+        ["-Xlinker", "-platform_version", "-Xlinker", "macos", "-Xlinker", minimumMacOSVersion, "-Xlinker", macOSSDKVersion],
+        .when(platforms: [.macOS])
+    ),
 ]
 
 let package = Package(

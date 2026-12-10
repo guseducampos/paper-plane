@@ -10,10 +10,16 @@ struct DUIShowcaseApp: App {
     private let demos = DemoCatalog.allDemos()
 
     init() {
+        #if os(macOS)
         if CommandLine.arguments.contains("--verify") {
-            let status = DemoVerifier.verifyAll(DemoCatalog.allDemos())
+            let status = DemoVerifier.verifyAll(DemoCatalog.allDemos(compact: false), platform: .macOS)
             Foundation.exit(status)
         }
+        if CommandLine.arguments.contains("--verify-ios") {
+            let status = DemoVerifier.verifyAll(DemoCatalog.allDemos(compact: true), platform: .iOS)
+            Foundation.exit(status)
+        }
+        #endif
         #if canImport(AppKit)
         NSApplication.shared.setActivationPolicy(.regular)
         NSApplication.shared.activate(ignoringOtherApps: true)
@@ -22,14 +28,21 @@ struct DUIShowcaseApp: App {
 
     var body: some Scene {
         WindowGroup("Dynamic UI Showcase") {
-            ShowcaseRootView(host: host, demos: demos)
+            #if os(iOS)
+            IOSShowcaseRootView(host: host, demos: demos)
+            #else
+            MacShowcaseRootView(host: host, demos: demos)
                 .frame(minWidth: 980, minHeight: 640)
+            #endif
         }
+        #if os(macOS)
         .defaultSize(width: 1320, height: 840)
+        #endif
     }
 }
 
-struct ShowcaseRootView: View {
+#if os(macOS)
+struct MacShowcaseRootView: View {
     @ObservedObject var host: ShowcaseHost
     let demos: [ShowcaseDemo]
     @State private var selectedID: String?
@@ -57,7 +70,7 @@ struct ShowcaseRootView: View {
                     if !sectionItems.isEmpty {
                         Section(section.rawValue) {
                             ForEach(sectionItems) { demo in
-                                sidebarRow(demo)
+                                ShowcaseSidebarRow(demo: demo)
                                     .tag(demo.id)
                             }
                         }
@@ -132,14 +145,131 @@ struct ShowcaseRootView: View {
             host.select(demo)
         }
     }
+}
+#endif
 
-    private func sidebarRow(_ demo: ShowcaseDemo) -> some View {
+#if os(iOS)
+struct IOSShowcaseRootView: View {
+    @ObservedObject var host: ShowcaseHost
+    let demos: [ShowcaseDemo]
+    @State private var searchText = ""
+
+    private var filteredDemos: [ShowcaseDemo] {
+        guard !searchText.isEmpty else { return demos }
+        return demos.filter { demo in
+            demo.title.localizedCaseInsensitiveContains(searchText)
+                || demo.subtitle.localizedCaseInsensitiveContains(searchText)
+                || demo.badges.contains { $0.localizedCaseInsensitiveContains(searchText) }
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(DemoSection.allCases) { section in
+                    let sectionItems = filteredDemos.filter { $0.section == section }
+                    if !sectionItems.isEmpty {
+                        Section(section.rawValue) {
+                            ForEach(sectionItems) { demo in
+                                NavigationLink(value: demo) {
+                                    ShowcaseSidebarRow(demo: demo)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle("Dynamic UI")
+            .searchable(text: $searchText, prompt: "Filter demos...")
+            .navigationDestination(for: ShowcaseDemo.self) { demo in
+                IOSDemoDetailView(host: host, demo: demo)
+            }
+        }
+    }
+}
+
+struct IOSDemoDetailView: View {
+    @ObservedObject var host: ShowcaseHost
+    let demo: ShowcaseDemo
+    @State private var showInspector = false
+
+    var body: some View {
+        ShowcaseDetailStage(host: host, demo: demo)
+            .navigationTitle(demo.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button {
+                        host.replayStreaming()
+                    } label: {
+                        Image(systemName: "waveform")
+                    }
+
+                    Button {
+                        showInspector = true
+                    } label: {
+                        Image(systemName: "slider.horizontal.3")
+                    }
+
+                    Menu {
+                        Picker("Layout", selection: $host.presentationStyle) {
+                            ForEach(PresentationStyle.allCases) { style in
+                                Text(style.rawValue).tag(style)
+                            }
+                        }
+
+                        Picker("Brand Theme", selection: $host.brandTheme) {
+                            ForEach(BrandTheme.allCases) { theme in
+                                Text(theme.rawValue).tag(theme)
+                            }
+                        }
+
+                        Divider()
+
+                        Button {
+                            host.resetSession()
+                        } label: {
+                            Label("Reset Session", systemImage: "arrow.counterclockwise")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                }
+            }
+            .sheet(isPresented: $showInspector) {
+                NavigationStack {
+                    ShowcaseInspectorView(host: host)
+                        .navigationTitle("Inspector")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button("Done") {
+                                    showInspector = false
+                                }
+                            }
+                        }
+                }
+            }
+            .onAppear {
+                if host.currentDemo?.id != demo.id {
+                    host.select(demo)
+                }
+            }
+    }
+}
+#endif
+
+struct ShowcaseSidebarRow: View {
+    let demo: ShowcaseDemo
+
+    var body: some View {
         HStack(spacing: 10) {
             Image(systemName: demo.symbol)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 28, height: 28)
-                .background(badgeColor(for: demo).gradient, in: RoundedRectangle(cornerRadius: 7))
+                .background(badgeColor.gradient, in: RoundedRectangle(cornerRadius: 7))
             VStack(alignment: .leading, spacing: 2) {
                 Text(demo.title)
                     .font(.subheadline)
@@ -154,7 +284,7 @@ struct ShowcaseRootView: View {
         .padding(.vertical, 3)
     }
 
-    private func badgeColor(for demo: ShowcaseDemo) -> Color {
+    private var badgeColor: Color {
         switch demo.section {
         case .macOSFit:
             switch demo.id {

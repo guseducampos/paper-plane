@@ -2,7 +2,7 @@ import Engine
 import Foundation
 
 enum ShowcaseDemos {
-    static func aiChatTravelCard() -> ShowcaseDemo {
+    static func aiChatTravelCard(compact: Bool = false) -> ShowcaseDemo {
         let itineraryJSON = """
         {
           "destination": "Kyoto, Japan",
@@ -142,44 +142,49 @@ enum ShowcaseDemos {
 
                         Divider()
 
-                        HStack {
+                        VStack(spacing: 8) {
                             Stepper("Travelers: \\(travelers)", value: $travelers, in: 1...6)
                                 .font(.subheadline)
-                            Spacer()
-                            Toggle("JR Pass", isOn: $includeRailPass)
+                            Toggle("Include JR Rail Pass (+$220)", isOn: $includeRailPass)
                                 .toggleStyle(.switch)
                                 .font(.subheadline)
                         }
 
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Estimated Total")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Text(totalCost, format: .currency(code: "USD").precision(.fractionLength(0)))
-                                    .font(.title2)
-                                    .bold()
-                                    .monospacedDigit()
-                            }
-                            Spacer()
-                            Button("Details") {
-                                showBreakdown = true
-                            }
-                            .buttonStyle(.bordered)
-
-                            Button("Copy Plan") {
-                                Task {
-                                    await copySummary()
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Estimated Total")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                    Text(totalCost, format: .currency(code: "USD").precision(.fractionLength(0)))
+                                        .font(.title2)
+                                        .bold()
+                                        .monospacedDigit()
                                 }
-                            }
-                            .buttonStyle(.bordered)
-
-                            Button("Ask Follow-Up") {
-                                Task {
-                                    await askFollowUp()
+                                Spacer()
+                                Button("Details") {
+                                    showBreakdown = true
                                 }
+                                .buttonStyle(.bordered)
                             }
-                            .buttonStyle(.borderedProminent)
+
+                            HStack(spacing: 8) {
+                                Button("Copy Plan") {
+                                    Task {
+                                        await copySummary()
+                                    }
+                                }
+                                .buttonStyle(.bordered)
+                                .frame(maxWidth: .infinity)
+
+                                Button("Ask Follow-Up") {
+                                    Task {
+                                        await askFollowUp()
+                                    }
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .frame(maxWidth: .infinity)
+                            }
                         }
                     }
                 }
@@ -272,7 +277,9 @@ enum ShowcaseDemos {
             symbol: "bubble.left.and.text.bubble.right.fill",
             section: .macOSFit,
             badges: ["HostData", "Host", "Charts", ".inlineCard"],
-            macOSFitNote: "Shows an agent-generated SwiftUI card embedded inline in a macOS chat thread. Buttons call Host.sendPrompt, Host.copy, and Host.emit back into the native macOS host, while sheets stay contained inside the card.",
+            macOSFitNote: compact
+                ? "Agent-generated SwiftUI card inline in an iPhone chat thread. Buttons dispatch Host.sendPrompt, Host.copy, and Host.emit back to the iOS host, with sheets contained inside the card."
+                : "Shows an agent-generated SwiftUI card embedded inline in a macOS chat thread. Buttons call Host.sendPrompt, Host.copy, and Host.emit back into the native macOS host, while sheets stay contained inside the card.",
             preferredStyle: .chatCard,
             chatPrompt: "Compare Kyoto flight options for May 14–18 and let me adjust travelers and JR Pass.",
             files: [SourceFile(name: "TravelCard.swift", content: source)],
@@ -281,7 +288,7 @@ enum ShowcaseDemos {
         )
     }
 
-    static func macTelemetryInspector() -> ShowcaseDemo {
+    static func macTelemetryInspector(compact: Bool = false) -> ShowcaseDemo {
         let processors = ProcessInfo.processInfo.activeProcessorCount
         let memoryGB = Int(Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824.0)
         let hostName = ProcessInfo.processInfo.hostName
@@ -408,9 +415,9 @@ enum ShowcaseDemos {
                     VStack(alignment: .leading, spacing: 16) {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Mac Telemetry Inspector")
-                                    .font(.title2)
-                                    .bold()
+                                Text("\(compact ? "Device Telemetry" : "Mac Telemetry Inspector")")
+                                        .font(.title2)
+                                        .bold()
                                 if let snapshot {
                                     Text("\\(snapshot.machine) • \\(snapshot.cores) cores • \\(snapshot.memoryGB) GB RAM (read-only HostData)")
                                         .font(.caption)
@@ -564,7 +571,7 @@ enum ShowcaseDemos {
 
         return ShowcaseDemo(
             id: "mac-telemetry",
-            title: "Mac Telemetry Inspector",
+            title: compact ? "Device Telemetry" : "Mac Telemetry Inspector",
             subtitle: "Real host metrics via HostData, Canvas gauges & Date Charts",
             symbol: "gauge.with.dots.needle.67percent",
             section: .macOSFit,
@@ -578,16 +585,36 @@ enum ShowcaseDemos {
         )
     }
 
-    static func interactiveCanvasLab() -> ShowcaseDemo {
+    static func interactiveCanvasLab(compact: Bool = false) -> ShowcaseDemo {
+        let canvasWidth = compact ? 330 : 500
+        let canvasHeight = compact ? 240 : 320
+        let maxX = canvasWidth - 20
+        let maxY = canvasHeight - 20
+        let p0x = compact ? 36 : 56
+        let p0y = compact ? 175 : 230
+        let c1x = compact ? 105 : 155
+        let c1y = compact ? 42 : 55
+        let c2x = compact ? 225 : 345
+        let c2y = compact ? 198 : 265
+        let p3x = compact ? 294 : 444
+        let p3y = compact ? 68 : 90
+        let archC1x = compact ? 95 : 140
+        let archC2x = compact ? 235 : 360
+        let archY = compact ? 190 : 250
+        let sMidY = compact ? 120 : 160
+        let sC1x = compact ? 190 : 280
+        let sC2x = compact ? 140 : 220
+        let sC2y = compact ? 216 : 292
+
         let source = """
         import SwiftUI
         import Capabilities
 
         struct ContentView: View {
-            @State private var p0 = CGPoint(x: 56, y: 230)
-            @State private var c1 = CGPoint(x: 155, y: 55)
-            @State private var c2 = CGPoint(x: 345, y: 265)
-            @State private var p3 = CGPoint(x: 444, y: 90)
+            @State private var p0 = CGPoint(x: \(p0x), y: \(p0y))
+            @State private var c1 = CGPoint(x: \(c1x), y: \(c1y))
+            @State private var c2 = CGPoint(x: \(c2x), y: \(c2y))
+            @State private var p3 = CGPoint(x: \(p3x), y: \(p3y))
             @State private var activeHandle = 1
             @State private var showGrid = true
             @State private var showTangents = true
@@ -596,8 +623,8 @@ enum ShowcaseDemos {
             @State private var copiedNotice = false
 
             private func clamp(_ point: CGPoint) -> CGPoint {
-                let x = min(max(point.x, 24), 476)
-                let y = min(max(point.y, 24), 296)
+                let x = min(max(point.x, 20), \(maxX))
+                let y = min(max(point.y, 20), \(maxY))
                 return CGPoint(x: x, y: y)
             }
 
@@ -630,20 +657,20 @@ enum ShowcaseDemos {
             private func applyPreset(_ kind: Int) {
                 withAnimation(.snappy) {
                     if kind == 0 {
-                        p0 = CGPoint(x: 56, y: 230)
-                        c1 = CGPoint(x: 155, y: 55)
-                        c2 = CGPoint(x: 345, y: 265)
-                        p3 = CGPoint(x: 444, y: 90)
+                        p0 = CGPoint(x: \(p0x), y: \(p0y))
+                        c1 = CGPoint(x: \(c1x), y: \(c1y))
+                        c2 = CGPoint(x: \(c2x), y: \(c2y))
+                        p3 = CGPoint(x: \(p3x), y: \(p3y))
                     } else if kind == 1 {
-                        p0 = CGPoint(x: 56, y: 250)
-                        c1 = CGPoint(x: 140, y: 40)
-                        c2 = CGPoint(x: 360, y: 40)
-                        p3 = CGPoint(x: 444, y: 250)
+                        p0 = CGPoint(x: \(p0x), y: \(archY))
+                        c1 = CGPoint(x: \(archC1x), y: 34)
+                        c2 = CGPoint(x: \(archC2x), y: 34)
+                        p3 = CGPoint(x: \(p3x), y: \(archY))
                     } else {
-                        p0 = CGPoint(x: 68, y: 160)
-                        c1 = CGPoint(x: 280, y: 28)
-                        c2 = CGPoint(x: 220, y: 292)
-                        p3 = CGPoint(x: 432, y: 160)
+                        p0 = CGPoint(x: \(p0x), y: \(sMidY))
+                        c1 = CGPoint(x: \(sC1x), y: 24)
+                        c2 = CGPoint(x: \(sC2x), y: \(sC2y))
+                        p3 = CGPoint(x: \(p3x), y: \(sMidY))
                     }
                 }
             }
@@ -653,109 +680,108 @@ enum ShowcaseDemos {
             }
 
             var body: some View {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 6) {
                             Text("Interactive Bezier Studio")
                                 .font(.title2)
                                 .bold()
                             Text("Drag directly on the Canvas or tap near any point to reshape the cubic curve")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Button("Wave") { applyPreset(0) }.buttonStyle(.bordered)
-                        Button("Arch") { applyPreset(1) }.buttonStyle(.bordered)
-                        Button("S-Curve") { applyPreset(2) }.buttonStyle(.bordered)
-                    }
-
-                    Canvas { context, size in
-                        let bounds = CGRect(x: 0, y: 0, width: size.width, height: size.height)
-                        context.fill(Path(roundedRect: bounds, cornerRadius: 14), with: .color(.secondary.opacity(0.06)))
-
-                        if showGrid {
-                            var grid = Path()
-                            var x = 40.0
-                            while x < size.width {
-                                grid.move(to: CGPoint(x: x, y: 0))
-                                grid.addLine(to: CGPoint(x: x, y: size.height))
-                                x += 40
+                            HStack(spacing: 8) {
+                                Button("Wave") { applyPreset(0) }.buttonStyle(.bordered)
+                                Button("Arch") { applyPreset(1) }.buttonStyle(.bordered)
+                                Button("S-Curve") { applyPreset(2) }.buttonStyle(.bordered)
                             }
-                            var y = 40.0
-                            while y < size.height {
-                                grid.move(to: CGPoint(x: 0, y: y))
-                                grid.addLine(to: CGPoint(x: size.width, y: y))
-                                y += 40
+                        }
+
+                        Canvas { context, size in
+                            let bounds = CGRect(x: 0, y: 0, width: size.width, height: size.height)
+                            context.fill(Path(roundedRect: bounds, cornerRadius: 14), with: .color(.secondary.opacity(0.06)))
+
+                            if showGrid {
+                                var grid = Path()
+                                var x = 40.0
+                                while x < size.width {
+                                    grid.move(to: CGPoint(x: x, y: 0))
+                                    grid.addLine(to: CGPoint(x: x, y: size.height))
+                                    x += 40
+                                }
+                                var y = 40.0
+                                while y < size.height {
+                                    grid.move(to: CGPoint(x: 0, y: y))
+                                    grid.addLine(to: CGPoint(x: size.width, y: y))
+                                    y += 40
+                                }
+                                context.stroke(grid, with: .color(.secondary.opacity(0.14)), lineWidth: 1)
                             }
-                            context.stroke(grid, with: .color(.secondary.opacity(0.14)), lineWidth: 1)
-                        }
 
-                        if showFill {
-                            var area = Path()
-                            area.move(to: CGPoint(x: p0.x, y: size.height - 20))
-                            area.addLine(to: p0)
-                            area.addCurve(to: p3, control1: c1, control2: c2)
-                            area.addLine(to: CGPoint(x: p3.x, y: size.height - 20))
-                            area.closeSubpath()
-                            context.fill(area, with: .color(.blue.opacity(0.12)))
-                        }
-
-                        if showTangents {
-                            var t1 = Path()
-                            t1.move(to: p0)
-                            t1.addLine(to: c1)
-                            context.stroke(t1, with: .color(.orange.opacity(0.75)), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-
-                            var t2 = Path()
-                            t2.move(to: p3)
-                            t2.addLine(to: c2)
-                            context.stroke(t2, with: .color(.purple.opacity(0.75)), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-                        }
-
-                        var curve = Path()
-                        curve.move(to: p0)
-                        curve.addCurve(to: p3, control1: c1, control2: c2)
-                        context.stroke(curve, with: .color(.blue), style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round))
-
-                        let handles = [p0, c1, c2, p3]
-                        let labels = ["P0", "C1", "C2", "P3"]
-                        let colors: [Color] = [.blue, .orange, .purple, .blue]
-
-                        for idx in 0..<4 {
-                            let pt = handles[idx]
-                            let isSelected = idx == activeHandle
-                            let r = isSelected ? 10.0 : 7.5
-                            let circleRect = CGRect(x: pt.x - r, y: pt.y - r, width: r * 2, height: r * 2)
-                            context.fill(Path(ellipseIn: circleRect), with: .color(colors[idx]))
-                            if isSelected {
-                                let ring = CGRect(x: pt.x - 15, y: pt.y - 15, width: 30, height: 30)
-                                context.stroke(Path(ellipseIn: ring), with: .color(colors[idx].opacity(0.45)), lineWidth: 2)
+                            if showFill {
+                                var area = Path()
+                                area.move(to: CGPoint(x: p0.x, y: size.height - 16))
+                                area.addLine(to: p0)
+                                area.addCurve(to: p3, control1: c1, control2: c2)
+                                area.addLine(to: CGPoint(x: p3.x, y: size.height - 16))
+                                area.closeSubpath()
+                                context.fill(area, with: .color(.blue.opacity(0.12)))
                             }
-                            context.draw(
-                                Text(labels[idx]).font(.caption2).bold(),
-                                at: CGPoint(x: pt.x, y: pt.y - 18),
-                                anchor: .center
-                            )
-                        }
-                    }
-                    .frame(width: 500, height: 320)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14)
-                            .stroke(.secondary.opacity(0.22), lineWidth: 1)
-                    )
-                    .onTapGesture(coordinateSpace: .local) { location in
-                        selectClosest(to: location)
-                        moveActive(to: location)
-                    }
-                    .simultaneousGesture(
-                        DragGesture(minimumDistance: 0)
-                            .onChanged { value in
-                                selectClosest(to: value.startLocation)
-                                moveActive(to: value.location)
-                            }
-                    )
 
-                    HStack(spacing: 16) {
+                            if showTangents {
+                                var t1 = Path()
+                                t1.move(to: p0)
+                                t1.addLine(to: c1)
+                                context.stroke(t1, with: .color(.orange.opacity(0.75)), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+
+                                var t2 = Path()
+                                t2.move(to: p3)
+                                t2.addLine(to: c2)
+                                context.stroke(t2, with: .color(.purple.opacity(0.75)), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                            }
+
+                            var curve = Path()
+                            curve.move(to: p0)
+                            curve.addCurve(to: p3, control1: c1, control2: c2)
+                            context.stroke(curve, with: .color(.blue), style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round))
+
+                            let handles = [p0, c1, c2, p3]
+                            let labels = ["P0", "C1", "C2", "P3"]
+                            let colors: [Color] = [.blue, .orange, .purple, .blue]
+
+                            for idx in 0..<4 {
+                                let pt = handles[idx]
+                                let isSelected = idx == activeHandle
+                                let r = isSelected ? 10.0 : 7.5
+                                let circleRect = CGRect(x: pt.x - r, y: pt.y - r, width: r * 2, height: r * 2)
+                                context.fill(Path(ellipseIn: circleRect), with: .color(colors[idx]))
+                                if isSelected {
+                                    let ring = CGRect(x: pt.x - 15, y: pt.y - 15, width: 30, height: 30)
+                                    context.stroke(Path(ellipseIn: ring), with: .color(colors[idx].opacity(0.45)), lineWidth: 2)
+                                }
+                                context.draw(
+                                    Text(labels[idx]).font(.caption2).bold(),
+                                    at: CGPoint(x: pt.x, y: pt.y - 18),
+                                    anchor: .center
+                                )
+                            }
+                        }
+                        .frame(width: \(canvasWidth), height: \(canvasHeight))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14)
+                                .stroke(.secondary.opacity(0.22), lineWidth: 1)
+                        )
+                        .onTapGesture(coordinateSpace: .local) { location in
+                            selectClosest(to: location)
+                            moveActive(to: location)
+                        }
+                        .simultaneousGesture(
+                            DragGesture(minimumDistance: 0)
+                                .onChanged { value in
+                                    selectClosest(to: value.startLocation)
+                                    moveActive(to: value.location)
+                                }
+                        )
+
                         Picker("Active Point", selection: $activeHandle) {
                             Text("P0").tag(0)
                             Text("C1").tag(1)
@@ -763,38 +789,36 @@ enum ShowcaseDemos {
                             Text("P3").tag(3)
                         }
                         .pickerStyle(.segmented)
-                        .frame(width: 210)
 
-                        Toggle("Grid", isOn: $showGrid)
-                        Toggle("Tangents", isOn: $showTangents)
-                        Toggle("Fill", isOn: $showFill)
+                        HStack(spacing: 14) {
+                            Toggle("Grid", isOn: $showGrid)
+                            Toggle("Tangents", isOn: $showTangents)
+                            Toggle("Fill", isOn: $showFill)
+                        }
+                        .font(.subheadline)
 
-                        Spacer()
-                    }
-                    .font(.subheadline)
+                        HStack {
+                            Text("Stroke \\(Int(strokeWidth))pt")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Slider(value: $strokeWidth, in: 1...10)
+                            Button(copiedNotice ? "Copied!" : "Copy SVG") {
+                                Task {
+                                    try? await Host.copy(svgPathString)
+                                    copiedNotice = true
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                        }
 
-                    HStack {
-                        Text("Stroke \\(Int(strokeWidth))pt")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Slider(value: $strokeWidth, in: 1...10)
-                            .frame(width: 140)
-                        Spacer()
                         Text(svgPathString)
-                            .font(.caption)
+                            .font(.caption2)
                             .monospaced()
                             .foregroundStyle(.secondary)
-                        Button(copiedNotice ? "Copied SVG!" : "Copy SVG") {
-                            Task {
-                                try? await Host.copy(svgPathString)
-                                copiedNotice = true
-                            }
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
                     }
+                    .padding(16)
                 }
-                .padding(20)
             }
         }
         """
@@ -987,7 +1011,7 @@ enum ShowcaseDemos {
         )
     }
 
-    static func sandboxedLocationExplorer() -> ShowcaseDemo {
+    static func sandboxedLocationExplorer(compact: Bool = false) -> ShowcaseDemo {
         let placesJSON = """
         [
           {"id": "coffee", "name": "Blue Bottle Coffee", "category": "Cafe", "dLat": 0.004, "dLon": -0.005, "rating": 4.7},
@@ -1019,28 +1043,29 @@ enum ShowcaseDemos {
             @State private var denied = false
 
             var body: some View {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Sandboxed Location Radar")
-                                .font(.title2)
-                                .bold()
-                            Text(locationStatus)
-                                .font(.caption)
-                                .foregroundStyle(denied ? .orange : .secondary)
-                        }
-                        Spacer()
-                        Button {
-                            Task {
-                                await requestLocation()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Sandboxed Location Radar")
+                                    .font(.title2)
+                                    .bold()
+                                Text(locationStatus)
+                                    .font(.caption)
+                                    .foregroundStyle(denied ? .orange : .secondary)
                             }
-                        } label: {
-                            Label("Locate Me", systemImage: "location.fill")
+                            Spacer()
+                            Button {
+                                Task {
+                                    await requestLocation()
+                                }
+                            } label: {
+                                Label("Locate", systemImage: "location.fill")
+                            }
+                            .buttonStyle(.borderedProminent)
                         }
-                        .buttonStyle(.borderedProminent)
-                    }
 
-                    HStack(alignment: .top, spacing: 16) {
+                        \(compact ? "VStack(alignment: .center, spacing: 14)" : "HStack(alignment: .top, spacing: 16)") {
                         Canvas { context, size in
                             let center = CGPoint(x: size.width / 2, y: size.height / 2)
                             let maxR = min(size.width, size.height) / 2 - 14
@@ -1134,7 +1159,8 @@ enum ShowcaseDemos {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                .padding(20)
+                .padding(16)
+                }
                 .task {
                     await loadPlaces()
                     await requestLocation()

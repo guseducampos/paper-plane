@@ -3,7 +3,11 @@ import EngineSwiftUI
 import Foundation
 
 public enum DemoSection: String, CaseIterable, Identifiable, Sendable {
+    #if os(iOS)
+    case macOSFit = "iPhone Host Fit"
+    #else
     case macOSFit = "macOS Host Fit"
+    #endif
     case examples = "Example Apps"
 
     public var id: String { rawValue }
@@ -47,22 +51,27 @@ public struct ShowcaseDemo: Identifiable, Hashable, Sendable {
 }
 
 public enum DemoCatalog {
-    public static func allDemos() -> [ShowcaseDemo] {
-        macOSFitDemos() + exampleDemos()
+    public static func allDemos(compact: Bool? = nil) -> [ShowcaseDemo] {
+        #if os(iOS)
+        let isCompact = compact ?? true
+        #else
+        let isCompact = compact ?? false
+        #endif
+        return macOSFitDemos(compact: isCompact) + exampleDemos(forIOS: isCompact)
     }
 
-    public static func macOSFitDemos() -> [ShowcaseDemo] {
+    public static func macOSFitDemos(compact: Bool = false) -> [ShowcaseDemo] {
         [
-            ShowcaseDemos.aiChatTravelCard(),
-            ShowcaseDemos.macTelemetryInspector(),
-            ShowcaseDemos.interactiveCanvasLab(),
+            ShowcaseDemos.aiChatTravelCard(compact: compact),
+            ShowcaseDemos.macTelemetryInspector(compact: compact),
+            ShowcaseDemos.interactiveCanvasLab(compact: compact),
             ShowcaseDemos.multiFileBrandKit(),
-            ShowcaseDemos.sandboxedLocationExplorer(),
+            ShowcaseDemos.sandboxedLocationExplorer(compact: compact),
             ShowcaseDemos.lazyPackageExplorer(),
         ]
     }
 
-    public static func exampleDemos() -> [ShowcaseDemo] {
+    public static func exampleDemos(forIOS: Bool = false) -> [ShowcaseDemo] {
         let specs: [(id: String, file: String, title: String, subtitle: String, symbol: String, badges: [String], note: String)] = [
             (
                 "example-weather",
@@ -138,7 +147,7 @@ public enum DemoCatalog {
             ),
         ]
 
-        guard let root = findExamplesDirectory() else { return [] }
+        guard let root = findExamplesDirectory(forIOS: forIOS) else { return [] }
         return specs.compactMap { spec in
             let url = root.appending(path: spec.file)
             guard let source = try? String(contentsOf: url, encoding: .utf8) else { return nil }
@@ -159,16 +168,21 @@ public enum DemoCatalog {
         }
     }
 
-    private static func findExamplesDirectory() -> URL? {
+    private static func findExamplesDirectory(forIOS: Bool) -> URL? {
         let manager = FileManager.default
-        let candidates: [URL] = [
-            URL(fileURLWithPath: manager.currentDirectoryPath).appending(path: "Examples"),
+        var candidates: [URL] = []
+        if let bundleExamples = Bundle.main.resourceURL?.appending(path: "Examples") {
+            candidates.append(bundleExamples)
+        }
+        let relativePath = forIOS ? "Examples/ios" : "Examples"
+        candidates.append(URL(fileURLWithPath: manager.currentDirectoryPath).appending(path: relativePath))
+        candidates.append(
             URL(fileURLWithPath: #filePath)
                 .deletingLastPathComponent()
                 .deletingLastPathComponent()
                 .deletingLastPathComponent()
-                .appending(path: "Examples"),
-        ]
+                .appending(path: relativePath)
+        )
         for candidate in candidates {
             var isDirectory: ObjCBool = false
             if manager.fileExists(atPath: candidate.path, isDirectory: &isDirectory), isDirectory.boolValue {
@@ -181,10 +195,10 @@ public enum DemoCatalog {
 
 @MainActor
 enum DemoVerifier {
-    static func verifyAll(_ demos: [ShowcaseDemo]) -> Int32 {
+    static func verifyAll(_ demos: [ShowcaseDemo], platform: TargetPlatform = .current) -> Int32 {
         var failed = 0
         for demo in demos {
-            let timed = compileProgramTimed(files: demo.files)
+            let timed = compileProgramTimed(files: demo.files, platform: platform)
             switch timed.result {
             case .rejected(let diagnostics):
                 failed += 1
@@ -207,7 +221,7 @@ enum DemoVerifier {
                 }
                 let libraries = Array(demo.files.dropLast())
                 guard let entry = demo.files.last else { continue }
-                let streamer = StreamingCompiler(libraries: libraries, entryName: entry.name)
+                let streamer = StreamingCompiler(libraries: libraries, entryName: entry.name, platform: platform)
                 var readySeen = false
                 for line in entry.content.split(separator: "\n", omittingEmptySubsequences: false) {
                     if case .ready = streamer.append(String(line) + "\n") {
@@ -225,7 +239,7 @@ enum DemoVerifier {
                 print(String(format: "PASS [%-22s] %.2f ms | %d files | streamReady=%@", (demo.id as NSString).utf8String!, ms, demo.files.count, readySeen ? "yes" : "no"))
             }
         }
-        print("Verified \(demos.count) demos: \(demos.count - failed) passed, \(failed) failed.")
+        print("Verified \(demos.count) demos (\(platform)): \(demos.count - failed) passed, \(failed) failed.")
         return failed == 0 ? 0 : 1
     }
 }

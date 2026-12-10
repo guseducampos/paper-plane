@@ -4,6 +4,8 @@ import Foundation
 import SwiftUI
 #if canImport(AppKit)
 import AppKit
+#elseif canImport(UIKit)
+import UIKit
 #endif
 
 public enum BrandTheme: String, CaseIterable, Identifiable, Sendable {
@@ -386,6 +388,8 @@ public final class ShowcaseHost: ObservableObject {
             #if canImport(AppKit)
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
+            #elseif canImport(UIKit)
+            UIPasteboard.general.string = text
             #endif
             appendEvent(.copy, text)
         }

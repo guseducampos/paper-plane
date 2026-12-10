@@ -23,6 +23,8 @@ struct ShowcaseDetailStage: View {
     private var stageBackground: some View {
         #if canImport(AppKit)
         Color(nsColor: .underPageBackgroundColor)
+        #elseif canImport(UIKit)
+        Color(uiColor: .systemGroupedBackground)
         #else
         Color.secondary.opacity(0.08)
         #endif
@@ -30,19 +32,13 @@ struct ShowcaseDetailStage: View {
 
     private var headerBar: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .center, spacing: 10) {
+            HStack(alignment: .center, spacing: 8) {
                 Image(systemName: demo.symbol)
-                    .font(.title3)
+                    .font(.headline)
                     .foregroundStyle(.tint)
                 Text(demo.title)
                     .font(.headline)
-                ForEach(demo.badges, id: \.self) { badge in
-                    Text(badge)
-                        .font(.caption2)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background(.secondary.opacity(0.14), in: Capsule())
-                }
+                    .lineLimit(1)
                 Spacer()
                 if let timings = host.compileTimings {
                     Label(formatDuration(timings.parse + timings.resolve + timings.emit), systemImage: "bolt.fill")
@@ -54,13 +50,24 @@ struct ShowcaseDetailStage: View {
                         .background(.secondary.opacity(0.1), in: Capsule())
                 }
             }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(demo.badges, id: \.self) { badge in
+                        Text(badge)
+                            .font(.caption2)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(.secondary.opacity(0.14), in: Capsule())
+                    }
+                }
+            }
             Text(demo.macOSFitNote)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
         .background(.bar)
     }
 
@@ -136,7 +143,11 @@ struct ShowcaseDetailStage: View {
                         .stroke(.secondary.opacity(0.18), lineWidth: 1)
                 )
                 .shadow(color: .black.opacity(0.06), radius: 10, y: 3)
+                #if os(iOS)
+                .padding(10)
+                #else
                 .padding(18)
+                #endif
             } else {
                 streamingPlaceholder
             }
@@ -182,7 +193,10 @@ struct ShowcaseDetailStage: View {
                                     .frame(height: 220)
                             }
                         }
-                        .frame(width: 520, alignment: .top)
+                        .frame(maxWidth: .infinity, alignment: .top)
+                        #if os(macOS)
+                        .frame(maxWidth: 520, alignment: .top)
+                        #endif
                         .frame(minHeight: 260, alignment: .top)
                         .background(cardSurface)
                         .clipShape(RoundedRectangle(cornerRadius: 16))
@@ -194,6 +208,9 @@ struct ShowcaseDetailStage: View {
                     }
                     Spacer()
                 }
+                #if os(iOS)
+                .padding(.trailing, 4)
+                #endif
 
                 ForEach(Array(host.chatFollowUps.enumerated()), id: \.offset) { _, prompt in
                     HStack {
@@ -212,7 +229,11 @@ struct ShowcaseDetailStage: View {
                     }
                 }
             }
+            #if os(iOS)
+            .padding(12)
+            #else
             .padding(22)
+            #endif
         }
     }
 
@@ -229,6 +250,8 @@ struct ShowcaseDetailStage: View {
     private var cardSurface: Color {
         #if canImport(AppKit)
         Color(nsColor: .windowBackgroundColor)
+        #elseif canImport(UIKit)
+        Color(uiColor: .secondarySystemGroupedBackground)
         #else
         Color.white
         #endif
@@ -327,7 +350,9 @@ struct ShowcaseInspectorView: View {
                 metricsTab
             }
         }
+        #if os(macOS)
         .frame(minWidth: 320)
+        #endif
     }
 
     private var sourceEditorTab: some View {
@@ -445,7 +470,7 @@ struct ShowcaseInspectorView: View {
                     .padding(.vertical, 2)
                 }
             }
-            .listStyle(.inset)
+            .listStyle(.plain)
 
             if !host.stdoutLines.isEmpty {
                 Divider()

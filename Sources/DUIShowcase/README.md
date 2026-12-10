@@ -1,10 +1,10 @@
 # DUIShowcase
 
-A native macOS SwiftUI showcase app that demonstrates what the Dynamic UI interpreter can build and how untrusted, interpreted SwiftUI programs fit naturally inside a macOS host app.
+A native SwiftUI showcase app for macOS and iOS (iPhone simulator) that demonstrates what the Dynamic UI interpreter can build and how untrusted, interpreted SwiftUI programs fit naturally inside a host app.
 
 ```mermaid
 flowchart LR
-    sidebar["Left Sidebar<br/>macOS-fit demos + Examples"] --> host["ShowcaseHost<br/>compileProgram / StreamingCompiler"]
+    sidebar["Sidebar / List<br/>Host-fit demos + Examples"] --> host["ShowcaseHost<br/>compileProgram / StreamingCompiler"]
     host --> session["ProgramSession<br/>Host + HostData + Location"]
     session --> view["ProgramView<br/>Window or Chat Inline Card"]
     view --> inspector["Inspector<br/>Source editor, Host events, Metrics"]
@@ -12,13 +12,14 @@ flowchart LR
 
 ## Capabilities demonstrated
 
-- **macOS host fit:** inline AI chat cards (`ProgramCardSizing.inlineCard`), host-injected local data (`HostData`), host action dispatch (`Host.sendPrompt`, `Host.emit`, `Host.copy`), capability grant/revoke sandboxing (`Location`, `HostData`, `Host`), live `DesignTokens` brand re-skinning, and contained navigation/presentations that never touch the host window.
-- **Interpreter features:** multi-file `[SourceFile]` compilation with shared component libraries, declaration-granularity streaming via `StreamingCompiler`, interactive `Canvas` + `DragGesture` + `SpatialTapGesture`, Swift Charts with `.stride(...)` axis marks and `Date?` selection, lazy 10,000-row lists, and real-world apps from `Examples/`.
+- **Host fit (macOS & iPhone):** inline AI chat cards (`ProgramCardSizing.inlineCard`), host-injected local data (`HostData`), host action dispatch (`Host.sendPrompt`, `Host.emit`, `Host.copy`), capability grant/revoke sandboxing (`Location`, `HostData`, `Host`), live `DesignTokens` brand re-skinning, and contained navigation/presentations that never touch the host window.
+- **Interpreter features:** multi-file `[SourceFile]` compilation with shared component libraries, declaration-granularity streaming via `StreamingCompiler`, interactive `Canvas` + `DragGesture` + `SpatialTapGesture`, Swift Charts with `.stride(...)` axis marks and `Date?` selection, lazy 10,000-row lists, and real-world apps from `Examples/` (and `Examples/ios/` bundled on iOS).
 
 ## Running
 
 ```bash
 swift run DUIShowcase
+Scripts/run-showcase-ios.sh
 ```
 
 ## Files
