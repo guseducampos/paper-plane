@@ -1,0 +1,30 @@
+# DUIShowcase
+
+A native macOS SwiftUI showcase app that demonstrates what the Dynamic UI interpreter can build and how untrusted, interpreted SwiftUI programs fit naturally inside a macOS host app.
+
+```mermaid
+flowchart LR
+    sidebar["Left Sidebar<br/>macOS-fit demos + Examples"] --> host["ShowcaseHost<br/>compileProgram / StreamingCompiler"]
+    host --> session["ProgramSession<br/>Host + HostData + Location"]
+    session --> view["ProgramView<br/>Window or Chat Inline Card"]
+    view --> inspector["Inspector<br/>Source editor, Host events, Metrics"]
+```
+
+## Capabilities demonstrated
+
+- **macOS host fit:** inline AI chat cards (`ProgramCardSizing.inlineCard`), host-injected local data (`HostData`), host action dispatch (`Host.sendPrompt`, `Host.emit`, `Host.copy`), capability grant/revoke sandboxing (`Location`, `HostData`, `Host`), live `DesignTokens` brand re-skinning, and contained navigation/presentations that never touch the host window.
+- **Interpreter features:** multi-file `[SourceFile]` compilation with shared component libraries, declaration-granularity streaming via `StreamingCompiler`, interactive `Canvas` + `DragGesture` + `SpatialTapGesture`, Swift Charts with `.stride(...)` axis marks and `Date?` selection, lazy 10,000-row lists, and real-world apps from `Examples/`.
+
+## Running
+
+```bash
+swift run DUIShowcase
+```
+
+## Files
+
+- `ShowcaseApp.swift`: macOS `App` entry point, `NavigationSplitView` sidebar, toolbar controls (layout mode, `DesignTokens` theme switcher, streaming replay, reset, inspector).
+- `ShowcaseHost.swift`: live `ProgramSession` / `ProgramModel` lifecycle, `HostProvider` / `HostDataProvider` / `LocationProvider` bridges, `StreamingCompiler` replay loop, and live source editing.
+- `ShowcaseViews.swift`: detail stage (Window Fill and macOS Chat Thread `.inlineCard` preview) and inspector drawer (Source editor, Host Bridge event log + capability toggles, Metrics).
+- `DemoCatalog.swift`: showcase definitions, curated macOS-fit multi-file & interactive demos, and loader for `Examples/`.
+- `ShowcaseDemos.swift`: embedded Swift/SwiftUI source programs for the creative macOS-fit demos.

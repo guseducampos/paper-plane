@@ -72,6 +72,7 @@ flowchart TD
 | `BindingGenerator` | Reads `.swiftinterface` files and writes the API table and bridge | [README](../Sources/BindingGenerator/README.md) |
 | `bindgen` | The command that regenerates the bindings | [README](../Sources/bindgen/README.md) |
 | `DUIHost` | A minimal SwiftUI app that runs programs in the iOS simulator for `Scripts/run-ios.sh` and `Scripts/test-ios.sh` | [README](../Sources/DUIHost/README.md) |
+| `DUIShowcase` | Native macOS showcase app with sidebar demos of macOS host fit, capabilities, Canvas, Charts, multi-file libraries, streaming, and `Examples/` | [README](../Sources/DUIShowcase/README.md) |
 | `IOSDriver` | Finds controls through the accessibility tree and presses and types into them, inside `DUIHost` and inside `swiftc` builds of the same program, so `Scripts/test-ios.sh compare` compares the two in the simulator | [README](../Sources/IOSDriver/README.md) |
 | `TestBootstrap` | A C target linked into the test targets whose load-time constructor lifts the typed chain budget before any test draws | [README](../Tests/TestBootstrap/README.md) |
 | `dui` | Command-line tool: `run`, `check`, `bench`, `render`, `time` (with `--include` for multi-file programs) | [README](../Sources/dui/README.md) |

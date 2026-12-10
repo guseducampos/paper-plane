@@ -1,0 +1,232 @@
+import Engine
+import EngineSwiftUI
+import Foundation
+
+public enum DemoSection: String, CaseIterable, Identifiable, Sendable {
+    case macOSFit = "macOS Host Fit"
+    case examples = "Example Apps"
+
+    public var id: String { rawValue }
+}
+
+public enum PresentationStyle: String, CaseIterable, Identifiable, Sendable {
+    case window = "Window"
+    case chatCard = "Chat Card"
+
+    public var id: String { rawValue }
+
+    var cardSizing: ProgramCardSizing {
+        switch self {
+        case .window: .intrinsic
+        case .chatCard: .inlineCard
+        }
+    }
+}
+
+public struct ShowcaseDemo: Identifiable, Hashable, Sendable {
+    public let id: String
+    public let title: String
+    public let subtitle: String
+    public let symbol: String
+    public let section: DemoSection
+    public let badges: [String]
+    public let macOSFitNote: String
+    public let preferredStyle: PresentationStyle
+    public let chatPrompt: String
+    public let files: [SourceFile]
+    public let defaultHostData: [String: String]
+    public let defaultLocationFixture: String?
+
+    public static func == (lhs: ShowcaseDemo, rhs: ShowcaseDemo) -> Bool {
+        lhs.id == rhs.id
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+    }
+}
+
+public enum DemoCatalog {
+    public static func allDemos() -> [ShowcaseDemo] {
+        macOSFitDemos() + exampleDemos()
+    }
+
+    public static func macOSFitDemos() -> [ShowcaseDemo] {
+        [
+            ShowcaseDemos.aiChatTravelCard(),
+            ShowcaseDemos.macTelemetryInspector(),
+            ShowcaseDemos.interactiveCanvasLab(),
+            ShowcaseDemos.multiFileBrandKit(),
+            ShowcaseDemos.sandboxedLocationExplorer(),
+            ShowcaseDemos.lazyPackageExplorer(),
+        ]
+    }
+
+    public static func exampleDemos() -> [ShowcaseDemo] {
+        let specs: [(id: String, file: String, title: String, subtitle: String, symbol: String, badges: [String], note: String)] = [
+            (
+                "example-weather",
+                "weather.swift",
+                "Weather",
+                "Forecast cards, gradients & hourly charts",
+                "cloud.sun.fill",
+                ["Charts", "Gradients", "State"],
+                "Full weather view rendered natively inside a macOS split pane without leaving its sandbox."
+            ),
+            (
+                "example-expenses",
+                "expenses.swift",
+                "Expenses",
+                "Spending breakdown, charts & modal entry",
+                "chart.pie.fill",
+                ["Charts", "Sheets", "@Observable"],
+                "Shows contained sheets and chart breakdowns working cleanly inside a macOS workspace pane."
+            ),
+            (
+                "example-food-truck",
+                "food-truck.swift",
+                "Food Truck",
+                "Operations dashboard & sales analytics",
+                "truck.box.fill",
+                ["Charts", "Navigation", "Dashboard"],
+                "Demonstrates multi-section business dashboards with contained navigation and real Swift Charts."
+            ),
+            (
+                "example-reminders",
+                "reminders.swift",
+                "Reminders",
+                "Interactive checklists, filters & quick add",
+                "checklist",
+                ["Lists", "Bindings", "Search"],
+                "A snappy productivity mini-app with instant state updates and zero compile delay."
+            ),
+            (
+                "example-scrums",
+                "scrums.swift",
+                "Scrums",
+                "Team standups, detail navigation & themes",
+                "person.3.fill",
+                ["NavigationStack", "Sheets", "Forms"],
+                "Contained navigation stack keeps back buttons and titles inside the card instead of hijacking the host window."
+            ),
+            (
+                "example-landmarks",
+                "landmarks.swift",
+                "Landmarks",
+                "Favorites, custom badges & detail push",
+                "map.fill",
+                ["Custom Shapes", "Navigation", "Filters"],
+                "Combines custom SwiftUI Shape geometry with stateful list filtering and detail navigation."
+            ),
+            (
+                "example-timeline",
+                "timeline.swift",
+                "Timeline",
+                "Calendar dates, milestones & formatting",
+                "calendar.badge.clock",
+                ["Dates", "Formatting", "Lists"],
+                "Uses Foundation Date, Calendar, and locale-aware formatting inside the sandbox."
+            ),
+            (
+                "example-repo-browser",
+                "repo-browser.swift",
+                "Repo Browser",
+                "Searchable repository list & code metadata",
+                "chevron.left.forwardslash.chevron.right",
+                ["Search", "Navigation", "Controls"],
+                "Developer utility UI running safely inside a macOS host pane."
+            ),
+        ]
+
+        guard let root = findExamplesDirectory() else { return [] }
+        return specs.compactMap { spec in
+            let url = root.appending(path: spec.file)
+            guard let source = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+            return ShowcaseDemo(
+                id: spec.id,
+                title: spec.title,
+                subtitle: spec.subtitle,
+                symbol: spec.symbol,
+                section: .examples,
+                badges: spec.badges,
+                macOSFitNote: spec.note,
+                preferredStyle: .window,
+                chatPrompt: "Build an interactive \(spec.title) view",
+                files: [SourceFile(name: spec.file, content: source)],
+                defaultHostData: [:],
+                defaultLocationFixture: nil
+            )
+        }
+    }
+
+    private static func findExamplesDirectory() -> URL? {
+        let manager = FileManager.default
+        let candidates: [URL] = [
+            URL(fileURLWithPath: manager.currentDirectoryPath).appending(path: "Examples"),
+            URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appending(path: "Examples"),
+        ]
+        for candidate in candidates {
+            var isDirectory: ObjCBool = false
+            if manager.fileExists(atPath: candidate.path, isDirectory: &isDirectory), isDirectory.boolValue {
+                return candidate
+            }
+        }
+        return nil
+    }
+}
+
+@MainActor
+enum DemoVerifier {
+    static func verifyAll(_ demos: [ShowcaseDemo]) -> Int32 {
+        var failed = 0
+        for demo in demos {
+            let timed = compileProgramTimed(files: demo.files)
+            switch timed.result {
+            case .rejected(let diagnostics):
+                failed += 1
+                print("FAIL [\(demo.id)] rejected:")
+                for diag in diagnostics {
+                    print("  \(diag.file ?? "source"):\(diag.line):\(diag.column) [\(diag.code.rawValue)] \(diag.item)\(diag.alternative.map { " -> \($0)" } ?? "")")
+                }
+            case .compiled(let compiled):
+                var capabilities = CapabilityAccess()
+                capabilities.hostData = .granted(FixedHostDataProvider(strings: demo.defaultHostData))
+                capabilities.host = .granted(RecordingHostProvider())
+                if let fixture = demo.defaultLocationFixture, let provider = FixedLocationProvider(fixture: fixture) {
+                    capabilities.location = .granted(provider)
+                }
+                let session = ProgramSession(compiled, capabilities: capabilities, lazyRows: .onDemand, chrome: .contained)
+                guard case .rendered = session.outcome else {
+                    failed += 1
+                    print("FAIL [\(demo.id)] render failed: \(session.failure?.message ?? "no root view")")
+                    continue
+                }
+                let libraries = Array(demo.files.dropLast())
+                guard let entry = demo.files.last else { continue }
+                let streamer = StreamingCompiler(libraries: libraries, entryName: entry.name)
+                var readySeen = false
+                for line in entry.content.split(separator: "\n", omittingEmptySubsequences: false) {
+                    if case .ready = streamer.append(String(line) + "\n") {
+                        readySeen = true
+                    }
+                }
+                guard case .compiled = streamer.finish() else {
+                    failed += 1
+                    print("FAIL [\(demo.id)] streaming finish rejected")
+                    continue
+                }
+                let total = timed.timings.parse + timed.timings.resolve + timed.timings.emit
+                let ms = Double(total.components.seconds) * 1000.0
+                    + Double(total.components.attoseconds) / 1e15
+                print(String(format: "PASS [%-22s] %.2f ms | %d files | streamReady=%@", (demo.id as NSString).utf8String!, ms, demo.files.count, readySeen ? "yes" : "no"))
+            }
+        }
+        print("Verified \(demos.count) demos: \(demos.count - failed) passed, \(failed) failed.")
+        return failed == 0 ? 0 : 1
+    }
+}
+

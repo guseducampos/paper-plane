@@ -39,6 +39,7 @@ let package = Package(
     products: [
         .library(name: "Engine", targets: ["Engine"]),
         .executable(name: "dui", targets: ["dui"]),
+        .executable(name: "DUIShowcase", targets: ["DUIShowcase"]),
     ],
     dependencies: usesVendoredFrameworks
         ? []
@@ -70,6 +71,12 @@ let package = Package(
         .target(name: "IOSDriver", exclude: documentation),
         .target(name: "Capabilities", exclude: documentation),
         .executableTarget(name: "DUIHost", dependencies: ["Engine", "EngineSwiftUI", "IOSDriver"], exclude: documentation),
+        .executableTarget(
+            name: "DUIShowcase",
+            dependencies: ["Engine", "EngineSwiftUI"],
+            exclude: documentation,
+            linkerSettings: recordsSDKVersion
+        ),
         .testTarget(name: "BindingGeneratorTests", dependencies: ["BindingGenerator"], exclude: documentation),
         .target(name: "TestBootstrap", path: "Tests/TestBootstrap", exclude: documentation),
         .testTarget(name: "EngineTests", dependencies: ["Engine", "EngineBytecode", "EngineVM", "EngineHarness", "EngineSwiftUI", "ViewSnapshot", "Capabilities", "TestBootstrap"], exclude: documentation),
