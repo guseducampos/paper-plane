@@ -388,6 +388,8 @@ A program declares at most 256 protocols, and a protocol takes at most 256 requi
 - `ResolveErrors.swift`: `Error` and `LocalizedError` types, `any Error`, `throw`, `try`, `try?`, `try!`, `do` and `catch`, the checks that every throwing call is marked and handled, and `localizedDescription`.
 - `ResolveErrorFlow.swift`: which errors can arrive at each catch binding, for printing an `any Error`.
 - `ResolveTimers.swift`: `Timer.publish` properties of `ContentView`, `onReceive` and stopping a timer.
+- `ResolveGestures.swift`: `.onTapGesture(count:coordinateSpace:perform:)`, `.gesture(...)` and `.simultaneousGesture(...)` with `DragGesture` (`.onChanged`, `.onEnded`, `DragGesture.Value`) and `SpatialTapGesture` (`.onEnded`, `SpatialTapGesture.Value`), restricted to `.local` coordinates.
+- `ResolveCanvas.swift`: `Canvas(opaque:) { context, size in ... }` and `GraphicsContext` (`fill`, `stroke`, `draw(Text, at:, anchor:)`, `translateBy`, `scaleBy`, `rotate`, `clip`, `opacity`, `drawLayer`), purity checks forbidding side effects and shared-state writes, and `makeCanvasInvoker()`.
 
 `.textSelection(.enabled)` and `.textSelection(.disabled)` become a text selection node, API -50, around the receiver; any other argument, such as `EnabledTextSelectability.enabled`, is rejected.
 

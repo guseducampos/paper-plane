@@ -208,6 +208,10 @@ final class Resolver {
     var pendingFieldDefaults: [PendingFieldDefault] = []
     var focusStateFields: [(field: StructField, position: Int32)] = []
     var storedSettings: [String: StoredSettingDeclaration] = [:]
+    var dragGestureValueStorage: StructDecl?
+    var spatialTapGestureValueStorage: StructDecl?
+    var graphicsContextStorage: StructDecl?
+    var canvasClosures: [(FunctionDecl, Int32)] = []
     var internalBindingLocals: JournaledSet<ObjectIdentifier> = []
     var chainBases: JournaledDictionary<ObjectIdentifier, Expr> = [:]
     var deferredInitializations: [String: Variable] = [:]
@@ -522,6 +526,8 @@ final class Resolver {
         rejectStatefulViewsInButtonStyles()
         checkShapeStructs()
         let shapeInvoker = makeShapeInvoker()
+        checkCanvasClosures()
+        let canvasInvoker = makeCanvasInvoker()
         checkReceivedViewReads()
         checkViewLocalCaptures()
         finishNavigation()
@@ -543,7 +549,7 @@ final class Resolver {
         rejectRowsReadingAVarChangedLater()
         let lazyRowInvoker = makeLazyRows()
         let hasRootView = rootView != nil
-        var resolved = ResolvedProgram(main: main, functions: allFunctions + (geometryTypes?.functions ?? []), typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, taskInvoker: taskInvoker, shapeInvoker: shapeInvoker, lazyRowInvoker: lazyRowInvoker, lazyRowRestoredGlobals: lazyRowRestoredGlobals, buttonAPIs: hasRootView ? swiftUIButtonAPIs : [], costlyViewAPIs: hasRootView ? swiftUICostlyViewAPIs : [], formRowGroupAPIs: hasRootView ? formRowGroupAPIs : [], unavailableViewAPIs: hasRootView && platform == .macOS ? swiftUIUnavailableViewAPIs : [], errorRegisters: errorRegisters.map { ($0.flag, $0.value) })
+        var resolved = ResolvedProgram(main: main, functions: allFunctions + (geometryTypes?.functions ?? []), typeBindings: solver.bindings, rootView: rootView, actionInvoker: actionInvoker, rootSetup: rootSetup, taskInvoker: taskInvoker, shapeInvoker: shapeInvoker, canvasInvoker: canvasInvoker, lazyRowInvoker: lazyRowInvoker, lazyRowRestoredGlobals: lazyRowRestoredGlobals, buttonAPIs: hasRootView ? swiftUIButtonAPIs : [], costlyViewAPIs: hasRootView ? swiftUICostlyViewAPIs : [], formRowGroupAPIs: hasRootView ? formRowGroupAPIs : [], unavailableViewAPIs: hasRootView && platform == .macOS ? swiftUIUnavailableViewAPIs : [], errorRegisters: errorRegisters.map { ($0.flag, $0.value) })
         resolved.listEditOffsets = listEditingPendingOffsets
         return resolved
     }

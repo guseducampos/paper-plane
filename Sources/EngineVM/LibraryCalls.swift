@@ -93,7 +93,8 @@ extension Machine {
         case .rectNumber, .rectIsEmpty, .rectTransform, .rectContainsPoint, .rectEqual,
              .geometryDescription, .checkScrollOutsideBody:
             reason = performGeometryOperation(operation, registers)
-        case .pathAppend, .pathAppendLines:
+        case .pathAppend, .pathAppendLines, .gestureField,
+             .canvasTransform, .canvasClip, .canvasFill, .canvasStroke, .canvasStrokeStyle, .canvasDrawText:
             reason = performPathOperation(operation, registers)
         case .timerFireDate, .cancelTimer:
             reason = performTimerOperation(operation, registers)

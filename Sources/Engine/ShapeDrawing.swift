@@ -17,10 +17,24 @@ private struct CachedShapePath {
     var lastUse: Int
 }
 
+struct CanvasDrawKey: Hashable {
+    let action: Int
+    let fingerprint: Int
+    let width: Double
+    let height: Double
+}
+
+private struct CachedCanvasDrawing {
+    let drawing: CanvasDrawing
+    var lastUse: Int
+}
+
 final class ShapePathCache: @unchecked Sendable {
     private var entries: [ShapePathKey: CachedShapePath] = [:]
+    private var canvasEntries: [CanvasDrawKey: CachedCanvasDrawing] = [:]
     private var useClock = 0
     private(set) var cachedNumbers = 0
+    private(set) var cachedCanvasNumbers = 0
     var failure: RuntimeTrap?
     var evaluations = 0
     var passSteps = 0
@@ -28,6 +42,37 @@ final class ShapePathCache: @unchecked Sendable {
     private var isPassOpen = false
 
     var count: Int { entries.count }
+
+    func canvasDrawing(for key: CanvasDrawKey) -> CanvasDrawing? {
+        guard var entry = canvasEntries[key] else { return nil }
+        useClock += 1
+        entry.lastUse = useClock
+        canvasEntries[key] = entry
+        return entry.drawing
+    }
+
+    func storeCanvas(_ drawing: CanvasDrawing, for key: CanvasDrawKey) {
+        useClock += 1
+        if let previous = canvasEntries[key] {
+            cachedCanvasNumbers -= previous.drawing.commands.count
+        }
+        canvasEntries[key] = CachedCanvasDrawing(drawing: drawing, lastUse: useClock)
+        cachedCanvasNumbers += drawing.commands.count
+        if cachedCanvasNumbers > maximumCachedShapeNumbers || canvasEntries.count > maximumCachedShapePaths {
+            evictLeastRecentlyUsedHalfCanvas()
+        }
+    }
+
+    private func evictLeastRecentlyUsedHalfCanvas() {
+        let byAge = canvasEntries.sorted { $0.value.lastUse < $1.value.lastUse }
+        var index = 0
+        while index < byAge.count, cachedCanvasNumbers > maximumCachedShapeNumbers / 2 || canvasEntries.count > maximumCachedShapePaths / 2 {
+            let (key, entry) = byAge[index]
+            canvasEntries[key] = nil
+            cachedCanvasNumbers -= entry.drawing.commands.count
+            index += 1
+        }
+    }
 
     func numbers(for key: ShapePathKey) -> [Double]? {
         guard var entry = entries[key] else { return nil }
@@ -127,6 +172,42 @@ extension ProgramSession {
             return []
         case .failed(nil):
             return []
+        }
+    }
+
+    public func canvasDrawing(action: Int, fingerprint: Int, size: CGSize) -> CanvasDrawing {
+        let width = Double(size.width)
+        let height = Double(size.height)
+        guard width.isFinite, height.isFinite, abs(width) <= 1e9, abs(height) <= 1e9 else { return CanvasDrawing() }
+        let key = CanvasDrawKey(action: action, fingerprint: fingerprint, width: width, height: height)
+        if let cached = shapePaths.canvasDrawing(for: key) { return cached }
+        guard isDrawingShapes else { return CanvasDrawing() }
+        shapePaths.openPassIfNeeded()
+        let allowance = min(maximumShapeSteps, maximumShapeStepsPerPass - shapePaths.passSteps)
+        guard allowance > 0 else {
+            stopForShapeFailure(RuntimeTrap(reason: TrapReason.shapesTooSlow.message, line: 0, cause: .shapesTooSlow))
+            return CanvasDrawing()
+        }
+        shapePaths.evaluations += 1
+        let (result, steps) = machineCanvasDrawing(action: action, width: width, height: height, allowingSteps: allowance)
+        shapePaths.passSteps += steps
+        switch result {
+        case .drawn(let drawing):
+            shapePaths.passNumbers += drawing.commands.count
+            guard shapePaths.passNumbers <= maximumDrawnPathNumbers else {
+                stopForShapeFailure(RuntimeTrap(reason: TrapReason.pathTooLarge.message, line: 0, cause: .pathTooLarge))
+                return CanvasDrawing()
+            }
+            shapePaths.storeCanvas(drawing, for: key)
+            return drawing
+        case .failed(let trap?) where trap.reason == .stepLimitExceeded && allowance < maximumShapeSteps:
+            stopForShapeFailure(RuntimeTrap(reason: TrapReason.shapesTooSlow.message, line: 0, cause: .shapesTooSlow))
+            return CanvasDrawing()
+        case .failed(let trap?):
+            stopForShapeFailure(runtimeShapeTrap(trap))
+            return CanvasDrawing()
+        case .failed(nil):
+            return CanvasDrawing()
         }
     }
 }

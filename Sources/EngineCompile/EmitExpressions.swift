@@ -499,6 +499,7 @@ extension FunctionEmitter {
         case .stateBox(let value) where resolved(value) == .date: .dateBinding
         case .stateBox(let value) where resolved(value) == .optional(.int): .optionalIntBinding
         case .stateBox(let value) where resolved(value) == .optional(.double): .optionalDoubleBinding
+        case .stateBox(let value) where resolved(value) == .optional(.date): .optionalDateBinding
         case .view, .swiftUIValue: .view
         default: unexpectedViewArgumentKind(type)
         }

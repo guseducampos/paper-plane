@@ -907,8 +907,9 @@ func checkRenderedProgram(_ program: ConformanceProgram, shape: BridgeShape) asy
     }
     let (result, drawn) = evaluateRootView(compiled) { _, session -> (image: Data?, shapeFailure: RuntimeTrap?, settled: Bool, layoutStop: TrapReason?) in
         let drawShape: @MainActor (Int, Int, CGRect) -> [Double] = { session.shapePath(action: $0, fingerprint: $1, in: $2) }
+        let drawCanvas: @MainActor (Int, Int, CGSize) -> CanvasDrawing = { session.canvasDrawing(action: $0, fingerprint: $1, size: $2) }
         let settled = drawSettled(session) { view, report, stop in
-            snapshotPNG(of: InterpretedView(node: view, showsNavigationBars: false, bridgeShape: shape, drawShape: drawShape, reportGeometry: report, recordLayoutStop: stop, lazyRows: session.lazyRowHandlers))
+            snapshotPNG(of: InterpretedView(node: view, showsNavigationBars: false, bridgeShape: shape, drawShape: drawShape, drawCanvas: drawCanvas, reportGeometry: report, recordLayoutStop: stop, lazyRows: session.lazyRowHandlers))
         }
         return (settled?.drawn, session.shapeFailure, settled?.isSettled ?? false, settled?.layoutStop)
     }

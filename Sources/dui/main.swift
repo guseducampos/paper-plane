@@ -283,8 +283,9 @@ func render(_ path: String, includes: [String] = [], to imagePath: String, live:
     }
     let (result, drawing) = evaluateRootView(compiled) { _, session -> (written: Bool, layoutStop: TrapReason?) in
         let drawShape: @MainActor (Int, Int, CGRect) -> [Double] = { session.shapePath(action: $0, fingerprint: $1, in: $2) }
+        let drawCanvas: @MainActor (Int, Int, CGSize) -> CanvasDrawing = { session.canvasDrawing(action: $0, fingerprint: $1, size: $2) }
         let settled = drawSettled(session) { node, report, stop in
-            writeSnapshot(of: InterpretedView(node: node, drawShape: drawShape, reportGeometry: report, recordLayoutStop: stop, lazyRows: session.lazyRowHandlers), toPath: imagePath)
+            writeSnapshot(of: InterpretedView(node: node, drawShape: drawShape, drawCanvas: drawCanvas, reportGeometry: report, recordLayoutStop: stop, lazyRows: session.lazyRowHandlers), toPath: imagePath)
         }
         if settled?.isSettled == false {
             printError("GeometryReader sizes did not settle within \(maximumSettlingDraws) draws")

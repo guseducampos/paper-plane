@@ -73,6 +73,7 @@ final class ModuleCompiler {
             rootSetup: resolved.rootSetup.map(index(of:)),
             taskInvoker: resolved.taskInvoker.map(index(of:)),
             shapeInvoker: resolved.shapeInvoker.map(index(of:)),
+            canvasInvoker: resolved.canvasInvoker.map(index(of:)),
             lazyRowInvoker: resolved.lazyRowInvoker.map(index(of:)),
             lazyRowRestoredRawSlots: restored.flatMap { $0.slots.raw..<($0.slots.raw + $0.layout.raw) },
             lazyRowRestoredRefSlots: restored.flatMap { $0.slots.ref..<($0.slots.ref + $0.layout.ref) },

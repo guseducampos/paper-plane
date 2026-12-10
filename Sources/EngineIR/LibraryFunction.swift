@@ -172,6 +172,13 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case hostDataFinish
     case hostActionStart
     case hostActionFinish
+    case gestureField
+    case canvasTransform
+    case canvasClip
+    case canvasFill
+    case canvasStroke
+    case canvasStrokeStyle
+    case canvasDrawText
 }
 
 extension LibraryFunction {
@@ -183,7 +190,8 @@ extension LibraryFunction {
              .jsonDecodeFinish, .makeObject, .objectsIdentical, .urlHostEncoded, .urlAppendingPathComponent, .urlComponentsURL,
              .urlComponentsString, .urlComponentsHost, .settingBox, .calendarIsDateIn, .dateFormattedRelative, .checkScrollOutsideBody, .jsonEncode, .refuseErrorText, .timerFireDate, .cancelTimer, .endAnimation,
              .locationStart, .locationFinish, .lazyRowSite, .lazyRowLeases, .lazyRowGeneration, .nativeNavigation,
-             .hostDataStart, .hostDataFinish, .hostActionStart, .hostActionFinish:
+             .hostDataStart, .hostDataFinish, .hostActionStart, .hostActionFinish,
+             .gestureField:
             true
         case .parseInt, .parseDouble, .format, .containsText, .containsCharacters, .localizedCaseInsensitiveContains,
              .localizedStandardContains, .capitalized, .trimming, .replacingOccurrences, .components, .split, .prefix, .suffix,
@@ -203,7 +211,9 @@ extension LibraryFunction {
              .dateFormattedISO8601, .checkDateRange, .dateRowKey, .durationNanoseconds, .dataFromString,
              .stringFromData, .stringDecodingData, .headerSet, .environmentPush, .environmentPop, .environmentRead,
              .checkCurrencyCode, .checkFormatPrecision, .colorsEqual, .checkSliderStep, .durationTime, .rectNumber, .rectIsEmpty, .rectTransform,
-             .rectContainsPoint, .rectEqual, .geometryDescription, .pathAppend, .pathAppendLines, .characterCount, .characterProperty,
+             .rectContainsPoint, .rectEqual, .geometryDescription, .pathAppend, .pathAppendLines,
+             .canvasTransform, .canvasClip, .canvasFill, .canvasStroke, .canvasStrokeStyle, .canvasDrawText,
+             .characterCount, .characterProperty,
              .characterNumber, .splitCharacterRanges, .checkSplitCount, .errorFallbackDescription:
             false
         }
@@ -211,7 +221,7 @@ extension LibraryFunction {
 
     public var mutatesFirstArgument: Bool {
         switch self {
-        case .arrayShuffle, .arraySwapAt, .pathAppend, .pathAppendLines, .arrayAppendContents, .arrayRemoveFirst, .arrayRemoveLast, .arrayRemoveAtOffsets, .arrayMoveFromOffsets: true
+        case .arrayShuffle, .arraySwapAt, .pathAppend, .pathAppendLines, .canvasTransform, .canvasClip, .arrayAppendContents, .arrayRemoveFirst, .arrayRemoveLast, .arrayRemoveAtOffsets, .arrayMoveFromOffsets: true
         default: false
         }
     }

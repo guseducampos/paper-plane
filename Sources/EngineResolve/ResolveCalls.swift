@@ -538,6 +538,9 @@ extension Resolver {
         if let call = try pathMethod(name, base: base, callArguments, at: at) {
             return call
         }
+        if let call = try graphicsContextMethod(name, base: base, callArguments, at: at) {
+            return call
+        }
         if isCalendar(base.type) {
             return try calendarMethod(name, calendar: base, callArguments, at: at)
         }

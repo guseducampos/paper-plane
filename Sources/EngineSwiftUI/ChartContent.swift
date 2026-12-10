@@ -154,6 +154,9 @@ func chartScaleDomain(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
 func chartSelection(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     let base = renderView(node.view(0), tokens)
     let isY = node.int(1) == 1
+    if node.int(3) == 1, let selection = tokens.optionalDateBinding(node, 2) {
+        return isY ? AnyView(base.chartYSelection(value: selection)) : AnyView(base.chartXSelection(value: selection))
+    }
     if let selection = tokens.optionalIntBinding(node, 2) {
         return isY ? AnyView(base.chartYSelection(value: selection)) : AnyView(base.chartXSelection(value: selection))
     }
@@ -175,17 +178,47 @@ private func axisMarkPosition(_ index: Int) -> AxisMarkPosition {
     }
 }
 
+private func axisMarkValues(_ node: ViewNode) -> AxisMarkValues {
+    switch node.int(5) ?? 0 {
+    case 1:
+        let unitIndex = node.int(3) ?? 0
+        let unit = chartDateUnits.indices.contains(unitIndex) ? chartDateUnits[unitIndex] : .day
+        let count = max(1, min(node.int(6) ?? 1, maximumAxisStrideCount))
+        return .stride(by: unit, count: count)
+    case 2:
+        let step = max(1, node.int(6) ?? 1)
+        return .stride(by: Double(step))
+    case 3:
+        let step = node.double(7) ?? 1
+        return step.isFinite && step > 0 ? .stride(by: step) : .automatic
+    default:
+        let count = node.int(3) ?? -1
+        return count < 0 ? .automatic : .automatic(desiredCount: count)
+    }
+}
+
 @MainActor
 func axisMarks(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     let base = renderView(node.view(0), tokens)
     let vertical = node.int(1) == 1
     let position = axisMarkPosition(node.int(2) ?? 0)
-    let count = node.int(3) ?? -1
-    let values: AxisMarkValues = count < 0 ? .automatic : .automatic(desiredCount: count)
+    let values = axisMarkValues(node)
+    let dateCodes = node.integers(8) ?? []
     func apply<Marks: AxisContent>(_ marks: Marks) -> AnyView {
         vertical ? AnyView(base.chartYAxis { marks }) : AnyView(base.chartXAxis { marks })
     }
-    switch node.int(4) ?? 0 {
+    let parts = node.int(4) ?? 0
+    if !dateCodes.isEmpty {
+        let format = dateFieldFormatStyle(dateCodes)
+        switch parts {
+        case 0b1100: return apply(AxisMarks(position: position, values: values) { _ in AxisValueLabel(format: format) })
+        case 0b1101: return apply(AxisMarks(position: position, values: values) { _ in AxisGridLine(); AxisValueLabel(format: format) })
+        case 0b1110: return apply(AxisMarks(position: position, values: values) { _ in AxisTick(); AxisValueLabel(format: format) })
+        case 0b1111: return apply(AxisMarks(position: position, values: values) { _ in AxisGridLine(); AxisTick(); AxisValueLabel(format: format) })
+        default: break
+        }
+    }
+    switch parts {
     case 0b1001: return apply(AxisMarks(position: position, values: values) { _ in AxisGridLine() })
     case 0b1010: return apply(AxisMarks(position: position, values: values) { _ in AxisTick() })
     case 0b1100: return apply(AxisMarks(position: position, values: values) { _ in AxisValueLabel() })

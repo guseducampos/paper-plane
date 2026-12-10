@@ -172,6 +172,13 @@ public enum LibraryOperation: UInt16, Sendable, CaseIterable {
     case hostDataFinish
     case hostActionStart
     case hostActionFinish
+    case gestureField
+    case canvasTransform
+    case canvasClip
+    case canvasFill
+    case canvasStroke
+    case canvasStrokeStyle
+    case canvasDrawText
 }
 
 public enum CharacterProperty: Int, Sendable, CaseIterable {

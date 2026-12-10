@@ -17,6 +17,8 @@ import EngineVM
 @_exported import enum EngineVM.ViewArgument
 @_exported import enum EngineVM.ProgramChrome
 @_exported import enum EngineVM.ProgramEvent
+@_exported import struct EngineVM.GesturePayload
+@_exported import struct EngineVM.CanvasDrawing
 @_exported import struct EngineVM.ProgramFailure
 @_exported import enum EngineBytecode.TrapReason
 
@@ -610,6 +612,10 @@ public final class ProgramSession {
         machine.shapePath(action: action, in: rect, allowingSteps: allowance)
     }
 
+    func machineCanvasDrawing(action: Int, width: Double, height: Double, allowingSteps allowance: Int) -> (result: CanvasDrawResult, steps: Int) {
+        machine.canvasDrawing(action: action, width: width, height: height, allowingSteps: allowance)
+    }
+
     public var failure: ProgramFailure? {
         guard case .trapped(let trap) = outcome else { return nil }
         return trap.failure
@@ -761,6 +767,13 @@ public final class ProgramSession {
                     }
                     continue
                 }
+                changed = true
+                if let trap = await runCode(slice) {
+                    return stopRun(trap)
+                }
+            case .gestureAction(let index, let payload):
+                machine.currentGesturePayload = payload
+                guard machine.beginAction(index, allowingSteps: eventSteps) else { continue }
                 changed = true
                 if let trap = await runCode(slice) {
                     return stopRun(trap)

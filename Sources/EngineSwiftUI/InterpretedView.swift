@@ -37,6 +37,7 @@ final class RenderShared: @unchecked Sendable {
     var design: DesignTokens
     var owner: AnyObject
     var perform: @MainActor (Int) -> Void
+    var performGesture: @MainActor (Int, GesturePayload) -> Void
     var performInOrder: (@MainActor ([Int]) -> Void)?
     var performUnattended: @MainActor (Int) -> Void
     var performAfterThisUpdate: @MainActor (Int) -> Void
@@ -58,6 +59,7 @@ final class RenderShared: @unchecked Sendable {
     var sandboxOpenURL: OpenURLAction?
     var loadImage: (@MainActor (String) async -> LoadedImage?)?
     var drawShape: ShapeDrawer?
+    var drawCanvas: CanvasDrawer?
     var reportGeometry: (@MainActor (Int, ViewArgument) -> Void)?
     var stopForLayout: (@MainActor (TrapReason) -> Void)?
     var recordsLayoutStops: Bool
@@ -71,6 +73,7 @@ final class RenderShared: @unchecked Sendable {
         design: DesignTokens,
         owner: AnyObject,
         perform: @escaping @MainActor (Int) -> Void,
+        performGesture: @escaping @MainActor (Int, GesturePayload) -> Void = { _, _ in },
         performInOrder: (@MainActor ([Int]) -> Void)? = nil,
         performUnattended: @escaping @MainActor (Int) -> Void = { _ in },
         performAfterThisUpdate: @escaping @MainActor (Int) -> Void = { _ in },
@@ -92,6 +95,7 @@ final class RenderShared: @unchecked Sendable {
         sandboxOpenURL: OpenURLAction? = nil,
         loadImage: (@MainActor (String) async -> LoadedImage?)? = nil,
         drawShape: ShapeDrawer? = nil,
+        drawCanvas: CanvasDrawer? = nil,
         reportGeometry: (@MainActor (Int, ViewArgument) -> Void)? = nil,
         stopForLayout: (@MainActor (TrapReason) -> Void)? = nil,
         recordsLayoutStops: Bool = false,
@@ -104,6 +108,7 @@ final class RenderShared: @unchecked Sendable {
         self.design = design
         self.owner = owner
         self.perform = perform
+        self.performGesture = performGesture
         self.performInOrder = performInOrder
         self.performUnattended = performUnattended
         self.performAfterThisUpdate = performAfterThisUpdate
@@ -125,6 +130,7 @@ final class RenderShared: @unchecked Sendable {
         self.sandboxOpenURL = sandboxOpenURL
         self.loadImage = loadImage
         self.drawShape = drawShape
+        self.drawCanvas = drawCanvas
         self.reportGeometry = reportGeometry
         self.stopForLayout = stopForLayout
         self.recordsLayoutStops = recordsLayoutStops
@@ -140,6 +146,7 @@ final class RenderShared: @unchecked Sendable {
             design: design,
             owner: owner,
             perform: perform,
+            performGesture: performGesture,
             performInOrder: performInOrder,
             performUnattended: performUnattended,
             performAfterThisUpdate: performAfterThisUpdate,
@@ -161,6 +168,7 @@ final class RenderShared: @unchecked Sendable {
             sandboxOpenURL: sandboxOpenURL,
             loadImage: loadImage,
             drawShape: drawShape,
+            drawCanvas: drawCanvas,
             reportGeometry: reportGeometry,
             stopForLayout: stopForLayout,
             recordsLayoutStops: recordsLayoutStops,
@@ -194,6 +202,7 @@ struct RenderContext: Equatable {
         owner: AnyObject,
         epoch: Int = 0,
         perform: @escaping @MainActor (Int) -> Void,
+        performGesture: @escaping @MainActor (Int, GesturePayload) -> Void = { _, _ in },
         performInOrder: (@MainActor ([Int]) -> Void)? = nil,
         performUnattended: @escaping @MainActor (Int) -> Void = { _ in },
         write: @escaping @MainActor (Int, ViewArgument) -> Void,
@@ -206,6 +215,7 @@ struct RenderContext: Equatable {
             design: design,
             owner: owner,
             perform: perform,
+            performGesture: performGesture,
             performInOrder: performInOrder,
             performUnattended: performUnattended,
             write: write,
@@ -237,6 +247,11 @@ struct RenderContext: Equatable {
     var perform: @MainActor (Int) -> Void {
         get { shared.perform }
         set { writableShared().perform = newValue }
+    }
+
+    var performGesture: @MainActor (Int, GesturePayload) -> Void {
+        get { shared.performGesture }
+        set { writableShared().performGesture = newValue }
     }
 
     var performInOrder: (@MainActor ([Int]) -> Void)? {
@@ -342,6 +357,11 @@ struct RenderContext: Equatable {
     var drawShape: ShapeDrawer? {
         get { shared.drawShape }
         set { writableShared().drawShape = newValue }
+    }
+
+    var drawCanvas: CanvasDrawer? {
+        get { shared.drawCanvas }
+        set { writableShared().drawCanvas = newValue }
     }
 
     var reportGeometry: (@MainActor (Int, ViewArgument) -> Void)? {
@@ -538,6 +558,30 @@ struct RenderContext: Equatable {
         )
     }
 
+    func optionalDateBinding(_ node: ViewNode, _ index: Int) -> Binding<Date?>? {
+        guard let (id, value) = node.optionalDoubleBinding(index) else { return nil }
+        let write = write
+        let pendingValue = pendingValue
+        return Binding(
+            get: {
+                MainActor.assumeIsolated {
+                    let seconds: Double?
+                    if case .optionalDoubleBinding(_, let pending)? = pendingValue(id) {
+                        seconds = pending
+                    } else {
+                        seconds = value
+                    }
+                    return seconds.map { Date(timeIntervalSinceReferenceDate: $0) }
+                }
+            },
+            set: { newValue in
+                MainActor.assumeIsolated {
+                    write(id, .optionalDoubleBinding(id, newValue?.timeIntervalSinceReferenceDate))
+                }
+            }
+        )
+    }
+
     static func == (lhs: RenderContext, rhs: RenderContext) -> Bool {
         let sameShared = lhs.shared === rhs.shared
             || (lhs.shared.owner === rhs.shared.owner
@@ -573,6 +617,7 @@ public struct InterpretedView: View {
         node: ViewNode,
         tokens: DesignTokens = DesignTokens(),
         perform: @escaping @MainActor (Int) -> Void = { _ in },
+        performGesture: @escaping @MainActor (Int, GesturePayload) -> Void = { _, _ in },
         performListEdit: @escaping @MainActor (ListEdit) -> Void = { _ in },
         write: @escaping @MainActor (Int, ViewArgument) -> Void = { _, _ in },
         pendingValue: @escaping @MainActor (Int) -> ViewArgument? = { _ in nil },
@@ -581,6 +626,7 @@ public struct InterpretedView: View {
         bridgeShape: BridgeShape = .processDefault,
         typedChainLedger: TypedChainLedger? = nil,
         drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil,
+        drawCanvas: (@MainActor (Int, Int, CGSize) -> CanvasDrawing)? = nil,
         reportGeometry: (@MainActor (Int, ViewArgument) -> Void)? = nil,
         recordLayoutStop: (@MainActor (TrapReason) -> Void)? = nil,
         lazyRows: LazyRowHandlers? = nil
@@ -590,6 +636,7 @@ public struct InterpretedView: View {
             owner: RenderOwner(),
             tokens: tokens,
             perform: perform,
+            performGesture: performGesture,
             performListEdit: performListEdit,
             write: write,
             pendingValue: pendingValue,
@@ -598,6 +645,7 @@ public struct InterpretedView: View {
             bridgeShape: bridgeShape,
             typedChainLedger: typedChainLedger,
             drawShape: drawShape,
+            drawCanvas: drawCanvas,
             reportGeometry: reportGeometry,
             stopForLayout: recordLayoutStop,
             recordsLayoutStops: recordLayoutStop != nil,
@@ -611,6 +659,7 @@ public struct InterpretedView: View {
         epoch: Int = 0,
         tokens: DesignTokens,
         perform: @escaping @MainActor (Int) -> Void,
+        performGesture: @escaping @MainActor (Int, GesturePayload) -> Void = { _, _ in },
         performInOrder: (@MainActor ([Int]) -> Void)? = nil,
         performUnattended: (@MainActor (Int) -> Void)? = nil,
         performAfterThisUpdate: (@MainActor (Int) -> Void)? = nil,
@@ -631,6 +680,7 @@ public struct InterpretedView: View {
         openURL: OpenURLAction? = nil,
         loadImage: (@MainActor (String) async -> LoadedImage?)? = nil,
         drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil,
+        drawCanvas: (@MainActor (Int, Int, CGSize) -> CanvasDrawing)? = nil,
         reportGeometry: (@MainActor (Int, ViewArgument) -> Void)? = nil,
         stopForLayout: (@MainActor (TrapReason) -> Void)? = nil,
         recordsLayoutStops: Bool = false,
@@ -647,6 +697,7 @@ public struct InterpretedView: View {
             design: tokens,
             owner: owner,
             perform: perform,
+            performGesture: performGesture,
             performInOrder: performInOrder,
             performUnattended: unattended,
             performAfterThisUpdate: performAfterThisUpdate ?? unattended,
@@ -668,6 +719,7 @@ public struct InterpretedView: View {
             sandboxOpenURL: openURL,
             loadImage: loadImage,
             drawShape: drawShape.map(ShapeDrawer.init),
+            drawCanvas: drawCanvas.map(CanvasDrawer.init),
             reportGeometry: reportGeometry,
             stopForLayout: stopForLayout,
             recordsLayoutStops: recordsLayoutStops,
@@ -721,6 +773,7 @@ public final class ProgramModel: ObservableObject {
     private let readFailure: @MainActor () -> ProgramFailure?
     let loadImage: @MainActor (String) async -> LoadedImage?
     private let hostDrawShape: (@MainActor (Int, Int, CGRect) -> [Double])?
+    private let hostDrawCanvas: (@MainActor (Int, Int, CGSize) -> CanvasDrawing)?
     private var isShapeFailureNoticeScheduled = false
     private var geometryReports: [Int: ViewArgument] = [:]
     private var isGeometryFlushScheduled = false
@@ -739,11 +792,25 @@ public final class ProgramModel: ObservableObject {
         }
     }()
 
+    private(set) lazy var canvasDrawer: CanvasDrawer? = {
+        guard hostDrawCanvas != nil else { return nil }
+        return CanvasDrawer { [weak self] action, fingerprint, size in
+            self?.drawCanvasNoticingFailure(action, fingerprint, size) ?? CanvasDrawing()
+        }
+    }()
+
     private func drawNoticingFailure(_ action: Int, _ fingerprint: Int, _ rect: CGRect) -> [Double] {
         guard let hostDrawShape else { return [] }
         let numbers = hostDrawShape(action, fingerprint, rect)
         noticeFailureAfterDrawing()
         return numbers
+    }
+
+    private func drawCanvasNoticingFailure(_ action: Int, _ fingerprint: Int, _ size: CGSize) -> CanvasDrawing {
+        guard let hostDrawCanvas else { return CanvasDrawing() }
+        let drawing = hostDrawCanvas(action, fingerprint, size)
+        noticeFailureAfterDrawing()
+        return drawing
     }
     private var taskContinuations: [Int: CheckedContinuation<Void, Never>] = [:]
     private var nextTaskToken = 0
@@ -794,11 +861,12 @@ public final class ProgramModel: ObservableObject {
         failure: @escaping @MainActor () -> ProgramFailure? = { nil },
         loadImage: @escaping @MainActor (String) async -> LoadedImage? = { _ in nil },
         drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil,
+        drawCanvas: (@MainActor (Int, Int, CGSize) -> CanvasDrawing)? = nil,
         lazyRows: LazyRowHandlers? = nil
     ) {
         self.init(
             node: node, mode: .eachBatch(handle: handle, publication: publication), liveTasks: liveTasks, failure: failure,
-            loadImage: loadImage, drawShape: drawShape, lazyRows: lazyRows, chrome: .contained, nativeDismissRequests: { [] }
+            loadImage: loadImage, drawShape: drawShape, drawCanvas: drawCanvas, lazyRows: lazyRows, chrome: .contained, nativeDismissRequests: { [] }
         )
     }
 
@@ -809,11 +877,12 @@ public final class ProgramModel: ObservableObject {
         failure: @escaping @MainActor () -> ProgramFailure? = { nil },
         loadImage: @escaping @MainActor (String) async -> LoadedImage? = { _ in nil },
         drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil,
+        drawCanvas: (@MainActor (Int, Int, CGSize) -> CanvasDrawing)? = nil,
         lazyRows: LazyRowHandlers? = nil
     ) {
         self.init(
             node: node, mode: .oncePerPass(updates), liveTasks: liveTasks, failure: failure,
-            loadImage: loadImage, drawShape: drawShape, lazyRows: lazyRows, chrome: updates.chrome, nativeDismissRequests: updates.takeNativeDismissRequests
+            loadImage: loadImage, drawShape: drawShape, drawCanvas: drawCanvas, lazyRows: lazyRows, chrome: updates.chrome, nativeDismissRequests: updates.takeNativeDismissRequests
         )
     }
 
@@ -824,6 +893,7 @@ public final class ProgramModel: ObservableObject {
         failure: @escaping @MainActor () -> ProgramFailure?,
         loadImage: @escaping @MainActor (String) async -> LoadedImage?,
         drawShape: (@MainActor (Int, Int, CGRect) -> [Double])?,
+        drawCanvas: (@MainActor (Int, Int, CGSize) -> CanvasDrawing)?,
         lazyRows: LazyRowHandlers?,
         chrome: ProgramChrome,
         nativeDismissRequests: @escaping @MainActor () -> [Int]
@@ -837,6 +907,7 @@ public final class ProgramModel: ObservableObject {
         self.node = node
         self.loadImage = loadImage
         hostDrawShape = drawShape
+        hostDrawCanvas = drawCanvas
         updateMode = mode
         serial = ProgramModel.nextSerial
         ProgramModel.nextSerial += 1
@@ -1048,6 +1119,15 @@ public final class ProgramModel: ObservableObject {
         guard !actions.isEmpty, bridgeFailure == nil else { return }
         forgetGeometryHistory()
         pendingEvents.append(.actionGroup(actions))
+        isIdle = false
+        guard !isDraining else { return }
+        drainStartingNow()
+    }
+
+    public func performGesture(_ action: Int, payload: GesturePayload) {
+        guard bridgeFailure == nil else { return }
+        forgetGeometryHistory()
+        pendingEvents.append(.gestureAction(action: action, payload: payload))
         isIdle = false
         guard !isDraining else { return }
         drainStartingNow()
@@ -1688,6 +1768,7 @@ final class TreeDisplay {
             design: tokens,
             owner: model,
             perform: { model.perform($0) },
+            performGesture: { model.performGesture($0, payload: $1) },
             performInOrder: { model.perform(contentsOf: $0) },
             performUnattended: { model.performUnattended($0) },
             performAfterThisUpdate: { model.performUnattendedAfterThisUpdate($0) },
@@ -1709,6 +1790,7 @@ final class TreeDisplay {
             sandboxOpenURL: model.sandboxOpenURL,
             loadImage: model.loadImage,
             drawShape: model.shapeDrawer,
+            drawCanvas: model.canvasDrawer,
             reportGeometry: { model.reportGeometry($0, $1) },
             stopForLayout: { model.stopForLayout($0) },
             recordsLayoutStops: false,
@@ -1910,6 +1992,9 @@ func specialView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     if node.api == shapeTransformAPI { return AnyView(engineTransformedShape(node, tokens)) }
     if node.api == styledStrokeAPI { return styledStroke(node, tokens) }
     if node.api == customShapeAPI { return AnyView(engineCustomShape(node, tokens)) }
+    if node.api == canvasAPI { return engineCanvas(node, tokens) }
+    if node.api == spatialTapGestureAPI { return engineSpatialTapGesture(node, tokens) }
+    if node.api == dragGestureAPI { return engineDragGesture(node, tokens) }
     if node.api == geometryReaderAPI { return engineGeometryReader(node, tokens) }
     if node.api == chartDecorationAPI { return chartDecoration(node, tokens) }
     if node.api == chartScaleDomainViewAPI { return chartScaleDomain(node, tokens) }
@@ -2203,7 +2288,7 @@ public struct ControlIdentity: Sendable, Hashable {
 
 extension ViewNode {
     public var runsItsActionWithoutAUser: Bool {
-        api == changeObserverAPI || api == focusSiteAPI || api == customShapeAPI || apisRunningTheirActionWithoutAUser.contains(api)
+        api == changeObserverAPI || api == focusSiteAPI || api == customShapeAPI || api == canvasAPI || apisRunningTheirActionWithoutAUser.contains(api)
     }
 
     var controlIdentity: ControlIdentity? {

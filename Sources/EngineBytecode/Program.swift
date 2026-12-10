@@ -122,6 +122,7 @@ public enum ViewArgumentKind: Sendable, Hashable {
     case dateBinding
     case optionalIntBinding
     case optionalDoubleBinding
+    case optionalDateBinding
     case numbers
     case integers
 }
@@ -176,6 +177,11 @@ public let dateStylePartViewAPI = -76
 public let timerReceiverViewAPI = -77
 public let lazyRowsViewAPI = -79
 public let navigationDestinationSiteViewAPI = -80
+public let spatialTapGestureViewAPI = -81
+public let dragGestureViewAPI = -82
+public let canvasViewAPI = -83
+public let maximumCanvasNodes = 1024
+public let maximumAxisStrideCount = 1000
 public let navigationNativeArgument = 8
 public let nativeNavigationQuery = -1
 public let listEditingViewAPI = -36
@@ -300,6 +306,7 @@ public struct Program: Sendable {
     public var rootSetup: Int?
     public var taskInvoker: Int?
     public var shapeInvoker: Int?
+    public var canvasInvoker: Int?
     public var lazyRowInvoker: Int?
     public var lazyRowRestoredRawSlots: [Int]
     public var lazyRowRestoredRefSlots: [Int]
@@ -327,6 +334,7 @@ public struct Program: Sendable {
         rootSetup: Int? = nil,
         taskInvoker: Int? = nil,
         shapeInvoker: Int? = nil,
+        canvasInvoker: Int? = nil,
         lazyRowInvoker: Int? = nil,
         lazyRowRestoredRawSlots: [Int] = [],
         lazyRowRestoredRefSlots: [Int] = [],
@@ -353,6 +361,7 @@ public struct Program: Sendable {
         self.rootSetup = rootSetup
         self.taskInvoker = taskInvoker
         self.shapeInvoker = shapeInvoker
+        self.canvasInvoker = canvasInvoker
         self.lazyRowInvoker = lazyRowInvoker
         self.lazyRowRestoredRawSlots = lazyRowRestoredRawSlots
         self.lazyRowRestoredRefSlots = lazyRowRestoredRefSlots

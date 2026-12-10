@@ -289,6 +289,7 @@ public struct ResolvedProgram {
     public let rootSetup: FunctionDecl?
     public let taskInvoker: FunctionDecl?
     public let shapeInvoker: FunctionDecl?
+    public let canvasInvoker: FunctionDecl?
     public let lazyRowInvoker: FunctionDecl?
     public let lazyRowRestoredGlobals: [Variable]
     public let buttonAPIs: Set<Int>
@@ -307,6 +308,7 @@ public struct ResolvedProgram {
         rootSetup: FunctionDecl?,
         taskInvoker: FunctionDecl? = nil,
         shapeInvoker: FunctionDecl? = nil,
+        canvasInvoker: FunctionDecl? = nil,
         lazyRowInvoker: FunctionDecl? = nil,
         lazyRowRestoredGlobals: [Variable] = [],
         buttonAPIs: Set<Int>,
@@ -323,6 +325,7 @@ public struct ResolvedProgram {
         self.rootSetup = rootSetup
         self.taskInvoker = taskInvoker
         self.shapeInvoker = shapeInvoker
+        self.canvasInvoker = canvasInvoker
         self.lazyRowInvoker = lazyRowInvoker
         self.lazyRowRestoredGlobals = lazyRowRestoredGlobals
         self.buttonAPIs = buttonAPIs

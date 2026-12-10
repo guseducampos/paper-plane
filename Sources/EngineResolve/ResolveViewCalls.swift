@@ -100,6 +100,9 @@ extension Resolver {
         if name == "GeometryReader", isUnshadowedTypeName(name) {
             return (try geometryReader(call, at: at), name)
         }
+        if name == "Canvas", isUnshadowedTypeName(name) {
+            return (try canvasView(call, at: at), name)
+        }
         if name == "ScrollViewReader", isUnshadowedTypeName(name) {
             return (try scrollViewReader(call, at: at), name)
         }
@@ -314,6 +317,15 @@ extension Resolver {
                     try presentationModifier(receiver: base.expression, call: call, name: name, at: at)
                 }
             }, nil)
+        }
+        if name == "onTapGesture", !isOwnMember, isSpatialTapGestureCall(call) {
+            return (try spatialTapGestureModifier(receiver: base.expression, call: call, at: at), nil)
+        }
+        if name == "gesture", !isOwnMember {
+            return (try gestureModifier(receiver: base.expression, call: call, mode: 0, at: at), nil)
+        }
+        if name == "simultaneousGesture", !isOwnMember {
+            return (try gestureModifier(receiver: base.expression, call: call, mode: 1, at: at), nil)
         }
         if name == "task", !isOwnMember {
             return (try taskModifier(receiver: base.expression, call: call, at: at), nil)

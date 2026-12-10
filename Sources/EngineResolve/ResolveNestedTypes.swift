@@ -134,6 +134,12 @@ extension Resolver {
         }
         if let capability = try capabilityMemberType(node) { return capability }
         let qualified = text(of: node)
+        if importsSwiftUI, qualified == "DragGesture.Value", isUnshadowedTypeName("DragGesture") {
+            return dragGestureValueType
+        }
+        if importsSwiftUI, qualified == "SpatialTapGesture.Value", isUnshadowedTypeName("SpatialTapGesture") {
+            return spatialTapGestureValueType
+        }
         if importsSwiftUI, firstClassValueTypes.contains(qualified), isUnshadowedValueType(qualified) {
             return .swiftUIValue(qualified)
         }

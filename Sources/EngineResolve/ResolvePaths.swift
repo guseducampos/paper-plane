@@ -53,7 +53,7 @@ extension Resolver {
         Expr(.structInit(pathDeclaration, [Expr(.arrayLiteral([]), type: .array(.double), position: at)]), type: pathType, position: at)
     }
 
-    private func segments(of path: Expr, at: Int32) -> Expr {
+    func segments(of path: Expr, at: Int32) -> Expr {
         Expr(.field(path, 0), type: .array(.double), position: at)
     }
 
@@ -145,7 +145,7 @@ extension Resolver {
         return appending(command, to: base, operands, at: at)
     }
 
-    private func angleOperands(_ syntax: ExprSyntax) throws -> (kind: Expr, value: Expr) {
+    func angleOperands(_ syntax: ExprSyntax) throws -> (kind: Expr, value: Expr) {
         let at = position(of: syntax)
         guard let call = syntax.as(FunctionCallExprSyntax.self), call.trailingClosure == nil, call.arguments.count == 1,
               let argument = call.arguments.first else {

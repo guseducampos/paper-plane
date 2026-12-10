@@ -165,6 +165,8 @@ public final class Machine {
     var timers = TimerState()
     var lazyRows = LazyRowState()
     var pendingRowGeneration = 0
+    public var currentGesturePayload = GesturePayload()
+    var canvasRecording = CanvasRecordingState()
 
     public private(set) var output = ""
     var navigation = NavigationState()
@@ -756,8 +758,8 @@ public final class Machine {
         if layout.api == strokeStyleViewAPI, !hasDrawableDash(arguments) {
             return nil
         }
-        if layout.api == customShapeViewAPI {
-            return customShapeNode(arguments, closure: storageRefs[0])
+        if layout.api == customShapeViewAPI || layout.api == canvasViewAPI {
+            return customShapeNode(arguments, closure: storageRefs[0], api: layout.api)
         }
         if layout.api == timerReceiverViewAPI {
             recordTimerReceiver(arguments)
@@ -896,6 +898,113 @@ public final class Machine {
         viewNode(reference, depth: 0, nesting: .none)
     }
 
+    @inline(never)
+    func readPureValueNode(_ reference: Ref, depth: Int = 0) -> ViewNode? {
+        guard depth <= maximumViewDepth, let object = reference, object.pointee.kind == .storage else { return nil }
+        let storage = storagePointer(object)
+        let layoutIndex = Int(storage.pointee.function)
+        guard layoutIndex >= 0, layoutIndex < program.viewLayouts.count else { return nil }
+        let layout = program.viewLayouts[layoutIndex]
+        if layout.api == customShapeViewAPI || layout.api == canvasViewAPI || layout.api == lazyRowsViewAPI { return nil }
+        let storageRaw = storage.rawSlots
+        let storageRefs = storage.refSlots
+        var nextRaw = 0
+        var nextRef = 0
+        var arguments: [ViewArgument?] = []
+        arguments.reserveCapacity(layout.arguments.count)
+        for kind in layout.arguments {
+            guard let kind else {
+                arguments.append(nil)
+                continue
+            }
+            if isRawViewArgument(kind) {
+                let raw = storageRaw[nextRaw]
+                nextRaw += 1
+                switch kind {
+                case .double:
+                    let value = Double(bitPattern: UInt64(bitPattern: Int64(raw)))
+                    guard value.isFinite, abs(value) <= maximumViewNumber else { return nil }
+                    arguments.append(.double(value))
+                case .date:
+                    let value = Double(bitPattern: UInt64(bitPattern: Int64(raw)))
+                    guard value.isFinite, abs(value) <= maximumViewDateSeconds else { return nil }
+                    arguments.append(.double(value))
+                case .int:
+                    guard Double(raw).magnitude <= maximumViewNumber else { return nil }
+                    arguments.append(.int(raw))
+                case .bool:
+                    arguments.append(.bool(raw != 0))
+                default:
+                    return nil
+                }
+                continue
+            }
+            let ref = storageRefs[nextRef]
+            nextRef += 1
+            switch kind {
+            case .string:
+                guard let ref, ref.pointee.kind == .string else { return nil }
+                arguments.append(.string(stringValue(ref)))
+            case .view:
+                guard let child = readPureValueNode(ref, depth: depth + 1) else { return nil }
+                arguments.append(.view(child))
+            case .views:
+                guard let ref, ref.pointee.kind == .array else { return nil }
+                let array = arrayPointer(ref)
+                let count = array.pointee.count
+                guard count <= maximumCanvasNodes else { return nil }
+                var children: [ViewNode] = []
+                children.reserveCapacity(count)
+                if count > 0, let refs = array.pointee.refs {
+                    let stride = Int(array.pointee.refStride)
+                    for index in 0..<count {
+                        guard let child = readPureValueNode(refs[index * stride], depth: depth + 1) else { return nil }
+                        children.append(child)
+                    }
+                }
+                arguments.append(.views(children))
+            case .numbers:
+                guard let ref, ref.pointee.kind == .array else { return nil }
+                let array = arrayPointer(ref)
+                let count = array.pointee.count
+                guard count <= maximumPathNumbers else { return nil }
+                var values: [Double] = []
+                values.reserveCapacity(count)
+                if count > 0, let raw = array.pointee.raw {
+                    let stride = Int(array.pointee.rawStride)
+                    for index in 0..<count {
+                        let value = doubleValue(raw[index * stride])
+                        guard value.isFinite, abs(value) <= maximumViewNumber else { return nil }
+                        values.append(value)
+                    }
+                }
+                arguments.append(.numbers(values))
+            case .integers:
+                guard let ref, ref.pointee.kind == .array else { return nil }
+                let array = arrayPointer(ref)
+                let count = array.pointee.count
+                guard count <= maximumCanvasNodes else { return nil }
+                var values: [Int] = []
+                values.reserveCapacity(count)
+                if count > 0, let raw = array.pointee.raw {
+                    let stride = Int(array.pointee.rawStride)
+                    for index in 0..<count {
+                        values.append(raw[index * stride])
+                    }
+                }
+                arguments.append(.integers(values))
+            default:
+                return nil
+            }
+        }
+        if layout.api == strokeStyleViewAPI {
+            guard arguments.indices.contains(strokeStyleDashArgument),
+                  case .numbers(let dash)? = arguments[strokeStyleDashArgument],
+                  dash.count <= maximumDashCount else { return nil }
+        }
+        return ViewNode(api: layout.api, arguments: arguments)
+    }
+
     private func isRawViewArgument(_ kind: ViewArgumentKind?) -> Bool {
         kind == .double || kind == .int || kind == .bool || kind == .date
     }
@@ -910,7 +1019,7 @@ public final class Machine {
 
     private func isBindingViewArgument(_ kind: ViewArgumentKind) -> Bool {
         kind == .boolBinding || kind == .stringBinding || kind == .intBinding || kind == .doubleBinding || kind == .dateBinding
-            || kind == .optionalIntBinding || kind == .optionalDoubleBinding
+            || kind == .optionalIntBinding || kind == .optionalDoubleBinding || kind == .optionalDateBinding
     }
 
     private func bindingPlace(_ position: Int) -> UInt64 {
@@ -929,7 +1038,7 @@ public final class Machine {
             return viewTreeFailure(.invalidViewArgument)
         }
         let id = bindingID(target, kind: kind, place: place)
-        if kind == .optionalIntBinding || kind == .optionalDoubleBinding {
+        if kind == .optionalIntBinding || kind == .optionalDoubleBinding || kind == .optionalDateBinding {
             return optionalNumberArgument(leaf, kind: kind, id: id)
         }
         if kind == .stringBinding {
@@ -957,7 +1066,7 @@ public final class Machine {
     private func rawSlots(ofBinding kind: ViewArgumentKind) -> Int {
         switch kind {
         case .stringBinding: 0
-        case .optionalIntBinding, .optionalDoubleBinding: 2
+        case .optionalIntBinding, .optionalDoubleBinding, .optionalDateBinding: 2
         default: 1
         }
     }
@@ -971,7 +1080,8 @@ public final class Machine {
             return .optionalIntBinding(id, isPresent ? raw[1] : nil)
         }
         let number = Double(bitPattern: UInt64(bitPattern: Int64(raw[1])))
-        guard !isPresent || abs(number) <= maximumViewNumber else { return viewTreeFailure(.invalidViewArgument) }
+        let limit = kind == .optionalDateBinding ? maximumViewDateSeconds : maximumViewNumber
+        guard !isPresent || abs(number) <= limit else { return viewTreeFailure(.invalidViewArgument) }
         return .optionalDoubleBinding(id, isPresent ? number : nil)
     }
 

@@ -36,6 +36,7 @@ public final class LiveProgram {
             failure: { session.failure },
             loadImage: { await session.loadImage($0) },
             drawShape: { session.shapePath(action: $0, fingerprint: $1, in: $2) },
+            drawCanvas: { session.canvasDrawing(action: $0, fingerprint: $1, size: $2) },
             lazyRows: session.lazyRowHandlers
         )
         session.taskReady = { [weak model] event in model?.deliver(event) }

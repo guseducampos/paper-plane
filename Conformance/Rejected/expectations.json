@@ -4080,15 +4080,9 @@
     "swiftcAccepts": false
   },
   {
-    "file": "drag-gesture.swift",
-    "code": "unsupportedMember",
-    "line": 7,
-    "swiftcAccepts": true
-  },
-  {
     "file": "simultaneous-gesture.swift",
     "code": "unsupportedMember",
-    "line": 7,
+    "line": 8,
     "swiftcAccepts": true
   },
   {
@@ -4100,19 +4094,13 @@
   {
     "file": "magnification-gesture.swift",
     "code": "unsupportedMember",
-    "line": 7,
+    "line": 9,
     "swiftcAccepts": true
   },
   {
     "file": "gesture-state.swift",
     "code": "unsupportedSyntax",
     "line": 4,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "tap-gesture-with-a-location.swift",
-    "code": "unsupportedMember",
-    "line": 9,
     "swiftcAccepts": true
   },
   {
@@ -7362,12 +7350,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "chart-axis-marks-with-a-stride.swift",
-    "code": "unsupportedMember",
-    "line": 10,
-    "swiftcAccepts": true
-  },
-  {
     "file": "chart-axis-mark-parts-out-of-order.swift",
     "code": "unsupportedMember",
     "line": 12,
@@ -9816,24 +9798,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "chart-axis-marks-with-a-date-stride.swift",
-    "code": "unsupportedMember",
-    "line": 12,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "chart-axis-marks-with-a-month-stride-and-a-date-format.swift",
-    "code": "unsupportedMember",
-    "line": 12,
-    "swiftcAccepts": true
-  },
-  {
-    "file": "chart-x-selection-of-a-date.swift",
-    "code": "unsupportedType",
-    "line": 12,
-    "swiftcAccepts": true
-  },
-  {
     "file": "chart-date-scale-domain-from-a-stored-range.swift",
     "code": "unsupportedType",
     "line": 6,
@@ -11097,6 +11061,24 @@
     "file": "for-each-rows-read-a-var-a-defer-changes.swift",
     "code": "unsupportedSyntax",
     "line": 6,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-axis-marks-with-zero-stride.swift",
+    "code": "unsupportedMember",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "canvas-mutating-state.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "gesture-global-coordinate-space.swift",
+    "code": "unsupportedMember",
+    "line": 7,
     "swiftcAccepts": true
   }
 ]

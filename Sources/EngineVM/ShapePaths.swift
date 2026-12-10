@@ -23,9 +23,32 @@ public enum ShapePathResult: Sendable, Equatable {
     case failed(MachineTrap?)
 }
 
+public struct CanvasDrawing: Sendable, Equatable {
+    public let commands: [Double]
+    public let nodes: [ViewNode]
+
+    public init(commands: [Double] = [], nodes: [ViewNode] = []) {
+        self.commands = commands
+        self.nodes = nodes
+    }
+
+    public var isEmpty: Bool { commands.isEmpty }
+}
+
+public enum CanvasDrawResult: Sendable, Equatable {
+    case drawn(CanvasDrawing)
+    case failed(MachineTrap?)
+}
+
+struct CanvasRecordingState {
+    var active = false
+    var commands: [Double] = []
+    var nodes: [ViewNode] = []
+}
+
 extension Machine {
     @inline(never)
-    func customShapeNode(_ arguments: [ViewArgument?], closure: Ref) -> ViewNode? {
+    func customShapeNode(_ arguments: [ViewArgument?], closure: Ref, api: Int = customShapeViewAPI) -> ViewNode? {
         var fingerprinted = arguments
         if case .action(let identity)? = arguments.first {
             markShapeClosure(identity)
@@ -37,7 +60,7 @@ extension Machine {
         if fingerprinted.count > 1 {
             fingerprinted[1] = .int(fingerprint)
         }
-        return ViewNode(api: customShapeViewAPI, arguments: fingerprinted)
+        return ViewNode(api: api, arguments: fingerprinted)
     }
 
     private func chargeShapeInput(_ words: Int) -> Bool {
@@ -152,5 +175,63 @@ extension Machine {
         let array = arrayPointer(segments)
         guard let raw = array.pointee.raw, array.pointee.rawStride == 1 else { return [] }
         return (0..<array.pointee.count).map { doubleValue(raw[$0]) }
+    }
+
+    public func canvasDrawing(action index: Int, width: Double, height: Double) -> CanvasDrawResult {
+        canvasDrawing(action: index, width: width, height: height, allowingSteps: maximumShapeSteps).result
+    }
+
+    public func canvasDrawing(action index: Int, width: Double, height: Double, allowingSteps allowance: Int) -> (result: CanvasDrawResult, steps: Int) {
+        guard width.isFinite, height.isFinite, abs(width) <= 1e9, abs(height) <= 1e9,
+              let invoker = program.canvasInvoker, let closure = recordedClosure(index, isShape: true) else {
+            return (.failed(nil), 0)
+        }
+        let wasRunning = !finished
+        let parked = wasRunning ? saveStack() : nil
+        let outerSteps = stepsUsed
+        let outerViewPath = currentViewPath
+        let outerViewPathStack = viewPathStack
+        let outerIsBuildingRootView = isBuildingRootView
+        let outerTracking = writeTracking
+        let outerNotesAreArmed = writeNotesAreArmed
+        let outerRecording = canvasRecording
+        writeTracking.isTracking = false
+        writeNotesAreArmed = false
+        let outerSuspension = suspension
+        canvasRecording = CanvasRecordingState(active: true, commands: [], nodes: [])
+        allowSteps(allowance)
+        let firstStep = stepsUsed
+        beginCall(function: invoker)
+        retain(closure)
+        replaceFirstReference(with: closure)
+        writeRaw(doubleBits(width), at: 0)
+        writeRaw(doubleBits(height), at: 1)
+        let status = run()
+        let recorded = CanvasDrawing(commands: canvasRecording.commands, nodes: canvasRecording.nodes)
+        canvasRecording = outerRecording
+        let result: CanvasDrawResult
+        switch status {
+        case .completed:
+            result = .drawn(recorded)
+        case .trapped(let trap):
+            result = .failed(trap)
+            releaseStackReferences()
+        case .paused, .suspended:
+            result = .failed(nil)
+            releaseStackReferences()
+        }
+        finished = true
+        let spent = stepsUsed - firstStep
+        if let parked {
+            restoreStack(parked)
+        }
+        stepsUsed = outerSteps
+        currentViewPath = outerViewPath
+        viewPathStack = outerViewPathStack
+        isBuildingRootView = outerIsBuildingRootView
+        writeTracking = outerTracking
+        writeNotesAreArmed = outerNotesAreArmed
+        suspension = outerSuspension
+        return (result, spent)
     }
 }

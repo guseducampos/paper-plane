@@ -48,6 +48,7 @@ struct SpeculationCounts {
     let codingKeyEnumDeclarations: Int
     let genericFunctionSpecializations: Int
     let placeholderFunctionSpecializations: Int
+    let canvasClosures: Int
 }
 
 struct SpeculationTables {
@@ -205,7 +206,8 @@ extension Resolver {
             encodableEnumDeclarations: encodableEnumDeclarations.count,
             codingKeyEnumDeclarations: codingKeyEnumDeclarations.count,
             genericFunctionSpecializations: genericFunctionSpecializationCount,
-            placeholderFunctionSpecializations: placeholderFunctionSpecializationCount
+            placeholderFunctionSpecializations: placeholderFunctionSpecializationCount,
+            canvasClosures: canvasClosures.count
         )
     }
 
@@ -287,6 +289,7 @@ extension Resolver {
         codingKeyEnumDeclarations.trim(to: counts.codingKeyEnumDeclarations)
         genericFunctionSpecializationCount = counts.genericFunctionSpecializations
         placeholderFunctionSpecializationCount = counts.placeholderFunctionSpecializations
+        canvasClosures.trim(to: counts.canvasClosures)
     }
 
     private func restore(_ tables: SpeculationTables) {

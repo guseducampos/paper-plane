@@ -1,3 +1,4 @@
+import EngineBytecode
 import EngineDiagnostics
 import EngineIR
 import SwiftSyntax
@@ -9,8 +10,47 @@ let axisMarkPartNames = ["AxisGridLine", "AxisTick", "AxisValueLabel"]
 let automaticAxisMarkCount = -1
 let maximumAxisMarkCount = 100
 
+private enum AxisMarkValuesSpec {
+    case automatic(Int)
+    case dateStride(unit: Int, count: Int)
+    case intStride(Int)
+    case doubleStride(Double)
+
+    var mode: Int {
+        switch self {
+        case .automatic: 0
+        case .dateStride: 1
+        case .intStride: 2
+        case .doubleStride: 3
+        }
+    }
+
+    var countOrUnit: Int {
+        switch self {
+        case .automatic(let count): count
+        case .dateStride(let unit, _): unit
+        case .intStride, .doubleStride: 0
+        }
+    }
+
+    var strideInt: Int {
+        switch self {
+        case .dateStride(_, let count): count
+        case .intStride(let step): step
+        case .automatic, .doubleStride: 0
+        }
+    }
+
+    var strideDouble: Double {
+        switch self {
+        case .doubleStride(let step): step
+        case .automatic, .dateStride, .intStride: 0
+        }
+    }
+}
+
 private func axisMarksAlternative(_ name: String) -> String {
-    "write .\(name) { AxisMarks(position: .leading, values: .automatic(desiredCount: 5)) { _ in AxisGridLine(); AxisTick(); AxisValueLabel() } }"
+    "write .\(name) { AxisMarks(position: .leading, values: .automatic(desiredCount: 5)) { _ in AxisGridLine(); AxisTick(); AxisValueLabel() } } or use values: .stride(by: .month)"
 }
 
 extension Resolver {
@@ -23,10 +63,22 @@ extension Resolver {
             throw failure(.unsupportedMember, at: position(of: content), item: "\(name) content other than one AxisMarks", alternative: axisMarksAlternative(name))
         }
         let position = try axisMarkPosition(marks, name: name)
-        let count = try axisMarkCount(marks, name: name)
-        let parts = try axisMarkParts(marks, name: name)
-        let numbers = [axis, position, count, parts].map { Expr(.integerLiteral($0, Double($0)), type: .int, position: at) }
-        return Expr(.view(api: axisMarksAPI, arguments: [receiver] + numbers), type: .view, position: at)
+        let values = try axisMarkValues(marks, name: name)
+        let (parts, dateFormatCodes) = try axisMarkParts(marks, name: name)
+        let intExpr = { (value: Int) in Expr(.integerLiteral(value, Double(value)), type: .int, position: at) }
+        let formatArray = Expr(.arrayLiteral(dateFormatCodes.map(intExpr)), type: .array(.int), position: at)
+        let arguments: [Expr?] = [
+            receiver,
+            intExpr(axis),
+            intExpr(position),
+            intExpr(values.countOrUnit),
+            intExpr(parts),
+            intExpr(values.mode),
+            intExpr(values.strideInt),
+            Expr(.floatLiteral(values.strideDouble), type: .double, position: at),
+            formatArray,
+        ]
+        return Expr(.view(api: axisMarksAPI, arguments: arguments), type: .view, position: at)
     }
 
     private func axisMarkPosition(_ marks: FunctionCallExprSyntax, name: String) throws -> Int {
@@ -45,45 +97,149 @@ extension Resolver {
         return index
     }
 
-    private func axisMarkCount(_ marks: FunctionCallExprSyntax, name: String) throws -> Int {
-        guard let argument = marks.arguments.first(where: { $0.label?.text == "values" }) else { return automaticAxisMarkCount }
+    private func axisMarkValues(_ marks: FunctionCallExprSyntax, name: String) throws -> AxisMarkValuesSpec {
+        guard let argument = marks.arguments.first(where: { $0.label?.text == "values" }) else { return .automatic(automaticAxisMarkCount) }
         let value = argument.expression
         if let member = value.as(MemberAccessExprSyntax.self), member.base == nil, member.declName.baseName.text == "automatic" {
-            return automaticAxisMarkCount
+            return .automatic(automaticAxisMarkCount)
         }
-        guard let call = value.as(FunctionCallExprSyntax.self), let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-              member.base == nil, member.declName.baseName.text == "automatic", call.trailingClosure == nil,
-              call.arguments.count == 1, let only = call.arguments.first, only.label?.text == "desiredCount",
-              let literal = only.expression.as(IntegerLiteralExprSyntax.self), let count = Int(literal.literal.text.replacingOccurrences(of: "_", with: "")),
-              (0...maximumAxisMarkCount).contains(count) else {
-            throw failure(.unsupportedMember, at: position(of: value), item: "AxisMarks values \(text(of: value))", alternative: "leave out values: for the automatic axis, which also spaces and labels dates, or write .automatic(desiredCount: 5) with a literal count from 0 to \(maximumAxisMarkCount)")
+        if let call = value.as(FunctionCallExprSyntax.self), let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+           member.base == nil, member.declName.baseName.text == "automatic", call.trailingClosure == nil,
+           call.arguments.count == 1, let only = call.arguments.first, only.label?.text == "desiredCount",
+           let literal = only.expression.as(IntegerLiteralExprSyntax.self), let count = Int(literal.literal.text.replacingOccurrences(of: "_", with: "")),
+           (0...maximumAxisMarkCount).contains(count) {
+            return .automatic(count)
         }
-        return count
+        if let call = value.as(FunctionCallExprSyntax.self), let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+           member.base == nil, member.declName.baseName.text == "stride", call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty {
+            return try axisStrideValues(call)
+        }
+        throw failure(
+            .unsupportedMember,
+            at: position(of: value),
+            item: "AxisMarks values \(text(of: value))",
+            alternative: "use .automatic, .automatic(desiredCount: 5), .stride(by: .month, count: 1), or .stride(by: 10)"
+        )
     }
 
-    private func axisMarkParts(_ marks: FunctionCallExprSyntax, name: String) throws -> Int {
+    private func axisStrideValues(_ call: FunctionCallExprSyntax) throws -> AxisMarkValuesSpec {
+        let arguments = Array(call.arguments)
+        let labels = arguments.map { $0.label?.text ?? "_" }
+        guard labels == ["by"] || labels == ["by", "count"] else {
+            throw failure(
+                .unsupportedMember,
+                at: position(of: call),
+                item: "AxisMarks .stride(\(labels.joined(separator: ", ")))",
+                alternative: "write .stride(by: .day), .stride(by: .month, count: 2), or .stride(by: 10)"
+            )
+        }
+        let byExpr = arguments[0].expression
+        if let member = byExpr.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
+           member.base.map({ text(of: $0) == "Calendar.Component" && isFoundationDateName("Calendar") }) ?? true {
+            let unit = try chartDateUnitIndex(byExpr)
+            var count = 1
+            if arguments.count == 2 {
+                let countExpr = arguments[1].expression
+                guard let literal = countExpr.as(IntegerLiteralExprSyntax.self),
+                      let parsed = Int(literal.literal.text.replacingOccurrences(of: "_", with: "")),
+                      (1...maximumAxisStrideCount).contains(parsed) else {
+                    throw failure(
+                        .unsupportedMember,
+                        at: position(of: countExpr),
+                        item: "AxisMarks stride count \(text(of: countExpr))",
+                        alternative: "write a literal integer count from 1 to \(maximumAxisStrideCount)"
+                    )
+                }
+                count = parsed
+            }
+            return .dateStride(unit: unit, count: count)
+        }
+        guard arguments.count == 1 else {
+            throw failure(
+                .unsupportedMember,
+                at: position(of: arguments[1]),
+                item: "count: on a numeric AxisMarks stride",
+                alternative: "write .stride(by: 10) for numeric axes, or .stride(by: .day, count: 2) for dates"
+            )
+        }
+        if let literal = byExpr.as(IntegerLiteralExprSyntax.self),
+           let step = Int(literal.literal.text.replacingOccurrences(of: "_", with: "")),
+           step > 0, Double(step) <= 1e9 {
+            return .intStride(step)
+        }
+        if let literal = byExpr.as(FloatLiteralExprSyntax.self),
+           let step = Double(literal.literal.text.replacingOccurrences(of: "_", with: "")),
+           step.isFinite, step > 0, step <= 1e9 {
+            return .doubleStride(step)
+        }
+        throw failure(
+            .unsupportedMember,
+            at: position(of: byExpr),
+            item: "AxisMarks stride \(text(of: byExpr))",
+            alternative: "write a positive literal stride (such as .stride(by: 2) or .stride(by: 0.5)) or a Calendar.Component (such as .stride(by: .day))"
+        )
+    }
+
+    private func axisMarkParts(_ marks: FunctionCallExprSyntax, name: String) throws -> (parts: Int, dateFormatCodes: [Int]) {
         guard let content = marks.trailingClosure else {
             guard marks.additionalTrailingClosures.isEmpty else {
                 throw failure(.unsupportedMember, at: position(of: marks), item: "AxisMarks closures", alternative: axisMarksAlternative(name))
             }
-            return 0
+            return (0, [])
         }
-        guard marks.additionalTrailingClosures.isEmpty, let signature = content.signature, signature.attributes.isEmpty,
-              signature.capture == nil, signature.effectSpecifiers == nil, signature.returnClause == nil,
-              case .simpleInput(let names)? = signature.parameterClause, names.count == 1, names.first?.name.tokenKind == .wildcard else {
-            throw failure(.unsupportedMember, at: position(of: content), item: "AxisMarks content that reads its AxisValue", alternative: axisMarksAlternative(name))
+        guard marks.additionalTrailingClosures.isEmpty else {
+            throw failure(.unsupportedMember, at: position(of: marks), item: "AxisMarks closures", alternative: axisMarksAlternative(name))
+        }
+        if let signature = content.signature {
+            guard signature.attributes.isEmpty, signature.capture == nil, signature.effectSpecifiers == nil, signature.returnClause == nil,
+                  case .simpleInput(let names)? = signature.parameterClause, names.count == 1, names.first?.name.tokenKind == .wildcard else {
+                throw failure(.unsupportedMember, at: position(of: content), item: "AxisMarks content that reads its AxisValue", alternative: axisMarksAlternative(name))
+            }
         }
         var parts = 1 << axisMarkPartNames.count
         var last = -1
+        var dateFormatCodes: [Int] = []
         for statement in content.statements {
             guard case .expr(let expression) = statement.item, let part = expression.as(FunctionCallExprSyntax.self),
-                  part.arguments.isEmpty, part.trailingClosure == nil, part.additionalTrailingClosures.isEmpty,
+                  part.trailingClosure == nil, part.additionalTrailingClosures.isEmpty,
                   let index = axisMarkPartNames.firstIndex(of: text(of: part.calledExpression)), index > last else {
-                throw failure(.unsupportedMember, at: position(of: statement), item: "AxisMarks content \(text(of: statement))", alternative: "write AxisGridLine(), AxisTick() and AxisValueLabel(), without arguments, in that order")
+                throw failure(.unsupportedMember, at: position(of: statement), item: "AxisMarks content \(text(of: statement))", alternative: "write AxisGridLine(), AxisTick() and AxisValueLabel(), in that order")
+            }
+            if index == 2, !part.arguments.isEmpty {
+                dateFormatCodes = try axisValueLabelFormat(part)
+            } else if !part.arguments.isEmpty {
+                throw failure(.unsupportedMember, at: position(of: statement), item: "AxisMarks content \(text(of: statement))", alternative: "write AxisGridLine() and AxisTick() without arguments, or AxisValueLabel(format: .dateTime.month(.abbreviated))")
             }
             parts |= 1 << index
             last = index
         }
-        return parts
+        return (parts, dateFormatCodes)
+    }
+
+    private func axisValueLabelFormat(_ call: FunctionCallExprSyntax) throws -> [Int] {
+        guard call.arguments.count == 1, let only = call.arguments.first, only.label?.text == "format" else {
+            throw failure(
+                .unsupportedMember,
+                at: position(of: call),
+                item: "AxisValueLabel arguments \(text(of: call))",
+                alternative: "write AxisValueLabel() or AxisValueLabel(format: .dateTime.month(.abbreviated))"
+            )
+        }
+        let format = only.expression
+        var root = format
+        while let nested = root.as(FunctionCallExprSyntax.self), let member = nested.calledExpression.as(MemberAccessExprSyntax.self), let base = member.base {
+            root = base
+        }
+        let rootName = root.as(MemberAccessExprSyntax.self)?.declName.baseName.text
+            ?? root.as(FunctionCallExprSyntax.self)?.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
+        guard rootName == "dateTime" else {
+            throw failure(
+                .unsupportedMember,
+                at: position(of: format),
+                item: "AxisValueLabel format \(text(of: format))",
+                alternative: "write format: .dateTime.month(.abbreviated) or leave format: out"
+            )
+        }
+        return try dateTimeCodes(format)
     }
 }

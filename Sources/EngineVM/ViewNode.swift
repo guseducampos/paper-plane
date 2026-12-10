@@ -206,8 +206,67 @@ public enum BindingWrite: Sendable, Equatable {
     case trapped(MachineTrap)
 }
 
+public struct GesturePayload: Sendable, Equatable {
+    public var locationX: Double
+    public var locationY: Double
+    public var startLocationX: Double
+    public var startLocationY: Double
+    public var translationWidth: Double
+    public var translationHeight: Double
+    public var predictedEndLocationX: Double
+    public var predictedEndLocationY: Double
+    public var predictedEndTranslationWidth: Double
+    public var predictedEndTranslationHeight: Double
+
+    public init(
+        locationX: Double = 0,
+        locationY: Double = 0,
+        startLocationX: Double = 0,
+        startLocationY: Double = 0,
+        translationWidth: Double = 0,
+        translationHeight: Double = 0,
+        predictedEndLocationX: Double = 0,
+        predictedEndLocationY: Double = 0,
+        predictedEndTranslationWidth: Double = 0,
+        predictedEndTranslationHeight: Double = 0
+    ) {
+        self.locationX = GesturePayload.sanitize(locationX)
+        self.locationY = GesturePayload.sanitize(locationY)
+        self.startLocationX = GesturePayload.sanitize(startLocationX)
+        self.startLocationY = GesturePayload.sanitize(startLocationY)
+        self.translationWidth = GesturePayload.sanitize(translationWidth)
+        self.translationHeight = GesturePayload.sanitize(translationHeight)
+        self.predictedEndLocationX = GesturePayload.sanitize(predictedEndLocationX)
+        self.predictedEndLocationY = GesturePayload.sanitize(predictedEndLocationY)
+        self.predictedEndTranslationWidth = GesturePayload.sanitize(predictedEndTranslationWidth)
+        self.predictedEndTranslationHeight = GesturePayload.sanitize(predictedEndTranslationHeight)
+    }
+
+    private static func sanitize(_ value: Double) -> Double {
+        guard value.isFinite else { return 0 }
+        return min(max(value, -1e9), 1e9)
+    }
+
+    public func field(_ index: Int) -> Double {
+        switch index {
+        case 0: locationX
+        case 1: locationY
+        case 2: startLocationX
+        case 3: startLocationY
+        case 4: translationWidth
+        case 5: translationHeight
+        case 6: predictedEndLocationX
+        case 7: predictedEndLocationY
+        case 8: predictedEndTranslationWidth
+        case 9: predictedEndTranslationHeight
+        default: 0
+        }
+    }
+}
+
 public enum ProgramEvent: Sendable, Equatable {
     case action(Int)
+    case gestureAction(action: Int, payload: GesturePayload)
     case unattendedAction(Int)
     case systemAction(Int)
     case write(Int, ViewArgument)

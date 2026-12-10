@@ -307,7 +307,7 @@ extension Machine {
         case .failed(let reason): return .trapped(MachineTrap(reason: reason, position: state.position))
         }
         let isString = state.kind == .stringBinding
-        let isOptional = state.kind == .optionalIntBinding || state.kind == .optionalDoubleBinding
+        let isOptional = state.kind == .optionalIntBinding || state.kind == .optionalDoubleBinding || state.kind == .optionalDateBinding
         guard leaf.fits(raw: isString ? 0 : isOptional ? 2 : 1, refs: isString ? 1 : 0) else {
             return .trapped(MachineTrap(reason: .invalidViewArgument, position: state.position))
         }
@@ -327,6 +327,10 @@ extension Machine {
         case (.optionalDoubleBinding, .optionalDoubleBinding(_, let number)):
             leaf.raw?[0] = number == nil ? 0 : 1
             leaf.raw?[1] = number.map { Int(Int64(bitPattern: $0.bitPattern)) } ?? 0
+        case (.optionalDateBinding, .optionalDoubleBinding(_, let seconds)):
+            if let seconds, abs(seconds) > 1e12 { return .ignored }
+            leaf.raw?[0] = seconds == nil ? 0 : 1
+            leaf.raw?[1] = seconds.map { Int(Int64(bitPattern: $0.bitPattern)) } ?? 0
         case (.stringBinding, .string(let text)):
             guard let slot = leaf.refs else { return .ignored }
             let string = heap.makeString(text)
@@ -354,7 +358,7 @@ extension Machine {
         case (.optionalIntBinding, .optionalIntBinding(_, let number)):
             guard leaf.fits(raw: 2, refs: 0), let number else { return leaf.fits(raw: 2, refs: 0) && leaf.raw?[0] == 0 }
             return leaf.raw?[0] == 1 && leaf.raw?[1] == number
-        case (.optionalDoubleBinding, .optionalDoubleBinding(_, let number)):
+        case (.optionalDoubleBinding, .optionalDoubleBinding(_, let number)), (.optionalDateBinding, .optionalDoubleBinding(_, let number)):
             guard leaf.fits(raw: 2, refs: 0), let number else { return leaf.fits(raw: 2, refs: 0) && leaf.raw?[0] == 0 }
             return leaf.raw?[0] == 1 && leaf.raw?[1] == Int(Int64(bitPattern: number.bitPattern))
         case (.stringBinding, .string(let text)):
@@ -368,7 +372,7 @@ extension Machine {
     private static func matches(_ kind: ViewArgumentKind, _ value: ViewArgument) -> Bool {
         switch (kind, value) {
         case (.boolBinding, .bool), (.intBinding, .int), (.doubleBinding, .double), (.dateBinding, .double), (.stringBinding, .string): true
-        case (.optionalIntBinding, .optionalIntBinding), (.optionalDoubleBinding, .optionalDoubleBinding): true
+        case (.optionalIntBinding, .optionalIntBinding), (.optionalDoubleBinding, .optionalDoubleBinding), (.optionalDateBinding, .optionalDoubleBinding): true
         default: false
         }
     }

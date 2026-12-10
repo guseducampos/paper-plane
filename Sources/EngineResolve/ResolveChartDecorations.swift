@@ -72,18 +72,24 @@ extension Resolver {
     }
 
     func chartSelection(receiver base: Expr, call: FunctionCallExprSyntax, name: String, axis: Int, at: Int32) throws -> Expr {
-        let alternative = "write .\(name)(value: $selection) with an @State var selection: Int? or Double?"
+        let alternative = "write .\(name)(value: $selection) with an @State var selection: Int?, Double? or Date?"
         guard let argument = call.arguments.first else {
             throw failure(.unsupportedMember, at: at, item: "arguments of \(name)", alternative: alternative)
         }
         let binding = try expression(argument.expression)
-        guard case .stateBox(let value) = solver.shallow(binding.type),
-              [TypeRef.optional(.int), .optional(.double)].contains(solver.shallow(value).resolvedOptional(using: solver)) else {
+        guard case .stateBox(let value) = solver.shallow(binding.type) else {
+            if solver.isPoisoned(binding.type) { throw ResolveAbort() }
+            throw failure(.unsupportedType, at: position(of: argument.expression), item: "\(name) selection of type \(solver.describe(binding.type))", alternative: alternative)
+        }
+        let resolved = solver.shallow(value).resolvedOptional(using: solver)
+        guard [TypeRef.optional(.int), .optional(.double), .optional(.date)].contains(resolved) else {
             if solver.isPoisoned(binding.type) { throw ResolveAbort() }
             throw failure(.unsupportedType, at: position(of: argument.expression), item: "\(name) selection of type \(solver.describe(binding.type))", alternative: alternative)
         }
         let axisValue = Expr(.integerLiteral(axis, Double(axis)), type: .int, position: at)
-        return Expr(.view(api: chartSelectionAPI, arguments: [base, axisValue, binding]), type: .view, position: at)
+        let isDate = resolved == .optional(.date) ? 1 : 0
+        let dateFlag = Expr(.integerLiteral(isDate, Double(isDate)), type: .int, position: at)
+        return Expr(.view(api: chartSelectionAPI, arguments: [base, axisValue, binding, dateFlag]), type: .view, position: at)
     }
 }
 
