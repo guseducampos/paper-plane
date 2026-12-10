@@ -7,7 +7,7 @@ let presentationRootAPI = -33
 
 let presentationMargin: CGFloat = 20
 let dialogWidth: CGFloat = 280
-let sheetMinimumWidth: CGFloat = 320
+let sheetMinimumWidth: CGFloat = 260
 
 enum PresentationKind: Int {
     case sheet
@@ -108,7 +108,7 @@ struct PresentationLayer: View {
                 ChildViews(nodes: node.views(2), tokens: tokens)
             }
             .frame(minWidth: min(sheetMinimumWidth, width), maxWidth: width, maxHeight: height)
-            .fixedSize()
+            .fixedSize(horizontal: false, vertical: true)
             .background(.background)
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .shadow(radius: 12)

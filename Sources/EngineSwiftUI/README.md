@@ -80,11 +80,11 @@ A bridged control can show a value its node no longer holds: typed text that a l
 - `ContentUnavailableSearch` in `InterpretedView.swift` draws API -47 as `ContentUnavailableView.search` or `.search(text:)`.
 - `NativeNavigation.swift`: `NativeNavigationRegistry`, `NativeScreenBox` and the scan of a published tree for screens, sites and nested links.
 - `NativeChrome.swift`: `ProgramChrome.drawsNatively`, `PresentationGate`, and the native navigation, toolbar, search, split view and presentations drawn on iOS.
-- `Navigation.swift`: the contained navigation container, its bar with toolbar items and the search field, links, the scan for titles, and `TabView`.
+- `Navigation.swift`: the contained navigation container, its bar with toolbar items and the search field, links, the scan for titles, and `TabView`. With `ProgramCardSizing.inlineCard` (set on `ProgramView(cardSizing:)` or `InterpretedView(cardSizing:)`, defaulting to `.intrinsic`), `ProgramView` fills the card's width aligned to `.top` and `NavigationContainer` stretches its bar and content across the card width pinned to the top.
 - `NodeSharing.swift`: reusing unchanged subtrees between renders.
 - `CustomStyles.swift`: custom label and button styles and their configuration parts, hand-written because a style is a protocol conformance the generated table cannot express.
 - `AsyncImages.swift`: `AsyncImage` loaded through the session, hand-written so SwiftUI's own loader never runs.
-- `Presentation.swift`: the root node's stack, presentation layers and their cards, and the `onDismiss` observer.
+- `Presentation.swift`: the root node's stack, presentation layers and their cards (`sheetMinimumWidth` 260 pt with vertical-only `.fixedSize(horizontal: false, vertical: true)` so sheet text wraps cleanly inside narrow inline cards), and the `onDismiss` observer.
 - `Selection.swift`: `Picker`, tags and the scan that finds the selected tag.
 - `LazyRows.swift`: lazy rows, their leases and holders, the size recorder and the retry after a deferral.
 - `ListEditing.swift`: `ForEach` rows with `onDelete` and `onMove`.

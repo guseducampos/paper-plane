@@ -50,6 +50,7 @@ final class RenderShared: @unchecked Sendable {
     var startTask: @MainActor (Int) async -> Void
     var decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
     var showsNavigationBars: Bool
+    var isInlineCard: Bool
     var erasesEachNode: Bool
     var typesChildren: Bool
     var typedChainLedger: TypedChainLedger?
@@ -86,6 +87,7 @@ final class RenderShared: @unchecked Sendable {
         startTask: @escaping @MainActor (Int) async -> Void = { _ in },
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil,
         showsNavigationBars: Bool = true,
+        isInlineCard: Bool = false,
         erasesEachNode: Bool = false,
         typesChildren: Bool = false,
         typedChainLedger: TypedChainLedger? = nil,
@@ -121,6 +123,7 @@ final class RenderShared: @unchecked Sendable {
         self.startTask = startTask
         self.decorateControl = decorateControl
         self.showsNavigationBars = showsNavigationBars
+        self.isInlineCard = isInlineCard
         self.erasesEachNode = erasesEachNode
         self.typesChildren = typesChildren
         self.typedChainLedger = typedChainLedger
@@ -159,6 +162,7 @@ final class RenderShared: @unchecked Sendable {
             startTask: startTask,
             decorateControl: decorateControl,
             showsNavigationBars: showsNavigationBars,
+            isInlineCard: isInlineCard,
             erasesEachNode: erasesEachNode,
             typesChildren: typesChildren,
             typedChainLedger: typedChainLedger,
@@ -312,6 +316,11 @@ struct RenderContext: Equatable {
     var showsNavigationBars: Bool {
         get { shared.showsNavigationBars }
         set { writableShared().showsNavigationBars = newValue }
+    }
+
+    var isInlineCard: Bool {
+        get { shared.isInlineCard }
+        set { writableShared().isInlineCard = newValue }
     }
 
     var erasesEachNode: Bool {
@@ -587,6 +596,7 @@ struct RenderContext: Equatable {
             || (lhs.shared.owner === rhs.shared.owner
                 && lhs.shared.design == rhs.shared.design
                 && lhs.shared.showsNavigationBars == rhs.shared.showsNavigationBars
+                && lhs.shared.isInlineCard == rhs.shared.isInlineCard
                 && lhs.shared.erasesEachNode == rhs.shared.erasesEachNode
                 && lhs.shared.typesChildren == rhs.shared.typesChildren
                 && lhs.shared.usesNativeChrome == rhs.shared.usesNativeChrome)
@@ -623,6 +633,7 @@ public struct InterpretedView: View {
         pendingValue: @escaping @MainActor (Int) -> ViewArgument? = { _ in nil },
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil,
         showsNavigationBars: Bool = true,
+        cardSizing: ProgramCardSizing = .intrinsic,
         bridgeShape: BridgeShape = .processDefault,
         typedChainLedger: TypedChainLedger? = nil,
         drawShape: (@MainActor (Int, Int, CGRect) -> [Double])? = nil,
@@ -642,6 +653,7 @@ public struct InterpretedView: View {
             pendingValue: pendingValue,
             decorateControl: decorateControl,
             showsNavigationBars: showsNavigationBars,
+            isInlineCard: cardSizing == .inlineCard,
             bridgeShape: bridgeShape,
             typedChainLedger: typedChainLedger,
             drawShape: drawShape,
@@ -672,6 +684,7 @@ public struct InterpretedView: View {
         startTask: (@MainActor (Int) async -> Void)? = nil,
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?,
         showsNavigationBars: Bool = true,
+        isInlineCard: Bool = false,
         bridgeShape: BridgeShape = .processDefault,
         typedChainLedger: TypedChainLedger? = nil,
         chrome: ProgramChrome = .contained,
@@ -710,6 +723,7 @@ public struct InterpretedView: View {
             startTask: startTask ?? { _ in },
             decorateControl: decorateControl,
             showsNavigationBars: showsNavigationBars,
+            isInlineCard: isInlineCard,
             erasesEachNode: bridgeShape == .erased,
             typesChildren: bridgeShape == .typedChildren,
             typedChainLedger: typedChainLedger,
@@ -1731,6 +1745,7 @@ private struct RenderSharedKey: Equatable {
     let modelSerial: Int
     let tokens: DesignTokens
     let showsNavigationBars: Bool
+    let isInlineCard: Bool
     let bridgeShape: BridgeShape
     let ledgerID: ObjectIdentifier?
     let hasControlDecorator: Bool
@@ -1747,6 +1762,7 @@ final class TreeDisplay {
         tokens: DesignTokens,
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?,
         showsNavigationBars: Bool,
+        isInlineCard: Bool,
         bridgeShape: BridgeShape,
         typedChainLedger: TypedChainLedger?
     ) -> RenderShared {
@@ -1754,6 +1770,7 @@ final class TreeDisplay {
             modelSerial: model.serial,
             tokens: tokens,
             showsNavigationBars: showsNavigationBars,
+            isInlineCard: isInlineCard,
             bridgeShape: bridgeShape,
             ledgerID: typedChainLedger.map(ObjectIdentifier.init),
             hasControlDecorator: decorateControl != nil
@@ -1781,6 +1798,7 @@ final class TreeDisplay {
             startTask: { await model.runTask($0) },
             decorateControl: decorateControl,
             showsNavigationBars: showsNavigationBars,
+            isInlineCard: isInlineCard,
             erasesEachNode: bridgeShape == .erased,
             typesChildren: bridgeShape == .typedChildren,
             typedChainLedger: typedChainLedger,
@@ -1810,6 +1828,11 @@ struct WeakDisplay {
     weak var display: TreeDisplay?
 }
 
+public enum ProgramCardSizing: Sendable, Equatable {
+    case intrinsic
+    case inlineCard
+}
+
 public struct ProgramView: View {
     @ObservedObject private var model: ProgramModel
     @State private var displayed: DisplayedTree
@@ -1817,6 +1840,7 @@ public struct ProgramView: View {
     private let tokens: DesignTokens
     private let decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)?
     private let showsNavigationBars: Bool
+    private let cardSizing: ProgramCardSizing
     private let bridgeShape: BridgeShape
     private let typedChainLedger: TypedChainLedger?
     private let failureNotice: FailureNotice
@@ -1826,6 +1850,7 @@ public struct ProgramView: View {
         tokens: DesignTokens = DesignTokens(),
         decorateControl: (@MainActor (AnyView, ControlIdentity) -> AnyView)? = nil,
         showsNavigationBars: Bool = true,
+        cardSizing: ProgramCardSizing = .intrinsic,
         bridgeShape: BridgeShape = .processDefault,
         typedChainLedger: TypedChainLedger? = nil,
         failureNotice: FailureNotice = .standard,
@@ -1837,16 +1862,29 @@ public struct ProgramView: View {
         self.tokens = tokens
         self.decorateControl = decorateControl
         self.showsNavigationBars = showsNavigationBars
+        self.cardSizing = cardSizing
         self.bridgeShape = bridgeShape
         self.typedChainLedger = typedChainLedger
         self.failureNotice = failureNotice
     }
 
     public var body: some View {
-        programContent.overlay(alignment: .bottom) {
+        sizedContent.overlay(alignment: .bottom) {
             if let failure = model.failure {
                 notice(for: failure)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var sizedContent: some View {
+        switch cardSizing {
+        case .intrinsic:
+            programContent
+        case .inlineCard:
+            programContent
+                .frame(maxWidth: .infinity, alignment: .top)
+                .clipped()
         }
     }
 
@@ -1865,6 +1903,7 @@ public struct ProgramView: View {
                 tokens: tokens,
                 decorateControl: decorateControl,
                 showsNavigationBars: showsNavigationBars,
+                isInlineCard: cardSizing == .inlineCard,
                 bridgeShape: bridgeShape,
                 typedChainLedger: typedChainLedger
             )

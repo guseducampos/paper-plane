@@ -37,4 +37,5 @@ The depth check walks the tree with an explicit stack, so it cannot overflow its
 
 ## Files
 
-- `ParsedSource.swift`: all of the above.
+- `ParsedSource.swift`: `parse(source:)`, `parse(files:)`, size/nesting/bracket-budget checks and syntax diagnostics.
+- `StreamingParser.swift`: `TopLevelBoundaryScanner` (O(chunk) brace/string/comment boundary detector) and `parseStreamingSnapshot(source:)` returning the longest error-free complete top-level prefix, declared names, and `ContentView` readiness while a program streams in.

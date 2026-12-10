@@ -137,7 +137,9 @@ struct NavigationContainer: View {
                         .id(levels[index].serial)
                 }
             }
+            .frame(maxWidth: tokens.isInlineCard ? .infinity : nil, maxHeight: tokens.isInlineCard ? .infinity : nil, alignment: .top)
         }
+        .frame(maxWidth: tokens.isInlineCard ? .infinity : nil, alignment: .top)
         .writingBackDroppedScreens(node, tokens)
         .stoppingWhenDrawnNatively(node, tokens)
     }

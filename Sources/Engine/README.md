@@ -5,6 +5,7 @@ The public API. A host app imports only this target, which connects the stages. 
 ## What it builds
 
 - `compileProgram(source:system:platform:)` and `compileProgram(files:system:platform:)`: single-file or multi-file (`[SourceFile]`) source to a `CompiledProgram`, or diagnostics with per-file positions. `platform` is the platform the program will run on, `TargetPlatform.current` by default, and `system` its version, the current one by default; an API the platform lacks, or introduced after that version, is rejected with a diagnostic. On the running platform, a version newer than the running system counts as the running one, so a compiled program never holds an API the bridge cannot reach. For another platform, used to validate a program for iOS on a Mac, the default version is the newest that platform's bindings know, and such a program is only for checking, never for running here.
+- `StreamingCompiler`, in `StreamingCompiler.swift`: accepts streamed source chunks with `append(_:)` (optionally against preloaded library `[SourceFile]`s), skips re-parsing mid-declaration chunks via `TopLevelBoundaryScanner`, compiles completed top-level prefixes as declarations close (returning `.ready(CompiledProgram, StreamingProgress)` once `ContentView` is complete, or `.progress` with early diagnostics and declared names), and produces the exact final `CompileResult` on `finish()` (reusing the cached program if the final boundary already compiled cleanly).
 - `compileProgramTimed(source:system:platform:)` and `compileProgramTimed(files:system:platform:)`: the same, with how long parse, resolve and emit took, which `dui bench` reports.
 - `execute(_:limits:stepQuantum:)`: runs a `CompiledProgram`. When top-level code awaits, a scheduler on a virtual clock runs the tasks it created and wakes sleeping tasks in the order of their deadlines, and the run ends when top-level code ends, as a `swiftc` build's process exits then.
 - `ProgramClock`, `HostClock` and `ManualClock`, in `Clocks.swift`: the clock a session schedules task wake-ups and timer ticks on, with the time since it started, `now`, and the date a timer hands its closure, `date`. `HostClock`, the default, uses the main dispatch queue and the real date; `ManualClock` moves only when a test advances it, and its date is `startDate`, 14 November 2023, plus its `now`.
@@ -108,6 +109,7 @@ The engine never calls CoreLocation: the permission prompt, accuracy and any rou
 ## Files
 
 - `Engine.swift`: all of the above except the clocks.
+- `StreamingCompiler.swift`: progressive declaration-granularity streaming compilation (`StreamingCompiler`, `StreamingProgress`, `StreamingStep`).
 - `Clocks.swift`: the clocks and the virtual scheduler of `execute`.
 - `Timers.swift`: the session's timer connections, their wakes, ticks and budget.
 - `Network.swift`: the policy, limits, refusals, the transport protocol and `URLSessionTransport`.
