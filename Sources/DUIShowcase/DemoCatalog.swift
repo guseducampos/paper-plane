@@ -8,6 +8,7 @@ public enum DemoSection: String, CaseIterable, Identifiable, Sendable {
     #else
     case macOSFit = "macOS Host Fit"
     #endif
+    case intelligentUI = "Intelligent UI (GPT-6)"
     case examples = "Example Apps"
 
     public var id: String { rawValue }
@@ -58,7 +59,9 @@ public enum DemoCatalog {
         #else
         let isCompact = compact ?? false
         #endif
-        return macOSFitDemos(compact: isCompact) + exampleDemos(forIOS: isCompact)
+        return macOSFitDemos(compact: isCompact)
+            + IntelligentUIDemos.all(compact: isCompact)
+            + exampleDemos(forIOS: isCompact)
     }
 
     public static func macOSFitDemos(compact: Bool = false) -> [ShowcaseDemo] {

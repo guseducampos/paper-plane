@@ -295,6 +295,14 @@ struct ShowcaseSidebarRow: View {
             case "location-explorer": .teal
             default: .green
             }
+        case .intelligentUI:
+            switch demo.id {
+            case "iui-7speed-bike": .cyan
+            case "iui-lamb-roast": .orange
+            case "iui-compound-calc": .green
+            case "iui-study-quiz": .pink
+            default: .mint
+            }
         case .examples:
             .gray
         }
