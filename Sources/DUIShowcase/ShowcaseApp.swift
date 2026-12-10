@@ -286,6 +286,12 @@ struct ShowcaseSidebarRow: View {
 
     private var badgeColor: Color {
         switch demo.section {
+        case .engineChallenges:
+            switch demo.id {
+            case "challenge-orbit-lab": .indigo
+            case "challenge-pathfinder": .teal
+            default: .purple
+            }
         case .macOSFit:
             switch demo.id {
             case "ai-chat-card": .blue

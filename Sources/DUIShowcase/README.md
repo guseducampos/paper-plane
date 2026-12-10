@@ -29,4 +29,5 @@ Scripts/run-showcase-ios.sh
 - `ShowcaseViews.swift`: detail stage (Window Fill and macOS Chat Thread `.inlineCard` preview) and inspector drawer (Source editor, Host Bridge event log + capability toggles, Metrics).
 - `DemoCatalog.swift`: showcase definitions, curated host-fit demos, GPT-6 Intelligent UI section, and loader for `Examples/`.
 - `ShowcaseDemos.swift`: embedded Swift/SwiftUI source programs for the macOS/iPhone host-fit demos.
-- `IntelligentUIDemos.swift`: embedded Swift/SwiftUI programs matching OpenAI's GPT-6 Intelligent UI showcase (7-speed bike diagram, Sunday lamb roast scaler, compound savings calculator, interactive study quiz, and group bill splitter).
+- `EngineChallengeDemos.swift`: high-complexity showcase apps pushing the VM, multi-file protocols, timers, Canvas, gestures, and Charts (`N-Body Orbit Sandbox`, 2-file `Graph & Pathfinding Studio`, and 3-file `Quant Options Workbench`).
+- `IntelligentUIDemos.swift`: embedded Swift/SwiftUI programs matching OpenAI's GPT-6 Intelligent UI showcase (7-speed bike simulator with live spinning crank/spokes and power model, Sunday lamb roast scaler, compound savings calculator, interactive study quiz, and group bill splitter).

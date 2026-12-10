@@ -14,10 +14,11 @@ enum IntelligentUIDemos {
 
     static func sevenSpeedBike(compact: Bool) -> ShowcaseDemo {
         let canvasWidth = compact ? 330 : 460
-        let canvasHeight = compact ? 205 : 250
+        let canvasHeight = compact ? 210 : 255
 
         let source = """
         import SwiftUI
+        import Charts
         import Capabilities
 
         struct BikeSystem: Identifiable {
@@ -28,6 +29,12 @@ enum IntelligentUIDemos {
             let specs: [String]
             let hotspotX: Double
             let hotspotY: Double
+        }
+
+        struct GearChartPoint: Identifiable {
+            let id: Int
+            let gear: Int
+            let speedKmh: Double
         }
 
         private let bikeSystems: [BikeSystem] = [
@@ -81,9 +88,15 @@ enum IntelligentUIDemos {
         private let cogTeeth = [28, 24, 21, 18, 16, 15, 14]
 
         struct ContentView: View {
+            let timer = Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()
             @State private var selectedSystem = 2
             @State private var gear = 4
             @State private var cadence = 75.0
+            @State private var gradePercent = 2.0
+            @State private var isPedaling = true
+            @State private var braking = false
+            @State private var wheelAngle = 0.0
+            @State private var crankAngle = 0.0
             @State private var statusNote = ""
 
             private var activeSystem: BikeSystem {
@@ -95,7 +108,27 @@ enum IntelligentUIDemos {
             }
 
             private var speedKmh: Double {
-                gearRatio * 2.155 * cadence * 60.0 / 1000.0
+                let effectiveCadence = braking ? cadence * 0.2 : cadence
+                return gearRatio * 2.155 * effectiveCadence * 60.0 / 1000.0
+            }
+
+            private var wattsRequired: Int {
+                let v = speedKmh / 3.6
+                let massKg = 82.0
+                let gravity = massKg * 9.81 * (gradePercent / 100.0) * v
+                let rolling = massKg * 9.81 * 0.005 * v
+                let aero = 0.5 * 1.225 * 0.42 * v * v * v
+                return max(0, Int((gravity + rolling + aero).rounded()))
+            }
+
+            private var gearCurve: [GearChartPoint] {
+                var rows: [GearChartPoint] = []
+                for g in 1...7 {
+                    let ratio = 42.0 / Double(cogTeeth[g - 1])
+                    let kmh = ratio * 2.155 * cadence * 60.0 / 1000.0
+                    rows.append(GearChartPoint(id: g, gear: g, speedKmh: kmh))
+                }
+                return rows
             }
 
             private func pickHotspot(at point: CGPoint, width: Double, height: Double) {
@@ -119,14 +152,31 @@ enum IntelligentUIDemos {
 
             var body: some View {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("7-Speed Bicycle Breakdown")
-                                .font(.title3)
-                                .bold()
-                            Text("Tap any component on the bike or pick a subsystem below")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("7-Speed Bicycle Simulator")
+                                    .font(.title3)
+                                    .bold()
+                                Text("Tap hotspots on the bike • live crank, spoke spin & power model")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button {
+                                isPedaling.toggle()
+                            } label: {
+                                Image(systemName: isPedaling ? "pause.fill" : "play.fill")
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+
+                            Button(braking ? "Release" : "Brake") {
+                                braking.toggle()
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(braking ? .red : .secondary)
+                            .controlSize(.small)
                         }
 
                         Canvas { context, size in
@@ -147,7 +197,7 @@ enum IntelligentUIDemos {
                             let wheelsColor: Color = selectedSystem == 1 ? .blue : .secondary.opacity(0.45)
                             let frameColor: Color = selectedSystem == 0 ? .blue : .secondary.opacity(0.55)
                             let driveColor: Color = selectedSystem == 2 ? .orange : .secondary.opacity(0.45)
-                            let brakeColor: Color = selectedSystem == 3 ? .red : .secondary.opacity(0.45)
+                            let brakeColor: Color = (selectedSystem == 3 || braking) ? .red : .secondary.opacity(0.45)
                             let cockpitColor: Color = selectedSystem == 4 ? .purple : .secondary.opacity(0.5)
 
                             for center in [rearWheel, frontWheel] {
@@ -155,11 +205,11 @@ enum IntelligentUIDemos {
                                 context.stroke(Path(ellipseIn: outer), with: .color(wheelsColor), lineWidth: selectedSystem == 1 ? 5.5 : 4)
                                 var spokes = Path()
                                 for idx in 0..<8 {
-                                    let angle = Double(idx) * Double.pi / 4.0
+                                    let angle = wheelAngle + Double(idx) * Double.pi / 4.0
                                     spokes.move(to: center)
                                     spokes.addLine(to: CGPoint(x: center.x + cos(angle) * (wheelR - 2), y: center.y + sin(angle) * (wheelR - 2)))
                                 }
-                                context.stroke(spokes, with: .color(wheelsColor.opacity(0.55)), lineWidth: 1)
+                                context.stroke(spokes, with: .color(wheelsColor.opacity(0.6)), lineWidth: 1.2)
                             }
 
                             var frame = Path()
@@ -198,6 +248,15 @@ enum IntelligentUIDemos {
                             context.fill(Path(ellipseIn: frontRing), with: .color(driveColor.opacity(0.25)))
                             context.stroke(Path(ellipseIn: frontRing), with: .color(driveColor), lineWidth: 2.2)
 
+                            let crankLen = 22.0
+                            let pedal1 = CGPoint(x: bb.x + cos(crankAngle) * crankLen, y: bb.y + sin(crankAngle) * crankLen)
+                            let pedal2 = CGPoint(x: bb.x - cos(crankAngle) * crankLen, y: bb.y - sin(crankAngle) * crankLen)
+                            var crank = Path()
+                            crank.move(to: pedal1)
+                            crank.addLine(to: pedal2)
+                            context.stroke(crank, with: .color(driveColor), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                            context.fill(Path(ellipseIn: CGRect(x: pedal1.x - 4, y: pedal1.y - 4, width: 8, height: 8)), with: .color(driveColor))
+
                             var chain = Path()
                             chain.move(to: CGPoint(x: rearWheel.x, y: rearWheel.y - cogRadius))
                             chain.addLine(to: CGPoint(x: bb.x, y: bb.y - 15))
@@ -205,8 +264,9 @@ enum IntelligentUIDemos {
                             chain.addLine(to: CGPoint(x: bb.x, y: bb.y + 15))
                             context.stroke(chain, with: .color(driveColor), style: StrokeStyle(lineWidth: selectedSystem == 2 ? 2.5 : 1.5, dash: [4, 2]))
 
-                            let brakePadFront = CGRect(x: frontWheel.x - wheelR * 0.42, y: frontWheel.y - wheelR - 4, width: 12, height: 8)
-                            let brakePadRear = CGRect(x: rearWheel.x + wheelR * 0.25, y: rearWheel.y - wheelR - 4, width: 12, height: 8)
+                            let padOffset = braking ? 0.0 : -3.0
+                            let brakePadFront = CGRect(x: frontWheel.x - wheelR * 0.42, y: frontWheel.y - wheelR - 3 + padOffset, width: 13, height: 8)
+                            let brakePadRear = CGRect(x: rearWheel.x + wheelR * 0.25, y: rearWheel.y - wheelR - 3 + padOffset, width: 13, height: 8)
                             context.fill(Path(roundedRect: brakePadFront, cornerRadius: 2), with: .color(brakeColor))
                             context.fill(Path(roundedRect: brakePadRear, cornerRadius: 2), with: .color(brakeColor))
 
@@ -271,50 +331,65 @@ enum IntelligentUIDemos {
                                         .foregroundStyle(.blue)
                                 }
                             }
-                            .padding(.top, 2)
                         }
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
 
-                        if selectedSystem == 2 {
-                            VStack(alignment: .leading, spacing: 10) {
-                                HStack {
-                                    Text("Live 7-Speed Gear Simulator")
-                                        .font(.subheadline)
-                                        .bold()
-                                    Spacer()
-                                    Text("Gear \\(gear) (\\(cogTeeth[gear - 1])T)")
-                                        .font(.caption)
-                                        .bold()
-                                        .foregroundStyle(.orange)
-                                }
-
-                                Picker("Gear", selection: $gear) {
-                                    ForEach(1...7, id: \\.self) { g in
-                                        Text("\\(g)").tag(g)
-                                    }
-                                }
-                                .pickerStyle(.segmented)
-
-                                HStack {
-                                    Text("Cadence: \\(Int(cadence)) RPM")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    Slider(value: $cadence, in: 50...110, step: 5)
-                                }
-
-                                HStack {
-                                    LabeledContent("Ratio", value: "\\(gearRatio.formatted(.number.precision(.fractionLength(2))))x")
-                                    Spacer()
-                                    LabeledContent("Speed", value: "\\(speedKmh.formatted(.number.precision(.fractionLength(1)))) km/h")
-                                }
-                                .font(.caption)
-                                .monospacedDigit()
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                Text("Live 7-Speed Drivetrain & Power")
+                                    .font(.subheadline)
+                                    .bold()
+                                Spacer()
+                                Text("Gear \\(gear) (\\(cogTeeth[gear - 1])T) • \\(wattsRequired)W")
+                                    .font(.caption)
+                                    .bold()
+                                    .foregroundStyle(.orange)
+                                    .monospacedDigit()
                             }
-                            .padding(12)
-                            .background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+
+                            Picker("Gear", selection: $gear) {
+                                ForEach(1...7, id: \\.self) { g in
+                                    Text("\\(g)").tag(g)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+
+                            HStack {
+                                Text("Cadence \\(Int(cadence)) RPM").frame(width: 112, alignment: .leading)
+                                Slider(value: $cadence, in: 45...115, step: 5)
+                            }
+                            .font(.caption)
+
+                            HStack {
+                                Text("Hill \\(gradePercent >= 0 ? "+" : "")\\(Int(gradePercent))%").frame(width: 112, alignment: .leading)
+                                Slider(value: $gradePercent, in: -5...12, step: 1)
+                            }
+                            .font(.caption)
+
+                            Chart(gearCurve) { pt in
+                                BarMark(
+                                    x: .value("Gear", "G\\(pt.gear)"),
+                                    y: .value("km/h", pt.speedKmh)
+                                )
+                                .foregroundStyle(pt.gear == gear ? Color.orange : Color.blue.opacity(0.35))
+                                .cornerRadius(5)
+                            }
+                            .frame(height: 95)
+
+                            HStack {
+                                LabeledContent("Ratio", value: "\\(gearRatio.formatted(.number.precision(.fractionLength(2))))x")
+                                Spacer()
+                                LabeledContent("Speed", value: "\\(speedKmh.formatted(.number.precision(.fractionLength(1)))) km/h")
+                                Spacer()
+                                LabeledContent("Power", value: "\\(wattsRequired) W")
+                            }
+                            .font(.caption)
+                            .monospacedDigit()
                         }
+                        .padding(12)
+                        .background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
 
                         HStack {
                             if !statusNote.isEmpty {
@@ -335,18 +410,26 @@ enum IntelligentUIDemos {
                     }
                     .padding(16)
                 }
+                .onReceive(timer) { _ in
+                    if isPedaling {
+                        let factor = braking ? 0.15 : 1.0
+                        let dCrank = (cadence / 60.0) * 2.0 * Double.pi * 0.05 * factor
+                        crankAngle += dCrank
+                        wheelAngle += dCrank * gearRatio
+                    }
+                }
             }
         }
         """
 
         return ShowcaseDemo(
             id: "iui-7speed-bike",
-            title: "7-Speed Bike Explorer",
-            subtitle: "Tappable Canvas diagram + live 7-speed gear ratio sim",
+            title: "7-Speed Bike Simulator",
+            subtitle: "Spinning Canvas crank/spokes, hill power model & gear Chart",
             symbol: "bicycle",
             section: .intelligentUI,
-            badges: ["Canvas", "SpatialTap", "Gear Sim", "Intelligent UI"],
-            macOSFitNote: "Inspired by OpenAI's GPT-6 Intelligent UI demo: tap directly on the 7-speed bicycle diagram or switch subsystem pills to isolate Frame, Wheels, Drivetrain, Brakes, and Cockpit.",
+            badges: ["Timer Physics", "Canvas", "Gear Chart", "Intelligent UI"],
+            macOSFitNote: "Upgraded GPT-6 Intelligent UI demo: live spinning wheels & crank synced to your exact cadence and gear ratio, braking deceleration, hill-grade power (Watts), and a 7-gear speed chart.",
             preferredStyle: .chatCard,
             chatPrompt: "Break down the design of a 7-speed bike.",
             files: [SourceFile(name: "SevenSpeedBike.swift", content: source)],

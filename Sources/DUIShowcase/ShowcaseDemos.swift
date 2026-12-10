@@ -37,11 +37,28 @@ enum ShowcaseDemos {
             let options: [FlightOption]
         }
 
+        struct DayPlanItem: Identifiable {
+            let id: String
+            let day: String
+            let title: String
+            let costUSD: Int
+        }
+
+        private let kyotoPlan: [DayPlanItem] = [
+            DayPlanItem(id: "d1", day: "Day 1", title: "Fushimi Inari dawn hike & Nishiki Market tasting", costUSD: 45),
+            DayPlanItem(id: "d2", day: "Day 2", title: "Arashiyama Bamboo Grove, Tenryu-ji & river boat", costUSD: 65),
+            DayPlanItem(id: "d3", day: "Day 3", title: "Kiyomizu-dera, Gion tea ceremony & Kaiseki dinner", costUSD: 140),
+            DayPlanItem(id: "d4", day: "Day 4", title: "Philosopher's Path & matcha workshop", costUSD: 55),
+        ]
+
         struct ContentView: View {
             @State private var brief: TripBrief?
             @State private var selectedID = "saver"
             @State private var travelers = 2
             @State private var includeRailPass = true
+            @State private var currencyIndex = 0
+            @State private var activeTab = 0
+            @State private var bookedActivities: Set<String> = ["d1", "d2"]
             @State private var showBreakdown = false
             @State private var statusText = "Ready"
             @State private var errorText: String?
@@ -51,158 +68,250 @@ enum ShowcaseDemos {
                 return brief.options.first { $0.id == selectedID } ?? brief.options.first
             }
 
-            private var totalCost: Int {
+            private var activitiesPerPerson: Int {
+                var sum = 0
+                for item in kyotoPlan where bookedActivities.contains(item.id) {
+                    sum += item.costUSD
+                }
+                return sum
+            }
+
+            private var totalCostUSD: Int {
                 let fare = selectedOption?.price ?? 0
                 let rail = includeRailPass ? 220 : 0
-                return (fare + rail) * travelers
+                return (fare + rail + activitiesPerPerson) * travelers
+            }
+
+            private var fxRate: Double {
+                currencyIndex == 0 ? 1.0 : (currencyIndex == 1 ? 0.92 : 154.0)
+            }
+
+            private var currencyCode: String {
+                currencyIndex == 0 ? "USD" : (currencyIndex == 1 ? "EUR" : "JPY")
+            }
+
+            private func formatMoney(_ usd: Int) -> String {
+                let converted = Int((Double(usd) * fxRate).rounded())
+                return converted.formatted(.currency(code: currencyCode).precision(.fractionLength(0)))
+            }
+
+            private var budgetRatio: Double {
+                let cap = Double((brief?.budget ?? 1850) * travelers)
+                return min(Double(totalCostUSD) / max(cap, 1.0), 1.25)
             }
 
             var body: some View {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(brief?.destination ?? "Loading Trip...")
-                                .font(.title3)
-                                .bold()
-                            Text(brief?.dates ?? "Reading host itinerary data")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack(alignment: .top) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(brief?.destination ?? "Loading Trip...")
+                                    .font(.title3)
+                                    .bold()
+                                Text(brief?.dates ?? "Reading host itinerary data")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Picker("Currency", selection: $currencyIndex) {
+                                Text("USD").tag(0)
+                                Text("EUR").tag(1)
+                                Text("JPY").tag(2)
+                            }
+                            .pickerStyle(.segmented)
+                            .frame(width: 138)
                         }
-                        Spacer()
-                        Label(statusText, systemImage: "sparkles")
-                            .font(.caption)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(.blue.opacity(0.12), in: Capsule())
-                            .foregroundStyle(.blue)
-                    }
 
-                    if let errorText {
-                        HStack(spacing: 8) {
-                            Image(systemName: "lock.shield")
-                                .foregroundStyle(.orange)
-                            Text(errorText)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                        if let errorText {
+                            HStack(spacing: 8) {
+                                Image(systemName: "lock.shield")
+                                    .foregroundStyle(.orange)
+                                Text(errorText)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
                         }
-                        .padding(10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
-                    }
 
-                    if let brief {
-                        Chart(brief.options) { option in
-                            BarMark(
-                                x: .value("Airline", option.airline),
-                                y: .value("Fare", option.price)
-                            )
-                            .foregroundStyle(option.id == selectedID ? Color.blue : Color.secondary.opacity(0.35))
-                            .cornerRadius(6)
-                        }
-                        .frame(height: 110)
+                        if let brief {
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text("Budget Health")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                    Spacer()
+                                    Text("\\(formatMoney(totalCostUSD)) / \\(formatMoney(brief.budget * travelers))")
+                                        .font(.caption2)
+                                        .bold()
+                                        .foregroundStyle(budgetRatio > 1.0 ? .red : (budgetRatio > 0.85 ? .orange : .green))
+                                        .monospacedDigit()
+                                }
+                                ProgressView(value: min(budgetRatio, 1.0), total: 1.0)
+                                    .tint(budgetRatio > 1.0 ? .red : (budgetRatio > 0.85 ? .orange : .green))
+                            }
 
-                        VStack(spacing: 8) {
-                            ForEach(brief.options) { option in
-                                Button {
-                                    withAnimation(.snappy) {
-                                        selectedID = option.id
-                                    }
-                                } label: {
-                                    HStack {
-                                        Image(systemName: option.id == selectedID ? "checkmark.circle.fill" : "circle")
-                                            .foregroundStyle(option.id == selectedID ? .blue : .secondary)
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(option.airline)
-                                                .font(.subheadline)
-                                                .bold()
-                                            Text("\\(option.stops == 0 ? "Nonstop" : "\\(option.stops) stop") • \\(option.hours, format: .number.precision(.fractionLength(1)))h")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
+                            Picker("Section", selection: $activeTab) {
+                                Text("Flights").tag(0)
+                                Text("Day Plan (\\(bookedActivities.count))").tag(1)
+                            }
+                            .pickerStyle(.segmented)
+
+                            if activeTab == 0 {
+                                Chart(brief.options) { option in
+                                    BarMark(
+                                        x: .value("Airline", option.airline),
+                                        y: .value("Fare", Int((Double(option.price) * fxRate).rounded()))
+                                    )
+                                    .foregroundStyle(option.id == selectedID ? Color.blue : Color.secondary.opacity(0.35))
+                                    .cornerRadius(6)
+                                }
+                                .frame(height: 108)
+
+                                VStack(spacing: 8) {
+                                    ForEach(brief.options) { option in
+                                        Button {
+                                            withAnimation(.snappy) {
+                                                selectedID = option.id
+                                            }
+                                        } label: {
+                                            HStack {
+                                                Image(systemName: option.id == selectedID ? "checkmark.circle.fill" : "circle")
+                                                    .foregroundStyle(option.id == selectedID ? .blue : .secondary)
+                                                VStack(alignment: .leading, spacing: 2) {
+                                                    Text(option.airline)
+                                                        .font(.subheadline)
+                                                        .bold()
+                                                    Text("\\(option.stops == 0 ? "Nonstop" : "\\(option.stops) stop") • \\(option.hours, format: .number.precision(.fractionLength(1)))h")
+                                                        .font(.caption)
+                                                        .foregroundStyle(.secondary)
+                                                }
+                                                Spacer()
+                                                Text(option.tag)
+                                                    .font(.caption2)
+                                                    .padding(.horizontal, 7)
+                                                    .padding(.vertical, 3)
+                                                    .background(.secondary.opacity(0.12), in: Capsule())
+                                                Text(formatMoney(option.price))
+                                                    .font(.subheadline)
+                                                    .bold()
+                                                    .monospacedDigit()
+                                            }
+                                            .padding(10)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: 10)
+                                                    .fill(option.id == selectedID ? Color.blue.opacity(0.1) : Color.secondary.opacity(0.06))
+                                            )
                                         }
-                                        Spacer()
-                                        Text(option.tag)
-                                            .font(.caption2)
-                                            .padding(.horizontal, 7)
-                                            .padding(.vertical, 3)
-                                            .background(.secondary.opacity(0.12), in: Capsule())
-                                        Text(option.price, format: .currency(code: "USD").precision(.fractionLength(0)))
-                                            .font(.subheadline)
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            } else {
+                                VStack(spacing: 8) {
+                                    ForEach(kyotoPlan) { item in
+                                        let picked = bookedActivities.contains(item.id)
+                                        Button {
+                                            if picked {
+                                                bookedActivities.remove(item.id)
+                                            } else {
+                                                bookedActivities.insert(item.id)
+                                            }
+                                        } label: {
+                                            HStack {
+                                                Image(systemName: picked ? "checkmark.circle.fill" : "circle")
+                                                    .foregroundStyle(picked ? .green : .secondary)
+                                                VStack(alignment: .leading, spacing: 2) {
+                                                    Text("\\(item.day) — \\(item.title)")
+                                                        .font(.caption)
+                                                        .bold()
+                                                        .multilineTextAlignment(.leading)
+                                                    Text(picked ? "Included in trip total" : "Optional add-on")
+                                                        .font(.caption2)
+                                                        .foregroundStyle(.secondary)
+                                                }
+                                                Spacer()
+                                                Text(formatMoney(item.costUSD))
+                                                    .font(.caption)
+                                                    .bold()
+                                                    .monospacedDigit()
+                                            }
+                                            .padding(10)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: 10)
+                                                    .fill(picked ? Color.green.opacity(0.09) : Color.secondary.opacity(0.06))
+                                            )
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+
+                            Divider()
+
+                            VStack(spacing: 8) {
+                                Stepper("Travelers: \\(travelers)", value: $travelers, in: 1...6)
+                                    .font(.subheadline)
+                                Toggle("Include JR Rail Pass (+\\(formatMoney(220)))", isOn: $includeRailPass)
+                                    .toggleStyle(.switch)
+                                    .font(.subheadline)
+                            }
+
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Estimated Total (\\(statusText))")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                        Text(formatMoney(totalCostUSD))
+                                            .font(.title2)
                                             .bold()
                                             .monospacedDigit()
                                     }
-                                    .padding(10)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 10)
-                                            .fill(option.id == selectedID ? Color.blue.opacity(0.1) : Color.secondary.opacity(0.06))
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-
-                        Divider()
-
-                        VStack(spacing: 8) {
-                            Stepper("Travelers: \\(travelers)", value: $travelers, in: 1...6)
-                                .font(.subheadline)
-                            Toggle("Include JR Rail Pass (+$220)", isOn: $includeRailPass)
-                                .toggleStyle(.switch)
-                                .font(.subheadline)
-                        }
-
-                        VStack(alignment: .leading, spacing: 10) {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Estimated Total")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    Text(totalCost, format: .currency(code: "USD").precision(.fractionLength(0)))
-                                        .font(.title2)
-                                        .bold()
-                                        .monospacedDigit()
-                                }
-                                Spacer()
-                                Button("Details") {
-                                    showBreakdown = true
-                                }
-                                .buttonStyle(.bordered)
-                            }
-
-                            HStack(spacing: 8) {
-                                Button("Copy Plan") {
-                                    Task {
-                                        await copySummary()
+                                    Spacer()
+                                    Button("Details") {
+                                        showBreakdown = true
                                     }
+                                    .buttonStyle(.bordered)
                                 }
-                                .buttonStyle(.bordered)
-                                .frame(maxWidth: .infinity)
 
-                                Button("Ask Follow-Up") {
-                                    Task {
-                                        await askFollowUp()
+                                HStack(spacing: 8) {
+                                    Button("Copy Plan") {
+                                        Task {
+                                            await copySummary()
+                                        }
                                     }
+                                    .buttonStyle(.bordered)
+                                    .frame(maxWidth: .infinity)
+
+                                    Button("Ask Follow-Up") {
+                                        Task {
+                                            await askFollowUp()
+                                        }
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                    .frame(maxWidth: .infinity)
                                 }
-                                .buttonStyle(.borderedProminent)
-                                .frame(maxWidth: .infinity)
                             }
                         }
                     }
+                    .padding(16)
                 }
-                .padding(16)
                 .task {
                     await loadItinerary()
                 }
                 .sheet(isPresented: $showBreakdown) {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Cost Breakdown")
+                        Text("Cost Breakdown (\\(currencyCode))")
                             .font(.headline)
                         if let option = selectedOption {
                             LabeledContent("Flight", value: option.airline)
-                            LabeledContent("Fare per person", value: "$\\(option.price)")
-                            LabeledContent("Rail Pass", value: includeRailPass ? "$220 / person" : "Not included")
+                            LabeledContent("Fare / person", value: formatMoney(option.price))
+                            LabeledContent("Activities / person", value: formatMoney(activitiesPerPerson))
+                            LabeledContent("Rail Pass", value: includeRailPass ? formatMoney(220) : "None")
                             LabeledContent("Travelers", value: "\\(travelers)")
                             Divider()
-                            LabeledContent("Total", value: "$\\(totalCost)")
+                            LabeledContent("Total", value: formatMoney(totalCostUSD))
                                 .bold()
                         }
                         HStack {
@@ -237,7 +346,7 @@ enum ShowcaseDemos {
 
             func copySummary() async {
                 let airline = selectedOption?.airline ?? "Flight"
-                let text = "Kyoto Trip (\\(travelers) travelers): \\(airline), JR Pass: \\(includeRailPass ? "Yes" : "No"), Total $\\(totalCost)"
+                let text = "Kyoto Trip (\\(travelers) travelers): \\(airline), \\(bookedActivities.count) activities, JR Pass: \\(includeRailPass ? "Yes" : "No"), Total \\(formatMoney(totalCostUSD))"
                 do {
                     try await Host.copy(text)
                     statusText = "Copied"
@@ -248,7 +357,7 @@ enum ShowcaseDemos {
 
             func askFollowUp() async {
                 let airline = selectedOption?.airline ?? "selected flight"
-                let prompt = "Find boutique hotels in Kyoto under $240/night matching my \\(airline) arrival for \\(travelers) travelers."
+                let prompt = "Find boutique hotels in Kyoto matching my \\(airline) arrival for \\(travelers) travelers (budget \\(formatMoney(totalCostUSD)))."
                 do {
                     try await Host.sendPrompt(prompt)
                     statusText = "Prompt Sent"
@@ -260,7 +369,7 @@ enum ShowcaseDemos {
             func emitSelection() async {
                 let airline = selectedOption?.airline ?? "unknown"
                 do {
-                    try await Host.emit("trip.reserve", payload: "airline=\\(airline);travelers=\\(travelers);total=\\(totalCost)")
+                    try await Host.emit("trip.reserve", payload: "airline=\\(airline);travelers=\\(travelers);currency=\\(currencyCode);totalUSD=\\(totalCostUSD)")
                     statusText = "Event Emitted"
                     showBreakdown = false
                 } catch {
@@ -613,6 +722,7 @@ enum ShowcaseDemos {
         import Capabilities
 
         struct ContentView: View {
+            let timer = Timer.publish(every: 0.04, on: .main, in: .common).autoconnect()
             @State private var p0 = CGPoint(x: \(p0x), y: \(p0y))
             @State private var c1 = CGPoint(x: \(c1x), y: \(c1y))
             @State private var c2 = CGPoint(x: \(c2x), y: \(c2y))
@@ -620,9 +730,38 @@ enum ShowcaseDemos {
             @State private var activeHandle = 1
             @State private var showGrid = true
             @State private var showTangents = true
-            @State private var showFill = true
+            @State private var showDeCasteljau = true
+            @State private var showNormals = false
+            @State private var animateT = true
+            @State private var tValue = 0.35
             @State private var strokeWidth = 4.0
             @State private var copiedNotice = false
+
+            private func lerp(_ a: CGPoint, _ b: CGPoint, _ t: Double) -> CGPoint {
+                CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
+            }
+
+            private func evalCubic(_ t: Double) -> CGPoint {
+                let q0 = lerp(p0, c1, t)
+                let q1 = lerp(c1, c2, t)
+                let q2 = lerp(c2, p3, t)
+                let r0 = lerp(q0, q1, t)
+                let r1 = lerp(q1, q2, t)
+                return lerp(r0, r1, t)
+            }
+
+            private var arcLength: Double {
+                var sum = 0.0
+                var prev = p0
+                for step in 1...36 {
+                    let cur = evalCubic(Double(step) / 36.0)
+                    let dx = cur.x - prev.x
+                    let dy = cur.y - prev.y
+                    sum += sqrt(dx * dx + dy * dy)
+                    prev = cur
+                }
+                return sum
+            }
 
             private func clamp(_ point: CGPoint) -> CGPoint {
                 let x = min(max(point.x, 20), \(maxX))
@@ -683,19 +822,35 @@ enum ShowcaseDemos {
 
             var body: some View {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Interactive Bezier Studio")
-                                .font(.title2)
-                                .bold()
-                            Text("Drag directly on the Canvas or tap near any point to reshape the cubic curve")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            HStack(spacing: 8) {
-                                Button("Wave") { applyPreset(0) }.buttonStyle(.bordered)
-                                Button("Arch") { applyPreset(1) }.buttonStyle(.bordered)
-                                Button("S-Curve") { applyPreset(2) }.buttonStyle(.bordered)
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Interactive Bezier Studio")
+                                    .font(.title3)
+                                    .bold()
+                                Text("Arc length \\(Int(arcLength))px • live de Casteljau geometry & normals")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
                             }
+                            Spacer()
+                            Button {
+                                animateT.toggle()
+                            } label: {
+                                Image(systemName: animateT ? "pause.fill" : "play.fill")
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                        }
+
+                        HStack(spacing: 8) {
+                            Button("Wave") { applyPreset(0) }.buttonStyle(.bordered).controlSize(.small)
+                            Button("Arch") { applyPreset(1) }.buttonStyle(.bordered).controlSize(.small)
+                            Button("S-Curve") { applyPreset(2) }.buttonStyle(.bordered).controlSize(.small)
+                            Spacer()
+                            Text("t = \\(tValue.formatted(.number.precision(.fractionLength(2))))")
+                                .font(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(.teal)
                         }
 
                         Canvas { context, size in
@@ -719,26 +874,53 @@ enum ShowcaseDemos {
                                 context.stroke(grid, with: .color(.secondary.opacity(0.14)), lineWidth: 1)
                             }
 
-                            if showFill {
-                                var area = Path()
-                                area.move(to: CGPoint(x: p0.x, y: size.height - 16))
-                                area.addLine(to: p0)
-                                area.addCurve(to: p3, control1: c1, control2: c2)
-                                area.addLine(to: CGPoint(x: p3.x, y: size.height - 16))
-                                area.closeSubpath()
-                                context.fill(area, with: .color(.blue.opacity(0.12)))
+                            if showNormals {
+                                var comb = Path()
+                                for i in 1..<20 {
+                                    let tt = Double(i) / 20.0
+                                    let pt = evalCubic(tt)
+                                    let nextPt = evalCubic(min(tt + 0.01, 1.0))
+                                    let dx = nextPt.x - pt.x
+                                    let dy = nextPt.y - pt.y
+                                    let len = max(sqrt(dx * dx + dy * dy), 0.001)
+                                    let nx = -dy / len
+                                    let ny = dx / len
+                                    comb.move(to: pt)
+                                    comb.addLine(to: CGPoint(x: pt.x + nx * 18, y: pt.y + ny * 18))
+                                }
+                                context.stroke(comb, with: .color(.mint.opacity(0.7)), lineWidth: 1.2)
                             }
 
                             if showTangents {
-                                var t1 = Path()
-                                t1.move(to: p0)
-                                t1.addLine(to: c1)
-                                context.stroke(t1, with: .color(.orange.opacity(0.75)), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                                var hull = Path()
+                                hull.move(to: p0)
+                                hull.addLine(to: c1)
+                                hull.addLine(to: c2)
+                                hull.addLine(to: p3)
+                                context.stroke(hull, with: .color(.orange.opacity(0.55)), style: StrokeStyle(lineWidth: 1.4, dash: [5, 4]))
+                            }
 
-                                var t2 = Path()
-                                t2.move(to: p3)
-                                t2.addLine(to: c2)
-                                context.stroke(t2, with: .color(.purple.opacity(0.75)), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                            if showDeCasteljau {
+                                let q0 = lerp(p0, c1, tValue)
+                                let q1 = lerp(c1, c2, tValue)
+                                let q2 = lerp(c2, p3, tValue)
+                                let r0 = lerp(q0, q1, tValue)
+                                let r1 = lerp(q1, q2, tValue)
+                                let bt = lerp(r0, r1, tValue)
+
+                                var lvl1 = Path()
+                                lvl1.move(to: q0)
+                                lvl1.addLine(to: q1)
+                                lvl1.addLine(to: q2)
+                                context.stroke(lvl1, with: .color(.teal.opacity(0.6)), lineWidth: 1.4)
+
+                                var lvl2 = Path()
+                                lvl2.move(to: r0)
+                                lvl2.addLine(to: r1)
+                                context.stroke(lvl2, with: .color(.pink.opacity(0.8)), lineWidth: 1.8)
+
+                                let bDot = CGRect(x: bt.x - 6, y: bt.y - 6, width: 12, height: 12)
+                                context.fill(Path(ellipseIn: bDot), with: .color(.pink))
                             }
 
                             var curve = Path()
@@ -784,6 +966,11 @@ enum ShowcaseDemos {
                                 }
                         )
 
+                        HStack {
+                            Text("Parameter t").font(.caption).foregroundStyle(.secondary)
+                            Slider(value: $tValue, in: 0...1)
+                        }
+
                         Picker("Active Point", selection: $activeHandle) {
                             Text("P0").tag(0)
                             Text("C1").tag(1)
@@ -792,12 +979,13 @@ enum ShowcaseDemos {
                         }
                         .pickerStyle(.segmented)
 
-                        HStack(spacing: 14) {
+                        HStack(spacing: 12) {
+                            Toggle("Hull", isOn: $showTangents)
+                            Toggle("de Casteljau", isOn: $showDeCasteljau)
+                            Toggle("Normals", isOn: $showNormals)
                             Toggle("Grid", isOn: $showGrid)
-                            Toggle("Tangents", isOn: $showTangents)
-                            Toggle("Fill", isOn: $showFill)
                         }
-                        .font(.subheadline)
+                        .font(.caption)
 
                         HStack {
                             Text("Stroke \\(Int(strokeWidth))pt")
@@ -820,6 +1008,14 @@ enum ShowcaseDemos {
                             .foregroundStyle(.secondary)
                     }
                     .padding(16)
+                }
+                .onReceive(timer) { _ in
+                    if animateT {
+                        tValue += 0.012
+                        if tValue > 1.0 {
+                            tValue = 0.0
+                        }
+                    }
                 }
             }
         }

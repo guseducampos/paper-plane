@@ -3,12 +3,13 @@ import EngineSwiftUI
 import Foundation
 
 public enum DemoSection: String, CaseIterable, Identifiable, Sendable {
+    case engineChallenges = "Engine Challenges"
+    case intelligentUI = "Intelligent UI (GPT-6)"
     #if os(iOS)
     case macOSFit = "iPhone Host Fit"
     #else
     case macOSFit = "macOS Host Fit"
     #endif
-    case intelligentUI = "Intelligent UI (GPT-6)"
     case examples = "Example Apps"
 
     public var id: String { rawValue }
@@ -59,8 +60,9 @@ public enum DemoCatalog {
         #else
         let isCompact = compact ?? false
         #endif
-        return macOSFitDemos(compact: isCompact)
+        return EngineChallengeDemos.all(compact: isCompact)
             + IntelligentUIDemos.all(compact: isCompact)
+            + macOSFitDemos(compact: isCompact)
             + exampleDemos(forIOS: isCompact)
     }
 
