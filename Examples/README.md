@@ -1,6 +1,6 @@
 # Examples
 
-Ten small apps, one file each, that rebuild the minimum recognizable screen of a well-known open-source SwiftUI app or Apple sample. Each was written first the way a model would write it for `swiftc` on macOS, kept in `first-drafts/`, then adapted until the engine runs it. All code and data are original; nothing is copied from the apps they resemble.
+Eleven small apps, one file each, that rebuild the minimum recognizable screen of a well-known open-source SwiftUI app, Apple sample, or interactive diagram. Each was written first the way a model would write it for `swiftc` on macOS, kept in `first-drafts/` where adapted, then refined until the engine runs it. All code and data are original; nothing is copied from the apps they resemble.
 
 Run one with the engine:
 
@@ -26,6 +26,7 @@ A host shows an app with `ProgramSession` and `ProgramView`; the three apps that
 | `reminders.swift` | A reminders app | none | Lists in a sidebar, complete, add, delete and move reminders, a new reminder in a sheet with a due date and a priority |
 | `repo-browser.swift` | A GitHub repository browser | `api.github.com` | Search field, results from JSON, detail with stats |
 | `expenses.swift` | An expense tracker | none | Summary with a budget `Gauge`, totals grouped by `Dictionary(grouping:)` in a `SectorMark` chart, an add form with an optional amount, a settings tab |
+| `seven-speed-bike.swift` | An exploded-view 7-speed bike explorer | none | Vector `Canvas` bike with a Compose/Decompose explode slider, tappable subsystem isolation, spinning crank/spokes (`Timer.publish`), braking, hill power model and a 7-gear speed chart |
 
 Screenshots of each first screen are in `screenshots/`, drawn by `dui render --live`; `reminders` and `feed-reader`, split views with no frame of their own, are drawn with `--size 760x520` and `--size 900x560`, and `food-truck` with `--size 760x700`. `screenshots/ios/` holds each app's first frame in the iOS simulator on an iPhone 17, drawn by `Scripts/test-ios.sh`: all ten validate with `dui check --platform ios` and draw with no failure, but the apps were written for a Mac window, so those with `.frame(minWidth: 520)` or wider, such as `expenses`, `food-truck`, `scrums` and `timeline`, and `feed-reader`'s fixed split view columns, lay out wider than the phone and are cut at the left edge, and the three fetching apps show their error state, because `DUIHost` grants no network. The three fetching apps are drawn from the literal-JSON copies the conformance harness uses, because tests never reach the network.
 

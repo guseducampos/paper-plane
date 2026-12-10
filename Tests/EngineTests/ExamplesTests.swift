@@ -45,8 +45,8 @@ private func shownStrings(in root: ViewNode) -> [String] {
     return found
 }
 
-@Test func thereAreTenExamples() {
-    #expect(exampleFiles.count == 10)
+@Test func thereAreElevenExamples() {
+    #expect(exampleFiles.count == 11)
 }
 
 @Test(arguments: exampleFiles)
