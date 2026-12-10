@@ -83,6 +83,7 @@ public struct HostEventEntry: Identifiable, Sendable {
         case emit = "Host.emit"
         case copy = "Host.copy"
         case refusal = "CapabilityRefusal"
+        case networkRefusal = "NetworkRefusal"
         case link = "openURL"
         case stream = "Streaming"
         case system = "Host"
@@ -137,6 +138,7 @@ public final class ShowcaseHost: ObservableObject {
     @Published public var grantLocation = true
     @Published public var grantHostData = true
     @Published public var grantHostActions = true
+    @Published public var grantNetwork = true
 
     public private(set) var currentDemo: ShowcaseDemo?
     private var session: ProgramSession?
@@ -289,14 +291,19 @@ public final class ShowcaseHost: ObservableObject {
 
     private func mount(compiled: CompiledProgram) {
         let capabilities = buildCapabilities()
+        let network = buildNetworkAccess()
         let newSession = ProgramSession(
             compiled,
+            network: network,
             capabilities: capabilities,
             lazyRows: .onDemand,
             chrome: .contained
         )
         newSession.capabilityRefused = { [weak self] refusal in
             self?.appendEvent(.refusal, "\(refusal.capability.rawValue) refused (\(refusal.reason))")
+        }
+        newSession.networkRefused = { [weak self] refusal in
+            self?.appendEvent(.networkRefusal, "\(refusal.host ?? refusal.url) refused (\(refusal.reason))")
         }
 
         switch newSession.outcome {
@@ -347,10 +354,21 @@ public final class ShowcaseHost: ObservableObject {
         }
     }
 
+    public var activeAllowedHosts: [String] {
+        guard grantNetwork else { return [] }
+        return currentDemo?.allowedNetworkHosts ?? []
+    }
+
+    private func buildNetworkAccess() -> NetworkAccess {
+        let hosts = activeAllowedHosts
+        guard !hosts.isEmpty else { return .none }
+        return NetworkAccess(policy: NetworkPolicy(allowedHosts: hosts))
+    }
+
     private func buildCapabilities() -> CapabilityAccess {
         let locationFixture = currentDemo?.defaultLocationFixture ?? "37.7749,-122.4194,25"
         let locationAccess: LocationAccess
-        if grantLocation, let provider = FixedLocationProvider(fixture: locationFixture) {
+        if grantLocation, let provider = FixedLocationProvider(demoCoordinate: locationFixture) {
             locationAccess = .granted(provider)
         } else {
             locationAccess = .none

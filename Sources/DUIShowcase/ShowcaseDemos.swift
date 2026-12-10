@@ -284,7 +284,8 @@ enum ShowcaseDemos {
             chatPrompt: "Compare Kyoto flight options for May 14–18 and let me adjust travelers and JR Pass.",
             files: [SourceFile(name: "TravelCard.swift", content: source)],
             defaultHostData: ["itinerary": itineraryJSON],
-            defaultLocationFixture: nil
+            defaultLocationFixture: nil,
+            allowedNetworkHosts: []
         )
     }
 
@@ -581,7 +582,8 @@ enum ShowcaseDemos {
             chatPrompt: "Show a live telemetry inspector for this Mac with CPU/memory gauges and hourly scrubbing.",
             files: [SourceFile(name: "TelemetryInspector.swift", content: source)],
             defaultHostData: ["telemetry": telemetryJSON],
-            defaultLocationFixture: nil
+            defaultLocationFixture: nil,
+            allowedNetworkHosts: []
         )
     }
 
@@ -835,7 +837,8 @@ enum ShowcaseDemos {
             chatPrompt: "Create an interactive cubic Bezier curve editor with draggable handles and SVG export.",
             files: [SourceFile(name: "BezierStudio.swift", content: source)],
             defaultHostData: [:],
-            defaultLocationFixture: nil
+            defaultLocationFixture: nil,
+            allowedNetworkHosts: []
         )
     }
 
@@ -1007,7 +1010,8 @@ enum ShowcaseDemos {
                 SourceFile(name: "LaunchPlanner.swift", content: entrySource),
             ],
             defaultHostData: [:],
-            defaultLocationFixture: nil
+            defaultLocationFixture: nil,
+            allowedNetworkHosts: []
         )
     }
 
@@ -1205,7 +1209,8 @@ enum ShowcaseDemos {
             chatPrompt: "Show nearby coffee shops and parks on a radar plot around my current location.",
             files: [SourceFile(name: "LocationRadar.swift", content: source)],
             defaultHostData: ["places": placesJSON],
-            defaultLocationFixture: "37.7749,-122.4194,25"
+            defaultLocationFixture: "37.7749,-122.4194,25",
+            allowedNetworkHosts: []
         )
     }
 
@@ -1355,7 +1360,8 @@ enum ShowcaseDemos {
             chatPrompt: "Browse our 10,000 internal Swift packages with instant search and contained detail navigation.",
             files: [SourceFile(name: "PackageExplorer.swift", content: source)],
             defaultHostData: [:],
-            defaultLocationFixture: nil
+            defaultLocationFixture: nil,
+            allowedNetworkHosts: []
         )
     }
 }

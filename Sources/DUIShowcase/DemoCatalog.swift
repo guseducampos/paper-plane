@@ -40,6 +40,7 @@ public struct ShowcaseDemo: Identifiable, Hashable, Sendable {
     public let files: [SourceFile]
     public let defaultHostData: [String: String]
     public let defaultLocationFixture: String?
+    public let allowedNetworkHosts: [String]
 
     public static func == (lhs: ShowcaseDemo, rhs: ShowcaseDemo) -> Bool {
         lhs.id == rhs.id
@@ -72,15 +73,16 @@ public enum DemoCatalog {
     }
 
     public static func exampleDemos(forIOS: Bool = false) -> [ShowcaseDemo] {
-        let specs: [(id: String, file: String, title: String, subtitle: String, symbol: String, badges: [String], note: String)] = [
+        let specs: [(id: String, file: String, title: String, subtitle: String, symbol: String, badges: [String], note: String, hosts: [String])] = [
             (
                 "example-weather",
                 "weather.swift",
                 "Weather",
-                "Forecast cards, gradients & hourly charts",
+                "Live Open-Meteo API forecast & hourly view",
                 "cloud.sun.fill",
-                ["Charts", "Gradients", "State"],
-                "Full weather view rendered natively inside a macOS split pane without leaving its sandbox."
+                ["URLSession", "Decodable", "State"],
+                "Fetches live weather from api.open-meteo.com through the sandboxed URLSession allowlist.",
+                ["api.open-meteo.com"]
             ),
             (
                 "example-expenses",
@@ -89,7 +91,8 @@ public enum DemoCatalog {
                 "Spending breakdown, charts & modal entry",
                 "chart.pie.fill",
                 ["Charts", "Sheets", "@Observable"],
-                "Shows contained sheets and chart breakdowns working cleanly inside a macOS workspace pane."
+                "Shows contained sheets and chart breakdowns working cleanly inside a workspace pane.",
+                []
             ),
             (
                 "example-food-truck",
@@ -98,7 +101,28 @@ public enum DemoCatalog {
                 "Operations dashboard & sales analytics",
                 "truck.box.fill",
                 ["Charts", "Navigation", "Dashboard"],
-                "Demonstrates multi-section business dashboards with contained navigation and real Swift Charts."
+                "Demonstrates multi-section business dashboards with contained navigation and real Swift Charts.",
+                []
+            ),
+            (
+                "example-hacker-news",
+                "hacker-news.swift",
+                "Hacker News",
+                "Live Hacker News API stories & comments",
+                "newspaper.fill",
+                ["URLSession", "Navigation", "Async"],
+                "Fetches live top stories from Hacker News over the allowlisted HTTPS transport.",
+                ["hacker-news.firebaseio.com", "hn.algolia.com"]
+            ),
+            (
+                "example-feed-reader",
+                "feed-reader.swift",
+                "Feed Reader",
+                "Articles, bookmarks, filters & reading view",
+                "book.pages.fill",
+                ["Navigation", "Search", "State"],
+                "Clean multi-column reader interface rendered inside the sandbox.",
+                []
             ),
             (
                 "example-reminders",
@@ -107,7 +131,8 @@ public enum DemoCatalog {
                 "Interactive checklists, filters & quick add",
                 "checklist",
                 ["Lists", "Bindings", "Search"],
-                "A snappy productivity mini-app with instant state updates and zero compile delay."
+                "A snappy productivity mini-app with instant state updates and zero compile delay.",
+                []
             ),
             (
                 "example-scrums",
@@ -116,7 +141,8 @@ public enum DemoCatalog {
                 "Team standups, detail navigation & themes",
                 "person.3.fill",
                 ["NavigationStack", "Sheets", "Forms"],
-                "Contained navigation stack keeps back buttons and titles inside the card instead of hijacking the host window."
+                "Contained navigation stack keeps back buttons and titles inside the card instead of hijacking the host window.",
+                []
             ),
             (
                 "example-landmarks",
@@ -125,7 +151,8 @@ public enum DemoCatalog {
                 "Favorites, custom badges & detail push",
                 "map.fill",
                 ["Custom Shapes", "Navigation", "Filters"],
-                "Combines custom SwiftUI Shape geometry with stateful list filtering and detail navigation."
+                "Combines custom SwiftUI Shape geometry with stateful list filtering and detail navigation.",
+                []
             ),
             (
                 "example-timeline",
@@ -134,16 +161,18 @@ public enum DemoCatalog {
                 "Calendar dates, milestones & formatting",
                 "calendar.badge.clock",
                 ["Dates", "Formatting", "Lists"],
-                "Uses Foundation Date, Calendar, and locale-aware formatting inside the sandbox."
+                "Uses Foundation Date, Calendar, and locale-aware formatting inside the sandbox.",
+                []
             ),
             (
                 "example-repo-browser",
                 "repo-browser.swift",
                 "Repo Browser",
-                "Searchable repository list & code metadata",
+                "Live GitHub API search & repository browser",
                 "chevron.left.forwardslash.chevron.right",
-                ["Search", "Navigation", "Controls"],
-                "Developer utility UI running safely inside a macOS host pane."
+                ["URLSession", "Search", "Navigation"],
+                "Queries api.github.com live through the allowlisted ephemeral URLSession.",
+                ["api.github.com"]
             ),
         ]
 
@@ -163,7 +192,8 @@ public enum DemoCatalog {
                 chatPrompt: "Build an interactive \(spec.title) view",
                 files: [SourceFile(name: spec.file, content: source)],
                 defaultHostData: [:],
-                defaultLocationFixture: nil
+                defaultLocationFixture: nil,
+                allowedNetworkHosts: spec.hosts
             )
         }
     }
@@ -210,10 +240,13 @@ enum DemoVerifier {
                 var capabilities = CapabilityAccess()
                 capabilities.hostData = .granted(FixedHostDataProvider(strings: demo.defaultHostData))
                 capabilities.host = .granted(RecordingHostProvider())
-                if let fixture = demo.defaultLocationFixture, let provider = FixedLocationProvider(fixture: fixture) {
+                if let fixture = demo.defaultLocationFixture, let provider = FixedLocationProvider(demoCoordinate: fixture) {
                     capabilities.location = .granted(provider)
                 }
-                let session = ProgramSession(compiled, capabilities: capabilities, lazyRows: .onDemand, chrome: .contained)
+                let network: NetworkAccess = demo.allowedNetworkHosts.isEmpty
+                    ? .none
+                    : NetworkAccess(policy: NetworkPolicy(allowedHosts: demo.allowedNetworkHosts))
+                let session = ProgramSession(compiled, network: network, capabilities: capabilities, lazyRows: .onDemand, chrome: .contained)
                 guard case .rendered = session.outcome else {
                     failed += 1
                     print("FAIL [\(demo.id)] render failed: \(session.failure?.message ?? "no root view")")

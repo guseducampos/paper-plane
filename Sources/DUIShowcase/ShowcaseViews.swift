@@ -427,6 +427,16 @@ struct ShowcaseInspectorView: View {
                     .onChange(of: host.grantLocation) { _, _ in
                         host.applyCapabilityToggles()
                     }
+                Toggle("Grant Network (allowlisted HTTPS)", isOn: $host.grantNetwork)
+                    .onChange(of: host.grantNetwork) { _, _ in
+                        host.applyCapabilityToggles()
+                    }
+                if let hosts = host.currentDemo?.allowedNetworkHosts, !hosts.isEmpty {
+                    Text("Allowlist: \(hosts.joined(separator: ", "))")
+                        .font(.caption2)
+                        .monospaced()
+                        .foregroundStyle(.secondary)
+                }
             }
             .font(.subheadline)
             .padding(12)
@@ -516,7 +526,12 @@ struct ShowcaseInspectorView: View {
             }
 
             Section("Security Sandbox") {
-                LabeledContent("Network Policy", value: "Denied (Default)")
+                LabeledContent(
+                    "Network Policy",
+                    value: host.activeAllowedHosts.isEmpty
+                        ? "Denied"
+                        : host.activeAllowedHosts.joined(separator: ", ")
+                )
                 LabeledContent("Host Resources", value: "Isolated Empty Bundle")
                 LabeledContent("Open URLs", value: "Intercepted by Host")
             }
@@ -530,6 +545,7 @@ struct ShowcaseInspectorView: View {
         case .emit: .purple
         case .copy: .green
         case .refusal: .orange
+        case .networkRefusal: .red
         case .link: .teal
         case .stream: .indigo
         case .system: .secondary
