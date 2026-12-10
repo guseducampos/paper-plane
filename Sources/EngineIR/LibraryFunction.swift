@@ -168,6 +168,10 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case lazyRowLeases
     case lazyRowGeneration
     case nativeNavigation
+    case hostDataStart
+    case hostDataFinish
+    case hostActionStart
+    case hostActionFinish
 }
 
 extension LibraryFunction {
@@ -178,7 +182,8 @@ extension LibraryFunction {
              .urlAppendingPath, .urlAppendingQueryItems, .networkStart, .networkFinish, .urlErrorDescription, .jsonDecodeStart,
              .jsonDecodeFinish, .makeObject, .objectsIdentical, .urlHostEncoded, .urlAppendingPathComponent, .urlComponentsURL,
              .urlComponentsString, .urlComponentsHost, .settingBox, .calendarIsDateIn, .dateFormattedRelative, .checkScrollOutsideBody, .jsonEncode, .refuseErrorText, .timerFireDate, .cancelTimer, .endAnimation,
-             .locationStart, .locationFinish, .lazyRowSite, .lazyRowLeases, .lazyRowGeneration, .nativeNavigation:
+             .locationStart, .locationFinish, .lazyRowSite, .lazyRowLeases, .lazyRowGeneration, .nativeNavigation,
+             .hostDataStart, .hostDataFinish, .hostActionStart, .hostActionFinish:
             true
         case .parseInt, .parseDouble, .format, .containsText, .containsCharacters, .localizedCaseInsensitiveContains,
              .localizedStandardContains, .capitalized, .trimming, .replacingOccurrences, .components, .split, .prefix, .suffix,

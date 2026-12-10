@@ -38,6 +38,37 @@ struct CapabilityNamespace {
     let functions: [CapabilityFunction]
 }
 
+let hostNamespace = CapabilityNamespace(
+    name: "Host",
+    structures: [],
+    enumerations: [
+        CapabilityEnumeration(name: "Failure", conformances: ["Error", "Equatable", "LocalizedError"], cases: [
+            CapabilityCase(name: "denied", errorDescription: "Host action access was denied."),
+            CapabilityCase(name: "unavailable", errorDescription: "The host action is unavailable."),
+        ]),
+    ],
+    functions: [
+        CapabilityFunction(name: "sendPrompt", signature: "@MainActor static func (_ prompt: String) async throws -> Void"),
+        CapabilityFunction(name: "emit", signature: "@MainActor static func (_ action: String, payload: String) async throws -> Void"),
+        CapabilityFunction(name: "copy", signature: "@MainActor static func (_ text: String) async throws -> Void"),
+    ]
+)
+
+let hostDataNamespace = CapabilityNamespace(
+    name: "HostData",
+    structures: [],
+    enumerations: [
+        CapabilityEnumeration(name: "Failure", conformances: ["Error", "Equatable", "LocalizedError"], cases: [
+            CapabilityCase(name: "denied", errorDescription: "Host data access was denied."),
+            CapabilityCase(name: "unavailable", errorDescription: "The requested host data is unavailable."),
+        ]),
+    ],
+    functions: [
+        CapabilityFunction(name: "read", signature: "@MainActor static func (_ key: String) async throws -> Data"),
+        CapabilityFunction(name: "text", signature: "@MainActor static func (_ key: String) async throws -> String"),
+    ]
+)
+
 let locationNamespace = CapabilityNamespace(
     name: "Location",
     structures: [
@@ -62,7 +93,7 @@ let locationNamespace = CapabilityNamespace(
     ]
 )
 
-let capabilityNamespaces = [locationNamespace]
+let capabilityNamespaces = [hostNamespace, hostDataNamespace, locationNamespace]
 
 private let errorDescriptionProperty = "errorDescription"
 
@@ -139,13 +170,27 @@ extension Resolver {
 }
 
 private let locationAlternative = "write try await Location.current(), which returns a Location.Fix with coordinate, horizontalAccuracy and timestamp"
+private let hostDataAlternative = "write try await HostData.read(\"key\") or try await HostData.text(\"key\")"
+private let hostAlternative = "write try await Host.sendPrompt(\"...\"), try await Host.emit(\"name\", payload: \"...\") or try await Host.copy(\"...\")"
+
+private func capabilityAlternative(for namespace: CapabilityNamespace) -> String {
+    switch namespace.name {
+    case "Host": hostAlternative
+    case "HostData": hostDataAlternative
+    default: locationAlternative
+    }
+}
 
 final class CapabilityTypes {
     let coordinate: StructDecl
     let fix: StructDecl
     let failure: EnumDecl
+    let hostFailure: EnumDecl
+    let hostDataFailure: EnumDecl
     let outcome: StructDecl
+    let hostDataOutcome: StructDecl
     let nested: [String: TypeRef]
+    let nestedByNamespace: [String: [String: TypeRef]]
 
     init() {
         var nested: [String: TypeRef] = [:]
@@ -159,6 +204,15 @@ final class CapabilityTypes {
         failure = EnumDecl(name: "\(locationNamespace.name).\(enumeration.name)")
         failure.cases = enumeration.cases.enumerated().map { EnumCaseDecl(name: $0.element.name, index: $0.offset, payload: []) }
         nested[enumeration.name] = .enumeration(failure)
+
+        let hostEnum = hostNamespace.enumerations[0]
+        hostFailure = EnumDecl(name: "\(hostNamespace.name).\(hostEnum.name)")
+        hostFailure.cases = hostEnum.cases.enumerated().map { EnumCaseDecl(name: $0.element.name, index: $0.offset, payload: []) }
+
+        let hostDataEnum = hostDataNamespace.enumerations[0]
+        hostDataFailure = EnumDecl(name: "\(hostDataNamespace.name).\(hostDataEnum.name)")
+        hostDataFailure.cases = hostDataEnum.cases.enumerated().map { EnumCaseDecl(name: $0.element.name, index: $0.offset, payload: []) }
+
         func type(of name: String) -> TypeRef {
             switch name {
             case "Double": .double
@@ -181,11 +235,26 @@ final class CapabilityTypes {
             StructField(name: "horizontalAccuracy", isMutable: false, type: .double, hasDefault: false),
             StructField(name: "timestamp", isMutable: false, type: .date, hasDefault: false),
         ]
+        hostDataOutcome = StructDecl(name: " HostDataOutcome")
+        hostDataOutcome.fields = [
+            StructField(name: "code", isMutable: false, type: .int, hasDefault: false),
+            StructField(name: "bytes", isMutable: false, type: .array(.int), hasDefault: false),
+            StructField(name: "text", isMutable: false, type: .string, hasDefault: false),
+        ]
         self.nested = nested
+        self.nestedByNamespace = [
+            locationNamespace.name: nested,
+            hostNamespace.name: [hostEnum.name: .enumeration(hostFailure)],
+            hostDataNamespace.name: [hostDataEnum.name: .enumeration(hostDataFailure)],
+        ]
+    }
+
+    func nested(_ name: String, in namespace: String) -> TypeRef? {
+        nestedByNamespace[namespace]?[name]
     }
 
     func isDeclared(_ structure: StructDecl) -> Bool {
-        structure === coordinate || structure === fix || structure === outcome
+        structure === coordinate || structure === fix || structure === outcome || structure === hostDataOutcome
     }
 }
 
@@ -201,28 +270,34 @@ extension Resolver {
         if let capabilityTypes { return capabilityTypes }
         let made = CapabilityTypes()
         capabilityTypes = made
-        for structure in [made.coordinate, made.fix, made.outcome] {
+        for structure in [made.coordinate, made.fix, made.outcome, made.hostDataOutcome] {
             members[ObjectIdentifier(structure)] = NominalMembers()
         }
         for structure in [made.coordinate, made.fix] {
             equatableDeclarations[ObjectIdentifier(structure)] = EquatableDeclaration(position: 0, requiresHashable: false)
         }
-        let failureTable = NominalMembers()
-        failureTable.computed[errorDescriptionProperty] = errorDescriptionGetter(of: made.failure)
-        members[ObjectIdentifier(made.failure)] = failureTable
-        equatableDeclarations[ObjectIdentifier(made.failure)] = EquatableDeclaration(position: 0, requiresHashable: true)
-        localizedErrorTypes.insert(ObjectIdentifier(made.failure))
-        registerErrorType(.enumeration(made.failure))
+        registerCapabilityFailure(made.failure, written: locationNamespace.enumerations[0])
+        registerCapabilityFailure(made.hostFailure, written: hostNamespace.enumerations[0])
+        registerCapabilityFailure(made.hostDataFailure, written: hostDataNamespace.enumerations[0])
         return made
     }
 
-    private func errorDescriptionGetter(of failure: EnumDecl) -> FunctionDecl {
+    private func registerCapabilityFailure(_ failure: EnumDecl, written: CapabilityEnumeration) {
+        let failureTable = NominalMembers()
+        failureTable.computed[errorDescriptionProperty] = errorDescriptionGetter(of: failure, written: written)
+        members[ObjectIdentifier(failure)] = failureTable
+        equatableDeclarations[ObjectIdentifier(failure)] = EquatableDeclaration(position: 0, requiresHashable: true)
+        localizedErrorTypes.insert(ObjectIdentifier(failure))
+        registerErrorType(.enumeration(failure))
+    }
+
+    private func errorDescriptionGetter(of failure: EnumDecl, written: CapabilityEnumeration) -> FunctionDecl {
         let getter = FunctionDecl(name: errorDescriptionProperty, position: 0)
         let selfVariable = Variable(name: "self", isMutable: false, type: .enumeration(failure), owner: getter)
         getter.selfVariable = selfVariable
         getter.result = .optional(.string)
         let subject = Expr(.variable(selfVariable), type: selfVariable.type, position: 0)
-        let cases = zip(failure.cases, locationNamespace.enumerations[0].cases).map { declared, written in
+        let cases = zip(failure.cases, written.cases).map { declared, written in
             let text = Expr(.stringLiteral(written.errorDescription), type: .string, position: 0)
             return SwitchCase(
                 patterns: [.enumCase(declared.index, [])],
@@ -250,7 +325,7 @@ extension Resolver {
 
     func isCapabilityFailure(_ type: TypeRef) -> Bool {
         guard let capabilityTypes, case .enumeration(let enumeration) = solver.shallow(type) else { return false }
-        return enumeration === capabilityTypes.failure
+        return enumeration === capabilityTypes.failure || enumeration === capabilityTypes.hostFailure || enumeration === capabilityTypes.hostDataFailure
     }
 
     func capabilityNamespace(_ syntax: ExprSyntax) throws -> CapabilityNamespace? {
@@ -271,8 +346,8 @@ extension Resolver {
     }
 
     func capabilityNestedType(_ name: String, in namespace: CapabilityNamespace, at: Int32) throws -> TypeRef {
-        guard let found = capabilities.nested[name] else {
-            throw failure(.unknownName, at: at, item: "\(namespace.name).\(name)", alternative: locationAlternative)
+        guard let found = capabilities.nested(name, in: namespace.name) else {
+            throw failure(.unknownName, at: at, item: "\(namespace.name).\(name)", alternative: capabilityAlternative(for: namespace))
         }
         return found
     }
@@ -290,8 +365,14 @@ extension Resolver {
     }
 
     func rejectCapabilityNamespaceAsType(_ name: String, at: Int32) throws {
-        guard isCapabilityNamespaceName(name) else { return }
-        throw failure(.unsupportedType, at: at, item: "type \(name), a namespace with no values", alternative: "write Location.Fix, Location.Coordinate or Location.Failure")
+        guard isCapabilityNamespaceName(name), let namespace = capabilityNamespaces.first(where: { $0.name == name }) else { return }
+        let suggestion: String
+        switch namespace.name {
+        case "Host": suggestion = "write Host.Failure"
+        case "HostData": suggestion = "write HostData.Failure"
+        default: suggestion = "write Location.Fix, Location.Coordinate or Location.Failure"
+        }
+        throw failure(.unsupportedType, at: at, item: "type \(name), a namespace with no values", alternative: suggestion)
     }
 
     func rejectCapabilityStructureInitializer(_ structure: StructDecl, at: Int32) throws {
@@ -306,27 +387,138 @@ extension Resolver {
 
     func capabilityStaticMember(_ namespace: CapabilityNamespace, _ name: String, at: Int32) throws -> Expr {
         if namespace.functions.contains(where: { $0.name == name }) {
-            throw failure(.unsupportedSyntax, at: at, item: "\(namespace.name).\(name) used as a value", alternative: "call it, as in try await \(namespace.name).\(name)()")
+            throw failure(.unsupportedSyntax, at: at, item: "\(namespace.name).\(name) used as a value", alternative: capabilityAlternative(for: namespace))
         }
-        throw failure(.unsupportedMember, at: at, item: "\(namespace.name).\(name)", alternative: locationAlternative)
+        throw failure(.unsupportedMember, at: at, item: "\(namespace.name).\(name)", alternative: capabilityAlternative(for: namespace))
     }
 
     func capabilityStaticCall(_ namespace: CapabilityNamespace, _ name: String, _ callArguments: CallArguments, at: Int32) throws -> Expr {
-        if capabilities.nested[name] != nil {
+        if capabilities.nested(name, in: namespace.name) != nil {
             return try nominalInitializer(try capabilityNestedType(name, in: namespace, at: at), callArguments, at: at)
         }
         guard namespace.functions.contains(where: { $0.name == name }) else {
-            throw failure(.unsupportedMember, at: at, item: "\(namespace.name).\(name)(\(labelList(callArguments)))", alternative: locationAlternative)
-        }
-        guard callArguments.items.isEmpty else {
-            throw failure(.wrongArguments, at: at, item: "\(namespace.name).\(name)(\(labelList(callArguments)))", alternative: "write \(namespace.name).\(name)() with no arguments")
+            throw failure(.unsupportedMember, at: at, item: "\(namespace.name).\(name)(\(labelList(callArguments)))", alternative: capabilityAlternative(for: namespace))
         }
         switch (namespace.name, name) {
         case ("Location", "current"):
+            guard callArguments.items.isEmpty else {
+                throw failure(.wrongArguments, at: at, item: "\(namespace.name).\(name)(\(labelList(callArguments)))", alternative: "write \(namespace.name).\(name)() with no arguments")
+            }
             return try currentLocation(at: at)
+        case ("HostData", "read"):
+            guard callArguments.items.count == 1, callArguments.items[0].label == nil else {
+                throw failure(.wrongArguments, at: at, item: "HostData.read(\(labelList(callArguments)))", alternative: hostDataAlternative)
+            }
+            let key = try capabilityArgument(callArguments.items[0], .string)
+            return try hostDataCall(key: key, asText: false, at: at)
+        case ("HostData", "text"):
+            guard callArguments.items.count == 1, callArguments.items[0].label == nil else {
+                throw failure(.wrongArguments, at: at, item: "HostData.text(\(labelList(callArguments)))", alternative: hostDataAlternative)
+            }
+            let key = try capabilityArgument(callArguments.items[0], .string)
+            return try hostDataCall(key: key, asText: true, at: at)
+        case ("Host", "sendPrompt"):
+            guard callArguments.items.count == 1, callArguments.items[0].label == nil else {
+                throw failure(.wrongArguments, at: at, item: "Host.sendPrompt(\(labelList(callArguments)))", alternative: hostAlternative)
+            }
+            let prompt = try capabilityArgument(callArguments.items[0], .string)
+            return try hostActionCall(tag: 0, first: prompt, second: Expr(.stringLiteral(""), type: .string, position: at), name: "Host.sendPrompt(_:)", at: at)
+        case ("Host", "emit"):
+            guard callArguments.items.count == 2, callArguments.items[0].label == nil, callArguments.items[1].label == "payload" else {
+                throw failure(.wrongArguments, at: at, item: "Host.emit(\(labelList(callArguments)))", alternative: hostAlternative)
+            }
+            let action = try capabilityArgument(callArguments.items[0], .string)
+            let payload = try capabilityArgument(callArguments.items[1], .string)
+            return try hostActionCall(tag: 1, first: action, second: payload, name: "Host.emit(_:payload:)", at: at)
+        case ("Host", "copy"):
+            guard callArguments.items.count == 1, callArguments.items[0].label == nil else {
+                throw failure(.wrongArguments, at: at, item: "Host.copy(\(labelList(callArguments)))", alternative: hostAlternative)
+            }
+            let text = try capabilityArgument(callArguments.items[0], .string)
+            return try hostActionCall(tag: 2, first: text, second: Expr(.stringLiteral(""), type: .string, position: at), name: "Host.copy(_:)", at: at)
         default:
-            throw failure(.unsupportedMember, at: at, item: "\(namespace.name).\(name)", alternative: locationAlternative)
+            throw failure(.unsupportedMember, at: at, item: "\(namespace.name).\(name)", alternative: capabilityAlternative(for: namespace))
         }
+    }
+
+    private func capabilityArgument(_ item: CallArgument, _ type: TypeRef) throws -> Expr {
+        try coerce(try expression(item.value, expected: type), to: type, syntax: item.value)
+    }
+
+    private func hostDataCall(key: Expr, asText: Bool, at: Int32) throws -> Expr {
+        let callName = asText ? "HostData.text(_:)" : "HostData.read(_:)"
+        try requireAsyncContext(callName, at: at)
+        guard isCoveredByTry else {
+            throw failure(.unhandledError, at: at, item: "call to \(callName) can throw but is not marked with try", alternative: hostDataAlternative)
+        }
+        try requireErrorHandled(at: at)
+        let types = capabilities
+        let dataStruct = json.data
+        func local(_ type: TypeRef) -> Variable { Variable(name: "", isMutable: false, type: type, owner: currentFunction) }
+        func read(_ variable: Variable) -> Expr { Expr(.variable(variable), type: variable.type, position: at) }
+        func field(_ index: Int, _ type: TypeRef) -> Expr { Expr(.field(read(outcome), index), type: type, position: at) }
+        let identifier = local(.int)
+        let cancelled = local(.bool)
+        let outcome = local(.structure(types.hostDataOutcome))
+        let resultType: TypeRef = asText ? .string : .structure(dataStruct)
+        let result = Variable(name: "", isMutable: true, type: resultType, owner: currentFunction)
+        let code = field(0, .int)
+        func codeIs(_ expected: LocationOutcomeCode) -> Condition {
+            .boolean(Expr(.comparison(.equal, code, integerConstant(expected.rawValue, at: at)), type: .bool, position: at))
+        }
+        func thrownFailure(_ index: Int) -> Stmt {
+            let value = Expr(.enumCase(types.hostDataFailure, index, []), type: .enumeration(types.hostDataFailure), position: at)
+            let boxed = Expr(.enumCase(anyError, errorCaseIndex(of: .enumeration(types.hostDataFailure)) ?? 0, [value]), type: anyErrorType, position: at)
+            return .throwError(storeError(boxed, at: at))
+        }
+        let cancellation = Expr(.structInit(cancellationError, []), type: .structure(cancellationError), position: at)
+        let boxedCancellation = Expr(.enumCase(anyError, errorCaseIndex(of: .structure(cancellationError)) ?? 0, [cancellation]), type: anyErrorType, position: at)
+        let payloadValue = asText
+            ? field(2, .string)
+            : Expr(.structInit(dataStruct, [field(1, .array(.int))]), type: .structure(dataStruct), position: at)
+        return Expr(.viewStatements([
+            .declare(identifier, library(.hostDataStart, [key, integerConstant(asText ? 1 : 0, at: at)], .int, at: at)),
+            .declare(cancelled, Expr(.builtin(.taskSleep, [integerConstant(0, at: at)]), type: .bool, position: at)),
+            .declare(outcome, library(.hostDataFinish, [read(identifier), read(cancelled)], .structure(types.hostDataOutcome), at: at)),
+            .ifElse([codeIs(.cancelled)], then: [.throwError(storeError(boxedCancellation, at: at))], otherwise: []),
+            .ifElse([codeIs(.denied)], then: [thrownFailure(0)], otherwise: []),
+            .ifElse([codeIs(.unavailable)], then: [thrownFailure(1)], otherwise: []),
+            .assign(target: read(result), value: payloadValue, position: at),
+        ], result: result), type: resultType, position: at)
+    }
+
+    private func hostActionCall(tag: Int, first: Expr, second: Expr, name: String, at: Int32) throws -> Expr {
+        try requireAsyncContext(name, at: at)
+        guard isCoveredByTry else {
+            throw failure(.unhandledError, at: at, item: "call to \(name) can throw but is not marked with try", alternative: hostAlternative)
+        }
+        try requireErrorHandled(at: at)
+        let types = capabilities
+        func local(_ type: TypeRef) -> Variable { Variable(name: "", isMutable: false, type: type, owner: currentFunction) }
+        func read(_ variable: Variable) -> Expr { Expr(.variable(variable), type: variable.type, position: at) }
+        let identifier = local(.int)
+        let cancelled = local(.bool)
+        let codeVar = local(.int)
+        let code = read(codeVar)
+        func codeIs(_ expected: LocationOutcomeCode) -> Condition {
+            .boolean(Expr(.comparison(.equal, code, integerConstant(expected.rawValue, at: at)), type: .bool, position: at))
+        }
+        func thrownFailure(_ index: Int) -> Stmt {
+            let value = Expr(.enumCase(types.hostFailure, index, []), type: .enumeration(types.hostFailure), position: at)
+            let boxed = Expr(.enumCase(anyError, errorCaseIndex(of: .enumeration(types.hostFailure)) ?? 0, [value]), type: anyErrorType, position: at)
+            return .throwError(storeError(boxed, at: at))
+        }
+        let cancellation = Expr(.structInit(cancellationError, []), type: .structure(cancellationError), position: at)
+        let boxedCancellation = Expr(.enumCase(anyError, errorCaseIndex(of: .structure(cancellationError)) ?? 0, [cancellation]), type: anyErrorType, position: at)
+        let dummy = Variable(name: "", isMutable: false, type: .void, owner: currentFunction)
+        return Expr(.viewStatements([
+            .declare(identifier, library(.hostActionStart, [integerConstant(tag, at: at), first, second], .int, at: at)),
+            .declare(cancelled, Expr(.builtin(.taskSleep, [integerConstant(0, at: at)]), type: .bool, position: at)),
+            .declare(codeVar, library(.hostActionFinish, [read(identifier), read(cancelled)], .int, at: at)),
+            .ifElse([codeIs(.cancelled)], then: [.throwError(storeError(boxedCancellation, at: at))], otherwise: []),
+            .ifElse([codeIs(.denied)], then: [thrownFailure(0)], otherwise: []),
+            .ifElse([codeIs(.unavailable)], then: [thrownFailure(1)], otherwise: []),
+        ], result: dummy), type: .void, position: at)
     }
 
     private func currentLocation(at: Int32) throws -> Expr {

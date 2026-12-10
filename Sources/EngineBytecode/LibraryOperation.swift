@@ -168,6 +168,10 @@ public enum LibraryOperation: UInt16, Sendable, CaseIterable {
     case lazyRowLeases
     case lazyRowGeneration
     case nativeNavigation
+    case hostDataStart
+    case hostDataFinish
+    case hostActionStart
+    case hostActionFinish
 }
 
 public enum CharacterProperty: Int, Sendable, CaseIterable {

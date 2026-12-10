@@ -6,6 +6,8 @@ One module holds every capability, so a program writes one import, `import Capab
 
 ## What it builds
 
+- `Host`: `@MainActor` async throwing actions `Host.sendPrompt(_:)`, `Host.emit(_:payload:)`, and `Host.copy(_:)` that let an interactive card trigger host actions (follow-up chat prompts, structured events, or clipboard copies). Throws `Host.Failure.denied` or `.unavailable`, and `CancellationError` when cancelled.
+- `HostData`: `@MainActor` async throwing reads `HostData.read(_:) -> Data` and `HostData.text(_:) -> String` that fetch keyed payloads injected by the host app. Throws `HostData.Failure.denied` or `.unavailable`, and `CancellationError` when cancelled.
 - `Location`: `Location.current()`, an async throwing call on the main actor that returns a `Location.Fix` with a `Location.Coordinate` (`latitude`, `longitude`), a `horizontalAccuracy` in meters and the `timestamp` the provider took it at. It throws `Location.Failure.denied` or `.unavailable`, whose `errorDescription` is a fixed English sentence, and `CancellationError` when its task is cancelled first. The structs' initializers are internal, so a program cannot make up a fix.
 
 ## How it works
@@ -26,7 +28,13 @@ In a `swiftc` build the stub answers from the `DUI_LOCATION_FIXTURE` environment
 
 SwiftPM builds this target so the stub always compiles in Swift 6 mode. The conformance harness builds it again with `swiftc` into a static library under `.build/conformance-cache` and links it only into programs that import it.
 
+In `swiftc` builds, `HostData` reads from `DUI_HOST_DATA_FIXTURE` (a JSON object mapping string keys to UTF-8 strings, or `denied` / `unavailable` / `pending`), and `Host` reads from `DUI_HOST_FIXTURE` (`allow`, `denied`, `unavailable`, or `pending`), each yielding once with `Task.yield()` before answering just like `Location.current()`.
+
 ## Files
 
+- `Host.swift`: the public `Host` capability surface.
+- `HostFixture.swift`: the `swiftc` build's `DUI_HOST_FIXTURE` stub answer.
+- `HostData.swift`: the public `HostData` capability surface.
+- `HostDataFixture.swift`: the `swiftc` build's `DUI_HOST_DATA_FIXTURE` stub answer.
 - `Location.swift`: the public surface, which must match the resolver's table.
 - `LocationFixture.swift`: the `swiftc` build's answer from the fixture.

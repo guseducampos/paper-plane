@@ -41,13 +41,64 @@ public enum LocationResult: Sendable, Equatable {
     case failure(LocationFailureCode)
 }
 
+public enum HostCapabilityFailureCode: Int, Sendable, Equatable {
+    case denied = 1
+    case unavailable = 2
+}
+
+public struct HostDataRequestRecord: Sendable, Equatable {
+    public let id: Int
+    public let key: String
+    public let asText: Bool
+
+    public init(id: Int, key: String, asText: Bool) {
+        self.id = id
+        self.key = key
+        self.asText = asText
+    }
+}
+
+public enum HostDataResult: Sendable, Equatable {
+    case data(Data)
+    case text(String)
+    case failure(HostCapabilityFailureCode)
+}
+
+public enum HostActionKind: Sendable, Equatable {
+    case prompt(String)
+    case emit(name: String, payload: String)
+    case copy(String)
+}
+
+public struct HostActionRequestRecord: Sendable, Equatable {
+    public let id: Int
+    public let kind: HostActionKind
+
+    public init(id: Int, kind: HostActionKind) {
+        self.id = id
+        self.kind = kind
+    }
+}
+
+public enum HostActionResult: Sendable, Equatable {
+    case ok
+    case failure(HostCapabilityFailureCode)
+}
+
 private let cancelledLocationCode = 3
+private let cancelledHostCode = 3
 
 struct NetworkState {
     var pending: NetworkRequestRecord?
     var pendingLocation: Int?
     var locationResults: [Int: LocationResult] = [:]
     var locationAnswersAtOnce: [Int: LocationResult] = [:]
+    var pendingHostData: HostDataRequestRecord?
+    var hostDataResults: [Int: HostDataResult] = [:]
+    var hostDataAnswersAtOnce: [Int: HostDataResult] = [:]
+    var pendingHostAction: HostActionRequestRecord?
+    var hostActionResults: [Int: HostActionResult] = [:]
+    var hostActionAnswersAtOnce: [Int: HostActionResult] = [:]
     var nextID = 1
     var results: [Int: NetworkResult] = [:]
     var pendingDecode: Int?
@@ -105,6 +156,42 @@ extension Machine {
         network.locationAnswersAtOnce[id] = nil
     }
 
+    public func takePendingHostDataRequest() -> HostDataRequestRecord? {
+        defer { network.pendingHostData = nil }
+        return network.pendingHostData
+    }
+
+    public func completeHostDataRequest(_ id: Int, with result: HostDataResult) {
+        network.hostDataResults[id] = result
+    }
+
+    public func answerHostDataRequestAtOnce(_ id: Int, with result: HostDataResult) {
+        network.hostDataAnswersAtOnce[id] = result
+    }
+
+    public func discardHostDataRequest(_ id: Int) {
+        network.hostDataResults[id] = nil
+        network.hostDataAnswersAtOnce[id] = nil
+    }
+
+    public func takePendingHostActionRequest() -> HostActionRequestRecord? {
+        defer { network.pendingHostAction = nil }
+        return network.pendingHostAction
+    }
+
+    public func completeHostActionRequest(_ id: Int, with result: HostActionResult) {
+        network.hostActionResults[id] = result
+    }
+
+    public func answerHostActionRequestAtOnce(_ id: Int, with result: HostActionResult) {
+        network.hostActionAnswersAtOnce[id] = result
+    }
+
+    public func discardHostActionRequest(_ id: Int) {
+        network.hostActionResults[id] = nil
+        network.hostActionAnswersAtOnce[id] = nil
+    }
+
     func performNetworkOperation(_ operation: LibraryOperation, _ registers: LibraryRegisters) -> TrapReason? {
         switch operation {
         case .urlParse:
@@ -145,6 +232,31 @@ extension Machine {
             registers.resultRaw[0] = id
         case .locationFinish:
             finishLocationRequest(registers)
+        case .hostDataStart:
+            let id = network.nextID
+            network.nextID += 1
+            let key = registers.string(0)
+            let asText = registers.raw[0] != 0
+            network.pendingHostData = HostDataRequestRecord(id: id, key: key, asText: asText)
+            registers.resultRaw[0] = id
+        case .hostDataFinish:
+            return finishHostDataRequest(registers)
+        case .hostActionStart:
+            let id = network.nextID
+            network.nextID += 1
+            let tag = registers.raw[0]
+            let first = registers.string(0)
+            let second = registers.string(1)
+            let kind: HostActionKind
+            switch tag {
+            case 0: kind = .prompt(first)
+            case 1: kind = .emit(name: first, payload: second)
+            default: kind = .copy(first)
+            }
+            network.pendingHostAction = HostActionRequestRecord(id: id, kind: kind)
+            registers.resultRaw[0] = id
+        case .hostActionFinish:
+            finishHostActionRequest(registers)
         case .urlErrorDescription:
             let index = registers.raw[0]
             let code = urlErrorCodes.indices.contains(index) ? urlErrorCodes[index].code : -1
@@ -248,6 +360,57 @@ extension Machine {
             registers.resultRaw[0] = code.rawValue
         case nil:
             registers.resultRaw[0] = cancelled ? cancelledLocationCode : LocationFailureCode.unavailable.rawValue
+        }
+    }
+
+    private func finishHostDataRequest(_ registers: LibraryRegisters) -> TrapReason? {
+        let id = registers.raw[0]
+        let cancelled = registers.raw[1] != 0
+        if network.pendingHostData?.id == id {
+            network.pendingHostData = nil
+        }
+        let answeredAtOnce = network.hostDataAnswersAtOnce.removeValue(forKey: id)
+        let arrived = network.hostDataResults.removeValue(forKey: id) ?? (cancelled ? nil : answeredAtOnce)
+        switch arrived {
+        case .data(let bytes)?:
+            chargeWork(bytes: bytes.count)
+            guard bytes.count * MemoryLayout<Int>.size <= remainingBytes() else { return .memoryLimitExceeded }
+            registers.resultRaw[0] = 0
+            storeBytes(Array(bytes), into: registers.resultRefs)
+            storeString("", into: registers.resultRefs + 1)
+        case .text(let value)?:
+            chargeWork(bytes: value.utf8.count)
+            guard value.utf8.count <= remainingBytes() else { return .memoryLimitExceeded }
+            registers.resultRaw[0] = 0
+            storeBytes([UInt8](), into: registers.resultRefs)
+            storeString(value, into: registers.resultRefs + 1)
+        case .failure(let code)?:
+            registers.resultRaw[0] = code.rawValue
+            storeBytes([UInt8](), into: registers.resultRefs)
+            storeString("", into: registers.resultRefs + 1)
+        case nil:
+            registers.resultRaw[0] = cancelled ? cancelledHostCode : HostCapabilityFailureCode.unavailable.rawValue
+            storeBytes([UInt8](), into: registers.resultRefs)
+            storeString("", into: registers.resultRefs + 1)
+        }
+        return nil
+    }
+
+    private func finishHostActionRequest(_ registers: LibraryRegisters) {
+        let id = registers.raw[0]
+        let cancelled = registers.raw[1] != 0
+        if network.pendingHostAction?.id == id {
+            network.pendingHostAction = nil
+        }
+        let answeredAtOnce = network.hostActionAnswersAtOnce.removeValue(forKey: id)
+        let arrived = network.hostActionResults.removeValue(forKey: id) ?? (cancelled ? nil : answeredAtOnce)
+        switch arrived {
+        case .ok?:
+            registers.resultRaw[0] = 0
+        case .failure(let code)?:
+            registers.resultRaw[0] = code.rawValue
+        case nil:
+            registers.resultRaw[0] = cancelled ? cancelledHostCode : HostCapabilityFailureCode.unavailable.rawValue
         }
     }
 

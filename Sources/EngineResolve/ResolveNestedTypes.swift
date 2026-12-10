@@ -108,8 +108,8 @@ extension Resolver {
             return nil
         }
         if let member = syntax.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil, let base = member.base,
-           try capabilityNamespace(base) != nil {
-            return capabilities.nested[member.declName.baseName.text]
+           let namespace = try capabilityNamespace(base) {
+            return capabilities.nested(member.declName.baseName.text, in: namespace.name)
         }
         guard let member = syntax.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil, let base = member.base,
               let owner = try typeReference(base) else {

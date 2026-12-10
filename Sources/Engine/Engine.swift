@@ -297,6 +297,8 @@ public func execute(
             let sleep = machine.pendingSleep
             let request = machine.takePendingRequest()
             let locationRequest = machine.takePendingLocationRequest()
+            let hostDataRequest = machine.takePendingHostDataRequest()
+            let hostActionRequest = machine.takePendingHostActionRequest()
             guard machine.suspendCurrentTask() else { return trapped(MachineTrap(reason: .memoryLimitExceeded, position: 0)) }
             if let request {
                 if !machine.isTaskCancelled(task) {
@@ -306,6 +308,16 @@ public func execute(
             } else if let locationRequest {
                 if !machine.isTaskCancelled(task) {
                     machine.answerLocationRequestAtOnce(locationRequest, with: answerAndWait(capabilities.location, ledger: &capabilityLedger))
+                }
+                scheduler.enqueue(task)
+            } else if let hostDataRequest {
+                if !machine.isTaskCancelled(task) {
+                    machine.answerHostDataRequestAtOnce(hostDataRequest.id, with: answerHostDataAndWait(hostDataRequest, access: capabilities.hostData, ledger: &capabilityLedger))
+                }
+                scheduler.enqueue(task)
+            } else if let hostActionRequest {
+                if !machine.isTaskCancelled(task) {
+                    machine.answerHostActionRequestAtOnce(hostActionRequest.id, with: answerHostActionAndWait(hostActionRequest, access: capabilities.host, ledger: &capabilityLedger))
                 }
                 scheduler.enqueue(task)
             } else if machine.isTaskCancelled(task), machine.beginTask(task, allowingSteps: machine.remainingSteps) {
@@ -459,6 +471,8 @@ public final class ProgramSession {
     var capabilityLedger = CapabilityLedger()
     let capabilityAccess: CapabilityAccess
     var locationFlights: [Int: LocationFlight] = [:]
+    var hostDataFlights: [Int: HostDataFlight] = [:]
+    var hostActionFlights: [Int: HostActionFlight] = [:]
     private var imageLoadsInFlight = 0
     private var imageSlotWaiters: [ImageSlotWaiter] = []
     lazy var decodedImageBudget = DecodedImageBudget(limit: networkAccess.policy.limits.maximumDecodedImageBytes)
@@ -1042,6 +1056,8 @@ public final class ProgramSession {
                 let sleep = machine.pendingSleep
                 let request = machine.takePendingRequest()
                 let locationRequest = machine.takePendingLocationRequest()
+                let hostDataRequest = machine.takePendingHostDataRequest()
+                let hostActionRequest = machine.takePendingHostActionRequest()
                 guard machine.suspendCurrentTask() else {
                     finishTask(task)
                     return RuntimeTrap(reason: TrapReason.memoryLimitExceeded.message, line: 0, cause: .memoryLimitExceeded)
@@ -1052,6 +1068,14 @@ public final class ProgramSession {
                 }
                 if let locationRequest {
                     beginLocationRequest(locationRequest, for: task)
+                    return nil
+                }
+                if let hostDataRequest {
+                    beginHostDataRequest(hostDataRequest, for: task)
+                    return nil
+                }
+                if let hostActionRequest {
+                    beginHostActionRequest(hostActionRequest, for: task)
                     return nil
                 }
                 let delay: Duration = machine.isTaskCancelled(task) ? .zero : .nanoseconds(sleep)
@@ -1238,6 +1262,8 @@ public final class ProgramSession {
     @MainActor
     private func cancelRequest(of task: Int) {
         cancelLocationRequest(of: task)
+        cancelHostDataRequest(of: task)
+        cancelHostActionRequest(of: task)
         if let flight = requestsInFlight.removeValue(forKey: task) {
             flight.cancellation.cancel()
             machine.discardRequest(flight.id)
@@ -1248,6 +1274,8 @@ public final class ProgramSession {
 
     private func cancelAllRequests() {
         cancelAllLocationRequests()
+        cancelAllHostDataRequests()
+        cancelAllHostActionRequests()
         for flight in requestsInFlight.values {
             flight.cancellation.cancel()
         }
