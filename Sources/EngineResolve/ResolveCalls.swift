@@ -203,7 +203,7 @@ extension Resolver {
         if importsSwiftUI, name == "Binding" {
             throw unsupportedBindingConstruction(nil, at: at)
         }
-        if (importsSwiftUI && swiftUIViewNames.contains(name)) || (importsCharts && chartsTypeNames.contains(name)) {
+        if (importsSwiftUI && swiftUIViewNames.contains(name)) || (importsCharts && chartsTypeNames.contains(name)) || isCapabilityViewName(name) {
             if let context = viewArgumentContext {
                 throw failure(.unsupportedSyntax, at: at, item: "view \(name) passed as an argument", alternative: closureSpelling(of: context, view: name))
             }

@@ -187,6 +187,8 @@ public let maximumMetalShaderParameters = 8
 public let maximumMetalShaderLoopIterations = 128
 public let maximumMetalShaderLoopNesting = 2
 public let maximumMetalShaderLoopProduct = 256
+public let maximumMetalShaderTotalLoopIterations = 512
+public let maximumMetalShaderNodes = 16
 public let maximumAxisStrideCount = 1000
 public let navigationNativeArgument = 8
 public let nativeNavigationQuery = -1
@@ -207,7 +209,7 @@ public let maximumAdaptiveGridTracks = 10_000
 public let smallestAdaptiveGridMinimum = 1.0
 public let maximumRepeatedGeometryReports = 60
 public let geometryReportHistory = 16
-public let costlyContainerAPIs: Set<Int> = [navigationContainerViewAPI, tabViewViewAPI, pickerViewAPI, splitViewViewAPI, geometryReaderViewAPI]
+public let costlyContainerAPIs: Set<Int> = [navigationContainerViewAPI, tabViewViewAPI, pickerViewAPI, splitViewViewAPI, geometryReaderViewAPI, metalShaderViewAPI]
 public let customLabelStyleViewAPI = -52
 public let pathViewAPI = -60
 public let shapeTransformViewAPI = -61
@@ -260,6 +262,7 @@ public struct ViewLayout: Sendable, Hashable {
         self.position = position
         let checksEvery = api >= 0 || api == plottableViewAPI || api == closedRangeViewAPI
             || api == axisViewAPI || api == shapeTransformViewAPI || api == strokeStyleViewAPI
+            || api == metalShaderViewAPI
         let checksBadge = api == tabItemViewAPI
         var raw = 0
         var refs = 0

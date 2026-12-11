@@ -220,6 +220,17 @@ extension Resolver {
         guard let baseSyntax = member.base else {
             throw failure(.unsupportedSyntax, at: at, item: "modifier .\(name) without a view")
         }
+        if let baseIdentifier = baseSyntax.as(DeclReferenceExprSyntax.self),
+           baseIdentifier.baseName.text == capabilityModuleName,
+           importsCapabilities,
+           name == "MetalShaderView" {
+            throw failure(
+                .unsupportedSyntax,
+                at: at,
+                item: "module-qualified name \(capabilityModuleName).\(name)",
+                alternative: "write \(name) directly"
+            )
+        }
         if let owner = try typeReference(baseSyntax) {
             throw failure(
                 .unsupportedSyntax,

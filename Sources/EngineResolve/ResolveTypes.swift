@@ -156,7 +156,7 @@ extension Resolver {
         }
         if importsSwiftUI, firstClassValueTypes.contains(name) || localizedValueTypes.contains(name) || name == textValueType { return .swiftUIValue(name) }
         if knownUnsupportedTypes.contains(name) || (importsSwiftUI && swiftUIViewNames.contains(name))
-            || (importsCharts && chartsTypeNames.contains(name)) {
+            || (importsCharts && chartsTypeNames.contains(name)) || isCapabilityViewName(name) {
             throw failure(.unsupportedType, at: at, item: "type \(name)", alternative: unsupportedTypeAlternative(name))
         }
         throw failure(.unknownName, at: at, item: name, alternative: unknownNameAlternative(name))

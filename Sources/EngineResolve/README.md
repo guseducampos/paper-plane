@@ -390,7 +390,7 @@ A program declares at most 256 protocols, and a protocol takes at most 256 requi
 - `ResolveTimers.swift`: `Timer.publish` properties of `ContentView`, `onReceive` and stopping a timer.
 - `ResolveGestures.swift`: `.onTapGesture(count:coordinateSpace:perform:)`, `.gesture(...)` and `.simultaneousGesture(...)` with `DragGesture` (`.onChanged`, `.onEnded`, `DragGesture.Value`) and `SpatialTapGesture` (`.onEnded`, `SpatialTapGesture.Value`), restricted to `.local` coordinates.
 - `ResolveCanvas.swift`: `Canvas(opaque:) { context, size in ... }` and `GraphicsContext` (`fill`, `stroke`, `draw(Text, at:, anchor:)`, `translateBy`, `scaleBy`, `rotate`, `clip`, `opacity`, `drawLayer`), purity checks forbidding side effects and shared-state writes, and `makeCanvasInvoker()`.
-- `ResolveMetalShader.swift`: `MetalShaderView(fragment:time:touch:parameters:)` (requires `import Capabilities`), static MSL safety validation of literal fragments via `MetalShaderValidator`, parameter count cap (8), and lowering to `metalShaderViewAPI`.
+- `ResolveMetalShader.swift`: `MetalShaderView(fragment:time:touch:parameters:)` (requires `import Capabilities`), enforcing declaration argument order, `±1e9` numeric literal bounds, parameter count cap (8), static MSL safety validation of literal fragments via `MetalShaderValidator`, view-argument modifier compatibility (`.background`/`.overlay`), and lowering to `metalShaderViewAPI`.
 
 `.textSelection(.enabled)` and `.textSelection(.disabled)` become a text selection node, API -50, around the receiver; any other argument, such as `EnabledTextSelectability.enabled`, is rejected.
 

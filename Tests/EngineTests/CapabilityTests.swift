@@ -338,11 +338,27 @@ private struct InterfaceReader {
     var lines: [String] = []
 
     mutating func read(_ file: SourceFileSyntax) {
-        for item in file.statements {
-            guard case .decl(let declaration) = item.item, let enumeration = declaration.as(EnumDeclSyntax.self), isPublic(enumeration.modifiers) else { continue }
-            let path = "\(capabilityModuleName).\(enumeration.name.text)"
-            lines.append("\(path): enum")
-            readMembers(enumeration.memberBlock, path: path, isEnum: true)
+        readStatements(file.statements)
+    }
+
+    private mutating func readStatements(_ statements: CodeBlockItemListSyntax) {
+        for item in statements {
+            guard case .decl(let declaration) = item.item else { continue }
+            if let ifConfig = declaration.as(IfConfigDeclSyntax.self) {
+                for clause in ifConfig.clauses {
+                    if case .statements(let nested)? = clause.elements {
+                        readStatements(nested)
+                    }
+                }
+            } else if let enumeration = declaration.as(EnumDeclSyntax.self), isPublic(enumeration.modifiers) {
+                let path = "\(capabilityModuleName).\(enumeration.name.text)"
+                lines.append("\(path): enum")
+                readMembers(enumeration.memberBlock, path: path, isEnum: true)
+            } else if let structure = declaration.as(StructDeclSyntax.self), isPublic(structure.modifiers) {
+                let path = "\(capabilityModuleName).\(structure.name.text)"
+                lines.append("\(path): struct, \(conformances(structure.inheritanceClause))")
+                readMembers(structure.memberBlock, path: path, isEnum: false)
+            }
         }
     }
 
@@ -361,6 +377,11 @@ private struct InterfaceReader {
                 lines += cases.elements.map { "\(path).\($0.name.text): case" }
             } else if let variable = declaration.as(VariableDeclSyntax.self), isPublic(variable.modifiers) {
                 readVariable(variable, path: path)
+            } else if let initializer = declaration.as(InitializerDeclSyntax.self), isPublic(initializer.modifiers) {
+                let params = initializer.signature.parameterClause.parameters
+                    .map { $0.with(\.trailingComma, nil).trimmedDescription.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+                    .joined(separator: ", ")
+                lines.append("\(path).init: init (\(params))")
             } else if let function = declaration.as(FunctionDeclSyntax.self), isPublic(function.modifiers) {
                 let attributes = function.attributes.map { $0.trimmedDescription }.joined(separator: " ")
                 let isStatic = function.modifiers.contains { $0.name.tokenKind == .keyword(.static) }

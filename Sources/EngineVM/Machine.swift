@@ -134,6 +134,7 @@ public final class Machine {
     var sliceCharge = 0
     var shapeInputWords = 0
     private var geometryReaderCount = 0
+    private var metalShaderCount = 0
     let maximumRemovedActions = 4096
     private var nextIdentity = 1
     let identityPath = UnsafeMutablePointer<UInt64>.allocate(capacity: maximumIdentityLevels)
@@ -422,6 +423,7 @@ public final class Machine {
         drawnPathNumbers = 0
         shapeInputWords = 0
         geometryReaderCount = 0
+        metalShaderCount = 0
         formRows = -1
         isFormRowPosition = false
         timers.pendingReceivers = []
@@ -687,7 +689,7 @@ public final class Machine {
             return nil
         }
         let isCostly = flags.contains(.isCostly)
-        if isCostly, !enterCostlyContainer() || !countGeometryReader(layout.api) {
+        if isCostly, !enterCostlyContainer() || !countGeometryReader(layout.api) || !countMetalShader(layout.api) {
             return nil
         }
         defer { if isCostly { costlyContainerNesting -= 1 } }
@@ -745,11 +747,16 @@ public final class Machine {
                 arguments.append(boundArgument(reference, kind: kind, place: bindingPlace(position)))
                 continue
             }
-            let entered = canHoldAction(kind) && enterIdentity(position)
-            readsChangeCallback = isReadingIntermediateTree && kind == .action && layout.api == changeObserverViewAPI
-            let built = viewArgument(kind, reference: reference, depth: depth + 1, nesting: childNesting, keyedRows: keyedRows)
-            readsChangeCallback = false
-            if entered { leaveIdentity(1) }
+            let built: ViewArgument?
+            if layout.api == metalShaderViewAPI, kind == .numbers {
+                built = metalShaderParameters(reference)
+            } else {
+                let entered = canHoldAction(kind) && enterIdentity(position)
+                readsChangeCallback = isReadingIntermediateTree && kind == .action && layout.api == changeObserverViewAPI
+                built = viewArgument(kind, reference: reference, depth: depth + 1, nesting: childNesting, keyedRows: keyedRows)
+                readsChangeCallback = false
+                if entered { leaveIdentity(1) }
+            }
             arguments.append(built)
         }
         if let styleNesting, !finishStyleNesting(styleNesting) {
@@ -776,6 +783,18 @@ public final class Machine {
             return false
         }
         return true
+    }
+
+    @inline(never)
+    private func metalShaderParameters(_ reference: Ref) -> ViewArgument? {
+        guard reference != nil else { return viewTreeFailure(.invalidViewArgument) }
+        let array = arrayPointer(reference)
+        let count = array.pointee.count
+        guard count <= maximumMetalShaderParameters else { return viewTreeFailure(.invalidViewArgument) }
+        guard count > 0, let raw = array.pointee.raw, array.pointee.rawStride == 1 else { return .numbers([]) }
+        let numbers = (0..<count).map { doubleValue(raw[$0]) }
+        guard numbers.allSatisfy({ $0.isFinite && abs($0) <= maximumViewNumber }) else { return viewTreeFailure(.invalidViewArgument) }
+        return .numbers(numbers)
     }
 
     @inline(never)
@@ -867,6 +886,18 @@ public final class Machine {
         }
         unavailableViewNesting += 1
         unavailableViewPeak = max(unavailableViewPeak, unavailableViewNesting)
+        return true
+    }
+
+    @inline(never)
+    private func countMetalShader(_ api: Int) -> Bool {
+        guard api == metalShaderViewAPI else { return true }
+        metalShaderCount += 1
+        guard metalShaderCount <= maximumMetalShaderNodes else {
+            costlyContainerNesting -= 1
+            setViewTreeProblem(.viewTreeTooLarge)
+            return false
+        }
         return true
     }
 

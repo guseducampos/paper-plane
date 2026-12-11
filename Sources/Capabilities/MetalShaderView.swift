@@ -3,10 +3,10 @@ import Foundation
 import SwiftUI
 
 public struct MetalShaderView: View {
-    public let fragment: String
-    public let time: Double
-    public let touch: CGPoint
-    public let parameters: [Double]
+    private let fragment: String
+    private let time: Double
+    private let touch: CGPoint
+    private let parameters: [Double]
 
     public init(
         fragment: String,

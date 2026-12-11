@@ -616,7 +616,8 @@ extension Resolver {
             report(.unsupportedSyntax, at: at, item: "extension of the generic type \(name)", alternative: "write a free function that takes the value, as in func total(of values: [Int]) -> Int")
             return
         } else if knownUnsupportedTypes.contains(name) || ["Int", "Double", "Bool", "String", "Array", "Optional"].contains(name)
-                    || (importsSwiftUI && (swiftUIViewNames.contains(name) || firstClassValueTypes.contains(name) || name == "View")) {
+                    || (importsSwiftUI && (swiftUIViewNames.contains(name) || firstClassValueTypes.contains(name) || name == "View"))
+                    || isCapabilityViewName(name) {
             report(.unsupportedSyntax, at: at, item: "extension of \(name)", alternative: "extend a type the program declares, or write a function")
             return
         } else {

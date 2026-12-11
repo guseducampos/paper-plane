@@ -12,8 +12,8 @@ enum EngineChallengeDemos {
     }
 
     static func metalShaderStudio(compact: Bool) -> ShowcaseDemo {
-        let shaderW = compact ? 340 : 520
-        let shaderH = compact ? 250 : 320
+        let shaderW = compact ? 310 : 468
+        let shaderH = compact ? 240 : 300
 
         let source = """
         import SwiftUI
@@ -33,7 +33,7 @@ enum EngineChallengeDemos {
         float3 c0 = float3(sin(t * 1.1) * 0.85, cos(t * 0.9) * 0.45, sin(t * 0.7) * 0.4);
         float3 c1 = float3(cos(t * 0.8) * 0.75, sin(t * 1.3) * 0.55, cos(t * 0.6) * 0.35);
         float3 c2 = float3(sin(t * 0.6 + 2.0) * 0.65, cos(t * 1.0 + 1.0) * 0.6, -0.2);
-        float3 c3 = float3(m.x * 1.1, -m.y * 1.1, 0.25);
+        float3 c3 = float3(m.x * 1.1, m.y * 1.1, 0.25);
 
         float dist = 0.0;
         float hit = 0.0;
@@ -65,7 +65,7 @@ enum EngineChallengeDemos {
 
         float3 bg = mix(float3(0.03, 0.04, 0.10), float3(0.09, 0.05, 0.18), 1.0 - uv.y);
         if (hit < 0.5) {
-            float glow = exp(-length(p - float2(m.x, -m.y)) * 2.2) * 0.22;
+            float glow = exp(-length(p - m) * 2.2) * 0.22;
             return float4(bg + float3(0.2, 0.5, 0.9) * glow, 1.0);
         }
 
@@ -225,10 +225,7 @@ enum EngineChallengeDemos {
                             RoundedRectangle(cornerRadius: 16)
                                 .stroke(.white.opacity(0.18), lineWidth: 1)
                         )
-                        .onTapGesture(coordinateSpace: .local) { location in
-                            touch = location
-                        }
-                        .simultaneousGesture(
+                        .gesture(
                             DragGesture(minimumDistance: 0)
                                 .onChanged { value in
                                     let x = min(max(value.location.x, 0), \(shaderW).0)
@@ -275,8 +272,12 @@ enum EngineChallengeDemos {
                         HStack {
                             Button(copied ? "Copied MSL!" : "Copy Active MSL") {
                                 Task {
-                                    try? await Host.copy(activeFragment)
-                                    copied = true
+                                    do {
+                                        try await Host.copy(activeFragment)
+                                        copied = true
+                                    } catch {
+                                        copied = false
+                                    }
                                 }
                             }
                             .buttonStyle(.bordered)
@@ -290,6 +291,9 @@ enum EngineChallengeDemos {
                         }
                     }
                     .padding(16)
+                }
+                .onChange(of: preset) { _, _ in
+                    copied = false
                 }
                 .onReceive(timer) { _ in
                     if isPlaying {

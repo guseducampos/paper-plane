@@ -10,12 +10,43 @@ let metalShaderAPI = metalShaderViewAPI
 private let maximumMetalTextureDimension = 960
 private let metalRenderScale: Double = 1.5
 private let maximumCachedPipelines = 32
+private let maximumFailedCompileCache = 8
+private let maximumPooledTextures = 8
+private let maximumCachedFrames = 16
 
-private struct MetalUniformBuffer {
+private struct MetalUniformBuffer: Equatable, Hashable {
     var header: SIMD4<Float>
     var meta: SIMD4<Float>
     var params0: SIMD4<Float>
     var params1: SIMD4<Float>
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(header.x.bitPattern)
+        hasher.combine(header.y.bitPattern)
+        hasher.combine(header.z.bitPattern)
+        hasher.combine(header.w.bitPattern)
+        hasher.combine(meta.x.bitPattern)
+        hasher.combine(params0.x.bitPattern)
+        hasher.combine(params0.y.bitPattern)
+        hasher.combine(params0.z.bitPattern)
+        hasher.combine(params0.w.bitPattern)
+        hasher.combine(params1.x.bitPattern)
+        hasher.combine(params1.y.bitPattern)
+        hasher.combine(params1.z.bitPattern)
+        hasher.combine(params1.w.bitPattern)
+    }
+}
+
+private struct TextureSizeKey: Hashable {
+    let width: Int
+    let height: Int
+}
+
+private struct FrameCacheKey: Hashable {
+    let sanitizedBody: String
+    let pixelW: Int
+    let pixelH: Int
+    let uniforms: MetalUniformBuffer
 }
 
 private enum MetalRenderOutcome {
@@ -23,8 +54,8 @@ private enum MetalRenderOutcome {
     case error(String)
 }
 
-private enum PipelineEntry {
-    case ready(any MTLRenderPipelineState)
+private enum PipelineLookup {
+    case ready(any MTLRenderPipelineState, sanitized: String)
     case failed(String)
 }
 
@@ -34,13 +65,15 @@ private final class MetalShaderEngine {
 
     private let device: (any MTLDevice)?
     private let queue: (any MTLCommandQueue)?
-    private var pipelineCache: [String: PipelineEntry] = [:]
-    private var cacheOrder: [String] = []
-    private var texture: (any MTLTexture)?
-    private var textureWidth = 0
-    private var textureHeight = 0
-    private var pixelBuffer: [UInt8] = []
-    private let colorSpace = CGColorSpaceCreateDeviceRGB()
+    private var pipelineCache: [String: any MTLRenderPipelineState] = [:]
+    private var pipelineOrder: [String] = []
+    private var failedCompileCache: [String: String] = [:]
+    private var failedCompileOrder: [String] = []
+    private var texturePool: [TextureSizeKey: any MTLTexture] = [:]
+    private var textureOrder: [TextureSizeKey] = []
+    private var frameCache: [FrameCacheKey: CGImage] = [:]
+    private var frameOrder: [FrameCacheKey] = []
+    private let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
 
     private init() {
         let dev = MTLCreateSystemDefaultDevice()
@@ -60,36 +93,54 @@ private final class MetalShaderEngine {
         guard let device, let queue else {
             return .error("Metal device is unavailable on this machine.")
         }
+        guard width.isFinite, height.isFinite, width > 0, height > 0 else {
+            return .error("MetalShaderView received invalid dimensions.")
+        }
         guard parameters.count <= maximumMetalShaderParameters else {
             return .error("MetalShaderView accepts at most \(maximumMetalShaderParameters) parameters.")
         }
 
         let pipeline: any MTLRenderPipelineState
+        let sanitized: String
         switch pipelineFor(fragment: fragment, device: device) {
-        case .ready(let state):
+        case .ready(let state, let body):
             pipeline = state
+            sanitized = body
         case .failed(let message):
             return .error(message)
         }
 
-        let pixelW = min(max(Int((width * metalRenderScale).rounded()), 16), maximumMetalTextureDimension)
-        let pixelH = min(max(Int((height * metalRenderScale).rounded()), 16), maximumMetalTextureDimension)
-        guard let target = ensureTexture(device: device, width: pixelW, height: pixelH) else {
-            return .error("Could not allocate Metal render target.")
-        }
+        let maxDim = Double(maximumMetalTextureDimension)
+        let scaledW = min(max((width * metalRenderScale).rounded(), 16.0), maxDim)
+        let scaledH = min(max((height * metalRenderScale).rounded(), 16.0), maxDim)
+        let pixelW = Int(scaledW)
+        let pixelH = Int(scaledH)
 
         var padded: [Float] = [0, 0, 0, 0, 0, 0, 0, 0]
         for idx in 0..<min(parameters.count, maximumMetalShaderParameters) {
-            let v = parameters[idx]
-            padded[idx] = v.isFinite ? Float(v) : 0
+            padded[idx] = finiteFloat(parameters[idx])
         }
 
         var uniforms = MetalUniformBuffer(
-            header: SIMD4<Float>(Float(max(width, 1)), Float(max(height, 1)), Float(touchX), Float(touchY)),
-            meta: SIMD4<Float>(Float(time.isFinite ? time : 0), 0, 0, 0),
+            header: SIMD4<Float>(
+                max(finiteFloat(width), 1),
+                max(finiteFloat(height), 1),
+                finiteFloat(touchX),
+                finiteFloat(touchY)
+            ),
+            meta: SIMD4<Float>(finiteFloat(time), 0, 0, 0),
             params0: SIMD4<Float>(padded[0], padded[1], padded[2], padded[3]),
             params1: SIMD4<Float>(padded[4], padded[5], padded[6], padded[7])
         )
+
+        let frameKey = FrameCacheKey(sanitizedBody: sanitized, pixelW: pixelW, pixelH: pixelH, uniforms: uniforms)
+        if let cachedImage = cachedFrame(for: frameKey) {
+            return .image(cachedImage)
+        }
+
+        guard let target = ensureTexture(device: device, width: pixelW, height: pixelH) else {
+            return .error("Could not allocate Metal render target.")
+        }
 
         let descriptor = MTLRenderPassDescriptor()
         descriptor.colorAttachments[0].texture = target
@@ -106,26 +157,37 @@ private final class MetalShaderEngine {
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<MetalUniformBuffer>.stride, index: 0)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         encoder.endEncoding()
+
+#if os(macOS)
+        if target.storageMode == .managed, let blit = commandBuffer.makeBlitCommandEncoder() {
+            blit.synchronize(resource: target)
+            blit.endEncoding()
+        }
+#endif
+
         commandBuffer.commit()
         commandBuffer.waitUntilCompleted()
 
         if let error = commandBuffer.error {
             return .error("Metal execution failed: \(error.localizedDescription)")
         }
+        guard commandBuffer.status == .completed else {
+            return .error("Metal command buffer did not complete.")
+        }
 
         let bytesPerRow = pixelW * 4
         let totalBytes = bytesPerRow * pixelH
-        if pixelBuffer.count != totalBytes {
-            pixelBuffer = Array(repeating: 0, count: totalBytes)
+        var data = Data(count: totalBytes)
+        data.withUnsafeMutableBytes { rawBuffer in
+            guard let baseAddress = rawBuffer.baseAddress else { return }
+            target.getBytes(
+                baseAddress,
+                bytesPerRow: bytesPerRow,
+                from: MTLRegionMake2D(0, 0, pixelW, pixelH),
+                mipmapLevel: 0
+            )
         }
-        target.getBytes(
-            &pixelBuffer,
-            bytesPerRow: bytesPerRow,
-            from: MTLRegionMake2D(0, 0, pixelW, pixelH),
-            mipmapLevel: 0
-        )
 
-        let data = Data(pixelBuffer)
         guard let provider = CGDataProvider(data: data as CFData) else {
             return .error("Could not create image provider from Metal output.")
         }
@@ -145,11 +207,44 @@ private final class MetalShaderEngine {
         ) else {
             return .error("Could not decode Metal render target into CGImage.")
         }
+
+        storeFrame(cgImage, for: frameKey)
         return .image(cgImage)
     }
 
+    private func finiteFloat(_ value: Double) -> Float {
+        guard value.isFinite else { return 0 }
+        let narrowed = Float(value)
+        return narrowed.isFinite ? narrowed : 0
+    }
+
+    private func cachedFrame(for key: FrameCacheKey) -> CGImage? {
+        guard let image = frameCache[key] else { return nil }
+        if let idx = frameOrder.firstIndex(of: key) {
+            frameOrder.remove(at: idx)
+            frameOrder.append(key)
+        }
+        return image
+    }
+
+    private func storeFrame(_ image: CGImage, for key: FrameCacheKey) {
+        if let idx = frameOrder.firstIndex(of: key) {
+            frameOrder.remove(at: idx)
+        } else if frameCache.count >= maximumCachedFrames, let oldest = frameOrder.first {
+            frameOrder.removeFirst()
+            frameCache.removeValue(forKey: oldest)
+        }
+        frameCache[key] = image
+        frameOrder.append(key)
+    }
+
     private func ensureTexture(device: any MTLDevice, width: Int, height: Int) -> (any MTLTexture)? {
-        if let existing = texture, textureWidth == width, textureHeight == height {
+        let key = TextureSizeKey(width: width, height: height)
+        if let existing = texturePool[key] {
+            if let idx = textureOrder.firstIndex(of: key) {
+                textureOrder.remove(at: idx)
+                textureOrder.append(key)
+            }
             return existing
         }
         let desc = MTLTextureDescriptor.texture2DDescriptor(
@@ -159,40 +254,75 @@ private final class MetalShaderEngine {
             mipmapped: false
         )
         desc.usage = [.renderTarget]
+#if os(macOS)
+        desc.storageMode = device.hasUnifiedMemory ? .shared : .managed
+#else
         desc.storageMode = .shared
+#endif
         guard let created = device.makeTexture(descriptor: desc) else { return nil }
-        texture = created
-        textureWidth = width
-        textureHeight = height
+        if texturePool.count >= maximumPooledTextures, let oldest = textureOrder.first {
+            textureOrder.removeFirst()
+            texturePool.removeValue(forKey: oldest)
+        }
+        texturePool[key] = created
+        textureOrder.append(key)
         return created
     }
 
-    private func pipelineFor(fragment: String, device: any MTLDevice) -> PipelineEntry {
-        if let cached = pipelineCache[fragment] {
-            return cached
+    private func pipelineFor(fragment: String, device: any MTLDevice) -> PipelineLookup {
+        guard fragment.utf8.count <= maximumMetalShaderSourceBytes else {
+            return .failed("Shader rejected: Metal shader fragment exceeds \(maximumMetalShaderSourceBytes) bytes (keep the shader fragment compact)")
         }
-        let outcome: PipelineEntry
+
+        let sanitized: String
         switch MetalShaderValidator.validate(fragment) {
         case .failure(let error):
             let suffix = error.alternative.map { " (\($0))" } ?? ""
-            outcome = .failed("Shader rejected: \(error.item)\(suffix)")
-        case .success(let sanitized):
-            outcome = compilePipeline(sanitizedBody: sanitized, device: device)
+            return .failed("Shader rejected: \(error.item)\(suffix)")
+        case .success(let body):
+            sanitized = body
         }
 
-        if pipelineCache.count >= maximumCachedPipelines, let oldest = cacheOrder.first {
-            cacheOrder.removeFirst()
-            pipelineCache.removeValue(forKey: oldest)
+        if let cached = pipelineCache[sanitized] {
+            if let idx = pipelineOrder.firstIndex(of: sanitized) {
+                pipelineOrder.remove(at: idx)
+                pipelineOrder.append(sanitized)
+            }
+            return .ready(cached, sanitized: sanitized)
         }
-        pipelineCache[fragment] = outcome
-        cacheOrder.append(fragment)
-        return outcome
+
+        if let cachedError = failedCompileCache[sanitized] {
+            if let idx = failedCompileOrder.firstIndex(of: sanitized) {
+                failedCompileOrder.remove(at: idx)
+                failedCompileOrder.append(sanitized)
+            }
+            return .failed(cachedError)
+        }
+
+        switch compilePipeline(sanitizedBody: sanitized, device: device) {
+        case .ready(let state, _):
+            if pipelineCache.count >= maximumCachedPipelines, let oldest = pipelineOrder.first {
+                pipelineOrder.removeFirst()
+                pipelineCache.removeValue(forKey: oldest)
+            }
+            pipelineCache[sanitized] = state
+            pipelineOrder.append(sanitized)
+            return .ready(state, sanitized: sanitized)
+        case .failed(let message):
+            if failedCompileCache.count >= maximumFailedCompileCache, let oldest = failedCompileOrder.first {
+                failedCompileOrder.removeFirst()
+                failedCompileCache.removeValue(forKey: oldest)
+            }
+            failedCompileCache[sanitized] = message
+            failedCompileOrder.append(sanitized)
+            return .failed(message)
+        }
     }
 
-    private func compilePipeline(sanitizedBody: String, device: any MTLDevice) -> PipelineEntry {
+    private func compilePipeline(sanitizedBody: String, device: any MTLDevice) -> PipelineLookup {
         let source = wrapMSL(body: sanitizedBody)
         let options = MTLCompileOptions()
-        options.mathMode = .fast
+        options.mathMode = .safe
         let library: any MTLLibrary
         do {
             library = try device.makeLibrary(source: source, options: options)
@@ -209,7 +339,7 @@ private final class MetalShaderEngine {
         desc.colorAttachments[0].pixelFormat = .bgra8Unorm
         do {
             let state = try device.makeRenderPipelineState(descriptor: desc)
-            return .ready(state)
+            return .ready(state, sanitized: sanitizedBody)
         } catch {
             return .failed("Metal pipeline error: \(error.localizedDescription)")
         }
@@ -268,7 +398,8 @@ private final class MetalShaderEngine {
                 u.params0.x, u.params0.y, u.params0.z, u.params0.w,
                 u.params1.x, u.params1.y, u.params1.z, u.params1.w
             );
-            float4 c = clamp(col, 0.0, 1.0);
+            float4 finiteCol = select(float4(0.0, 0.0, 0.0, 1.0), col, isfinite(col));
+            float4 c = clamp(finiteCol, 0.0, 1.0);
             return float4(c.rgb * c.a, c.a);
         }
         """
@@ -284,7 +415,7 @@ struct EngineMetalShaderView: View {
 
     var body: some View {
         GeometryReader { geo in
-            if geo.size.width >= 2 && geo.size.height >= 2 {
+            if geo.size.width.isFinite && geo.size.height.isFinite && geo.size.width > 0 && geo.size.height > 0 {
                 switch MetalShaderEngine.shared.render(
                     fragment: fragment,
                     width: geo.size.width,
@@ -313,6 +444,7 @@ struct EngineMetalShaderView: View {
                     .padding(12)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .background(Color.black.opacity(0.9))
+                    .clipped()
                 }
             } else {
                 Color.black

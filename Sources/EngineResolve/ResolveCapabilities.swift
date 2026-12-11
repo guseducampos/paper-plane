@@ -98,7 +98,7 @@ let capabilityNamespaces = [hostNamespace, hostDataNamespace, locationNamespace]
 private let errorDescriptionProperty = "errorDescription"
 
 public func capabilityInterfaceLines() -> [String] {
-    capabilityNamespaces.flatMap { namespace -> [String] in
+    var lines = capabilityNamespaces.flatMap { namespace -> [String] in
         let prefix = "\(capabilityModuleName).\(namespace.name)"
         var lines = ["\(prefix): enum"]
         for structure in namespace.structures {
@@ -116,6 +116,10 @@ public func capabilityInterfaceLines() -> [String] {
         lines += namespace.functions.map { "\(prefix).\($0.name): \($0.signature)" }
         return lines
     }
+    lines.append("\(capabilityModuleName).MetalShaderView: struct, View")
+    lines.append("\(capabilityModuleName).MetalShaderView.init: init (fragment: String, time: Double = 0, touch: CGPoint = .zero, parameters: [Double] = [])")
+    lines.append("\(capabilityModuleName).MetalShaderView.body: var some View")
+    return lines
 }
 
 let coreLocationAlternative = "import Capabilities and write try await Location.current(); the host asks the user for permission"

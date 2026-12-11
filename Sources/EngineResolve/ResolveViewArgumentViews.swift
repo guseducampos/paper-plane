@@ -10,7 +10,7 @@ extension Resolver {
         if lookup(name) == nil, visibleGlobalFunctions(name) == nil, let structure = structNamed(name) {
             return viewStructs[ObjectIdentifier(structure)] != nil || isShapeStruct(structure)
         }
-        return swiftUIViewNames.contains(name) && isUnshadowedTypeName(name)
+        return (swiftUIViewNames.contains(name) || isCapabilityViewName(name)) && isUnshadowedTypeName(name)
     }
 
     func viewArgumentScore(_ value: ViewCallValue) -> Int? {
