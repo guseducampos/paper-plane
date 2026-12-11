@@ -4,6 +4,7 @@ import Foundation
 enum EngineChallengeDemos {
     static func all(compact: Bool) -> [ShowcaseDemo] {
         [
+            Metal3DWorldsDemo.build(compact: compact),
             metalShaderStudio(compact: compact),
             orbitGravitySandbox(compact: compact),
             graphPathfindingStudio(compact: compact),

@@ -30,4 +30,5 @@ Scripts/run-showcase-ios.sh
 - `DemoCatalog.swift`: showcase definitions, curated host-fit demos, GPT-6 Intelligent UI section, and loader for `Examples/`.
 - `ShowcaseDemos.swift`: embedded Swift/SwiftUI source programs for the macOS/iPhone host-fit demos.
 - `EngineChallengeDemos.swift`: high-complexity showcase apps pushing the VM, Metal GPU shaders, multi-file protocols, timers, Canvas, gestures, and Charts (`Metal Shader Studio`, `N-Body Orbit Sandbox`, 2-file `Graph & Pathfinding Studio`, and 3-file `Quant Options Workbench`).
+- `Metal3DWorldsDemo.swift`: flagship `3D Metal Worlds` showcase featuring 4 interactive orbital-camera 3D GPU raymarched scenes (`Gargantua Black Hole` gravitational lensing, `3D Mandelbulb Sovereign`, `Solstice Archipelago` reflective ocean & mountains, and `Obsidian Sanctuary` mirror-floored colonnade) compiled on the fly via `MetalShaderView`.
 - `IntelligentUIDemos.swift`: embedded Swift/SwiftUI programs matching OpenAI's GPT-6 Intelligent UI showcase (7-speed bike simulator with live spinning crank/spokes and power model, Sunday lamb roast scaler, compound savings calculator, interactive study quiz, and group bill splitter).

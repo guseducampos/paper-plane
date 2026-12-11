@@ -288,6 +288,7 @@ struct ShowcaseSidebarRow: View {
         switch demo.section {
         case .engineChallenges:
             switch demo.id {
+            case "challenge-metal-3d-worlds": .orange
             case "challenge-metal-shaders": .pink
             case "challenge-orbit-lab": .indigo
             case "challenge-pathfinder": .teal
