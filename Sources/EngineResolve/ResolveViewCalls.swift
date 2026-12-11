@@ -103,6 +103,9 @@ extension Resolver {
         if name == "Canvas", isUnshadowedTypeName(name) {
             return (try canvasView(call, at: at), name)
         }
+        if name == "MetalShaderView", isUnshadowedTypeName(name) {
+            return (try metalShaderView(call, at: at), name)
+        }
         if name == "ScrollViewReader", isUnshadowedTypeName(name) {
             return (try scrollViewReader(call, at: at), name)
         }

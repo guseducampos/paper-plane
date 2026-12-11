@@ -9,6 +9,7 @@ One module holds every capability, so a program writes one import, `import Capab
 - `Host`: `@MainActor` async throwing actions `Host.sendPrompt(_:)`, `Host.emit(_:payload:)`, and `Host.copy(_:)` that let an interactive card trigger host actions (follow-up chat prompts, structured events, or clipboard copies). Throws `Host.Failure.denied` or `.unavailable`, and `CancellationError` when cancelled.
 - `HostData`: `@MainActor` async throwing reads `HostData.read(_:) -> Data` and `HostData.text(_:) -> String` that fetch keyed payloads injected by the host app. Throws `HostData.Failure.denied` or `.unavailable`, and `CancellationError` when cancelled.
 - `Location`: `Location.current()`, an async throwing call on the main actor that returns a `Location.Fix` with a `Location.Coordinate` (`latitude`, `longitude`), a `horizontalAccuracy` in meters and the `timestamp` the provider took it at. It throws `Location.Failure.denied` or `.unavailable`, whose `errorDescription` is a fixed English sentence, and `CancellationError` when its task is cancelled first. The structs' initializers are internal, so a program cannot make up a fix.
+- `MetalShaderView`: `MetalShaderView(fragment:time:touch:parameters:)`, a SwiftUI view stub so programs rendering on-the-fly sandboxed Metal fragment shaders compile with `swiftc`.
 
 ## How it works
 
@@ -38,3 +39,4 @@ In `swiftc` builds, `HostData` reads from `DUI_HOST_DATA_FIXTURE` (a JSON object
 - `HostDataFixture.swift`: the `swiftc` build's `DUI_HOST_DATA_FIXTURE` stub answer.
 - `Location.swift`: the public surface, which must match the resolver's table.
 - `LocationFixture.swift`: the `swiftc` build's answer from the fixture.
+- `MetalShaderView.swift`: the `swiftc` build's SwiftUI stub for on-the-fly sandboxed Metal fragment shaders.

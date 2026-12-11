@@ -4,10 +4,317 @@ import Foundation
 enum EngineChallengeDemos {
     static func all(compact: Bool) -> [ShowcaseDemo] {
         [
+            metalShaderStudio(compact: compact),
             orbitGravitySandbox(compact: compact),
             graphPathfindingStudio(compact: compact),
             quantOptionsWorkbench(compact: compact),
         ]
+    }
+
+    static func metalShaderStudio(compact: Bool) -> ShowcaseDemo {
+        let shaderW = compact ? 340 : 520
+        let shaderH = compact ? 250 : 320
+
+        let source = """
+        import SwiftUI
+        import Capabilities
+
+        private let metaballsMSL = \"\"\"
+        float2 p = (uv * 2.0 - 1.0);
+        p.x *= size.x / max(size.y, 1.0);
+        float2 m = (touchUV * 2.0 - 1.0);
+        m.x *= size.x / max(size.y, 1.0);
+        float t = time * max(p0, 0.1);
+        float k = 0.45 + p2 * 0.4;
+
+        float3 ro = float3(0.0, 0.0, 3.2 - p1 * 0.4);
+        float3 rd = normalize(float3(p, -1.7));
+
+        float3 c0 = float3(sin(t * 1.1) * 0.85, cos(t * 0.9) * 0.45, sin(t * 0.7) * 0.4);
+        float3 c1 = float3(cos(t * 0.8) * 0.75, sin(t * 1.3) * 0.55, cos(t * 0.6) * 0.35);
+        float3 c2 = float3(sin(t * 0.6 + 2.0) * 0.65, cos(t * 1.0 + 1.0) * 0.6, -0.2);
+        float3 c3 = float3(m.x * 1.1, -m.y * 1.1, 0.25);
+
+        float dist = 0.0;
+        float hit = 0.0;
+        float3 pos = ro;
+
+        for (int i = 0; i < 42; i++) {
+            pos = ro + rd * dist;
+            float d0 = length(pos - c0) - 0.48;
+            float d1 = length(pos - c1) - 0.42;
+            float d2 = length(pos - c2) - 0.38;
+            float d3 = length(pos - c3) - 0.40;
+
+            float h01 = clamp(0.5 + 0.5 * (d1 - d0) / k, 0.0, 1.0);
+            float m01 = mix(d1, d0, h01) - k * h01 * (1.0 - h01);
+            float h23 = clamp(0.5 + 0.5 * (d3 - d2) / k, 0.0, 1.0);
+            float m23 = mix(d3, d2, h23) - k * h23 * (1.0 - h23);
+            float hAll = clamp(0.5 + 0.5 * (m23 - m01) / k, 0.0, 1.0);
+            float d = mix(m23, m01, hAll) - k * hAll * (1.0 - hAll);
+
+            if (d < 0.004) {
+                hit = 1.0;
+                break;
+            }
+            dist += d;
+            if (dist > 7.5) {
+                break;
+            }
+        }
+
+        float3 bg = mix(float3(0.03, 0.04, 0.10), float3(0.09, 0.05, 0.18), 1.0 - uv.y);
+        if (hit < 0.5) {
+            float glow = exp(-length(p - float2(m.x, -m.y)) * 2.2) * 0.22;
+            return float4(bg + float3(0.2, 0.5, 0.9) * glow, 1.0);
+        }
+
+        float3 n = normalize(
+            (pos - c0) / (dot(pos - c0, pos - c0) + 0.12) +
+            (pos - c1) / (dot(pos - c1, pos - c1) + 0.12) +
+            (pos - c2) / (dot(pos - c2, pos - c2) + 0.12) +
+            (pos - c3) / (dot(pos - c3, pos - c3) + 0.12)
+        );
+        float3 lightDir = normalize(float3(0.6, 0.8, 0.9));
+        float diff = max(dot(n, lightDir), 0.0);
+        float spec = pow(max(dot(reflect(-lightDir, n), -rd), 0.0), 28.0);
+        float fresnel = pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
+
+        float hue = p3 * 6.28318 + n.x * 1.1 + n.y * 0.9;
+        float3 baseCol = 0.5 + 0.5 * cos(hue + float3(0.0, 2.09, 4.18));
+        float3 col = baseCol * (0.22 + 0.78 * diff) + float3(0.95, 0.98, 1.0) * spec * 0.85 + float3(0.25, 0.8, 1.0) * fresnel * 0.75;
+        return float4(col, 1.0);
+        \"\"\"
+
+        private let plasmaMSL = \"\"\"
+        float2 p = (uv * 2.0 - 1.0) * (1.2 + p1 * 1.8);
+        p.x *= size.x / max(size.y, 1.0);
+        float2 m = (touchUV * 2.0 - 1.0) * 1.5;
+        float t = time * max(p0, 0.1);
+
+        for (int i = 0; i < 4; i++) {
+            float fi = float(i + 1);
+            p.x += (0.35 / fi) * sin(fi * 2.4 * p.y + t * 1.1 + m.x);
+            p.y += (0.35 / fi) * cos(fi * 2.4 * p.x - t * 0.9 + m.y);
+        }
+
+        float v = sin(p.x * 2.2 + p.y * 1.7 + t) * 0.5 + 0.5;
+        float wave = cos(length(p - m * 0.5) * 3.5 - t * 1.8) * 0.5 + 0.5;
+        float phase = (v * 0.65 + wave * 0.35) * (1.5 + p2 * 2.0) + p3 * 6.28318;
+        float3 col = 0.52 + 0.48 * cos(phase + float3(0.0, 1.9, 3.8));
+        return float4(col, 1.0);
+        \"\"\"
+
+        private let causticsMSL = \"\"\"
+        float2 p = uv;
+        float aspect = size.x / max(size.y, 1.0);
+        p.x *= aspect;
+        float2 src1 = float2(touchUV.x * aspect, touchUV.y);
+        float2 src2 = float2((0.5 + 0.28 * cos(time * 0.7)) * aspect, 0.5 + 0.25 * sin(time * 0.9));
+        float t = time * (2.5 + p0 * 3.0);
+        float freq = 18.0 + p1 * 28.0;
+
+        float d1 = length(p - src1);
+        float d2 = length(p - src2);
+        float w1 = sin(d1 * freq - t) / (1.0 + d1 * 2.6);
+        float w2 = sin(d2 * freq - t * 1.15) / (1.0 + d2 * 2.6);
+        float combined = (w1 + w2) * (0.6 + p2 * 0.9);
+        float caustic = pow(clamp(combined * 0.5 + 0.5, 0.0, 1.0), 3.0);
+
+        float3 deep = 0.5 + 0.5 * cos(p3 * 6.28318 + float3(3.4, 2.2, 0.4));
+        float3 col = mix(deep * 0.28, float3(0.35, 0.88, 1.0), caustic) + float3(1.0) * pow(caustic, 5.0) * 0.65;
+        return float4(col, 1.0);
+        \"\"\"
+
+        private let juliaMSL = \"\"\"
+        float2 z = (uv * 2.0 - 1.0) * (1.6 - p1 * 0.55);
+        z.x *= size.x / max(size.y, 1.0);
+        float t = time * 0.35 * max(p0, 0.1);
+        float2 c = float2(
+            -0.72 + (touchUV.x - 0.5) * 0.9 + sin(t) * 0.08,
+            0.26 + (touchUV.y - 0.5) * 0.9 + cos(t * 1.2) * 0.08
+        );
+
+        float iter = 0.0;
+        for (int i = 0; i < 64; i++) {
+            float x = z.x * z.x - z.y * z.y + c.x;
+            float y = 2.0 * z.x * z.y + c.y;
+            z = float2(x, y);
+            if (dot(z, z) > 16.0) {
+                break;
+            }
+            iter += 1.0;
+        }
+
+        if (iter >= 63.5) {
+            return float4(0.02, 0.02, 0.06, 1.0);
+        }
+        float smoothIter = iter - log2(max(log2(dot(z, z)), 1.0));
+        float norm = clamp(smoothIter / 64.0, 0.0, 1.0);
+        float hue = norm * (5.0 + p2 * 8.0) + p3 * 6.28318;
+        float3 col = 0.5 + 0.5 * cos(hue + float3(0.0, 2.1, 4.2));
+        col *= pow(norm, 0.45);
+        return float4(col, 1.0);
+        \"\"\"
+
+        struct ContentView: View {
+            let timer = Timer.publish(every: 0.033, on: .main, in: .common).autoconnect()
+            @State private var preset = 0
+            @State private var elapsed = 0.0
+            @State private var isPlaying = true
+            @State private var touch = CGPoint(x: \(shaderW / 2), y: \(shaderH / 2))
+            @State private var speed = 1.0
+            @State private var scale = 0.55
+            @State private var intensity = 0.65
+            @State private var paletteShift = 0.15
+            @State private var copied = false
+
+            private var activeFragment: String {
+                if preset == 0 { return metaballsMSL }
+                if preset == 1 { return plasmaMSL }
+                if preset == 2 { return causticsMSL }
+                return juliaMSL
+            }
+
+            private var presetLabel: String {
+                if preset == 0 { return "3D SDF Raymarched Metaballs" }
+                if preset == 1 { return "Domain-Warped Liquid Plasma" }
+                if preset == 2 { return "Wave Interference & Caustics" }
+                return "64-Iteration Julia Fractal"
+            }
+
+            var body: some View {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Metal Shader Studio")
+                                    .font(.title3)
+                                    .bold()
+                                Text("Live GPU MSL compiled at runtime • drag on canvas to steer uniforms")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button {
+                                isPlaying.toggle()
+                            } label: {
+                                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                        }
+
+                        Picker("Shader", selection: $preset) {
+                            Text("3D Metaballs").tag(0)
+                            Text("Plasma").tag(1)
+                            Text("Caustics").tag(2)
+                            Text("Julia Set").tag(3)
+                        }
+                        .pickerStyle(.segmented)
+
+                        MetalShaderView(
+                            fragment: activeFragment,
+                            time: elapsed,
+                            touch: touch,
+                            parameters: [speed, scale, intensity, paletteShift]
+                        )
+                        .frame(width: \(shaderW), height: \(shaderH))
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16)
+                                .stroke(.white.opacity(0.18), lineWidth: 1)
+                        )
+                        .onTapGesture(coordinateSpace: .local) { location in
+                            touch = location
+                        }
+                        .simultaneousGesture(
+                            DragGesture(minimumDistance: 0)
+                                .onChanged { value in
+                                    let x = min(max(value.location.x, 0), \(shaderW).0)
+                                    let y = min(max(value.location.y, 0), \(shaderH).0)
+                                    touch = CGPoint(x: x, y: y)
+                                }
+                        )
+                        .frame(maxWidth: .infinity)
+
+                        HStack {
+                            Label(presetLabel, systemImage: "cpu.fill")
+                                .font(.caption)
+                                .bold()
+                                .foregroundStyle(.blue)
+                            Spacer()
+                            Text("t=\\(elapsed.formatted(.number.precision(.fractionLength(1))))s • (\\(Int(touch.x)), \\(Int(touch.y)))")
+                                .font(.caption2)
+                                .monospaced()
+                                .foregroundStyle(.secondary)
+                        }
+
+                        VStack(spacing: 8) {
+                            HStack {
+                                Text("Speed (p0)").frame(width: 96, alignment: .leading)
+                                Slider(value: $speed, in: 0.1...2.5)
+                            }
+                            HStack {
+                                Text("Scale (p1)").frame(width: 96, alignment: .leading)
+                                Slider(value: $scale, in: 0.0...1.5)
+                            }
+                            HStack {
+                                Text("Blend (p2)").frame(width: 96, alignment: .leading)
+                                Slider(value: $intensity, in: 0.0...1.2)
+                            }
+                            HStack {
+                                Text("Palette (p3)").frame(width: 96, alignment: .leading)
+                                Slider(value: $paletteShift, in: 0.0...1.0)
+                            }
+                        }
+                        .font(.caption)
+                        .padding(12)
+                        .background(.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+
+                        HStack {
+                            Button(copied ? "Copied MSL!" : "Copy Active MSL") {
+                                Task {
+                                    try? await Host.copy(activeFragment)
+                                    copied = true
+                                }
+                            }
+                            .buttonStyle(.bordered)
+                            Spacer()
+                            Button("Ask AI for New Shader") {
+                                Task {
+                                    try? await Host.sendPrompt("Write a new MetalShaderView fragment shader inspired by \\(presetLabel) with aurora borealis ribbons reacting to touchUV.")
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                    }
+                    .padding(16)
+                }
+                .onReceive(timer) { _ in
+                    if isPlaying {
+                        elapsed += 0.033
+                    }
+                }
+            }
+        }
+        """
+
+        return ShowcaseDemo(
+            id: "challenge-metal-shaders",
+            title: "Metal Shader Studio",
+            subtitle: "On-the-fly GPU MSL: 3D raymarching, plasma, caustics & fractals",
+            symbol: "wand.and.stars",
+            section: .engineChallenges,
+            badges: ["Metal GPU", "Runtime MSL", "3D Raymarch", "DragGesture"],
+            macOSFitNote: "Compiles validated MSL fragment shaders directly on the Apple GPU at runtime via MTLDevice.makeLibrary(source:) with zero Xcode step. Drag across the shader or open the Source inspector to edit MSL live!",
+            preferredStyle: .window,
+            chatPrompt: "Build a live Metal shader playground with 3D raymarched metaballs, liquid plasma, wave caustics, and a Julia fractal.",
+            files: [SourceFile(name: "MetalShaderStudio.swift", content: source)],
+            defaultHostData: [:],
+            defaultLocationFixture: nil,
+            allowedNetworkHosts: []
+        )
     }
 
     static func orbitGravitySandbox(compact: Bool) -> ShowcaseDemo {

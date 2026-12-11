@@ -2032,6 +2032,7 @@ func specialView(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     if node.api == styledStrokeAPI { return styledStroke(node, tokens) }
     if node.api == customShapeAPI { return AnyView(engineCustomShape(node, tokens)) }
     if node.api == canvasAPI { return engineCanvas(node, tokens) }
+    if node.api == metalShaderAPI { return engineMetalShader(node) }
     if node.api == spatialTapGestureAPI { return engineSpatialTapGesture(node, tokens) }
     if node.api == dragGestureAPI { return engineDragGesture(node, tokens) }
     if node.api == geometryReaderAPI { return engineGeometryReader(node, tokens) }
