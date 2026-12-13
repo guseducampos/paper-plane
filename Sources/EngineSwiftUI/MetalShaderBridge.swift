@@ -431,7 +431,7 @@ struct EngineMetalShaderView: View {
                         .interpolation(.medium)
                 case .error(let message):
                     VStack(alignment: .leading, spacing: 6) {
-                        Label("Metal Shader Error", systemImage: "exclamationmark.triangle.fill")
+                        Label { systemTitle("Metal Shader Error") } icon: { Image(systemName: "exclamationmark.triangle.fill") }
                             .font(.caption)
                             .bold()
                             .foregroundStyle(.orange)
