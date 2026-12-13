@@ -2,6 +2,10 @@
 
 Known gaps that are deliberately left for later. Remove an entry when it is done.
 
+## Bridge documentation
+
+- Clarify the host resources section in `Sources/EngineSwiftUI/README.md` on its next edit. `systemTitle` uses the original key when no system table supplies a translation, so the Metal error heading can remain “Metal Shader Error” in a localized app.
+
 ## Typed bridge
 
 - **Binding writes run inside the setter and render in SwiftUI's pass** (round 57, landed by the owner's decision of 2026-12-02; `AGENTS.md`, State and rendering). Still open on that path: a write's render now runs in SwiftUI's stretch of the run loop, so a toggle's or a typed character's longest stall is the compiled build's plus the engine's render (about 1.3 ms among `ui-rows.swift`'s 200 rows); a write that arrives while a batch is running or resting still waits for the next batch and is drawn by a later update; a `GeometryReader`'s size still starts on a later turn and costs its own update, which now renders in SwiftUI's pass instead of right after its batch, as every write's does; and the actions of removed views are now released only by a batch without a write, an unattended event or a system action, or past 4,096 entries, so a program driven only by typing or by a `GeometryReader` feedback loop keeps up to that many closures of removed views. A toggle among the 200 rows is at 1.12 times the compiled build's instructions and one typed character at 1.08 (`Benchmarks/README.md`, round 57). `Conformance/Interactive/text-field-typing-removes-a-view-with-on-disappear.swift`, `text-field-computed-binding-typing-removes-a-view-with-on-disappear.swift` and `formatted-field-with-typed-text-removed-by-a-button.swift` hold any future change of this path to the three cases the reviews found; the first design, a render per write inside the setter, failed them.
