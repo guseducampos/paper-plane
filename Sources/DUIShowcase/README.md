@@ -10,6 +10,8 @@ flowchart LR
     view --> inspector["Inspector<br/>Source editor, Host events, Metrics"]
 ```
 
+The showcase consumes the [DynamicUI library](../DynamicUI/README.md) through the same `makeProgramModel()` entry point as an independent host. The demo catalog, editor, grants and metrics live in the app. Neither library depends on them.
+
 ## Capabilities demonstrated
 
 - **Host fit (macOS & iPhone):** inline AI chat cards (`ProgramCardSizing.inlineCard`), host-injected local data (`HostData`), host action dispatch (`Host.sendPrompt`, `Host.emit`, `Host.copy`), capability grant/revoke sandboxing (`Location`, `HostData`, `Host`), live `DesignTokens` brand re-skinning, and contained navigation/presentations that never touch the host window.

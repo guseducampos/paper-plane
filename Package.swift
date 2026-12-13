@@ -41,6 +41,7 @@ let package = Package(
     platforms: [.macOS(minimumMacOSVersion), .iOS(minimumIOSVersion)],
     products: [
         .library(name: "Engine", targets: ["Engine"]),
+        .library(name: "DynamicUI", targets: ["DynamicUI"]),
         .executable(name: "dui", targets: ["dui"]),
         .executable(name: "DUIShowcase", targets: ["DUIShowcase"]),
     ],
@@ -61,10 +62,11 @@ let package = Package(
             exclude: documentation
         ),
         .target(name: "EngineSwiftUI", dependencies: ["EngineVM"], exclude: documentation),
+        .target(name: "DynamicUI", dependencies: ["Engine", "EngineSwiftUI"], exclude: documentation),
         .target(name: "BindingGenerator", dependencies: syntaxDependencies, exclude: documentation),
         .executableTarget(name: "bindgen", dependencies: ["BindingGenerator"], exclude: documentation),
         .target(name: "ViewSnapshot", exclude: documentation),
-        .target(name: "EngineHarness", dependencies: ["Engine", "EngineSwiftUI", "ViewSnapshot"], exclude: documentation),
+        .target(name: "EngineHarness", dependencies: ["DynamicUI", "Engine", "EngineSwiftUI", "ViewSnapshot"], exclude: documentation),
         .executableTarget(
             name: "dui",
             dependencies: ["Engine", "EngineSwiftUI", "EngineHarness", "ViewSnapshot"],
@@ -73,16 +75,16 @@ let package = Package(
         ),
         .target(name: "IOSDriver", exclude: documentation),
         .target(name: "Capabilities", exclude: documentation),
-        .executableTarget(name: "DUIHost", dependencies: ["Engine", "EngineSwiftUI", "IOSDriver"], exclude: documentation),
+        .executableTarget(name: "DUIHost", dependencies: ["DynamicUI", "IOSDriver"], exclude: documentation),
         .executableTarget(
             name: "DUIShowcase",
-            dependencies: ["Engine", "EngineSwiftUI"],
+            dependencies: ["DynamicUI"],
             exclude: documentation,
             linkerSettings: recordsSDKVersion
         ),
         .testTarget(name: "BindingGeneratorTests", dependencies: ["BindingGenerator"], exclude: documentation),
         .target(name: "TestBootstrap", path: "Tests/TestBootstrap", exclude: documentation),
-        .testTarget(name: "EngineTests", dependencies: ["Engine", "EngineBytecode", "EngineVM", "EngineHarness", "EngineSwiftUI", "ViewSnapshot", "Capabilities", "TestBootstrap"], exclude: documentation),
+        .testTarget(name: "EngineTests", dependencies: ["DynamicUI", "Engine", "EngineBytecode", "EngineVM", "EngineHarness", "EngineSwiftUI", "ViewSnapshot", "Capabilities", "TestBootstrap"], exclude: documentation),
         .testTarget(name: "ConformanceTests", dependencies: ["Engine", "EngineSwiftUI", "EngineHarness", "ViewSnapshot", "BindingGenerator", "dui", "TestBootstrap"], exclude: documentation),
     ],
     swiftLanguageModes: [.v6]

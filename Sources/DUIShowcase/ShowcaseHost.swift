@@ -1,5 +1,4 @@
-import Engine
-import EngineSwiftUI
+import DynamicUI
 import Foundation
 import SwiftUI
 #if canImport(AppKit)
@@ -306,33 +305,12 @@ public final class ShowcaseHost: ObservableObject {
             self?.appendEvent(.networkRefusal, "\(refusal.host ?? refusal.url) refused (\(refusal.reason))")
         }
 
-        switch newSession.outcome {
-        case .rendered(let firstNode):
-            runtimeFailure = nil
-            let newModel = ProgramModel(
-                node: firstNode,
-                updates: newSession.updates,
-                liveTasks: { newSession.liveTaskCount },
-                failure: { newSession.failure },
-                loadImage: { await newSession.loadImage($0) },
-                drawShape: { newSession.shapePath(action: $0, fingerprint: $1, in: $2) },
-                drawCanvas: { newSession.canvasDrawing(action: $0, fingerprint: $1, size: $2) },
-                lazyRows: newSession.lazyRowHandlers
-            )
-            newSession.taskReady = { [weak newModel] event in newModel?.deliver(event) }
-            newSession.taskFinished = { [weak newModel] token in newModel?.finishTask(token) }
-            newSession.startPendingTasks()
-            session = newSession
-            model = newModel
+        let newModel = newSession.makeProgramModel()
+        runtimeFailure = newSession.failure
+        session = newSession
+        model = newModel
+        if newModel != nil {
             startOutputPolling(for: newSession)
-        case .trapped:
-            runtimeFailure = newSession.failure
-            session = newSession
-            model = nil
-        case .noRootView:
-            runtimeFailure = nil
-            session = newSession
-            model = nil
         }
     }
 

@@ -1,5 +1,4 @@
-import Engine
-import EngineSwiftUI
+import DynamicUI
 import EngineVM
 import SwiftUI
 import ViewSnapshot
@@ -23,25 +22,12 @@ public final class LiveProgram {
         let buildStart = ContinuousClock.now
         let session = ProgramSession(compiled, network: network, capabilities: capabilities, lazyRows: .onDemand, chrome: chrome)
         session.lazyRowTurnLimits = lazyRowLimits
-        guard case .rendered(let first) = session.outcome else {
+        build = buildStart.duration(to: .now)
+        guard let model = session.makeProgramModel() else {
             _ = session.close()
             return nil
         }
-        build = buildStart.duration(to: .now)
         settledChecksNeeded = compiled.usesTasks || compiled.usesGeometryReaders ? settledChecksForTasks : 1
-        let model = ProgramModel(
-            node: first,
-            updates: session.updates,
-            liveTasks: { session.liveTaskCount },
-            failure: { session.failure },
-            loadImage: { await session.loadImage($0) },
-            drawShape: { session.shapePath(action: $0, fingerprint: $1, in: $2) },
-            drawCanvas: { session.canvasDrawing(action: $0, fingerprint: $1, size: $2) },
-            lazyRows: session.lazyRowHandlers
-        )
-        session.taskReady = { [weak model] event in model?.deliver(event) }
-        session.taskFinished = { [weak model] token in model?.finishTask(token) }
-        session.startPendingTasks()
         let view = ProgramView(model: model, decorateControl: { control, identity in
             let kind: ControlKind = identity.isAction ? .action : .binding
             return AnyView(control.background(FrameReporter(ControlKey(kind: kind, number: identity.id))))

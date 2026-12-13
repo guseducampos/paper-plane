@@ -1,5 +1,4 @@
-import Engine
-import EngineSwiftUI
+import DynamicUI
 import Foundation
 #if canImport(UIKit)
 import IOSDriver
@@ -96,24 +95,11 @@ final class HostState: ObservableObject {
             if let limits = requestedLazyRowTurnLimits() {
                 session.lazyRowTurnLimits = limits
             }
-            guard case .rendered(let first) = session.outcome else {
+            guard let model = session.makeProgramModel() else {
                 log.write(session.takeOutput(), to: "output.txt")
                 finish(log, "failure: \(session.failure.map { "\($0.line):\($0.column): \($0.message)" } ?? "no root view")")
                 return
             }
-            let model = ProgramModel(
-                node: first,
-                updates: session.updates,
-                liveTasks: { session.liveTaskCount },
-                failure: { session.failure },
-                loadImage: { await session.loadImage($0) },
-                drawShape: { session.shapePath(action: $0, fingerprint: $1, in: $2) },
-                drawCanvas: { session.canvasDrawing(action: $0, fingerprint: $1, size: $2) },
-                lazyRows: session.lazyRowHandlers
-            )
-            session.taskReady = { [weak model] event in model?.deliver(event) }
-            session.taskFinished = { [weak model] token in model?.finishTask(token) }
-            session.startPendingTasks()
             self.session = session
             self.model = model
         }

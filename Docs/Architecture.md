@@ -2,6 +2,10 @@
 
 Dynamic UI runs agent-written Swift inside a host app with no compile step. Source moves through five stages. The bridge stage renders real SwiftUI, and most of it is generated from Apple's interface files.
 
+## Library boundary
+
+[Engine](../Sources/Engine/README.md) runs programs without a UI. [DynamicUI](../Sources/DynamicUI/README.md) exports that API and the SwiftUI bridge, and connects a session to a live model. Neither library needs an executable, test harness or snapshot target. The [standalone Swift package](../Integration/Standalone/Package.swift) exercises both products from outside the root package. The showcase is one example of a host.
+
 ## Pipeline
 
 ```mermaid
@@ -30,6 +34,12 @@ flowchart TD
     dui --> bridge["EngineSwiftUI"]
     dui --> snapshot["ViewSnapshot"]
     dui --> harness["EngineHarness"]
+    showcase["DUIShowcase"] --> library["DynamicUI"]
+    host["DUIHost"] --> library
+    host --> driver["IOSDriver"]
+    library --> engine
+    library --> bridge
+    harness --> library
     harness --> engine
     harness --> bridge
     harness --> snapshot
@@ -65,6 +75,7 @@ flowchart TD
 | `EngineCompile` | `Program` bytecode from the typed tree | [README](../Sources/EngineCompile/README.md) |
 | `EngineVM` | `Machine`, which runs a `Program` | [README](../Sources/EngineVM/README.md) |
 | `Engine` | Public API over all stages (single-file, multi-file, and `StreamingCompiler`), the network policy and transport, the capability grants and providers, and the image loads behind `AsyncImage` | [README](../Sources/Engine/README.md) |
+| `DynamicUI` | Public SwiftUI library and session-to-model setup | [README](../Sources/DynamicUI/README.md) |
 | `EngineSwiftUI` | `InterpretedView`, which turns a `ViewNode` into SwiftUI | [README](../Sources/EngineSwiftUI/README.md) |
 | `Capabilities` | The stub module programs import for host capabilities, real Swift that `swiftc` builds link; the engine never runs it | [README](../Sources/Capabilities/README.md) |
 | `ViewSnapshot` | PNGs of SwiftUI views for tests and `dui render` | [README](../Sources/ViewSnapshot/README.md) |
@@ -72,7 +83,7 @@ flowchart TD
 | `BindingGenerator` | Reads `.swiftinterface` files and writes the API table and bridge | [README](../Sources/BindingGenerator/README.md) |
 | `bindgen` | The command that regenerates the bindings | [README](../Sources/bindgen/README.md) |
 | `DUIHost` | A minimal SwiftUI app that runs programs in the iOS simulator for `Scripts/run-ios.sh` and `Scripts/test-ios.sh` | [README](../Sources/DUIHost/README.md) |
-| `DUIShowcase` | Native macOS showcase app with sidebar demos of macOS host fit, capabilities, Canvas, Charts, multi-file libraries, streaming, and `Examples/` | [README](../Sources/DUIShowcase/README.md) |
+| `DUIShowcase` | Example macOS and iOS app with sidebar demos of macOS host fit, capabilities, Canvas, Charts, multi-file libraries, streaming, and `Examples/` | [README](../Sources/DUIShowcase/README.md) |
 | `IOSDriver` | Finds controls through the accessibility tree and presses and types into them, inside `DUIHost` and inside `swiftc` builds of the same program, so `Scripts/test-ios.sh compare` compares the two in the simulator | [README](../Sources/IOSDriver/README.md) |
 | `TestBootstrap` | A C target linked into the test targets whose load-time constructor lifts the typed chain budget before any test draws | [README](../Tests/TestBootstrap/README.md) |
 | `dui` | Command-line tool: `run`, `check`, `bench`, `render`, `time` (with `--include` for multi-file programs) | [README](../Sources/dui/README.md) |

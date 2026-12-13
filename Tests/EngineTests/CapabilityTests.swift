@@ -485,7 +485,7 @@ private func coreLocationUses(in line: Substring) -> [String] {
 }
 
 @Test func engineTargetsStayFreeOfCoreLocation() throws {
-    let targets = ["Engine", "EngineSwiftUI", "EngineVM", "EngineResolve", "EngineCompile", "EngineBytecode", "EngineIR", "EngineParse", "EngineDiagnostics", "Capabilities"]
+    let targets = ["DynamicUI", "Engine", "EngineSwiftUI", "EngineVM", "EngineResolve", "EngineCompile", "EngineBytecode", "EngineIR", "EngineParse", "EngineDiagnostics", "Capabilities"]
     var offenders: [String] = []
     for target in targets {
         let directory = coreLocationRoot.appending(path: "Sources/\(target)")

@@ -5,7 +5,7 @@ A minimal SwiftUI app that runs one interpreted program, or a batch, inside the 
 ## What it builds
 
 - `DUIHostApp`: a SwiftUI `App` with no UIKit code. It reads its request from the environment that `simctl launch` passes as `SIMCTL_CHILD_` variables.
-- `DUI_MODE=view`: validates the program at `Documents/<DUI_PROGRAM>`, shows it with `ProgramView` filling the safe area, and writes `log.txt` (`validated`, `first frame drawn`, any failure, `settled`, `done`), `diagnostics.txt` and `output.txt`, the program's `print` output, to `Documents/<DUI_RESULTS>`.
+- `DUI_MODE=view`: validates the program at `Documents/<DUI_PROGRAM>`, connects its session through [DynamicUI](../DynamicUI/README.md) with `makeProgramModel()`, shows it with `ProgramView` filling the safe area, and writes `log.txt` (`validated`, `first frame drawn`, any failure, `settled`, `done`), `diagnostics.txt` and `output.txt`, the program's `print` output, to `Documents/<DUI_RESULTS>`.
 - `DUI_STEPS`: with `view`, a JSON list of steps that `IOSDriver` runs after the first frame, waiting for the script's screenshot of each frame; `output.txt` is written after the last step.
 - Links: `log.txt` records `link handed to the host: <url>` for every URL a program's link hands to `ProgramView(openURL:)`; the host opens nothing.
 - SDK version: `Scripts/ios-common.sh` links the app with the simulator SDK's version recorded, as a `swiftc` build records it, and refuses an app that records another, because SwiftUI picks behavior by that version: with the deployment target recorded, iOS 27 drew horizontal bar chart labels, text in a medium-detent sheet and other details as iOS 26 did.

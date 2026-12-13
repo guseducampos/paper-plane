@@ -1,5 +1,4 @@
-import Engine
-import EngineSwiftUI
+import DynamicUI
 import Foundation
 
 public enum DemoSection: String, CaseIterable, Identifiable, Sendable {

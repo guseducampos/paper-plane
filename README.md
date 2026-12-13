@@ -4,7 +4,27 @@
 
 Dynamic-UI interprets a subset of Swift and SwiftUI inside a host app. It turns source into bytecode and renders native SwiftUI views without invoking the Swift compiler for each program. The host controls access to the network, location and host data.
 
-## Render your first screen
+## Use the interpreter
+
+Choose a SwiftPM library for your host. Both support macOS and iOS. The [showcase app](Sources/DUIShowcase/README.md) is an optional example.
+
+| Product | Use it for | Entry point |
+|---|---|---|
+| [Engine](Sources/Engine/README.md) | Run Swift, validate source or inspect diagnostics without a window | `runProgram(source:)` |
+| [DynamicUI](Sources/DynamicUI/README.md) | Embed interactive SwiftUI with state, actions and tasks | `compileProgram(source:)` → `ProgramSession` → `makeProgramModel()` → `ProgramView` |
+
+For a local SwiftPM dependency, add `.package(name: "DynamicUI", path: "../dynamic-ui")` with the path to your checkout. Add `.product(name: "Engine", package: "DynamicUI")` or `.product(name: "DynamicUI", package: "DynamicUI")` to your target. Import the product you chose.
+
+Try the [independent package](Integration/Standalone/Package.swift) from the repository root with Xcode 27 and Swift 6.4. These commands build the pinned SwiftSyntax sources and work without prebuilt frameworks. Set the same environment variable when resolving and building your own package from source.
+
+```sh
+DYNAMIC_UI_SWIFTSYNTAX_FROM_SOURCE=1 swift run --package-path Integration/Standalone Headless
+DYNAMIC_UI_SWIFTSYNTAX_FROM_SOURCE=1 swift run --package-path Integration/Standalone ViewHost
+```
+
+[Headless](Integration/Standalone/Sources/Headless/main.swift) prints `42` and checks a rejected program. [ViewHost](Integration/Standalone/Sources/ViewHost/main.swift) renders a SwiftUI counter offscreen, invokes its button action twice through the model, checks that the pixels change each time and prints `Counter reached 2`. Neither opens a window. For a graphical demonstration, run `swift run DUIShowcase` after the setup below.
+
+## Render a screen with the CLI
 
 Use Xcode 27 with Swift 6.4 and the macOS and iOS SDKs. The deployment targets are macOS 26 and iOS 26. From the repository root, check the selected toolchain and build the pinned SwiftSyntax frameworks once.
 

@@ -1,5 +1,4 @@
-import Engine
-import EngineSwiftUI
+import DynamicUI
 import SwiftUI
 
 struct ShowcaseDetailStage: View {
