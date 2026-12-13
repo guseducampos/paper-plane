@@ -34,7 +34,6 @@ guard case .compiled(let program) = compileProgram(source: source) else {
     fatalError("Could not compile the counter")
 }
 let session = ProgramSession(program, lazyRows: .onDemand)
-defer { _ = session.close() }
 guard let model = session.makeProgramModel() else {
     fatalError("Could not mount the counter")
 }
@@ -53,5 +52,9 @@ for expected in 1...2 {
         fatalError("Counter did not update")
     }
     previous = current
+}
+let leftAfterClosing = session.close()
+guard leftAfterClosing.liveObjects == 0, leftAfterClosing.liveBytes == 0, session.makeProgramModel() == nil else {
+    fatalError("The closed session kept program memory or mounted again")
 }
 print("Counter reached 2")

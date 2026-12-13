@@ -149,7 +149,7 @@ Generated code is brand-neutral and uses semantic values such as `.font(.title2)
 
 ## Conventions
 
-- `Docs/Architecture.md` is the overview, and each target has a `README.md` with a diagram. Update them in the same commit when a target's responsibilities, limits or files change. A new target gets a README, excluded from the target in `Package.swift`.
+- `Docs/Architecture.md` is the overview, and each target has a `README.md` with a diagram. Update them in the same commit when a target's responsibilities, limits or files change. A new target gets a README, excluded from the target in `Package.swift`. `DocumentationTests` fails on a Markdown link or a repository path named in a document that no longer exists, and on a target folder without a README, so a rename or removal updates the documents that name the file.
 - Commit each meaningful piece of work as it lands, so the history stays easy to follow.
 - Follow the `coding-round` skill in `.claude/skills/coding-round` for every round of code changes. Its review runs in a read-only sub-agent that reports suspected divergences as programs. The author adds them to the matching folder under `Conformance/` and runs `swift test`.
 - Do not write comments in code. Make intent clear through naming, small functions and structure. Leave existing comments alone unless a change makes them wrong.

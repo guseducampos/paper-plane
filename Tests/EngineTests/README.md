@@ -23,6 +23,7 @@ flowchart TD
 | Heap | Every accepted program ends with zero live objects, except `self-referencing-closure.swift`, which forms a real cycle |
 | Resume | Pausing at quantums 1 and 3 across accepted and trapping programs changes neither output nor outcome. Quantums from -1 to 2 run each call once, and the step limit stops a program at any quantum |
 | Hosting | `ProgramHostingTests` checks model lifetime, task callback ownership and refusal to mount sessions without a rendered root. `engineTargetsDoNotImportHostsOrTestTools` checks the library sources for imports of app, CLI and harness modules |
+| Documentation | `DocumentationTests` reads every Markdown file outside build and vendor folders: each relative link leads to a file and, with a `#fragment`, to a heading in it, each repository path named in code text exists, and each folder under `Sources` and `Tests` has a `README.md`. A path with a placeholder such as `<name>` or `*` is not checked |
 | Views | Building a root view leaves nothing allocated, and traps and step limits while building it are reported |
 | Actions | A runaway action stops at its limit, each action gets a full budget, a trap stops the program, unknown actions are ignored, and replaced closures are released. Ids follow the place in the tree: a stale action from a removed button runs nothing, a button after an `if` keeps its id, and the branches of an `if` never share one |
 | Limits | Infinite loops, unbounded recursion, allocation, string growth, a growing array of `UUID`s, equality nested past the call depth, and printed output |

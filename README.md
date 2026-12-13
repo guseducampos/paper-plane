@@ -22,7 +22,7 @@ DYNAMIC_UI_SWIFTSYNTAX_FROM_SOURCE=1 swift run --package-path Integration/Standa
 DYNAMIC_UI_SWIFTSYNTAX_FROM_SOURCE=1 swift run --package-path Integration/Standalone ViewHost
 ```
 
-[Headless](Integration/Standalone/Sources/Headless/main.swift) prints `42` and checks a rejected program. [ViewHost](Integration/Standalone/Sources/ViewHost/main.swift) renders a SwiftUI counter offscreen, invokes its button action twice through the model, checks that the pixels change each time and prints `Counter reached 2`. Neither opens a window. For a graphical demonstration, run `swift run DUIShowcase` after the setup below.
+[Headless](Integration/Standalone/Sources/Headless/main.swift) prints `42` and checks a rejected program. [ViewHost](Integration/Standalone/Sources/ViewHost/main.swift) renders a SwiftUI counter offscreen, invokes its button action twice through the model, checks that the pixels change each time, closes the session, checks that it left no program memory and prints `Counter reached 2`. Neither opens a window. For a graphical demonstration, run `swift run DUIShowcase` after the setup below.
 
 ## Render a screen with the CLI
 
@@ -46,7 +46,13 @@ The check exits successfully without diagnostics. Open `.build/timeline.png` to 
 
 ## Check a change
 
-Run `swift test` for the macOS suite, including [comparisons with compiled Swift](Tests/ConformanceTests/README.md). The [iOS simulator checks](AGENTS.md#toolchain) run separately. After changing a library product or its public API, also run both [standalone examples](#use-the-interpreter) above. They are a separate package so that they can only use public APIs.
+Run `swift test` for the macOS suite, including [comparisons with compiled Swift](Tests/ConformanceTests/README.md). The [iOS simulator checks](AGENTS.md#toolchain) run separately. After changing a library product, its public API or the [standalone examples](#use-the-interpreter), also run the consumer check.
+
+```sh
+Scripts/check-standalone.sh
+```
+
+It builds the examples in an empty build folder, `.build/standalone-check`, so nothing from an earlier build can hide a break, runs both and checks what they print. It also checks that `Headless` links no UI framework and that the build compiled no demo, CLI or test harness module. The examples are a separate package so that they can only use public APIs. The script uses the prebuilt SwiftSyntax frameworks, or the pinned sources when `DYNAMIC_UI_SWIFTSYNTAX_FROM_SOURCE` is set. Expect `standalone check passed`.
 
 To see how the interpreter reports unsupported Swift, run this negative check.
 
