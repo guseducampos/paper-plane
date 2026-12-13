@@ -46,7 +46,7 @@ The check exits successfully without diagnostics. Open `.build/timeline.png` to 
 
 ## Check a change
 
-Run `swift test` for the macOS suite, including [comparisons with compiled Swift](Tests/ConformanceTests/README.md). The [iOS simulator checks](AGENTS.md#toolchain) run separately.
+Run `swift test` for the macOS suite, including [comparisons with compiled Swift](Tests/ConformanceTests/README.md). The [iOS simulator checks](AGENTS.md#toolchain) run separately. After changing a library product or its public API, also run both [standalone examples](#use-the-interpreter) above. They are a separate package so that they can only use public APIs.
 
 To see how the interpreter reports unsupported Swift, run this negative check.
 

@@ -4312,6 +4312,22 @@ private func appKitUses(in line: Substring) -> [String] {
     return found
 }
 
+@Test func engineTargetsDoNotImportHostsOrTestTools() throws {
+    let hostImport = try Regex(#"(?m)^[^\n/]*\bimport\s+(?:(?:class|struct|enum|func|let|var|protocol|typealias)\s+)?(DUIShowcase|DUIHost|dui|EngineHarness|ViewSnapshot|IOSDriver)(?=[\s.;/]|$)"#)
+    #expect("import EngineHarness".contains(hostImport))
+    #expect("@_exported import struct ViewSnapshot.LiveSnapshot".contains(hostImport))
+    #expect(!"import DynamicUI".contains(hostImport))
+    for target in engineTargets {
+        let directory = repositoryRoot.appending(path: "Sources/\(target)")
+        let files = try FileManager.default.subpathsOfDirectory(atPath: directory.path).filter { $0.hasSuffix(".swift") }
+        #expect(!files.isEmpty)
+        for file in files {
+            let source = try String(contentsOf: directory.appending(path: file), encoding: .utf8)
+            #expect(!source.contains(hostImport), "Host dependency in \(target)/\(file)")
+        }
+    }
+}
+
 @Test func engineTargetsStayFreeOfAppKit() throws {
     var offenders: [String] = []
     for target in engineTargets {

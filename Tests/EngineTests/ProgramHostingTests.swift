@@ -1,7 +1,9 @@
 import DynamicUI
 import Testing
 
+extension OneAtATimeOnTheMainActor {
 @MainActor
+@Suite(.serialized)
 struct ProgramHostingTests {
     private func session(_ source: String = """
         import SwiftUI
@@ -14,7 +16,7 @@ struct ProgramHostingTests {
         return ProgramSession(try #require(program), lazyRows: .onDemand)
     }
 
-    @Test func aModelOwnsTheSessionUntilTheHostReleasesIt() throws {
+    @Test func theSessionDoesNotKeepItsModelAlive() throws {
         let session = try session()
         defer { _ = session.close() }
         weak var released: ProgramModel?
@@ -29,7 +31,34 @@ struct ProgramHostingTests {
         #expect(released == nil)
     }
 
-    @Test func mountingPreservesExistingTaskHandlers() throws {
+    @Test func theModelKeepsItsSessionAlive() throws {
+        weak var retained: ProgramSession?
+        var model: ProgramModel?
+        do {
+            let session = try session()
+            retained = session
+            model = try #require(session.makeProgramModel())
+        }
+        withExtendedLifetime(model) {
+            #expect(retained != nil)
+            _ = retained?.close()
+        }
+        model = nil
+        #expect(retained == nil)
+    }
+
+    @Test func mountingPreservesAnExistingTaskReadyHandler() throws {
+        let session = try session()
+        defer { _ = session.close() }
+        var delivered = false
+        session.taskReady = { _ in delivered = true }
+        #expect(session.makeProgramModel() == nil)
+        session.taskReady?(.action(0))
+        #expect(delivered)
+        #expect(session.taskFinished == nil)
+    }
+
+    @Test func mountingPreservesAnExistingTaskFinishedHandler() throws {
         let session = try session()
         defer { _ = session.close() }
         var finished: Int?
@@ -38,6 +67,21 @@ struct ProgramHostingTests {
         session.taskFinished?(17)
         #expect(finished == 17)
         #expect(session.taskReady == nil)
+    }
+
+    @Test func anInitialTrapCannotStartAView() throws {
+        let session = try session("""
+            import SwiftUI
+            struct ContentView: View {
+                let names: [String] = []
+                var body: some View { Text(names[0]) }
+            }
+            """)
+        defer { _ = session.close() }
+        #expect(session.failure != nil)
+        #expect(session.makeProgramModel() == nil)
+        #expect(session.taskReady == nil)
+        #expect(session.taskFinished == nil)
     }
 
     @Test func aMissingRootOrClosedSessionCannotStartAView() throws {
@@ -50,4 +94,5 @@ struct ProgramHostingTests {
         #expect(closed.makeProgramModel() == nil)
         #expect(closed.taskFinished == nil)
     }
+}
 }
