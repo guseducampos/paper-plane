@@ -2,6 +2,45 @@
 
 # Dynamic-UI
 
-Created in [T3 Code](https://t3.codes).
+Dynamic-UI interprets a subset of Swift and SwiftUI inside a host app. It turns source into bytecode and renders native SwiftUI views without invoking the Swift compiler for each program. The host controls access to the network, location and host data.
 
-An interpreter, written in Swift, that runs agent-generated Swift and SwiftUI source inside a host app with no compile step. See [Docs/Architecture.md](Docs/Architecture.md) for how it works.
+## Render your first screen
+
+Use Xcode 27 with Swift 6.4 and the macOS and iOS SDKs. The deployment targets are macOS 26 and iOS 26. From the repository root, check the selected toolchain and build the pinned SwiftSyntax frameworks once.
+
+```sh
+swift --version
+Scripts/build-swiftsyntax-frameworks.sh
+```
+
+If Swift reports an older compiler, set `DEVELOPER_DIR` to your Xcode 27 installation’s `Contents/Developer` directory before running the script. It fetches SwiftSyntax and builds macOS, iOS simulator and iOS device slices under `Vendor/SwiftSyntax`. Rerun it after a compiler or SwiftSyntax version change. See [Toolchain](AGENTS.md#toolchain) for the source-build option and SDK update steps.
+
+Try the [timeline example](Examples/timeline.swift) on macOS. It uses local data and needs no capability grants.
+
+```sh
+swift run dui check Examples/timeline.swift
+swift run dui render Examples/timeline.swift .build/timeline.png --live
+```
+
+The check exits successfully without diagnostics. Open `.build/timeline.png` to see the [Home timeline](Examples/screenshots/timeline.png) with four posts and a Compose button. To try your own view, replace the input path with a Swift file defining `struct ContentView: View` that can be created with no arguments.
+
+## Check a change
+
+Run `swift test` for the macOS suite, including [comparisons with compiled Swift](Tests/ConformanceTests/README.md). The [iOS simulator checks](AGENTS.md#toolchain) run separately.
+
+To see how the interpreter reports unsupported Swift, run this negative check.
+
+```sh
+swift run dui check Conformance/Rejected/actor-declaration.swift
+```
+
+Expect exit status 1 and `unsupportedSyntax: actor declaration` at line 1, column 1.
+
+## Explore the project
+
+- Try [more examples](Examples/README.md) or interact with programs in the [showcase app](Sources/DUIShowcase/README.md).
+- Use the [CLI reference](Sources/dui/README.md) to include library files, check an iOS program or supply a location fixture.
+- Follow a program through the [interpreter stages](Docs/Architecture.md) or start with the [Engine API](Sources/Engine/README.md) to embed it in a host.
+- Measure performance with the [release benchmarks](Benchmarks/README.md).
+
+Created in [T3 Code](https://t3.codes).
