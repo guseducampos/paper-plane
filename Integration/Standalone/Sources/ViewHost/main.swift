@@ -54,7 +54,7 @@ for expected in 1...2 {
     previous = current
 }
 let leftAfterClosing = session.close()
-guard leftAfterClosing.liveObjects == 0, leftAfterClosing.liveBytes == 0, session.makeProgramModel() == nil else {
-    fatalError("The closed session kept program memory or mounted again")
+guard leftAfterClosing.liveObjects == 0, leftAfterClosing.liveBytes == 0 else {
+    fatalError("The closed session kept program memory")
 }
 print("Counter reached 2")

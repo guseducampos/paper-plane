@@ -80,25 +80,49 @@ private func repositoryPath(_ token: Substring) -> String? {
 }
 
 private func markdownDocuments() throws -> [String] {
-    let files = FileManager.default
-    let topLevel = try files.contentsOfDirectory(atPath: repositoryRoot.path).filter { $0.hasSuffix(".md") }
-    let nested = try documentedFolders.flatMap { folder in
-        try files.subpathsOfDirectory(atPath: repositoryRoot.appending(path: folder).path)
-            .filter { $0.hasSuffix(".md") && foldersOfFetchedOrBuiltFiles.isDisjoint(with: $0.split(separator: "/").map(String.init)) }
-            .map { "\(folder)/\($0)" }
+    let topLevel = try FileManager.default.contentsOfDirectory(atPath: repositoryRoot.path).filter { $0.hasSuffix(".md") }
+    return (topLevel + documentedFolders.flatMap(markdownDocuments)).sorted()
+}
+
+private func markdownDocuments(in folder: String) -> [String] {
+    guard let walk = FileManager.default.enumerator(at: repositoryRoot.appending(path: folder), includingPropertiesForKeys: nil) else { return [] }
+    var found: [String] = []
+    for case let entry as URL in walk {
+        if foldersOfFetchedOrBuiltFiles.contains(entry.lastPathComponent.lowercased()) {
+            walk.skipDescendants()
+        } else if entry.pathExtension == "md", let path = relativePath(of: entry) {
+            found.append(path)
+        }
     }
-    return (topLevel + nested).sorted()
+    return found
 }
 
 private func document(at path: String) throws -> MarkdownDocument {
     MarkdownDocument(try String(contentsOf: repositoryRoot.appending(path: path), encoding: .utf8))
 }
 
-private func exists(_ path: String) -> Bool {
-    FileManager.default.fileExists(atPath: repositoryRoot.appending(path: path).path)
+private final class RepositoryFiles {
+    private var entriesByFolder: [String: Set<String>] = [:]
+
+    func exists(_ path: String) -> Bool {
+        var folder = ""
+        for component in path.split(separator: "/") {
+            guard entries(of: folder).contains(String(component)) else { return false }
+            folder = folder.isEmpty ? String(component) : "\(folder)/\(component)"
+        }
+        return true
+    }
+
+    private func entries(of folder: String) -> Set<String> {
+        if let known = entriesByFolder[folder] { return known }
+        let listed = Set((try? FileManager.default.contentsOfDirectory(atPath: repositoryRoot.appending(path: folder).path)) ?? [])
+        entriesByFolder[folder] = listed
+        return listed
+    }
 }
 
 private func brokenLinks(in documents: [String: MarkdownDocument]) throws -> [String] {
+    let files = RepositoryFiles()
     var headingsByPath: [String: Set<String>] = documents.mapValues(\.headings)
     var broken: [String] = []
     for (name, parsed) in documents.sorted(by: { $0.key < $1.key }) {
@@ -108,7 +132,7 @@ private func brokenLinks(in documents: [String: MarkdownDocument]) throws -> [St
             let file = linksToItself
                 ? name
                 : relativePath(of: repositoryRoot.appending(path: name).deletingLastPathComponent().appending(path: String(parts[0])))
-            guard let file, linksToItself || exists(file) else {
+            guard let file, linksToItself || files.exists(file) else {
                 broken.append("\(name) links to \(target), which does not exist")
                 continue
             }
@@ -149,14 +173,25 @@ private func relativePath(of url: URL) -> String? {
     let broken = try brokenLinks(in: [
         "Docs/Sample.md": MarkdownDocument("""
             # Sample
-            [gone](Missing.md), [kept](Architecture.md), [lost](#nowhere), [here](#sample), [outside](../../../elsewhere.md)
+            [gone](Missing.md), [kept](Architecture.md), [miscased](architecture.md), [lost](#nowhere), [here](#sample), [outside](../../../elsewhere.md)
             """),
     ])
     #expect(broken == [
         "Docs/Sample.md links to Missing.md, which does not exist",
+        "Docs/Sample.md links to architecture.md, which does not exist",
         "Docs/Sample.md links to #nowhere, and Docs/Sample.md has no such heading",
         "Docs/Sample.md links to ../../../elsewhere.md, which does not exist",
     ])
+}
+
+@Test func aPathExistsOnlyInTheLetterCaseItHasOnDisk() {
+    let files = RepositoryFiles()
+    #expect(files.exists("Docs/Architecture.md"))
+    #expect(files.exists("Sources/Engine"))
+    #expect(!files.exists("docs/Architecture.md"))
+    #expect(!files.exists("Docs/architecture.md"))
+    #expect(!files.exists("Sources/Engine/Readme.md"))
+    #expect(!files.exists("Docs/Gone.md"))
 }
 
 @Test func everyMarkdownLinkLeadsToAFileAndHeading() throws {
@@ -172,12 +207,13 @@ private func relativePath(of url: URL) -> String? {
 }
 
 @Test func everyRepositoryPathNamedInADocumentExists() throws {
+    let files = RepositoryFiles()
     var missing: [String] = []
     var checked = 0
     for name in try markdownDocuments() {
         for path in Set(try document(at: name).namedPaths).sorted() where !pathsMadeByScripts.contains(path) {
             checked += 1
-            if !exists(path) {
+            if !files.exists(path) {
                 missing.append("\(name) names \(path), which does not exist")
             }
         }
@@ -187,12 +223,13 @@ private func relativePath(of url: URL) -> String? {
 }
 
 @Test func everyTargetFolderHasAReadme() throws {
+    let files = RepositoryFiles()
     for folder in ["Sources", "Tests"] {
         let targets = try FileManager.default.contentsOfDirectory(at: repositoryRoot.appending(path: folder), includingPropertiesForKeys: [.isDirectoryKey])
             .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
         #expect(!targets.isEmpty)
         for target in targets {
-            #expect(exists("\(folder)/\(target.lastPathComponent)/README.md"), "\(folder)/\(target.lastPathComponent) has no README.md")
+            #expect(files.exists("\(folder)/\(target.lastPathComponent)/README.md"), "\(folder)/\(target.lastPathComponent) has no README.md")
         }
     }
 }

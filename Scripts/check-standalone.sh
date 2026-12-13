@@ -19,7 +19,7 @@ builtModule() {
 
 rm -rf "$scratch"
 swift build --package-path "$package" --scratch-path "$scratch" || fail "the consumer package does not build from an empty build folder"
-products=$(swift build --package-path "$package" --scratch-path "$scratch" --show-bin-path)
+products=$(swift build --package-path "$package" --scratch-path "$scratch" --show-bin-path) || fail "SwiftPM could not name the folder of built products"
 
 headless=$("$products/Headless") || fail "Headless stopped with an error"
 [[ "$headless" == "42" ]] || fail "Headless printed '$headless', not 42"
