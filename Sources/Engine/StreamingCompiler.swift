@@ -39,6 +39,7 @@ public enum StreamingStep: Sendable {
 
 public final class StreamingCompiler {
     private let libraries: [SourceFile]
+    private let resources: PackageResourceSet
     private let entryName: String
     private let system: SystemVersion
     private let platform: TargetPlatform
@@ -57,11 +58,13 @@ public final class StreamingCompiler {
 
     public init(
         libraries: [SourceFile] = [],
+        resources: PackageResourceSet = .none,
         entryName: String = "Stream.swift",
         system: SystemVersion = .current,
         platform: TargetPlatform = .current
     ) {
         self.libraries = libraries
+        self.resources = resources
         self.entryName = entryName
         self.system = system
         self.platform = platform
@@ -149,7 +152,7 @@ public final class StreamingCompiler {
             return compileProgram(source: text, system: system, platform: platform)
         }
         let files = libraries + [SourceFile(name: entryName, content: text, isLibrary: false)]
-        return compileProgram(files: files, system: system, platform: platform)
+        return compileProgram(files: files, resources: resources, system: system, platform: platform)
     }
 
     private func currentProgress(hasIncompleteTail: Bool, elapsed: Duration) -> StreamingProgress {

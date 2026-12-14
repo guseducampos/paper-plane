@@ -3,6 +3,23 @@ import SwiftUI
 public enum DKColors {
     public static let primary = Color("BrandPrimary", bundle: .module)
     public static let vivid = Color("BrandVivid", bundle: .module)
+    public static let qualified = Color("BrandPrimary", bundle: Bundle.module)
+}
+
+public struct DKBadgeLabel: View {
+    let title: String
+
+    public init(_ title: String) {
+        self.title = title
+    }
+
+    public var body: some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image("Glyph", bundle: .module)
+        }
+    }
 }
 
 public struct DKLogo: View {

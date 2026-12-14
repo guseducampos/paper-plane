@@ -1803,7 +1803,7 @@ final class TreeDisplay {
             bridgeShape: bridgeShape,
             ledgerID: typedChainLedger.map(ObjectIdentifier.init),
             hasControlDecorator: decorateControl != nil,
-            displayScale: displayScale
+            displayScale: model.packageResources.modules.isEmpty ? 0 : displayScale
         )
         if key == cachedKey, let cachedShared {
             if decorateControl != nil {

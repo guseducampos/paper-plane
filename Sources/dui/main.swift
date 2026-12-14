@@ -200,6 +200,7 @@ func benchmark(_ path: String, includes: LibraryInputs = LibraryInputs(), engine
         }
         multiFiles = included
     }
+    guard let resources = readModuleResources(includes.modules) else { return 2 }
     var compileSamples: [Double] = []
     var compiled: CompiledProgram?
     var parseSamples: [Double] = []
@@ -207,7 +208,6 @@ func benchmark(_ path: String, includes: LibraryInputs = LibraryInputs(), engine
     var emitSamples: [Double] = []
     for _ in 0..<50 {
         let start = ContinuousClock.now
-        let resources = readModuleResources(includes.modules) ?? .none
         let (result, timings) = multiFiles.map { compileProgramTimed(files: $0, resources: resources) } ?? compileProgramTimed(source: source)
         compileSamples.append(milliseconds(since: start))
         parseSamples.append(milliseconds(timings.parse))

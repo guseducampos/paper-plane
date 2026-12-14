@@ -431,6 +431,9 @@ extension Resolver {
         guard let index = resourceModules.firstIndex(of: module) else {
             throw failure(.unsupportedMember, at: at, item: "Bundle.module in module \(module), which has no resources", alternative: "add the package's resources, or leave the bundle out")
         }
+        guard !isResolvingPublicDefault else {
+            throw failure(.unsupportedMember, at: at, item: "Bundle.module, which is internal, in the default value of a public function", alternative: "pass the localized text or the color from inside the function instead")
+        }
         return Expr(.integerLiteral(index, Double(index)), type: .int, position: at)
     }
 }

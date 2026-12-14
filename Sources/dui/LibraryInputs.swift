@@ -36,7 +36,7 @@ func readModuleResources(_ directories: [String]) -> PackageResourceSet? {
     var modules: [ModuleResources] = []
     for directory in directories {
         let root = URL(fileURLWithPath: directory, isDirectory: true).standardizedFileURL
-        guard hasResourceFiles(under: root) else { continue }
+        guard moduleHasResources(root) else { continue }
         do {
             let loaded = try loadModuleResources(module: root.lastPathComponent, from: root)
             for issue in loaded.issues {
@@ -50,12 +50,4 @@ func readModuleResources(_ directories: [String]) -> PackageResourceSet? {
         }
     }
     return PackageResourceSet(modules)
-}
-
-private func hasResourceFiles(under root: URL) -> Bool {
-    let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles])
-    return enumerator?.contains { item in
-        guard let url = item as? URL else { return false }
-        return url.pathExtension != "swift" && (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
-    } ?? false
 }

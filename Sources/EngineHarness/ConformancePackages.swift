@@ -51,8 +51,7 @@ public enum ConformancePackages {
 
     public static func moduleResources(named name: String, in fixture: URL) throws -> ModuleResources? {
         let sources = fixture.appending(path: "Sources/\(name)")
-        let hasResources = regularFiles(under: sources).contains { $0.pathExtension != "swift" }
-        guard hasResources else { return nil }
+        guard moduleHasResources(sources) else { return nil }
         let loaded = try loadModuleResources(module: name, from: sources)
         guard loaded.issues.isEmpty else { throw ConformancePackageResourceFailure(issues: loaded.issues) }
         return loaded.resources

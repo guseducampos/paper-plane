@@ -1,6 +1,7 @@
 import CryptoKit
 import EngineBytecode
 import Foundation
+import ImageIO
 
 public struct PackageResourceIssue: Error, Sendable, Equatable, CustomStringConvertible {
     public let file: String
@@ -17,15 +18,27 @@ public struct PackageResourceLoadResult: Sendable {
 }
 
 private let supportedImageExtensions: Set<String> = ["png", "jpg", "jpeg"]
+private let looseImageExtensions: Set<String> = ["png", "jpg", "jpeg", "pdf", "svg", "heic", "gif", "tiff"]
+private let maximumAssetImagePixels = 4096 * 4096
+private let stringsBundleFormat = "1"
+private let completedBundleMarker = "Contents/DynamicUI-complete"
+
+public func moduleHasResources(_ directory: URL) -> Bool {
+    let enumerator = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+    return enumerator?.contains { item in
+        guard let url = item as? URL else { return false }
+        return ["xcassets", "xcstrings", "lproj"].contains(url.pathExtension) || looseImageExtensions.contains(url.pathExtension.lowercased())
+    } ?? false
+}
 private let supportedColorSpaces: [String: AssetColorSpace] = ["srgb": .sRGB, "display-p3": .displayP3]
 
-public func loadModuleResources(module: String, from directory: URL, developmentRegion: String = "en", cacheRoot: URL? = nil) throws -> PackageResourceLoadResult {
+public func loadModuleResources(module: String, from directory: URL, developmentRegion: String? = nil, cacheRoot: URL? = nil) throws -> PackageResourceLoadResult {
     var reader = ModuleResourceReader(root: directory)
     reader.read()
     let bundle = try writeStringsBundle(
         module: module,
         tables: reader.tables,
-        developmentRegion: developmentRegion,
+        developmentRegion: developmentRegion ?? reader.sourceLanguage ?? "en",
         cacheRoot: cacheRoot ?? FileManager.default.temporaryDirectory.appending(path: "DynamicUI-Packages", directoryHint: .isDirectory)
     )
     let resources = ModuleResources(module: module, bundleDirectory: bundle, colors: reader.colors, images: reader.images)
@@ -38,6 +51,7 @@ private struct ModuleResourceReader {
     var images: [String: AssetImage] = [:]
     var tables: [String: [String: [String: String]]] = [:]
     var issues: [PackageResourceIssue] = []
+    var sourceLanguage: String?
 
     init(root: URL) {
         self.root = root
@@ -59,9 +73,13 @@ private struct ModuleResourceReader {
             readStringCatalog(url)
         case "lproj":
             readLocalizationFolder(url)
+        case "strings", "stringsdict":
+            issue(url, "a .\(url.pathExtension) file outside an .lproj folder, which the engine does not read; put it in a folder such as en.lproj")
         default:
             if isDirectory(url) {
                 for child in children(of: url) { readItem(child) }
+            } else if looseImageExtensions.contains(url.pathExtension.lowercased()) {
+                issue(url, "a loose image file, which the engine does not read; put it in an image set of an asset catalog")
             }
         }
     }
@@ -200,6 +218,10 @@ private struct ModuleResourceReader {
                 issue(folder, "the missing image file \(filename)")
                 return
             }
+            if let problem = imageFileProblem(file) {
+                issue(folder, "the image file \(filename), \(problem)")
+                return
+            }
             variants.append(AssetImageVariant(scale: scale, file: file))
         }
         guard !variants.isEmpty, Set(variants.map(\.scale)).count == variants.count else {
@@ -217,6 +239,7 @@ private struct ModuleResourceReader {
         }
         let table = file.deletingPathExtension().lastPathComponent
         let sourceLanguage = catalog["sourceLanguage"] as? String ?? "en"
+        self.sourceLanguage = self.sourceLanguage ?? sourceLanguage
         for key in strings.keys.sorted() {
             let entry = strings[key] as? [String: Any] ?? [:]
             if entry["shouldTranslate"] as? Bool == false { continue }
@@ -252,6 +275,22 @@ private struct ModuleResourceReader {
         }
     }
 
+    private func imageFileProblem(_ file: URL) -> String? {
+        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil), CGImageSourceGetCount(source) == 1,
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              width > 0, height > 0 else {
+            return "which is not one image the engine can decode"
+        }
+        guard width <= 4096, height <= 4096, width * height <= maximumAssetImagePixels else {
+            return "which is larger than 4096 by 4096 pixels"
+        }
+        if let orientation = properties[kCGImagePropertyOrientation] as? Int, orientation != 1 {
+            return "whose orientation the engine does not apply"
+        }
+        return nil
+    }
+
     private mutating func claim(_ name: String, _ folder: URL) -> Bool {
         guard colors[name] == nil, images[name] == nil else {
             issue(folder, "a second asset named \(name)")
@@ -282,7 +321,7 @@ private struct ModuleResourceReader {
 
 private func writeStringsBundle(module: String, tables: [String: [String: [String: String]]], developmentRegion: String, cacheRoot: URL) throws -> URL {
     var hasher = SHA256()
-    hasher.update(data: Data("\(module)\n\(developmentRegion)\n".utf8))
+    hasher.update(data: Data("\(stringsBundleFormat)\n\(module)\n\(developmentRegion)\n".utf8))
     for language in tables.keys.sorted() {
         for table in (tables[language] ?? [:]).keys.sorted() {
             for (key, value) in (tables[language]?[table] ?? [:]).sorted(by: { $0.key < $1.key }) {
@@ -293,9 +332,10 @@ private func writeStringsBundle(module: String, tables: [String: [String: [Strin
     let digest = hasher.finalize().prefix(12).map { String(format: "%02x", $0) }.joined()
     let bundle = cacheRoot.appending(path: "\(module)-\(digest).bundle", directoryHint: .isDirectory)
     let manager = FileManager.default
-    if manager.fileExists(atPath: bundle.appending(path: "Contents/Info.plist").path) {
+    if manager.fileExists(atPath: bundle.appending(path: completedBundleMarker).path) {
         return bundle
     }
+    try? manager.removeItem(at: bundle)
     let staging = cacheRoot.appending(path: ".staging-\(UUID().uuidString).bundle", directoryHint: .isDirectory)
     let resources = staging.appending(path: "Contents/Resources", directoryHint: .isDirectory)
     try manager.createDirectory(at: resources, withIntermediateDirectories: true)
@@ -313,6 +353,7 @@ private func writeStringsBundle(module: String, tables: [String: [String: [Strin
             try PropertyListSerialization.data(fromPropertyList: strings, format: .xml, options: 0).write(to: folder.appending(path: "\(table).strings"))
         }
     }
+    try Data().write(to: staging.appending(path: completedBundleMarker))
     if (try? manager.moveItem(at: staging, to: bundle)) == nil {
         try? manager.removeItem(at: staging)
     }

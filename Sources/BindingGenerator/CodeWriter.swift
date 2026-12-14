@@ -950,7 +950,8 @@ private func isCappedLineLimit(_ entry: APIEntry, _ parameter: APIParameter) -> 
 
 private func packageAssetConstructor(_ entry: APIEntry) -> String? {
     guard entry.isInitializer, entry.owner == "Color" || entry.owner == "Image", entry.parameters.first?.kind == .string,
-          let bundle = entry.parameters.firstIndex(where: { $0.isResourceBundle }) else { return nil }
+          let bundle = entry.parameters.firstIndex(where: { $0.isResourceBundle }),
+          entry.parameters.dropFirst().allSatisfy({ $0.isResourceBundle || $0.label == "variableValue" }) else { return nil }
     let name = "(node.string(0) ?? \"\")"
     let bundleArgument = "node.argumentValue(\(bundle))"
     if entry.owner == "Color" {

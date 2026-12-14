@@ -1,7 +1,20 @@
+import CoreGraphics
 import Engine
 import EngineBytecode
 import Foundation
+import ImageIO
 import Testing
+import UniformTypeIdentifiers
+
+private func pngData(width: Int, height: Int) throws -> Data {
+    let context = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    let image = try #require(context.makeImage())
+    let data = NSMutableData()
+    let destination = try #require(CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil))
+    CGImageDestinationAddImage(destination, image, nil)
+    #expect(CGImageDestinationFinalize(destination))
+    return data as Data
+}
 
 private func temporaryModule(_ files: [String: String]) throws -> URL {
     let root = FileManager.default.temporaryDirectory.appending(path: "package-resource-test-\(UUID().uuidString)/Kit", directoryHint: .isDirectory)
@@ -47,7 +60,9 @@ struct PackageResourceLoaderTests {
 
     @Test func imagesPickTheirScaleAndTemplateIntent() throws {
         let contents = "{ \"images\" : [ { \"filename\" : \"a.png\", \"idiom\" : \"universal\", \"scale\" : \"1x\" }, { \"filename\" : \"a@3x.png\", \"idiom\" : \"universal\", \"scale\" : \"3x\" }, { \"idiom\" : \"universal\", \"scale\" : \"2x\" } ], \"properties\" : { \"template-rendering-intent\" : \"template\" } }"
-        let root = try temporaryModule(["Assets.xcassets/Mark.imageset/Contents.json": contents, "Assets.xcassets/Mark.imageset/a.png": "x", "Assets.xcassets/Mark.imageset/a@3x.png": "x"])
+        let root = try temporaryModule(["Assets.xcassets/Mark.imageset/Contents.json": contents])
+        try pngData(width: 2, height: 2).write(to: root.appending(path: "Assets.xcassets/Mark.imageset/a.png"))
+        try pngData(width: 6, height: 6).write(to: root.appending(path: "Assets.xcassets/Mark.imageset/a@3x.png"))
         let loaded = try loadModuleResources(module: "Kit", from: root)
         #expect(loaded.issues.isEmpty, "\(loaded.issues)")
         let image = try #require(loaded.resources.images["Mark"])
@@ -105,7 +120,67 @@ struct PackageResourceLoaderTests {
 }
 
 @Suite
+struct PackageResourceEdgeTests {
+    @Test func looseImagesAndLooseStringsAreReported() throws {
+        let root = try temporaryModule(["Resources/Loose.png": "x", "Resources/Root.strings": "\"a\" = \"b\";\n"])
+        #expect(moduleHasResources(root))
+        let loaded = try loadModuleResources(module: "Kit", from: root)
+        #expect(loaded.issues.count == 2, "\(loaded.issues)")
+    }
+
+    @Test func imageFilesTheBridgeCannotDrawAreReportedWhenLoading() throws {
+        let contents = "{ \"images\" : [ { \"filename\" : \"a.png\", \"idiom\" : \"universal\" } ] }"
+        let oversized = try temporaryModule(["Assets.xcassets/Mark.imageset/Contents.json": contents])
+        try pngData(width: 4097, height: 1).write(to: oversized.appending(path: "Assets.xcassets/Mark.imageset/a.png"))
+        #expect(try loadModuleResources(module: "Kit", from: oversized).issues.count == 1)
+        let corrupt = try temporaryModule(["Assets.xcassets/Mark.imageset/Contents.json": contents, "Assets.xcassets/Mark.imageset/a.png": "not a png"])
+        #expect(try loadModuleResources(module: "Kit", from: corrupt).issues.count == 1)
+        let fine = try temporaryModule(["Assets.xcassets/Mark.imageset/Contents.json": contents])
+        try pngData(width: 4, height: 2).write(to: fine.appending(path: "Assets.xcassets/Mark.imageset/a.png"))
+        #expect(try loadModuleResources(module: "Kit", from: fine).issues.isEmpty)
+    }
+
+    @Test func aFolderWithoutAssetsHasNoResources() throws {
+        let root = try temporaryModule(["README.md": "kit", ".DS_Store": "x", "Kit.swift": "public let a = 1\n"])
+        #expect(!moduleHasResources(root))
+    }
+
+    @Test func theStringBundleTakesTheCatalogsSourceLanguage() throws {
+        let catalog = "{ \"sourceLanguage\" : \"fr\", \"strings\" : { \"hello\" : { \"localizations\" : { \"fr\" : { \"stringUnit\" : { \"state\" : \"translated\", \"value\" : \"Bonjour\" } } } } }, \"version\" : \"1.0\" }"
+        let root = try temporaryModule(["Localizable.xcstrings": catalog])
+        let loaded = try loadModuleResources(module: "Kit", from: root)
+        let bundle = try #require(Bundle(url: loaded.resources.bundleDirectory))
+        #expect(bundle.developmentLocalization == "fr")
+    }
+}
+
+@Suite
 struct PackageBundleTests {
+    @Test func bundleModuleCannotBeAPublicDefaultValue() throws {
+        let resources = ModuleResources(module: "Kit", bundleDirectory: FileManager.default.temporaryDirectory, colors: [:], images: [:])
+        let kit = SourceFile(name: "Kit/Kit.swift", content: """
+        import SwiftUI
+
+        public struct KitTitle: View {
+            let title: Text
+
+            public init(title: Text = Text("kit.title", bundle: .module)) {
+                self.title = title
+            }
+
+            public var body: some View {
+                title
+            }
+        }
+        """, module: "Kit")
+        let entry = SourceFile(name: "main.swift", content: "import SwiftUI\nimport Kit\n\nstruct ContentView: View {\n    var body: some View {\n        KitTitle()\n    }\n}\n")
+        guard case .rejected(let diagnostics) = compileProgram(files: [kit, entry], resources: PackageResourceSet([resources])) else {
+            Issue.record("Bundle.module compiled in a public default value")
+            return
+        }
+        #expect(diagnostics.contains { $0.file == "Kit/Kit.swift" && $0.line == 6 }, "\(diagnostics)")
+    }
+
     @Test func bundleModuleNeedsAModuleWithResources() {
         let kit = SourceFile(name: "Kit/Kit.swift", content: "import SwiftUI\n\npublic let brand = Color(\"Brand\", bundle: .module)\n", module: "Kit")
         let entry = SourceFile(name: "main.swift", content: "import Kit\nprint(1)\n")

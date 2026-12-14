@@ -89,6 +89,9 @@ extension Resolver {
         guard member.declName.argumentNames == nil else { return .unbridged }
         guard let base = member.base else { return .valueMember(base: nil, name: name) }
         let baseName = text(of: base)
+        if baseName == "Bundle", name == "module", isUnshadowedTypeName(baseName) {
+            return .valueMember(base: baseName, name: name)
+        }
         let root = baseName.split(separator: ".").first.map(String.init) ?? baseName
         guard swiftUIValues[baseName] != nil, !isShapeStyle(baseName), structNamed(root) == nil, enumNamed(root) == nil,
               visibleGlobalFunctions(root) == nil, lookup(root) == nil else {
