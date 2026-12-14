@@ -11218,5 +11218,11 @@
     "code": "unsupportedSyntax",
     "line": 9,
     "swiftcAccepts": true
+  },
+  {
+    "file": "public-equatable-type-with-an-internal-operator.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
   }
 ]

@@ -137,6 +137,7 @@ final class Resolver {
     var topLevelOrigins: [String: TopLevelOrigin] = [:]
     var publicNominals: Set<ObjectIdentifier> = []
     var isResolvingPublicDefault = false
+    var privateProtocolFiles: [String: Int] = [:]
     var currentFileIndex = 0
     var anyFileImportsSwiftUI = false
     var anyFileImportsCharts = false
@@ -495,6 +496,7 @@ final class Resolver {
         findSwiftUIImports(in: files)
         usesSelection = anyFileImportsSwiftUI && programUsesSelection
         collectModuleOrigins(files)
+        collectPrivateProtocols(files)
         collectDeclarations(files)
         _ = anyError
         if anyFileImportsCapabilities {
@@ -528,6 +530,7 @@ final class Resolver {
         }
         checkGenericSendableArguments()
         checkPublicSignatures()
+        checkStandardWitnessAccess()
         reportSilentAborts()
         rejectRecursiveViewHelpers()
         rejectStatefulViewsInButtonStyles()

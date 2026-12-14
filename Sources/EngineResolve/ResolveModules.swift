@@ -212,10 +212,14 @@ extension Resolver {
     }
 
     func visibleProgramProtocol(_ name: String) -> ProgramProtocol? {
-        isHiddenTopLevelName(name) ? nil : programProtocols[name]
+        isHiddenTopLevelName(name) || isPrivateProtocolOfAnotherFile(name) ? nil : programProtocols[name]
     }
 
     func rejectsConformanceAcrossModules(to name: String, at: Int32) -> Bool {
+        if isPrivateProtocolOfAnotherFile(name) {
+            report(.unknownName, at: at, item: "\(name), a private protocol of another file")
+            return true
+        }
         guard hasPackageModules, let origin = topLevelOrigins[name], module(ofFile: origin.file) != currentModule else { return false }
         report(
             .unsupportedSyntax,
@@ -370,5 +374,46 @@ extension Resolver {
         guard let identity = nominalIdentity(solver.shallow(type)) else { return false }
         if name == "==" { return equatableDeclarations[identity] != nil }
         return comparableDeclarations[identity] != nil
+    }
+}
+
+extension Resolver {
+    func checkStandardWitnessAccess() {
+        for structure in allStructs where publicNominals.contains(ObjectIdentifier(structure)) {
+            checkOperatorWitnessAccess(of: .structure(structure))
+        }
+        for enumeration in allEnums where publicNominals.contains(ObjectIdentifier(enumeration)) {
+            checkOperatorWitnessAccess(of: .enumeration(enumeration))
+        }
+    }
+
+    private func checkOperatorWitnessAccess(of type: TypeRef) {
+        for (name, protocolName) in [("==", "Equatable"), ("<", "Comparable")] where isReachedThroughAConformance(name, on: type) {
+            let candidates = membersTable(of: type)?.staticMethods[name] ?? []
+            for function in candidates where !function.isPublic && function.parameters.count == 2 {
+                report(
+                    .typeMismatch,
+                    at: function.position,
+                    item: "operator function \(name) must be declared public, because it matches a requirement of Equatable or Comparable on the public type \(typeName(of: type))",
+                    alternative: "declare it public static func \(name), as \(protocolName) requires"
+                )
+            }
+        }
+    }
+
+    func collectPrivateProtocols(_ parsedFiles: [ParsedFile]) {
+        guard parsedFiles.count > 1 else { return }
+        for (index, file) in parsedFiles.enumerated() {
+            for item in file.tree.statements {
+                guard case .decl(let declaration) = item.item, let node = declaration.as(ProtocolDeclSyntax.self),
+                      hasModifier("private", node.modifiers) || hasModifier("fileprivate", node.modifiers) else { continue }
+                privateProtocolFiles[node.name.text] = index
+            }
+        }
+    }
+
+    func isPrivateProtocolOfAnotherFile(_ name: String) -> Bool {
+        guard let file = privateProtocolFiles[name] else { return false }
+        return file != currentFileIndex
     }
 }

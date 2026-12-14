@@ -286,6 +286,12 @@ struct PackageVisibilityHoleTests {
         #expect(reports(kit + [tupled], .unknownName, file: "Kit/Kit.swift", line: 2))
     }
 
+    @Test func aPackagesPrivateProtocolCannotBeNamedFromTheProgram() {
+        let kit = module("Kit", ["Kit.swift": "private protocol Named {\n    var name: String { get }\n}\n\npublic func kitValue() -> Int {\n    1\n}\n"])
+        let entry = SourceFile(name: "main.swift", content: "import Kit\nstruct Mine: Named {\n    let name = \"m\"\n}\nlet named: any Named = Mine()\nprint(named.name, kitValue())\n")
+        #expect(reports(kit + [entry], .unknownName, file: "main.swift", line: 2))
+    }
+
     @Test func aPublicGlobalCannotHaveAnInternalType() {
         let kit = module("Kit", ["Kit.swift": "struct Hidden {\n    var value = 1\n}\n\npublic let shared = Hidden()\n"])
         let entry = SourceFile(name: "main.swift", content: "import Kit\nprint(1)\n")

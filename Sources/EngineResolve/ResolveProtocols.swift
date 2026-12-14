@@ -182,7 +182,10 @@ extension Resolver {
 
     func protocolTypeReference(_ name: String, specifier: Keyword?, at: Int32) throws -> TypeRef? {
         guard let program = visibleProgramProtocol(name) else {
-            if programProtocols[name] != nil { try requireVisibleTopLevelName(name, at: at) }
+            if programProtocols[name] != nil {
+                try requireVisibleTopLevelName(name, at: at)
+                throw failure(.unknownName, at: at, item: "\(name), a private protocol of another file")
+            }
             return nil
         }
         if specifier == .some {
