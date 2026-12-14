@@ -4,10 +4,24 @@ import Foundation
 struct LibraryInputs {
     var files: [String] = []
     var modules: [String] = []
+    var packages: [String] = []
 
     var isEmpty: Bool {
-        files.isEmpty && modules.isEmpty
+        files.isEmpty && modules.isEmpty && packages.isEmpty
     }
+}
+
+func readPackages(_ paths: [String]) -> [DesignSystemPackage]? {
+    var loaded: [DesignSystemPackage] = []
+    for path in paths {
+        do {
+            loaded.append(try DesignSystemPackage(contentsOf: URL(fileURLWithPath: path, isDirectory: true)))
+        } catch {
+            printError("\(error)")
+            return nil
+        }
+    }
+    return loaded
 }
 
 func readModules(_ directories: [String]) -> [SourceFile]? {
@@ -50,4 +64,9 @@ func readModuleResources(_ directories: [String]) -> PackageResourceSet? {
         }
     }
     return PackageResourceSet(modules)
+}
+
+func readAllResources(_ inputs: LibraryInputs) -> PackageResourceSet? {
+    guard let packages = readPackages(inputs.packages), let modules = readModuleResources(inputs.modules) else { return nil }
+    return PackageResourceSet(packages.flatMap(\.resources.modules) + modules.modules)
 }

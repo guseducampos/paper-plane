@@ -47,7 +47,7 @@ public struct ParsedSource {
 private let maximumNestingLevel = 96
 private let maximumSyntaxDepth = 1024
 private let maximumSourceBytes = 1 << 20
-private let maximumSourceFiles = 64
+private let maximumSourceFiles = 512
 private let maximumSquareBracketDepth = 12
 private let squareBracketParsingBudget = 1 << 16
 

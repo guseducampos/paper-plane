@@ -86,7 +86,7 @@ flowchart TD
 | `DUIShowcase` | Example macOS and iOS app with sidebar demos of macOS host fit, capabilities, Canvas, Charts, multi-file libraries, streaming, and `Examples/` | [README](../Sources/DUIShowcase/README.md) |
 | `IOSDriver` | Finds controls through the accessibility tree and presses and types into them, inside `DUIHost` and inside `swiftc` builds of the same program, so `Scripts/test-ios.sh compare` compares the two in the simulator | [README](../Sources/IOSDriver/README.md) |
 | `TestBootstrap` | A C target linked into the test targets whose load-time constructor lifts the typed chain budget before any test draws | [README](../Tests/TestBootstrap/README.md) |
-| `dui` | Command-line tool: `run`, `check`, `bench`, `render`, `time` (with `--include` for multi-file programs and `--module` for modules a program imports) | [README](../Sources/dui/README.md) |
+| `dui` | Command-line tool: `run`, `check`, `bench`, `render`, `time` (with `--include` for multi-file programs, `--module` for modules a program imports and `--package` for design-system packages), and `add --spm`, which writes a `.duipackage` from a SwiftPM package | [README](../Sources/dui/README.md) |
 | `BindingGeneratorTests` | Generator rules, and drift from the SDK | [README](../Tests/BindingGeneratorTests/README.md) |
 | `EngineTests` | Heap, resume, limit and hostile-input tests | [README](../Tests/EngineTests/README.md) |
 | `ConformanceTests` | Differential tests against `swiftc` | [README](../Tests/ConformanceTests/README.md) |
@@ -119,6 +119,21 @@ A capability is how a program reaches something outside itself that the host own
 5. **Harness fixture.** `Conformance/capability-fixtures.json` maps a conformance program to its fixture. The harness builds the stub once into a static library, links it only into programs that import it, sets the fixture in the `swiftc` build's environment and grants the engine a `FixedLocationProvider` with the same fixture; a program not listed is denied in both. Every program a capability accepts is compared that way, and the iOS `accepted` slice passes the same fixtures to `dui run` and `DUIHost`.
 
 Before granting a program both location and network, a host must decide that the user agrees to the program's allowed hosts learning where they are, because the engine cannot stop a granted program from sending a fix to a host its network grant allows. What the engine guarantees is that no location reaches a program without a grant, that grants and limits are per session, that the timestamp is the provider's, and that a host can coarsen what the program sees in its provider, as `CoarseLocationProvider` rounds the coordinate and raises the accuracy.
+
+## Design-system packages
+
+A host's own components, colors, images and strings come as a design-system package, interpreted like the program and never compiled:
+
+```mermaid
+flowchart LR
+    spm["SwiftPM package"] --> add["dui add --spm<br/>dump-package, copy, check"]
+    add --> folder["Name.duipackage<br/>package.json, Modules/Name/Sources, Resources"]
+    folder --> load["DesignSystemPackage(contentsOf:)<br/>loadModuleResources"]
+    load --> compile["compileProgram(files:packages:)<br/>modules the program imports"]
+    compile --> session["ProgramSession, ProgramModel<br/>PackageResourceSet to the bridge"]
+```
+
+Each library target becomes a module (`SourceFile.module`): the program sees only its `public` declarations through `import`, as across Swift modules, and names stay unique across the program and its packages. `bundle: .module` in package code reaches the package's own strings, color sets and image sets, parsed when the package loads, and nothing of the host's; see `Sources/EngineResolve/README.md` (Modules, Package resources) and `Sources/Engine/README.md`.
 
 ## SwiftSyntax frameworks
 

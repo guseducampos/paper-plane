@@ -280,11 +280,11 @@ struct MultiFileTests {
         } else {
             Issue.record("expected empty file list to be rejected")
         }
-        let tooMany = (0..<65).map { SourceFile(name: "F\($0).swift", content: "let x\($0) = \($0)", isLibrary: true) }
+        let tooMany = (0..<513).map { SourceFile(name: "F\($0).swift", content: "let x\($0) = \($0)", isLibrary: true) }
         if case .rejected(let diagnostics) = compileProgram(files: tooMany) {
             #expect(diagnostics.first?.code == .unsupportedSyntax)
         } else {
-            Issue.record("expected >64 files to be rejected")
+            Issue.record("expected >512 files to be rejected")
         }
     }
 

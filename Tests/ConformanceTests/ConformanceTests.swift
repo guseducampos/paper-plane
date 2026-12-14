@@ -899,7 +899,7 @@ func renderedProgramMatchesSwiftcInTypedSlots(program: ConformanceProgram) async
 }
 
 @MainActor
-func checkRenderedProgram(_ program: ConformanceProgram, shape: BridgeShape) async throws {
+func checkRenderedProgram(_ program: ConformanceProgram, shape: BridgeShape, compiledByEngine: CompileResult? = nil) async throws {
     let source = try program.source()
     try ClockReading.refuse(source)
     let binary = try await NativeCompiler.compiledRenderer(source: source)
@@ -907,7 +907,7 @@ func checkRenderedProgram(_ program: ConformanceProgram, shape: BridgeShape) asy
     #expect(native.exit == .exited(0), "swiftc build ended with \(native.exit)")
     let nativeImage = try Data(contentsOf: native.directory.appending(path: "image.png"))
 
-    guard case .compiled(let compiled) = try PackageFixtures.compile(source: source) else {
+    guard case .compiled(let compiled) = try compiledByEngine ?? PackageFixtures.compile(source: source) else {
         Issue.record("engine rejected the program: \(try PackageFixtures.run(source: source).outcome.summary)")
         return
     }

@@ -24,7 +24,8 @@ func readSource(_ path: String) -> String? {
 }
 
 func readIncludedFiles(_ inputs: LibraryInputs) -> [SourceFile]? {
-    guard var collected = readModules(inputs.modules) else { return nil }
+    guard let packages = readPackages(inputs.packages), let modules = readModules(inputs.modules) else { return nil }
+    var collected = packages.flatMap(\.files) + modules
     let manager = FileManager.default
     for path in inputs.files {
         var isDirectory: ObjCBool = false
@@ -65,7 +66,7 @@ func compileInput(_ path: String, includes: LibraryInputs, platform: TargetPlatf
         let rawLines = file.content.split(separator: "\n", omittingEmptySubsequences: false).count
         totalLines += file.content.isEmpty ? 0 : rawLines - (file.content.hasSuffix("\n") ? 1 : 0)
     }
-    guard let resources = readModuleResources(includes.modules) else { return nil }
+    guard let resources = readAllResources(includes) else { return nil }
     let (result, timings) = compileProgramTimed(files: files, resources: resources, platform: platform)
     return (result, timings, totalLines)
 }
@@ -200,7 +201,7 @@ func benchmark(_ path: String, includes: LibraryInputs = LibraryInputs(), engine
         }
         multiFiles = included
     }
-    guard let resources = readModuleResources(includes.modules) else { return 2 }
+    guard let resources = readAllResources(includes) else { return 2 }
     var compileSamples: [Double] = []
     var compiled: CompiledProgram?
     var parseSamples: [Double] = []
@@ -405,6 +406,8 @@ func processorTime() -> Double {
 
 var allowedHosts: [String] = []
 var includedPaths = LibraryInputs()
+var swiftPackagePath: String?
+var packageOutputPath: String?
 var fixedLocation = ProcessInfo.processInfo.environment["DUI_LOCATION"].flatMap { $0.isEmpty ? nil : $0 }
 var renderSize: CGSize?
 var perfRepeats = 0
@@ -421,6 +424,24 @@ while let next = remaining.popFirst() {
             exit(2)
         }
         includedPaths.files.append(path)
+    } else if next == "--package" {
+        guard let path = remaining.popFirst() else {
+            printError("--package takes a .duipackage folder that dui add wrote")
+            exit(2)
+        }
+        includedPaths.packages.append(path)
+    } else if next == "--spm" {
+        guard let path = remaining.popFirst() else {
+            printError("--spm takes the folder of a Swift package")
+            exit(2)
+        }
+        swiftPackagePath = path
+    } else if next == "--output" {
+        guard let path = remaining.popFirst() else {
+            printError("--output takes the folder to write the .duipackage into")
+            exit(2)
+        }
+        packageOutputPath = path
     } else if next == "--module" {
         guard let path = remaining.popFirst() else {
             printError("--module takes a directory of .swift files, compiled as a module named after the directory")
@@ -474,6 +495,13 @@ if targetPlatform != .current, arguments.count < 2 || arguments[1] != "check" {
     printError("--platform works only with check, because only the platform the engine runs on can run a program")
     exit(2)
 }
+if arguments.count == 2, arguments[1] == "add" {
+    guard let swiftPackagePath else {
+        printError("usage: dui add --spm <package folder> [--output <folder>]")
+        exit(2)
+    }
+    exit(addPackage(fromSwiftPackage: swiftPackagePath, output: packageOutputPath))
+}
 if arguments.count == 5, arguments[1] == "compare-images", let rows = Int(arguments[4]) {
     exit(compareImages(arguments[2], arguments[3], ignoringTopRows: rows))
 }
@@ -496,7 +524,7 @@ if arguments.count == 4 || (arguments.count == 5 && arguments[4] == "--live"), a
     exit(MainActor.assumeIsolated { render(arguments[2], includes: includedPaths, to: arguments[3], live: arguments.count == 5, size: renderSize) })
 }
 guard arguments.count == 3 else {
-    printError("usage: dui run|check|bench <file.swift> [--include path]... [--module directory]... [--allow-host host]... [--location lat,lon], dui check <file.swift> [--include path]... --platform ios|macos, dui render <file.swift> <image.png> [--include path]... [--live] [--size 900x600], dui time <file.swift> <steps.json>, dui steps <file.swift> <steps.json> <directory>, dui perf <file.swift> <steps.json> [--repeat N], dui show <file.swift> <seconds>, dui chains <count> [length], dui footprint <list.txt>, or dui compare-images <a.png> <b.png> <ignored top rows>")
+    printError("usage: dui add --spm <package folder> [--output <folder>], dui run|check|bench <file.swift> [--include path]... [--module directory]... [--package x.duipackage]... [--allow-host host]... [--location lat,lon], dui check <file.swift> [--include path]... --platform ios|macos, dui render <file.swift> <image.png> [--include path]... [--live] [--size 900x600], dui time <file.swift> <steps.json>, dui steps <file.swift> <steps.json> <directory>, dui perf <file.swift> <steps.json> [--repeat N], dui show <file.swift> <seconds>, dui chains <count> [length], dui footprint <list.txt>, or dui compare-images <a.png> <b.png> <ignored top rows>")
     exit(2)
 }
 
