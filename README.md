@@ -72,10 +72,10 @@ Expect exit status 1 and `unsupportedSyntax: actor declaration` at line 1, colum
 
 ## Known differences and limits
 
-Every program the interpreter accepts also compiles with `swiftc`, and the interpreter rejects, with a diagnostic, what it cannot run the same way. [Rejected programs](Conformance/Rejected) shows each diagnostic. The exceptions are written down:
+Every program the interpreter accepts also compiles with `swiftc`, and the interpreter rejects, with a diagnostic, what it cannot run the same way. [Rejected programs](Conformance/Rejected) holds programs it refuses, each with the diagnostic it must report. The exceptions are written down:
 
-- [State and rendering](AGENTS.md#state-and-rendering) lists the accepted differences in state and timing, for generic views, lazy rows and chains of updates.
-- [Known divergences](Conformance/KnownDivergences) holds one program for each difference that was measured against `swiftc`.
+- [State and rendering](AGENTS.md#state-and-rendering) lists the accepted differences in state and timing, for generic views, lazy rows and chains of updates, and [Capabilities and safety](AGENTS.md#capabilities-and-safety) the accepted difference in callback order on iOS's native navigation stack.
+- [Known divergences](Conformance/KnownDivergences) holds programs for some of them. The others are pinned by the tests and comparisons those sections name.
 - [Pending](Docs/Pending.md) lists what is still open, including invalid Swift the interpreter accepts and valid Swift it refuses.
 - [Capabilities and safety](AGENTS.md#capabilities-and-safety) lists the limits on what a program can reach and how long it can run.
 
