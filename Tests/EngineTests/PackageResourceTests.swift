@@ -66,7 +66,7 @@ struct PackageResourceLoaderTests {
         let loaded = try loadModuleResources(module: "Kit", from: root)
         #expect(loaded.issues.isEmpty, "\(loaded.issues)")
         let image = try #require(loaded.resources.images["Mark"])
-        #expect(image.isTemplate)
+        #expect(image.renderingIntent == .template)
         #expect(image.variant(forDisplayScale: 1)?.scale == 1)
         #expect(image.variant(forDisplayScale: 2)?.scale == 3)
         #expect(image.variant(forDisplayScale: 4)?.scale == 3)
@@ -135,9 +135,23 @@ struct PackageResourceEdgeTests {
         #expect(try loadModuleResources(module: "Kit", from: oversized).issues.count == 1)
         let corrupt = try temporaryModule(["Assets.xcassets/Mark.imageset/Contents.json": contents, "Assets.xcassets/Mark.imageset/a.png": "not a png"])
         #expect(try loadModuleResources(module: "Kit", from: corrupt).issues.count == 1)
+        let truncated = try temporaryModule(["Assets.xcassets/Mark.imageset/Contents.json": contents])
+        try pngData(width: 64, height: 64).prefix(40).write(to: truncated.appending(path: "Assets.xcassets/Mark.imageset/a.png"))
+        #expect(try loadModuleResources(module: "Kit", from: truncated).issues.count == 1)
         let fine = try temporaryModule(["Assets.xcassets/Mark.imageset/Contents.json": contents])
         try pngData(width: 4, height: 2).write(to: fine.appending(path: "Assets.xcassets/Mark.imageset/a.png"))
         #expect(try loadModuleResources(module: "Kit", from: fine).issues.isEmpty)
+    }
+
+    @Test func anExplicitOriginalIntentIsKeptApartFromTheDefault() throws {
+        let original = "{ \"images\" : [ { \"filename\" : \"a.png\", \"idiom\" : \"universal\" } ], \"properties\" : { \"template-rendering-intent\" : \"original\" } }"
+        let plain = "{ \"images\" : [ { \"filename\" : \"a.png\", \"idiom\" : \"universal\" } ] }"
+        let root = try temporaryModule(["Assets.xcassets/Kept.imageset/Contents.json": original, "Assets.xcassets/Plain.imageset/Contents.json": plain])
+        try pngData(width: 2, height: 2).write(to: root.appending(path: "Assets.xcassets/Kept.imageset/a.png"))
+        try pngData(width: 2, height: 2).write(to: root.appending(path: "Assets.xcassets/Plain.imageset/a.png"))
+        let loaded = try loadModuleResources(module: "Kit", from: root)
+        #expect(loaded.resources.images["Kept"]?.renderingIntent == .original)
+        #expect(loaded.resources.images["Plain"]?.renderingIntent == .default)
     }
 
     @Test func aFolderWithoutAssetsHasNoResources() throws {
@@ -190,6 +204,10 @@ struct PackageResourceHostileTests {
         try FileManager.default.removeItem(at: first.appending(path: "Contents/DynamicUI-complete"))
         let second = try loadModuleResources(module: "Kit", from: root, cacheRoot: cache).resources.bundleDirectory
         #expect(Bundle(url: second)?.localizedString(forKey: "k", value: nil, table: nil) == "value")
+        #expect(second == first)
+        _ = try loadModuleResources(module: "Kit", from: root, cacheRoot: cache)
+        let leftovers = try FileManager.default.contentsOfDirectory(atPath: cache.path).filter { $0.hasPrefix(".") }
+        #expect(leftovers.isEmpty, "\(leftovers)")
     }
 
     @Test func colorEntriesWithUnknownKeysOrRepeatedAppearancesAreReported() throws {

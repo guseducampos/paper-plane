@@ -199,8 +199,8 @@ private struct ModuleResourceReader {
             issue(folder, "the image set property \(unknown), which the engine does not read")
             return
         }
-        let intent = properties["template-rendering-intent"] as? String ?? "original"
-        guard intent == "template" || intent == "original" else {
+        let intent = properties["template-rendering-intent"] as? String ?? "default"
+        guard let renderingIntent = AssetRenderingIntent(rawValue: intent) else {
             issue(folder, "the rendering intent \(intent); the engine reads template and original")
             return
         }
@@ -240,7 +240,7 @@ private struct ModuleResourceReader {
             issue(folder, variants.isEmpty ? "an image set without image files" : "an image set with two images for one scale")
             return
         }
-        images[name] = AssetImage(variants: variants, isTemplate: intent == "template")
+        images[name] = AssetImage(variants: variants, renderingIntent: renderingIntent)
     }
 
     private mutating func readStringCatalog(_ file: URL) {
@@ -312,6 +312,10 @@ private struct ModuleResourceReader {
         if let orientation = properties[kCGImagePropertyOrientation] as? Int, orientation != 1 {
             return "whose orientation the engine does not apply"
         }
+        let decoding = [kCGImageSourceShouldCacheImmediately: true] as CFDictionary
+        guard CGImageSourceCreateImageAtIndex(source, 0, decoding) != nil, CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete else {
+            return "whose image data does not decode completely"
+        }
         return nil
     }
 
@@ -360,6 +364,7 @@ private func writeStringsBundle(module: String, tables: [String: [String: [Strin
     if manager.fileExists(atPath: bundle.appending(path: completedBundleMarker).path) {
         return bundle
     }
+    moveAside(bundle, in: cacheRoot)
     let staging = cacheRoot.appending(path: ".staging-\(UUID().uuidString).bundle", directoryHint: .isDirectory)
     let resources = staging.appending(path: "Contents/Resources", directoryHint: .isDirectory)
     try manager.createDirectory(at: resources, withIntermediateDirectories: true)
@@ -395,4 +400,12 @@ private func isLocalizationIdentifier(_ name: String) -> Bool {
 private func isModuleIdentifier(_ name: String) -> Bool {
     guard let first = name.unicodeScalars.first, first.isASCII, CharacterSet.letters.contains(first) || first == "_" else { return false }
     return name.unicodeScalars.allSatisfy { ($0.isASCII && CharacterSet.alphanumerics.contains($0)) || $0 == "_" }
+}
+
+private func moveAside(_ unfinished: URL, in cacheRoot: URL) {
+    let manager = FileManager.default
+    guard manager.fileExists(atPath: unfinished.path) else { return }
+    let stale = cacheRoot.appending(path: ".stale-\(UUID().uuidString).bundle", directoryHint: .isDirectory)
+    guard (try? manager.moveItem(at: unfinished, to: stale)) != nil else { return }
+    try? manager.removeItem(at: stale)
 }

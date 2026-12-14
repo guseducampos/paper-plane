@@ -892,7 +892,7 @@ public final class ProgramModel: ObservableObject {
     }
     #endif
     lazy var presentationGate = PresentationGate { [weak self] failure in self?.stop(with: failure) }
-    public var packageResources = PackageResourceSet.none
+    public package(set) var packageResources = PackageResourceSet.none
 
     public convenience init(
         node: ViewNode?,

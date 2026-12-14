@@ -41,13 +41,23 @@ public struct AssetImageVariant: Sendable, Hashable {
     }
 }
 
+public enum AssetRenderingIntent: String, Sendable, Hashable {
+    case `default`
+    case template
+    case original
+}
+
 public struct AssetImage: Sendable, Hashable {
     public let variants: [AssetImageVariant]
-    public let isTemplate: Bool
+    public let renderingIntent: AssetRenderingIntent
 
-    public init(variants: [AssetImageVariant], isTemplate: Bool) {
+    public init(variants: [AssetImageVariant], renderingIntent: AssetRenderingIntent) {
         self.variants = variants.sorted { $0.scale < $1.scale }
-        self.isTemplate = isTemplate
+        self.renderingIntent = renderingIntent
+    }
+
+    public var isTemplate: Bool {
+        renderingIntent == .template
     }
 
     public func variant(forDisplayScale displayScale: Double) -> AssetImageVariant? {

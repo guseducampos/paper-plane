@@ -33,7 +33,11 @@ func packageImage(_ name: String, _ bundle: ViewArgument?, decorative: Bool, var
     }
     let scale = CGFloat(variant.scale)
     let image = decorative ? Image(decorative: decoded, scale: scale) : Image(decoded, scale: scale, label: Text(LocalizedStringKey(name), bundle: fallbackBundle))
-    return asset.isTemplate ? image.renderingMode(.template) : image
+    switch asset.renderingIntent {
+    case .template: return image.renderingMode(.template)
+    case .original: return image.renderingMode(.original)
+    case .default: return image
+    }
 }
 
 private func missingImage(_ name: String, bundle: Bundle, decorative: Bool, variableValue: Double?) -> Image {
@@ -77,30 +81,37 @@ private let maximumPackageImagePixels = 4096 * 4096
 private let maximumDecodedPackageImagePixels = 4 * maximumPackageImagePixels
 
 private final class DecodedPackageImages: Sendable {
-    private let decoded = Mutex<[URL: CGImage]>([:])
-    private let pixels = Mutex(0)
+    private let cache = Mutex(DecodedImageCache())
 
     func image(at file: URL) -> CGImage? {
-        if let cached = decoded.withLock({ $0[file] }) { return cached }
+        if let cached = cache.withLock({ $0.images[file] }) { return cached }
         guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int,
               width > 0, height > 0, width * height <= maximumPackageImagePixels,
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
-        decoded.withLock { images in
-            let added = width * height
-            pixels.withLock { total in
-                if total + added > maximumDecodedPackageImagePixels {
-                    images.removeAll()
-                    total = 0
-                }
-                total += added
-            }
-            images[file] = image
-        }
+        cache.withLock { $0.insert(image, at: file, pixels: width * height) }
         return image
     }
 }
 
 private let packageBundles = PackageBundles()
 private let decodedPackageImages = DecodedPackageImages()
+
+private struct DecodedImageCache {
+    var images: [URL: CGImage] = [:]
+    var order: [(file: URL, pixels: Int)] = []
+    var pixels = 0
+
+    mutating func insert(_ image: CGImage, at file: URL, pixels added: Int) {
+        guard images[file] == nil else { return }
+        while pixels + added > maximumDecodedPackageImagePixels, !order.isEmpty {
+            let oldest = order.removeFirst()
+            images[oldest.file] = nil
+            pixels -= oldest.pixels
+        }
+        images[file] = image
+        order.append((file, added))
+        pixels += added
+    }
+}
