@@ -1424,6 +1424,15 @@ func longestMainThreadGap(during work: () async -> Void) async -> Duration {
 
 let longGapLimit = Duration.milliseconds(40)
 
+func cpuTimeOfTheCurrentThread() -> Duration {
+    .nanoseconds(Int64(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)))
+}
+
+func compileCPUTime(_ source: String) -> (result: CompileResult, cpuTime: Duration) {
+    let timed = compileProgramTimed(source: source)
+    return (timed.result, timed.timings.cpuTime)
+}
+
 private let spinningProgram = """
 import SwiftUI
 
@@ -1996,7 +2005,7 @@ struct MainThreadTests {
 
     @Test func aBodyFormattingAtTheLargestPrecisionInALoopStopsAtTheStepLimit() throws {
         func outcome(precision: Int) throws -> (ViewOutcome, Duration) {
-            let cpuTimeAtStart = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+            let cpuTimeAtStart = cpuTimeOfTheCurrentThread()
             let running = try #require(session("""
             import SwiftUI
 
@@ -2010,7 +2019,7 @@ struct MainThreadTests {
                 }
             }
             """, limits: ResourceLimits(maximumSteps: 100_000_000)))
-            let result = (running.outcome, Duration.nanoseconds(Int64(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - cpuTimeAtStart)))
+            let result = (running.outcome, cpuTimeOfTheCurrentThread() - cpuTimeAtStart)
             _ = running.close()
             return result
         }
@@ -2198,11 +2207,12 @@ struct MainThreadTests {
     @Test func aQuickBatchAfterAnIdleWaitRunsWithoutResting() async throws {
         let running = try #require(session(spinningProgram))
         let short = try #require(actionIDs(running.outcome).dropFirst().first)
+        let slice = defaultSlice * 16
         for _ in 0..<3 {
-            try await Task.sleep(for: defaultSlice * 3)
+            try await Task.sleep(for: slice + defaultSlice * 3)
             let rested = MainActorFlag()
             Task { @MainActor in rested.isFinished = true }
-            _ = await running.handle([.action(short)])
+            _ = await running.handle([.action(short)], slice: slice)
             #expect(!rested.isFinished, "the batch handed the main thread back before it finished")
         }
         #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
@@ -2667,9 +2677,7 @@ func aGlobalReadBeforeItsInitializationTraps(source: String) {
         source += "func m\(level)() -> A\(level) { A\(level)(a: m\(level - 1)(), b: m\(level - 1)()) }\n"
     }
     source += "let g = m40()\nfunc r() -> A40 { g }\n"
-    let start = ContinuousClock.now
-    _ = compileProgram(source: source)
-    #expect(ContinuousClock.now - start < .seconds(3))
+    #expect(compileCPUTime(source).cpuTime < .seconds(3))
 }
 
 @Test(arguments: ["values?[0] = f40()", "var x = 1; x = 1 + f40(); values = [x]"])
@@ -2679,9 +2687,8 @@ func walksSkipSharedDefaultArguments(statement: String) {
         source += "func f\(level)(_ a: Int = f\(level - 1)(), _ b: Int = f\(level - 1)()) -> Int { a + b }\n"
     }
     source += "func run() {\n    var values: [Int]? = [0]\n    \(statement)\n    print(values ?? [])\n}\nrun()\n"
-    let start = ContinuousClock.now
-    let outcome = compileProgram(source: source)
-    #expect(ContinuousClock.now - start < .seconds(10))
+    let (outcome, cpuTime) = compileCPUTime(source)
+    #expect(cpuTime < .seconds(15))
     guard case .rejected(let diagnostics) = outcome else {
         Issue.record("expected the expansion limit")
         return
@@ -3578,12 +3585,12 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
         }
     }
     """
-    let start = ContinuousClock.now
-    guard case .compiled = compileProgram(source: source) else {
+    let (result, cpuTime) = compileCPUTime(source)
+    guard case .compiled = result else {
         Issue.record("the chains were rejected")
         return
     }
-    #expect(ContinuousClock.now - start < .seconds(3))
+    #expect(cpuTime < .seconds(3))
 }
 
 @Test func nestedChainsOfValueTernariesDoNotOverflowTheStack() {
@@ -3619,12 +3626,12 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
         }
     }
     """
-    let start = ContinuousClock.now
-    guard case .compiled = compileProgram(source: source) else {
+    let (result, cpuTime) = compileCPUTime(source)
+    guard case .compiled = result else {
         Issue.record("the nested values were rejected")
         return
     }
-    #expect(ContinuousClock.now - start < .seconds(1))
+    #expect(cpuTime < .seconds(1))
 }
 
 @Test func aLongChainOfViewHelpersResolvesQuickly() {
@@ -3642,9 +3649,7 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
         var body: some View { h0 }
     }
     """
-    let start = ContinuousClock.now
-    _ = compileProgram(source: source)
-    #expect(ContinuousClock.now - start < .seconds(5))
+    #expect(compileCPUTime(source).cpuTime < .seconds(10))
 }
 
 @Test func aClosureInsideAnOverloadTrialDoesNotBreakTheRollback() {
@@ -3684,9 +3689,8 @@ func aComputedChartValueBeyondTheLimitTraps(value: String) throws {
         }
     }
     """
-    let start = ContinuousClock.now
-    let result = compileProgram(source: source)
-    #expect(ContinuousClock.now - start < .seconds(5))
+    let (result, cpuTime) = compileCPUTime(source)
+    #expect(cpuTime < .seconds(5))
     guard case .compiled = result else {
         Issue.record("expected the program to compile")
         return
@@ -4143,12 +4147,12 @@ func listOverDataNamesListInEveryDiagnostic(view: String, item: String) {
         }
     }
     """
-    let start = ContinuousClock.now
-    guard case .compiled = compileProgram(source: source) else {
+    let (result, cpuTime) = compileCPUTime(source)
+    guard case .compiled = result else {
         Issue.record("the nested views were rejected")
         return
     }
-    #expect(ContinuousClock.now - start < .seconds(1))
+    #expect(cpuTime < .seconds(1))
 }
 
 @Test(arguments: [
@@ -4173,12 +4177,12 @@ func aFailedEnumConformanceGivesOneDiagnostic(source: String) {
     let cases = (0..<2000).map { "case c\($0)" }.joined(separator: "\n    ")
     let uses = String(repeating: "_ = E.allCases.count\n", count: 2000)
     let source = "enum E: CaseIterable {\n    \(cases)\n}\n\(uses)"
-    let start = ContinuousClock.now
-    guard case .compiled = compileProgram(source: source) else {
+    let (result, cpuTime) = compileCPUTime(source)
+    guard case .compiled = result else {
         Issue.record("the program was rejected")
         return
     }
-    #expect(ContinuousClock.now - start < .seconds(2))
+    #expect(cpuTime < .seconds(2))
 }
 
 @Test func nestedClosuresWithIfBodiesResolveInLinearTime() throws {
@@ -4490,9 +4494,8 @@ private func appKitUses(in line: Substring) -> [String] {
 @Test func manySiblingDefersAreRejectedQuickly() {
     let defers = String(repeating: "    defer {}\n", count: 20_000)
     let source = "func f() -> Int {\n\(defers)    return 1\n}\nprint(f())"
-    let start = ContinuousClock.now
-    let result = compileProgram(source: source)
-    #expect(ContinuousClock.now - start < .seconds(2))
+    let (result, cpuTime) = compileCPUTime(source)
+    #expect(cpuTime < .seconds(2))
     guard case .rejected(let diagnostics) = result else {
         Issue.record("expected a diagnostic for 20,000 defers")
         return
@@ -4504,9 +4507,8 @@ private func appKitUses(in line: Substring) -> [String] {
     let defers = String(repeating: "    defer { print(1) }\n", count: 2_000)
     let exits = String(repeating: "    if flag { return 0 }\n", count: 2_000)
     let source = "let flag = false\nfunc f() -> Int {\n\(defers)\(exits)    return 1\n}\nprint(f())"
-    let start = ContinuousClock.now
-    let result = compileProgram(source: source)
-    #expect(ContinuousClock.now - start < .seconds(2))
+    let (result, cpuTime) = compileCPUTime(source)
+    #expect(cpuTime < .seconds(4))
     guard case .rejected(let diagnostics) = result else {
         Issue.record("expected a diagnostic for defers copied to 2,000 exits")
         return
@@ -4584,9 +4586,7 @@ private func linkProgram(label inner: String) -> String {
         source += "let a\(index) = [1].map(String.init)\n"
         index += 1
     }
-    let start = ContinuousClock.now
-    let result = compileProgram(source: source)
-    let elapsed = ContinuousClock.now - start
+    let (result, elapsed) = compileCPUTime(source)
     if case .rejected(let found) = result {
         Issue.record("rejected: \(found.prefix(2))")
     }

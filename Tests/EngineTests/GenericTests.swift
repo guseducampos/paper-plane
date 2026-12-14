@@ -87,9 +87,7 @@ private func functionSpecializations(_ count: Int) -> String {
         declarations += "struct G\(level)<T> {\n    var a: G\(level - 1)<T>\n    var b: G\(level - 1)<[T]>\n}\n"
     }
     let source = "import SwiftUI\n\n\(declarations)\nprint(1)\n"
-    let start = ContinuousClock.now
-    let result = compileProgram(source: source)
-    let elapsed = ContinuousClock.now - start
+    let (result, elapsed) = compileCPUTime(source)
     #expect(elapsed < .seconds(3), "resolving took \(elapsed)")
     guard case .rejected(let diagnostics) = result else {
         Issue.record("the program compiled")

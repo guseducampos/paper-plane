@@ -242,9 +242,7 @@ private func versionsAfterTwoPresses(_ source: String) throws -> [[Int]] {
             source = capturingProgram(locals: "let value = L6()\nlet action: () -> Void = { _ = value.f0.count }", row: "", extra: levels)
                 .replacingOccurrences(of: "Text(verbatim: \"\\(number) \")", with: "ActionRow(number: number, action: action)")
         }
-        let start = ContinuousClock.now
-        let compiled = compileProgram(source: source)
-        let elapsed = ContinuousClock.now - start
+        let (compiled, elapsed) = compileCPUTime(source)
         guard case .compiled = compiled else {
             Issue.record("rejected: \(runProgram(source: source).outcome)")
             return
@@ -279,9 +277,9 @@ private func versionsAfterTwoPresses(_ source: String) throws -> [[Int]] {
         let tags = Set((0..<64).map { base + String(counter % 2 == 0 ? $0 : 63 - $0) })
         """
         let source = capturingProgram(locals: locals, row: "\\(tags.count)")
-        let start = ContinuousClock.now
+        let cpuTimeAtStart = cpuTimeOfTheCurrentThread()
         let versions = try versionsAfterTwoPresses(source)
-        let elapsed = ContinuousClock.now - start
+        let elapsed = cpuTimeOfTheCurrentThread() - cpuTimeAtStart
         print("two presses over a captured set of 64 strings of 1.5 MB in \(elapsed)")
         #expect(versions == [[0], [0], [0]])
         #expect(elapsed < .seconds(1))

@@ -98,6 +98,7 @@ public struct CompileTimings: Sendable {
     public let parse: Duration
     public let resolve: Duration
     public let emit: Duration
+    public let cpuTime: Duration
 }
 
 private enum CompilationInput: Sendable {
@@ -150,7 +151,7 @@ private final class CompilationPool: @unchecked Sendable {
             spawnWorker()
         }
         job.finished.wait()
-        return job.result ?? (.rejected([]), CompileTimings(parse: .zero, resolve: .zero, emit: .zero))
+        return job.result ?? (.rejected([]), CompileTimings(parse: .zero, resolve: .zero, emit: .zero, cpuTime: .zero))
     }
 
     private func spawnWorker() {
@@ -207,8 +208,16 @@ private func targetVersion(_ requested: SystemVersion?, platform: TargetPlatform
     return min(requested ?? .current, .current)
 }
 
+private func cpuTimeOfTheCurrentThread() -> Duration {
+    .nanoseconds(Int64(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)))
+}
+
 private func compileOnCurrentThread(input: CompilationInput, system: SystemVersion, platform: TargetPlatform) -> (CompileResult, CompileTimings) {
     let start = ContinuousClock.now
+    let cpuTimeAtStart = cpuTimeOfTheCurrentThread()
+    func timings(parse: Duration, resolve: Duration, emit: Duration) -> CompileTimings {
+        CompileTimings(parse: parse, resolve: resolve, emit: emit, cpuTime: cpuTimeOfTheCurrentThread() - cpuTimeAtStart)
+    }
     let parsed: ParsedSource
     switch input {
     case .single(let source):
@@ -218,17 +227,17 @@ private func compileOnCurrentThread(input: CompilationInput, system: SystemVersi
     }
     let parsedAt = ContinuousClock.now
     guard parsed.diagnostics.isEmpty else {
-        return (.rejected(parsed.diagnostics), CompileTimings(parse: parsedAt - start, resolve: .zero, emit: .zero))
+        return (.rejected(parsed.diagnostics), timings(parse: parsedAt - start, resolve: .zero, emit: .zero))
     }
     let resolution = resolve(parsed, system: system, platform: platform)
     let resolvedAt = ContinuousClock.now
     guard let resolved = resolution.program else {
-        return (.rejected(resolution.diagnostics), CompileTimings(parse: parsedAt - start, resolve: resolvedAt - parsedAt, emit: .zero))
+        return (.rejected(resolution.diagnostics), timings(parse: parsedAt - start, resolve: resolvedAt - parsedAt, emit: .zero))
     }
     let compilation = compile(resolved, map: parsed.map)
-    let timings = CompileTimings(parse: parsedAt - start, resolve: resolvedAt - parsedAt, emit: ContinuousClock.now - resolvedAt)
-    guard let program = compilation.program else { return (.rejected(compilation.diagnostics), timings) }
-    return (.compiled(CompiledProgram(program: program, map: parsed.map, literalURLs: resolution.literalURLs)), timings)
+    let measured = timings(parse: parsedAt - start, resolve: resolvedAt - parsedAt, emit: ContinuousClock.now - resolvedAt)
+    guard let program = compilation.program else { return (.rejected(compilation.diagnostics), measured) }
+    return (.compiled(CompiledProgram(program: program, map: parsed.map, literalURLs: resolution.literalURLs)), measured)
 }
 
 public func runProgram(

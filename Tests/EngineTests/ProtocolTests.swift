@@ -87,13 +87,12 @@ private func requirements(_ count: Int, defaults: Bool) -> String {
     return "protocol P {\n\(lines)\n}\n\(defaultLines)"
 }
 
-private let longestCompileSeconds = 20.0
+private let longestCompileSeconds = 12.0
 
 private func compileTime(_ source: String) -> (outcome: CompileResult, seconds: Double) {
-    let start = ContinuousClock.now
-    let outcome = compileProgram(source: source)
-    let elapsed = ContinuousClock.now - start
-    return (outcome, Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18)
+    let timed = compileProgramTimed(source: source)
+    let cpuTime = timed.timings.cpuTime
+    return (timed.result, Double(cpuTime.components.seconds) + Double(cpuTime.components.attoseconds) / 1e18)
 }
 
 @Test func twentyThousandRequirementsAndFifteenThousandGenericFunctionsStopWithADiagnostic() {
