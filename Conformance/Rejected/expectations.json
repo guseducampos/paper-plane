@@ -11182,5 +11182,35 @@
     "code": "unsupportedSyntax",
     "line": 3,
     "swiftcAccepts": true
+  },
+  {
+    "file": "state-reached-through-a-method-in-an-initializer.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "state-captured-by-a-closure-in-an-initializer.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "package-internal-generic-method.swift",
+    "code": "unsupportedMember",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "package-internal-overload.swift",
+    "code": "typeMismatch",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "package-type-named-like-a-swiftui-type.swift",
+    "code": "ambiguous",
+    "line": 2,
+    "swiftcAccepts": true
   }
 ]

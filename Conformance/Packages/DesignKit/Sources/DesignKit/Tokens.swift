@@ -76,3 +76,25 @@ public struct DKTheme: DKThemed {
 public func dkDescribe(_ themed: DKTheme) -> String {
     "theme \(themed.themeName)"
 }
+
+extension DKPrice {
+    func tagged<Value: Equatable>(_ value: Value) -> String {
+        "\(value) \(cents)"
+    }
+}
+
+public func dkLabel(_ value: Int) -> String {
+    "int \(value)"
+}
+
+func dkLabel(_ value: String) -> String {
+    "string \(value)"
+}
+
+func dkCaption(_ value: Int) -> String {
+    "internal \(value)"
+}
+
+public func dkCaption(_ value: String) -> String {
+    "public \(value)"
+}

@@ -59,10 +59,16 @@ enum PackageFixtures {
 }
 
 actor PackageFixtureBuilder {
-    private var built: [String: URL] = [:]
+    private var builds: [String: Task<URL, any Error>] = [:]
 
     func products(of fixture: PackageFixture) async throws -> URL {
-        if let products = built[fixture.name] { return products }
+        if let build = builds[fixture.name] { return try await build.value }
+        let build = Task { try await Self.build(fixture) }
+        builds[fixture.name] = build
+        return try await build.value
+    }
+
+    private static func build(_ fixture: PackageFixture) async throws -> URL {
         let scratch = NativeCompiler.cacheRoot.appending(path: "package-\(fixture.name)-\(fixture.digest.prefix(16))")
         let products = scratch.appending(path: "out/Products/Debug")
         if !FileManager.default.fileExists(atPath: products.appending(path: "lib\(fixture.name).a").path) {
@@ -75,7 +81,6 @@ actor PackageFixtureBuilder {
                 throw NativeCompilationFailure(diagnostics: "swift build of the \(fixture.name) fixture failed:\n\(output.stderrText)\(String(decoding: output.stdout, as: UTF8.self))")
             }
         }
-        built[fixture.name] = products
         return products
     }
 }

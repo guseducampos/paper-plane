@@ -33,7 +33,7 @@ extension Resolver {
     func isVisibleAcrossModules(declaredIn file: Int?, isPublic: Bool) -> Bool {
         guard hasPackageModules, let file else { return true }
         let owner = module(ofFile: file)
-        if owner == currentModule { return true }
+        if owner == currentModule { return isPublic || !isResolvingPublicDefault }
         guard isPublic, let owner else { return false }
         return fileImports[currentFileIndex].contains(owner)
     }
@@ -52,6 +52,9 @@ extension Resolver {
         let owner = module(ofFile: file)
         guard let owner else {
             throw failure(.unknownName, at: at, item: "\(name), declared in the program, which a package cannot see", alternative: "pass the value to a public function of the package")
+        }
+        if owner == currentModule {
+            throw failure(.unsupportedMember, at: at, item: "\(name), which is internal, in the default value of a public function", alternative: "use a public declaration or a literal in the default value")
         }
         if !fileImports[currentFileIndex].contains(owner) {
             throw failure(.unknownName, at: at, item: "\(name), declared in module \(owner), which this file does not import", alternative: "add import \(owner)")
@@ -74,16 +77,42 @@ extension Resolver {
                 for declaration in topLevelDeclarations(of: parsedFiles[index]) {
                     recordTopLevelOrigins(of: declaration, file: index)
                 }
+                for (name, at) in topLevelGuardBindings(of: parsedFiles[index]) {
+                    record(name, origin: TopLevelOrigin(file: index, isPublic: false, position: at), in: &topLevelOrigins, describing: name)
+                }
             }
         }
         var extensionMembers: [String: TopLevelOrigin] = [:]
         for index in order {
             withFileContext(index) {
+                let privateTypes = privateTypeNames(of: parsedFiles[index])
                 for declaration in topLevelDeclarations(of: parsedFiles[index]) {
-                    recordExtensionMemberOrigins(of: declaration, file: index, into: &extensionMembers)
+                    recordExtensionMemberOrigins(of: declaration, file: index, privateTypes: privateTypes, into: &extensionMembers)
                 }
             }
         }
+        rejectReservedModuleNames(parsedFiles)
+        rejectImportsOfTypesNamedLikeLibraryTypes(parsedFiles)
+        rejectImportCycles(parsedFiles)
+    }
+
+    private func topLevelGuardBindings(of file: ParsedFile) -> [(String, Int32)] {
+        file.tree.statements.flatMap { item -> [(String, Int32)] in
+            guard case .stmt(let statement) = item.item, let guardStatement = statement.as(GuardStmtSyntax.self) else { return [] }
+            return guardStatement.conditions.compactMap { condition in
+                guard case .optionalBinding(let binding) = condition.condition,
+                      let identifier = binding.pattern.as(IdentifierPatternSyntax.self) else { return nil }
+                return (identifier.identifier.text, position(of: identifier))
+            }
+        }
+    }
+
+    private func privateTypeNames(of file: ParsedFile) -> Set<String> {
+        Set(topLevelDeclarations(of: file).compactMap { declaration -> String? in
+            guard let modifiers = declaration.asProtocol(WithModifiersSyntax.self)?.modifiers,
+                  hasModifier("private", modifiers) || hasModifier("fileprivate", modifiers) else { return nil }
+            return nominalName(of: declaration) ?? declaration.as(ProtocolDeclSyntax.self)?.name.text
+        })
     }
 
     private func topLevelDeclarations(of file: ParsedFile) -> [DeclSyntax] {
@@ -117,9 +146,10 @@ extension Resolver {
         return []
     }
 
-    private func recordExtensionMemberOrigins(of declaration: DeclSyntax, file: Int, into origins: inout [String: TopLevelOrigin]) {
+    private func recordExtensionMemberOrigins(of declaration: DeclSyntax, file: Int, privateTypes: Set<String>, into origins: inout [String: TopLevelOrigin]) {
         guard let node = declaration.as(ExtensionDeclSyntax.self), let extended = node.extendedType.as(IdentifierTypeSyntax.self) else { return }
         let owner = extended.name.text
+        guard !privateTypes.contains(owner) else { return }
         if let origin = topLevelOrigins[owner], module(ofFile: origin.file) != module(ofFile: file) {
             report(
                 .unsupportedSyntax,
@@ -200,5 +230,126 @@ extension Resolver {
     func requireVisibleTopLevelName(_ name: String, at: Int32) throws {
         guard let origin = topLevelOrigins[name], isHiddenTopLevelName(name) else { return }
         try requireModuleAccess(declaredIn: origin.file, isPublic: origin.isPublic, name, at: at)
+    }
+}
+
+extension Resolver {
+    func visibleSharedGlobalFunctions(_ name: String) -> [FunctionDecl]? {
+        guard let declared = globalFunctions[name] else { return nil }
+        guard hasPackageModules else { return declared }
+        let visible = declared.filter(isVisibleMember)
+        return visible.isEmpty ? nil : visible
+    }
+}
+
+private let reservedModuleNames: Set<String> = ["Swift", "SwiftUI", "SwiftUICore", "Foundation", "Charts", "Observation", "Combine", "CoreGraphics", "CoreLocation", "MapKit", capabilityModuleName]
+
+extension Resolver {
+    private func rejectReservedModuleNames(_ parsedFiles: [ParsedFile]) {
+        for module in packageModuleNames.sorted() where reservedModuleNames.contains(module) {
+            guard let index = parsedFiles.firstIndex(where: { $0.module == module }) else { continue }
+            report(.unsupportedSyntax, at: parsedFiles[index].baseOffset, item: "module named \(module), the name of a library module", alternative: "give the package module another name")
+        }
+    }
+
+    private func rejectImportCycles(_ parsedFiles: [ParsedFile]) {
+        var imports: [String: [(module: String, position: Int32)]] = [:]
+        for (index, file) in parsedFiles.enumerated() {
+            guard let module = file.module else { continue }
+            withFileContext(index) {
+                for item in file.tree.statements {
+                    guard case .decl(let declaration) = item.item, let node = declaration.as(ImportDeclSyntax.self) else { continue }
+                    let imported = text(of: node.path)
+                    if packageModuleNames.contains(imported), imported != module {
+                        imports[module, default: []].append((imported, position(of: node)))
+                    }
+                }
+            }
+        }
+        for (module, edges) in imports.sorted(by: { $0.key < $1.key }) {
+            for edge in edges where reaches(edge.module, module, through: imports) {
+                report(.unsupportedSyntax, at: edge.position, item: "import \(edge.module), which imports \(module) back", alternative: "move what both modules need into one of them")
+            }
+        }
+    }
+
+    private func reaches(_ start: String, _ target: String, through imports: [String: [(module: String, position: Int32)]]) -> Bool {
+        var seen: Set<String> = []
+        var pending = [start]
+        while let next = pending.popLast() {
+            if next == target { return true }
+            guard seen.insert(next).inserted else { continue }
+            pending += (imports[next] ?? []).map(\.module)
+        }
+        return false
+    }
+
+    func checkPublicSignatures() {
+        guard hasPackageModules else { return }
+        for function in allFunctions where function.isPublic && functionSpecializationKeys[ObjectIdentifier(function)] == nil {
+            guard let file = functionFile[ObjectIdentifier(function)], let module = module(ofFile: file), isPublicOwner(of: function) else { continue }
+            let types = function.parameters.map(\.variable.type) + [function.result]
+            if let hidden = types.lazy.compactMap({ self.nonPublicType(in: $0) }).first {
+                report(.typeMismatch, at: function.position, item: "\(function.name) cannot be public, because its signature uses \(hidden), which is internal to module \(module)", alternative: "make \(hidden) public, or \(function.name) internal")
+            }
+        }
+        for structure in allStructs where publicNominals.contains(ObjectIdentifier(structure)) {
+            guard let file = typeFile[ObjectIdentifier(structure)], let module = module(ofFile: file) else { continue }
+            for field in structure.fields where field.accessRank == .public {
+                guard let hidden = nonPublicType(in: field.type) else { continue }
+                report(.typeMismatch, at: fieldPositions[ObjectIdentifier(field)] ?? 0, item: "\(field.name) cannot be public, because its type uses \(hidden), which is internal to module \(module)", alternative: "make \(hidden) public, or \(field.name) internal")
+            }
+        }
+    }
+
+    private func isPublicOwner(of function: FunctionDecl) -> Bool {
+        let owner = staticFunctionOwners[ObjectIdentifier(function)] ?? function.selfVariable?.type
+        guard let owner, let identity = nominalIdentity(solver.shallow(owner)) else { return true }
+        return publicNominals.contains(identity)
+    }
+
+    private func nonPublicType(in type: TypeRef, depth: Int = 0) -> String? {
+        guard depth < maximumNestingOfTypes else { return nil }
+        switch solver.shallow(type) {
+        case .array(let element), .optional(let element), .stateBox(let element), .sequence(_, let element):
+            return nonPublicType(in: element, depth: depth + 1)
+        case .function(let parameters, let result):
+            return (parameters + [result]).lazy.compactMap { self.nonPublicType(in: $0, depth: depth + 1) }.first
+        case .structure(let structure):
+            return nonPublicNominal(ObjectIdentifier(structure), name: structure.name)
+        case .enumeration(let enumeration):
+            return nonPublicNominal(ObjectIdentifier(enumeration), name: enumeration.name)
+        default:
+            return nil
+        }
+    }
+
+    private func nonPublicNominal(_ identity: ObjectIdentifier, name: String) -> String? {
+        guard let file = typeFile[identity], module(ofFile: file) != nil, !publicNominals.contains(identity),
+              specializationKeys[identity] == nil, !archetypes.contains(identity) else { return nil }
+        return name
+    }
+}
+
+extension Resolver {
+    private func rejectImportsOfTypesNamedLikeLibraryTypes(_ parsedFiles: [ParsedFile]) {
+        let publicOrigins = topLevelOrigins.filter { $0.value.isPublic && module(ofFile: $0.value.file) != nil }
+        for (index, file) in parsedFiles.enumerated() {
+            withFileContext(index) {
+                for item in file.tree.statements {
+                    guard case .decl(let declaration) = item.item, let node = declaration.as(ImportDeclSyntax.self) else { continue }
+                    let imported = text(of: node.path)
+                    guard isPackageModuleImport(imported) else { continue }
+                    let clashing = publicOrigins.filter { module(ofFile: $0.value.file) == imported && isKnownLibraryTypeName($0.key) }.keys.sorted()
+                    guard let name = clashing.first else { continue }
+                    report(
+                        .ambiguous,
+                        at: position(of: node),
+                        item: "import \(imported), whose public \(name) is named like a library type this file imports, where Swift picks between the two by overload and the engine cannot",
+                        alternative: "give the package's \(name) a name of its own, such as DS\(name)"
+                    )
+                }
+            }
+        }
     }
 }

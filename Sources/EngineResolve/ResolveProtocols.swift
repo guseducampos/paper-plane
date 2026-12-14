@@ -690,6 +690,7 @@ extension Resolver {
 
     private func functionAccessRank(_ function: FunctionDecl) -> AccessRank {
         if function.isPrivate { return .private }
+        if function.isPublic { return .public }
         return function.isBelowInternalAccess ? .fileprivate : .internal
     }
 

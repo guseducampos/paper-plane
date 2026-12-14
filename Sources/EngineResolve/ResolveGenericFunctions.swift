@@ -179,7 +179,14 @@ extension Resolver {
 
     func genericMethodCall(_ template: GenericFunctionTemplate, base: Expr, _ callArguments: CallArguments, expected: TypeRef?, at: Int32) throws -> Expr {
         let (function, values) = try specializedCall(template, callArguments, expected: expected, at: at)
-        try requireAccess(isPrivate: function.isPrivate, in: base.type, template.name, at: at)
+        try requireAccess(
+            isPrivate: function.isPrivate,
+            isPublic: function.isPublic,
+            declaredIn: hasPackageModules ? functionFile[ObjectIdentifier(function)] : nil,
+            in: base.type,
+            template.name,
+            at: at
+        )
         if function.isMutating {
             try requireMutable(base, at: at, item: "\(template.name) on an immutable value")
             return Expr(.mutatingCall(function, target: base, values), type: function.result, position: at)

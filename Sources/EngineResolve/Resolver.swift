@@ -136,6 +136,7 @@ final class Resolver {
     let packageModuleNames: Set<String>
     var topLevelOrigins: [String: TopLevelOrigin] = [:]
     var publicNominals: Set<ObjectIdentifier> = []
+    var isResolvingPublicDefault = false
     var currentFileIndex = 0
     var anyFileImportsSwiftUI = false
     var anyFileImportsCharts = false
@@ -485,7 +486,7 @@ final class Resolver {
             return globalFunctions[name]
         }
         let local = privateTopLevelFunctionsByFile[currentFileIndex]?[name]
-        let shared = isHiddenTopLevelName(name) ? nil : globalFunctions[name]
+        let shared = visibleSharedGlobalFunctions(name)
         if let local, let shared { return local + shared }
         return local ?? shared
     }
@@ -526,6 +527,7 @@ final class Resolver {
             }
         }
         checkGenericSendableArguments()
+        checkPublicSignatures()
         reportSilentAborts()
         rejectRecursiveViewHelpers()
         rejectStatefulViewsInButtonStyles()

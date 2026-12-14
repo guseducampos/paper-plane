@@ -1121,6 +1121,8 @@ extension Resolver {
             fieldDefaultOwner = pending.fieldOwner
             defaultValuePosition = position(of: pending.value)
             defaultValueFunction = pending.function
+            isResolvingPublicDefault = hasPackageModules && pending.function.isPublic && currentModule != nil
+            defer { isResolvingPublicDefault = false }
             let reportedBefore = diagnostics.count
             guard let resolved = try? parameterDefault(pending.value, type: pending.type, owner: pending.owner, isLocalFunction: false, function: pending.function, isViewBuilder: pending.isViewBuilder) else {
                 if diagnostics.count == reportedBefore {
@@ -1247,6 +1249,7 @@ extension Resolver {
             resolveBody(of: function, statementsOf: body.statements, scope: functionScope)
             if let selfVariable = initializerSelf {
                 InitializationFlow(resolver: self, function: function, structure: structure, selfVariable: selfVariable).run()
+                rejectSelfUsesInStateViewInitializer(function, structure: structure, selfVariable: selfVariable)
             }
             initializerSelf = nil
         }

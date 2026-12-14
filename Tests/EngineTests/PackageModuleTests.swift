@@ -186,3 +186,80 @@ struct PackageModuleTests {
         #expect(reports(kit + [creating], .unsupportedMember, file: "main.swift", line: 2))
     }
 }
+
+@Suite
+struct PackageSurfaceTests {
+    @Test func aPublicSignatureCannotUseAnInternalType() {
+        let kit = module("Kit", ["Kit.swift": "struct Hidden {\n    var value = 1\n}\n\npublic func makeHidden() -> Hidden {\n    Hidden()\n}\n"])
+        let entry = SourceFile(name: "main.swift", content: "import Kit\nprint(1)\n")
+        #expect(reports(kit + [entry], .typeMismatch, file: "Kit/Kit.swift", line: 5))
+    }
+
+    @Test func aPublicFieldCannotHaveAnInternalType() {
+        let kit = module("Kit", ["Kit.swift": "struct Hidden {\n    var value = 1\n}\n\npublic struct Shown {\n    public var hidden: Hidden\n}\n"])
+        let entry = SourceFile(name: "main.swift", content: "import Kit\nprint(1)\n")
+        #expect(reports(kit + [entry], .typeMismatch, file: "Kit/Kit.swift", line: 6))
+    }
+
+    @Test func aPublicDefaultValueCannotReadAnInternalName() {
+        let kit = module("Kit", ["Kit.swift": "enum Base {\n    static let value = 2\n}\n\npublic func scaled(_ value: Int = Base.value) -> Int {\n    value\n}\n"])
+        let entry = SourceFile(name: "main.swift", content: "import Kit\nprint(scaled())\n")
+        #expect(reports(kit + [entry], .unsupportedMember, file: "Kit/Kit.swift", line: 5))
+        let publicBase = module("Kit", ["Kit.swift": "public enum Base {\n    public static let value = 2\n    static let hidden = 3\n}\n\npublic func scaled(_ value: Int = Base.value) -> Int {\n    value\n}\n\nfunc tripled(_ value: Int = Base.hidden) -> Int {\n    value\n}\n"])
+        #expect(runProgram(files: publicBase + [entry]).output == "2\n")
+    }
+
+    @Test func aPackagesPrivateTypeMayShareAProgramTypesName() {
+        let kit = module("Kit", ["Kit.swift": "private struct Row {}\n\nextension Row {\n    func label() -> String { \"row\" }\n}\n\npublic func kitLabel() -> String {\n    Row().label()\n}\n"])
+        let entry = SourceFile(name: "main.swift", content: "import Kit\nstruct Row {\n    let name = \"mine\"\n}\nprint(kitLabel(), Row().name)\n")
+        let result = runProgram(files: kit + [entry])
+        #expect(result.output == "row mine\n", "\(result.outcome)")
+    }
+
+    @Test func aTopLevelGuardBindingCollidesWithAPackageName() {
+        let kit = module("Kit", ["Kit.swift": "let prefix = \"kit\"\n\npublic func kitPrefix() -> String {\n    prefix\n}\n"])
+        let entry = SourceFile(name: "main.swift", content: "import Kit\nguard let prefix = Optional(\"mine\") else { fatalError() }\nprint(prefix, kitPrefix())\n")
+        #expect(reports(kit + [entry], .ambiguous, file: "main.swift", line: 2))
+    }
+
+    @Test func aModuleCannotTakeALibraryModulesName() {
+        let named = module("SwiftUI", ["Kit.swift": "public let value = 1\n"])
+        let entry = SourceFile(name: "main.swift", content: "print(1)\n")
+        #expect(reports(named + [entry], .unsupportedSyntax, file: "SwiftUI/Kit.swift", line: 1))
+    }
+
+    @Test func twoModulesCannotImportEachOther() {
+        let first = module("First", ["First.swift": "import Second\n\npublic let one = 1\n"])
+        let second = module("Second", ["Second.swift": "import First\n\npublic let two = 2\n"])
+        let entry = SourceFile(name: "main.swift", content: "import First\nprint(one)\n")
+        #expect(reports(first + second + [entry], .unsupportedSyntax, file: "First/First.swift", line: 1))
+    }
+
+    @Test func aStateViewInitializerCannotUseSelfBeyondItsStoredProperties() {
+        let entry = SourceFile(name: "main.swift", content: """
+        import SwiftUI
+
+        struct Counter: View {
+            @State private var count = 0
+            let label: String
+
+            init() {
+                label = "count"
+                let copy = self
+                print(copy.label)
+            }
+
+            var body: some View {
+                Text(label)
+            }
+        }
+
+        struct ContentView: View {
+            var body: some View {
+                Counter()
+            }
+        }
+        """)
+        #expect(reports([entry], .unsupportedSyntax, file: "main.swift", line: 9))
+    }
+}

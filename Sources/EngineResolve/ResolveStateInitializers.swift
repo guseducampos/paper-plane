@@ -55,3 +55,34 @@ extension Resolver {
         return "@State"
     }
 }
+
+extension Resolver {
+    func rejectSelfUsesInStateViewInitializer(_ function: FunctionDecl, structure: StructDecl, selfVariable: Variable) {
+        guard structure.fields.contains(where: \.isStateBox) else { return }
+        for statement in function.body {
+            for expression in statement.expressions {
+                rejectSelfUses(in: expression, selfVariable: selfVariable)
+            }
+        }
+        for nested in allFunctions where nested !== function && nested.captures.contains(where: { $0 === selfVariable }) {
+            report(.unsupportedSyntax, at: nested.position, item: "closure capturing self in an initializer of a view with state", alternative: selfUseAlternative)
+        }
+    }
+
+    private func rejectSelfUses(in expression: Expr, selfVariable: Variable) {
+        if case .field(let base, _) = expression.kind, case .variable(let variable) = base.kind, variable === selfVariable {
+            return
+        }
+        if case .variable(let variable) = expression.kind, variable === selfVariable {
+            report(.unsupportedSyntax, at: expression.position, item: "self used in an initializer of a view with state, other than to assign its stored properties", alternative: selfUseAlternative)
+            return
+        }
+        for child in expression.children {
+            rejectSelfUses(in: child, selfVariable: selfVariable)
+        }
+    }
+
+    private var selfUseAlternative: String {
+        "compute values from the initializer's parameters before assigning them; SwiftUI installs the view's state only after the initializer returns"
+    }
+}
