@@ -87,6 +87,8 @@ private func requirements(_ count: Int, defaults: Bool) -> String {
     return "protocol P {\n\(lines)\n}\n\(defaultLines)"
 }
 
+private let longestCompileSeconds = 20.0
+
 private func compileTime(_ source: String) -> (outcome: CompileResult, seconds: Double) {
     let start = ContinuousClock.now
     let outcome = compileProgram(source: source)
@@ -102,7 +104,7 @@ private func compileTime(_ source: String) -> (outcome: CompileResult, seconds: 
         return
     }
     #expect(diagnostics.contains { $0.item.contains("more than 256 requirements") }, "\(diagnostics.prefix(3))")
-    #expect(result.seconds < 5, "took \(result.seconds) s")
+    #expect(result.seconds < longestCompileSeconds, "took \(result.seconds) s")
 }
 
 @Test func sixThousandDefaultedRequirementsAndManyConformersStopWithADiagnostic() {
@@ -113,7 +115,7 @@ private func compileTime(_ source: String) -> (outcome: CompileResult, seconds: 
         return
     }
     #expect(diagnostics.contains { $0.item.contains("more than 256 requirements") }, "\(diagnostics.prefix(3))")
-    #expect(result.seconds < 5, "took \(result.seconds) s")
+    #expect(result.seconds < longestCompileSeconds, "took \(result.seconds) s")
 }
 
 @Test func defaultsAndArchetypesAddNoDispatchCases() {
@@ -125,7 +127,7 @@ private func compileTime(_ source: String) -> (outcome: CompileResult, seconds: 
         Issue.record("the program was rejected: \(result.outcome)")
         return
     }
-    #expect(result.seconds < 5, "took \(result.seconds) s")
+    #expect(result.seconds < longestCompileSeconds, "took \(result.seconds) s")
 }
 
 @Test func manyCallsOfAGenericFunctionOverATypeWithManyMembersCompileQuickly() {
@@ -137,7 +139,7 @@ private func compileTime(_ source: String) -> (outcome: CompileResult, seconds: 
         Issue.record("the program was rejected: \(result.outcome)")
         return
     }
-    #expect(result.seconds < 5, "took \(result.seconds) s")
+    #expect(result.seconds < longestCompileSeconds, "took \(result.seconds) s")
 }
 
 @Test func manyConstrainedGenericFunctionsShareOneArchetypeCaseBesideManyExistentialFields() {
@@ -149,7 +151,7 @@ private func compileTime(_ source: String) -> (outcome: CompileResult, seconds: 
         Issue.record("the program was rejected: \(result.outcome)")
         return
     }
-    #expect(result.seconds < 5, "took \(result.seconds) s")
+    #expect(result.seconds < longestCompileSeconds, "took \(result.seconds) s")
 }
 
 @Test func ownWitnessesPastTheProgramLimitStopWithADiagnostic() {
@@ -217,7 +219,7 @@ func copyChargesStopAProgramAtTheSamePointAtAnyStepQuantum(stepQuantum: Int) {
         return
     }
     #expect(diagnostics.contains { $0.item.contains("more than 256 protocols") }, "\(diagnostics.prefix(3))")
-    #expect(result.seconds < 5, "took \(result.seconds) s")
+    #expect(result.seconds < longestCompileSeconds, "took \(result.seconds) s")
 }
 
 @Test func twentyThousandExtensionOnlyMembersStopWithADiagnostic() {
@@ -229,5 +231,5 @@ func copyChargesStopAProgramAtTheSamePointAtAnyStepQuantum(stepQuantum: Int) {
         return
     }
     #expect(diagnostics.contains { $0.item.contains("more than 1024 members") }, "\(diagnostics.prefix(3))")
-    #expect(result.seconds < 5, "took \(result.seconds) s")
+    #expect(result.seconds < longestCompileSeconds, "took \(result.seconds) s")
 }

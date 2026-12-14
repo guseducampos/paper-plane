@@ -1292,9 +1292,7 @@ private func actionIDs(_ outcome: ViewOutcome) -> [Int] {
 }
 
 @MainActor
-final class MainThreadGaps {
-    var longest = Duration.zero
-    var ticks = 0
+final class MainActorFlag {
     var isFinished = false
 }
 
@@ -1319,6 +1317,7 @@ struct MainThreadSample {
 
 struct MainThreadHold {
     var isWatching = true
+    var couldNotSample = false
     var isWaitingForAnAnswer = false
     var answers = 0
     var cpuTimeWhenAsked = Duration.zero
@@ -1327,6 +1326,8 @@ struct MainThreadHold {
     var lastSample = ContinuousClock.now
     var longest = Duration.zero
 }
+
+let mainThreadSamplePeriodMicroseconds: UInt32 = 2_000
 
 final class MainThreadWatch: Sendable {
     private let hold = Mutex(MainThreadHold())
@@ -1337,7 +1338,7 @@ final class MainThreadWatch: Sendable {
         mainThread = pthread_mach_thread_np(pthread_self())
         let sampler = Thread { [self] in
             while sampleAndAsk() {
-                usleep(1_000)
+                usleep(mainThreadSamplePeriodMicroseconds)
             }
         }
         sampler.qualityOfService = .userInteractive
@@ -1346,6 +1347,10 @@ final class MainThreadWatch: Sendable {
 
     var answers: Int {
         hold.withLock { $0.answers }
+    }
+
+    var couldNotSample: Bool {
+        hold.withLock { $0.couldNotSample }
     }
 
     func forgetWhatWasMeasured() {
@@ -1360,7 +1365,13 @@ final class MainThreadWatch: Sendable {
     }
 
     private func sampleAndAsk() -> Bool {
-        guard let sample = MainThreadSample(of: mainThread) else { return false }
+        guard let sample = MainThreadSample(of: mainThread) else {
+            hold.withLock {
+                $0.couldNotSample = true
+                $0.isWatching = false
+            }
+            return false
+        }
         let now = ContinuousClock.now
         let next = hold.withLock { hold -> (keepsWatching: Bool, asks: Bool) in
             guard hold.isWatching else { return (false, false) }
@@ -1372,7 +1383,6 @@ final class MainThreadWatch: Sendable {
                 hold.isWaitingForAnAnswer = true
                 hold.cpuTimeWhenAsked = sample.cpuTime
                 hold.blockedSinceAsked = .zero
-                hold.wasBlockedAtTheLastSample = false
                 return (true, true)
             }
             if sample.isBlocked, hold.wasBlockedAtTheLastSample {
@@ -1400,12 +1410,16 @@ func blockTheCallingThread(for seconds: TimeInterval) {
 @MainActor
 func longestMainThreadGap(during work: () async -> Void) async -> Duration {
     let watch = MainThreadWatch()
-    while watch.answers < 2 {
+    while watch.answers < 2, !watch.couldNotSample {
         try? await Task.sleep(for: .milliseconds(1))
     }
     watch.forgetWhatWasMeasured()
     await work()
-    return watch.stop()
+    let longest = watch.stop()
+    if watch.couldNotSample {
+        Issue.record("the main thread could not be sampled, so nothing was measured")
+    }
+    return longest
 }
 
 let longGapLimit = Duration.milliseconds(40)
@@ -1539,7 +1553,7 @@ struct MainThreadTests {
     }
 
     @Test func aLongActionLeavesTheMainThreadFree() async throws {
-        let count = try #require(await spinCount(lasting: .milliseconds(300)))
+        let count = try #require(await spinCount(lasting: longGapLimit * 16))
         let running = try #require(session(longSpinProgram(count), eventSteps: eventSteps(forSpinning: count)))
         let id = try #require(actionIDs(running.outcome).first)
         var outcome = running.outcome
@@ -1547,7 +1561,7 @@ struct MainThreadTests {
         let gap = await longestMainThreadGap {
             outcome = await running.handle([.action(id)])
         }
-        #expect(ContinuousClock.now - start > .milliseconds(150), "spinning \(count) times")
+        #expect(ContinuousClock.now - start > longGapLimit * 2, "spinning \(count) times")
         #expect(gap < longGapLimit)
         guard case .rendered(let view) = outcome else {
             Issue.record("expected a view, spinning \(count) times: \(String(describing: outcome))")
@@ -2186,7 +2200,7 @@ struct MainThreadTests {
         let short = try #require(actionIDs(running.outcome).dropFirst().first)
         for _ in 0..<3 {
             try await Task.sleep(for: defaultSlice * 3)
-            let rested = MainThreadGaps()
+            let rested = MainActorFlag()
             Task { @MainActor in rested.isFinished = true }
             _ = await running.handle([.action(short)])
             #expect(!rested.isFinished, "the batch handed the main thread back before it finished")
@@ -2209,7 +2223,7 @@ struct MainThreadTests {
         let slice = fastest * 8
         let batchesQueued = 64
         try await Task.sleep(for: .milliseconds(50))
-        let marker = MainThreadGaps()
+        let marker = MainActorFlag()
         let queued = Task { @MainActor in
             var handled = 0
             while handled < batchesQueued, !marker.isFinished {
